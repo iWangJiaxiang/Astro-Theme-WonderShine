@@ -38,13 +38,13 @@
     {
       "area": "tests",
       "checked_at": "2026-11-29",
-      "result": "Task 9: compared search provider with tests for Unicode offsets, cancellation, timeout/retry, pagination and malformed responses; routing tests cover public visibility and locale fallback. No verified independent gap selected.",
+      "result": "Tasks 9: reviewed routing visibility/reference fixtures and npm release tests for provenance, immutable bytes, manual dry-run and canary versions; no independent high-value gap selected.",
       "follow_up": "Static review only; no installs, builds or tests."
     },
     {
       "area": "performance",
       "checked_at": "2026-11-29",
-      "result": "Fallback 8: reviewed image manifest stat-version cache and responsive variant selection. No measured opportunity selected.",
+      "result": "Fallback 8: inspected responsive-images.ts bounded four-worker encoding, recipe keys, digest promise deduplication and copied-variant set; no measured optimization selected.",
       "follow_up": "Require remote measurements before optimization."
     },
     {
@@ -62,7 +62,7 @@
     {
       "area": "code",
       "checked_at": "2026-11-29",
-      "result": "Tasks 2/3 and fallbacks 1/10/5: verified eight labelled open issues, no open PRs, no new human comments and both existing handoff refs. Reviewed CSS failure path, content visibility and search session cleanup.",
+      "result": "Tasks 3/5, fallback 2/1/10: checked eight labelled open issues and related comments, no open PRs or new human replies; reviewed routes/queries and existing CSS handoff helper. Existing #42/#15 refs remain available; no duplicate proposal.",
       "follow_up": "No new code or GitHub changes. #42/#15 await maintainer action; genuine noop, no monthly update."
     }
   ],
