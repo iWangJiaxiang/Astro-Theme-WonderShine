@@ -37,33 +37,33 @@
   "checks": [
     {
       "area": "tests",
-      "checked_at": "2026-11-28",
-      "result": "Task 9: inspected 1000-document responsiveness budgets and summary-index cooperative timer yields; routing tests cover feed visibility, locale, XML escaping and limits. No independent verified gap selected.",
-      "follow_up": "Static source review only; no local tests or installs."
+      "checked_at": "2026-11-29",
+      "result": "Task 9: compared search provider with tests for Unicode offsets, cancellation, timeout/retry, pagination and malformed responses; routing tests cover public visibility and locale fallback. No verified independent gap selected.",
+      "follow_up": "Static review only; no installs, builds or tests."
     },
     {
       "area": "performance",
-      "checked_at": "2026-11-28",
-      "result": "Task 8: reviewed stat-versioned image manifest cache and incremental summary parsing with 32-item/8ms yields. No measured opportunity selected.",
+      "checked_at": "2026-11-29",
+      "result": "Fallback 8: reviewed image manifest stat-version cache and responsive variant selection. No measured opportunity selected.",
       "follow_up": "Require remote measurements before optimization."
     },
     {
       "area": "ci",
-      "checked_at": "2026-11-28",
-      "result": "Task 4: reviewed ci.yml image cache, builds, checks, integration, package and browser stages; no independent engineering change selected.",
-      "follow_up": "No workflow dispatched; existing CSS fix remote validation remains pending."
+      "checked_at": "2026-11-29",
+      "result": "Fallback 4: reviewed ci.yml build, typecheck, integration, package and browser stages with image cache. No independent engineering change selected.",
+      "follow_up": "No remote workflow dispatched."
     },
     {
       "area": "docs",
-      "checked_at": "2026-11-28",
-      "result": "Fallback 7: compared releasing.md workspace wording against getting-started.md npm instructions; existing #15 handoff already covers discrepancy.",
-      "follow_up": "Avoid duplicate documentation proposal."
+      "checked_at": "2026-11-29",
+      "result": "Fallback 7: compared releasing.md with current Starter npm dependency 0.3.1; discrepancy remains covered by existing #15 branch.",
+      "follow_up": "Avoid duplicate proposal; existing handoff awaits review."
     },
     {
       "area": "code",
-      "checked_at": "2026-11-28",
-      "result": "Fallbacks 10/5: verified eight open issues, no open PRs and no new comments on #13/#15/#42; inspected build-theme failure path and feeds implementation with related tests.",
-      "follow_up": "Existing #42/#15 handoffs await maintainer action. No new code or GitHub changes; genuine noop, no monthly update."
+      "checked_at": "2026-11-29",
+      "result": "Tasks 2/3 and fallbacks 1/10/5: verified eight labelled open issues, no open PRs, no new human comments and both existing handoff refs. Reviewed CSS failure path, content visibility and search session cleanup.",
+      "follow_up": "No new code or GitHub changes. #42/#15 await maintainer action; genuine noop, no monthly update."
     }
   ],
   "completed_actions": [],
