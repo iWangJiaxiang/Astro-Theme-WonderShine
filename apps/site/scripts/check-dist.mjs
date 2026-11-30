@@ -24,7 +24,7 @@ for (const file of files) {
 if (fixture) {
   for (const route of ['en/', 'en/docs/', 'en/docs/getting-started/']) assert(routes.has(route), `Missing translated fixture: /${route}`);
   // The partial fixture must not turn untranslated Chinese guides into English pages.
-  for (const slug of ['migration', 'studio-workspaces']) {
+  for (const slug of ['migration', 'studio-first-article', 'studio-workspaces']) {
     assert(routes.has(`docs/${slug}/`), `Missing source guide: ${slug}`);
     assert(!routes.has(`en/docs/${slug}/`), `Untranslated guide has an English route: ${slug}`);
   }

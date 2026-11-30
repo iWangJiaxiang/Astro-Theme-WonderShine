@@ -103,7 +103,12 @@ async function checkViewport(browser, width, height) {
 
     await visit('', 'home');
     await search('', '准备目录和环境', /1\s*篇/, /没有找到/);
-    await visit('docs/getting-started/', 'start', `#guide-list a[href="${base}docs/getting-started/"]`);
+    await visit('docs/studio-first-article/', 'first-article', `#guide-list a[href="${base}docs/studio-first-article/"]`);
+    if (process.env.GITHUB_SHA) {
+      assert.equal(await page.$eval('.docs-source', el => el.href),
+        `https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/blob/${process.env.GITHUB_SHA}/docs/studio-first-article.md`);
+    }
+    await visit('docs/getting-started/', 'start', `.docs-prose a[href="${base}docs/getting-started/"]`);
     step = 'Use the chapter contents with the keyboard';
     const toc = '.docs-toc';
     assert.equal(await page.$eval(toc, el => el.open), width > 768);

@@ -209,6 +209,7 @@ submodule 记录源码版本，`package.json` 和 `package-lock.json` 记录博�
 
 ## 下一步
 
+- 连接创作中心后：[用 Studio 写第一篇文章](studio-first-article.md)。
 - 修改菜单与移动端分组：[导航配置](configuration.md#导航配置)。
 - 创建动态、引用文章、开启动态订阅：[动态与订阅](configuration.md#动态与订阅)。Starter 默认订阅为 `atom.xml`，动态订阅需另行配置。
 - 配置托管平台：[部署指南](deployment.md)。

@@ -19,7 +19,10 @@ function* elements(node: Tree['parentNode']): Generator<Tree['element']> {
   for (const child of node.childNodes) if (element(child)) { yield child; yield* elements(child); }
 }
 const encodePath = (file: string) => file.split('/').map(encodeURIComponent).join('/');
-const sourceHref = (file: string) => `${repository}/blob/main/${encodePath(file)}`;
+// Branch previews must link to the files that actually produced the artifact.
+const sha = process.env.GITHUB_SHA || '';
+const sourceRef = /^[a-f\d]{40}$/i.test(sha) ? sha : 'main';
+const sourceHref = (file: string) => `${repository}/blob/${sourceRef}/${encodePath(file)}`;
 
 async function prepare(entry: Entry, locale: Locale) {
   const source = await entry.load();
@@ -74,8 +77,8 @@ function resolveReference(value: string, image: boolean, source: Prepared, docum
   // Fragments outside an intentionally excerpted chapter remain available in the source.
   if (target && hash && !target.excerpt) return fail('Unknown heading');
   if (image && !info.isFile()) return fail('Expected an image file');
-  if (image) return `https://raw.githubusercontent.com/iWangJiaxiang/Astro-Theme-WonderShine/main/${encodePath(file)}${suffix}`;
-  if (info.isDirectory()) return `${repository}/tree/main/${encodePath(file)}${suffix}`;
+  if (image) return `https://raw.githubusercontent.com/iWangJiaxiang/Astro-Theme-WonderShine/${sourceRef}/${encodePath(file)}${suffix}`;
+  if (info.isDirectory()) return `${repository}/tree/${sourceRef}/${encodePath(file)}${suffix}`;
   return sourceHref(file) + suffix;
 }
 
