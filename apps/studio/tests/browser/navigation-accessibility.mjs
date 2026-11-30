@@ -43,7 +43,7 @@ async function waitForDesktopNavigation(page) {
 
 async function checkBreakpointFocus(page) {
   const current = '.sidebar nav button[aria-current="page"]';
-  const content = '.main-content .page-heading .primary';
+  const content = '.main-content .home-create';
   for (const [desktop, mobile] of [[761, 760], [1440, 390]]) {
     const resize = width => page.setViewport({ width, height: 1000, deviceScaleFactor: 1 });
     await resize(desktop);
@@ -94,9 +94,13 @@ async function checkWorkspaceLayout(page, screenshots) {
           primaryAboveNavigation: rect('.composer-publish .save-button-main').bottom <= bar.top,
           modesVisible,
           cardWidth: card.width,
+          recentBeforeTotals: rect('.home-grid .card-heading').bottom <= card.top,
+          recentBeforeMaintenance: !!(document.querySelector('.home-grid .card-heading')
+            .compareDocumentPosition(document.querySelector('.home-grid .quick-links')) & Node.DOCUMENT_POSITION_FOLLOWING),
         };
       });
       assert.equal(layout.overflow, false, `Workspace controls overflow at ${width}x${height}`);
+      assert.ok(layout.recentBeforeTotals && layout.recentBeforeMaintenance, `Recent work precedes dashboard utilities at ${width}x${height}`);
       assert.ok(layout.cardWidth >= (width <= 760 ? 60 : 120), `Dashboard cards squeezed at ${width}x${height}`);
       assert.ok(layout.headerHeight <= 76, `Header wraps at ${width}x${height}`);
       if (width <= 760) assert.ok(layout.docked && layout.barHeight >= 48, 'Phone navigation is anchored and touch sized');

@@ -79,6 +79,10 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 .editor-page > .page-heading h1 { font-size: var(--studio-page-title); overflow-wrap: anywhere; }
 .editor-page > .page-heading .primary, .editor-page > .page-heading .secondary { padding: 8px 12px; min-height: 38px; font-size: 12px; }
 .editor-page > .page-heading .path-label { margin-top: 8px; }
+.editor-save-state { margin: 4px 0 0; color: var(--studio-muted); font-size: .8125rem; }
+.editor-save-state[data-dirty="true"] { color: var(--wjx-fontcolor); font-weight: 600; }
+.editor-page:not(.embedded-editor) .markdown-source:focus-visible { outline: 2px solid var(--wjx-theme); outline-offset: -2px; }
+.writing-card > .summary-field { padding-block-start: 16px; border-block-start: 1px solid var(--studio-line); }
 .editor-page > .localized-context { margin-bottom: 14px; }
 .writing-card > .field { margin: 18px 20px; }
 .title-field input { font-size: 19px; }
@@ -201,7 +205,6 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
   .editor-page > .page-heading { gap: 6px; }
   .editor-page > .page-heading > .editor-save-actions { justify-content: flex-start; }
   .editor-page > .page-heading > .editor-save-actions > button { flex: 0 1 auto; }
-  .editor-save-actions > .save-button { margin-inline-start: auto; }
   .metadata-card .date-inputs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
   .metadata-card .date-inputs > .field { min-inline-size: 0; }
   .metadata-card .date-inputs input { box-sizing: border-box; appearance: none; }

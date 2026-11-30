@@ -223,6 +223,9 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     assert.equal(await page.$('.editor-aside .notice.error'), null);
     assert.equal(await page.$eval(documentInput, node => node.value), 'Fixture saved body');
     assert.equal(await page.$eval(documentSave, node => node.disabled), true);
+    const saveState = '.editor-page .page-heading [role="status"]';
+    assert.equal(await page.$eval(saveState, node => node.textContent), 'Saved');
+    assert.ok(await page.$eval(documentInput, node => !!(node.compareDocumentPosition(document.querySelector('#article-description')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'Body precedes summary in reading and focus order');
     await remember('documentNodes', ['.editor-page', documentInput, '.title-field input', documentSave]);
     const docGet = '/document?path=' + encodeURIComponent(await page.evaluate(() => window.localeEditors.path));
     assert.equal(await count(docGet), 1);
@@ -245,6 +248,7 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     assert.equal(await same('documentNodes', ['.editor-page', documentInput, '.title-field input', documentSave]), true, 'dirty real DocumentEditor and source control stay mounted');
     assert.equal(await page.$eval(documentInput, node => node.value), 'Fixture saved body dirty');
     assert.deepEqual(await draft('document'), documentDraft, 'real body backup and baseline survive locale change');
+    assert.equal(await page.$eval(saveState, node => node.textContent), 'Unsaved');
     assert.deepEqual(await requests(), beforeDirtyDocumentLocale);
     assert.equal(await page.$eval(documentSave, node => node.disabled), false);
     assert.equal(await unsavedGuard(), true);
