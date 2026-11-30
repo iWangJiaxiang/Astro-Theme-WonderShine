@@ -37,18 +37,23 @@ function* elements(node) {
 function attrs(node) { return Object.fromEntries(node.attrs.map(({ name, value }) => [name, value])); }
 function text(node) { return node.value ?? (node.childNodes || []).map(text).join(''); }
 
+const idsByRoute = new Map();
+const fragments = [];
+
 function checkReference(value, from) {
   const url = new URL(value, from);
   if (url.origin !== origin || !['https:', 'http:'].includes(url.protocol)) return;
   assert(url.pathname.startsWith(base), `${from.pathname}: reference outside SITE_BASE: ${value}`);
   const key = decodeURIComponent(url.pathname.slice(base.length));
   assert(files.has(key) || routes.has(key), `${from.pathname}: missing local target: ${value}`);
+  if (url.hash && routes.has(key)) fragments.push({ route: key, id: decodeURIComponent(url.hash.slice(1)), from: from.pathname });
 }
 
 const headings = new Map();
 for (const [route, file] of routes) {
   const url = new URL(base + route, origin);
   const nodes = [...elements(parse(await readFile(path.join(dist, file), 'utf8')))];
+  idsByRoute.set(route, new Set(nodes.map(node => attrs(node).id).filter(Boolean)));
   const tags = name => nodes.filter(node => node.tagName === name);
   const lang = attrs(tags('html')[0]).lang;
   assert(lang, `${file}: missing language`);
@@ -95,6 +100,9 @@ for (const [route, file] of routes) {
       for (const candidate of attr.srcset.split(',')) checkReference(candidate.trim().split(/\s+/)[0], url);
     }
   }
+}
+for (const { route, id, from } of fragments) {
+  assert(idsByRoute.get(route)?.has(id), `${from}: missing heading or fragment target /${route}#${id}`);
 }
 for (const [route, heading] of headings) {
   if (route.startsWith('en/')) assert.notEqual(heading, headings.get(route.slice(3)), `${route}: English heading is a copy of the Chinese source`);
