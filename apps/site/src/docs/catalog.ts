@@ -1,7 +1,7 @@
 import { defaultLocale, type Locale } from '../lib/i18n';
 import type { MarkdownInstance } from 'astro';
 
-export type GuideId = 'getting-started' | 'migration' | 'configuration' | 'studio-workspaces' | 'deployment' | 'upgrading';
+export type GuideId = 'getting-started' | 'migration' | 'studio-first-article' | 'configuration' | 'studio-workspaces' | 'deployment' | 'upgrading';
 type Source = Pick<MarkdownInstance<Record<string, unknown>>, 'file' | 'compiledContent' | 'frontmatter'>;
 export interface Entry {
   id: GuideId;
@@ -13,6 +13,7 @@ export interface Entry {
 const guides: Entry[] = [
   { id: 'getting-started', file: 'docs/getting-started.md', load: () => import('../../../../docs/getting-started.md') },
   { id: 'migration', file: 'docs/migration.md', load: () => import('../../../../docs/migration.md') },
+  { id: 'studio-first-article', file: 'docs/studio-first-article.md', load: () => import('../../../../docs/studio-first-article.md') },
   { id: 'configuration', file: 'docs/configuration.md', load: () => import('../../../../docs/configuration.md') },
   { id: 'studio-workspaces', file: 'docs/studio-workspaces.md', load: () => import('../../../../docs/studio-workspaces.md'), excerpt: { heading: '保存方式与默认值', endBefore: 'API：' } },
   { id: 'deployment', file: 'docs/deployment.md', load: () => import('../../../../docs/deployment.md') },

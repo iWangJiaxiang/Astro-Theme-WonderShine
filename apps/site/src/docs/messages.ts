@@ -22,6 +22,7 @@ const copy: Record<Locale, DocsMessages> = {
     guides: {
       'getting-started': { label: '从零搭建', description: '复制最小 Starter，安装主题，连接创作中心并预览第一篇文章。' },
       migration: { label: '从 Zola 迁移', description: '在新目录转换旧站，逐项核对内容、资源和历史链接。' },
+      'studio-first-article': { label: '用 Studio 写第一篇文章', description: '已经有站点？新建文章、预览正文、保存草稿，再重新打开继续写。' },
       configuration: { label: '配置与内容格式', description: '设置导航、多语言内容、动态与订阅，找到对应的 TOML 字段。' },
       'studio-workspaces': { label: '工作区与保存', description: '按当前连接选择保存目的地，区分写入文件、分支提交与同步。' },
       deployment: { label: '独立部署', description: '分别部署静态博客和 Studio，并选择生产构建使用的主题版本。' },

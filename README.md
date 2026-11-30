@@ -86,6 +86,7 @@ Setup 中选择你的独立站点目录，并设置登录账号。App 的本地�
 | 你想做什么 | 从这里开始 |
 | --- | --- |
 | 新建博客，发布第一篇文章 | [从零搭建](docs/getting-started.md) |
+| 用 Studio 写作、预览并保存草稿 | [第一篇文章](docs/studio-first-article.md) |
 | 保留 Zola 内容与历史链接 | [迁移指南](docs/migration.md) |
 | 调整导航、页面与多语言内容 | [配置与内容格式](docs/configuration.md) · [导航配置](docs/configuration.md#导航配置) |
 | 配置动态、引用和订阅 | [动态与订阅](docs/configuration.md#动态与订阅) |
