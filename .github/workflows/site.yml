@@ -1,0 +1,71 @@
+name: Verify standalone site
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths: &site_paths
+      - 'apps/site/**'
+      - 'docs/**'
+      - 'scripts/capture-public-site.mjs'
+      - 'assets/readme/**'
+      - 'examples/demo/content/articles/welcome/cover.svg'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/site.yml'
+  pull_request:
+    paths: *site_paths
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: Build and inspect (${{ matrix.variant }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: default
+            base: '/'
+            fixture: ''
+          - variant: i18n-fixture
+            base: '/preview/'
+            fixture: '1'
+    env:
+      SITE_BASE: ${{ matrix.base }}
+      SITE_ORIGIN: https://site-ci.example.invalid
+      SITE_I18N_FIXTURE: ${{ matrix.fixture }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --workspace @wondershine/site --include-workspace-root=false
+      - run: npm run build:site
+      - run: npm run check:dist --workspace @wondershine/site
+      - uses: browser-actions/setup-chrome@v2.2.0
+        if: matrix.variant == 'default'
+        id: chrome
+      - uses: ./.github/actions/browser-fonts
+        if: matrix.variant == 'default'
+      - name: Capture desktop and narrow public pages
+        if: matrix.variant == 'default'
+        env:
+          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          node scripts/capture-public-site.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && matrix.variant == 'default'
+        with:
+          name: site-browser-screenshots
+          path: temp/site-browser/
+          if-no-files-found: warn
+      - name: Save static preview (no deployment)
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: site-preview-${{ matrix.variant }}
+          path: apps/site/dist/
+          if-no-files-found: error
+          retention-days: 14

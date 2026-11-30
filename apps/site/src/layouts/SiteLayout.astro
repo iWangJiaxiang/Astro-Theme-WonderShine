@@ -1,0 +1,42 @@
+---
+import mark from '../../../../assets/readme/logo.svg?url';
+import { locales, messages, siteHref, type Locale } from '../lib/i18n';
+import '../styles/site.css';
+
+interface Props {
+  locale: Locale;
+  title: string;
+  description: string;
+  slug: string;
+  availableLocales: readonly Locale[];
+}
+const { locale, title, description, slug, availableLocales } = Astro.props;
+const t = messages(locale);
+const translations = locales.filter(lang => availableLocales.includes(lang));
+const absolute = (lang: Locale) => Astro.site && new URL(siteHref(lang, slug), Astro.site).href;
+---
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href={mark} type="image/svg+xml" />
+    {Astro.site && <link rel="canonical" href={absolute(locale)} />}
+    {Astro.site && translations.map(lang => <link rel="alternate" hreflang={lang} href={absolute(lang)} />)}
+  </head>
+  <body>
+    <a class="skip-link" href="#site-content">{t.skip}</a>
+    <header class="site-header site-frame">
+      <a class="brand" href={siteHref(locale)}><img src={mark} width="30" height="30" alt="" />WonderShine</a>
+      <nav aria-label={t.nav}>
+        <a href={siteHref(locale)} aria-current={!slug ? 'page' : undefined}>{t.home}</a>
+        <a href={siteHref(locale, 'docs')} aria-current={slug === 'docs' ? 'page' : slug.startsWith('docs/') ? 'location' : undefined}>{t.docs}</a>
+      </nav>
+      {translations.length > 1 && <nav aria-label={t.languages} class="locale-links">{translations.filter(lang => lang !== locale).map(lang => <a lang={lang} hreflang={lang} href={siteHref(lang, slug)}>{messages(lang).language}</a>)}</nav>}
+    </header>
+    <div id="site-content" tabindex="-1"><slot /></div>
+    <footer class="site-footer site-frame"><strong>WonderShine</strong><a href="https://github.com/iWangJiaxiang/Astro-Theme-WonderShine">GitHub</a><a href="https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/releases">{t.releases}</a><a href="https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/blob/main/LICENSE">{t.license} · AGPL-3.0</a></footer>
+  </body>
+</html>
