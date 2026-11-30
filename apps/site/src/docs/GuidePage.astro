@@ -12,7 +12,7 @@ const next = guides[index + 1];
 <main class="site-frame docs-chapter">
   <aside class="docs-rail">
     <a class="docs-back" href={siteHref(locale, 'docs')}>{t.all}</a>
-    {guide.headings.length > 0 && <details class="docs-toc" open>
+    {guide.headings.length > 0 && <details class="docs-toc">
       <summary>{t.contents}</summary>
       <nav aria-label={t.contents}><ul>{guide.headings.map(h => <li class:list={[h.depth === 3 && 'nested']}><a href={`#${encodeURIComponent(h.id)}`}>{h.label}</a></li>)}</ul></nav>
     </details>}
@@ -28,3 +28,7 @@ const next = guides[index + 1];
     </footer>
   </div>
 </main>
+<script>
+  const contents = document.querySelector<HTMLDetailsElement>('.docs-toc');
+  if (contents && window.matchMedia('(min-width: 48.01rem)').matches) contents.open = true;
+</script>

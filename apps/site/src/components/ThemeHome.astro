@@ -1,19 +1,23 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
-import { defaultLocale, locales, messages, siteHref, type Locale } from '../lib/i18n';
+import { locales, messages, siteHref, type Locale } from '../lib/i18n';
+import { guideLocale, guideSlug, type GuideId } from '../docs/catalog';
 import cover from '../../../../examples/demo/content/articles/welcome/cover.svg?url';
 import reader from '../../../../assets/readme/theme-home.png?url';
 import writer from '../../../../assets/readme/studio-dashboard.png?url';
 interface Props { locale: Locale }
 const { locale } = Astro.props;
 const t = messages(locale);
-const start = siteHref(locale, 'docs/getting-started');
+function guideLink(id: GuideId) {
+  const lang = guideLocale(locale, id);
+  return { href: siteHref(lang, guideSlug(id)), lang, suffix: lang === locale ? '' : ` (${messages(lang).language})` };
+}
+const start = guideLink('getting-started');
+const workspaces = guideLink('studio-workspaces');
+const migration = guideLink('migration');
 const source = 'https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/tree/main/examples/demo';
 const liveDemo = process.env.SITE_DEMO_URL;
 if (liveDemo && !/^https:\/\//.test(liveDemo)) throw new Error('SITE_DEMO_URL must be an HTTPS URL');
-// These two guides currently have only Chinese content.
-const guideLanguage = defaultLocale;
-const guideSuffix = locale === guideLanguage ? '' : ` (${messages(guideLanguage).language})`;
 ---
 <SiteLayout {locale} title={t.title} description={t.description} slug="" availableLocales={locales}>
   <main class="site-frame home">
@@ -21,7 +25,7 @@ const guideSuffix = locale === guideLanguage ? '' : ` (${messages(guideLanguage)
       <div class="lead">
         <h1>{t.headline.map(line => <span>{line}</span>)}</h1>
         <p>{t.intro}</p>
-        <div class="actions"><a class="action" href={liveDemo || '#demo'}>{liveDemo ? t.demoLink : t.preview}</a><a href={start}>{t.start}</a></div>
+        <div class="actions"><a class="action" href={liveDemo || '#demo'}>{liveDemo ? t.demoLink : t.preview}</a><a href={start.href} hreflang={start.lang}>{t.start}{start.suffix}</a></div>
       </div>
       <figure class="timeline">
         <figcaption>{t.exhibit}</figcaption>
@@ -32,8 +36,8 @@ const guideSuffix = locale === guideLanguage ? '' : ` (${messages(guideLanguage)
       </figure>
     </section>
     <section id="demo" class="exhibit"><div><h2>{t.reader}</h2><p>{t.readerText}</p><a href={liveDemo || source}>{liveDemo ? t.demoLink : t.demoSource}</a></div><a class="still" href={reader}><img src={reader} width="1440" height="900" loading="lazy" alt={t.demoAlt} /></a></section>
-    <section class="exhibit"><div><h2>{t.writer}</h2><p>{t.writerText}</p><a href={siteHref(guideLanguage, 'docs/studio-workspaces')} hreflang={guideLanguage}>{t.workspaces}{guideSuffix}</a></div><a class="still" href={writer}><img src={writer} width="1440" height="1000" loading="lazy" alt={t.studioAlt} /></a></section>
-    <section class="close"><h2>{t.next}</h2><p>{t.nextText}</p><div class="actions"><a class="action" href={start}>{t.start}</a><a href={siteHref(guideLanguage, 'docs/migration')} hreflang={guideLanguage}>{t.migrate}{guideSuffix}</a></div></section>
+    <section class="exhibit"><div><h2>{t.writer}</h2><p>{t.writerText}</p><a href={workspaces.href} hreflang={workspaces.lang}>{t.workspaces}{workspaces.suffix}</a></div><a class="still" href={writer}><img src={writer} width="1440" height="1000" loading="lazy" alt={t.studioAlt} /></a></section>
+    <section class="close"><h2>{t.next}</h2><p>{t.nextText}</p><div class="actions"><a class="action" href={start.href} hreflang={start.lang}>{t.start}{start.suffix}</a><a href={migration.href} hreflang={migration.lang}>{t.migrate}{migration.suffix}</a></div></section>
   </main>
 </SiteLayout>
 <style>

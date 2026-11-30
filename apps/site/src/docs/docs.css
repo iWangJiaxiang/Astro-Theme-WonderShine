@@ -50,6 +50,6 @@ guide-finder { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0
   .docs-list { grid-column: 1; }
   .docs-rail { max-height: none; overflow: visible; padding: 0; }
   .docs-toc { margin-top: .75rem; padding-block-end: .6rem; border-bottom: 1px solid var(--site-rule); }
-  .docs-toc nav { max-height: 9rem; overflow: auto; padding: .25rem; }
+  .docs-toc nav { padding: .25rem; }
   .docs-prose :is(td,th) { padding: .45rem; }
 }

@@ -22,8 +22,15 @@ const fixtures: Entry[] = [{
   id: 'getting-started', file: 'apps/site/src/docs/fixtures/getting-started.en.md',
   load: () => import('./fixtures/getting-started.en.md'),
 }];
+const publishedEntries: Partial<Record<Locale, Entry[]>> = { 'zh-CN': guides };
 export function entriesFor(locale: Locale): Entry[] {
-  if (locale === defaultLocale) return guides;
-  return locale === 'en' && process.env.SITE_I18N_FIXTURE === '1' ? fixtures : [];
+  return locale === 'en' && process.env.SITE_I18N_FIXTURE === '1' ? fixtures : publishedEntries[locale] ?? [];
 }
 export const guideSlug = (id?: GuideId) => id ? `docs/${id}` : 'docs';
+
+// Home links follow the actual translation, falling back explicitly to the source language.
+export function guideLocale(locale: Locale, id: GuideId): Locale {
+  if (entriesFor(locale).some(entry => entry.id === id)) return locale;
+  if (entriesFor(defaultLocale).some(entry => entry.id === id)) return defaultLocale;
+  throw new Error(`Missing source guide: ${id}`);
+}
