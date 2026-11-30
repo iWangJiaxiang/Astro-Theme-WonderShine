@@ -843,7 +843,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                 element(
                                   "button",
                                   {
-                                    className: classes("primary"),
+                                    className: classes("secondary home-create"),
                                     onClick: domEvent(($event: Event) => {
                                       navigate("article");
                                     }),
@@ -875,75 +875,6 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                       ? "正在检查远程内容是否有更新"
                                       : "显示上次缓存的摘要，可能已过期；最新内容读取失败，请重试。"),
                                   )
-                                : null,
-                              element(
-                                "div",
-                                { className: classes("stats-grid") },
-                                renderList([
-                                  {
-                                    name: t("文章"),
-                                    kind: "article",
-                                    icon: "pen",
-                                  },
-                                  {
-                                    name: t("动态"),
-                                    kind: "thread",
-                                    icon: "pen",
-                                  },
-                                  {
-                                    name: t("合集管理"),
-                                    kind: "collection",
-                                    icon: "book",
-                                  },
-                                  {
-                                    name: t("页面"),
-                                    kind: "page",
-                                    icon: "file",
-                                  },
-                                ]).map((item) =>
-                                  element(
-                                    "button",
-                                    {
-                                      key: item.kind,
-                                      className: classes("card stat-card"),
-                                      onClick: domEvent(($event: Event) => {
-                                        navigate(item.kind);
-                                      }),
-                                    },
-                                    element(
-                                      "span",
-                                      { className: classes("stat-icon") },
-                                      element(Icon, { name: item.icon }),
-                                    ),
-                                    element(
-                                      "div",
-                                      null,
-                                      element(
-                                        "span",
-                                        { className: classes("muted") },
-                                        item.name,
-                                      ),
-                                      element(
-                                        "strong",
-                                        null,
-                                        articlesReady.value || showingPreview.value
-                                          ? countContent(item.kind)
-                                          : "—",
-                                      ),
-                                    ),
-                                    element(Icon, { name: "arrow" }),
-                                  ),
-                                ),
-                              ),
-                              data.value
-                                ? element(GettingStarted, {
-                                    identityKey: `${session.value.identity.method}:${session.value.identity.id}`,
-                                    mode: data.value.mode,
-                                    onNavigate: navigate satisfies EventHandler<
-                                      typeof GettingStarted,
-                                      "onNavigate"
-                                    >,
-                                  })
                                 : null,
                               element(
                                 "div",
@@ -1077,6 +1008,33 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                   ),
                                 ),
                               ),
+                              <div className="stats-grid">
+                                {[
+                                  { name: t("文章"), kind: "article", icon: "pen" },
+                                  { name: t("动态"), kind: "thread", icon: "pen" },
+                                  { name: t("合集管理"), kind: "collection", icon: "book" },
+                                  { name: t("页面"), kind: "page", icon: "file" },
+                                ].map(item => (
+                                  <button type="button" key={item.kind} className="card stat-card" onClick={() => navigate(item.kind)}>
+                                    <span className="stat-icon"><Icon name={item.icon} size={20} /></span>
+                                    <div>
+                                      <span className="muted">{item.name}</span>
+                                      <strong>{articlesReady.value || showingPreview.value ? countContent(item.kind) : "—"}</strong>
+                                    </div>
+                                    <Icon name="arrow" size={20} />
+                                  </button>
+                                ))}
+                              </div>,
+                              data.value
+                                ? element(GettingStarted, {
+                                    identityKey: `${session.value.identity.method}:${session.value.identity.id}`,
+                                    mode: data.value.mode,
+                                    onNavigate: navigate satisfies EventHandler<
+                                      typeof GettingStarted,
+                                      "onNavigate"
+                                    >,
+                                  })
+                                : null,
                             )
                           : view.value === "thread" || view.value === "topic"
                             ? element(LocalizedContentLibrary, {

@@ -1014,6 +1014,11 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                             ? String(values.value.title || "").trim() || t(revision.value ? "编辑话题" : "新建话题")
                             : values.value.title || t("未命名内容"),
                       ),
+                      pageTab.value === "content" && (
+                        <p role="status" className="editor-save-state" data-dirty={dirty.value}>
+                          {t(dirty.value ? "未保存" : revision.value ? "已保存" : "尚未保存")}
+                        </p>
+                      ),
                       <details className="editor-file-location" hidden={pageTab.value === "settings" || (isThread && !threadAdvanced.value)}>
                         <summary>{t("文件操作")}</summary>
                         <p className="muted path-label">{props.path}</p>
@@ -1027,6 +1032,14 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     pageTab.value === "content" && element(
                       "div",
                       { className: classes("row editor-save-actions") },
+                      isLocalized ? saveAction(true) : saveAction(),
+                      isLocalized && (
+                        <button type="button" className="secondary"
+                          disabled={busy.value || emptyThread.value || (!dirty.value && !branchPending.value && saveMode.value !== "branch" && values.value.draft === true)}
+                          onClick={() => saveLocalized(true)}>
+                          {t(values.value.draft === false ? "转为草稿" : "保存草稿")}
+                        </button>
+                      ),
                       element(
                         "label",
                         { className: classes("autosave-control"), hidden: isThread && !threadAdvanced.value },
@@ -1049,26 +1062,6 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                           element("option", { value: 1800 }, t("每 30 分钟")),
                         ),
                       ),
-                      isLocalized
-                        ? element(
-                            "button",
-                            {
-                              disabled:
-                                busy.value ||
-                                emptyThread.value || (!dirty.value && !branchPending.value && saveMode.value !== "branch" && values.value.draft === true),
-                              className: classes("secondary"),
-                              onClick: domEvent(($event: Event) => {
-                                saveLocalized(true);
-                              }),
-                            },
-                            t(
-                              values.value.draft === false
-                                ? "转为草稿"
-                                : "保存草稿",
-                            ),
-                          )
-                        : null,
-                      isLocalized ? saveAction(true) : saveAction(),
                     ),
                   )
                 : null,
@@ -1319,48 +1312,6 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                         }),
                       )
                     : null,
-                  !isThread
-                    ? element(
-                        "div",
-                        { className: classes("field summary-field") },
-                        element(
-                          "div",
-                          { className: classes("summary-heading") },
-                          element(
-                            "label",
-                            { htmlFor: "article-description" },
-                            t("摘要"),
-                          ),
-                          element(
-                            "button",
-                            {
-                              type: "button",
-                              disabled:
-                                busy.value ||
-                                !body.value.trim() ||
-                                !documentLanguage.value,
-                              className: classes("text-button ai-action"),
-                              onClick: domEvent(($event: Event) => {
-                                openAi("summary");
-                              }),
-                            },
-                            "✦ ",
-                            t("AI 摘要"),
-                          ),
-                        ),
-                        element("textarea", {
-                          id: "article-description",
-                          value: String(values.value.description ?? ""),
-                          rows: "3",
-                          placeholder: t("用一两句话介绍这篇内容"),
-                          onInput: domEvent(($event: Event) => {
-                            values.value.description = (
-                              $event.target as HTMLTextAreaElement
-                            ).value;
-                          }),
-                        }),
-                      )
-                    : null,
                   element(
                     "div",
                     {
@@ -1502,12 +1453,29 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                         >,
                       })
                     : null,
-                  element(
-                    "div",
-                    { className: classes("list-footer") },
-                    dirty.value
-                      ? t("有未保存的更改 · 已在此浏览器备份")
-                      : t(revision.value ? "已保存" : "尚未保存"),
+                  !isThread && (
+                    <div className="field summary-field">
+                      <div className="summary-heading">
+                        <label htmlFor="article-description">{t("摘要")}</label>
+                        <button type="button" className="text-button ai-action"
+                          disabled={busy.value || !body.value.trim() || !documentLanguage.value}
+                          onClick={() => openAi("summary")}>{t("AI 摘要")}</button>
+                      </div>
+                      {element("textarea", {
+                        id: "article-description",
+                        value: String(values.value.description ?? ""),
+                        rows: 3,
+                        placeholder: t("用一两句话介绍这篇内容"),
+                        onInput: domEvent(event => {
+                          values.value.description = (event.target as HTMLTextAreaElement).value;
+                        }),
+                      })}
+                    </div>
+                  ),
+                  props.embedded && !threadAdvanced.value && (
+                    <div className="list-footer" role="status">
+                      {t(dirty.value ? "有未保存的更改 · 已在此浏览器备份" : revision.value ? "已保存" : "尚未保存")}
+                    </div>
                   ),
                 ),
                 props.embedded ? element(
