@@ -454,6 +454,14 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         : body.value !== originalBody.value ||
           Object.keys(changes.value).length > 0,
     );
+    function saveStateLabel(mentionBackup = false) {
+      const state = dirty.value
+        ? t(mentionBackup ? "有未保存的更改 · 已在此浏览器备份" : "未保存")
+        : t(revision.value ? "已保存" : "尚未保存");
+      if (!branchPending.value) return state;
+      const pending = t("本地文件已保存，Git 分支提交未完成，请重试分支保存");
+      return dirty.value ? `${state} · ${pending}` : pending;
+    }
     const aiEditPrompt = ref(false),
       aiChoiceMade = ref(false);
     const trackedTranslation = computed(
@@ -1016,7 +1024,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                       ),
                       pageTab.value === "content" && (
                         <p role="status" className="editor-save-state" data-dirty={dirty.value}>
-                          {t(dirty.value ? "未保存" : revision.value ? "已保存" : "尚未保存")}
+                          {saveStateLabel()}
                         </p>
                       ),
                       <details className="editor-file-location" hidden={pageTab.value === "settings" || (isThread && !threadAdvanced.value)}>
@@ -1474,7 +1482,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                   ),
                   props.embedded && !threadAdvanced.value && (
                     <div className="list-footer" role="status">
-                      {t(dirty.value ? "有未保存的更改 · 已在此浏览器备份" : revision.value ? "已保存" : "尚未保存")}
+                      {saveStateLabel(true)}
                     </div>
                   ),
                 ),
@@ -2123,9 +2131,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     element(
                       "span",
                       { className: classes("muted small") },
-                      dirty.value
-                        ? t("有未保存的更改 · 已在此浏览器备份")
-                        : t(revision.value ? "已保存" : "尚未保存"),
+                      saveStateLabel(true),
                     ),
                     element(
                       "button",

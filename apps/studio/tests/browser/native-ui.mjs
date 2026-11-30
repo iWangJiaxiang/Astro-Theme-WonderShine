@@ -566,10 +566,13 @@ try {
   failNextBranchWrite = true;
   await click('Git 分支保存'); await page.waitForSelector('.notice.error');
   assert.match(await page.$eval('.notice.error', e => e.textContent), /本地文件已保存/);
+  const saveState = '.page-heading .editor-save-state';
+  assert.match(await page.$eval(saveState, el => el.textContent), /本地文件已保存.*重试/);
   assert.match(await fs.readFile(join(root, 'content/articles/example/index.md'), 'utf8'), /Branch retry/);
   assert.equal(git(['rev-parse', branch]), commit, 'failed commit does not advance branch');
   failNextBranchWrite = false;
   await click('Git 分支保存'); await page.waitForSelector('.notice.success');
+  assert.equal(await page.$eval(saveState, el => el.textContent), '已保存');
   assert.match(git(['show', `${branch}:content/articles/example/index.md`]), /Branch retry/);
   await page.evaluate(() => {
     const original = window.setInterval;
