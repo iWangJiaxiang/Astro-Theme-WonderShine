@@ -45,21 +45,18 @@ jobs:
       - run: npm run build:site
       - run: npm run check:dist --workspace @wondershine/site
       - uses: browser-actions/setup-chrome@v2.2.0
-        if: matrix.variant == 'default'
         id: chrome
       - uses: ./.github/actions/browser-fonts
-        if: matrix.variant == 'default'
-      - name: Capture desktop and narrow public pages
-        if: matrix.variant == 'default'
+      - name: Check public site interactions at 390px and 1440px
         env:
           STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           node scripts/capture-public-site.mjs
       - uses: actions/upload-artifact@v7.0.2
-        if: always() && matrix.variant == 'default'
+        if: always()
         with:
-          name: site-browser-screenshots
+          name: site-browser-screenshots-${{ matrix.variant }}
           path: temp/site-browser/
           if-no-files-found: warn
       - name: Save static preview (no deployment)
