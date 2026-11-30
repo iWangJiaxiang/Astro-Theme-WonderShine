@@ -25,6 +25,8 @@ async function checkViewport(browser, width, height) {
   const shot = name => page.screenshot({ path: join(out, `${name}-${width}.png`) });
   try {
     await page.setViewport({ width, height });
+    // Verify fresh responses on repeat visits and across viewport captures.
+    await page.setCacheEnabled(false);
     await page.setBypassServiceWorker(true);
     await page.setRequestInterception(true);
     page.on('request', request => {
