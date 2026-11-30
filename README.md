@@ -102,6 +102,7 @@ Setup 中选择你的独立站点目录，并设置登录账号。App 的本地�
 | --- | --- |
 | `packages/theme/` | Astro Integration、页面、组件、配置与主题资源 |
 | `apps/studio/` | React 创作中心、服务端适配与 Tauri App |
+| `apps/site/` | 独立的静态主题官网与文档站，中文优先，和 Demo 分开构建 |
 | `examples/starter/` | 最小站点模板 |
 | `examples/demo/` | 示例站点 |
 | `docs/` | 使用与架构文档 |

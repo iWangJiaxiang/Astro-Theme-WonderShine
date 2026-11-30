@@ -30,6 +30,7 @@
 | `packages/theme/assets/` | 静态资源、传统主题脚本及第三方库 |
 | `packages/theme/scripts/` | 资源汇集及响应式图片编码 |
 | `packages/theme/defaults/`、`locales/` | 默认配置与主题翻译 |
+| `apps/site/` | 独立 Astro 公共站：官网、公开作者指南、静态搜索和按语言生成的路由。不要在主题 npm 包或个人站中注入这些路由。 |
 | `apps/studio/src/` | React 创作界面、编辑器及客户端状态 |
 | `apps/studio/shared/` | 可复用内容、仓库、工作区等协议与业务逻辑 |
 | `apps/studio/server/` | HTTP 服务、认证与服务端存储适配 |

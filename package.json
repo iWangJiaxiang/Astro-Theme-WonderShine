@@ -15,6 +15,7 @@
   "scripts": {
     "build:theme": "node scripts/build-theme.mjs",
     "build": "npm run build:theme && npm run build -w @wondershine/demo",
+    "build:site": "npm run build -w @wondershine/site",
     "build:starter": "npm run build:theme && npm run build -w @wondershine/starter",
     "dev": "npm run build:theme && npm run dev -w @wondershine/demo",
     "check": "astro check && npm run typecheck -w @wondershine/studio",
