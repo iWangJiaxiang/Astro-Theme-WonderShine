@@ -1,0 +1,30 @@
+---
+import type { Guide } from './content';
+import { docsMessages } from './messages';
+import { siteHref, type Locale } from '../lib/i18n';
+interface Props { locale: Locale; guides: Guide[]; guide: Guide }
+const { locale, guides, guide } = Astro.props;
+const t = docsMessages(locale);
+const index = guides.findIndex(g => g.id === guide.id);
+const previous = guides[index - 1];
+const next = guides[index + 1];
+---
+<main class="site-frame docs-chapter">
+  <aside class="docs-rail">
+    <a class="docs-back" href={siteHref(locale, 'docs')}>{t.all}</a>
+    {guide.headings.length > 0 && <details class="docs-toc" open>
+      <summary>{t.contents}</summary>
+      <nav aria-label={t.contents}><ul>{guide.headings.map(h => <li class:list={[h.depth === 3 && 'nested']}><a href={`#${encodeURIComponent(h.id)}`}>{h.label}</a></li>)}</ul></nav>
+    </details>}
+  </aside>
+  <div class="docs-reading">
+    <article class="docs-prose" set:html={guide.html} />
+    <footer class="docs-end">
+      <a class="docs-source" href={guide.source}>{t.source}</a>
+      <div class="docs-sequence">
+        {previous && <a rel="prev" href={previous.href}><small>{t.previous}</small>{previous.label}</a>}
+        {next && <a rel="next" href={next.href}><small>{t.next}</small>{next.label}</a>}
+      </div>
+    </footer>
+  </div>
+</main>

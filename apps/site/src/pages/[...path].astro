@@ -1,0 +1,29 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { locales, localizedPath, type Locale } from '../lib/i18n';
+import { entriesFor, guideSlug, type GuideId } from '../docs/catalog';
+import { loadGuides, type Guide } from '../docs/content';
+import { docsMessages } from '../docs/messages';
+import GuideIndex from '../docs/GuideIndex.astro';
+import GuidePage from '../docs/GuidePage.astro';
+import '../docs/docs.css';
+
+interface Props { locale: Locale; guides: Guide[]; id?: GuideId }
+export async function getStaticPaths() {
+  const paths = await Promise.all(locales.map(async locale => {
+    const guides = await loadGuides(locale);
+    if (!guides.length) return [];
+    return [undefined, ...guides.map(g => g.id)].map(id => ({
+      params: { path: localizedPath(locale, guideSlug(id)) }, props: { locale, guides, id },
+    }));
+  }));
+  return paths.flat();
+}
+const { locale, guides, id } = Astro.props;
+const guide = guides.find(g => g.id === id);
+const t = docsMessages(locale);
+const availableLocales = locales.filter(lang => entriesFor(lang).some(entry => !id || entry.id === id));
+---
+<SiteLayout {locale} title={`${guide?.title || t.index} · WonderShine`} description={guide?.description || t.intro} slug={guideSlug(id)} {availableLocales}>
+  {guide ? <GuidePage {locale} {guides} {guide} /> : <GuideIndex {locale} {guides} />}
+</SiteLayout>

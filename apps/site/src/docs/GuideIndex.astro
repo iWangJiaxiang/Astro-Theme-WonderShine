@@ -1,0 +1,49 @@
+---
+import { docsMessages } from './messages';
+import type { Guide } from './content';
+import type { Locale } from '../lib/i18n';
+interface Props { locale: Locale; guides: Guide[] }
+const { locale, guides } = Astro.props;
+const t = docsMessages(locale);
+---
+<main class="site-frame docs-index">
+  <header class="docs-opening"><h1>{t.index}</h1><p>{t.intro}</p></header>
+  <guide-finder data-locale={locale} data-count={t.results} data-empty={t.empty}>
+    <div class="docs-find" role="search" hidden>
+      <label for="guide-query">{t.search}</label>
+      <input id="guide-query" type="search" autocomplete="off" placeholder={t.placeholder} aria-controls="guide-list" />
+      <p class="docs-status" role="status"></p>
+    </div>
+    <ul class="docs-list" id="guide-list">
+      {guides.map(guide => <li data-search={guide.searchText}>
+        <h2><a href={guide.href}>{guide.label}</a></h2>
+        <p>{guide.description}</p>
+      </li>)}
+    </ul>
+  </guide-finder>
+</main>
+<script>
+  class GuideFinder extends HTMLElement {
+    connectedCallback() {
+      const input = this.querySelector('input');
+      const controls = this.querySelector<HTMLElement>('[role="search"]');
+      const status = this.querySelector('[role="status"]');
+      if (!input || !controls || !status) return;
+      const fold = (value: string) => value.normalize('NFKC').toLocaleLowerCase(this.dataset.locale);
+      const rows = [...this.querySelectorAll<HTMLElement>('[data-search]')].map(row => ({ row, text: fold(`${row.textContent} ${row.dataset.search}`) }));
+      const update = () => {
+        const terms = fold(input.value.trim()).split(/\s+/).filter(Boolean);
+        let count = 0;
+        for (const { row, text } of rows) {
+          row.hidden = !terms.every(term => text.includes(term));
+          if (!row.hidden) count++;
+        }
+        status.textContent = !terms.length ? '' : count ? this.dataset.count!.replace('{count}', String(count)) : this.dataset.empty!;
+      };
+      input.oninput = update;
+      controls.hidden = false;
+      update();
+    }
+  }
+  if (!customElements.get('guide-finder')) customElements.define('guide-finder', GuideFinder);
+</script>
