@@ -15,6 +15,11 @@ on:
         description: Capture supplementary interaction scenarios only
         type: boolean
         default: false
+      studio_ux_group:
+        description: Supplementary group to run
+        type: choice
+        default: all
+        options: [all, content, editor, settings, document, actions]
   push:
     paths-ignore: &theme_ignore
       - 'apps/studio/**'
@@ -62,12 +67,13 @@ jobs:
         env:
           STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
           STUDIO_UX_CAPTURE: '1'
+          STUDIO_UX_GROUP: ${{ inputs.studio_ux_group }}
           STUDIO_UX_EXTRA: ${{ inputs.studio_ux_extra && '1' || '0' }}
           STUDIO_UX_STAGE: ${{ inputs.studio_ux }}
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: studio-ux-${{ inputs.studio_ux }}${{ inputs.studio_ux_extra && '-extra' || '' }}
+          name: studio-ux-${{ inputs.studio_ux }}${{ inputs.studio_ux_extra && format('-{0}', inputs.studio_ux_group == 'all' && 'extra' || inputs.studio_ux_group) || '' }}
           path: apps/studio/test-results/ux-capture/
           retention-days: 30
       - name: Check Studio state transitions and operation budgets
@@ -97,7 +103,7 @@ jobs:
             !apps/studio/test-results/ux-capture/
           retention-days: 30
       - name: Verify relationship choices, errors and retries
-        if: ${{ !cancelled() && inputs.studio_ux == 'after' && inputs.studio_ux_extra }}
+        if: ${{ !cancelled() && inputs.studio_ux == 'after' && inputs.studio_ux_extra && inputs.studio_ux_group == 'all' }}
         env:
           STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
         run: node apps/studio/tests/browser/settings-relations-ownership.mjs

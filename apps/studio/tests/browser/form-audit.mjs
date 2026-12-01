@@ -149,8 +149,10 @@ try {
    const context = {browser, base, studio, origin, capture, password:'studio-form-test-2026'};
    for (const [file, entry] of [
      ['ux-extra-content', 'captureExtraContent'], ['ux-extra-editor', 'captureExtraEditor'], ['ux-extra-settings', 'captureExtraSettings'],
-     ['ux-extra-document', 'captureExtraDocument'],
+     ['ux-extra-document', 'captureExtraDocument'], ['ux-extra-actions', 'captureExtraActions'],
    ]) {
+     const group = process.env.STUDIO_UX_GROUP || 'all';
+     if (group !== 'all' && file !== 'ux-extra-' + group) continue;
      try { await (await import('./' + file + '.mjs'))[entry](context); }
      catch (error) { errors.push(file + ': ' + error.message); console.error(error); }
    }
