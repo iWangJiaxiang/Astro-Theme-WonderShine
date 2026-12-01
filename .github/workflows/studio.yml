@@ -1,5 +1,5 @@
 name: Studio apps & release
-run-name: Studio ${{ inputs.target || 'all' }} · ${{ inputs.version || github.ref_name }} · ${{ github.event_name }}
+run-name: Studio ${{ inputs.target || 'all' }} / ${{ inputs.version || github.ref_name }} / ${{ github.event_name }}
 on:
   push:
     paths: &studio_paths

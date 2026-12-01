@@ -296,7 +296,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
         ),
       ]
         .filter(Boolean)
-        .join(" · ");
+        .join(" ");
     }
     function summary(item: ArticleSummary) {
       if (item.error) return t("内容格式异常，请打开检查");
@@ -313,7 +313,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
       return (
         [...ancestors, item.date.slice(0, 10), ...labels]
           .filter(Boolean)
-          .join(" · ") || t("尚未设置日期与分类")
+          .join(" ") || t("尚未设置日期与分类")
       );
     }
     function startCreate() {
@@ -709,13 +709,13 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
                     "small",
                     null,
                     item.lang,
-                    " · ",
+                    " ",
                     summary(item),
                     (item.availableLanguages?.length || 0) > 1
                       ? element(
                           Fragment,
                           null,
-                          " · ",
+                          " ",
                           item.availableLanguages?.join(" / "),
                         )
                       : null,
@@ -805,7 +805,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
                   null,
                   t("共 {count} 项", { count: filtered.value.length }),
                   props.kind === "collection" && !searchable.value
-                    ? t(" · 当前层级")
+                    ? t("（当前层级）")
                     : "",
                 ),
                 pages.value > 1

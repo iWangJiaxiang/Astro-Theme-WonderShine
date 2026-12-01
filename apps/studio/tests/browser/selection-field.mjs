@@ -130,7 +130,7 @@ window.selectionFixture = {
         ['plain', 'Plain chooser', 'Option 1', null],
         ['folder', 'Folder', 'All folders', null],
         ['destination', 'Upload destination', 'Public images (default)', null],
-        ['multi', 'Topics', 'A · B', '2'],
+        ['multi', 'Topics', 'A, B', '2'],
         ['empty-multi', 'Empty topics', 'Empty topics', null],
         ['long-filter', 'Filter folder', longPath, null],
         ['long-upload', 'Upload folder', longPath, null],

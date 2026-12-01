@@ -407,7 +407,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                                         ? element(
                                             Fragment,
                                             null,
-                                            " · ",
+                                            " ",
                                             reference.language,
                                           )
                                         : null,
@@ -415,7 +415,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                                         ? element(
                                             Fragment,
                                             null,
-                                            " · ",
+                                            " ",
                                             t("草稿"),
                                           )
                                         : null,
@@ -507,7 +507,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                                         ? element(
                                             "span",
                                             null,
-                                            " · ",
+                                            " ",
                                             topic.lang,
                                           )
                                         : null,

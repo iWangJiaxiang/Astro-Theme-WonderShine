@@ -316,7 +316,7 @@ const ThreadComposer: StudioComponent<Props, Events> = component<Props, Events>(
                 "summary",
                 null,
                 t("未保存的动态"),
-                " · ",
+                " ",
                 drafts.value.filter(
                   (item) => item.path !== document.value?.path,
                 ).length,

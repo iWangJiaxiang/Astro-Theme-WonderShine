@@ -589,7 +589,7 @@ try {
   await screenshot('connection-reload-restored');
   await restartNativeFixture(); await heading('连接创作工作区'); await click('打开工作区'); await heading('今天，写点什么？');
   await page.waitForSelector('.thread-composer .save-button-main');
-  assert.equal(await page.$eval('.thread-composer .save-button-main', e => e.textContent), '分支保存 · 可发布', 'default persists across app restart');
+  assert.equal(await page.$eval('.thread-composer .save-button-main', e => e.textContent), '分支保存（可发布）', 'default persists across app restart');
   await page.evaluate(() => [...document.querySelectorAll('.content-row')].find(node => node.textContent.includes('离线文章示例')).click());
   await page.waitForSelector('.markdown-source');
   await click('可视化编辑'); await page.waitForSelector('.vditor-ir [contenteditable="true"]', { timeout: 20000 });

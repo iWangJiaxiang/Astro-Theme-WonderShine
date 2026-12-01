@@ -395,18 +395,18 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
                         t("创建于"),
                         " ",
                         displayDate(item.date),
-                        " · ",
+                        " ",
                         t("资料更新于"),
                         " ",
                         displayDate(item.updated || item.date),
-                        " · ",
+                        " ",
                         item.lang,
                       )
                     : element(
                         "small",
                         null,
                         displayDate(item.date),
-                        " · ",
+                        " ",
                         item.lang,
                       ),
                   item.description && item.description !== item.title
