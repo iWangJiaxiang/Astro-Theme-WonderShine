@@ -55,6 +55,25 @@ function initHomeHighlights() {
       button.addEventListener('click',()=>advance(Number(button.dataset.step)));
     });
     const carousel=controls.parentElement!;
+    let start:Touch|undefined;
+    let suppressClickUntil=0;
+    carousel.addEventListener('touchstart',event=>{
+      start=event.touches.length===1 ? event.touches[0] : undefined;
+    },{passive:true});
+    carousel.addEventListener('touchcancel',()=>{start=undefined});
+    carousel.addEventListener('touchend',event=>{
+      if (!start) return;
+      const touch=event.changedTouches[0];
+      const dx=touch.clientX-start.clientX, dy=touch.clientY-start.clientY;
+      start=undefined;
+      if (Math.abs(dx)>48 && Math.abs(dx)>1.5*Math.abs(dy)) {
+        suppressClickUntil=performance.now()+350;
+        advance(dx<0?1:-1);
+      }
+    },{passive:true});
+    carousel.addEventListener('click',event=>{
+      if (performance.now()<suppressClickUntil) {event.preventDefault();event.stopPropagation();}
+    },true);
     carousel.addEventListener('keydown',event=>{
       if (event.key!=='ArrowLeft' && event.key!=='ArrowRight') return;
       event.preventDefault();

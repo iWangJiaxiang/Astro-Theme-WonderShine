@@ -2,7 +2,7 @@
 import ResponsiveImage from './ResponsiveImage.astro';
 import {internalReference,cover} from '../lib/queries';
 import {t,languageName} from '../lib/locale';
-const {site,lang,document}=Astro.props;
+const {site,lang,document,limit=12}=Astro.props;
 const references=(document.extra.references||[]).slice(0,limit).map((r:any)=>({...r,chosen:r.kind==='internal'?internalReference(site,r.path,lang):undefined}));
 const external=(url:string)=>{try{const u=new URL(url);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}};
 ---
