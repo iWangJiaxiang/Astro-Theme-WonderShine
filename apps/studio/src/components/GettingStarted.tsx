@@ -11,7 +11,7 @@ import {
 import { ref, watch } from "../reactivity";
 import Icon from "./Icon";
 
-type Props = { identityKey: string; mode?: string; expanded?: boolean };
+type Props = { identityKey: string; mode?: string; workspace?: boolean; expanded?: boolean };
 type Events = { navigate: [view: string] };
 const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
   "GettingStarted",
@@ -126,7 +126,9 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                   "p",
                   { className: classes("guide-connection") },
                   element("span", { className: classes("status-dot") }),
-                  props.mode === "git"
+                  props.workspace
+                    ? t("正在使用本地 Git 工作区。保存会写入工作区文件。")
+                    : props.mode === "git"
                     ? t("正在使用 Git 内容仓库。保存会提交到配置的分支。")
                     : t("正在使用本地站点。保存会直接修改站点文件。"),
                 )
@@ -169,7 +171,9 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                   element(
                     "p",
                     null,
-                    props.mode === "git"
+                    props.workspace
+                      ? t("在工作区保存版本并同步到远程仓库后，可到部署平台查看构建结果。")
+                      : props.mode === "git"
                       ? t(
                           "Git 保存成功后，到主站部署平台查看构建结果。后台不会自动为你创建发布流程。",
                         )

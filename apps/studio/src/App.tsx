@@ -942,6 +942,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                 ? element(GettingStarted, {
                                     identityKey: `${session.value.identity.method}:${session.value.identity.id}`,
                                     mode: data.value.mode,
+                                    workspace: data.value.workspace,
                                     onNavigate: navigate satisfies EventHandler<
                                       typeof GettingStarted,
                                       "onNavigate"
@@ -1142,6 +1143,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                       expanded: true,
                                       identityKey: `${session.value.identity.method}:${session.value.identity.id}`,
                                       mode: data.value?.mode,
+                                      workspace: data.value?.workspace,
                                       onNavigate:
                                         navigate satisfies EventHandler<
                                           typeof GettingStarted,

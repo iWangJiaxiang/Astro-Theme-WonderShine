@@ -736,6 +736,8 @@ export const english: Record<string, string> = {
   "关联了话题，为什么前台没有显示？": "Why is an associated topic missing from the site?",
   "请确认话题已发布、发布时间已到，并且有当前内容语言的版本，再重新构建网站。草稿话题和缺少当前语言版本的话题不会显示公开链接。": "Check that the topic is published, its publication time has arrived, and a version exists in the content's language. Then rebuild the site. Draft topics and topics without that language version have no public link.",
   "创建文章，选择标签和分类，保存草稿；准备好后再设为已发布。": "Create an article, choose tags and categories, and save a draft. Mark it as published when ready.",
+  "正在使用本地 Git 工作区。保存会写入工作区文件。": "You are using a local Git workspace. Saving writes files to this workspace.",
+  "在工作区保存版本并同步到远程仓库后，可到部署平台查看构建结果。": "Commit your workspace changes and sync with the remote repository, then check the build on your deployment platform.",
   "正在使用 Git 内容仓库。保存会提交到配置的分支。": "You are using a Git repository. Saving commits to the configured branch.",
   "正在使用本地站点。保存会直接修改站点文件。": "You are using a local site. Saving updates its files directly.",
   "保存之后，如何上线？": "How do changes reach the live site?",
