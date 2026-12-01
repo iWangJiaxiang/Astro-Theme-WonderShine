@@ -79,7 +79,11 @@ export async function captureExtraDocument({browser, studio, origin, capture, pa
       hint.textContent.includes('shortcode') && hint.getClientRects().length));
     const mark = original.indexOf('{{');
     await page.$eval(source, (field, mark) => { field.focus(); field.setSelectionRange(mark, mark + 2); }, mark);
-    await capture('page-shortcode-source', {page});
+    const showSelection = () => page.$eval(source, field => {
+      field.focus({preventScroll:true});
+      field.scrollIntoView({block:'center', behavior:'instant'});
+    });
+    await capture('page-shortcode-source', {page, beforeEvidence:showSelection});
     await clickButton(page, tabs, '正文预览');
     await page.waitForSelector('.markdown-preview', {visible:true});
     assert.ok(await page.$eval('.markdown-preview', element => element.textContent.includes('subscribe_list')));
@@ -93,7 +97,11 @@ export async function captureExtraDocument({browser, studio, origin, capture, pa
     const selection = {before:[mark, mark + 2], after:[restored.start, restored.end]};
     console.log('Shortcode selection across preview', selection);
     await writeFile(join(studio, 'test-results', 'ux-capture', 'shortcode-selection.json'), JSON.stringify(selection));
-    await capture('page-shortcode-returned', {page});
+    assert.ok(await page.$eval('.editor-tabs button:first-child', button => button === document.activeElement),
+      'Returning from preview keeps keyboard focus on the selected mode control');
+    await capture('page-shortcode-returned', {page, beforeEvidence:showSelection});
+    if (process.env.STUDIO_UX_STAGE !== 'before') assert.deepEqual(selection.after, selection.before,
+      'Preview roundtrip restores the source selection');
     await page.locator(source).fill('周记预览');
     await page.waitForSelector(rich + ':enabled');
     await clickButton(page, tabs, '可视化编辑');

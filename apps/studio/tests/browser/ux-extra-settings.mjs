@@ -30,7 +30,13 @@ export async function captureExtraSettings(options) {
     await shot('theme-check-recovered');
     await navigate('工作台');
     await page.locator('.thread-composer textarea').fill('只属于首位测试编辑的未发布草稿');
-    await navigate('文章');
+    const leave = async dialog => {
+      assert.equal(dialog.type(), 'confirm');
+      assert.match(dialog.message(), /未保存/);
+      await dialog.accept();
+    };
+    page.on('dialog', leave);
+    try { await navigate('文章'); } finally { page.off('dialog', leave); }
     await page.waitForSelector('.content-library');
     const session = await page.evaluate(async () => (await fetch('/api/auth/session')).json());
     assert.ok(session.identity.id && session.csrf);

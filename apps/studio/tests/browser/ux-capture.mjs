@@ -49,6 +49,16 @@ export async function captureEvidence(page, directory, name, width) {
   });
   assert.ok(metadata.visibleTextLength > 0, 'Refuse a blank capture for ' + stem);
   await page.screenshot({ path: join(directory, file) });
+  // Visit lazy image fields before full-page exposure, as a reader scrolling the form would.
+  await page.evaluate(async () => {
+    const top = window.scrollY, left = window.scrollX;
+    for (const img of document.querySelectorAll('img[loading="lazy"]')) {
+      if (!img.getClientRects().length || !img.currentSrc || img.complete) continue;
+      img.scrollIntoView({block:'center', behavior:'instant'});
+      await img.decode().catch(() => {});
+    }
+    window.scrollTo({top, left, behavior:'instant'});
+  });
   await page.screenshot({ path: join(directory, full), fullPage: true });
 
   // A full-document PNG cannot reveal overflow inside a modal or an independent main scrollport.

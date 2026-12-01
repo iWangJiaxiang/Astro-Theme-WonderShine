@@ -10,7 +10,7 @@ import { hashPassword } from '../../server/password.ts';
 import { settingsSchemas } from '../../shared/settings.ts';
 import { pageProfile } from '../../shared/page-settings.ts';
 import puppeteer from 'puppeteer-core';
-import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,7 @@ import { randomBytes } from 'node:crypto';
 const studio = fileURLToPath(new URL('../../', import.meta.url));
 const base = await mkdtemp(join(tmpdir(), 'studio-form-audit-'));
 const uxCapture = process.env.STUDIO_UX_CAPTURE === '1';
+const templates = uxCapture ? new Set(JSON.parse(await readFile(new URL('../../../../artifacts/ui-ux/20261201/templates.json', import.meta.url), 'utf8'))) : new Set();
 const screenshots = join(studio, 'test-results', uxCapture ? 'ux-capture' : 'form-audit');
 await mkdir(screenshots, { recursive: true });
 await prepareBrowserFixture(join(base, 'site'));
@@ -115,6 +116,12 @@ try {
      const sample = touch && width === 768 ? name + '-tablet-touch' : name;
      const evidence = await captureEvidence(page, screenshots, sample, width);
      assert.equal(evidence.pointer, touch ? 'coarse' : 'fine', name + ' primary pointer');
+     if (templates.has(name)) {
+       try {
+         const {capturePageKeyboard} = await import('./ux-page-keyboard.mjs');
+         evidence.keyboard = await capturePageKeyboard(page);
+       } catch (error) { issues.push({type:'keyboard-navigation', message:error.message}); }
+     }
      records.push({name, width, height, issues, ...evidence});
      continue;
    }

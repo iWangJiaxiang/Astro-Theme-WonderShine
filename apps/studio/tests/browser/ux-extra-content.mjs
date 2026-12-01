@@ -43,6 +43,10 @@ async function checkComposer(page, capture, bare) {
   const add = '.reference-dialog .selection-footer button';
   await page.type(url,'weekly-note');
   await page.locator(add).click();
+  assert.equal(await page.$eval(url, node => node.validity.typeMismatch && node === document.activeElement),true);
+  await capture('thread-reference-invalid-format',{page});
+  await page.locator(url).fill('ftp://example.test/weekly-note');
+  await page.locator(add).click();
   const expected = translate('请输入有效的 http 或 https 文章地址','zh-CN');
   await page.waitForFunction(expected => document.querySelector('.reference-dialog .error-summary')?.textContent === expected,{},expected);
   assert.equal(await page.$(composer+' .reference-chips li'),null);
