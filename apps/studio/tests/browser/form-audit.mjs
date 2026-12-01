@@ -138,6 +138,16 @@ try {
   if (uxCapture) await writeFile(join(screenshots, 'report.json'), JSON.stringify({commit:process.env.GITHUB_SHA, fixture:'site-fixture', records, errors}, null, 2));
   await page.setViewport({width:1440,height:uxCapture ? 900 : 1000});console.log('Captured '+name);
  };
+ if (process.env.STUDIO_UX_EXTRA === '1') {
+   const context = {browser, base, studio, origin, capture, password:'studio-form-test-2026'};
+   for (const [file, entry] of [
+     ['ux-extra-content', 'captureExtraContent'], ['ux-extra-editor', 'captureExtraEditor'], ['ux-extra-settings', 'captureExtraSettings'],
+     ['ux-extra-document', 'captureExtraDocument'],
+   ]) {
+     try { await (await import('./' + file + '.mjs'))[entry](context); }
+     catch (error) { errors.push(file + ': ' + error.message); console.error(error); }
+   }
+ } else {
  // Keep React unloaded while inspecting the actual production document and CSP-compatible startup script.
  const startup = await browser.newPage();
  await startup.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
@@ -341,6 +351,7 @@ try {
  if (uxCapture) {
    try { await captureSessionStates({browser, origin, capture, password:'studio-form-test-2026'}); }
    catch (error) { errors.push('Session: ' + error.message); console.error(error); }
+ }
  }
  await writeFile(join(screenshots,'report.json'),JSON.stringify({...(uxCapture ? {commit:process.env.GITHUB_SHA, fixture:'site-fixture'} : {}),records,errors},null,2));
  console.log(JSON.stringify({measurements:records.length,screenshots:records.filter(r=>r.file).length,issues:records.filter(r=>r.issues.length),errors},null,2));

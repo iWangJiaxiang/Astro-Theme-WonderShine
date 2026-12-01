@@ -14,7 +14,7 @@ const git = (cwd, ...args) => execFileSync('git', ['-c','user.name=Studio fixtur
   cwd, stdio:'pipe',
 }).toString().trim();
 
-async function withGitStudio({ browser, base, studio, remote, checkout }, run) {
+export async function withGitStudio({ browser, base, studio, remote, checkout, holdRead }, run) {
   const reserve = createServer();
   await new Promise(resolve => reserve.listen(0, '127.0.0.1', resolve));
   const port = reserve.address().port;
@@ -41,7 +41,10 @@ async function withGitStudio({ browser, base, studio, remote, checkout }, run) {
     await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'languages', { get: () => ['zh-CN'] }));
     await page.setViewport({width:1440,height:900});
     await page.setRequestInterception(true);
-    page.on('request', req => req.url().startsWith(origin + '/') || req.url().startsWith('data:') || req.url().startsWith('blob:') ? req.continue() : req.abort());
+    page.on('request', req => {
+      if (req.url().startsWith(origin + '/') && req.method() === 'GET' && holdRead?.(req)) return;
+      return req.url().startsWith(origin + '/') || req.url().startsWith('data:') || req.url().startsWith('blob:') ? req.continue() : req.abort();
+    });
     await page.goto(origin);
     await page.waitForSelector('[name=username]',{visible:true});
     await page.type('[name=username]','owner');
@@ -79,6 +82,8 @@ export async function clickButton(page, selector, label) {
 }
 const navigate = (page, label) => clickButton(page,'.sidebar nav button',label);
 const dialog = '.workspace-confirm:modal';
+
+export { git as fixtureGit };
 
 async function expectStatus(page, changes, ahead, behind) {
   await page.waitForFunction(expected => Array.from(document.querySelectorAll('.workspace-status-grid dd'), n => n.textContent).join(',') === expected,

@@ -11,6 +11,10 @@ on:
           - before
           - prototype
           - after
+      studio_ux_extra:
+        description: Capture supplementary interaction scenarios only
+        type: boolean
+        default: false
   push:
     paths-ignore: &theme_ignore
       - 'apps/studio/**'
@@ -34,14 +38,15 @@ jobs:
         env:
           STAGE: ${{ inputs.studio_ux }}
         run: |
-          patch=artifacts/ui-ux/20261201/prototype.patch
-          if git apply --reverse --check "$patch" 2>/dev/null; then
-            if [[ "$STAGE" == before ]]; then git apply --reverse "$patch"; fi
-          else
-            git apply --check "$patch"
-            if [[ "$STAGE" == after ]]; then exit 1; fi
-            if [[ "$STAGE" == prototype ]]; then git apply "$patch"; fi
-          fi
+          for patch in artifacts/ui-ux/20261201/{prototype,guide}.patch; do
+            if git apply --reverse --check "$patch" 2>/dev/null; then
+              if [[ "$STAGE" == before ]]; then git apply --reverse "$patch"; fi
+            else
+              git apply --check "$patch"
+              if [[ "$STAGE" == after ]]; then exit 1; fi
+              if [[ "$STAGE" == prototype ]]; then git apply "$patch"; fi
+            fi
+          done
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
@@ -57,23 +62,24 @@ jobs:
         env:
           STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
           STUDIO_UX_CAPTURE: '1'
+          STUDIO_UX_EXTRA: ${{ inputs.studio_ux_extra && '1' || '0' }}
           STUDIO_UX_STAGE: ${{ inputs.studio_ux }}
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: studio-ux-${{ inputs.studio_ux }}
+          name: studio-ux-${{ inputs.studio_ux }}${{ inputs.studio_ux_extra && '-extra' || '' }}
           path: apps/studio/test-results/ux-capture/
           retention-days: 30
       - name: Check Studio state transitions and operation budgets
-        if: ${{ !cancelled() && inputs.studio_ux == 'after' }}
+        if: ${{ !cancelled() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
         run: |
           npm test -w @wondershine/studio
           npx --no-install tsx --test tests/responsiveness-budgets.test.ts
       - name: Build the demo used by the production browser suite
-        if: ${{ !cancelled() && inputs.studio_ux == 'after' }}
+        if: ${{ !cancelled() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
         run: npm run build
       - name: Run Studio Web, focus, modal and settings regressions
-        if: ${{ !cancelled() && inputs.studio_ux == 'after' }}
+        if: ${{ !cancelled() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
         env:
           STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
         run: |
@@ -83,13 +89,18 @@ jobs:
           mkdir -p /tmp/opencode
           node apps/studio/tests/browser/settings-mounted-safety.mjs
       - uses: actions/upload-artifact@v7.0.2
-        if: ${{ always() && inputs.studio_ux == 'after' }}
+        if: ${{ always() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
         with:
           name: studio-ux-regression
           path: |
             apps/studio/test-results/
             !apps/studio/test-results/ux-capture/
           retention-days: 30
+      - name: Verify relationship choices, errors and retries
+        if: ${{ !cancelled() && inputs.studio_ux == 'after' && inputs.studio_ux_extra }}
+        env:
+          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
+        run: node apps/studio/tests/browser/settings-relations-ownership.mjs
   verify:
     if: github.event_name != 'workflow_dispatch' || inputs.studio_ux == 'off'
     runs-on: ubuntu-24.04
