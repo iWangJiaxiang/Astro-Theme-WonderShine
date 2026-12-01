@@ -111,5 +111,27 @@ export async function captureExtraDocument({browser, studio, origin, capture, pa
     await page.locator(source).fill(original);
     await page.waitForSelector(rich + ':disabled');
     await checkBrowserZoom(browser, page, studio);
+    const lines = Array.from({length:180}, (_, index) => '周记第 ' + (index + 1) + ' 行');
+    const longText = lines.join('\n');
+    await page.locator(source).fill(longText);
+    const readPosition = field => ({
+      start:field.selectionStart, end:field.selectionEnd, direction:field.selectionDirection, scrollTop:field.scrollTop,
+    });
+    await page.$eval(source, (field, offset) => {
+      field.focus();
+      field.setSelectionRange(offset, offset + 5, 'backward');
+      field.scrollTop = Math.floor((field.scrollHeight - field.clientHeight) / 2);
+    }, longText.indexOf(lines[90]));
+    const before = await page.$eval(source, readPosition);
+    assert.ok(before.scrollTop > 0 && before.direction === 'backward');
+    await clickButton(page, tabs, '正文预览');
+    await page.waitForSelector('.markdown-preview', {visible:true});
+    await clickButton(page, tabs, 'Markdown 源码');
+    await page.waitForSelector(source);
+    const after = await page.$eval(source, readPosition);
+    assert.equal(await page.$eval(source, field => field.value), longText);
+    await writeFile(join(studio, 'test-results', 'ux-capture', 'long-selection.json'), JSON.stringify({before, after}));
+    if (process.env.STUDIO_UX_STAGE !== 'before') assert.deepEqual(after, before);
+
   });
 }
