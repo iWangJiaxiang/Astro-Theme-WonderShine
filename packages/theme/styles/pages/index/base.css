@@ -68,6 +68,10 @@
     }
 }
 
+@media (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+    .home-slide[hidden] .home-slide-copy { visibility: hidden; }
+}
+
 @media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
     .home-carousel[data-step] { --slide-offset: 100%; }
     .home-carousel[data-step="-1"] { --slide-offset: -100%; }

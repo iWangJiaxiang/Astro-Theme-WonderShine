@@ -163,7 +163,7 @@ export async function checkBrowser(options = demo) {
           const previous = carousel.querySelector('.home-slide:not([hidden])');
           carousel.querySelector('[data-step="1"]').click();
           const active = carousel.querySelector('.home-slide:not([hidden])');
-          const transitions = [...active.getAnimations(), ...scope.getAnimations()].filter(a => a instanceof CSSTransition);
+          const transitions = [...active.getAnimations(), ...previous.getAnimations(), ...scope.getAnimations()].filter(a => a instanceof CSSTransition);
           for (const animation of transitions) {
             animation.pause();
             animation.currentTime = animation.effect.getTiming().duration / 2;
@@ -173,6 +173,7 @@ export async function checkBrowser(options = demo) {
             opacity: Number(getComputedStyle(active).opacity),
             x: active.getBoundingClientRect().left - carousel.getBoundingClientRect().left,
             outgoingInert: previous.inert,
+            outgoingTitle: getComputedStyle(previous.querySelector('.home-slide-copy')).visibility,
           };
         });
         const resumeSwitch = () => page.evaluate(() => {
@@ -185,6 +186,7 @@ export async function checkBrowser(options = demo) {
           const mid = await sampleSwitch();
           assert.ok(mid.outgoingInert && mid.opacity > 0 && mid.opacity < 1, JSON.stringify(mid));
           assert.ok(mid.properties.includes('--home-cover-color'), JSON.stringify(mid));
+          assert.equal(mid.outgoingTitle, 'hidden');
           await page.screenshot({path:path.join(screenshots,'blog-home-crossfade.png')});
           await resumeSwitch();
           await finishLayout();
