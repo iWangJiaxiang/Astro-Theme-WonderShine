@@ -14,3 +14,14 @@ export default function LibraryFilterToggle({ language, status }: { language: st
     <Icon name="chevron-down" size={16} />
   </button>;
 }
+
+export function ClearLibraryFilters({ searchId, onClear }: { searchId: string; onClear: () => void }) {
+  useSignals();
+  return <>
+    <p className="muted">{t("试试其他关键词或筛选条件。")}</p>
+    <button type="button" className="secondary" onClick={() => {
+      onClear();
+      document.getElementById(searchId)?.focus();
+    }}>{t("清除筛选")}</button>
+  </>;
+}
