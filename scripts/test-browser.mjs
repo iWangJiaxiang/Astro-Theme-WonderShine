@@ -121,57 +121,37 @@ export async function checkBrowser(options = demo) {
         const submenu = menu + ' + .menus_item_child';
         const drawer = '#sidebar-menus[data-home-drawer]';
         const trigger = '#toggle-menu button';
-        assert.equal(await page.$eval('#home-threads-title', heading => heading.textContent), prefix ? '最新动态' : 'Latest thread');
-        assert.deepEqual(await page.$$eval('.home-threads a', links => links.map(link => link.pathname)), [prefix + '/threads/', thread]);
-        assert.equal(await page.$$eval('#home_top > section', cards => cards.length), 1);
-        assert.equal(await page.$('.compact-more'), null);
-        assert.ok(await page.$('#recent-top-post-group ~ .home-threads'));
-        assert.equal(await page.$eval('#todayCard', link => link.pathname), prefix + '/articles/welcome/');
-        const recommendations = '#recommendations-toggle';
-        const recommendationLink = '#home-recommendations .recommendation-link';
-        assert.equal(await page.$eval(recommendationLink, link => link.pathname), prefix + '/collections/field-notes/first/');
-        const activeRecommendationPreloads = () => page.$$eval('#topGroup link[rel="preload"][as="image"]', links =>
-          links.filter(link => matchMedia(link.media).matches).map(link => link.parentElement.className));
         await page.setViewport({width:1440,height:900});
-        assert.deepEqual(await activeRecommendationPreloads(), ['todayCard']);
-        await page.waitForSelector(recommendations, {visible:true});
-        await page.waitForSelector('#banners', {visible:true});
-        if (!prefix) {
-          const heights = await page.$eval('#banners', banner => {
-            const iconGroup = document.createElement('div');
-            iconGroup.className = 'tags-group-all';
-            iconGroup.style.height = '80rem';
-            banner.prepend(iconGroup);
-            try {
-              const expected = 328 + parseFloat(getComputedStyle(document.documentElement).fontSize) / 2;
-              const row = document.querySelector('#recent-post-top').getBoundingClientRect().height;
-              return [expected, row, banner.getBoundingClientRect().height,
-                document.querySelector('#todayCard').getBoundingClientRect().height];
-            } finally {
-              iconGroup.remove();
-            }
-          });
-          const [expected, ...actual] = heights;
-          assert.ok(actual.every(height => Math.abs(height - expected) < 1), JSON.stringify(heights));
-        }
-        assert.equal(await page.$eval(recommendationLink, link => link.checkVisibility({visibilityProperty:true})), false);
-        await finishLayout();
-        await page.screenshot({path:path.join(screenshots, 'blog-' + name + '-featured.png')});
-        await page.click(recommendations);
-        await page.waitForSelector(recommendationLink, {visible:true});
-        await finishLayout();
-        await page.waitForFunction(() => !document.querySelector('#todayCard').checkVisibility({visibilityProperty:true}));
-        await page.screenshot({path:path.join(screenshots, 'blog-' + name + '-recommendations.png')});
-        await page.mouse.move(0,0);
-        await page.waitForSelector(recommendations + '[aria-expanded="false"]');
-        await page.focus(recommendations);
-        await page.keyboard.press('Enter');
-        await page.waitForSelector(recommendations + '[aria-expanded="true"]');
-        await page.focus(recommendationLink);
-        await page.keyboard.press('Escape');
-        await page.waitForSelector(recommendations + '[aria-expanded="false"]');
-        assert.equal(await page.$eval(recommendations, button => button === document.activeElement), true);
-        await page.$eval(recommendations, button => button.blur());
+        assert.equal(await page.$eval('#home-threads-title', h=>h.textContent),prefix?'最近动态':'Recent threads');
+        assert.equal(await page.$eval('.home-threads-more', a=>a.pathname),prefix+'/threads/');
+        const notes=await page.$$eval('.home-feed-clip li', items=>items.map(item=>({
+          path:item.querySelector('.home-thread').pathname,
+          comment:item.querySelector('.home-thread-comment')?.getAttribute('href')??null,
+        })));
+        assert.equal(notes.length,3);
+        assert.equal(notes[0].path,thread);
+        assert.deepEqual(notes.map(note=>note.comment),notes.map((note,i)=>prefix||i===1?null:note.path+'#post-comment'));
+        const slide='.home-slide:not([hidden])';
+        const coverTone=()=>page.$eval('#body-wrap',el=>el.style.getPropertyValue('--home-cover-color'));
+        await page.waitForFunction(()=>document.querySelector('#body-wrap').style.getPropertyValue('--home-cover-color'));
+        const initialColor=await coverTone();
+        assert.equal(await page.$eval(slide,a=>a.pathname),prefix+'/articles/welcome/');
+        assert.equal(await page.$$eval('.home-carousel link[rel=preload]',links=>links.filter(link=>matchMedia(link.media).matches).length),1);
+        assert.ok(await page.$eval('.home-highlights',panel=>panel.querySelector('.home-carousel').getBoundingClientRect().right<=panel.querySelector('.home-threads').getBoundingClientRect().left+1));
+        const authorContent=await page.$eval('#aside-content .card-info',card=>card.innerHTML);
+        await page.screenshot({path:path.join(screenshots,'blog-'+name+'-featured.png')});
+        await page.click('.home-slide-controls [data-step="1"]');
+        assert.equal(await page.$eval(slide,a=>a.pathname),prefix+'/collections/field-notes/first/');
+        await page.waitForFunction(initial=>{const color=document.querySelector('#body-wrap').style.getPropertyValue('--home-cover-color');return color&&color!==initial;},{},initialColor);
+        assert.equal(await page.$eval('#aside-content .card-info',card=>card.innerHTML),authorContent);
+        await page.screenshot({path:path.join(screenshots,'blog-'+name+'-recommendations.png')});
+        await page.keyboard.press('ArrowLeft');
+        assert.equal(await page.$eval(slide,a=>a.pathname),prefix+'/articles/welcome/');
+        await page.$eval('.home-feed-clip ol',list=>{list.lastElementChild.style.minHeight='600px'});
+        await page.waitForSelector('.home-feed-clip[data-overflow]');
+        await page.$eval('.home-feed-clip ol',list=>{list.style.height='40px';list.lastElementChild.style.minHeight=''});
+        await page.waitForSelector('.home-feed-clip:not([data-overflow])');
+        await page.$eval('.home-feed-clip ol',list=>list.style.removeProperty('height'));
 
         for (const width of [1440, 1165]) {
           await page.setViewport({width, height:900});
@@ -193,10 +173,8 @@ export async function checkBrowser(options = demo) {
         await page.waitForSelector('.home-thread', {visible:true});
         await finishLayout();
         assert.equal(await page.$eval(menu, link => link.checkVisibility({visibilityProperty:true})), false);
-        await page.waitForSelector(recommendationLink, {visible:true});
-        assert.equal(await page.$eval('#todayCard', link => link.checkVisibility()), false);
-        assert.deepEqual(await activeRecommendationPreloads(), ['recommendation-link']);
-        assert.ok(await page.$eval('#bannerGroup .banners-link', links => links.checkVisibility()));
+        assert.equal(await page.$eval('#aside-content .card-info',card=>card.checkVisibility()),false);
+        assert.ok(await page.$eval('.home-highlights',panel=>panel.querySelector('.home-carousel').getBoundingClientRect().bottom<=panel.querySelector('.home-threads').getBoundingClientRect().top+1));
         await page.screenshot({path:path.join(screenshots, 'blog-' + name + '-mobile.png')});
         await page.evaluate(() => window.scrollTo({ top: 280, behavior: 'instant' }));
         await page.waitForSelector('#page-header.nav-fixed #randomPost_button');
@@ -242,12 +220,7 @@ export async function checkBrowser(options = demo) {
         if (!prefix) {
           await page.setViewport({width:320,height:720});
           await page.waitForSelector(trigger, {visible:true});
-          assert.ok(await page.$eval('#recent-post-top', row => {
-            row.scrollLeft = row.scrollWidth;
-            const scrolled = row.scrollLeft > 0;
-            row.scrollLeft = 0;
-            return scrolled && document.documentElement.scrollWidth <= innerWidth;
-          }));
+          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
           const layout = await page.evaluate(() => {
             const link = document.querySelector('#site-name');
             const title = link.querySelector('span');

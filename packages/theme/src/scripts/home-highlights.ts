@@ -1,0 +1,85 @@
+export {};
+
+interface CoverSampler {
+  getColorAsync(source:HTMLImageElement|string, options:{algorithm:'dominant'}):Promise<{hex:string}>;
+}
+const browser = window as Window & {
+  getScript:(url:string)=>Promise<unknown>;
+  FastAverageColor?: new () => CoverSampler;
+};
+
+function initHomeHighlights() {
+  const panel=document.querySelector<HTMLElement>('[data-home-highlights]');
+  if (!panel || panel.dataset.ready) return;
+  panel.dataset.ready='true';
+  const slides=Array.from(panel.querySelectorAll<HTMLAnchorElement>('.home-slide'));
+  const controls=panel.querySelector<HTMLElement>('.home-slide-controls');
+  const scope=panel.closest<HTMLElement>('#body-wrap');
+  const colors=new WeakMap<HTMLImageElement,string>();
+  let current=0;
+  async function syncColor() {
+    const slide=slides[current];
+    const image=slide?.querySelector('img');
+    const apply=(color?:string)=>{
+      if (!scope || !panel?.isConnected || slides[current]!==slide) return;
+      if (color) scope.style.setProperty('--home-cover-color',color);
+      else scope.style.removeProperty('--home-cover-color');
+    };
+    apply(image&&colors.get(image));
+    if (!image || colors.has(image)) return;
+    try {
+      if (!browser.FastAverageColor) await browser.getScript('/libs/fast-average-color/index.browser.min.js');
+      if (!browser.FastAverageColor || !panel?.isConnected || slides[current]!==slide) return;
+      await image.decode();
+      const url=new URL(image.currentSrc || image.src,location.href);
+      // Read same-origin pixels directly; remote covers need an anonymous CORS image.
+      const sample=await new browser.FastAverageColor().getColorAsync(url.origin===location.origin?image:url.href,{algorithm:'dominant'});
+      colors.set(image,sample.hex);
+      apply(sample.hex);
+    } catch {
+      apply();
+    }
+  }
+  syncColor();
+  if (controls) {
+    controls.hidden=false;
+    const counter=controls.querySelector('span')!;
+    function advance(step:number) {
+      slides[current].hidden=true;
+      current=(current+step+slides.length)%slides.length;
+      slides[current].hidden=false;
+      counter.textContent=`${current+1} / ${slides.length}`;
+      syncColor();
+    }
+    controls.querySelectorAll<HTMLButtonElement>('button').forEach(button=>{
+      button.addEventListener('click',()=>advance(Number(button.dataset.step)));
+    });
+    const carousel=controls.parentElement!;
+    carousel.addEventListener('keydown',event=>{
+      if (event.key!=='ArrowLeft' && event.key!=='ArrowRight') return;
+      event.preventDefault();
+      const focusedSlide=slides[current]===document.activeElement;
+      advance(event.key==='ArrowRight'?1:-1);
+      if (focusedSlide) slides[current].focus();
+    });
+  }
+
+  const clip=panel.querySelector<HTMLElement>('.home-feed-clip');
+  const list=clip?.querySelector('ol');
+  if (!clip || !list) return;
+  const updateClip=()=>{
+    const bounds=clip.getBoundingClientRect();
+    const overflow=list.getBoundingClientRect().bottom>bounds.bottom+1;
+    clip.toggleAttribute('data-overflow',overflow);
+    for (const link of list.querySelectorAll('a')) {
+      link.inert=overflow && link.getBoundingClientRect().top>=bounds.bottom-1;
+    }
+  };
+  const observer=new ResizeObserver(updateClip);
+  observer.observe(clip);
+  observer.observe(list);
+  updateClip();
+  document.addEventListener('astro:before-swap',()=>observer.disconnect(),{once:true});
+}
+initHomeHighlights();
+document.addEventListener('astro:page-load',initHomeHighlights);
