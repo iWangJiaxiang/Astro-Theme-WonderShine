@@ -139,6 +139,7 @@ export async function checkBrowser(options = demo) {
         assert.equal(await page.$$eval('.home-carousel link[rel=preload]',links=>links.filter(link=>matchMedia(link.media).matches).length),1);
         assert.ok(await page.$eval('.home-highlights',panel=>panel.querySelector('.home-carousel').getBoundingClientRect().right<=panel.querySelector('.home-threads').getBoundingClientRect().left+1));
         const authorContent=await page.$eval('#aside-content .card-info',card=>card.innerHTML);
+        await finishLayout();
         await page.screenshot({path:path.join(screenshots,'blog-'+name+'-featured.png')});
         await page.click('.home-slide-controls [data-step="1"]');
         assert.equal(await page.$eval(slide,a=>a.pathname),prefix+'/collections/field-notes/first/');

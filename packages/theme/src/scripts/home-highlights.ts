@@ -1,7 +1,7 @@
 export {};
 
 interface CoverSampler {
-  getColorAsync(source:HTMLImageElement|string, options:{algorithm:'dominant'}):Promise<{hex:string}>;
+  getColor(source:HTMLCanvasElement, options:{algorithm:'dominant'; ignoredColor:number[]}):{hex:string; value:number[]};
 }
 const browser = window as Window & {
   getScript?:(url:string)=>Promise<unknown>;
@@ -31,9 +31,22 @@ function initHomeHighlights() {
       if (!browser.FastAverageColor) await browser.getScript?.('/libs/fast-average-color/index.browser.min.js');
       if (!browser.FastAverageColor || !panel?.isConnected || slides[current]!==slide) return;
       await image.decode();
-      const url=new URL(image.currentSrc || image.src,location.href);
-      // Read same-origin pixels directly; remote covers need an anonymous CORS image.
-      const sample=await new browser.FastAverageColor().getColorAsync(url.origin===location.origin?image:url.href,{algorithm:'dominant'});
+      const url = new URL(image.currentSrc || image.src, location.href);
+      let source = image;
+      if (url.origin !== location.origin) {
+        source = new Image();
+        source.crossOrigin = 'anonymous';
+        source.src = url.href;
+        await source.decode();
+      }
+      // The full-image draw also gives viewBox-only SVGs a concrete raster viewport.
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 48;
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+      const sample = new browser.FastAverageColor().getColor(canvas, {algorithm:'dominant', ignoredColor:[0,0,0,0]});
+      if (!sample.value[3]) return;
       colors.set(image,sample.hex);
       apply(sample.hex);
     } catch {
