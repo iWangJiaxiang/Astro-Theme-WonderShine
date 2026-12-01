@@ -168,7 +168,7 @@ export async function captureKeyboard(page, directory, scenario, phase) {
           if (!metrics.focused || !metrics.focusVisible || metrics.focusStyle === 'none' || metrics.focusWidth < 2 ||
               metrics.focusContrast < 3 || (mode === 'forced') !== metrics.forcedColors)
             failures.push(name + '-' + mode + ': writing focus');
-          if (scenario === 'dashboard' && metrics.placeholderContrast < 4.5)
+          if (metrics.placeholderContrast < 4.5)
             failures.push(name + '-' + mode + ': placeholder contrast');
         }
       }

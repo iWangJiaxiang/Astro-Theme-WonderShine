@@ -42,8 +42,9 @@ export async function captureUxVariants({ page, capture, click }) {
   await capture('page-subscribe-appended-dirty', {
     beforeEvidence: () => page.waitForSelector(music + ':disabled'),
   });
-  await page.locator(follow).fill(original);
+  await page.locator('.embedded-settings .settings-discard').click();
   await page.waitForSelector(music + ':enabled');
+  assert.equal(await page.$eval(follow, node => node.value), original);
 
   await click('合集管理');
   const create = '.content-library .page-heading button.primary';

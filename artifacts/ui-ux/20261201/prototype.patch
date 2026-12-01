@@ -157,7 +157,7 @@ index 6814ea3..e3cf534 100644
                            ? t("主题色需要六位十六进制值，例如 #425AEF。")
                            : t("颜色格式暂时无法预览。"),
 diff --git a/apps/studio/src/composer.css b/apps/studio/src/composer.css
-index a4a028e..42c64d9 100644
+index a4a028e..b072b8c 100644
 --- a/apps/studio/src/composer.css
 +++ b/apps/studio/src/composer.css
 @@ -23,8 +23,7 @@
@@ -166,7 +166,7 @@ index a4a028e..42c64d9 100644
  }
 -.thread-composer .markdown-source::placeholder { color: var(--studio-muted); opacity: .8; }
 -.thread-composer .markdown-source:focus { box-shadow: inset 3px 0 color-mix(in srgb,var(--wjx-theme) 36%,transparent); }
-+.thread-composer .markdown-source::placeholder { color: var(--studio-muted); opacity: 1; }
++.markdown-source::placeholder { color: var(--studio-muted); opacity: 1; }
  .thread-composer .markdown-preview { padding: 18px 26px; min-height: 142px; }
  .thread-composer .composer-recovery { margin: 6px 24px; padding: 8px 11px; border: 0; border-radius: 6px; gap: 12px; font-size: 11px; color: var(--studio-muted); background: var(--form-surface); }
  .thread-composer .composer-recovery .text-button { font-size: 11px; padding: 1px 3px; }
