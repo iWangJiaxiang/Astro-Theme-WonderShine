@@ -222,8 +222,8 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
         {pending && <dialog ref={dialog} className="publish-dialog workspace-confirm" aria-labelledby="workspace-confirm-heading"
           onCancel={event => { if (event.target === event.currentTarget) { event.preventDefault(); if (!busy) setPending(null); } }}>
           <h2 id="workspace-confirm-heading" tabIndex={-1}>{t(pending === 'uncommit' ? '清空待推送记录' : pending === 'merge' ? '处理合并冲突' : pending === 'discard' ? '还原工作区' : pending === 'commit' ? '本地保存' : pending === 'sync' ? '同步 Git' : '保存并同步')}</h2>
-          <p><strong>{status.branch}</strong>{(pending === 'sync' || pending === 'publish') && <> · {t('待推送提交')} {status.ahead}</>}</p>
-          {(pending === 'commit' || pending === 'publish') && <p>{t('提交说明')} · {message}</p>}
+          <p><strong>{status.branch}</strong>{(pending === 'sync' || pending === 'publish') && <> {t('待推送提交')} {status.ahead}</>}</p>
+          {(pending === 'commit' || pending === 'publish') && <p>{t('提交说明')} {message}</p>}
           {pending === 'merge' && <>
             <p>{t('为每个冲突文件选择要保留的版本。合并只提交到本地。')}</p>
             {status.mergeFiles?.map(file => <label className="merge-file" key={file.path}>

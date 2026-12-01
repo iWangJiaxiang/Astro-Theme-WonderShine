@@ -325,7 +325,7 @@ const MediaUpload: StudioComponent<Props, Events> = component<Props, Events>(
                   element(
                     "p",
                     { className: classes("muted small") },
-                    t("拖拽上传 · 每张最多 {limit} MB", {
+                    t("拖拽上传，每张最多 {limit} MB", {
                       limit: maxFileSize.value / 1024 / 1024,
                     }),
                   ),

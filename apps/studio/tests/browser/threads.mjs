@@ -51,6 +51,12 @@ try {
     await page.waitForFunction(() => ![...document.querySelectorAll('button')].some(button => button.innerText.includes('正在保存')));
     assert.equal(await page.$('.notice.error'), null);
   };
+  const createEnglishTranslation = async () => {
+    await click('＋ 添加语言');
+    await page.select('.language-target select', 'en');
+    await click('创建译文');
+    await page.waitForFunction(() => document.querySelector('.path-label')?.textContent.endsWith('index.en.md'));
+  };
   const path = () => page.$eval('.path-label', node => node.textContent);
   const metadata = async path => parse(splitDocument(await readFile(join(base, 'site', path), 'utf8')).header);
   const choose = chooser(page);
@@ -69,9 +75,9 @@ try {
   const editedTopic = await metadata(topicPath);
   assert.equal(String(editedTopic.date), String(initialTopic.date));
   assert.notEqual(String(editedTopic.updated), String(initialTopic.updated));
-  await click('本地保存 · 可发布'); await saved(); assert.equal((await metadata(topicPath)).draft, false);
+  await click('本地保存（可发布）'); await saved(); assert.equal((await metadata(topicPath)).draft, false);
   await page.screenshot({ path: join(screenshots, 'topic-editor-desktop.png'), fullPage: true });
-  await click('en · 创建译文草稿'); await page.waitForFunction(() => document.querySelector('.path-label')?.textContent.endsWith('index.en.md'));
+  await createEnglishTranslation();
   assert.equal(await page.$eval('.markdown-source', input => input.value), '更新介绍，创建时间保持不变。');
   await fill('.title-field input', 'Writing over time'); await fill('.markdown-source', 'An introduction to this topic.');
   await click('保存草稿'); await saved();
@@ -91,7 +97,8 @@ try {
   assert.deepEqual(thread.extra.topics, [initialTopic.extra.id]);
   assert.equal(thread.extra.thread_root, undefined); assert.equal(thread.extra.reply_to, undefined);
   await click('保存动态'); await saved(); assert.equal((await metadata(threadPath)).draft, false);
-  await click('en · 创建译文草稿'); await page.waitForFunction(() => document.querySelector('.path-label')?.textContent.endsWith('index.en.md'));
+  if (!await page.$('.language-versions')) await click('更多选项');
+  await createEnglishTranslation();
   assert.equal(await page.$eval('.markdown-source', input => input.value), '记录一个独立的想法。');
   await fill('.markdown-source', 'An independent thought.'); await click('保存草稿'); await saved();
   const translated = await metadata(await path());

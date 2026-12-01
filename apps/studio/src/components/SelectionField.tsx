@@ -345,7 +345,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                   props.compact && compactValues.value.length
                     ? compactValues.value
                         .map((value) => labels.value.get(value) || value)
-                        .join(" · ")
+                        .join(t("、"))
                     : undefined,
                 className: classes("secondary choice-trigger"),
                 onClick: domEvent(($event: Event) => {
@@ -371,7 +371,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                       compactValues.value.length
                         ? compactValues.value
                             .map((value) => labels.value.get(value) || value)
-                            .join(" · ")
+                            .join(t("、"))
                         : props.label,
                     ),
                   )
@@ -623,7 +623,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                           : visibleChoice.value
                             ? t("已选：{label}", { label: visibleChoice.value.label })
                             : t("单选"),
-                        " · ",
+                        " ",
                         t("共 {count} 项", { count: options.value.length }),
                       ),
                       element(

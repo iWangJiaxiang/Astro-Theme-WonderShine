@@ -12,6 +12,6 @@ export const translateOptions = <T extends { label: string }>(options: T[]) => o
 export function setLocale(value: string) { if (value === 'en' || value === 'zh-CN') locale.value = value; }
 watch(locale, value => {
   document.documentElement.lang = value;
-  document.title = `${t('创作中心')} · Wonder Shine`;
+  document.title = `${t('创作中心')} - Wonder Shine`;
   try { localStorage.setItem(localeStorageKey, value); } catch { /* The current session can still switch language. */ }
 }, { immediate: true, flush: 'sync' });

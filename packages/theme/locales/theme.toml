@@ -242,7 +242,7 @@ ui_copy_link = "复制链接"
 
 current_language = "当前语言"
 page_translation = "查看此页译文"
-language_home_fallback = "暂无译文 · 前往该语言首页"
+language_home_fallback = "暂无译文，前往该语言首页"
 
 [en]
 empty_language_content = "No published content in this language yet."
@@ -488,4 +488,4 @@ ui_copy_link = "Copy link"
 
 current_language = "Current language"
 page_translation = "View this page"
-language_home_fallback = "No translation \u00b7 Visit language home"
+language_home_fallback = "No translation. Visit language home."

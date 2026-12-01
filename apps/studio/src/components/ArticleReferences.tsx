@@ -359,15 +359,15 @@ const ArticleReferences: StudioComponent<Props, Events> = component<
                                     element(
                                       "small",
                                       null,
-                                      linkedArticles.value.has(key(item)) ? t("已添加此引用") + " · " : "",
+                                      linkedArticles.value.has(key(item)) ? t("已添加此引用") + " " : "",
                                       item.lang,
-                                      " · ",
+                                      " ",
                                       t(item.draft ? "草稿" : "已发布"),
                                       item.lang !== props.language
                                         ? element(
                                             Fragment,
                                             null,
-                                            " · ",
+                                            " ",
                                             t("缺少 {language} 译文", {
                                               language: props.language,
                                             }),

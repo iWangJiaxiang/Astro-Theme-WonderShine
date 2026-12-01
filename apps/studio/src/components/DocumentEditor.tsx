@@ -141,8 +141,8 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
       const direct = publish && isThread && saveMode.value === "local" && saveContext.value.workspaceCanSync;
       const readyToSync = () => direct && revision.value && !dirty.value && values.value.draft === false;
       const label = direct || (publish && isThread && saveMode.value === "remote") ? "发布动态"
-        : saveMode.value === "branch" ? "分支保存 · 可发布"
-        : saveMode.value === "remote" ? "远端保存 · 可发布" : isThread ? "保存动态" : "本地保存 · 可发布";
+        : saveMode.value === "branch" ? "分支保存（可发布）"
+        : saveMode.value === "remote" ? "远端保存（可发布）" : isThread ? "保存动态" : "本地保存（可发布）";
       return element(SaveButton, {
         mode: saveMode.value,
         showModes: !isThread || threadAdvanced.value,
@@ -300,7 +300,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
           item.draft ? t("草稿") : "",
         ]
           .filter(Boolean)
-          .join(" · "),
+          .join(" "),
         searchTerms: topicItems.value
           .filter(
             (topic) =>
@@ -1201,7 +1201,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                       },
                       t("页面设置"),
                       settingsDirty.value
-                        ? element("span", { "aria-label": t("未保存") }, " ·")
+                        ? ` ${t("未保存")}`
                         : null,
                     ),
                   )
@@ -1506,7 +1506,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     "div",
                     { className: classes("list-footer") },
                     dirty.value
-                      ? t("有未保存的更改 · 已在此浏览器备份")
+                      ? t("有未保存的更改，已在此浏览器备份")
                       : t(revision.value ? "已保存" : "尚未保存"),
                   ),
                 ),
@@ -2156,7 +2156,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                       "span",
                       { className: classes("muted small") },
                       dirty.value
-                        ? t("有未保存的更改 · 已在此浏览器备份")
+                        ? t("有未保存的更改，已在此浏览器备份")
                         : t(revision.value ? "已保存" : "尚未保存"),
                     ),
                     element(

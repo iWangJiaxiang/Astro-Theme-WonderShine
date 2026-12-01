@@ -168,8 +168,8 @@ export function NativeUpdates({ children }: { children?: (controls: ReactNode) =
     {children ? children(controls) : controls}
     {release && <aside className="native-update-notice" aria-label={t('App 更新')}>
       <div><strong>{t('Studio {version} 可更新', { version: release.version })}</strong>
-        {release.apk && <small> · {megabytes(release.apk.size)}</small>}
-        {phase === 'downloading' && <div role="status">{t('正在下载更新')} · {megabytes(progress.bytes)}
+        {release.apk && <small> ({megabytes(release.apk.size)})</small>}
+        {phase === 'downloading' && <div role="status">{t('正在下载更新')} {megabytes(progress.bytes)}
           <progress aria-label={t('正在下载更新')} value={progress.total ? progress.bytes : undefined} max={progress.total || 1} /></div>}
         {feedback}
       </div>

@@ -73,7 +73,7 @@ export function renderFeed(site: Site, feed: Feed): string {
   const limit = Number.isInteger(config.feed_limit) && config.feed_limit >= 0 ? config.feed_limit : eligible.length;
   const items = eligible.slice(0, limit);
   const custom = feed.kind === 'threads' || feed.kind === 'timeline';
-  const title = `${config.title || ''}${custom ? feed.kind === 'threads' ? ' · Threads' : ' · Timeline' : feed.titleSuffix ? ` - ${feed.titleSuffix}` : ''}`;
+  const title = `${config.title || ''}${custom ? feed.kind === 'threads' ? ' - Threads' : ' - Timeline' : feed.titleSuffix ? ` - ${feed.titleSuffix}` : ''}`;
   const link = absolute(feed.sectionPath || (feed.lang === site.defaultLanguage ? '/' : `/${feed.lang}/`));
   const self = absolute(`/${feed.path}.xml`);
   const updated = new Date(Math.max(0, ...items.map(doc => activeTimestamp(doc) * 1000))).toISOString();

@@ -75,7 +75,7 @@ const ValueEditor: StudioComponent<Props, Events> = component<Props, Events>(
         .filter(([, value]) => Array.isArray(value))
         .map(
           ([key, value]) =>
-            `${t(fieldLabels[key] || key)} · ${(value as Json[]).length}`,
+            `${t(fieldLabels[key] || key)} (${(value as Json[]).length})`,
         )
         .join(" / ");
     }

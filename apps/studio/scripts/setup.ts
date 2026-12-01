@@ -33,7 +33,7 @@ async function main() {
     } finally { muted = false; if (hidden) process.stdout.write('\n'); }
   };
   try {
-    console.log(say('Creator Studio setup · Ctrl+C cancels without saving. Passwords and tokens are hidden.', '创作中心首次设置 · Ctrl+C 取消，不写入配置。密码与 token 输入不回显。'));
+    console.log(say('Creator Studio setup. Ctrl+C cancels without saving. Passwords and tokens are hidden.', '创作中心首次设置。Ctrl+C 取消，不写入配置。密码与 token 输入不回显。'));
     let mode = '';
     while (!['1', '2'].includes(mode)) mode = await ask('Content source: 1 local site, 2 HTTPS Git', '内容来源：1 本地站点，2 HTTPS Git', '1');
     let siteRoot: string | undefined;

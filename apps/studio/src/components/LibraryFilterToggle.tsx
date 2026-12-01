@@ -10,7 +10,7 @@ export default function LibraryFilterToggle({ language, status }: { language: st
   return <button type="button" className="library-filter-toggle" aria-expanded={expanded}
     onClick={() => setExpanded(!expanded)}>
     <strong>{t("筛选")}</strong>
-    <span>{[language, label].filter(Boolean).join(" · ")}</span>
+    <span>{[language, label].filter(Boolean).join(" ")}</span>
     <Icon name="chevron-down" size={16} />
   </button>;
 }

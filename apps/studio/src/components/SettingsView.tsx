@@ -117,7 +117,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
     const posts = computed<Choice[]>(() =>
       postItems.value.map((item) => ({
         value: item.path.replace(/^content\//, ""),
-        label: `${item.title} · ${t("文件位置")}：${item.path.replace(/^content\//, "")}`,
+        label: `${item.title} (${t("文件位置")}：${item.path.replace(/^content\//, "")})`,
       })),
     );
     const links = ref<Choice[]>([]),
