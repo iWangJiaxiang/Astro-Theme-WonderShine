@@ -1,6 +1,6 @@
 {
   "name": "@wondershine/theme",
-  "version": "0.3.1",
+  "version": "0.3.2-canary.46571007270",
   "description": "WonderShine: an Astro theme for articles, threads and multilingual publishing",
   "type": "module",
   "license": "AGPL-3.0-or-later",
