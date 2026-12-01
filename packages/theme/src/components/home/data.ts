@@ -1,6 +1,6 @@
 import type {Site,Document} from '../../lib/types';
-import {isPublic,taxonomyDocuments,taxonomyName,taxonomySlug} from '../../lib/queries';
-import {localizeData,localizeUrl} from '../../lib/locale';
+import {articles,cover,isPublic,taxonomyDocuments,taxonomyName,taxonomySlug} from '../../lib/queries';
+import {localizeConfig,localizeData,localizeUrl} from '../../lib/locale';
 export function taxonomyTerms(site:Site,lang:string,kind:string,configuredOnly=false) {
   const docs=taxonomyDocuments(site,lang,kind),data=localizeData(site,lang);
   const configured=[...(data.post?.[kind]||[])].sort((a,b)=>(a.index||0)-(b.index||0));
@@ -19,4 +19,19 @@ export function pageNumbers(page:number,pages:number):(number|'…')[] {
   const output:(number|'…')[]=[];
   selected.forEach((number,index)=>{if(index&&number-selected[index-1]>1)output.push('…');output.push(number)});
   return output;
+}
+
+export function homeRecommendations(site:Site,lang:string) {
+  const top=localizeConfig(site,lang).extra.top, data=localizeData(site,lang);
+  const settings=top.banner_right.recommend_post;
+  const sources:string[]=data.post?.recommend_posts||[];
+  const selected:Document[]=settings.type==='latest'||!sources.length ? articles(site,lang)
+    : sources.map(source=>featuredDocument(site,source,lang)).filter((post):post is Document=>!!post);
+  const today=data.post?.today_recommend||{};
+  const featured=today.post_path ? featuredDocument(site,today.post_path,lang) : !today.url ? selected[0] : undefined;
+  const daily=top.banner_right.today_recommend.enable ? (featured
+    ? {url:featured.url,title:featured.title,cover:cover(featured,site)}
+    : !today.post_path && today.url ? {...today,url:localizeUrl(today.url,lang,site)} : undefined) : undefined;
+  const posts=selected.filter(post=>post.url!==daily?.url).slice(0,Math.min(6,settings.max_posts||6));
+  return {daily,posts,today};
 }
