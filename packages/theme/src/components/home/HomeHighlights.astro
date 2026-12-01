@@ -30,9 +30,12 @@ const aboveFold=!(top.above?.enable_above??top.above?.enable);
       <span class="home-slide-copy"><strong>{slide.title}</strong><small><i class="icon-star" aria-hidden="true"/> {i===0&&daily&&recommendations?.today.small_title||featured}</small></span>
     </a>)}
     {slides.length>1&&<div class="home-slide-controls" hidden>
-      <button type="button" data-step="-1" aria-label={tr('previous_post')}>‹</button>
+      <div class="home-slide-dots">
+        {slides.map((slide,i)=><button type="button" data-page={i} aria-label={slide.title || `${i+1} / ${slides.length}`} aria-pressed={i===0?'true':'false'}/>)}
+      </div>
+      <button type="button" data-step="-1" aria-label={tr('previous_post')}><i class="icon-chevron-left" aria-hidden="true"/></button>
       <span aria-live="polite" aria-atomic="true">1 / {slides.length}</span>
-      <button type="button" data-step="1" aria-label={tr('next_post')}>›</button>
+      <button type="button" data-step="1" aria-label={tr('next_post')}><i class="icon-chevron-right" aria-hidden="true"/></button>
     </div>}
   </section>}
   <section class="home-threads" aria-labelledby="home-threads-title">
