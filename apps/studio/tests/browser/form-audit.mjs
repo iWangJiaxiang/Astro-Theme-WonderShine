@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { prepareUxVariants, captureUxVariants } from './ux-variants.mjs';
+import { captureKeyboard } from './ux-keyboard.mjs';
+import { captureWorkspace } from './ux-workspace.mjs';
+import { uxViewports, prepareCapture, captureEvidence } from './ux-capture.mjs';
 import { auditViewports } from './audit-viewports.mjs';
 import { prepareBrowserFixture } from './site-fixture.mjs';
 import { hashPassword } from '../../server/password.ts';
@@ -14,9 +18,11 @@ import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 const studio = fileURLToPath(new URL('../../', import.meta.url));
 const base = await mkdtemp(join(tmpdir(), 'studio-form-audit-'));
-const screenshots = join(studio, 'test-results/form-audit');
+const uxCapture = process.env.STUDIO_UX_CAPTURE === '1';
+const screenshots = join(studio, 'test-results', uxCapture ? 'ux-capture' : 'form-audit');
 await mkdir(screenshots, { recursive: true });
 await prepareBrowserFixture(join(base, 'site'));
+if (uxCapture) await prepareUxVariants(join(base, 'site'));
 await rm(join(base, 'site/content/articles/welcome/index.zh-CN.md')); // Exercise creation of a missing language version.
 const reserve = createServer(); await new Promise(r => reserve.listen(0, '127.0.0.1', r));
 const port = reserve.address().port; await new Promise(r => reserve.close(r));
@@ -26,17 +32,30 @@ let logs='', browser; server.stderr.on('data',c=>logs+=c);
 const records=[], errors=[];
 try {
  for(let i=0;i<100;i++){try{if((await fetch(origin+'/api/auth/config')).ok)break;}catch{} if(i===99)throw new Error(logs);await new Promise(r=>setTimeout(r,100));}
- browser=await puppeteer.launch({headless:true,executablePath:process.env.STUDIO_TEST_BROWSER||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
+ browser=await puppeteer.launch({headless:true,...(uxCapture ? {args:['--lang=zh-CN']} : {}),executablePath:process.env.STUDIO_TEST_BROWSER||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
  const page=await browser.newPage(); page.setDefaultTimeout(15000);
+ if (uxCapture) await prepareCapture(page);
  page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR:',e.message)}); page.on('dialog',d=>d.accept());
  await page.evaluateOnNewDocument(()=>Object.defineProperty(navigator,'languages',{get:()=>['zh-CN']}));
- await page.setRequestInterception(true);page.on('request',r=>r.url().startsWith(origin)||r.url().startsWith('data:')||r.url().startsWith('blob:')?r.continue():r.abort());
+ let captureAuthConfig = uxCapture ? 'hold' : '', heldAuth;
+ await page.setRequestInterception(true);
+ page.on('request', request => {
+   if (request.url() === origin + '/api/auth/config' && captureAuthConfig === 'hold') {
+     heldAuth = request;
+     return;
+   }
+   if (request.url() === origin + '/api/auth/config' && ['oidc', 'combined'].includes(captureAuthConfig)) {
+     return request.respond({contentType:'application/json', body:JSON.stringify({password:captureAuthConfig === 'combined',oidc:{label:'统一身份登录'}})});
+   }
+   return request.url().startsWith(origin + '/') || request.url().startsWith('data:') || request.url().startsWith('blob:') ? request.continue() : request.abort();
+ });
  const click=async text=>{await page.waitForFunction(text=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim().replace(/^✦\s*/, '')===text&&!b.disabled),{},text);await page.evaluate(text=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim().replace(/^✦\s*/, '')===text&&!b.disabled).click(),text);};
  const closeDialog=async()=>{await page.evaluate(()=>{const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);const cancel=[...dialog.querySelectorAll('button')].find(button=>button.textContent.trim()==='取消');if(!cancel)throw new Error('Dialog has no cancel action');cancel.click();});await page.waitForSelector('dialog[open]:not(.creation-dialog)',{hidden:true});};
  const settle=()=>page.waitForFunction(()=>!document.querySelector('[aria-busy=true]'));
- const capture=async(name,{expand=false}={})=>{
+ const primaryPage = page;
+ const capture=async(name,{page=primaryPage,expand=false,beforeEvidence,sizes}={})=>{
   if(expand)await page.evaluate(()=>{document.querySelectorAll('.main-content details').forEach(e=>e.open=true);document.querySelectorAll('.structured-toggle[aria-expanded=false]').forEach(e=>e.click());});
-  for (const { width, height, screenshot } of await auditViewports(page)) {
+  for (const { width, height, screenshot } of (sizes || (uxCapture ? uxViewports : await auditViewports(page)))) {
    await page.setViewport({width,height,deviceScaleFactor:1});
    await page.evaluate(async()=>{window.scrollTo(0,0);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.allSettled(document.getAnimations().filter(a=>a.playState==='running'&&a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished));});
    const issues=await page.evaluate(()=>{
@@ -80,6 +99,12 @@ try {
    });
    const titleWidth=await page.$eval('.editor-page > .page-heading > div:first-child',e=>e.getBoundingClientRect().width).catch(()=>null);if(width===1024&&titleWidth!==null&&titleWidth<240)issues.push({type:'editor-title-squeezed',width:titleWidth});
    const sidebar=await page.$eval('.sidebar', e=>e.getBoundingClientRect().right).catch(()=>0);if(width===390&&sidebar>1)issues.push({type:'sidebar-obscures-content',right:sidebar});
+   if (uxCapture) {
+     if (beforeEvidence) await beforeEvidence();
+     const evidence = await captureEvidence(page, screenshots, name, width);
+     records.push({name, width, height, issues, ...evidence});
+     continue;
+   }
    const file = screenshot || issues.length ? `${name}-${width}.png` : null;
    if (file) {
      const fullPage = (width === 390 || width === 1440) && !await page.$('dialog[open]');
@@ -87,7 +112,11 @@ try {
    }
    records.push({ name, width, height, file, issues });
   }
-  await page.setViewport({width:1440,height:1000});console.log('Captured '+name);
+  if (uxCapture && ['dashboard', 'article-editor', 'settings-theme'].includes(name)) {
+    await captureKeyboard(page, screenshots, name, process.env.STUDIO_UX_STAGE || 'before');
+  }
+  if (uxCapture) await writeFile(join(screenshots, 'report.json'), JSON.stringify({commit:process.env.GITHUB_SHA, fixture:'site-fixture', records, errors}, null, 2));
+  await page.setViewport({width:1440,height:uxCapture ? 900 : 1000});console.log('Captured '+name);
  };
  // Keep React unloaded while inspecting the actual production document and CSP-compatible startup script.
  const startup = await browser.newPage();
@@ -102,15 +131,76 @@ try {
  if (!darkFirstPaint) throw new Error('Saved dark mode must paint the canvas before React starts');
  await startup.evaluate(() => localStorage.removeItem('studio-theme'));
  await startup.close();
+ if (uxCapture) {
+   await page.goto(origin,{waitUntil:'domcontentloaded'});
+   await page.waitForSelector('.login-panel .loading-panel');
+   await page.waitForFunction(() => document.querySelector('.loading-panel')?.textContent.includes('加载比平时久一些'));
+   await capture('login-loading');
+   captureAuthConfig = '';
+   await heldAuth.respond({status:503,contentType:'application/json',body:JSON.stringify({error:'请求失败，请稍后再试'})});
+   await page.waitForSelector('.login-panel [role=alert]');
+   await capture('login-error');
+   await page.click('.login-panel .error-more');
+   await page.waitForSelector('.error-dialog[open]');
+   await capture('login-error-details');
+   await page.keyboard.press('Escape');
+   await page.waitForFunction(() => document.activeElement?.matches('.error-more'));
+   await click('重试连接');
+   await page.waitForSelector('[name=username]');
+   for (const [mode, query] of [['oidc','denied'], ['combined','failed']]) {
+     captureAuthConfig = mode;
+     await page.goto(origin + '/?login=' + query, {waitUntil:'networkidle0'});
+     await page.waitForSelector('a[href="/api/auth/oidc/start"]');
+     await page.waitForSelector('.login-panel [role=alert]');
+     await capture('login-' + mode + '-' + query);
+   }
+   captureAuthConfig = '';
+ }
  await page.goto(origin,{waitUntil:'networkidle0'});await capture('login');
  await page.type('[name=username]','owner');await page.type('[name=password]','studio-form-test-2026');await click('进入创作中心');await page.waitForSelector('.thread-composer textarea');await capture('dashboard');
+ if (uxCapture) {
+   await page.setViewport({width:390,height:844});
+   await page.locator('.mobile-tabbar .mobile-menu').click();
+   await page.waitForSelector('.more-page');
+   await capture('more');
+   const cdp = await page.createCDPSession();
+   try {
+     await capture('more-tablet-touch', {sizes:[uxViewports[1]], beforeEvidence:async () => {
+       await cdp.send('Emulation.setTouchEmulationEnabled', {enabled:true, maxTouchPoints:5});
+       await page.waitForFunction(() => matchMedia('(pointer: coarse)').matches && !document.querySelector('.mobile-tabbar')?.hidden);
+     }});
+   } finally {
+     await cdp.send('Emulation.setTouchEmulationEnabled', {enabled:false});
+     await cdp.detach();
+   }
+   await page.locator('.more-page .appearance-link').click();
+   await page.waitForSelector('.settings-page[data-settings-group="appearance"]');
+   await capture('appearance');
+ }
  await click('使用指南'); await page.waitForSelector('.guide-page'); await capture('guide', {expand:true});
  for(const schema of settingsSchemas){await click(schema.title);await page.waitForFunction(title=>document.querySelector('.settings-page h1')?.textContent===title,{},schema.title);await page.waitForSelector('.settings-grid');await capture('settings-'+schema.id,{expand:true});}
  for(const [kind,newLabel]of [['文章','新建文章'],['页面','新建页面'],['合集管理','新建内容']]){
-  await click(kind);await page.waitForSelector('.content-library');await capture('library-'+({'文章':'article','页面':'page','合集管理':'collection'}[kind]));await click(newLabel);await page.waitForSelector('.modal');
+  await click(kind);await page.waitForSelector('.content-library');await capture('library-'+({'文章':'article','页面':'page','合集管理':'collection'}[kind]));
+  if (uxCapture && kind === '文章') {
+    const search = '.content-library .search-box input';
+    await page.type(search, 'fixture-no-matching-content');
+    await page.waitForSelector('.content-library .empty-state');
+    await capture('library-article-empty');
+    await page.$eval(search, field => field.select());
+    await page.keyboard.press('Backspace');
+    await page.waitForSelector('.content-library .content-row');
+  }
+  await click(newLabel);await page.waitForSelector('.modal');
   assert.equal(await page.$eval('.creation-dialog h2', node => node.textContent), kind === '合集管理' ? '新建分组' : newLabel);
   assert.equal(await page.$eval('.creation-dialog button.primary', button => button.disabled), true);
   await capture('create-'+({'文章':'article','页面':'page','合集管理':'collection'}[kind]));
+  if (uxCapture && kind === '文章') {
+    await page.type('.creation-dialog input[name="creation-title"]', '格式校验');
+    await page.type('.creation-dialog input[placeholder="my-first-story"]', 'Invalid Slug');
+    await page.waitForSelector('.creation-dialog input[aria-invalid=true]');
+    assert.equal(await page.$eval('.creation-dialog button.primary', b => b.disabled), true);
+    await capture('create-article-invalid');
+  }
   if(kind==='页面'){await page.click('button[name="page-template"]');await page.waitForSelector('.selection-dialog[open]');await capture('select-template');await closeDialog();}
   await click('取消');
  }
@@ -211,13 +301,15 @@ try {
    await settle();await capture('page-'+layout+'-'+group.id,{expand:true});
   }
  }
+ if (uxCapture) await captureUxVariants({page,capture,click});
  await click('媒体库');await page.waitForSelector('.media-browser');await capture('media-library',{expand:true});
  await page.locator('[data-media-path="public/img/logo.webp"]').click();
  await page.waitForSelector('.media-details dd');
  await capture('media-details');
  await page.locator('.media-details-close').click();
  await page.select('.language-switcher select','en');await capture('media-library-en');
- await writeFile(join(screenshots,'report.json'),JSON.stringify({records,errors},null,2));
+ if (uxCapture) await captureWorkspace({browser, origin, capture, page, base, studio});
+ await writeFile(join(screenshots,'report.json'),JSON.stringify({...(uxCapture ? {commit:process.env.GITHUB_SHA, fixture:'site-fixture'} : {}),records,errors},null,2));
  console.log(JSON.stringify({measurements:records.length,screenshots:records.filter(r=>r.file).length,issues:records.filter(r=>r.issues.length),errors},null,2));
  if(errors.length||records.some(r=>r.issues.length))throw new Error('Form audit detected layout or browser errors; see report.json');
 } catch(error){if(browser){const pages=await browser.pages();await pages.at(-1)?.screenshot({path:join(screenshots,'failure.png'),fullPage:true});console.error((await pages.at(-1)?.evaluate(()=>document.body.innerText))?.slice(-2000));}throw error;}

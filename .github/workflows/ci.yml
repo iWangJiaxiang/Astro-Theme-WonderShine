@@ -1,6 +1,16 @@
 name: Verify theme and Studio
 on:
   workflow_dispatch:
+    inputs:
+      studio_ux:
+        description: 'Studio Web screenshot review stage'
+        type: choice
+        default: 'off'
+        options:
+          - 'off'
+          - before
+          - prototype
+          - after
   push:
     paths-ignore: &theme_ignore
       - 'apps/studio/**'
@@ -12,7 +22,41 @@ on:
 permissions:
   contents: read
 jobs:
+  studio-ux:
+    if: github.event_name == 'workflow_dispatch' && inputs.studio_ux != 'off'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Apply reviewed prototype to the baseline
+        if: inputs.studio_ux == 'prototype'
+        run: git apply artifacts/ui-ux/20261201/prototype.patch
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run studio:build
+      - uses: browser-actions/setup-chrome@v2.2.0
+        id: chrome
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: ./.github/actions/browser-fonts
+      - name: Capture Studio Web evidence
+        run: npx --no-install tsx apps/studio/tests/browser/form-audit.mjs
+        env:
+          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
+          STUDIO_UX_CAPTURE: '1'
+          STUDIO_UX_STAGE: ${{ inputs.studio_ux }}
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: studio-ux-${{ inputs.studio_ux }}
+          path: apps/studio/test-results/ux-capture/
+          retention-days: 30
   verify:
+    if: github.event_name != 'workflow_dispatch' || inputs.studio_ux == 'off'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
