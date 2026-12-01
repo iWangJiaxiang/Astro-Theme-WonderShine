@@ -1,0 +1,102 @@
+{
+  "phase": "before",
+  "commit": "fd34d94b05c5f8ecd63d632586a9606c30a5ff82",
+  "samples": [
+    {
+      "name": "keyboard-article-editor-1440-light",
+      "file": "keyboard-article-editor-1440-light.png",
+      "url": "http://127.0.0.1:33253/",
+      "role": "owner",
+      "viewport": [
+        1440,
+        900
+      ],
+      "lang": "zh-CN",
+      "theme": "light",
+      "forcedColors": false,
+      "focused": true,
+      "focusVisible": true,
+      "placeholderShown": false,
+      "background": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "placeholderColor": "rgb(117, 117, 117)",
+      "placeholderOpacity": "1",
+      "placeholderContrast": 4.607518093747377,
+      "focusStyle": "none",
+      "focusColor": "rgb(54, 54, 54)",
+      "focusWidth": 3,
+      "focusContrast": 12.08432088306438,
+      "shadow": "none"
+    },
+    {
+      "name": "keyboard-article-editor-1440-dark",
+      "file": "keyboard-article-editor-1440-dark.png",
+      "url": "http://127.0.0.1:33253/",
+      "role": "owner",
+      "viewport": [
+        1440,
+        900
+      ],
+      "lang": "zh-CN",
+      "theme": "dark",
+      "forcedColors": false,
+      "focused": true,
+      "focusVisible": true,
+      "placeholderShown": false,
+      "background": [
+        29,
+        30,
+        34,
+        255
+      ],
+      "placeholderColor": "rgb(117, 117, 117)",
+      "placeholderOpacity": "1",
+      "placeholderContrast": 3.6142642969979444,
+      "focusStyle": "none",
+      "focusColor": "rgb(247, 247, 250)",
+      "focusWidth": 3,
+      "focusContrast": 15.573975018427937,
+      "shadow": "none"
+    },
+    {
+      "name": "keyboard-article-editor-1440-forced",
+      "file": "keyboard-article-editor-1440-forced.png",
+      "url": "http://127.0.0.1:33253/",
+      "role": "owner",
+      "viewport": [
+        1440,
+        900
+      ],
+      "lang": "zh-CN",
+      "theme": "light",
+      "forcedColors": true,
+      "focused": true,
+      "focusVisible": true,
+      "placeholderShown": false,
+      "background": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "placeholderColor": "rgb(96, 0, 0)",
+      "placeholderOpacity": "1",
+      "placeholderContrast": 14.024690193050008,
+      "focusStyle": "none",
+      "focusColor": "rgba(5, 0, 73, 0.8)",
+      "focusWidth": 3,
+      "focusContrast": 11.32025621138092,
+      "shadow": "none"
+    }
+  ],
+  "deviations": [
+    "keyboard-article-editor-1440-light: writing focus",
+    "keyboard-article-editor-1440-dark: writing focus",
+    "keyboard-article-editor-1440-dark: placeholder contrast",
+    "keyboard-article-editor-1440-forced: writing focus"
+  ]
+}

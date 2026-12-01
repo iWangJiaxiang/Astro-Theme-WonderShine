@@ -1,0 +1,51 @@
+{
+  "phase": "after",
+  "commit": "a5c05de70f7a040cdbb82fe8fb046f9b1ff85925",
+  "samples": [
+    {
+      "name": "keyboard-settings-theme-1440-invalid",
+      "file": "keyboard-settings-theme-1440-invalid.png",
+      "url": "http://127.0.0.1:41993/",
+      "role": "owner",
+      "viewport": [
+        1440,
+        900
+      ],
+      "lang": "zh-CN",
+      "theme": "light",
+      "forcedColors": false,
+      "invalid": "true",
+      "hint": "主题色需要六位十六进制值，例如 #425AEF。",
+      "description": "主题色需要六位十六进制值，例如 #425AEF。",
+      "danger": "171,45,64,255",
+      "border": "171,45,64,255",
+      "borderStyle": "solid",
+      "borderWidth": 1,
+      "focused": true,
+      "shadow": "color(srgb 0.258824 0.352941 0.937255 / 0.1) 0px 0px 0px 3px",
+      "blurred": {
+        "invalid": "true",
+        "hint": "主题色需要六位十六进制值，例如 #425AEF。",
+        "description": "主题色需要六位十六进制值，例如 #425AEF。",
+        "danger": "171,45,64,255",
+        "border": "171,45,64,255",
+        "borderStyle": "solid",
+        "borderWidth": 1,
+        "focused": false,
+        "shadow": "color(srgb 0.890196 0.909804 0.968627 / 0.72) 0px -1px 0px 0px inset"
+      },
+      "corrected": {
+        "invalid": null,
+        "hint": "",
+        "description": "",
+        "danger": "171,45,64,255",
+        "border": "122,140,242,255",
+        "borderStyle": "solid",
+        "borderWidth": 1,
+        "focused": true,
+        "shadow": "color(srgb 0.258824 0.352941 0.937255 / 0.1) 0px 0px 0px 3px"
+      }
+    }
+  ],
+  "deviations": []
+}

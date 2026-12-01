@@ -1,0 +1,120 @@
+{
+  "phase": "before",
+  "commit": "fd34d94b05c5f8ecd63d632586a9606c30a5ff82",
+  "samples": [
+    {
+      "name": "keyboard-dashboard-390-skip",
+      "file": "keyboard-dashboard-390-skip.png",
+      "url": "http://127.0.0.1:33253/",
+      "role": "owner",
+      "viewport": [
+        390,
+        844
+      ],
+      "lang": "zh-CN",
+      "theme": "light",
+      "forcedColors": false,
+      "firstControl": "",
+      "className": "icon-button navigation-refresh",
+      "skip": false,
+      "visible": true
+    },
+    {
+      "name": "keyboard-dashboard-390-light",
+      "file": "keyboard-dashboard-390-light.png",
+      "url": "http://127.0.0.1:33253/",
+      "role": "owner",
+      "viewport": [
+        390,
+        844
+      ],
+      "lang": "zh-CN",
+      "theme": "light",
+      "forcedColors": false,
+      "focused": true,
+      "focusVisible": true,
+      "placeholderShown": true,
+      "background": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "placeholderColor": "rgba(60, 60, 67, 0.8)",
+      "placeholderOpacity": "0.8",
+      "placeholderContrast": 3.8153445387229947,
+      "focusStyle": "none",
+      "focusColor": "rgb(54, 54, 54)",
+      "focusWidth": 0,
+      "focusContrast": 12.08432088306438,
+      "shadow": "color(srgb 0.258824 0.352941 0.937255 / 0.36) 3px 0px 0px 0px inset"
+    },
+    {
+      "name": "keyboard-dashboard-390-dark",
+      "file": "keyboard-dashboard-390-dark.png",
+      "url": "http://127.0.0.1:33253/",
+      "role": "owner",
+      "viewport": [
+        390,
+        844
+      ],
+      "lang": "zh-CN",
+      "theme": "dark",
+      "forcedColors": false,
+      "focused": true,
+      "focusVisible": true,
+      "placeholderShown": true,
+      "background": [
+        29,
+        30,
+        34,
+        255
+      ],
+      "placeholderColor": "rgb(161, 162, 184)",
+      "placeholderOpacity": "0.8",
+      "placeholderContrast": 4.749490348922275,
+      "focusStyle": "none",
+      "focusColor": "rgb(247, 247, 250)",
+      "focusWidth": 0,
+      "focusContrast": 15.573975018427937,
+      "shadow": "color(srgb 0.94902 0.72549 0.294118 / 0.36) 3px 0px 0px 0px inset"
+    },
+    {
+      "name": "keyboard-dashboard-390-forced",
+      "file": "keyboard-dashboard-390-forced.png",
+      "url": "http://127.0.0.1:33253/",
+      "role": "owner",
+      "viewport": [
+        390,
+        844
+      ],
+      "lang": "zh-CN",
+      "theme": "light",
+      "forcedColors": true,
+      "focused": true,
+      "focusVisible": true,
+      "placeholderShown": true,
+      "background": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "placeholderColor": "rgb(96, 0, 0)",
+      "placeholderOpacity": "0.8",
+      "placeholderContrast": 8.620428636207585,
+      "focusStyle": "none",
+      "focusColor": "rgba(5, 0, 73, 0.8)",
+      "focusWidth": 0,
+      "focusContrast": 11.32025621138092,
+      "shadow": "none"
+    }
+  ],
+  "deviations": [
+    "keyboard-dashboard-390: skip navigation",
+    "keyboard-dashboard-390-light: writing focus",
+    "keyboard-dashboard-390-light: placeholder contrast",
+    "keyboard-dashboard-390-dark: writing focus",
+    "keyboard-dashboard-390-forced: writing focus"
+  ]
+}
