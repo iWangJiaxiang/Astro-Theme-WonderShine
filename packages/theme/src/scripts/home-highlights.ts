@@ -61,17 +61,22 @@ function initHomeHighlights() {
     controls.hidden=false;
     const counter=controls.querySelector('span')!;
     const carousel=controls.parentElement!;
+    const dots=controls.querySelectorAll<HTMLButtonElement>('[data-page]');
     function advance(step:number) {
-      carousel.dataset.step=String(step);
+      if (!step) return;
+      carousel.dataset.step=String(Math.sign(step));
+      dots[current].setAttribute('aria-pressed','false');
       slides[current].inert=true;
       slides[current].hidden=true;
       current=(current+step+slides.length)%slides.length;
+      dots[current].setAttribute('aria-pressed','true');
       slides[current].hidden=false;
       slides[current].inert=false;
       counter.textContent=`${current+1} / ${slides.length}`;
       syncColor();
     }
-    controls.querySelectorAll<HTMLButtonElement>('button').forEach(button=>{
+    dots.forEach((dot,i)=>dot.addEventListener('click',()=>advance(i-current)));
+    controls.querySelectorAll<HTMLButtonElement>('[data-step]').forEach(button=>{
       button.addEventListener('click',()=>advance(Number(button.dataset.step)));
     });
     let start:Touch|undefined;
@@ -99,6 +104,7 @@ function initHomeHighlights() {
       const focusedSlide=slides[current]===document.activeElement;
       advance(event.key==='ArrowRight'?1:-1);
       if (focusedSlide) slides[current].focus();
+      else if (document.activeElement?.hasAttribute('data-page')) dots[current].focus();
     });
   }
 
