@@ -4,7 +4,7 @@ interface CoverSampler {
   getColorAsync(source:HTMLImageElement|string, options:{algorithm:'dominant'}):Promise<{hex:string}>;
 }
 const browser = window as Window & {
-  getScript:(url:string)=>Promise<unknown>;
+  getScript?:(url:string)=>Promise<unknown>;
   FastAverageColor?: new () => CoverSampler;
 };
 
@@ -25,10 +25,10 @@ function initHomeHighlights() {
       if (color) scope.style.setProperty('--home-cover-color',color);
       else scope.style.removeProperty('--home-cover-color');
     };
-    apply(image&&colors.get(image));
+    apply(image ? colors.get(image) : undefined);
     if (!image || colors.has(image)) return;
     try {
-      if (!browser.FastAverageColor) await browser.getScript('/libs/fast-average-color/index.browser.min.js');
+      if (!browser.FastAverageColor) await browser.getScript?.('/libs/fast-average-color/index.browser.min.js');
       if (!browser.FastAverageColor || !panel?.isConnected || slides[current]!==slide) return;
       await image.decode();
       const url=new URL(image.currentSrc || image.src,location.href);
