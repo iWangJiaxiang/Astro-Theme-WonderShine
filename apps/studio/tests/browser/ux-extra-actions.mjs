@@ -86,7 +86,9 @@ export async function captureExtraActions({browser, base, origin, capture, passw
     await page.locator('.editor-file-location > summary').click();
     await page.locator('.editor-file-actions .danger').click();
     const modal = '.delete-content-dialog:modal';
-    await page.select(modal + ' .delete-content-scope select', 'all');
+    const scope = modal + ' .delete-content-scope select:enabled';
+    await page.waitForSelector(scope, {visible:true});
+    await page.select(scope, 'all');
     await page.waitForFunction(() => document.querySelectorAll('.delete-content-dialog:modal .delete-content-path').length === 2);
     const paths = await page.$$eval(modal + ' .delete-content-path', nodes => nodes.map(node => node.textContent));
     assert.deepEqual(new Set(paths), new Set([source, translation]));
