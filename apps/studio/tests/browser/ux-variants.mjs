@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chooser, revealField } from './controls.mjs';
 import { prepareCapture } from './ux-capture.mjs';
+import { clickButton } from './ux-workspace.mjs';
 
 export async function prepareUxVariants(site) {
   // Both fixtures live in the runner's disposable copy of the demo.
@@ -102,7 +103,7 @@ async function captureVariantFlows(primaryPage, capture) {
   const json = (request, body, status = 200) =>
     request.respond({ status, contentType: 'application/json', body: JSON.stringify(body) });
   const shot = name => capture(name, { page });
-  const navigation = label => page.locator('::-p-aria(' + label + '[role=button])').click();
+  const navigation = label => clickButton(page, '.sidebar nav button', label);
   try {
     await prepareCapture(page);
     await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'languages', { get: () => ['zh-CN'] }));
@@ -128,7 +129,12 @@ async function captureVariantFlows(primaryPage, capture) {
       }
       return request.continue();
     });
-    await page.goto(origin);
+    await page.goto(origin, { waitUntil: 'networkidle0' });
+    await page.waitForSelector('.studio-shell', {visible:true});
+    if (await page.$eval('html', node => node.lang) !== 'zh-CN') {
+      await page.select('.language-switcher select', 'zh-CN');
+      await page.waitForFunction(() => document.documentElement.lang === 'zh-CN');
+    }
     for (const [name, label] of [['thread', '动态'], ['topic', '话题管理']]) {
       await navigation(label);
       const library = '.' + name + '-library';
@@ -196,7 +202,7 @@ async function captureVariantFlows(primaryPage, capture) {
     assert.equal(await page.$eval('#article-description', input => input.value), summary);
 
     // Marking this disposable translation as AI-assisted exposes the production review controls.
-    await page.locator('::-p-aria(AI 翻译[role=switch])').click();
+    await clickButton(page, '.metadata-card label.form-switch', 'AI 翻译');
     await page.waitForSelector('.ai-review .badge.draft');
     await shot('translation-awaiting-review');
     await page.locator('.ai-review button').click();
@@ -226,6 +232,14 @@ async function captureVariantFlows(primaryPage, capture) {
     await page.keyboard.press('Escape');
     await page.waitForSelector('.save-mode-menu', {hidden:true});
     assert.deepEqual(errors, []);
+  } catch (error) {
+    console.error('Variant state:', await page.evaluate(() => ({
+      lang:document.documentElement.lang, signedIn:!!document.querySelector('.studio-shell'),
+      heading:document.querySelector('.main-content h1')?.textContent,
+      nav:[...document.querySelectorAll('.sidebar nav button')].map(node => node.textContent.trim()),
+      alerts:[...document.querySelectorAll('[role=alert] .error-summary')].map(node => node.textContent.trim()),
+    })));
+    throw error;
   } finally {
     await page.close();
   }

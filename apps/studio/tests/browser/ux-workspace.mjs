@@ -5,6 +5,7 @@ import { appendFile, cp, readFile, unlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { hashPassword } from '../../server/password.ts';
+import { translate } from '../../shared/i18n.ts';
 import { revealField } from './controls.mjs';
 import { prepareCapture } from './ux-capture.mjs';
 import { mobileGitFixture } from './mobile-git-fixture.mjs';
@@ -71,7 +72,7 @@ async function withGitStudio({ browser, base, studio, remote, checkout }, run) {
   }
 }
 
-async function clickButton(page, selector, label) {
+export async function clickButton(page, selector, label) {
   const result = await page.waitForFunction((selector,label) => [...document.querySelectorAll(selector)].find(node =>
     node.textContent.trim() === label && node.getClientRects().length && !node.disabled),{},selector,label);
   try { await result.asElement().click(); } finally { await result.dispose(); }
@@ -217,8 +218,15 @@ export async function captureWorkspace({ browser, base, studio, capture }) {
       const mark = join(checkout,'.git','index.lock');
       await writeFile(mark,'',{flag:'wx'});
       try {
-        await page.locator(form + ' .save-button-main').click();
-        await page.waitForFunction(() => document.querySelector('.settings-page [role=alert]')?.textContent.includes('Git 分支提交未完成'));
+        const [response] = await Promise.all([
+          page.waitForResponse(r => r.request().method() === 'PUT' && new URL(r.url()).pathname === '/api/settings/site'),
+          page.locator(form + ' .save-button-main').click(),
+        ]);
+        assert.equal(response.status(),200);
+        const result = await response.json();
+        assert.equal(result.branchPending,true);
+        await page.waitForFunction(expected => document.querySelector('.settings-page [role=alert] .error-summary')?.textContent === expected,
+          {},translate(result.message,'zh-CN'));
         const changed = git(checkout,'diff','--name-only').split('\n');
         assert.ok(changed.includes('config.toml'));
         assert.match(await readFile(join(checkout,'config.toml'),'utf8'),/分支保存验收/);

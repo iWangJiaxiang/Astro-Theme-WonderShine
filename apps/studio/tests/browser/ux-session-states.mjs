@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chooser } from './controls.mjs';
+import { clickButton } from './ux-workspace.mjs';
 import { prepareCapture } from './ux-capture.mjs';
 
 // Exercise account, device preferences and browser-only drafts in a fresh cookie/storage partition.
@@ -27,7 +28,7 @@ export async function captureSessionStates({ browser, origin, capture, password 
       return request.continue();
     });
     const shot = name => capture(name, { page });
-    const button = label => page.locator('::-p-aria(' + label + '[role=button])');
+    const navigate = label => clickButton(page, '.sidebar nav button', label);
     const source = '.thread-composer .markdown-source';
     async function submit(scope, secret, status) {
       await page.locator(scope + ' [name="username"]').fill('owner');
@@ -59,12 +60,13 @@ export async function captureSessionStates({ browser, origin, capture, password 
     await page.waitForSelector('.guide-toggle[aria-expanded=true]');
     await page.waitForSelector('.guide-step', { visible: true });
     await shot('dashboard-guide-expanded');
-    await button('隐藏入门指引').click();
+    await page.locator('.getting-started .guide-heading > .text-button').click();
+    await page.waitForSelector('.getting-started', { hidden: true });
     await page.reload({ waitUntil: 'networkidle0' });
     await page.waitForSelector(source);
     assert.equal(await page.$('.getting-started'), null);
     await shot('dashboard-guide-dismissed');
-    await button('使用指南').click();
+    await navigate('使用指南');
     await page.locator('.guide-page .guide-step').click();
     await page.waitForSelector('.settings-page[data-settings-group=site] .settings-grid');
 
@@ -85,9 +87,9 @@ export async function captureSessionStates({ browser, origin, capture, password 
 
     const draft = '傍晚整理了三张照片，想留到明天再写。';
     await page.locator(source).fill(draft);
-    await button('文章').click();
+    await navigate('文章');
     await page.waitForSelector('.content-library');
-    await button('工作台').click();
+    await navigate('工作台');
     await page.waitForSelector('.composer-recovery');
     await shot('dashboard-local-draft-found');
     await page.locator('.composer-recovery button:first-of-type').click();
@@ -95,7 +97,7 @@ export async function captureSessionStates({ browser, origin, capture, password 
     await page.waitForSelector('.composer-recovery', { hidden: true });
     await shot('dashboard-local-draft-restored');
 
-    await button('文章').click();
+    await navigate('文章');
     await page.locator('.content-row[data-path="content/articles/welcome/index.md"]').click();
     const editor = '.editor-page .markdown-source';
     await page.locator(editor).fill(draft);
