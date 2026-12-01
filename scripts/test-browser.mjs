@@ -138,7 +138,16 @@ export async function checkBrowser(options = demo) {
         assert.equal(await page.$eval(slide,a=>a.pathname),prefix+'/articles/welcome/');
         assert.equal(await page.$$eval('.home-carousel link[rel=preload]',links=>links.filter(link=>matchMedia(link.media).matches).length),1);
         assert.ok(await page.$eval('.home-highlights',panel=>panel.querySelector('.home-carousel').getBoundingClientRect().right<=panel.querySelector('.home-threads').getBoundingClientRect().left+1));
+        assert.notEqual(await page.$eval(slide+' img',img=>getComputedStyle(img).maskImage),'none');
+        const activeDot='.home-slide-dots [aria-pressed="true"]';
+        assert.equal(await page.$eval(activeDot,dot=>dot.dataset.page),'0');
+        await page.click('.home-slide-dots [data-page="1"]');
+        assert.equal(await page.$eval(slide,a=>a.pathname),prefix+'/collections/field-notes/first/');
+        assert.equal(await page.$eval(activeDot,dot=>dot.dataset.page),'1');
+        await page.keyboard.press('ArrowLeft');
+        assert.equal(await page.$eval(activeDot,dot=>dot===document.activeElement),true);
         const profileBackground=()=>page.$eval('#aside-content .card-info',card=>getComputedStyle(card,'::before').backgroundImage);
+        await finishLayout();
         const firstBackground=await profileBackground();
         const authorContent=await page.$eval('#aside-content .card-info',card=>card.innerHTML);
         assert.ok(await page.$eval('.home-feed-clip',clip=>{
@@ -220,6 +229,7 @@ export async function checkBrowser(options = demo) {
         await finishLayout();
         assert.equal(await page.$eval(menu, link => link.checkVisibility({visibilityProperty:true})), false);
         assert.equal(await page.$eval('#aside-content .card-info',card=>card.checkVisibility()),false);
+        assert.equal(await page.$eval(slide+' img',img=>getComputedStyle(img).maskImage),'none');
         assert.ok(await page.$eval('.home-highlights',panel=>panel.querySelector('.home-carousel').getBoundingClientRect().bottom<=panel.querySelector('.home-threads').getBoundingClientRect().top+1));
         await page.screenshot({path:path.join(screenshots, 'blog-' + name + '-mobile.png')});
         if (!prefix) {
