@@ -138,12 +138,19 @@ export async function checkBrowser(options = demo) {
         assert.equal(await page.$eval(slide,a=>a.pathname),prefix+'/articles/welcome/');
         assert.equal(await page.$$eval('.home-carousel link[rel=preload]',links=>links.filter(link=>matchMedia(link.media).matches).length),1);
         assert.ok(await page.$eval('.home-highlights',panel=>panel.querySelector('.home-carousel').getBoundingClientRect().right<=panel.querySelector('.home-threads').getBoundingClientRect().left+1));
+        const profileBackground=()=>page.$eval('#aside-content .card-info',card=>getComputedStyle(card,'::before').backgroundImage);
+        const firstBackground=await profileBackground();
         const authorContent=await page.$eval('#aside-content .card-info',card=>card.innerHTML);
+        assert.ok(await page.$eval('.home-feed-clip',clip=>{
+          const last=clip.querySelector('li:last-child .home-thread-meta').getBoundingClientRect();
+          return last.bottom<=clip.getBoundingClientRect().bottom;
+        }), 'The third thread and its comment entry fit in the desktop panel');
         await finishLayout();
         await page.screenshot({path:path.join(screenshots,'blog-'+name+'-featured.png')});
         await page.click('.home-slide-controls [data-step="1"]');
         assert.equal(await page.$eval(slide,a=>a.pathname),prefix+'/collections/field-notes/first/');
         await page.waitForFunction(initial=>{const color=document.querySelector('#body-wrap').style.getPropertyValue('--home-cover-color');return color&&color!==initial;},{},initialColor);
+        assert.notEqual(await profileBackground(),firstBackground);
         assert.equal(await page.$eval('#aside-content .card-info',card=>card.innerHTML),authorContent);
         await page.screenshot({path:path.join(screenshots,'blog-'+name+'-recommendations.png')});
         await page.keyboard.press('ArrowLeft');

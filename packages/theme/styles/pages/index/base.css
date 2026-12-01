@@ -101,6 +101,11 @@
     --wjx-main: color-mix(in srgb,var(--home-cover-color,var(--wjx-theme)) 62%,#252525);
     --wjx-main-op-deep: color-mix(in srgb,var(--home-cover-color,var(--wjx-theme)) 50%,#252525);
 }
+/* The alternate profile places its own background image over the card gradient. */
+#home_top:has(.home-carousel) + #content-inner #aside-content .card-info .card-content[style] {
+    background-color: var(--wjx-main);
+    background-blend-mode: soft-light;
+}
 @media (max-width: 768px) {
     .home-highlights { grid-template-columns: minmax(0,1fr); margin: 0 12px; }
     .home-carousel { min-height: 180px; }
