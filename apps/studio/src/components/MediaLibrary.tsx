@@ -84,7 +84,7 @@ const MediaLibrary: StudioComponent<{}, {}> = component<{}, {}>("MediaLibrary", 
             : <MediaPreviewImage item={item} version={mediaVersion.value} onError={() => { failed.value = true; }} />}
           <div className="media-details-meta">
             <dl>
-              <dt>{t("类型与大小")}</dt><dd>{item.mime} · {formatBytes(item.size)}</dd>
+              <dt>{t("类型与大小")}</dt><dd>{item.mime} ({formatBytes(item.size)})</dd>
               <dt>{t("文件位置")}</dt><dd>{item.path}</dd>
               {publicPath && <><dt>{t("站点路径")}</dt><dd>{publicPath}</dd></>}
             </dl>

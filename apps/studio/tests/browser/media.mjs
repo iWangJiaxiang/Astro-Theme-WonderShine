@@ -135,7 +135,7 @@ export async function checkMedia({ page, base, theme, screenshots, click, headin
     await page.waitForSelector(`${currentCard} img`);
     await page.waitForFunction(selector => document.querySelector(selector)?.disabled === false, {}, currentCard);
     assert.equal(await page.$eval(currentCard, el => el.getAttribute('aria-pressed')), 'false');
-    assert.equal(await page.$eval(currentCard, el => el.getAttribute('aria-label')), `${english ? 'Current image · Choose image: ' : '当前图片 · 选择图片：'}${shared}`);
+    assert.equal(await page.$eval(currentCard, el => el.getAttribute('aria-label')), `${english ? 'Current image. Choose image: ' : '当前图片。选择图片：'}${shared}`);
     assert.equal(await page.$eval(currentCard, el => el.classList.contains('selected')), false);
     assert.ok((await page.$eval(currentCard, el => el.textContent)).includes(english ? 'Current image' : '当前图片'));
     assert.equal(await page.$(`${picker} .media-card.selected`), null);

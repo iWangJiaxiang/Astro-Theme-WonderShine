@@ -1,6 +1,6 @@
 import { commandLocale, diagnose } from './setup-support.js';
 const locale = commandLocale();
-console.log(locale === 'en' ? 'Creator Studio diagnostics · read-only; no saves or pushes.' : '创作中心配置检查 · 只读，不保存内容或推送 Git。');
+console.log(locale === 'en' ? 'Creator Studio diagnostics (read-only). No saves or pushes.' : '创作中心配置检查（只读），不保存内容或推送 Git。');
 const diagnostics = await diagnose(process.env, process.argv.includes('--connect'));
 for (const item of diagnostics) console.log(`[${item.status.toUpperCase()}] ${locale === 'en' ? item.en : item.zh}`);
 if (diagnostics.some(item => item.status === 'fail')) {

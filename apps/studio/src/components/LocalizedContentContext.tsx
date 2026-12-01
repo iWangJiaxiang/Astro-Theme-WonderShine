@@ -375,7 +375,7 @@ const LocalizedContentContext: StudioComponent<Props, Events> = component<
                     },
                     target,
                     target === language.value && props.dirty
-                      ? element("span", { "aria-hidden": "true" }, " ·")
+                      ? ` ${t("未保存")}`
                       : null,
                   ),
                 ),

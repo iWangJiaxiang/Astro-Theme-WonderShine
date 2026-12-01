@@ -1,5 +1,5 @@
 name: Theme npm package
-run-name: Theme npm · ${{ github.event.release.tag_name || github.event.client_payload.version || (github.event_name == 'push' && 'prepare canary') || 'dry run' }}
+run-name: Theme npm / ${{ github.event.release.tag_name || github.event.client_payload.version || (github.event_name == 'push' && 'prepare canary') || 'dry run' }}
 on:
   workflow_dispatch:
   push:
