@@ -81,11 +81,11 @@ compact_paths = ["/about", "/zh-CN/about"]
 
 ## 首页推荐
 
-`config.toml` 的 `[extra.top]` 中 `recent_top = true` 显示首页横幅与推荐区。分类入口由 `extra.top.banner_left.category_groups` 配置。文章推荐读取 `data.toml` 的 `post.recommend_posts`，今日推荐读取 `post.today_recommend`。可以在语言配置和 `data.<语言>.toml` 中覆盖相应设置。
+`config.toml` 的 `[extra.top]` 中 `recent_top = true` 显示首页横幅与推荐区。启用动态时，推荐文章在左侧轮播，右侧列出最近三条公开动态。桌面作者卡沿用原组件，只同步封面配色；首页手机视图隐藏名片。缺图或外站封面不允许取色时沿用主题色。关闭动态时保留原横幅及 `extra.top.banner_left.category_groups` 分类入口。文章推荐读取 `data.toml` 的 `post.recommend_posts`，今日推荐读取 `post.today_recommend`。可以在语言配置和 `data.<语言>.toml` 中覆盖相应设置。
 
 ## 动态与订阅
 
-`config.toml` 的 `[extra.activity]` 下 `enable = true` 启用动态与话题；主题默认启用。首页第一页展示最新的公开动态，按有效的最近更新时间排序。关闭动态功能后，动态与话题内容不会进入公开查询，自动动态导航入口也不再添加。手写导航不会因此自动删除，请同步检查菜单。
+`config.toml` 的 `[extra.activity]` 下 `enable = true` 启用动态与话题；主题默认启用。首页第一页按有效更新时间展示最近三条公开动态。「更多」打开完整列表；开启评论的条目链接到各自的评论区，内容溢出时底部淡出。关闭动态功能后，动态与话题内容不会进入公开查询，自动动态导航入口也不再添加。手写导航不会因此自动删除，请同步检查菜单。
 
 在 Studio 的「站点管理 → 动态页面」可按内容语言编辑三个页面的说明。配置对应 `extra.activity.threads_intro`、`extra.activity.topics_intro` 和 `extra.activity.timeline_intro`。其他语言可在 `[extra.locale.<语言>.activity]` 覆盖，留空使用该语言的主题默认文案。
 
