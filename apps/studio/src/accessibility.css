@@ -1,4 +1,20 @@
 /* Shared interaction contracts include body portals and first-run/login screens. */
+.skip-link {
+  position: fixed;
+  inset-block-start: max(8px, env(safe-area-inset-top));
+  inset-inline-start: max(8px, env(safe-area-inset-left));
+  z-index: 41;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--studio-card);
+  color: var(--studio-choice-ink);
+}
+.skip-link:not(:focus) { clip-path: inset(50%); pointer-events: none; }
+.skip-link:focus-visible, .main-content:focus-visible { outline: var(--studio-focus-ring); outline-offset: -2px; }
+.markdown-source:focus-visible, .thread-composer .markdown-source:focus-visible {
+  outline: var(--studio-focus-ring);
+  outline-offset: -2px;
+}
 .sidebar[hidden], .mobile-tabbar[hidden] { display: none; }
 /* Navigation targets are programmatically focusable, not form controls. Keep a
    visible focus cue without inheriting the browser's black input-like border. */

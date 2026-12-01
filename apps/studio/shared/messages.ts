@@ -713,6 +713,8 @@ export const english: Record<string, string> = {
   "拖拽图片到这里，或选择文件。支持多选，每张最多 {limit} MB。": "Drop images here or choose files. Up to {limit} MB per image.",
   "创作中心入门": "Getting started with Creator Studio",
   "使用指南": "User guide",
+  "跳到主要内容": "Skip to main content",
+  "清除筛选": "Clear filters",
   "从这里开始": "Start here",
   "隐藏入门指引": "Dismiss guide",
   "确认站点信息": "Review site information",
