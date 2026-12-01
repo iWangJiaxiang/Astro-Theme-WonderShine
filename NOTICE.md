@@ -8,4 +8,4 @@ The vendored resources in `packages/theme/assets/libs` and the icon font retain 
 
 The neutral SVG examples under `assets/img` were created for this extraction. No personal photographs, QR codes, music collections, friend lists, analytics keys, or authored blog posts were copied into the demo.
 
-Studio mobile Git uses git2-rs (MIT or Apache-2.0) and libgit2 (GPL-2.0 with linking exception). Mobile builds also include OpenSSL (Apache-2.0). License texts and bundled component notices are available from the respective upstream projects. [git2-rs](https://github.com/rust-lang/git2-rs) · [libgit2](https://github.com/libgit2/libgit2/blob/v1.9.7/COPYING) · [OpenSSL](https://github.com/openssl/openssl/blob/master/LICENSE.txt)
+Studio mobile Git uses git2-rs (MIT or Apache-2.0) and libgit2 (GPL-2.0 with linking exception). Mobile builds also include OpenSSL (Apache-2.0). License texts and bundled component notices are available from the respective upstream projects. [git2-rs](https://github.com/rust-lang/git2-rs) / [libgit2](https://github.com/libgit2/libgit2/blob/v1.9.7/COPYING) / [OpenSSL](https://github.com/openssl/openssl/blob/master/LICENSE.txt)

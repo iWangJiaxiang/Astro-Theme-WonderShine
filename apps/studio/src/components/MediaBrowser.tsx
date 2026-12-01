@@ -199,7 +199,7 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
           ? element(
               "p",
               null,
-              feedback.validation ? t("上次上传") + " · " : "",
+              feedback.validation ? t("上次上传") + " " : "",
               element(
                 "strong",
                 null,
@@ -209,7 +209,7 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                     ? t("上传已暂停")
                     : t("上传处理结束"),
               ),
-              " · ",
+              " ",
               t("已处理 {completed}/{total}，已上传 {uploaded}，失败 {failed}，未尝试 {skipped}", {
                 completed: feedback.completed,
                 total: feedback.total,
@@ -383,7 +383,7 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                             : source.value === "content"
                               ? t("内容配图")
                               : t("全部"),
-                          " · ",
+                          " ",
                         )
                       : null,
                     element(
@@ -516,9 +516,8 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                         type: "button",
                         "data-media-path": item.path,
                         "aria-label":
-                          (props.current === item.path && props.selected !== item.path
-                            ? `${t("当前图片")} · `
-                            : "") + t("选择图片：{p0}", { p0: item.path }),
+                          t(props.current === item.path && props.selected !== item.path
+                            ? "当前图片。选择图片：{p0}" : "选择图片：{p0}", { p0: item.path }),
                         "aria-pressed": props.selected === item.path,
                         "aria-haspopup": props.mode === "library" ? "dialog" : undefined,
                         disabled:
@@ -568,7 +567,7 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                         "span",
                         { className: classes("media-size") },
                         imageExtension(item.path).toUpperCase(),
-                        " · ",
+                        " ",
                         formatBytes(item.size),
                       ),
                     );

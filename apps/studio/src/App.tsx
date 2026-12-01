@@ -617,7 +617,6 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                       "span",
                       { className: classes("brand-mark") },
                       "W",
-                      element("span", null, "·"),
                     ),
                     element(
                       "div",
@@ -1007,7 +1006,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                           ? element(
                                               "small",
                                               null,
-                                              item.tags.join(" · "),
+                                              item.tags.join(t("、")),
                                             )
                                           : null,
                                       ),
@@ -1187,7 +1186,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                   !props.workspaceSwitcher && element(
                     "footer",
                     { className: classes("studio-footer") },
-                    t("Wonder Shine · 创作中心"),
+                    t("Wonder Shine 创作中心"),
                     " ",
                   ),
                 ),

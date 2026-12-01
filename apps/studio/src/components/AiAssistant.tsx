@@ -242,7 +242,7 @@ const AiAssistant: StudioComponent<Props, Events> = component<Props, Events>(
                   element(
                     "strong",
                     null,
-                    t(props.kind === "summary" ? "摘要预览" : "1 · 图片提示词"),
+                    t(props.kind === "summary" ? "摘要预览" : "1. 图片提示词"),
                   ),
                   capabilities.value?.text && element(
                     "button",
@@ -284,7 +284,7 @@ const AiAssistant: StudioComponent<Props, Events> = component<Props, Events>(
                     element(
                       "div",
                       { className: classes("ai-step-heading") },
-                      element("strong", null, t("2 · 封面预览")),
+                      element("strong", null, t("2. 封面预览")),
                       element(
                         "button",
                         {

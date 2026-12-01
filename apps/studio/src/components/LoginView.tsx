@@ -78,7 +78,7 @@ const LoginView: StudioComponent<Props, Events> = component<Props, Events>(
           element(
             "div",
             { className: classes("brand") },
-            element("span", { className: classes("brand-mark"), "aria-hidden": true }, "W", element("span", null, "·")),
+            element("span", { className: classes("brand-mark"), "aria-hidden": true }, "W"),
             "WonderShine Studio",
           ),
           element("h1", null, t("管理员登录")),
