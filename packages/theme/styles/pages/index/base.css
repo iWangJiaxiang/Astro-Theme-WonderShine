@@ -43,12 +43,46 @@
     background: var(--wjx-card-bg);
 }
 .home-highlights > :only-child { grid-column: 1 / -1; }
-.home-carousel { position: relative; min-width: 0; min-height: 340px; }
+.home-carousel { position: relative; overflow: hidden; isolation: isolate; min-width: 0; min-height: 340px; }
 .home-slide {
     position: absolute; inset: 0; display: block; overflow: hidden;
     background: var(--wjx-main); color: white;
 }
 .home-slide[hidden], .home-slide-controls[hidden] { display: none; }
+@property --home-cover-color {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #425aef;
+}
+#body-wrap:has(.home-highlights) { --home-cover-color: var(--wjx-main); }
+
+@media (prefers-reduced-motion: no-preference) {
+    #body-wrap:has(.home-carousel[data-step]) { transition: --home-cover-color 450ms ease; }
+    .home-carousel[data-step] .home-slide {
+        transition: opacity 450ms ease, display 450ms allow-discrete;
+    }
+    .home-carousel[data-step] .home-slide[hidden] { opacity: 0; }
+    .home-carousel[data-step] .home-slide:not([hidden]) { z-index: 1; }
+    @starting-style {
+        .home-carousel[data-step] .home-slide:not([hidden]) { opacity: 0; }
+    }
+}
+
+@media (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+    .home-slide[hidden] .home-slide-copy { visibility: hidden; }
+}
+
+@media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+    .home-carousel[data-step] { --slide-offset: 100%; }
+    .home-carousel[data-step="-1"] { --slide-offset: -100%; }
+    .home-carousel[data-step] .home-slide {
+        transition: translate 450ms ease, display 450ms allow-discrete;
+    }
+    .home-carousel[data-step] .home-slide[hidden] { opacity: 1; translate: calc(-1 * var(--slide-offset)) 0; }
+    @starting-style {
+        .home-carousel[data-step] .home-slide:not([hidden]) { opacity: 1; translate: var(--slide-offset) 0; }
+    }
+}
 .home-slide img { width: 100%; height: 100%; object-fit: cover; }
 .home-slide::after {
     content: ''; position: absolute; inset: 0;
@@ -61,7 +95,7 @@
 .home-slide-copy strong { font-size: clamp(1.2rem, 2.1vw, 1.8rem); overflow-wrap: anywhere; }
 .home-slide-copy small { font-size: .75rem; max-width: calc(100% - 8rem); }
 .home-slide-controls {
-    position: absolute; z-index: 1; right: 1rem; bottom: .75rem; display: flex;
+    position: absolute; z-index: 2; right: 1rem; bottom: .75rem; display: flex;
     align-items: center; gap: .4rem; font-size: .75rem; color: white;
     background: rgb(0 0 0 / 50%); border-radius: 2rem;
 }
