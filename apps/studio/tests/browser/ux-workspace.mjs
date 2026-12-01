@@ -1,32 +1,30 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { appendFile, cp } from 'node:fs/promises';
+import { appendFile, cp, readFile, unlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { hashPassword } from '../../server/password.ts';
+import { revealField } from './controls.mjs';
 import { prepareCapture } from './ux-capture.mjs';
+import { mobileGitFixture } from './mobile-git-fixture.mjs';
 
-export async function captureWorkspace({ browser, base, studio, capture }) {
-  const checkout = join(base, 'persistent-checkout');
-  const remote = 'https://fixture.invalid/site.git';
-  await cp(join(base, 'site'), checkout, { recursive: true });
-  const git = (...args) => execFileSync('git', args, { cwd: checkout, stdio: 'pipe' }).toString().trim();
-  git('init', '-b', 'main');
-  git('remote', 'add', 'origin', remote);
-  git('add', '.');
-  git('-c', 'user.name=Studio fixture', '-c', 'user.email=fixture@example.test', 'commit', '-qm', 'Synthetic site');
-  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+const git = (cwd, ...args) => execFileSync('git', ['-c','user.name=Studio fixture','-c','user.email=fixture@example.test',...args], {
+  cwd, stdio:'pipe',
+}).toString().trim();
 
+async function withGitStudio({ browser, base, studio, remote, checkout }, run) {
   const reserve = createServer();
   await new Promise(resolve => reserve.listen(0, '127.0.0.1', resolve));
   const port = reserve.address().port;
   await new Promise(resolve => reserve.close(resolve));
   const origin = 'http://127.0.0.1:' + port;
   const child = spawn(process.execPath, ['dist/server.mjs'], { cwd: studio, stdio: 'ignore', env: {
-    ...process.env, STUDIO_HOST: '127.0.0.1', PORT: String(port), STUDIO_ORIGIN: origin, STUDIO_GIT_URL: remote,
-    STUDIO_GIT_BRANCH: 'main', STUDIO_GIT_WORKSPACE: checkout, STUDIO_STATE: 'file', STUDIO_STATE_DIR: join(base, 'git-state'),
-    STUDIO_ADMIN_USER: 'owner', STUDIO_ADMIN_PASSWORD_HASH: await hashPassword('fixture-workspace'), STUDIO_SESSION_SECRET: randomBytes(32).toString('hex'),
+    ...process.env, NODE_EXTRA_CA_CERTS:join(base,'test-ca.pem'), STUDIO_HOST:'127.0.0.1', PORT:String(port), STUDIO_ORIGIN:origin,
+    STUDIO_SITE_ROOT:'', STUDIO_GIT_URL:remote, STUDIO_GIT_BRANCH:'main', STUDIO_GIT_WORKSPACE:checkout || '',
+    STUDIO_GIT_USERNAME:'', STUDIO_GIT_TOKEN:'', STUDIO_STATE:'file', STUDIO_STATE_DIR:join(base,checkout ? 'git-state' : 'online-state'),
+    STUDIO_ADMIN_USER:'owner', STUDIO_ADMIN_PASSWORD_HASH:await hashPassword('fixture-workspace'),
+    STUDIO_SESSION_SECRET:randomBytes(32).toString('hex'),
   } });
   const closed = new Promise(resolve => child.once('close', resolve));
   const context = await browser.createBrowserContext();
@@ -36,7 +34,7 @@ export async function captureWorkspace({ browser, base, studio, capture }) {
       ready = await fetch(origin + '/api/auth/config').then(response => response.ok, () => false);
       if (!ready) await new Promise(resolve => setTimeout(resolve, 100));
     }
-    assert.ok(ready, 'Temporary persistent workspace server did not start');
+    assert.ok(ready, 'Temporary Git Studio did not start');
     const page = await context.newPage();
     await prepareCapture(page);
     await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'languages', { get: () => ['zh-CN'] }));
@@ -46,24 +44,187 @@ export async function captureWorkspace({ browser, base, studio, capture }) {
     await page.goto(origin);
     await page.locator('[name=username]').fill('owner');
     await page.locator('[name=password]').fill('fixture-workspace');
-    await page.click('.login-panel form button[type=submit], .login-panel form button.primary');
-    await page.locator('::-p-aria(工作区同步[role=button])').click();
-    await page.waitForSelector('.workspace-status-grid');
-    assert.equal(await page.$eval('.workspace-status-grid dd', node => node.textContent), '0');
-    await capture('workspace', { page });
-    await appendFile(join(checkout, 'content/articles/welcome/index.md'), '\nFixture edit.\n');
-    await page.locator('.workspace-panel .navigation-refresh').click();
-    await page.waitForSelector('.workspace-file-list');
-    await page.click('.workspace-file-list summary');
-    await capture('workspace-dirty', { page });
-    await page.click('.workspace-sync-actions button');
-    await page.waitForSelector('.workspace-confirm:modal');
-    await capture('workspace-review', { page });
-    await page.keyboard.press('Escape');
-    assert.equal(git('rev-parse', 'HEAD'), git('rev-parse', 'refs/remotes/origin/main'));
+    await page.locator('.login-panel form button.primary').click();
+    await run(page);
   } finally {
     await context.close();
     child.kill('SIGTERM');
     await closed;
   }
+}
+
+const button = (page, label) => page.locator('::-p-aria(' + label + '[role=button])');
+const dialog = '.workspace-confirm:modal';
+
+async function expectStatus(page, changes, ahead, behind) {
+  await page.waitForFunction(expected => Array.from(document.querySelectorAll('.workspace-status-grid dd'), n => n.textContent).join(',') === expected,
+    {}, [changes,ahead,behind].join(','));
+}
+
+async function enterWorkspace(page) {
+  await button(page,'工作区同步').click();
+  await page.waitForSelector('.workspace-status-grid');
+}
+
+async function reloadWorkspace(page) {
+  await button(page,'使用指南').click();
+  await page.waitForSelector('.guide-page');
+  await enterWorkspace(page);
+}
+
+async function openReview(page, text) {
+  await button(page,text).click();
+  await page.waitForSelector(dialog);
+}
+
+async function confirm(page) {
+  await page.locator(dialog + ' .publish-actions button.primary').click();
+  await page.waitForSelector(dialog, {hidden:true});
+}
+
+async function checkSaveModes(page, capture, persistent) {
+  await button(page,'站点信息').click();
+  const form = '.settings-page[data-settings-group="site"]';
+  await page.waitForSelector(form + ' .settings-grid');
+  const toggle = form + ' .save-button-toggle';
+  await page.locator(toggle).click();
+  const choices = '.save-mode-menu [role=radio]';
+  const current = persistent ? 'local' : 'remote';
+  await page.waitForSelector(choices + '[value="' + current + '"][aria-checked=true]');
+  assert.deepEqual(await page.$$eval(choices + ':enabled', nodes => nodes.map(n => n.value)), persistent ? ['local','branch'] : ['remote']);
+  await capture(persistent ? 'save-options-workspace' : 'save-options-online', {page});
+  if (persistent) await page.locator(choices + '[value=branch]').click();
+  else await page.keyboard.press('Escape');
+  await page.waitForSelector('.save-mode-menu', {hidden:true});
+  return form;
+}
+
+export async function captureWorkspace({ browser, base, studio, capture }) {
+  const checkout = join(base, 'persistent-checkout'), bare = join(base,'remote.git'), peer = join(base,'git-peer');
+  const fixture = await mobileGitFixture(base, join(base,'unused-native-data'), studio);
+  try {
+    assert.equal(new URL(fixture.url).hostname, '127.0.0.1');
+    await cp(join(base, 'site'), checkout, { recursive: true });
+    git(checkout,'init','-b','main');
+    git(checkout,'add','.');
+    git(checkout,'commit','-qm','Synthetic site');
+    git(base,'clone','--bare',checkout,bare);
+    git(bare,'config','http.receivepack','true');
+    git(checkout,'remote','add','origin',fixture.url);
+    git(checkout,'update-ref','refs/remotes/origin/main','HEAD');
+    const initial = git(bare,'rev-parse','main');
+    const article = 'content/articles/welcome/index.md';
+    const options = {browser,base,studio,remote:fixture.url};
+    await withGitStudio({...options,checkout}, async page => {
+      await enterWorkspace(page);
+      await expectStatus(page,0,0,0);
+      await capture('workspace',{page});
+      await appendFile(join(checkout,article),'\nFixture local edit.\n');
+      await reloadWorkspace(page);
+      await expectStatus(page,1,0,0);
+      await page.locator('.workspace-file-list summary').click();
+      await capture('workspace-dirty',{page});
+      await openReview(page,'本地保存');
+      await capture('workspace-review',{page});
+      await page.keyboard.press('Escape');
+      await page.waitForSelector(dialog,{hidden:true});
+      assert.equal(git(checkout,'rev-parse','HEAD'),initial);
+      assert.equal(git(bare,'rev-parse','main'),initial);
+      await openReview(page,'本地保存');
+      await confirm(page);
+      await expectStatus(page,0,1,0);
+      await capture('workspace-ahead',{page});
+      const localCommit = git(checkout,'rev-parse','HEAD');
+      assert.notEqual(localCommit,initial);
+      await openReview(page,'清空待推送记录');
+      await capture('workspace-uncommit-review',{page});
+      await page.keyboard.press('Escape');
+      await page.waitForSelector(dialog,{hidden:true});
+      assert.equal(git(checkout,'rev-parse','HEAD'),localCommit);
+      fixture.setOnline(false);
+      await openReview(page,'同步 Git');
+      await confirm(page);
+      await page.waitForSelector('.workspace-panel [role=alert]');
+      await expectStatus(page,0,1,0);
+      assert.equal(git(checkout,'rev-parse','HEAD'),localCommit);
+      assert.equal(git(bare,'rev-parse','main'),initial);
+      await capture('workspace-offline',{page});
+      fixture.setOnline(true);
+      await openReview(page,'同步 Git');
+      await confirm(page);
+      await expectStatus(page,0,0,0);
+      assert.equal(git(bare,'rev-parse','main'),localCommit);
+      await capture('workspace-sync-recovered',{page});
+
+      git(base,'clone',bare,peer);
+      await appendFile(join(peer,'data.toml'),'\n# Synthetic peer update\n');
+      git(peer,'commit','-qam','Peer update');
+      git(peer,'push','origin','main');
+      // Observe the last fetched remote tip without initiating Studio's sync operation.
+      git(checkout,'fetch',bare,'main:refs/remotes/origin/main');
+      await reloadWorkspace(page);
+      await expectStatus(page,0,0,1);
+      await capture('workspace-behind',{page});
+      await appendFile(join(checkout,article),'\nSecond local edit.\n');
+      git(checkout,'commit','-qam','Second local edit');
+      await reloadWorkspace(page);
+      await expectStatus(page,0,1,1);
+      await capture('workspace-diverged',{page});
+      const remoteTip = git(bare,'rev-parse','main');
+      const localTip = git(checkout,'rev-parse','HEAD');
+      await openReview(page,'同步 Git');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector(dialog,{hidden:true});
+      assert.equal(git(bare,'rev-parse','main'),remoteTip);
+      assert.equal(git(checkout,'rev-parse','HEAD'),localTip);
+      await openReview(page,'同步 Git');
+      await confirm(page);
+      await expectStatus(page,0,0,0);
+      assert.equal(git(bare,'rev-parse','main'),git(checkout,'rev-parse','HEAD'));
+      git(checkout,'merge-base','--is-ancestor',localTip,'HEAD');
+      git(checkout,'merge-base','--is-ancestor',remoteTip,'HEAD');
+      await capture('workspace-merged',{page});
+
+      const merged = git(checkout,'rev-parse','HEAD');
+      const form = await checkSaveModes(page,capture,true);
+      const title = form + ' input[name=title]';
+      await revealField(page,title);
+      await page.locator(title).fill('分支保存验收');
+      // This fixture-owned marker models another process holding the disposable checkout's index.
+      const mark = join(checkout,'.git','index.lock');
+      await writeFile(mark,'',{flag:'wx'});
+      try {
+        await page.locator(form + ' .save-button-main').click();
+        await page.waitForFunction(() => document.querySelector('.settings-page [role=alert]')?.textContent.includes('Git 分支提交未完成'));
+        const changed = git(checkout,'diff','--name-only').split('\n');
+        assert.ok(changed.includes('config.toml'));
+        assert.match(await readFile(join(checkout,'config.toml'),'utf8'),/分支保存验收/);
+        assert.equal(git(checkout,'for-each-ref','--format=%(refname)','refs/heads/studio'), '');
+        await capture('save-branch-pending',{page});
+      } finally { await unlink(mark); }
+      await page.locator(form + ' .save-button-main').click();
+      await page.waitForSelector(form + ' .saved-branch');
+      const saved = await page.$eval(form + ' .saved-branch', n => n.textContent.trim());
+      assert.match(saved,/^studio\/save-[0-9a-f]+$/);
+      assert.match(git(checkout,'show',saved + ':config.toml'),/分支保存验收/);
+      assert.equal(git(checkout,'rev-parse','HEAD'),merged);
+      assert.equal(git(bare,'rev-parse','main'),merged);
+      assert.equal(git(bare,'for-each-ref','--format=%(refname)','refs/heads/studio'),'');
+      await capture('save-branch-recovered',{page});
+    });
+
+    await withGitStudio(options, async page => {
+      const head = git(bare,'rev-parse','main');
+      const form = await checkSaveModes(page,capture,false);
+      assert.equal(await page.$$eval('.sidebar nav button', nodes => nodes.some(node => node.textContent.trim() === '工作区同步')),false);
+      const title = form + ' input[name=title]';
+      await revealField(page,title);
+      await page.locator(title).fill('在线保存验收');
+      await page.locator(form + ' .save-button-main').click();
+      await page.waitForSelector(form + ' .notice.success');
+      assert.notEqual(git(bare,'rev-parse','main'),head);
+      assert.match(git(bare,'show','main:config.toml'),/在线保存验收/);
+      await capture('save-online-complete',{page});
+    });
+  } finally { await fixture.close(); }
 }

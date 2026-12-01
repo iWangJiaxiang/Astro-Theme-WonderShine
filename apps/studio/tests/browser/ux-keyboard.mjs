@@ -84,6 +84,7 @@ async function checkWriting(page, directory, rows, name, selector) {
     const style = getComputedStyle(node), placeholder = getComputedStyle(node, '::placeholder');
     return {
       focused: node === document.activeElement, focusVisible: node.matches(':focus-visible'),
+      placeholderShown: node.matches(':placeholder-shown'),
       background, placeholderColor: placeholder.color, placeholderOpacity: placeholder.opacity,
       placeholderContrast: contrast(blend(pixel(placeholder.color), background, Number(placeholder.opacity))),
       focusStyle: style.outlineStyle, focusColor: style.outlineColor, focusWidth: parseFloat(style.outlineWidth),
@@ -104,16 +105,28 @@ async function checkColor(page, directory, rows, name) {
     await page.keyboard.type(value);
     await page.$eval(selector, field => field.scrollIntoView({ block: 'center', behavior: 'instant' }));
   }
-  const state = () => page.$eval(selector, field => ({
-    invalid: field.getAttribute('aria-invalid'),
-    hint: field.closest('.field').querySelector('small.danger')?.textContent?.trim() || '',
-    description: (field.getAttribute('aria-describedby') || '').split(/\s+/)
-      .map(id => document.getElementById(id)?.textContent?.trim()).filter(Boolean).join(' '),
-  }));
+  const state = () => page.$eval(selector, field => {
+    // Resolve both authored token and computed border into the same CSS color syntax.
+    const style = getComputedStyle(field);
+    const colors = document.createElement('canvas').getContext('2d');
+    colors.fillStyle = style.getPropertyValue('--studio-danger-text').trim();
+    const danger = colors.fillStyle;
+    colors.fillStyle = style.borderTopColor;
+    return {
+      invalid: field.getAttribute('aria-invalid'),
+      hint: field.closest('.field').querySelector('small.danger')?.textContent?.trim() || '',
+      description: (field.getAttribute('aria-describedby') || '').split(/\s+/)
+        .map(id => document.getElementById(id)?.textContent?.trim()).filter(Boolean).join(' '),
+      danger, border: colors.fillStyle, borderStyle: style.borderTopStyle, borderWidth: parseFloat(style.borderTopWidth),
+      focused: field === document.activeElement, shadow: style.boxShadow,
+    };
+  });
   try {
     await replace('blue');
     await page.waitForFunction(selector => document.querySelector(selector).closest('.field').querySelector('small.danger'), {}, selector);
     await record(page, directory, rows, name, await state());
+    await page.keyboard.press('Tab');
+    rows.at(-1).blurred = await state();
   } finally {
     await replace(previous);
   }
@@ -135,7 +148,7 @@ async function switchTheme(page, theme) {
 
 export async function captureKeyboard(page, directory, scenario, phase) {
   assert.ok(['before', 'prototype', 'after'].includes(phase), 'Unknown UX phase: ' + phase);
-  assert.ok(['dashboard', 'article-editor', 'settings-theme'].includes(scenario), 'Unknown keyboard scenario: ' + scenario);
+  assert.ok(['dashboard', 'article-editor', 'new-article-editor', 'settings-theme'].includes(scenario), 'Unknown keyboard scenario: ' + scenario);
   const pageSize = page.viewport(), initialTheme = await page.evaluate(() => document.documentElement.dataset.theme);
   const baseFeatures = [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }];
   const session = await page.createCDPSession();
@@ -158,9 +171,13 @@ export async function captureKeyboard(page, directory, scenario, phase) {
         }
         if (scenario === 'settings-theme') {
           await checkColor(page, directory, rows, name + '-invalid');
-          const { invalid, hint, description, corrected } = rows.at(-1);
+          const sample = rows.at(-1);
+          const { invalid, hint, description, corrected, blurred } = sample;
           if (invalid !== 'true' || !hint || !description.includes(hint) || corrected.invalid === 'true' || corrected.description.includes(hint))
             failures.push(name + ': color validation');
+          if (!sample.focused || sample.shadow === 'none' || blurred.focused ||
+              [sample, blurred].some(state => state.border !== state.danger || state.borderStyle === 'none' || state.borderWidth < 1) ||
+              corrected.border === corrected.danger) failures.push(name + ': visible invalid border and keyboard focus');
         } else {
           const selector = scenario === 'dashboard' ? '.thread-composer .markdown-source' : '.editor-page .markdown-source';
           await checkWriting(page, directory, rows, name + '-' + mode, selector);
@@ -168,6 +185,8 @@ export async function captureKeyboard(page, directory, scenario, phase) {
           if (!metrics.focused || !metrics.focusVisible || metrics.focusStyle === 'none' || metrics.focusWidth < 2 ||
               metrics.focusContrast < 3 || (mode === 'forced') !== metrics.forcedColors)
             failures.push(name + '-' + mode + ': writing focus');
+          if (scenario === 'new-article-editor' && !metrics.placeholderShown)
+            failures.push(name + '-' + mode + ': empty draft must display its placeholder');
           if (metrics.placeholderContrast < 4.5)
             failures.push(name + '-' + mode + ': placeholder contrast');
         }

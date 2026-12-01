@@ -129,7 +129,7 @@ try {
       await cdp.detach();
     }
   }
-  if (uxCapture && ['dashboard', 'article-editor', 'settings-theme'].includes(name)) {
+  if (uxCapture && ['dashboard', 'new-article-editor', 'article-editor', 'settings-theme'].includes(name)) {
     await captureKeyboard(page, screenshots, name, process.env.STUDIO_UX_STAGE || 'before');
   }
   if (uxCapture) await writeFile(join(screenshots, 'report.json'), JSON.stringify({commit:process.env.GITHUB_SHA, fixture:'site-fixture', records, errors}, null, 2));
@@ -184,6 +184,10 @@ try {
    await page.locator('.more-page .appearance-link').click();
    await page.waitForSelector('.settings-page[data-settings-group="appearance"]');
    await capture('appearance');
+ }
+ if (uxCapture) {
+   try { await captureWorkspace({browser, capture, base, studio}); }
+   catch (error) { errors.push('Workspace: ' + error.message); console.error(error); }
  }
  await click('使用指南'); await page.waitForSelector('.guide-page'); await capture('guide', {expand:true});
  for(const schema of settingsSchemas){await click(schema.title);await page.waitForFunction(title=>document.querySelector('.settings-page h1')?.textContent===title,{},schema.title);await page.waitForSelector('.settings-grid');await capture('settings-'+schema.id,{expand:true});}
@@ -316,14 +320,21 @@ try {
    await settle();await capture('page-'+layout+'-'+group.id,{expand:true});
   }
  }
- if (uxCapture) await captureUxVariants({page,capture,click});
+ if (uxCapture) {
+   try { await captureUxVariants({page,capture,click}); }
+   catch (error) {
+     errors.push('Variants: ' + error.message);
+     console.error(error);
+     await page.screenshot({path:join(screenshots,'variants-failure.png')});
+   }
+ }
  await click('媒体库');await page.waitForSelector('.media-browser');await capture('media-library',{expand:true});
  await page.locator('[data-media-path="public/img/logo.webp"]').click();
  await page.waitForSelector('.media-details dd');
  await capture('media-details');
  await page.locator('.media-details-close').click();
  await page.select('.language-switcher select','en');await capture('media-library-en');
- if (uxCapture) await captureWorkspace({browser, origin, capture, page, base, studio});
+
  await writeFile(join(screenshots,'report.json'),JSON.stringify({...(uxCapture ? {commit:process.env.GITHUB_SHA, fixture:'site-fixture'} : {}),records,errors},null,2));
  console.log(JSON.stringify({measurements:records.length,screenshots:records.filter(r=>r.file).length,issues:records.filter(r=>r.issues.length),errors},null,2));
  if(errors.length||records.some(r=>r.issues.length))throw new Error('Form audit detected layout or browser errors; see report.json');

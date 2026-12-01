@@ -60,6 +60,7 @@ export async function captureUxVariants({ page, capture, click }) {
   await page.keyboard.press('Escape');
   await page.waitForSelector(modal, { hidden: true });
   await page.locator(create).click();
+  await page.waitForSelector(title, { visible: true });
   assert.equal(await page.$eval(title, node => node.value), '工作室周记');
   assert.equal(await page.$eval(modal + ' [name="create-language"]:checked', node => node.value), 'zh-CN');
   await page.waitForSelector(modal + ' .primary.wide:enabled');
