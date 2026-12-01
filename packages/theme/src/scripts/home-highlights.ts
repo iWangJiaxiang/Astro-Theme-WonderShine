@@ -25,11 +25,14 @@ function initHomeHighlights() {
       if (color) scope.style.setProperty('--home-cover-color',color);
       else scope.style.removeProperty('--home-cover-color');
     };
-    apply(image ? colors.get(image) : undefined);
-    if (!image || colors.has(image)) return;
+    if (!image || colors.has(image)) {
+      apply(image ? colors.get(image) : undefined);
+      return;
+    }
     try {
       if (!browser.FastAverageColor) await browser.getScript?.('/libs/fast-average-color/index.browser.min.js');
-      if (!browser.FastAverageColor || !panel?.isConnected || slides[current]!==slide) return;
+      if (!panel?.isConnected || slides[current]!==slide) return;
+      if (!browser.FastAverageColor) return apply();
       await image.decode();
       const url = new URL(image.currentSrc || image.src, location.href);
       let source = image;
@@ -43,10 +46,10 @@ function initHomeHighlights() {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 48;
       const context = canvas.getContext('2d');
-      if (!context) return;
+      if (!context) return apply();
       context.drawImage(source, 0, 0, canvas.width, canvas.height);
       const sample = new browser.FastAverageColor().getColor(canvas, {algorithm:'dominant', ignoredColor:[0,0,0,0]});
-      if (!sample.value[3]) return;
+      if (!sample.value[3]) return apply();
       colors.set(image,sample.hex);
       apply(sample.hex);
     } catch {
@@ -57,17 +60,20 @@ function initHomeHighlights() {
   if (controls) {
     controls.hidden=false;
     const counter=controls.querySelector('span')!;
+    const carousel=controls.parentElement!;
     function advance(step:number) {
+      carousel.dataset.step=String(step);
+      slides[current].inert=true;
       slides[current].hidden=true;
       current=(current+step+slides.length)%slides.length;
       slides[current].hidden=false;
+      slides[current].inert=false;
       counter.textContent=`${current+1} / ${slides.length}`;
       syncColor();
     }
     controls.querySelectorAll<HTMLButtonElement>('button').forEach(button=>{
       button.addEventListener('click',()=>advance(Number(button.dataset.step)));
     });
-    const carousel=controls.parentElement!;
     let start:Touch|undefined;
     let suppressClickUntil=0;
     carousel.addEventListener('touchstart',event=>{

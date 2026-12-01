@@ -150,11 +150,49 @@ export async function checkBrowser(options = demo) {
         await page.click('.home-slide-controls [data-step="1"]');
         assert.equal(await page.$eval(slide,a=>a.pathname),prefix+'/collections/field-notes/first/');
         await page.waitForFunction(initial=>{const color=document.querySelector('#body-wrap').style.getPropertyValue('--home-cover-color');return color&&color!==initial;},{},initialColor);
+        await finishLayout();
         assert.notEqual(await profileBackground(),firstBackground);
         assert.equal(await page.$eval('#aside-content .card-info',card=>card.innerHTML),authorContent);
         await page.screenshot({path:path.join(screenshots,'blog-'+name+'-recommendations.png')});
         await page.keyboard.press('ArrowLeft');
         assert.equal(await page.$eval(slide,a=>a.pathname),prefix+'/articles/welcome/');
+        // Both covers are cached. Sample the same switch at a fixed point on each viewport.
+        const sampleSwitch = () => page.evaluate(() => {
+          const scope = document.querySelector('#body-wrap');
+          const carousel = scope.querySelector('.home-carousel');
+          const previous = carousel.querySelector('.home-slide:not([hidden])');
+          carousel.querySelector('[data-step="1"]').click();
+          const active = carousel.querySelector('.home-slide:not([hidden])');
+          const transitions = [...active.getAnimations(), ...previous.getAnimations(), ...scope.getAnimations()].filter(a => a instanceof CSSTransition);
+          for (const animation of transitions) {
+            animation.pause();
+            animation.currentTime = animation.effect.getTiming().duration / 2;
+          }
+          return {
+            properties: transitions.map(a => a.transitionProperty),
+            opacity: Number(getComputedStyle(active).opacity),
+            x: active.getBoundingClientRect().left - carousel.getBoundingClientRect().left,
+            outgoingInert: previous.inert,
+            outgoingTitle: getComputedStyle(previous.querySelector('.home-slide-copy')).visibility,
+          };
+        });
+        const resumeSwitch = () => page.evaluate(() => {
+          for (const animation of document.getAnimations()) {
+            if (animation instanceof CSSTransition && animation.playState === 'paused') animation.play();
+          }
+        });
+        if (!prefix) {
+          await finishLayout();
+          const mid = await sampleSwitch();
+          assert.ok(mid.outgoingInert && mid.opacity > 0 && mid.opacity < 1, JSON.stringify(mid));
+          assert.ok(mid.properties.includes('--home-cover-color'), JSON.stringify(mid));
+          assert.equal(mid.outgoingTitle, 'hidden');
+          await page.screenshot({path:path.join(screenshots,'blog-home-crossfade.png')});
+          await resumeSwitch();
+          await finishLayout();
+          await page.click('.home-slide-controls [data-step="-1"]');
+          await finishLayout();
+        }
         await page.$eval('.home-feed-clip ol',list=>{list.lastElementChild.style.minHeight='600px'});
         await page.waitForSelector('.home-feed-clip[data-overflow]');
         await page.$eval('.home-feed-clip ol',list=>{list.style.height='40px';list.lastElementChild.style.minHeight=''});
@@ -184,6 +222,14 @@ export async function checkBrowser(options = demo) {
         assert.equal(await page.$eval('#aside-content .card-info',card=>card.checkVisibility()),false);
         assert.ok(await page.$eval('.home-highlights',panel=>panel.querySelector('.home-carousel').getBoundingClientRect().bottom<=panel.querySelector('.home-threads').getBoundingClientRect().top+1));
         await page.screenshot({path:path.join(screenshots, 'blog-' + name + '-mobile.png')});
+        if (!prefix) {
+          const mid = await sampleSwitch();
+          assert.ok(mid.properties.includes('translate') && mid.x > 0 && mid.x < 390, JSON.stringify(mid));
+          await resumeSwitch();
+          await finishLayout();
+          await page.click('.home-slide-controls [data-step="-1"]');
+          await finishLayout();
+        }
         await page.evaluate(() => window.scrollTo({ top: 280, behavior: 'instant' }));
         await page.waitForSelector('#page-header.nav-fixed #randomPost_button');
         await finishLayout();
@@ -262,6 +308,10 @@ export async function checkBrowser(options = demo) {
         if (!prefix) {
           await page.emulateMediaFeatures([{name:'prefers-reduced-motion', value:'reduce'}]);
           await page.setViewport({width:390,height:844});
+          const instant = await sampleSwitch();
+          assert.deepEqual(instant.properties, []);
+          assert.equal(instant.x, 0);
+          assert.equal(instant.opacity, 1);
           const target = drawer + '[open] a[href="/threads/"]';
           await page.evaluate(() => {
             const trace = window.__homeDrawerNavigationProbe = [];
