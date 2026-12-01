@@ -42,10 +42,28 @@ async function withGitStudio({ browser, base, studio, remote, checkout }, run) {
     await page.setRequestInterception(true);
     page.on('request', req => req.url().startsWith(origin + '/') || req.url().startsWith('data:') || req.url().startsWith('blob:') ? req.continue() : req.abort());
     await page.goto(origin);
-    await page.locator('[name=username]').fill('owner');
-    await page.locator('[name=password]').fill('fixture-workspace');
-    await page.locator('.login-panel form button.primary').click();
-    await run(page);
+    await page.waitForSelector('[name=username]',{visible:true});
+    await page.type('[name=username]','owner');
+    await page.type('[name=password]','fixture-workspace');
+    const [,bootstrap] = await Promise.all([
+      page.waitForResponse(r => r.url() === origin + '/api/auth/login').then(r => assert.equal(r.status(),200,'Fixture login')),
+      page.waitForResponse(r => r.url() === origin + '/api/bootstrap'),
+      page.click('.login-panel form button.primary'),
+    ]);
+    const bootstrapData = await bootstrap.json();
+    console.log('Git fixture bootstrap', {status:bootstrap.status(), mode:bootstrapData.mode, workspace:bootstrapData.workspace});
+    assert.equal(bootstrap.status(),200,'Fixture bootstrap');
+    assert.equal(bootstrapData.workspace,!!checkout,'Fixture workspace capability');
+    assert.equal(bootstrapData.mode,'git');
+    try { await run(page); }
+    catch (error) {
+      console.error('Git UI fixture:', await page.evaluate(() => ({
+        heading:document.querySelector('main h1')?.textContent,
+        nav:[...document.querySelectorAll('.sidebar nav button')].map(node => node.textContent.trim()),
+        workspaceCounts:[...document.querySelectorAll('.workspace-status-grid dd')].map(node=>node.textContent),
+      })));
+      throw error;
+    }
   } finally {
     await context.close();
     child.kill('SIGTERM');
@@ -53,7 +71,12 @@ async function withGitStudio({ browser, base, studio, remote, checkout }, run) {
   }
 }
 
-const button = (page, label) => page.locator('::-p-aria(' + label + '[role=button])');
+async function clickButton(page, selector, label) {
+  const result = await page.waitForFunction((selector,label) => [...document.querySelectorAll(selector)].find(node =>
+    node.textContent.trim() === label && node.getClientRects().length && !node.disabled),{},selector,label);
+  try { await result.asElement().click(); } finally { await result.dispose(); }
+}
+const navigate = (page, label) => clickButton(page,'.sidebar nav button',label);
 const dialog = '.workspace-confirm:modal';
 
 async function expectStatus(page, changes, ahead, behind) {
@@ -62,18 +85,18 @@ async function expectStatus(page, changes, ahead, behind) {
 }
 
 async function enterWorkspace(page) {
-  await button(page,'工作区同步').click();
+  await navigate(page,'工作区同步');
   await page.waitForSelector('.workspace-status-grid');
 }
 
 async function reloadWorkspace(page) {
-  await button(page,'使用指南').click();
+  await navigate(page,'使用指南');
   await page.waitForSelector('.guide-page');
   await enterWorkspace(page);
 }
 
 async function openReview(page, text) {
-  await button(page,text).click();
+  await clickButton(page,'.workspace-panel button',text);
   await page.waitForSelector(dialog);
 }
 
@@ -83,7 +106,7 @@ async function confirm(page) {
 }
 
 async function checkSaveModes(page, capture, persistent) {
-  await button(page,'站点信息').click();
+  await navigate(page,'站点信息');
   const form = '.settings-page[data-settings-group="site"]';
   await page.waitForSelector(form + ' .settings-grid');
   const toggle = form + ' .save-button-toggle';

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { prepareUxVariants, captureUxVariants } from './ux-variants.mjs';
 import { captureKeyboard } from './ux-keyboard.mjs';
+import { captureSessionStates } from './ux-session-states.mjs';
 import { captureWorkspace } from './ux-workspace.mjs';
 import { uxViewports, prepareCapture, captureEvidence } from './ux-capture.mjs';
 import { auditViewports } from './audit-viewports.mjs';
@@ -53,7 +54,8 @@ try {
  const closeDialog=async()=>{await page.evaluate(()=>{const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);const cancel=[...dialog.querySelectorAll('button')].find(button=>button.textContent.trim()==='取消');if(!cancel)throw new Error('Dialog has no cancel action');cancel.click();});await page.waitForSelector('dialog[open]:not(.creation-dialog)',{hidden:true});};
  const settle=()=>page.waitForFunction(()=>!document.querySelector('[aria-busy=true]'));
  const primaryPage = page;
- const tabletTouch = new Set(['dashboard','more','article-editor','workspace','create-article','library-article-empty','library-article-recovered']);
+ const tabletTouch = new Set(['dashboard','more','article-editor','workspace','create-article','library-article-empty','library-article-recovered',
+   'thread-filter-empty','topic-filter-empty','media-read-recovered','article-manual-translation','ai-summary-generation-error','editor-save-error-retains-draft']);
  const capture=async(name,{page=primaryPage,expand=false,beforeEvidence}={})=>{
   if(expand)await page.evaluate(()=>{document.querySelectorAll('.main-content details').forEach(e=>e.open=true);document.querySelectorAll('.structured-toggle[aria-expanded=false]').forEach(e=>e.click());});
   const viewports = uxCapture ? [...uxViewports] : await auditViewports(page);
@@ -130,7 +132,8 @@ try {
     }
   }
   if (uxCapture && ['dashboard', 'new-article-editor', 'article-editor', 'settings-theme'].includes(name)) {
-    await captureKeyboard(page, screenshots, name, process.env.STUDIO_UX_STAGE || 'before');
+    try { await captureKeyboard(page, screenshots, name, process.env.STUDIO_UX_STAGE || 'before'); }
+    catch (error) { errors.push(name + ': ' + error.message); console.error(error); }
   }
   if (uxCapture) await writeFile(join(screenshots, 'report.json'), JSON.stringify({commit:process.env.GITHUB_SHA, fixture:'site-fixture', records, errors}, null, 2));
   await page.setViewport({width:1440,height:uxCapture ? 900 : 1000});console.log('Captured '+name);
@@ -335,6 +338,10 @@ try {
  await page.locator('.media-details-close').click();
  await page.select('.language-switcher select','en');await capture('media-library-en');
 
+ if (uxCapture) {
+   try { await captureSessionStates({browser, origin, capture, password:'studio-form-test-2026'}); }
+   catch (error) { errors.push('Session: ' + error.message); console.error(error); }
+ }
  await writeFile(join(screenshots,'report.json'),JSON.stringify({...(uxCapture ? {commit:process.env.GITHUB_SHA, fixture:'site-fixture'} : {}),records,errors},null,2));
  console.log(JSON.stringify({measurements:records.length,screenshots:records.filter(r=>r.file).length,issues:records.filter(r=>r.issues.length),errors},null,2));
  if(errors.length||records.some(r=>r.issues.length))throw new Error('Form audit detected layout or browser errors; see report.json');

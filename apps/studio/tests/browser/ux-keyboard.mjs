@@ -105,19 +105,27 @@ async function checkColor(page, directory, rows, name) {
     await page.keyboard.type(value);
     await page.$eval(selector, field => field.scrollIntoView({ block: 'center', behavior: 'instant' }));
   }
-  const state = () => page.$eval(selector, field => {
-    // Resolve both authored token and computed border into the same CSS color syntax.
+  const state = () => page.$eval(selector, async field => {
+    // A focus/validation change may have started a transition in this commit.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await Promise.allSettled(field.getAnimations().filter(animation =>
+      animation instanceof CSSTransition && Number.isFinite(animation.effect?.getComputedTiming().endTime)
+    ).map(animation => animation.finished));
     const style = getComputedStyle(field);
-    const colors = document.createElement('canvas').getContext('2d');
-    colors.fillStyle = style.getPropertyValue('--studio-danger-text').trim();
-    const danger = colors.fillStyle;
-    colors.fillStyle = style.borderTopColor;
+    const colors = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    function rgba(color) {
+      colors.clearRect(0, 0, 1, 1);
+      colors.fillStyle = color;
+      colors.fillRect(0, 0, 1, 1);
+      return colors.getImageData(0, 0, 1, 1).data.join(',');
+    }
+    const danger = rgba(style.getPropertyValue('--studio-danger-text').trim());
     return {
       invalid: field.getAttribute('aria-invalid'),
       hint: field.closest('.field').querySelector('small.danger')?.textContent?.trim() || '',
       description: (field.getAttribute('aria-describedby') || '').split(/\s+/)
         .map(id => document.getElementById(id)?.textContent?.trim()).filter(Boolean).join(' '),
-      danger, border: colors.fillStyle, borderStyle: style.borderTopStyle, borderWidth: parseFloat(style.borderTopWidth),
+      danger, border: rgba(style.borderTopColor), borderStyle: style.borderTopStyle, borderWidth: parseFloat(style.borderTopWidth),
       focused: field === document.activeElement, shadow: style.boxShadow,
     };
   });
