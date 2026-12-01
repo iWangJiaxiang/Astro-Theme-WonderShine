@@ -19,3 +19,17 @@
 - 本次执行的是桌面 Chromium、触摸仿真和强制色彩仿真。Firefox、Safari、读屏软件和真机安装不在此 job 内。
 - 两个性能用例检查操作预算及调度，并未测量所有页面的真实设备延迟或 Lighthouse 分数。
 - 标准 smoke 使用已知流程；新增或条件性的 UI 场景须用覆盖矩阵中的具体记录核对。登录提供商、AI 及异常响应中的测试替身分别按对应场景说明解释。上述 119 场景的数据只属于本次 run，后续补验需引用自己的 run ID。
+
+## 编辑器补验
+
+提交 `9b800bc` 的补充基线与原型工作流均已成功，原型作业完成 138 条测量，记录 0 个布局异常和 0 个运行错误。独立编辑器夹具在这两次作业中均记录了八个操作状态。设备外观存储被拒时当前会话仍可使用深色，重置后本地偏好变为空对象且站点配置未改。真实翻译 API 收到页面点击的请求，固定模型响应经服务端生成待审核草稿。封面服务的第一次请求失败，第二次点击得到浏览器可解码的图片预览。删除确认的首次请求模拟 503，译文 revision 保持不变；再次点击通过实际文件 API 删除该测试译文，原文内容逐字节保持一致。单语能力响应下只显示一个语言标签。[补充基线日志](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46619131843) · [补充原型日志](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46619142596)
+
+## 全页键盘复查
+
+基线与复核原型使用 `9b800bc`，实施版使用 `ff4ba7d`。三个阶段各有 136 条逐页键盘记录，覆盖全部 44 种模板，手机与桌面分别 44 条，平板 48 条（含重新访问）。每次从正文、登录表单或当前模态入口用实际 Tab 前进两次，再用 Shift+Tab 返回第一个控件。逐条读取到 `passed=true`、`returned=true`、`issues=[]`，首次获得焦点的控件均命中可见交互区域。此项检查页面入口及最先到达的控件，列表清空、编辑、保存及模态内部循环等操作另由对应流程测试验证。[基线](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46619136803) · [复核原型](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46619149113) · [实施版](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46619252736)
+
+实施版 `ff4ba7d` 的补充矩阵亦完成 138 条测量。逐项核对该阶段的 `extra/report.json`，每条 `issues` 为空，顶层 `errors` 为空。[实施版补充日志](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46619247090)
+
+实施版主作业 `46619252736` 已成功结束。Studio TypeScript 与生产构建、555/555 Studio 测试、2/2 操作预算、demo 生产构建、Web smoke、React StrictMode、三种根模态结局、上传与设置专项均通过。该作业上传 789 个矩阵证据文件及 119 个专项文件。[作业日志](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46619252736)
+
+长文回归以 180 行正文设置反向选区和 textarea 内部 2,148px 的滚动位置。基线从 [801,806] 退回 [0,0]；原型和实施均保留起止、backward、scrollTop 及正文。完整补充入口（含话题关联、全部语言删除）在相同的实施源码再次组合运行成功。[基线](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46621234595) · [原型](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46621240218) · [实施](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46621246449) · [完整入口](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46621252225)

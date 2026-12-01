@@ -113,3 +113,38 @@
 | S18 页面专属配置 | `page-equipment-settings.png`、form-audit 的 14 个分组图；历史 pages.mjs 实际操作设备字段、脏分组、选择改变模板前须保存，并验证主题配置文件状态。 | 新增 `page-custom-template` 验证未知布局的说明与空表单，`page-subscribe-appended-dirty` 验证追加订阅组的导航和撤销修改后恢复切组。 |
 
 全局键盘/响应式检查作为上述各组的共同条件单独记录。历史根目录 `scrolled-settings-390.png`、`scrolled-settings-768.png`，`root-modals/resume/navigation-context-*.png` 与 `selection-field/selection-field-390x844.png` 有对应导航/选择器操作断言；需与本次 production 页面逐图匹配。仅捕获某一页面的截图不能给其他页面记为键盘通过。
+
+## 本次远程实测
+
+完整主批次使用 [基线 46619136803](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46619136803)、[原型 46619149113](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46619149113) 和 [实施 46619252736](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46619252736)。基线与原型在 `9b800bc` 分别还原原始界面或应用原型，实施在 `ff4ba7d` 直接构建。每个状态通过实际点击或输入建立后，在三种视口取证，部分场景另加粗指针平板。每页的顺序键盘探测在各视口单独执行。
+
+主批次每阶段覆盖 44/44 个模板、88/88 个桌面/手机格，另有全部模板的细指针平板。每阶段 119 个场景、370 条视口记录、743 张常规场景 PNG（首屏 370、全页 370、内部滚动 3）及 33 张键盘专项图。逐页执行 136 次顺序键盘检查，涵盖 44 模板 × 三种视口以及四个额外粗指针平板，全数记录为通过。探测从主区、登录区或当前模态出发，实际检查首次 Tab、下一次 Tab、Shift+Tab 返回、遮挡及可见焦点。它验证的是各模板的导航入口，长表单和模态深处的导航由相应交互专项检验。
+
+边界状态补充使用 [基线 46619131843](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46619131843)、[原型 46619142596](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46619142596) 和 [实施 46619247090](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46619247090)。每阶段另有 46 场景、138 条视口、285 张首屏/全页/滚动图，以及 3 张反映 Chrome 原生缩放设置及恢复的原图。结果含角色、语言、主题、viewport、DPR、Chromium 版本、字体声明及时区。同名场景一对一比较未发现这些渲染条件不一致。独立复核按三阶段总览逐场景检查首屏和变化；页面长图、内部滚动与逐像素对照见审查页。[分母核对程序](../../artifacts/ui-ux/20261201/coverage.py) · [逐模板输出](../../artifacts/ui-ux/20261201/coverage.json) · [截图索引](../../artifacts/ui-ux/20261201/index.html)
+
+话题与删除操作批次使用 [基线 46620305122](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46620305122)、[原型 46620311401](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46620311401) 和 [实施 46620318138](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46620318138)，取证脚本版本为 `3075a05`，相对 `ff4ba7d` 只改测试。每个阶段新增 8 个场景和 24 条视口。三批合计每阶段 **173 个场景、532 条视口、1,076 张常规图、33 张键盘图和 3 张原生缩放图**，贯穿三阶段的逐图数为 1,112 组，三阶段合计 3,336 张。全量脚本核对 0 个缺图、0 个视口或角色错误、0 个键盘异常、0 个跨阶段渲染条件差异。`coverage.json` 的 totals 和各批明细可分别复算。
+
+### 状态操作与证据
+
+下表 S01–S18 均有通过的浏览器操作证据。各行注明真实写入、受控返回及专项断言的边界。表中“专项”包括实施 job 的生产 Web smoke、组件浏览器及单独调度的模态/设置/上传测试。合成 transport 仿真指定的错误和时序；在线 Git 使用仅在 runner 中提供 HTTP 服务的临时 bare 仓库。场景名称可以在离线截图索引内搜索。[实施 job 日志](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46615491239/job/142531379156) · [专项测试结果](../../artifacts/ui-ux/20261201/regression.md)
+
+| 状态 | 主批次实证与专项 | 补充验收 |
+| --- | --- | --- |
+| S01 登录 | `login-{loading,error,error-details,required,password-error,oidc-denied,combined-failed,help-expanded}`。密码回车提交真实 401/200，配置 503 后点重试，OIDC 方法及回调用同源响应。 | `login-password-pending` 挂起真实提交，记录禁用态，随后释放同一请求。 |
+| S02 会话 | `session-expired-over-review`、`session-review-focus-restored`。实际退出临时账号后重新登录，编辑保留、底层 inert、焦点回嵌套弹窗且未写文件。root-modals 三种终局均通过 Tab/Shift+Tab 与取消。 | `more-oidc-account` 模拟第二名 OIDC 编辑并断言新工作台空白、无上一身份的恢复提示。 |
+| S03 工作台 | `dashboard-guide-{expanded,dismissed}`、`dashboard-local-draft-{found,restored}`。loading 专项断言慢请求、失败、重试；dashboard-preview 用组件夹具断言过时缓存替换、脏文稿保留和新身份隔离。 | `dashboard-no-articles` 返回成功的空清单并断言工作台没有文稿行。 |
+| S04 更多/指南 | `more`、`guide`、粗指针平板；英文、小屏横屏、深色、滚动与断点焦点迁移由 navigation-accessibility 实际操作。 | `guide-{online,persistent}-git` 及其 `-onboarding` 均实测；UX-05 修正持久工作区的保存/同步说明。`more-oidc-account` 为登录后账号卡。 |
+| S05 列表 | 三种库、两层合集、`library-article-{empty,recovered}`；controls 验证可用语言改变和刷新，root-modals navigation-context 断言带筛选条件的返回及滚动。 | `library-{article,page,collection}-{no-content,parse-error,parse-details}`，关闭读错详情后焦点回原按钮。`article-filter-{draft,published}` 验证草稿和已发布文稿互不混入。 |
+| S06 新建 | `create-article-invalid`、`select-template`、`create-series-resumed`、`create-chapter-needs-parent`、`new-article-editor`。真实操作 slug、父级选择、取消重新打开恢复草稿及进入编辑器。 | 主批次与创建对话框专项覆盖。 |
+| S07 动态/话题 | `thread-detail`、`thread-editor`、`topic-editor`、`select-topics`、`create-topic-inline`，列表无匹配时实际清除并检查焦点及数据恢复。列表、语言与文稿关联的持久化另有 Studio 测试。 | `library-{thread,topic}-{no-content,parse-error,parse-details}`。操作批次实际创建草稿话题，同时选中已有话题，确认后保存动态并回读两个关联 ID；`topic-filter-{draft,published}` 核对两种筛选互斥。 |
+| S08 发布 | `reference-{internal,external}`、`thread-publishing`、`publication-date`。输入有效外链、移除引用、仅标题启用、设/移时间与空值。 | `thread-reference-invalid`、`thread-reference-invalid-format` 验证地址和协议；`thread-publish-review`、`thread-publish-confirmed` 实测取消与确认，并读取临时裸仓库。 |
+| S09 媒体 | `media-{library,details,empty-list,read-failed,read-recovered}` 和 `image-picker`。专项操作复制、文件夹、长路径、拖放/批传、进度、错误、折叠反馈及恢复后的队列。upload-collapsed-feedback 涵盖 38 组 UI、32 张 PNG。 | 专项上传合成 105 次请求，真实上传及文件变化另由 uploads 在临时站点断言。 |
+| S10 外观 | `appearance`、`appearance-device-dark`。选择深色后刷新仍生效；controls 点恢复站点默认并核对配置；键盘专项另测强制色彩。 | `appearance-storage-failed`、`appearance-defaults-restored` 验证当前会话继续可用、设备默认值恢复，站点配置文件字节保持一致。 |
+| S11 工作区 | `workspace`、`workspace-{dirty,review,ahead,behind,diverged,merged,offline,sync-recovered,uncommit-review}`。实际提交、断网重试、双方 HEAD 与合并祖先核对；取消不改提交。 | `workspace-check-pending`、`workspace-many-changes`、`workspace-{discard,publish}-{review,complete}`。打开、取消和确认均核对临时 Git 工作区与远端状态。 |
+| S12 保存能力 | `save-options-{file,workspace,online}`、`editor-save-options-file`、`save-{branch-pending,branch-recovered,online-complete}`。三种存储核对选项门控、本地/远端默认值、未完成分支的重试，读取临时仓库确认保存结果。 | 主批次覆盖。 |
+| S13 设置保存 | 八种表单标准状态与分支保存中断/重试；smoke 验证文件保存及刷新，app-locale-editors 验证脏草稿、冲突、离页保护。settings-mounted-safety 在 19 个隔离环境、82 次模拟 transport 中验证延迟与失联后的重新对账。 | 专项结果为浏览器断言，settings-mounted-safety 无截图。 |
+| S14 关系/更新 | controls 切渠道和固定偏好、主题更新，smoke 切两种内容语言并分别读取保存内容。settings-relations-ownership 用组件夹具测加载、409/502、超时及重试成功时保留既有选择。 | `settings-activity-one-language`、`theme-check-{failed,recovered}` 验证单语隐藏语言切换、版本检查失败后点击重试成功。 |
+| S15 编辑/恢复 | `article-{editor,editor-en,rich-editor,preview}`、`new-article-editor`、`editor-save-{error-retains-draft,recovered}`。smoke 让 Vditor 加载失败后重试、模拟过期 revision，断言旧内容完整。草稿恢复、切换语言和富文本保存的专项均通过。 | `page-shortcode-{source,preview,returned}` 验证短代码禁止富文本、移除后可用，往返预览原文逐字一致。基线的 [52,54] 选区丢为 [0,0]，修复后原型与实施均恢复 [52,54]。原生 Chrome 200% 缩放实际 reflow 至 720×450、DPR 2，Tab 可回正文，无横向溢出；恢复至 1440×900、DPR 1。 |
+| S16 内容语言 | `add-language`、`article-manual-translation`、`translation-{awaiting-review,reviewed-draft}`。真实复制缺失译文，手动标记为 AI 辅助后审核，首次写入 503，重试并回读审核字段。localized-content-ownership 点击 AI/手动入口，模拟 POST 成功与冲突。 | `translation-ai-draft-created` 使用受控生成服务创建真实待审草稿；`translation-single-language` 断言一条语言 tab 和单语提示。 |
+| S17 AI/删除 | `ai-summary-{generating,generation-error,generated}` 用合成回复实际重试、应用摘要；smoke 组合测试文本和图片能力门控。`delete-content`、`delete-all-languages` 实际切范围，401 被 root-modal 阻止且重新登录不重放。 | `cover-generation-{error,recovered}`、`delete-error-retains-document`、`delete-retry-complete` 核验图片失败后重试以及译文实际删除、原文保留。`delete-all-versions-{review,complete}` 验证两种语言完整列出后实际确认删除，回读临时站点检查两个版本消失、同目录附件和无关文稿完整。 |
+| S18 页面配置 | 正文、普通模板及 14 个分组逐一进出。`page-custom-template` 核对暂无专属配置；`page-subscribe-appended-dirty` 在音乐模板内切入订阅组后编辑，断言禁止跨组，放弃后回读原值。pages 专项检查切模板、嵌套配置与分别存盘。 | 主批次与 pages 专项覆盖。 |
