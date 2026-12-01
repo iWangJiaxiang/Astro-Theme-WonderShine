@@ -1,0 +1,184 @@
+diff --git a/apps/studio/shared/messages.ts b/apps/studio/shared/messages.ts
+index 423b759..071bcb5 100644
+--- a/apps/studio/shared/messages.ts
++++ b/apps/studio/shared/messages.ts
+@@ -713,6 +713,8 @@ export const english: Record<string, string> = {
+   "拖拽图片到这里，或选择文件。支持多选，每张最多 {limit} MB。": "Drop images here or choose files. Up to {limit} MB per image.",
+   "创作中心入门": "Getting started with Creator Studio",
+   "使用指南": "User guide",
++  "跳到主要内容": "Skip to main content",
++  "清除筛选": "Clear filters",
+   "从这里开始": "Start here",
+   "隐藏入门指引": "Dismiss guide",
+   "确认站点信息": "Review site information",
+diff --git a/apps/studio/src/App.tsx b/apps/studio/src/App.tsx
+index 6e31749..88c6dc7 100644
+--- a/apps/studio/src/App.tsx
++++ b/apps/studio/src/App.tsx
+@@ -607,6 +607,10 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
+                   className: classes("studio-shell"),
+                   "data-swipe-back": mobileNavigation.value && canSwipeBack() ? "" : undefined,
+                 },
++                <a className="skip-link" href="#studio-main" onClick={event => {
++                  event.preventDefault();
++                  window.document.getElementById("studio-main")?.focus();
++                }}>{t("跳到主要内容")}</a>,
+                 element(
+                   "aside",
+                   { id: "studio-navigation", hidden: mobileNavigation.value, className: classes("sidebar") },
+@@ -735,7 +739,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
+                   ),
+                   element(
+                     "main",
+-                    { className: classes("main-content") },
++                    { id: "studio-main", tabIndex: -1, className: classes("main-content") },
+                     error.value
+                       ? element(
+                           ErrorNotice,
+diff --git a/apps/studio/src/accessibility.css b/apps/studio/src/accessibility.css
+index 3899713..6e759e1 100644
+--- a/apps/studio/src/accessibility.css
++++ b/apps/studio/src/accessibility.css
+@@ -1,4 +1,21 @@
+ /* Shared interaction contracts include body portals and first-run/login screens. */
++.skip-link {
++  position: fixed;
++  inset-block-start: max(8px, env(safe-area-inset-top));
++  inset-inline-start: max(8px, env(safe-area-inset-left));
++  z-index: 41;
++  padding: 10px 16px;
++  border-radius: 8px;
++  background: var(--studio-card);
++  color: var(--studio-choice-ink);
++}
++.skip-link:not(:focus) { clip-path: inset(50%); pointer-events: none; }
++.skip-link:focus-visible, .main-content:focus-visible { outline: var(--studio-focus-ring); outline-offset: -2px; }
++.markdown-source:focus-visible, .thread-composer .markdown-source:focus-visible {
++  outline: var(--studio-focus-ring);
++  outline-offset: -2px;
++}
++.color-inputs input[aria-invalid="true"] { border: 1px solid var(--studio-danger-text); }
+ .sidebar[hidden], .mobile-tabbar[hidden] { display: none; }
+ /* Navigation targets are programmatically focusable, not form controls. Keep a
+    visible focus cue without inheriting the browser's black input-like border. */
+diff --git a/apps/studio/src/components/ContentLibrary.tsx b/apps/studio/src/components/ContentLibrary.tsx
+index 4880bb8..e7b1b73 100644
+--- a/apps/studio/src/components/ContentLibrary.tsx
++++ b/apps/studio/src/components/ContentLibrary.tsx
+@@ -92,7 +92,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
+       pageSize = 20;
+     const tagLabels = ref(new Map<string, string>()),
+       categoryLabels = ref(new Map<string, string>());
+-    const creationTitleId = useId(), slugHintId = useId();
++    const searchId = useId(), creationTitleId = useId(), slugHintId = useId();
+     let creationStarted = false;
+     const createError = ref<Message>("");
+     const creating = ref(false),
+@@ -599,6 +599,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
+               element(Icon, { name: "search" }),
+               element("input", {
+                 value: search.value ?? "",
++                id: searchId,
+                 "aria-label": t("搜索内容"),
+                 placeholder:
+                   props.kind === "collection"
+@@ -670,6 +671,14 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
+                       ? t("试试其他关键词或筛选条件。")
+                       : t("点击上方按钮，新建内容。"),
+                   ),
++                  searchable.value && <button type="button" className="secondary" onClick={() => {
++                    batch(() => {
++                      editInitialList({ search: "", status: "all" });
++                      search.value = "";
++                      status.value = "all";
++                    });
++                    document.getElementById(searchId)?.focus();
++                  }}>{t("清除筛选")}</button>,
+                 )
+               : null,
+           renderList(rows.value).map((item) =>
+diff --git a/apps/studio/src/components/FormField.tsx b/apps/studio/src/components/FormField.tsx
+index 6814ea3..e3cf534 100644
+--- a/apps/studio/src/components/FormField.tsx
++++ b/apps/studio/src/components/FormField.tsx
+@@ -21,7 +21,7 @@ import {
+   type EventHandler,
+   type StudioComponent,
+ } from "../react-component";
+-import { computed, inject } from "../reactivity";
++import { computed, inject, useId } from "../reactivity";
+ import ChoicePreview from "./ChoicePreview";
+ import ImageField from "./ImageField";
+ import SelectionField from "./SelectionField";
+@@ -77,6 +77,10 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
+     const colorValid = computed(
+       () => !text.value || CSS.supports("color", text.value),
+     );
++    const colorId = useId();
++    const colorErrorId = colorId + "-error";
++    const colorError = computed(() => !colorValid.value ||
++      (props.name.endsWith("_skin") && !/^#[\da-f]{6}$/i.test(text.value)));
+     const hexColor = computed(() =>
+       /^#[\da-f]{6}$/i.test(text.value)
+         ? text.value
+@@ -253,7 +257,7 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
+                   },
+                   element(
+                     "label",
+-                    { htmlFor: `color-${props.name}` },
++                    { htmlFor: colorId },
+                     label.value,
+                   ),
+                   element(
+@@ -283,7 +287,9 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
+                       }),
+                     }),
+                     element("input", {
+-                      id: `color-${props.name}`,
++                      id: colorId,
++                      "aria-invalid": colorError.value || undefined,
++                      "aria-describedby": colorError.value ? colorErrorId : undefined,
+                       name: props.name,
+                       value: text.value,
+                       disabled: props.disabled,
+@@ -294,12 +300,10 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
+                       }),
+                     }),
+                   ),
+-                  !colorValid.value ||
+-                    (props.name.endsWith("_skin") &&
+-                      !/^#[\da-f]{6}$/i.test(text.value))
++                  colorError.value
+                     ? element(
+                         "small",
+-                        { className: classes("danger") },
++                        { id: colorErrorId, className: classes("danger") },
+                         props.name.endsWith("_skin")
+                           ? t("主题色需要六位十六进制值，例如 #425AEF。")
+                           : t("颜色格式暂时无法预览。"),
+diff --git a/apps/studio/src/composer.css b/apps/studio/src/composer.css
+index a4a028e..42c64d9 100644
+--- a/apps/studio/src/composer.css
++++ b/apps/studio/src/composer.css
+@@ -23,8 +23,7 @@
+   background: transparent; color: var(--wjx-fontcolor); font-family: inherit;
+   font-size: 16px; line-height: 1.85; box-shadow: none;
+ }
+-.thread-composer .markdown-source::placeholder { color: var(--studio-muted); opacity: .8; }
+-.thread-composer .markdown-source:focus { box-shadow: inset 3px 0 color-mix(in srgb,var(--wjx-theme) 36%,transparent); }
++.thread-composer .markdown-source::placeholder { color: var(--studio-muted); opacity: 1; }
+ .thread-composer .markdown-preview { padding: 18px 26px; min-height: 142px; }
+ .thread-composer .composer-recovery { margin: 6px 24px; padding: 8px 11px; border: 0; border-radius: 6px; gap: 12px; font-size: 11px; color: var(--studio-muted); background: var(--form-surface); }
+ .thread-composer .composer-recovery .text-button { font-size: 11px; padding: 1px 3px; }
+diff --git a/apps/studio/src/style.css b/apps/studio/src/style.css
+index 9aa2b4c..dbe0bc8 100644
+--- a/apps/studio/src/style.css
++++ b/apps/studio/src/style.css
+@@ -3,6 +3,7 @@
+ /* These roles also apply to dialogs portaled to the document body. */
+ :root {
+   --studio-page-title: clamp(1.5rem, 1.2rem + 1vw, 2rem);
++  --studio-focus-ring: 2px solid var(--studio-choice-ink);
+   --studio-section-title: 1.0625rem;
+   --studio-dialog-title: 1.1875rem;
+   --studio-on-accent: #fff;

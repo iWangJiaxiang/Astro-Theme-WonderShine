@@ -24,7 +24,7 @@ export async function captureUxVariants({ page, capture, click }) {
   }
 
   await openSettings('studio-custom');
-  await page.waitForFunction(() => document.querySelector('.template-intro')?.textContent.includes('尚未登记专属配置表单'));
+  await page.waitForFunction(() => document.querySelector('.template-intro')?.textContent.includes('此模板暂无专属设置'));
   assert.equal(await page.$('.embedded-settings'), null);
   await capture('page-custom-template');
 

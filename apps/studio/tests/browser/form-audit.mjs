@@ -53,10 +53,19 @@ try {
  const closeDialog=async()=>{await page.evaluate(()=>{const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);const cancel=[...dialog.querySelectorAll('button')].find(button=>button.textContent.trim()==='取消');if(!cancel)throw new Error('Dialog has no cancel action');cancel.click();});await page.waitForSelector('dialog[open]:not(.creation-dialog)',{hidden:true});};
  const settle=()=>page.waitForFunction(()=>!document.querySelector('[aria-busy=true]'));
  const primaryPage = page;
- const capture=async(name,{page=primaryPage,expand=false,beforeEvidence,sizes}={})=>{
+ const tabletTouch = new Set(['dashboard','more','article-editor','workspace','create-article','library-article-empty','library-article-recovered']);
+ const capture=async(name,{page=primaryPage,expand=false,beforeEvidence}={})=>{
   if(expand)await page.evaluate(()=>{document.querySelectorAll('.main-content details').forEach(e=>e.open=true);document.querySelectorAll('.structured-toggle[aria-expanded=false]').forEach(e=>e.click());});
-  for (const { width, height, screenshot } of (sizes || (uxCapture ? uxViewports : await auditViewports(page)))) {
+  const viewports = uxCapture ? [...uxViewports] : await auditViewports(page);
+  if (uxCapture && tabletTouch.has(name)) viewports.splice(2, 0, {...uxViewports[1], touch:true});
+  const cdp = uxCapture ? await page.createCDPSession() : null;
+  try {
+  for (const { width, height, screenshot, touch = width === 390 } of viewports) {
    await page.setViewport({width,height,deviceScaleFactor:1});
+   if (cdp) {
+     await cdp.send('Emulation.setTouchEmulationEnabled', {enabled:touch, ...(touch ? {maxTouchPoints:5} : {})});
+     await page.waitForFunction(touch => matchMedia('(pointer: coarse)').matches === touch, {}, touch);
+   }
    await page.evaluate(async()=>{window.scrollTo(0,0);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.allSettled(document.getAnimations().filter(a=>a.playState==='running'&&a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished));});
    const issues=await page.evaluate(()=>{
     const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
@@ -101,7 +110,9 @@ try {
    const sidebar=await page.$eval('.sidebar', e=>e.getBoundingClientRect().right).catch(()=>0);if(width===390&&sidebar>1)issues.push({type:'sidebar-obscures-content',right:sidebar});
    if (uxCapture) {
      if (beforeEvidence) await beforeEvidence();
-     const evidence = await captureEvidence(page, screenshots, name, width);
+     const sample = touch && width === 768 ? name + '-tablet-touch' : name;
+     const evidence = await captureEvidence(page, screenshots, sample, width);
+     assert.equal(evidence.pointer, touch ? 'coarse' : 'fine', name + ' primary pointer');
      records.push({name, width, height, issues, ...evidence});
      continue;
    }
@@ -111,6 +122,12 @@ try {
      await page.screenshot({ path: join(screenshots, file), fullPage });
    }
    records.push({ name, width, height, file, issues });
+  }
+  } finally {
+    if (cdp) {
+      await cdp.send('Emulation.setTouchEmulationEnabled', {enabled:false});
+      await cdp.detach();
+    }
   }
   if (uxCapture && ['dashboard', 'article-editor', 'settings-theme'].includes(name)) {
     await captureKeyboard(page, screenshots, name, process.env.STUDIO_UX_STAGE || 'before');
@@ -163,16 +180,7 @@ try {
    await page.locator('.mobile-tabbar .mobile-menu').click();
    await page.waitForSelector('.more-page');
    await capture('more');
-   const cdp = await page.createCDPSession();
-   try {
-     await capture('more-tablet-touch', {sizes:[uxViewports[1]], beforeEvidence:async () => {
-       await cdp.send('Emulation.setTouchEmulationEnabled', {enabled:true, maxTouchPoints:5});
-       await page.waitForFunction(() => matchMedia('(pointer: coarse)').matches && !document.querySelector('.mobile-tabbar')?.hidden);
-     }});
-   } finally {
-     await cdp.send('Emulation.setTouchEmulationEnabled', {enabled:false});
-     await cdp.detach();
-   }
+   await page.waitForSelector('.more-page .appearance-link', {visible:true});
    await page.locator('.more-page .appearance-link').click();
    await page.waitForSelector('.settings-page[data-settings-group="appearance"]');
    await capture('appearance');
@@ -186,9 +194,16 @@ try {
     await page.type(search, 'fixture-no-matching-content');
     await page.waitForSelector('.content-library .empty-state');
     await capture('library-article-empty');
-    await page.$eval(search, field => field.select());
-    await page.keyboard.press('Backspace');
+    if ((process.env.STUDIO_UX_STAGE || 'before') === 'before') {
+      await page.$eval(search, field => field.select());
+      await page.keyboard.press('Backspace');
+    } else {
+      await page.locator('.content-library .empty-state button').click();
+      await page.waitForFunction(selector => document.activeElement?.matches(selector), {}, search);
+    }
     await page.waitForSelector('.content-library .content-row');
+    assert.equal(await page.$eval(search, field => field.value), '');
+    await capture('library-article-recovered');
   }
   await click(newLabel);await page.waitForSelector('.modal');
   assert.equal(await page.$eval('.creation-dialog h2', node => node.textContent), kind === '合集管理' ? '新建分组' : newLabel);

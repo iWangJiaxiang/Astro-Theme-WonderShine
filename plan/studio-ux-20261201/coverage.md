@@ -86,3 +86,30 @@
 | 全部 | 布局首屏/全页、中文默认、代表性英文长标签、键盘焦点/顺序、缩放与 reduced motion、前景/背景对比、底部/顶部遮挡 | D/M；关键流程 T | 窄宽度测量与实图并行；初次进入及状态切换后分别检查。焦点、出错恢复与保存语义需实际操作。 |
 
 历史索引中 form-audit 命中 41/44 个基础模板，03 和 13 有其他脚本入口，14 仍需 Web 专项。历史 63 个场景含弹窗与状态，不能按 63 个独立页面计算。上述计数用于计划分母；只有绑定本次运行 SHA、视口、实际交互记录和逐图复核后的格子才能记为通过。缺少认证、Git 或 AI 环境时保留对应状态为待验，可在远程测试 runner 内构造合成服务与本地临时仓库。
+
+## 状态证据索引
+
+以下编号按上表顺序。复核了历史 verify 的实际通过日志、下载的 artifact 文件名、PNG 尺寸以及 form-audit 的逐场景 report.json。历史浏览器操作的结果仅适用于对应提交和夹具。复用的历史原图位于本次工作树的 `temp/studio-ux/previous/`，可从 [run 46603454050 的 artifact 15464144916](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46603454050/artifacts/15464144916) 重新取得。`form-audit/` 的图名后接宽度。PNG 的宽高是文件像素，长图高度通常大于当时的 viewport。
+
+| 状态组 | 已有运行中的具体证据 | 新增验收需补的证据 |
+| --- | --- | --- |
+| S01 登录 | `login-desktop.png`、`language-login-en.png` 均为 1440×1000。smoke 使用测试账号实际登录与退出。 | OIDC only/combined、回调失败、配置连接失败恢复、输入校验、帮助、登录中，按视口留图；provider 交互如仅模拟需注明。 |
+| S02 重新登录 | `root-modals/resume/root-modal-reauth-{ai,delete,delayed-open}.png`；日志中三个 outcome 均通过焦点循环、取消/恢复断言。 | 补 D/M/T 同条件与身份切换记录。历史 390×844 图是创建弹窗。 |
+| S03 工作台 | `loading-desktop.png`、`loading-mobile.png`；日志通过慢请求、重试、深浅模型切换；`dashboard-stale-preview-fixture-{desktop,mobile}.png` 与新手引导图可定位投影视图。 | 确认本次预览转真实、无文章、读失败/恢复、引导状态及视口。 |
+| S04 导航/指南 | `navigation-more-390.png`、`phone-navigation-{dark,landscape}.png`、`onboarding-{mobile-en,guide-zh}.png`；历史实际通过新手引导关闭重开、断点焦点迁移、手机滚动返回。 | 粗指针 T、Desktop 等价入口及不同仓库类型的指南。 |
+| S05 内容库 | `form-audit/library-{article,page,collection}-390.png`、`form-audit/collection-{column,series}-390.png`；层级返回及取消脏文稿后保留状态均有通过日志。 | 筛选无匹配、错误文稿、空目录、缺译文、状态筛选，需对相应 fixture 留图和断言。 |
+| S06 新建内容 | `root-modals/resume/root-modal-creation-mobile.png`、`form-picker-mobile.png`；创建/嵌套模态真实键盘、恢复和取消行为通过。 | 新增 `create-series-resumed`（保留语言/草稿）、`create-chapter-needs-parent`（禁用原因与选择后启用）；与原有 `create-article`、`create-page`、`create-collection` 区分。 |
+| S07 动态与话题 | `form-audit/{threads,topics,thread-detail,thread-editor,topic-editor,select-topics,create-topic-inline}-390.png`；form-audit 实际点击新话题、独立详情、编辑和选择器。 | 多语言列表/无匹配/错误项、草稿与发布状态，按角色和返回操作复验。 |
+| S08 动态发布 | `form-audit/{reference-internal,reference-external,thread-publishing,publication-date}-390.png`；脚本实际输入外链、删除引用、设/移时间，断言保存启用状态。原生模拟的 `native-ui/phone-publish-review.png` 为另一上下文。 | 本次 Web 持久 Git 的确认/取消，真实无副作用流程及视口证据，错误外链。 |
+| S09 媒体 | `media-picker-{mobile,selected-mobile,forced-colors}.png`、`upload-library.png`；历史日志通过文件上传、重复重命名、混合失败与确认取消等；`upload-collapsed-feedback/summary.json` 记录独立合成反馈套件。 | 将当前 D/M/T 中的失败、重试和折叠进度逐一关联，强制颜色图仅属媒体选择器。 |
+| S10 设备外观 | `studio-appearance-desktop.png`（1440×1000）与 `studio-appearance-mobile.png`（390×844）；controls 的真实操作验证设备深色时站点 config 未变。 | 设备存储失败、恢复默认反馈、浅/深/系统与实际字体情况。 |
+| S11 工作区 | `native-ui/workspace-{desktop,mobile,loading-mobile,merge-conflict-mobile,uncommit-review}.png`；真实的 Web 假设需单独核实。根目录 `workspace-1440x900-en.png` 是工作台统计/导航场景。 | Web 持久 Git 模式的清洁/脏/分歧、状态刷新、确认与恢复；不同 fixture 类别明确记录。 |
+| S12 保存能力 | 旧 smoke 的 production save / stale-save rejection 已通过，旧 settings-mounted-safety job 检查所有者变化下的菜单与存储，合成 suite 输出 0 张图。 | 新增 `save-options-file` 的本地/分支门控、Escape 焦点返回；仍需在线 Git、持久 Git 与分支部分完成的 Web 情形。 |
+| S13 设置保存 | `settings-mounted-safety` 的 CI job 142490231291 通过 19 个隔离 realm、82 次合成 transport、12 个 settings PUT，检查中断与重新对账；`loading-*.png` 仅能定位加载。 | 用当前结果关联实际保存、脏表单、冲突、响应中断、恢复，标明合成 transport 和截图范围。[历史合成用例](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/actions/runs/46603454050/job/142490231291) |
+| S14 关系与版本 | `theme-version-{desktop,mobile}.png`、`theme-update-result-{desktop,mobile}.png`、`language-tags-en-390.png`；controls 和 language smoke 通过字段操作与英文回退。 | 关系读取失败/恢复、单语/多语活动切换、主题检查失败，逐状态证明。 |
+| S15 编辑与恢复 | `form-audit/{article-rich-editor,article-preview,article-editor-en}-390.png`、`editor-loading-mobile.png`、`phone-draft-recovery.png`；日志通过草稿恢复、富文本切换保存、过期回调与重新认证后保留编辑。 | 补关键页 T、带短代码回退、冲突与恢复、光标/内容保留的同条件实图。 |
+| S16 内容翻译 | `form-audit/add-language-390.png` 与 `article-editor-en-390.png` 分别对应增加内容语言与切换 UI 语言。 | 需真实操作或注明受控响应的手动/AI 译文、待审/审核状态以及单语回退；切换 UI 语言图单独记录。 |
+| S17 AI 与删除 | `form-audit/{ai-summary,ai-cover,delete-content,delete-all-languages}-390.png`；smoke 通过将测试摘要应用至编辑器，root-modal 独立用例保留脏编辑和禁止自动重发。 | 本次能力开关、生成中/失败恢复，选定某语言/全部删除、确认/取消与可操作性。 |
+| S18 页面专属配置 | `page-equipment-settings.png`、form-audit 的 14 个分组图；历史 pages.mjs 实际操作设备字段、脏分组、选择改变模板前须保存，并验证主题配置文件状态。 | 新增 `page-custom-template` 验证未知布局的说明与空表单，`page-subscribe-appended-dirty` 验证追加订阅组的导航和撤销修改后恢复切组。 |
+
+全局键盘/响应式检查作为上述各组的共同条件单独记录。历史根目录 `scrolled-settings-390.png`、`scrolled-settings-768.png`，`root-modals/resume/navigation-context-*.png` 与 `selection-field/selection-field-390x844.png` 有对应导航/选择器操作断言；需与本次 production 页面逐图匹配。仅捕获某一页面的截图不能给其他页面记为键盘通过。
