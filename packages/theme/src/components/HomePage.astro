@@ -1,13 +1,13 @@
 ---
-import {utcDateTitle} from '../lib/date-display';
+import {homeRecommendations} from './home/data';
+import HomeHighlights from './home/HomeHighlights.astro';
 import LocalizedEmpty from './LocalizedEmpty.astro';
 import PostCards from './PostCards.astro';
 import Sidebar from './Sidebar.astro';
 import Pagination from './Pagination.astro';
 import RecentTop from './home/RecentTop.astro';
 import ContentBar from './home/ContentBar.astro';
-import {threads,plain,formatDate,activeTimestamp,timestamp} from '../lib/queries';
-import {localizeConfig,localizeUrl,t} from '../lib/locale';
+import {localizeConfig} from '../lib/locale';
 import type {Site} from '../lib/types';
 import type {Route} from '../lib/routes';
 interface Props {site:Site;route:Route;}
@@ -15,23 +15,11 @@ const {site,route}=Astro.props;
 const {lang}=route,config=localizeConfig(site,lang);
 const first=(route.page||1)===1;
 const activity=first && config.extra.activity?.enable;
-const latest=activity ? threads(site,lang)[0] : undefined;
-const latestDate=latest && (activeTimestamp(latest)>timestamp(latest.date) ? latest.updated : latest.date);
-const tr=(key:string)=>t(key,lang,site,'activity');
+const highlights=activity&&config.extra.top.recent_top ? homeRecommendations(site,lang) : undefined;
+const hasCarousel=Boolean(highlights?.daily||highlights?.posts.length);
 ---
 <div id="home_top" data-thread-surface="home">
-  {first&&config.extra.top.recent_top&&<RecentTop site={site} lang={lang}/>}
-  {activity&&<section class="home-threads" aria-labelledby="home-threads-title">
-    <header>
-      <h2 id="home-threads-title"><span class="activity-dot" aria-hidden="true"/>{tr('latest_thread')}</h2>
-      <a class="home-threads-more" href={localizeUrl('/threads/',lang,site)}>{tr('all_threads')} <span aria-hidden="true">→</span></a>
-    </header>
-    {latest ? <a class="home-thread" data-thread-id={latest.extra.id} href={latest.url}>
-      {latest.title&&<strong>{latest.title}</strong>}
-      <p>{latest.description || plain(latest.html) || tr('read_thread')}</p>
-      {latestDate&&<time datetime={latestDate} title={utcDateTitle(latestDate)}>{formatDate(latestDate,lang)}</time>}
-    </a> : <p class="home-threads-empty">{tr('empty')}</p>}
-  </section>}
+  {activity ? <HomeHighlights site={site} lang={lang} recommendations={highlights}/> : first&&config.extra.top.recent_top&&<RecentTop site={site} lang={lang}/>}
 </div>
 <main class={`layout ${config.extra.sidebar.location}`} id="content-inner"><div class="recent-posts" id="recent-posts" data-thread-surface="home"><ContentBar site={site} lang={lang}/>
-{route.items?.length?<PostCards site={site} items={route.items} lang={lang} preloadFirstOnMobile={first && !(config.extra.top.above?.enable_above??config.extra.top.above?.enable)}/>:<LocalizedEmpty site={site} lang={lang} document={route.document}/>}<Pagination {...route} site={site}/></div>{config.extra.sidebar.location!=='hide-aside'&&<Sidebar site={site} lang={lang}/>}</main>
+{route.items?.length?<PostCards site={site} items={route.items} lang={lang} preloadFirstOnMobile={first && !hasCarousel && !(config.extra.top.above?.enable_above??config.extra.top.above?.enable)}/>:<LocalizedEmpty site={site} lang={lang} document={route.document}/>}<Pagination {...route} site={site}/></div>{config.extra.sidebar.location!=='hide-aside'&&<Sidebar site={site} lang={lang}/>}</main>
