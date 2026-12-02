@@ -17,7 +17,7 @@ function document(id: string, overrides: Partial<Document> = {}): Document {
 }
 function fixture(documents: Document[] = [], sections: Document[] = []): Site {
   return { root: repository, config: { base_url: 'https://example.test', default_language: 'zh-CN', title: '中文 & Blog', description: '中文简介', author: 'A & B',
-    generate_feeds: true, feed_filenames: ['atom.xml', 'rss.xml', 'threads.xml', 'timeline.xml'], taxonomies: [{ name: 'tags', feed: true, paginate_by: 2 }],
+    generate_feeds: true, feed_filenames: ['atom.xml', 'rss.xml', 'articles.xml', 'threads.xml', 'timeline.xml'], taxonomies: [{ name: 'tags', feed: true, paginate_by: 2 }],
     languages: { en: { title: 'English', description: 'English summary', taxonomies: [{ name: 'tags', feed: true }] } },
     extra: { activity: { enable: true }, feed: { full_content_in_feed: false } } }, data: {}, localizedData: {}, documents, sections, languages: ['zh-CN', 'en'], defaultLanguage: 'zh-CN', assets: [] };
 }
@@ -61,7 +61,7 @@ test('activity sorting accepts later published updates and ignores future or old
   assert.equal(activeTimestamp(document('older-update', { updated: '2019-01-01' })), Date.parse('2020-01-01') / 1000);
   const site = fixture([futureUpdate, recent, updated]);
   assert.deepEqual(threads(site, 'zh-CN').map(doc => doc.id), ['updated', 'recent', 'future-update']);
-  assert.deepEqual(feeds(site).find(feed => feed.path === 'threads')!.items.map(doc => doc.id), ['updated', 'recent', 'future-update']);
+  assert.deepEqual(feeds(site).find(feed => feed.path === 'threads')!.items.map(doc => doc.id), ['recent', 'future-update', 'updated']);
   assert.equal(events(site, 'zh-CN')[0], recent);
 });
 
@@ -99,10 +99,11 @@ test('feeds include dated collection pages and preserve all taxonomy feed filena
   const site = fixture([article, chapter, thread, document('undated', { date: undefined, taxonomies: {} })]);
   const result = feeds(site);
   assert.deepEqual(result.find(feed => feed.path === 'atom')!.items.map(doc => doc.id), ['article', 'chapter']);
-  assert.deepEqual(result.filter(feed => feed.path.startsWith('tags/book/')).map(feed => feed.kind).sort(), ['atom', 'rss', 'threads', 'timeline']);
+  assert.deepEqual(result.filter(feed => feed.path.startsWith('tags/book/')).map(feed => feed.kind).sort(), ['articles', 'atom', 'rss', 'threads', 'timeline']);
   assert.deepEqual(result.find(feed => feed.path === 'tags/book/atom')!.items, [chapter]);
-  assert.deepEqual(result.find(feed => feed.path === 'tags/book/threads')!.items, [thread]);
-  assert.ok(result.find(feed => feed.path === 'tags/book/timeline')!.items.includes(article));
+  assert.deepEqual(result.find(feed => feed.path === 'tags/book/threads')!.items, []);
+  assert.deepEqual(result.find(feed => feed.path === 'tags/book/timeline')!.items, [chapter]);
+  assert.deepEqual(result.find(feed => feed.path === 'tags/tech/threads')!.items, [thread]);
 });
 
 test('feed generation is opt-in, locale switches are honored and hidden sections can expose feeds', () => {
@@ -110,7 +111,7 @@ test('feed generation is opt-in, locale switches are honored and hidden sections
   const chapter = document('chapter', { kind: 'page', relativePath: 'collections/chapter.md', ancestors: [section.relativePath], taxonomies: {} });
   const site = fixture([chapter], [section]);
   delete site.config.generate_feeds;
-  assert.deepEqual(feeds(site).map(feed => feed.path), ['collections/atom', 'collections/rss', 'collections/threads', 'collections/timeline']);
+  assert.deepEqual(feeds(site).map(feed => feed.path), ['collections/atom', 'collections/rss', 'collections/articles', 'collections/threads', 'collections/timeline']);
   site.config.generate_feeds = true;
   site.config.languages.en.generate_feeds = false;
   assert.ok(!feeds(site).some(feed => feed.path.startsWith('en/')));
@@ -145,4 +146,32 @@ test('feed rendering respects locale, XML escaping, limits, authors and full-con
   assert.match(english, /<title>English<\/title>/);
   assert.match(english, /<subtitle>English summary<\/subtitle>/);
   assert.match(english, /xml:lang="en"/);
+});
+
+test('default RSS timelines apply opt-outs before limits and keep localized collection membership', () => {
+  const section = document('series', { kind: 'section', layout: 'collection-detail', relativePath: 'collections/s/_index.md', url: '/custom-series/' });
+  const chapter = document('chapter', { kind: 'page', relativePath: 'collections/s/nested/chapter.md', ancestors: [section.relativePath, 'collections/s/nested/_index.md'] });
+  const article = document('article', { date: '2020-02-01' });
+  const thread = document('thread', { kind: 'thread', date: '2020-03-01' });
+  const excluded = document('excluded', { extra: { in_feed: false }, date: '2020-04-01', ancestors: [section.relativePath] });
+  const translation = document('translation', { lang: 'en', date: '2020-04-01' });
+  const site = fixture([article, thread, chapter, excluded, translation], [section]);
+  delete site.config.feed_filenames;
+  site.config.feed_limit = 2;
+  const result = feeds(site);
+  const at = (path: string) => result.find(feed => feed.path === path)!;
+  assert.deepEqual(at('rss').items, [thread, article, chapter]);
+  assert.deepEqual(at('timeline').items, at('rss').items);
+  assert.deepEqual(at('threads').items, [thread]);
+  assert.deepEqual(at('articles').items, [article, chapter]);
+  assert.deepEqual(at('en/rss').items, [translation]);
+  assert.deepEqual(at('custom-series/rss').items, [chapter]);
+  assert.ok(result.every(feed => !feed.items.includes(excluded)));
+  assert.ok(events(site, 'zh-CN').includes(excluded));
+  const rss = renderFeed(site, at('rss'));
+  assert.equal((rss.match(/<item>/g) || []).length, 2);
+  assert.match(rss, /<guid isPermaLink="true">https:\/\/example.test\/articles\/thread\/<\/guid>/);
+  assert.doesNotMatch(rss, /chapter|excluded/);
+  section.frontmatter.generate_feeds = false;
+  assert.ok(!feeds(site).some(feed => feed.path === 'custom-series/rss'));
 });

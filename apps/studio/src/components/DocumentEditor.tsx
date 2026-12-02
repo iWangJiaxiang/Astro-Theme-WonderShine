@@ -372,11 +372,12 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
           ].includes(field.path) &&
           (!isTopic || field.path === "extra.cover") &&
           (!isThread ||
-            ["date", "taxonomies.tags", "extra.disable_comment"].includes(
+            ["date", "taxonomies.tags", "extra.disable_comment", "extra.in_feed"].includes(
               field.path,
             )) &&
           (!isPage ||
             ["path", "layout", "extra.disable_comment"].includes(field.path)) &&
+          (!isSection || field.path !== "extra.in_feed") &&
           (isCollection || field.path !== "extra.tags") &&
           (isSection ||
             !["child_layout", "render", "insert_anchor_links"].includes(
@@ -2047,7 +2048,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                                   >,
                                 })
                               : element(FormField, {
-                                  modelValue: values.value[field.path],
+                                  modelValue: values.value[field.path] ?? field.default,
                                   name: field.path,
                                   label:
                                     isTopic && field.path === "extra.cover"

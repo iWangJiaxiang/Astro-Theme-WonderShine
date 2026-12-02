@@ -1,12 +1,12 @@
 ---
 import {utcDateTitle} from '../lib/date-display';
 import {activitySummary,formatDateTime,plain} from '../lib/queries';
-import {siteFeedFilenames} from '../lib/feeds';
+import {siteFeedFilenames} from '../lib/feed-config';
 import {localeHome,t} from '../lib/locale';
 const {site,lang,current}=Astro.props;
 const summary=activitySummary(site,lang),home=localeHome(lang,site);
 const recent=summary.recent.filter(thread=>thread.url!==current);
-const feeds=siteFeedFilenames(site,lang).filter(name=>['threads.xml','timeline.xml'].includes(name));
+const feeds=siteFeedFilenames(site.config,lang).filter(name=>['articles.xml','threads.xml','timeline.xml'].includes(name));
 const tr=(key:string)=>t(key,lang,site,'activity');
 ---
 <section class="activity-overview" aria-label={tr('public_overview')}>

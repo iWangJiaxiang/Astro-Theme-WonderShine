@@ -4,6 +4,7 @@ import ResponsiveImage from '../ResponsiveImage.astro';
 import Navigation from '../shell/Navigation.astro';
 import Wave from '../shell/Wave.astro';
 import CollectionBreadcrumb from './CollectionBreadcrumb.astro';
+import {sectionFeedFilenames} from '../../lib/feeds';
 import {descendants,cover} from '../../lib/queries';
 import {localizeConfig,localizeUrl,t} from '../../lib/locale';
 const {site,document:doc,lang}=Astro.props;
@@ -22,6 +23,7 @@ const wordCount=items.reduce((total,item)=>total+item.wordCount,0),readingTime=i
       {doc.extra.tags?.length>0&&<div class="tag_share"><div class="post-meta__tag-list">{doc.extra.tags.map((tag:string)=><span class="tags-name tags-punctuation">{tag}</span>)}</div></div>}
     </div></div>
     <div id="post-meta"><div class="meta-secondline">
+      {sectionFeedFilenames(site,doc).includes('rss.xml')&&<a class="post-meta-pv" href={doc.url+'rss.xml'}><i class="icon-rss post-meta-icon"/>{tr('subscribe')} RSS</a>}
       {original&&<span class="post-meta-author" title={tr('collection_author')}><i class="icon-zuozhe post-meta-icon"/>{config.author}</span>}
       <span class="post-meta-wordcount"><i class="icon-book post-meta-icon" title={tr('entry_count')}/><span class="post-meta-label">{tr('entry_count_label')}</span><span class="word-count">{items.length} {tr('entries')}</span><span class="post-meta-separator"/><i class="icon-file-word post-meta-icon" title={tr('word_count')}/><span class="post-meta-label">{tr('word_count_label')}</span><span class="word-count">{wordCount} {tr('words')}</span><span class="post-meta-separator"/><i class="icon-clock post-meta-icon" title={tr('reading_time')}/><span class="post-meta-label">{tr('reading_time_label')}</span><span>{readingTime} {tr('minutes')}</span></span>
       {doc.date&&<span class="post-meta-date"><i class="icon-calendar-days post-meta-icon"/><time datetime={doc.date} title={utcDateTitle(doc.date)}>{doc.date.slice(0,10).replaceAll('-','/')}</time></span>}

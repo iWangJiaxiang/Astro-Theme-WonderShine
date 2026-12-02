@@ -50,7 +50,7 @@ export const pageSettingsSchemas: SettingsSchema[] = [
   ]),
   group('page-subscribe', '订阅入口', 'config.toml', '用于正文中的 subscribe_list shortcode。修改订阅卡片不会改写正文内自行添加的链接。', [
     field('extra.subscribe.wechat_url', '公众号订阅链接', '/wechat/'), field('extra.subscribe.follow_url', 'Follow 订阅链接', ''),
-    field('extra.subscribe.rss_url', 'RSS 订阅链接', '/rss.xml'), field('extra.feed.full_content_in_feed', 'Atom 输出全文', false, 'boolean'),
+    field('extra.subscribe.rss_url', 'RSS 订阅链接', ''), field('extra.feed.full_content_in_feed', 'Atom 输出全文', false, 'boolean'),
   ]),
 ];
 

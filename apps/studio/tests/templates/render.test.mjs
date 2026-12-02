@@ -140,13 +140,14 @@ test('subscription cards render configured URLs with HTML escaping', async t => 
   assert.match(html, /class="rss-plan-item rss-plan-rss" href="\/custom-feed.xml"/);
 });
 
-test('subscription cards retain legacy defaults when settings are absent', async t => {
-  const fixture = await site(t);
+test('subscription cards expose the generated default feed', async t => {
+  const fixture = await site(t, { generate_feeds: true });
   fixture.build();
   const html = await fixture.html('subscribe');
   assert.match(html, /<div class="rss-plan-list">/);
   assert.match(html, /class="rss-plan-item rss-plan-wechat" href="\/wechat\/"/);
   assert.doesNotMatch(html, /rss-plan-mail|app.follow.is/);
+  assert.match(await readFile(join(fixture.root, 'dist/rss.xml'), 'utf8'), /<rss version="2.0"/);
   assert.match(html, /class="rss-plan-item rss-plan-rss" href="\/rss.xml"/);
 });
 

@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it';
+import {siteFeedFilenames} from './feed-config';
 import {highlightCode} from './code-highlight';
 import footnote from 'markdown-it-footnote';
 import taskLists from 'markdown-it-task-lists';
@@ -63,15 +64,21 @@ function shortcodeArguments(source: string): Record<string, string | number | bo
 }
 
 function subscriptionMarkup(context: MarkdownContext): string {
-  const config = context.config.extra?.subscribe || {};
-  const english = context.document.lang === 'en';
+  const lang = context.document.lang;
+  const config = { ...context.config.extra?.subscribe, ...context.config.extra?.locale?.[lang]?.subscribe };
+  const names = siteFeedFilenames(context.config, lang);
+  const defaultFeed = ['rss.xml', 'timeline.xml', 'atom.xml', ...names].find(name => names.includes(name));
+  const english = !lang.startsWith('zh');
   const prefix = context.document.lang === (context.config.default_language || 'en') ? '' : `/${context.document.lang}`;
   const cards = [
     { type: 'wechat', href: config.wechat_url || `${prefix}/wechat/`, name: english ? 'WeChat subscription' : '公众号订阅', detail: english ? 'Selected articles<br>Full text' : '推送精选文章<br>推送全文', recommended: true, icon: 'wechat' },
     { type: 'mail', href: config.follow_url || '', name: english ? 'Follow subscription' : 'Follow 订阅', detail: english ? 'All articles<br>Covers and descriptions' : '推送全部文章<br>推送封面与简介', recommended: true, icon: 'mail' },
-    { type: 'rss', href: config.rss_url || `${prefix}/rss.xml`, name: 'RSS', detail: english ? 'All articles<br>Descriptions' : '推送全部文章<br>推送简介', recommended: false, icon: 'rss' },
+    { type: 'rss', href: config.rss_url || (defaultFeed ? `${prefix}/${defaultFeed}` : ''), name: !config.rss_url && defaultFeed === 'atom.xml' ? 'Atom' : 'RSS', detail: english ? 'Subscribe in a feed reader' : '使用阅读器订阅', recommended: false, icon: 'rss' },
   ];
-  return `<div class="rss-plan-list">${cards.filter(card => card.href).map(card => `<a class="rss-plan-item rss-plan-${card.type}" href="${escapeHtml(card.href)}" target="_blank" rel="noopener"><div class="rss-plan-description">${card.detail}</div><div class="rss-plan-info-group"><div class="rss-plan-title">${card.name}</div><div class="rss-plan-info">${english ? (card.recommended ? 'Recommended' : 'Alternative') : (card.recommended ? '推荐的订阅方式' : '备用订阅方式')}</div><img class="rss-plan-icon no-lightbox" src="/img/${card.icon}.svg" alt="${card.icon}" loading="lazy" decoding="async"></div></a>`).join('')}</div>`;
+  return `<div class="rss-plan-list">${cards.filter(card => {
+    try { return card.href && ['http:', 'https:'].includes(new URL(card.href, 'https://content.invalid').protocol); }
+    catch { return false; }
+  }).map(card => `<a class="rss-plan-item rss-plan-${card.type}" href="${escapeHtml(card.href)}" target="_blank" rel="noopener"><div class="rss-plan-description">${card.detail}</div><div class="rss-plan-info-group"><div class="rss-plan-title">${card.name}</div><div class="rss-plan-info">${english ? (card.recommended ? 'Recommended' : 'Alternative') : (card.recommended ? '推荐的订阅方式' : '备用订阅方式')}</div><img class="rss-plan-icon no-lightbox" src="/img/${card.icon}.svg" alt="${card.icon}" loading="lazy" decoding="async"></div></a>`).join('')}</div>`;
 }
 
 function shortcodeMarkup(name: string, args: Record<string, string | number | boolean>, context: MarkdownContext): string {
