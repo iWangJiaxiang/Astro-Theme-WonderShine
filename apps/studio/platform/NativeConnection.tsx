@@ -1,3 +1,4 @@
+import { appPlatform } from './app-platform';
 import DebugSettings from '../src/components/DebugSettings';
 import { ContentGroupSummary } from "../src/components/ContentGroup";
 import { ErrorNotice } from "../src/components/ErrorNotice";
@@ -32,7 +33,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   useSignals();
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const folderAvailable = !/Android|iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const folderAvailable = appPlatform() === 'desktop';
   const [initial] = useState(savedProfiles);
   const [resumeTarget] = useState(() => {
     const recent = initial.records[0];
