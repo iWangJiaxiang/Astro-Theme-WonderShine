@@ -38,7 +38,7 @@ npm install --save-exact @wondershine/theme@0.2.1 astro@7.4.4
 - 首页、文章、关于页、系列，以及已有历史 URL 和标题锚点。
 - 默认语言与译文、语言切换、各语言 `data*.toml` 的完整导航列表。
 - `/threads/`、动态详情、`/timeline/` 和话题；不要把旧 `/notes/` 或 `/thread/` 当作自动兼容入口。
-- 动态和时间线订阅是否已明确写入 `feed_filenames`；仅开启 `generate_feeds` 默认只生成 `atom.xml`。见 [动态与订阅](configuration.md#动态与订阅)。
+- 已有 `/rss.xml` 订阅会开始收到动态；只看文章可改订 `/articles.xml`。若已有 `feed_filenames`，补上需要的文件名，或删除该项以使用全部默认订阅。见 [动态与订阅](configuration.md#动态与订阅)。
 - 草稿、`render = false`、未来发布时间和草稿目录下的内容不公开；当前没有发布未来内容的配置开关。
 - 同目录图片、公共资源、自定义 CSS、评论标识、搜索及其他外部服务。
 

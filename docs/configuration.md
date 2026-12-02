@@ -114,11 +114,23 @@ path = "articles/welcome/index.md"
 
 `extra.references[].path` 是相对 `content/` 的 Markdown 源路径，不是 `/articles/welcome/` 这样的网址。内部引用支持 `articles/` 和非 `collections/album/` 的系列内容，不支持 `_index.md`；解析时优先当前语言，再回退到默认语言与其他公开译文。草稿和未来内容不会通过引用公开。
 
-`/threads/` 展示动态，`/timeline/` 汇合文章与动态。需要动态和时间线订阅时，在 `config.toml` **第一个表头之前的顶层**设置：
+`/threads/` 展示动态，`/timeline/` 汇合文章与动态。在 `config.toml` 第一个表头之前写入 `generate_feeds = true` 即可开启站点订阅。Demo 和 Starter 已开启。
+
+| 默认语言地址 | 收录内容 |
+| --- | --- |
+| `/rss.xml`、`/timeline.xml` | 按发布时间倒序排列的文章和动态，含有日期的合集章节 |
+| `/articles.xml` | 文章和有日期的合集章节 |
+| `/threads.xml` | 动态 |
+| `/atom.xml` | 兼容已有 Atom 订阅，收录有日期的文章与页面 |
+| `<合集网址>/rss.xml` | 当前合集及子目录中有日期的公开条目；可从合集详情页订阅 |
+
+各语言有独立地址，例如 `/zh-CN/articles.xml`。显式设置的 `feed_filenames` 决定生成哪些文件；语言表可以覆盖 `generate_feeds` 和 `feed_filenames`。合集详情（`collection-detail`）默认随当前语言的 `rss.xml` 启用。单个合集可在其 `_index.md` 顶层设置 `generate_feeds = false` 关闭。启用订阅的标签和分类只收录属于该词条的内容。
+
+Studio 的文章和合集章节在「内容属性」、动态在「更多选项」中提供「加入 RSS 订阅」，默认开启。手工编辑时，在对应语言文件的 frontmatter 中设置：
 
 ```toml
-generate_feeds = true
-feed_filenames = ["atom.xml", "threads.xml", "timeline.xml"]
+[extra]
+in_feed = false
 ```
 
-Starter 只设置 `generate_feeds = true`，未指定文件名时默认为 `atom.xml`，不会自动产生 `threads.xml`。支持的文件名为 `atom.xml`、`rss.xml`、`threads.xml`、`timeline.xml`；可在 `[languages.zh-CN]` 等语言表中覆盖订阅设置。默认语言订阅为 `/threads.xml`，译文订阅为 `/zh-CN/threads.xml`。上线前检查列表、详情、译文、引用和实际 XML 输出；旧动态路径迁移见 [迁移指南](migration.md#多语言动态与分类)。
+关闭后，该版本会从所有 RSS 和 Atom 订阅移除，页面仍按原有发布设置展示。草稿、隐藏条目、未来发布和无日期内容不会进入订阅。`feed_limit` 按每个订阅单独截取最新条目。已被阅读器缓存的副本由阅读器管理。

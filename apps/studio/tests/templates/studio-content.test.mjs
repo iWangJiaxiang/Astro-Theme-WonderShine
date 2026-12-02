@@ -9,6 +9,7 @@ import { TranslationService } from '../../server/translation.ts';
 import { loadSite } from '../../../../packages/theme/src/lib/content.ts';
 import { localizeConfig, localizeData } from '../../../../packages/theme/src/lib/locale.ts';
 import { internalReference, isPublic, topicItems, cover } from '../../../../packages/theme/src/lib/queries.ts';
+import { feeds } from '../../../../packages/theme/src/lib/feeds.ts';
 import { routes } from '../../../../packages/theme/src/lib/routes.ts';
 
 async function fixture(t) {
@@ -16,6 +17,7 @@ async function fixture(t) {
   t.after(async () => { await rm(root, { recursive: true, force: true }); await rm(root + '.studio-revisions-v1', { recursive: true, force: true }); });
   await writeFile(path.join(root, 'config.toml'), `base_url="https://example.test"
 default_language="zh-CN"
+generate_feeds=true
 taxonomies=[{name="tags"},{name="categories"}]
 [languages.en]
 taxonomies=[{name="tags"},{name="categories"}]
@@ -50,13 +52,13 @@ test('Studio writes multilingual content that Astro routes, links and filters co
   const topicEnglish = await service.document(topicTranslation.path);
   await service.saveDocument(topicTranslation.path, { title: 'Topic', draft: false }, 'Topic description', topicEnglish.revision);
   await service.saveDocument(thread, { draft: false, date: '2020-01-01T00:00:00Z', 'extra.kind': 'thread', 'extra.id': id,
-    'taxonomies.tags': ['tech'], 'extra.topics': ['t_compatibility'], 'extra.disable_comment': true,
+    'taxonomies.tags': ['tech'], 'extra.topics': ['t_compatibility'], 'extra.disable_comment': true, 'extra.in_feed': false,
     'extra.references': [{ kind: 'internal', path: article.slice(8) }, { kind: 'external', title: 'External article', url: 'https://example.org/article' }],
   }, '中文动态\n\n![公共图片](/uploads/shared.svg)', null);
   const originalThread = await service.document(thread);
   const translatedThread = await translations.createManual({ path: thread, revision: originalThread.revision, language: 'en' });
   const threadEnglish = await service.document(translatedThread.path);
-  await service.saveDocument(translatedThread.path, { draft: false }, 'English thread', threadEnglish.revision);
+  await service.saveDocument(translatedThread.path, { draft: false, 'extra.in_feed': true }, 'English thread', threadEnglish.revision);
   await service.saveDocument('content/articles/private/index.md', { title: 'Draft article', draft: true }, 'Private', null);
   await service.saveDocument('content/articles/future/index.md', { title: 'Future article', draft: false, date: '2999-01-01' }, 'Future', null);
   await service.saveDocument('content/collections/series/_index.md', { title: 'Series', draft: false, layout: 'collection-detail', child_layout: 'collection-content' }, 'Series introduction', null);
@@ -79,6 +81,10 @@ test('Studio writes multilingual content that Astro routes, links and filters co
   const englishThread = site.documents.find(doc => doc.relativePath === translatedThread.path.slice(8));
   assert.equal(englishThread.extra.disable_comment, true);
   assert.equal(englishThread.extra.references.length, 2);
+  assert.equal(originalThread.metadata.extra.in_feed, false);
+  assert.equal(threadEnglish.metadata.extra.in_feed, false);
+  assert.ok(feeds(site).find(feed => feed.path === 'en/rss').items.includes(englishThread));
+  assert.ok(!feeds(site).find(feed => feed.path === 'rss').items.some(doc => doc.kind === 'thread'));
   const englishTopic = site.documents.find(doc => doc.relativePath === topicTranslation.path.slice(8));
   assert.ok(topicItems(site, englishTopic).some(doc => doc === englishThread));
   assert.equal(site.documents.find(doc => doc.title === 'Chapter')?.layout, 'collection-content');
