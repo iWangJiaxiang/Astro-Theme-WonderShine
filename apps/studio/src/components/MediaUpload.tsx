@@ -8,12 +8,11 @@ import {
   supportsColocatedMedia,
   type MediaItem,
   type MediaMode,
-  type MediaUploadResult,
 } from "../../shared/media";
-import { api, ApiError, errorMessage, session } from "../api";
+import { ApiError, apiTransportGeneration, errorMessage, identityEpoch, session } from "../api";
 import { t, type Message } from "../i18n";
 import {
-  addUploadedMedia,
+  uploadMedia,
   mediaListing,
   mediaLoading,
   mediaUploading,
@@ -189,18 +188,18 @@ const MediaUpload: StudioComponent<Props, Events> = component<Props, Events>(
         return;
       }
       const target = directory.value,
-        identity = session.value?.identity.id,
-        method = session.value?.identity.method,
+        identity = identityEpoch.value,
+        transport = apiTransportGeneration.value,
         generation = ++feedbackGeneration;
       let uploaded = 0,
         failed = 0,
         skippedCount = 0,
         paused = false;
+      const ownsBatch = () => identity === identityEpoch.value && transport === apiTransportGeneration.value;
       const feedbackIsLive = () =>
         !disposed &&
         generation === feedbackGeneration &&
-        identity === session.value?.identity.id &&
-        method === session.value?.identity.method;
+        ownsBatch();
       const reportBatch = (active: boolean) => {
         if (!feedbackIsLive()) return;
         // Legacy completed can advance after an identity break; it is not feedback.
@@ -221,7 +220,7 @@ const MediaUpload: StudioComponent<Props, Events> = component<Props, Events>(
       reportBatch(true);
       try {
         for (const file of files) {
-          if (disposed || identity !== session.value?.identity.id) break;
+          if (disposed || !ownsBatch()) break;
           let outcome: "uploaded" | "failed" | undefined;
           try {
             if (
@@ -236,18 +235,13 @@ const MediaUpload: StudioComponent<Props, Events> = component<Props, Events>(
               throw new ApiError("每张图片不能超过 {limit} MB", 413, {
                 limit: maxFileSize.value / 1024 / 1024,
               });
-            const saved = await api<MediaUploadResult>(
-              "/media/upload?" +
-                new URLSearchParams({ directory: target, filename: file.name }),
-              "POST",
-              file,
-            );
-            if (identity !== session.value?.identity.id) break;
-            addUploadedMedia(saved.item);
-            results.value.push({ name: file.name, item: saved.item });
+            const item = await uploadMedia(target, file.name, file);
+            if (!ownsBatch()) break;
+            results.value.push({ name: file.name, item });
             outcome = "uploaded";
-            if (!disposed) emit("uploaded", saved.item);
+            if (!disposed) emit("uploaded", item);
           } catch (reason) {
+            if (!ownsBatch()) break;
             outcome = "failed";
             results.value.push({
               name: file.name,

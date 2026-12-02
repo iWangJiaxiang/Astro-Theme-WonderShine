@@ -3,11 +3,10 @@ import type { AiCapabilities, AiImageResult } from "../../shared/ai";
 import {
   documentDirectory,
   supportsColocatedMedia,
-  type MediaUploadResult,
 } from "../../shared/media";
 import { api, errorMessage } from "../api";
 import { t, type Message } from "../i18n";
-import { addUploadedMedia } from "../media-store";
+import { uploadMedia } from "../media-store";
 import { createBusinessModal } from "../modal-layer";
 import {
   classes,
@@ -127,21 +126,16 @@ const AiAssistant: StudioComponent<Props, Events> = component<Props, Events>(
         const bytes = Uint8Array.from(atob(image.value.base64), (character) =>
           character.charCodeAt(0),
         );
-        const saved = await api<MediaUploadResult>(
-          "/media/upload?" +
-            new URLSearchParams({
-              directory,
-              filename: `ai-cover-${crypto.randomUUID()}.${image.value.extension}`,
-            }),
-          "POST",
+        const item = await uploadMedia(
+          directory,
+          `ai-cover-${crypto.randomUUID()}.${image.value.extension}`,
           new Blob([bytes], { type: image.value.mime }),
         );
-        addUploadedMedia(saved.item);
         if (alive) {
           emit(
             "cover",
             bundled ? "extra.cover" : "extra.global_cover",
-            bundled ? saved.item.name : "/" + saved.item.path.slice(7),
+            bundled ? item.name : "/" + item.path.slice(7),
           );
         }
       });
