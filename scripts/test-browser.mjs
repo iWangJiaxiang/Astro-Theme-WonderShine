@@ -414,6 +414,25 @@ export async function checkBrowser(options = demo) {
           assert.match(time.title, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC$/);
         }
       }
+      if (options === demo && name === 'series') {
+        const collectionFeed = await page.$eval('#post-meta a[href$="rss.xml"]', link => link.pathname);
+        assert.equal(collectionFeed, '/collections/field-notes/rss.xml');
+        const entries = await page.evaluate(async () => {
+          const result = {};
+          for (const link of document.querySelectorAll('link[rel="alternate"][type="application/rss+xml"]')) {
+            const response = await fetch(link.href);
+            const xml = new DOMParser().parseFromString(await response.text(), 'application/xml');
+            if (!response.ok || xml.documentElement.localName !== 'rss') throw new Error('Invalid RSS at ' + link.href);
+            result[new URL(link.href).pathname] = [...xml.querySelectorAll('item > guid')].map(guid => new URL(guid.textContent).pathname);
+          }
+          return result;
+        });
+        assert.deepEqual(entries[collectionFeed], ['/collections/field-notes/first/']);
+        assert.ok(entries['/articles.xml'].includes('/articles/welcome/'));
+        assert.ok(entries['/threads.xml'].length && entries['/threads.xml'].every(path => path.startsWith('/threads/')));
+        assert.deepEqual(entries['/rss.xml'], entries['/timeline.xml']);
+        assert.deepEqual([...entries['/rss.xml']].sort(), [...entries['/articles.xml'], ...entries['/threads.xml']].sort());
+      }
       if (options === demo && name === 'timeline') {
         const discussion = await page.$eval('.timeline-event[data-kind="thread"] .timeline-read', link => ({text:link.textContent,hash:link.hash}));
         assert.match(discussion.text, /Join the discussion/);
@@ -432,7 +451,7 @@ export async function checkBrowser(options = demo) {
         assert.ok(rail.slice(0, -1).every(entry => entry.line !== 'none'));
         assert.equal(rail.at(-1).line, 'none');
         assert.equal(await page.$eval('.timeline-aside', aside => getComputedStyle(aside).borderTopWidth), '0px');
-        assert.equal(await page.$$eval('.activity-subscriptions a', links => links.length), 2);
+        assert.deepEqual(await page.$$eval('.activity-subscriptions a', links => links.map(link => link.pathname).sort()), ['/articles.xml', '/threads.xml', '/timeline.xml']);
         assert.equal(await page.$$eval('.activity-counts a', links => links.length), 3);
         assert.ok(await page.$$eval('.activity-recent li', items => items.length <= 4));
         await page.setViewport({width:390,height:844});
