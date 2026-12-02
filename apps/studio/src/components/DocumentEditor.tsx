@@ -1,3 +1,4 @@
+import { ContentGroupSummary, ContentGroupToggle } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
 import { WorkspacePanel } from "../../platform/WorkspacePanel";
 import SaveButton from "./SaveButton";
@@ -1030,7 +1031,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                             : values.value.title || t("未命名内容"),
                       ),
                       <details className="editor-file-location" hidden={pageTab.value === "settings" || (isThread && !threadAdvanced.value)}>
-                        <summary>{t("文件操作")}</summary>
+                        <ContentGroupSummary>{t("文件操作")}</ContentGroupSummary>
                         <p className="muted path-label">{props.path}</p>
                         <div className="row editor-file-actions">
                           <button type="button" className="text-button" onClick={() => download()}>{t("下载备份")}</button>
@@ -1595,18 +1596,10 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                       "onUpdateModelValue"
                     >,
                   }),
-                  element(
-                    "button",
-                    {
-                      "aria-expanded": threadAdvanced.value,
-                      className: classes("composer-tool"),
-                      onClick: domEvent(($event: Event) => {
-                        threadAdvanced.value = !threadAdvanced.value;
-                      }),
-                    },
-                    element(Icon, { name: "sliders", size: 16 }),
-                    t(threadAdvanced.value ? "收起设置" : "更多"),
-                  ),
+                  <ContentGroupToggle className="composer-tool" expanded={threadAdvanced.value}
+                    onClick={() => { threadAdvanced.value = !threadAdvanced.value; }}>
+                    {t("更多选项")}
+                  </ContentGroupToggle>,
                 ) : null,
                 element(
                   "aside",
@@ -1668,19 +1661,10 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                             t(values.value.draft ? "草稿" : "已发布"),
                           ),
                           isThread && !props.embedded
-                            ? element(
-                                "button",
-                                {
-                                  "aria-expanded": threadAdvanced.value,
-                                  className: classes(
-                                    "text-button thread-advanced",
-                                  ),
-                                  onClick: domEvent(($event: Event) => {
-                                    threadAdvanced.value = !threadAdvanced.value;
-                                  }),
-                                },
-                                t(threadAdvanced.value ? "收起设置" : "更多选项"),
-                              )
+                            ? <ContentGroupToggle className="text-button thread-advanced" expanded={threadAdvanced.value}
+                                onClick={() => { threadAdvanced.value = !threadAdvanced.value; }}>
+                                {t("更多选项")}
+                              </ContentGroupToggle>
                             : null,
                           isThread && threadAdvanced.value
                             ? element(
@@ -2200,7 +2184,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     element(
                       "details",
                       { className: classes("composer-file") },
-                      element("summary", null, t("文件位置")),
+                      element(ContentGroupSummary, null, t("文件位置")),
                       element(
                         "p",
                         { className: classes("muted path-label") },

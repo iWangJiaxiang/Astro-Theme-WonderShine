@@ -1,3 +1,4 @@
+import { ContentGroupSummary } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
 import {
   dateParts,
@@ -535,7 +536,7 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
                               "details",
                               { className: classes("advanced-field") },
                               element(
-                                "summary",
+                                ContentGroupSummary,
                                 null,
                                 t("部分内容需要手动填写地址"),
                               ),

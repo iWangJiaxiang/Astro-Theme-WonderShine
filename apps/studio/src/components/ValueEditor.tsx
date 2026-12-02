@@ -1,3 +1,4 @@
+import { ContentGroupSummary, ContentGroupToggle } from "./ContentGroup";
 import {
   fieldChoices,
   fieldControl,
@@ -203,44 +204,17 @@ const ValueEditor: StudioComponent<Props, Events> = component<Props, Events>(
                   className: classes("structured-item", {
                     "compact-item": compactItem(item, index),
                     "collapsible-item": !compactItem(item, index),
-                    "item-expanded": expanded.value.has(index),
                   }),
                 },
                 !compactItem(item, index)
-                  ? element(
-                      "button",
-                      {
-                        type: "button",
-                        "aria-expanded": expanded.value.has(index),
-                        "aria-controls": `${id}-${index}`,
-                        "aria-label": t(
-                          expanded.value.has(index)
-                            ? "收起{title}"
-                            : "展开{title}",
-                          { title: itemTitle(item, index) },
-                        ),
-                        className: classes("structured-toggle"),
-                        onClick: domEvent(($event: Event) => {
-                          toggle(index);
-                        }),
-                      },
-                      element(
-                        "span",
-                        {
-                          "aria-hidden": "true",
-                          className: classes("structured-chevron"),
-                        },
-                        "›",
-                      ),
-                      element(
-                        "span",
-                        { className: classes("structured-summary") },
-                        element("strong", null, itemTitle(item, index)),
-                        itemDescription(item)
-                          ? element("small", null, itemDescription(item))
-                          : null,
-                      ),
-                    )
+                  ? <ContentGroupToggle className="structured-toggle" expanded={expanded.value.has(index)}
+                      aria-label={t(expanded.value.has(index) ? "收起{title}" : "展开{title}", { title: itemTitle(item, index) })}
+                      aria-controls={`${id}-${index}`} onClick={() => toggle(index)}>
+                      <span className="structured-summary">
+                        <strong>{itemTitle(item, index)}</strong>
+                        {itemDescription(item) && <small>{itemDescription(item)}</small>}
+                      </span>
+                    </ContentGroupToggle>
                   : null,
                 element(
                   "div",
@@ -379,7 +353,7 @@ const ValueEditor: StudioComponent<Props, Events> = component<Props, Events>(
               element(
                 "details",
                 { className: classes("advanced-field") },
-                element("summary", null, t("添加扩展字段")),
+                element(ContentGroupSummary, null, t("添加扩展字段")),
                 element(
                   "div",
                   { className: classes("row") },

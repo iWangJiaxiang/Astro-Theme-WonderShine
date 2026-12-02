@@ -52,7 +52,7 @@ try {
     assert.equal(await page.$('.notice.error'), null);
   };
   const createEnglishTranslation = async () => {
-    await click('＋ 添加语言');
+    await page.click('.language-version-bar > button[aria-expanded]');
     await page.select('.language-target select', 'en');
     await click('创建译文');
     await page.waitForFunction(() => document.querySelector('.path-label')?.textContent.endsWith('index.en.md'));
@@ -97,7 +97,7 @@ try {
   assert.deepEqual(thread.extra.topics, [initialTopic.extra.id]);
   assert.equal(thread.extra.thread_root, undefined); assert.equal(thread.extra.reply_to, undefined);
   await click('保存动态'); await saved(); assert.equal((await metadata(threadPath)).draft, false);
-  if (!await page.$('.language-versions')) await click('更多选项');
+  if (!await page.$('.language-versions')) await page.click('.thread-advanced[aria-expanded=false]');
   await createEnglishTranslation();
   assert.equal(await page.$eval('.markdown-source', input => input.value), '记录一个独立的想法。');
   await fill('.markdown-source', 'An independent thought.'); await click('保存草稿'); await saved();

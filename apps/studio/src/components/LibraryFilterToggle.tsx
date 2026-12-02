@@ -1,18 +1,17 @@
 import { useState } from "react";
 import { t } from "../i18n";
 import { useSignals } from "../reactivity";
-import Icon from "./Icon";
+import { ContentGroupToggle } from "./ContentGroup";
 
 export default function LibraryFilterToggle({ language, status }: { language: string; status: string }) {
   useSignals();
   const [expanded, setExpanded] = useState(false);
   const label = t(status === "draft" ? "草稿" : status === "published" ? "已发布" : "全部状态");
-  return <button type="button" className="library-filter-toggle" aria-expanded={expanded}
+  return <ContentGroupToggle className="library-filter-toggle" expanded={expanded}
     onClick={() => setExpanded(!expanded)}>
     <strong>{t("筛选")}</strong>
-    <span>{[language, label].filter(Boolean).join(" ")}</span>
-    <Icon name="chevron-down" size={16} />
-  </button>;
+    <span className="filter-selection">{[language, label].filter(Boolean).join(" ")}</span>
+  </ContentGroupToggle>;
 }
 
 export function ClearLibraryFilters({ searchId, onClear }: { searchId: string; onClear: () => void }) {

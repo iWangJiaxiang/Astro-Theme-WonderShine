@@ -1,3 +1,4 @@
+import { ContentGroupSummary } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
 import { markdownPreview } from "../markdown-preview";
 import { stringValues, taxonomyChoices } from "../../shared/choices";
@@ -587,7 +588,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                       element(
                         "details",
                         { className: classes("detail-file") },
-                        element("summary", null, t("文件操作")),
+                        element(ContentGroupSummary, null, t("文件操作")),
                         element("p", null, props.path),
                         element(
                           "button",

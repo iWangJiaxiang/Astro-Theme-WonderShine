@@ -296,7 +296,7 @@ try {
  if (await page.$eval('.markdown-source', field => field.value) !== originalMarkdown) {
    throw new Error('Opening the rich editor changed the source Markdown');
  }
- await click('＋ 添加语言');await page.waitForSelector('.language-version-create');await capture('add-language');await click('＋ 添加语言');
+ await page.click('.language-version-bar > button[aria-expanded]');await page.waitForSelector('.language-version-create');await capture('add-language');await page.click('.language-version-bar > button[aria-expanded]');
  await page.select('.language-switcher select','en');await capture('article-editor-en');if(await page.$eval('.autosave-control select', el=>el.selectedOptions[0].textContent)!=='Off')throw new Error('Autosave must follow the UI language');await page.select('.language-switcher select','zh-CN');
  await click('AI 摘要');await page.waitForSelector('dialog[open]');await capture('ai-summary');
  const summaryField = '.ai-assistant-dialog textarea';

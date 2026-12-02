@@ -1,3 +1,4 @@
+import { ContentGroupSummary } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
 import { api, errorMessage, reauthentication, session } from "../api";
 import { t, type Message } from "../i18n";
@@ -186,7 +187,7 @@ const LoginView: StudioComponent<Props, Events> = component<Props, Events>(
           element(
             "details",
             { className: classes("login-help") },
-            element("summary", null, t("首次使用或无法登录？")),
+            element(ContentGroupSummary, null, t("首次使用或无法登录？")),
             element(
               "p",
               null,
