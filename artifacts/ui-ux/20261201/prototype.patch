@@ -1,0 +1,278 @@
+diff --git a/apps/studio/shared/messages.ts b/apps/studio/shared/messages.ts
+index 423b759..071bcb5 100644
+--- a/apps/studio/shared/messages.ts
++++ b/apps/studio/shared/messages.ts
+@@ -713,6 +713,8 @@ export const english: Record<string, string> = {
+   "拖拽图片到这里，或选择文件。支持多选，每张最多 {limit} MB。": "Drop images here or choose files. Up to {limit} MB per image.",
+   "创作中心入门": "Getting started with Creator Studio",
+   "使用指南": "User guide",
++  "跳到主要内容": "Skip to main content",
++  "清除筛选": "Clear filters",
+   "从这里开始": "Start here",
+   "隐藏入门指引": "Dismiss guide",
+   "确认站点信息": "Review site information",
+diff --git a/apps/studio/src/App.tsx b/apps/studio/src/App.tsx
+index 6e31749..88c6dc7 100644
+--- a/apps/studio/src/App.tsx
++++ b/apps/studio/src/App.tsx
+@@ -607,6 +607,10 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
+                   className: classes("studio-shell"),
+                   "data-swipe-back": mobileNavigation.value && canSwipeBack() ? "" : undefined,
+                 },
++                <a className="skip-link" href="#studio-main" onClick={event => {
++                  event.preventDefault();
++                  window.document.getElementById("studio-main")?.focus();
++                }}>{t("跳到主要内容")}</a>,
+                 element(
+                   "aside",
+                   { id: "studio-navigation", hidden: mobileNavigation.value, className: classes("sidebar") },
+@@ -735,7 +739,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
+                   ),
+                   element(
+                     "main",
+-                    { className: classes("main-content") },
++                    { id: "studio-main", tabIndex: -1, className: classes("main-content") },
+                     error.value
+                       ? element(
+                           ErrorNotice,
+diff --git a/apps/studio/src/accessibility.css b/apps/studio/src/accessibility.css
+index 3899713..df6a049 100644
+--- a/apps/studio/src/accessibility.css
++++ b/apps/studio/src/accessibility.css
+@@ -1,4 +1,20 @@
+ /* Shared interaction contracts include body portals and first-run/login screens. */
++.skip-link {
++  position: fixed;
++  inset-block-start: max(8px, env(safe-area-inset-top));
++  inset-inline-start: max(8px, env(safe-area-inset-left));
++  z-index: 41;
++  padding: 10px 16px;
++  border-radius: 8px;
++  background: var(--studio-card);
++  color: var(--studio-choice-ink);
++}
++.skip-link:not(:focus) { clip-path: inset(50%); pointer-events: none; }
++.skip-link:focus-visible, .main-content:focus-visible { outline: var(--studio-focus-ring); outline-offset: -2px; }
++.markdown-source:focus-visible, .thread-composer .markdown-source:focus-visible {
++  outline: var(--studio-focus-ring);
++  outline-offset: -2px;
++}
+ .sidebar[hidden], .mobile-tabbar[hidden] { display: none; }
+ /* Navigation targets are programmatically focusable, not form controls. Keep a
+    visible focus cue without inheriting the browser's black input-like border. */
+diff --git a/apps/studio/src/components/ContentLibrary.tsx b/apps/studio/src/components/ContentLibrary.tsx
+index 4880bb8..4eeacd8 100644
+--- a/apps/studio/src/components/ContentLibrary.tsx
++++ b/apps/studio/src/components/ContentLibrary.tsx
+@@ -37,7 +37,7 @@ import {
+ import { batch, computed, onBeforeUnmount, onMounted, ref, useId, watch } from "../reactivity";
+ import DeleteContentDialog from "./DeleteContentDialog";
+ import Icon from "./Icon";
+-import LibraryFilterToggle from "./LibraryFilterToggle";
++import LibraryFilterToggle, { ClearLibraryFilters } from "./LibraryFilterToggle";
+ import LoadingState from "./LoadingState";
+ import Modal from "./Modal";
+ import SelectionField from "./SelectionField";
+@@ -92,7 +92,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
+       pageSize = 20;
+     const tagLabels = ref(new Map<string, string>()),
+       categoryLabels = ref(new Map<string, string>());
+-    const creationTitleId = useId(), slugHintId = useId();
++    const searchId = useId(), creationTitleId = useId(), slugHintId = useId();
+     let creationStarted = false;
+     const createError = ref<Message>("");
+     const creating = ref(false),
+@@ -599,6 +599,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
+               element(Icon, { name: "search" }),
+               element("input", {
+                 value: search.value ?? "",
++                id: searchId,
+                 "aria-label": t("搜索内容"),
+                 placeholder:
+                   props.kind === "collection"
+@@ -663,13 +664,13 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
+                       ? t("没有找到匹配内容")
+                       : t("这里还没有内容"),
+                   ),
+-                  element(
+-                    "p",
+-                    { className: classes("muted") },
+-                    searchable.value
+-                      ? t("试试其他关键词或筛选条件。")
+-                      : t("点击上方按钮，新建内容。"),
+-                  ),
++                  searchable.value
++                    ? <ClearLibraryFilters searchId={searchId} onClear={() => batch(() => {
++                        editInitialList({ search: "", status: "all" });
++                        search.value = "";
++                        status.value = "all";
++                      })} />
++                    : <p className="muted">{t("点击上方按钮，新建内容。")}</p>,
+                 )
+               : null,
+           renderList(rows.value).map((item) =>
+diff --git a/apps/studio/src/components/FormField.tsx b/apps/studio/src/components/FormField.tsx
+index 6814ea3..e3cf534 100644
+--- a/apps/studio/src/components/FormField.tsx
++++ b/apps/studio/src/components/FormField.tsx
+@@ -21,7 +21,7 @@ import {
+   type EventHandler,
+   type StudioComponent,
+ } from "../react-component";
+-import { computed, inject } from "../reactivity";
++import { computed, inject, useId } from "../reactivity";
+ import ChoicePreview from "./ChoicePreview";
+ import ImageField from "./ImageField";
+ import SelectionField from "./SelectionField";
+@@ -77,6 +77,10 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
+     const colorValid = computed(
+       () => !text.value || CSS.supports("color", text.value),
+     );
++    const colorId = useId();
++    const colorErrorId = colorId + "-error";
++    const colorError = computed(() => !colorValid.value ||
++      (props.name.endsWith("_skin") && !/^#[\da-f]{6}$/i.test(text.value)));
+     const hexColor = computed(() =>
+       /^#[\da-f]{6}$/i.test(text.value)
+         ? text.value
+@@ -253,7 +257,7 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
+                   },
+                   element(
+                     "label",
+-                    { htmlFor: `color-${props.name}` },
++                    { htmlFor: colorId },
+                     label.value,
+                   ),
+                   element(
+@@ -283,7 +287,9 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
+                       }),
+                     }),
+                     element("input", {
+-                      id: `color-${props.name}`,
++                      id: colorId,
++                      "aria-invalid": colorError.value || undefined,
++                      "aria-describedby": colorError.value ? colorErrorId : undefined,
+                       name: props.name,
+                       value: text.value,
+                       disabled: props.disabled,
+@@ -294,12 +300,10 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
+                       }),
+                     }),
+                   ),
+-                  !colorValid.value ||
+-                    (props.name.endsWith("_skin") &&
+-                      !/^#[\da-f]{6}$/i.test(text.value))
++                  colorError.value
+                     ? element(
+                         "small",
+-                        { className: classes("danger") },
++                        { id: colorErrorId, className: classes("danger") },
+                         props.name.endsWith("_skin")
+                           ? t("主题色需要六位十六进制值，例如 #425AEF。")
+                           : t("颜色格式暂时无法预览。"),
+diff --git a/apps/studio/src/components/LibraryFilterToggle.tsx b/apps/studio/src/components/LibraryFilterToggle.tsx
+index f1500e4..8de97df 100644
+--- a/apps/studio/src/components/LibraryFilterToggle.tsx
++++ b/apps/studio/src/components/LibraryFilterToggle.tsx
+@@ -14,3 +14,14 @@ export default function LibraryFilterToggle({ language, status }: { language: st
+     <Icon name="chevron-down" size={16} />
+   </button>;
+ }
++
++export function ClearLibraryFilters({ searchId, onClear }: { searchId: string; onClear: () => void }) {
++  useSignals();
++  return <>
++    <p className="muted">{t("试试其他关键词或筛选条件。")}</p>
++    <button type="button" className="secondary" onClick={() => {
++      onClear();
++      document.getElementById(searchId)?.focus();
++    }}>{t("清除筛选")}</button>
++  </>;
++}
+diff --git a/apps/studio/src/components/LocalizedContentLibrary.tsx b/apps/studio/src/components/LocalizedContentLibrary.tsx
+index 2f3d1c8..511d5a3 100644
+--- a/apps/studio/src/components/LocalizedContentLibrary.tsx
++++ b/apps/studio/src/components/LocalizedContentLibrary.tsx
+@@ -24,10 +24,10 @@ import {
+   type EventHandler,
+   type StudioComponent,
+ } from "../react-component";
+-import { computed, onMounted, ref, watch } from "../reactivity";
++import { batch, computed, onMounted, ref, useId, watch } from "../reactivity";
+ import DeleteContentDialog from "./DeleteContentDialog";
+ import Icon from "./Icon";
+-import LibraryFilterToggle from "./LibraryFilterToggle";
++import LibraryFilterToggle, { ClearLibraryFilters } from "./LibraryFilterToggle";
+ import LoadingState from "./LoadingState";
+ import ThreadComposer from "./ThreadComposer";
+ import SelectionField from "./SelectionField";
+@@ -45,6 +45,7 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
+ >(
+   "LocalizedContentLibrary",
+   (props, emit, expose) => {
++    const searchId = useId();
+     const composer = ref<EditorHandle>();
+     const pendingDelete = ref<ArticleSummary>(),
+       deleting = ref(false),
+@@ -289,6 +290,7 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
+               element(Icon, { name: "search" }),
+               element("input", {
+                 value: search.value ?? "",
++                id: searchId,
+                 "aria-label": t("搜索内容"),
+                 placeholder: t(
+                   props.kind === "topic"
+@@ -354,11 +356,10 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
+                     ),
+                   ),
+                   search.value.trim() || status.value !== "all"
+-                    ? element(
+-                        "p",
+-                        { className: classes("muted") },
+-                        t("试试其他关键词或筛选条件。"),
+-                      )
++                    ? <ClearLibraryFilters searchId={searchId} onClear={() => batch(() => {
++                        search.value = "";
++                        status.value = "all";
++                      })} />
+                     : null,
+                 )
+               : null,
+diff --git a/apps/studio/src/composer.css b/apps/studio/src/composer.css
+index a4a028e..b072b8c 100644
+--- a/apps/studio/src/composer.css
++++ b/apps/studio/src/composer.css
+@@ -23,8 +23,7 @@
+   background: transparent; color: var(--wjx-fontcolor); font-family: inherit;
+   font-size: 16px; line-height: 1.85; box-shadow: none;
+ }
+-.thread-composer .markdown-source::placeholder { color: var(--studio-muted); opacity: .8; }
+-.thread-composer .markdown-source:focus { box-shadow: inset 3px 0 color-mix(in srgb,var(--wjx-theme) 36%,transparent); }
++.markdown-source::placeholder { color: var(--studio-muted); opacity: 1; }
+ .thread-composer .markdown-preview { padding: 18px 26px; min-height: 142px; }
+ .thread-composer .composer-recovery { margin: 6px 24px; padding: 8px 11px; border: 0; border-radius: 6px; gap: 12px; font-size: 11px; color: var(--studio-muted); background: var(--form-surface); }
+ .thread-composer .composer-recovery .text-button { font-size: 11px; padding: 1px 3px; }
+diff --git a/apps/studio/src/forms.css b/apps/studio/src/forms.css
+index e7faede..9ac94ae 100644
+--- a/apps/studio/src/forms.css
++++ b/apps/studio/src/forms.css
+@@ -30,6 +30,7 @@
+ .field-stacked textarea { min-height: 88px; line-height: 1.75; }
+ .field-inline > .field-inline { grid-template-columns: minmax(78px, 100px) minmax(0, 1fr); }
+ .color-inputs { gap: 8px; }
++.field .color-inputs input:not([type=color])[aria-invalid="true"] { border-color: var(--studio-danger-text); }
+ .color-inputs .color-swatch { width: 22px; height: 22px; border: 3px solid var(--studio-card); box-shadow: 0 0 0 1px var(--studio-line); }
+ .color-inputs input[type=color] { width: 28px; height: 28px; padding: 2px; border-radius: 5px; }
+ .date-inputs > .field > small { font-size: 10px; color: var(--studio-muted); }
+diff --git a/apps/studio/src/style.css b/apps/studio/src/style.css
+index 9aa2b4c..dbe0bc8 100644
+--- a/apps/studio/src/style.css
++++ b/apps/studio/src/style.css
+@@ -3,6 +3,7 @@
+ /* These roles also apply to dialogs portaled to the document body. */
+ :root {
+   --studio-page-title: clamp(1.5rem, 1.2rem + 1vw, 2rem);
++  --studio-focus-ring: 2px solid var(--studio-choice-ink);
+   --studio-section-title: 1.0625rem;
+   --studio-dialog-title: 1.1875rem;
+   --studio-on-accent: #fff;

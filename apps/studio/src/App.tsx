@@ -607,6 +607,10 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                   className: classes("studio-shell"),
                   "data-swipe-back": mobileNavigation.value && canSwipeBack() ? "" : undefined,
                 },
+                <a className="skip-link" href="#studio-main" onClick={event => {
+                  event.preventDefault();
+                  window.document.getElementById("studio-main")?.focus();
+                }}>{t("跳到主要内容")}</a>,
                 element(
                   "aside",
                   { id: "studio-navigation", hidden: mobileNavigation.value, className: classes("sidebar") },
@@ -735,7 +739,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                   ),
                   element(
                     "main",
-                    { className: classes("main-content") },
+                    { id: "studio-main", tabIndex: -1, className: classes("main-content") },
                     error.value
                       ? element(
                           ErrorNotice,
@@ -938,6 +942,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                 ? element(GettingStarted, {
                                     identityKey: `${session.value.identity.method}:${session.value.identity.id}`,
                                     mode: data.value.mode,
+                                    workspace: data.value.workspace,
                                     onNavigate: navigate satisfies EventHandler<
                                       typeof GettingStarted,
                                       "onNavigate"
@@ -1138,6 +1143,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                       expanded: true,
                                       identityKey: `${session.value.identity.method}:${session.value.identity.id}`,
                                       mode: data.value?.mode,
+                                      workspace: data.value?.workspace,
                                       onNavigate:
                                         navigate satisfies EventHandler<
                                           typeof GettingStarted,

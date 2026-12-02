@@ -37,7 +37,7 @@ import {
 import { batch, computed, onBeforeUnmount, onMounted, ref, useId, watch } from "../reactivity";
 import DeleteContentDialog from "./DeleteContentDialog";
 import Icon from "./Icon";
-import LibraryFilterToggle from "./LibraryFilterToggle";
+import LibraryFilterToggle, { ClearLibraryFilters } from "./LibraryFilterToggle";
 import LoadingState from "./LoadingState";
 import Modal from "./Modal";
 import SelectionField from "./SelectionField";
@@ -92,7 +92,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
       pageSize = 20;
     const tagLabels = ref(new Map<string, string>()),
       categoryLabels = ref(new Map<string, string>());
-    const creationTitleId = useId(), slugHintId = useId();
+    const searchId = useId(), creationTitleId = useId(), slugHintId = useId();
     let creationStarted = false;
     const createError = ref<Message>("");
     const creating = ref(false),
@@ -599,6 +599,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
               element(Icon, { name: "search" }),
               element("input", {
                 value: search.value ?? "",
+                id: searchId,
                 "aria-label": t("搜索内容"),
                 placeholder:
                   props.kind === "collection"
@@ -663,13 +664,13 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
                       ? t("没有找到匹配内容")
                       : t("这里还没有内容"),
                   ),
-                  element(
-                    "p",
-                    { className: classes("muted") },
-                    searchable.value
-                      ? t("试试其他关键词或筛选条件。")
-                      : t("点击上方按钮，新建内容。"),
-                  ),
+                  searchable.value
+                    ? <ClearLibraryFilters searchId={searchId} onClear={() => batch(() => {
+                        editInitialList({ search: "", status: "all" });
+                        search.value = "";
+                        status.value = "all";
+                      })} />
+                    : <p className="muted">{t("点击上方按钮，新建内容。")}</p>,
                 )
               : null,
           renderList(rows.value).map((item) =>

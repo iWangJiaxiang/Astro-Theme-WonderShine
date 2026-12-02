@@ -21,7 +21,7 @@ import {
   type EventHandler,
   type StudioComponent,
 } from "../react-component";
-import { computed, inject } from "../reactivity";
+import { computed, inject, useId } from "../reactivity";
 import ChoicePreview from "./ChoicePreview";
 import ImageField from "./ImageField";
 import SelectionField from "./SelectionField";
@@ -77,6 +77,10 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
     const colorValid = computed(
       () => !text.value || CSS.supports("color", text.value),
     );
+    const colorId = useId();
+    const colorErrorId = colorId + "-error";
+    const colorError = computed(() => !colorValid.value ||
+      (props.name.endsWith("_skin") && !/^#[\da-f]{6}$/i.test(text.value)));
     const hexColor = computed(() =>
       /^#[\da-f]{6}$/i.test(text.value)
         ? text.value
@@ -253,7 +257,7 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
                   },
                   element(
                     "label",
-                    { htmlFor: `color-${props.name}` },
+                    { htmlFor: colorId },
                     label.value,
                   ),
                   element(
@@ -283,7 +287,9 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
                       }),
                     }),
                     element("input", {
-                      id: `color-${props.name}`,
+                      id: colorId,
+                      "aria-invalid": colorError.value || undefined,
+                      "aria-describedby": colorError.value ? colorErrorId : undefined,
                       name: props.name,
                       value: text.value,
                       disabled: props.disabled,
@@ -294,12 +300,10 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
                       }),
                     }),
                   ),
-                  !colorValid.value ||
-                    (props.name.endsWith("_skin") &&
-                      !/^#[\da-f]{6}$/i.test(text.value))
+                  colorError.value
                     ? element(
                         "small",
-                        { className: classes("danger") },
+                        { id: colorErrorId, className: classes("danger") },
                         props.name.endsWith("_skin")
                           ? t("主题色需要六位十六进制值，例如 #425AEF。")
                           : t("颜色格式暂时无法预览。"),
