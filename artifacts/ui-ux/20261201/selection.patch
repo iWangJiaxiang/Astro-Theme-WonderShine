@@ -1,0 +1,36 @@
+diff --git a/apps/studio/src/components/DocumentEditor.tsx b/apps/studio/src/components/DocumentEditor.tsx
+index 5baf7f2..922ddcf 100644
+--- a/apps/studio/src/components/DocumentEditor.tsx
++++ b/apps/studio/src/components/DocumentEditor.tsx
+@@ -699,7 +699,22 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
+         };
+       },
+     });
++    let previewSelection: Pick<HTMLTextAreaElement, "selectionStart" | "selectionEnd" | "selectionDirection" | "scrollTop"> | undefined;
++    function attachSource(field: HTMLTextAreaElement | null) {
++      sourceElement.value = field ?? undefined;
++      if (field && previewSelection) {
++        const { selectionStart, selectionEnd, selectionDirection, scrollTop } = previewSelection;
++        field.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
++        field.scrollTop = scrollTop;
++        previewSelection = undefined;
++      }
++    }
+     async function changeMode(next: typeof mode.value) {
++      if (next === "preview" && mode.value === "source" && sourceElement.value) {
++        const { selectionStart, selectionEnd, selectionDirection, scrollTop } = sourceElement.value;
++        previewSelection = { selectionStart, selectionEnd, selectionDirection, scrollTop };
++      }
++      if (next === "rich") previewSelection = undefined;
+       destroyEditor();
+       mode.value = next;
+       const instance = generation;
+@@ -1436,7 +1451,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
+                     : null,
+                   mode.value === "source"
+                     ? element("textarea", {
+-                        ref: domRef(sourceElement),
++                        ref: attachSource,
+                         value: body.value ?? "",
+                         "aria-label": t(isThread ? "动态正文" : "Markdown 正文"),
+                         placeholder: t(

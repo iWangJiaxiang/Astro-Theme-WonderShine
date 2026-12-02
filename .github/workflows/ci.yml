@@ -1,6 +1,25 @@
 name: Verify theme and Studio
 on:
   workflow_dispatch:
+    inputs:
+      studio_ux:
+        description: 'Studio Web screenshot review stage'
+        type: choice
+        default: 'off'
+        options:
+          - 'off'
+          - before
+          - prototype
+          - after
+      studio_ux_extra:
+        description: Capture supplementary interaction scenarios only
+        type: boolean
+        default: false
+      studio_ux_group:
+        description: Supplementary group to run
+        type: choice
+        default: all
+        options: [all, content, editor, settings, document, actions]
   push:
     paths-ignore: &theme_ignore
       - 'apps/studio/**'
@@ -12,7 +31,84 @@ on:
 permissions:
   contents: read
 jobs:
+  studio-ux:
+    if: github.event_name == 'workflow_dispatch' && inputs.studio_ux != 'off'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select the requested Studio presentation
+        env:
+          STAGE: ${{ inputs.studio_ux }}
+        run: |
+          for patch in artifacts/ui-ux/20261201/{prototype,guide,selection}.patch; do
+            if git apply --reverse --check "$patch" 2>/dev/null; then
+              if [[ "$STAGE" == before ]]; then git apply --reverse "$patch"; fi
+            else
+              git apply --check "$patch"
+              if [[ "$STAGE" == after ]]; then exit 1; fi
+              if [[ "$STAGE" == prototype ]]; then git apply "$patch"; fi
+            fi
+          done
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run studio:build
+      - uses: browser-actions/setup-chrome@v2.2.0
+        id: chrome
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: ./.github/actions/browser-fonts
+      - name: Capture Studio Web evidence
+        run: npx --no-install tsx apps/studio/tests/browser/form-audit.mjs
+        env:
+          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
+          STUDIO_UX_CAPTURE: '1'
+          STUDIO_UX_GROUP: ${{ inputs.studio_ux_group }}
+          STUDIO_UX_EXTRA: ${{ inputs.studio_ux_extra && '1' || '0' }}
+          STUDIO_UX_STAGE: ${{ inputs.studio_ux }}
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: studio-ux-${{ inputs.studio_ux }}${{ inputs.studio_ux_extra && format('-{0}', inputs.studio_ux_group == 'all' && 'extra' || inputs.studio_ux_group) || '' }}
+          path: apps/studio/test-results/ux-capture/
+          retention-days: 30
+      - name: Check Studio state transitions and operation budgets
+        if: ${{ !cancelled() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
+        run: |
+          npm test -w @wondershine/studio
+          npx --no-install tsx --test tests/responsiveness-budgets.test.ts
+      - name: Build the demo used by the production browser suite
+        if: ${{ !cancelled() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
+        run: npm run build
+      - name: Run Studio Web, focus, modal and settings regressions
+        if: ${{ !cancelled() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
+        env:
+          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          npm run test:browser -w @wondershine/studio
+          npx --no-install tsx apps/studio/tests/browser/root-modals-runner.mjs
+          node apps/studio/tests/browser/upload-collapsed-feedback.mjs
+          mkdir -p /tmp/opencode
+          node apps/studio/tests/browser/settings-mounted-safety.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ always() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
+        with:
+          name: studio-ux-regression
+          path: |
+            apps/studio/test-results/
+            !apps/studio/test-results/ux-capture/
+          retention-days: 30
+      - name: Verify relationship choices, errors and retries
+        if: ${{ !cancelled() && inputs.studio_ux == 'after' && inputs.studio_ux_extra && inputs.studio_ux_group == 'all' }}
+        env:
+          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
+        run: node apps/studio/tests/browser/settings-relations-ownership.mjs
   verify:
+    if: github.event_name != 'workflow_dispatch' || inputs.studio_ux == 'off'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1

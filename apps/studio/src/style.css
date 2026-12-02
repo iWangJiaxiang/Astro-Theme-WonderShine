@@ -3,6 +3,7 @@
 /* These roles also apply to dialogs portaled to the document body. */
 :root {
   --studio-page-title: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  --studio-focus-ring: 2px solid var(--studio-choice-ink);
   --studio-section-title: 1.0625rem;
   --studio-dialog-title: 1.1875rem;
   --studio-on-accent: #fff;

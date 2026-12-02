@@ -24,10 +24,10 @@ import {
   type EventHandler,
   type StudioComponent,
 } from "../react-component";
-import { computed, onMounted, ref, watch } from "../reactivity";
+import { batch, computed, onMounted, ref, useId, watch } from "../reactivity";
 import DeleteContentDialog from "./DeleteContentDialog";
 import Icon from "./Icon";
-import LibraryFilterToggle from "./LibraryFilterToggle";
+import LibraryFilterToggle, { ClearLibraryFilters } from "./LibraryFilterToggle";
 import LoadingState from "./LoadingState";
 import ThreadComposer from "./ThreadComposer";
 import SelectionField from "./SelectionField";
@@ -45,6 +45,7 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
 >(
   "LocalizedContentLibrary",
   (props, emit, expose) => {
+    const searchId = useId();
     const composer = ref<EditorHandle>();
     const pendingDelete = ref<ArticleSummary>(),
       deleting = ref(false),
@@ -289,6 +290,7 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
               element(Icon, { name: "search" }),
               element("input", {
                 value: search.value ?? "",
+                id: searchId,
                 "aria-label": t("搜索内容"),
                 placeholder: t(
                   props.kind === "topic"
@@ -354,11 +356,10 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
                     ),
                   ),
                   search.value.trim() || status.value !== "all"
-                    ? element(
-                        "p",
-                        { className: classes("muted") },
-                        t("试试其他关键词或筛选条件。"),
-                      )
+                    ? <ClearLibraryFilters searchId={searchId} onClear={() => batch(() => {
+                        search.value = "";
+                        status.value = "all";
+                      })} />
                     : null,
                 )
               : null,

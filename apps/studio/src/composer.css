@@ -23,8 +23,7 @@
   background: transparent; color: var(--wjx-fontcolor); font-family: inherit;
   font-size: 16px; line-height: 1.85; box-shadow: none;
 }
-.thread-composer .markdown-source::placeholder { color: var(--studio-muted); opacity: .8; }
-.thread-composer .markdown-source:focus { box-shadow: inset 3px 0 color-mix(in srgb,var(--wjx-theme) 36%,transparent); }
+.markdown-source::placeholder { color: var(--studio-muted); opacity: 1; }
 .thread-composer .markdown-preview { padding: 18px 26px; min-height: 142px; }
 .thread-composer .composer-recovery { margin: 6px 24px; padding: 8px 11px; border: 0; border-radius: 6px; gap: 12px; font-size: 11px; color: var(--studio-muted); background: var(--form-surface); }
 .thread-composer .composer-recovery .text-button { font-size: 11px; padding: 1px 3px; }

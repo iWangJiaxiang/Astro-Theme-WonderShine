@@ -30,6 +30,7 @@
 .field-stacked textarea { min-height: 88px; line-height: 1.75; }
 .field-inline > .field-inline { grid-template-columns: minmax(78px, 100px) minmax(0, 1fr); }
 .color-inputs { gap: 8px; }
+.field .color-inputs input:not([type=color])[aria-invalid="true"] { border-color: var(--studio-danger-text); }
 .color-inputs .color-swatch { width: 22px; height: 22px; border: 3px solid var(--studio-card); box-shadow: 0 0 0 1px var(--studio-line); }
 .color-inputs input[type=color] { width: 28px; height: 28px; padding: 2px; border-radius: 5px; }
 .date-inputs > .field > small { font-size: 10px; color: var(--studio-muted); }
