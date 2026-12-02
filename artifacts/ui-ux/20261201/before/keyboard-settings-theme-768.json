@@ -1,0 +1,54 @@
+{
+  "phase": "before",
+  "commit": "9b800bc3d272827556f1323fd8aa45520197792f",
+  "samples": [
+    {
+      "name": "keyboard-settings-theme-768-invalid",
+      "file": "keyboard-settings-theme-768-invalid.png",
+      "url": "http://127.0.0.1:44717/",
+      "role": "owner",
+      "viewport": [
+        768,
+        1024
+      ],
+      "lang": "zh-CN",
+      "theme": "light",
+      "forcedColors": false,
+      "invalid": null,
+      "hint": "主题色需要六位十六进制值，例如 #425AEF。",
+      "description": "",
+      "danger": "171,45,64,255",
+      "border": "122,140,242,255",
+      "borderStyle": "solid",
+      "borderWidth": 1,
+      "focused": true,
+      "shadow": "color(srgb 0.258824 0.352941 0.937255 / 0.1) 0px 0px 0px 3px",
+      "blurred": {
+        "invalid": null,
+        "hint": "主题色需要六位十六进制值，例如 #425AEF。",
+        "description": "",
+        "danger": "171,45,64,255",
+        "border": "0,0,0,0",
+        "borderStyle": "solid",
+        "borderWidth": 1,
+        "focused": false,
+        "shadow": "color(srgb 0.890196 0.909804 0.968627 / 0.72) 0px -1px 0px 0px inset"
+      },
+      "corrected": {
+        "invalid": null,
+        "hint": "",
+        "description": "",
+        "danger": "171,45,64,255",
+        "border": "122,140,242,255",
+        "borderStyle": "solid",
+        "borderWidth": 1,
+        "focused": true,
+        "shadow": "color(srgb 0.258824 0.352941 0.937255 / 0.1) 0px 0px 0px 3px"
+      }
+    }
+  ],
+  "deviations": [
+    "keyboard-settings-theme-768: color validation",
+    "keyboard-settings-theme-768: visible invalid border and keyboard focus"
+  ]
+}

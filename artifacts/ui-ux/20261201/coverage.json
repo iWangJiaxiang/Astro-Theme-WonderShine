@@ -1,0 +1,822 @@
+{
+  "stages": {
+    "before": {
+      "commit": "9b800bc3d272827556f1323fd8aa45520197792f",
+      "fixture": "site-fixture",
+      "templateCells": 88,
+      "requiredTemplateCells": 88,
+      "templates": {
+        "01 login": [
+          "M",
+          "T",
+          "D"
+        ],
+        "02 dashboard": [
+          "M",
+          "T",
+          "T-touch",
+          "D"
+        ],
+        "03 more": [
+          "M",
+          "T",
+          "T-touch",
+          "D"
+        ],
+        "04 guide": [
+          "M",
+          "T",
+          "D"
+        ],
+        "05 library-article": [
+          "M",
+          "T",
+          "D"
+        ],
+        "06 library-page": [
+          "M",
+          "T",
+          "D"
+        ],
+        "07 library-collection": [
+          "M",
+          "T",
+          "D"
+        ],
+        "08 collection-column": [
+          "M",
+          "T",
+          "D"
+        ],
+        "09 collection-series": [
+          "M",
+          "T",
+          "D"
+        ],
+        "10 threads": [
+          "M",
+          "T",
+          "D"
+        ],
+        "11 topics": [
+          "M",
+          "T",
+          "D"
+        ],
+        "12 media-library": [
+          "M",
+          "T",
+          "D"
+        ],
+        "13 appearance": [
+          "M",
+          "T",
+          "D"
+        ],
+        "14 workspace": [
+          "M",
+          "T",
+          "T-touch",
+          "D"
+        ],
+        "15 settings-site": [
+          "M",
+          "T",
+          "D"
+        ],
+        "16 settings-navigation": [
+          "M",
+          "T",
+          "D"
+        ],
+        "17 settings-taxonomies": [
+          "M",
+          "T",
+          "D"
+        ],
+        "18 settings-activity": [
+          "M",
+          "T",
+          "D"
+        ],
+        "19 settings-recommendations": [
+          "M",
+          "T",
+          "D"
+        ],
+        "20 settings-about": [
+          "M",
+          "T",
+          "D"
+        ],
+        "21 settings-theme": [
+          "M",
+          "T",
+          "D"
+        ],
+        "22 settings-friends": [
+          "M",
+          "T",
+          "D"
+        ],
+        "23 article-editor": [
+          "M",
+          "T",
+          "T-touch",
+          "D"
+        ],
+        "24 page-body": [
+          "M",
+          "T",
+          "D"
+        ],
+        "25 collection-editor": [
+          "M",
+          "T",
+          "D"
+        ],
+        "26 chapter-editor": [
+          "M",
+          "T",
+          "D"
+        ],
+        "27 thread-detail": [
+          "M",
+          "T",
+          "D"
+        ],
+        "28 thread-editor": [
+          "M",
+          "T",
+          "D"
+        ],
+        "29 topic-editor": [
+          "M",
+          "T",
+          "D"
+        ],
+        "30 page-without-settings": [
+          "M",
+          "T",
+          "D"
+        ],
+        "31 page-about-about": [
+          "M",
+          "T",
+          "D"
+        ],
+        "32 page-about-page-about-profile": [
+          "M",
+          "T",
+          "D"
+        ],
+        "33 page-about-page-about-skills": [
+          "M",
+          "T",
+          "D"
+        ],
+        "34 page-about-page-about-reward": [
+          "M",
+          "T",
+          "D"
+        ],
+        "35 page-equipment-page-equipment-header": [
+          "M",
+          "T",
+          "D"
+        ],
+        "36 page-equipment-page-equipment-items": [
+          "M",
+          "T",
+          "D"
+        ],
+        "37 page-friends-page-friends-layout": [
+          "M",
+          "T",
+          "D"
+        ],
+        "38 page-friends-friends": [
+          "M",
+          "T",
+          "D"
+        ],
+        "39 page-friends-page-friends-static": [
+          "M",
+          "T",
+          "D"
+        ],
+        "40 page-music-page-music": [
+          "M",
+          "T",
+          "D"
+        ],
+        "41 page-wechat-page-wechat": [
+          "M",
+          "T",
+          "D"
+        ],
+        "42 page-archives-page-archives": [
+          "M",
+          "T",
+          "D"
+        ],
+        "43 page-archives-taxonomies": [
+          "M",
+          "T",
+          "D"
+        ],
+        "44 page-subscribe-page-subscribe": [
+          "M",
+          "T",
+          "D"
+        ]
+      },
+      "capturedScenarios": 119,
+      "viewportRecords": 370,
+      "sceneImages": 743,
+      "keyboardChecks": 136,
+      "keyboardProblems": [],
+      "errors": [],
+      "extra": {
+        "commit": "9b800bc3d272827556f1323fd8aa45520197792f",
+        "fixture": "site-fixture",
+        "templateCells": 0,
+        "requiredTemplateCells": 0,
+        "templates": {},
+        "capturedScenarios": 46,
+        "viewportRecords": 138,
+        "sceneImages": 285,
+        "keyboardChecks": 0,
+        "keyboardProblems": [],
+        "errors": [],
+        "requiredScenarios": 46
+      },
+      "actions": {
+        "commit": "3075a05c6c6e5e9430a38cf0242ade6587e1daa4",
+        "fixture": "site-fixture",
+        "templateCells": 0,
+        "requiredTemplateCells": 0,
+        "templates": {},
+        "capturedScenarios": 8,
+        "viewportRecords": 24,
+        "sceneImages": 48,
+        "keyboardChecks": 0,
+        "keyboardProblems": [],
+        "errors": [],
+        "requiredScenarios": 8
+      },
+      "totals": {
+        "capturedScenarios": 173,
+        "viewportRecords": 532,
+        "sceneImages": 1076,
+        "keyboardChecks": 136
+      }
+    },
+    "prototype": {
+      "commit": "9b800bc3d272827556f1323fd8aa45520197792f",
+      "fixture": "site-fixture",
+      "templateCells": 88,
+      "requiredTemplateCells": 88,
+      "templates": {
+        "01 login": [
+          "M",
+          "T",
+          "D"
+        ],
+        "02 dashboard": [
+          "M",
+          "T",
+          "T-touch",
+          "D"
+        ],
+        "03 more": [
+          "M",
+          "T",
+          "T-touch",
+          "D"
+        ],
+        "04 guide": [
+          "M",
+          "T",
+          "D"
+        ],
+        "05 library-article": [
+          "M",
+          "T",
+          "D"
+        ],
+        "06 library-page": [
+          "M",
+          "T",
+          "D"
+        ],
+        "07 library-collection": [
+          "M",
+          "T",
+          "D"
+        ],
+        "08 collection-column": [
+          "M",
+          "T",
+          "D"
+        ],
+        "09 collection-series": [
+          "M",
+          "T",
+          "D"
+        ],
+        "10 threads": [
+          "M",
+          "T",
+          "D"
+        ],
+        "11 topics": [
+          "M",
+          "T",
+          "D"
+        ],
+        "12 media-library": [
+          "M",
+          "T",
+          "D"
+        ],
+        "13 appearance": [
+          "M",
+          "T",
+          "D"
+        ],
+        "14 workspace": [
+          "M",
+          "T",
+          "T-touch",
+          "D"
+        ],
+        "15 settings-site": [
+          "M",
+          "T",
+          "D"
+        ],
+        "16 settings-navigation": [
+          "M",
+          "T",
+          "D"
+        ],
+        "17 settings-taxonomies": [
+          "M",
+          "T",
+          "D"
+        ],
+        "18 settings-activity": [
+          "M",
+          "T",
+          "D"
+        ],
+        "19 settings-recommendations": [
+          "M",
+          "T",
+          "D"
+        ],
+        "20 settings-about": [
+          "M",
+          "T",
+          "D"
+        ],
+        "21 settings-theme": [
+          "M",
+          "T",
+          "D"
+        ],
+        "22 settings-friends": [
+          "M",
+          "T",
+          "D"
+        ],
+        "23 article-editor": [
+          "M",
+          "T",
+          "T-touch",
+          "D"
+        ],
+        "24 page-body": [
+          "M",
+          "T",
+          "D"
+        ],
+        "25 collection-editor": [
+          "M",
+          "T",
+          "D"
+        ],
+        "26 chapter-editor": [
+          "M",
+          "T",
+          "D"
+        ],
+        "27 thread-detail": [
+          "M",
+          "T",
+          "D"
+        ],
+        "28 thread-editor": [
+          "M",
+          "T",
+          "D"
+        ],
+        "29 topic-editor": [
+          "M",
+          "T",
+          "D"
+        ],
+        "30 page-without-settings": [
+          "M",
+          "T",
+          "D"
+        ],
+        "31 page-about-about": [
+          "M",
+          "T",
+          "D"
+        ],
+        "32 page-about-page-about-profile": [
+          "M",
+          "T",
+          "D"
+        ],
+        "33 page-about-page-about-skills": [
+          "M",
+          "T",
+          "D"
+        ],
+        "34 page-about-page-about-reward": [
+          "M",
+          "T",
+          "D"
+        ],
+        "35 page-equipment-page-equipment-header": [
+          "M",
+          "T",
+          "D"
+        ],
+        "36 page-equipment-page-equipment-items": [
+          "M",
+          "T",
+          "D"
+        ],
+        "37 page-friends-page-friends-layout": [
+          "M",
+          "T",
+          "D"
+        ],
+        "38 page-friends-friends": [
+          "M",
+          "T",
+          "D"
+        ],
+        "39 page-friends-page-friends-static": [
+          "M",
+          "T",
+          "D"
+        ],
+        "40 page-music-page-music": [
+          "M",
+          "T",
+          "D"
+        ],
+        "41 page-wechat-page-wechat": [
+          "M",
+          "T",
+          "D"
+        ],
+        "42 page-archives-page-archives": [
+          "M",
+          "T",
+          "D"
+        ],
+        "43 page-archives-taxonomies": [
+          "M",
+          "T",
+          "D"
+        ],
+        "44 page-subscribe-page-subscribe": [
+          "M",
+          "T",
+          "D"
+        ]
+      },
+      "capturedScenarios": 119,
+      "viewportRecords": 370,
+      "sceneImages": 743,
+      "keyboardChecks": 136,
+      "keyboardProblems": [],
+      "errors": [],
+      "extra": {
+        "commit": "9b800bc3d272827556f1323fd8aa45520197792f",
+        "fixture": "site-fixture",
+        "templateCells": 0,
+        "requiredTemplateCells": 0,
+        "templates": {},
+        "capturedScenarios": 46,
+        "viewportRecords": 138,
+        "sceneImages": 285,
+        "keyboardChecks": 0,
+        "keyboardProblems": [],
+        "errors": [],
+        "requiredScenarios": 46
+      },
+      "actions": {
+        "commit": "3075a05c6c6e5e9430a38cf0242ade6587e1daa4",
+        "fixture": "site-fixture",
+        "templateCells": 0,
+        "requiredTemplateCells": 0,
+        "templates": {},
+        "capturedScenarios": 8,
+        "viewportRecords": 24,
+        "sceneImages": 48,
+        "keyboardChecks": 0,
+        "keyboardProblems": [],
+        "errors": [],
+        "requiredScenarios": 8
+      },
+      "totals": {
+        "capturedScenarios": 173,
+        "viewportRecords": 532,
+        "sceneImages": 1076,
+        "keyboardChecks": 136
+      }
+    },
+    "after": {
+      "commit": "ff4ba7df223eab921f974e2ee0586972f131d4eb",
+      "fixture": "site-fixture",
+      "templateCells": 88,
+      "requiredTemplateCells": 88,
+      "templates": {
+        "01 login": [
+          "M",
+          "T",
+          "D"
+        ],
+        "02 dashboard": [
+          "M",
+          "T",
+          "T-touch",
+          "D"
+        ],
+        "03 more": [
+          "M",
+          "T",
+          "T-touch",
+          "D"
+        ],
+        "04 guide": [
+          "M",
+          "T",
+          "D"
+        ],
+        "05 library-article": [
+          "M",
+          "T",
+          "D"
+        ],
+        "06 library-page": [
+          "M",
+          "T",
+          "D"
+        ],
+        "07 library-collection": [
+          "M",
+          "T",
+          "D"
+        ],
+        "08 collection-column": [
+          "M",
+          "T",
+          "D"
+        ],
+        "09 collection-series": [
+          "M",
+          "T",
+          "D"
+        ],
+        "10 threads": [
+          "M",
+          "T",
+          "D"
+        ],
+        "11 topics": [
+          "M",
+          "T",
+          "D"
+        ],
+        "12 media-library": [
+          "M",
+          "T",
+          "D"
+        ],
+        "13 appearance": [
+          "M",
+          "T",
+          "D"
+        ],
+        "14 workspace": [
+          "M",
+          "T",
+          "T-touch",
+          "D"
+        ],
+        "15 settings-site": [
+          "M",
+          "T",
+          "D"
+        ],
+        "16 settings-navigation": [
+          "M",
+          "T",
+          "D"
+        ],
+        "17 settings-taxonomies": [
+          "M",
+          "T",
+          "D"
+        ],
+        "18 settings-activity": [
+          "M",
+          "T",
+          "D"
+        ],
+        "19 settings-recommendations": [
+          "M",
+          "T",
+          "D"
+        ],
+        "20 settings-about": [
+          "M",
+          "T",
+          "D"
+        ],
+        "21 settings-theme": [
+          "M",
+          "T",
+          "D"
+        ],
+        "22 settings-friends": [
+          "M",
+          "T",
+          "D"
+        ],
+        "23 article-editor": [
+          "M",
+          "T",
+          "T-touch",
+          "D"
+        ],
+        "24 page-body": [
+          "M",
+          "T",
+          "D"
+        ],
+        "25 collection-editor": [
+          "M",
+          "T",
+          "D"
+        ],
+        "26 chapter-editor": [
+          "M",
+          "T",
+          "D"
+        ],
+        "27 thread-detail": [
+          "M",
+          "T",
+          "D"
+        ],
+        "28 thread-editor": [
+          "M",
+          "T",
+          "D"
+        ],
+        "29 topic-editor": [
+          "M",
+          "T",
+          "D"
+        ],
+        "30 page-without-settings": [
+          "M",
+          "T",
+          "D"
+        ],
+        "31 page-about-about": [
+          "M",
+          "T",
+          "D"
+        ],
+        "32 page-about-page-about-profile": [
+          "M",
+          "T",
+          "D"
+        ],
+        "33 page-about-page-about-skills": [
+          "M",
+          "T",
+          "D"
+        ],
+        "34 page-about-page-about-reward": [
+          "M",
+          "T",
+          "D"
+        ],
+        "35 page-equipment-page-equipment-header": [
+          "M",
+          "T",
+          "D"
+        ],
+        "36 page-equipment-page-equipment-items": [
+          "M",
+          "T",
+          "D"
+        ],
+        "37 page-friends-page-friends-layout": [
+          "M",
+          "T",
+          "D"
+        ],
+        "38 page-friends-friends": [
+          "M",
+          "T",
+          "D"
+        ],
+        "39 page-friends-page-friends-static": [
+          "M",
+          "T",
+          "D"
+        ],
+        "40 page-music-page-music": [
+          "M",
+          "T",
+          "D"
+        ],
+        "41 page-wechat-page-wechat": [
+          "M",
+          "T",
+          "D"
+        ],
+        "42 page-archives-page-archives": [
+          "M",
+          "T",
+          "D"
+        ],
+        "43 page-archives-taxonomies": [
+          "M",
+          "T",
+          "D"
+        ],
+        "44 page-subscribe-page-subscribe": [
+          "M",
+          "T",
+          "D"
+        ]
+      },
+      "capturedScenarios": 119,
+      "viewportRecords": 370,
+      "sceneImages": 743,
+      "keyboardChecks": 136,
+      "keyboardProblems": [],
+      "errors": [],
+      "extra": {
+        "commit": "ff4ba7df223eab921f974e2ee0586972f131d4eb",
+        "fixture": "site-fixture",
+        "templateCells": 0,
+        "requiredTemplateCells": 0,
+        "templates": {},
+        "capturedScenarios": 46,
+        "viewportRecords": 138,
+        "sceneImages": 285,
+        "keyboardChecks": 0,
+        "keyboardProblems": [],
+        "errors": [],
+        "requiredScenarios": 46
+      },
+      "actions": {
+        "commit": "3075a05c6c6e5e9430a38cf0242ade6587e1daa4",
+        "fixture": "site-fixture",
+        "templateCells": 0,
+        "requiredTemplateCells": 0,
+        "templates": {},
+        "capturedScenarios": 8,
+        "viewportRecords": 24,
+        "sceneImages": 48,
+        "keyboardChecks": 0,
+        "keyboardProblems": [],
+        "errors": [],
+        "requiredScenarios": 8
+      },
+      "totals": {
+        "capturedScenarios": 173,
+        "viewportRecords": 532,
+        "sceneImages": 1076,
+        "keyboardChecks": 136
+      }
+    }
+  },
+  "crossStageDifferences": [],
+  "includesExtra": true
+}

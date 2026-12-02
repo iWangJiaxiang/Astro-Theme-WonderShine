@@ -1,0 +1,49 @@
+{
+  "stage": "before",
+  "commit": "9b800bc3d272827556f1323fd8aa45520197792f",
+  "method": "Chrome default page zoom",
+  "rows": [
+    {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1,
+      "textScale": 1,
+      "contentWidth": 1440,
+      "lang": "zh-CN",
+      "theme": "light",
+      "url": "http://127.0.0.1:38947/",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "sourceVisible": true,
+      "name": "editor-browser-default",
+      "file": "editor-browser-default.png"
+    },
+    {
+      "width": 720,
+      "height": 450,
+      "dpr": 2,
+      "textScale": 1,
+      "contentWidth": 720,
+      "lang": "zh-CN",
+      "theme": "light",
+      "url": "http://127.0.0.1:38947/",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "sourceVisible": true,
+      "name": "editor-browser-200",
+      "file": "editor-browser-200.png"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1,
+      "textScale": 1,
+      "contentWidth": 1440,
+      "lang": "zh-CN",
+      "theme": "light",
+      "url": "http://127.0.0.1:38947/",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "sourceVisible": true,
+      "name": "editor-browser-restored",
+      "file": "editor-browser-restored.png"
+    }
+  ]
+}

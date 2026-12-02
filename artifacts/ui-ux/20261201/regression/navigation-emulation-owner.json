@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "created": true,
+  "scope": "smoke-page",
+  "disposalMode": "browser-close",
+  "result": "disposed-by-browser-close",
+  "serverCleanupGuaranteed": true,
+  "browserProcessEnded": true
+}
