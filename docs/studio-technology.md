@@ -1,6 +1,75 @@
 # Creator Studio 技术选型与验收
 
-本轮以仓库初始化和表单可用性为范围，保留同一套 React 业务界面在 Web、桌面和移动端使用。业务处理仍在 TypeScript；Tauri 只提供文件、网络和系统窗口能力。
+Web、桌面和移动端共用 React 编辑界面与 TypeScript 内容规则。原生 App 通过 Tauri 访问设备文件、网络和系统凭据。Rust 还负责进程锁、移动 Git 和桌面更新。
+
+## 当前桌面与移动架构
+
+WonderShine Studio 0.2.0 使用 npm workspaces。根目录的 `package-lock.json` 为 v3，仓库要求 Node ≥22.23.4。前端锁定 React / React DOM 19.3.1、`@preact/signals-react` 3.12.0、TypeScript 5.9.3、Vite 7.3.7 和 Vditor 4.0.1。组件用 hooks 或 `src/reactivity.ts` 的 signals 适配器。Tauri 的 JS API 和 CLI 均为 2.12.4。Rust 锁定 Tauri 2.12.5、tauri-build 2.7.4，使用 edition 2021。CI 选择 Rust stable，仓库没有固定 rustc 和 npm 的补丁版本。
+
+### 四条主要调用链
+
+下列代码位置相对 `apps/studio/`。原生 App 使用 `src/main.ts` 选择 NativeShell。直接打开设备工作区时，`src/api.ts` 把请求交给进程内的 `core/transport.ts`。连接自建服务时则走 `platform/remote-transport.ts` 和服务端认证。已有 `core/` 依赖仓库接口，平台适配器负责真实文件、网络及系统服务。
+
+| 用户操作 | 界面、契约和实际执行位置 |
+| --- | --- |
+| 打开工作区、提交与同步 | `NativeConnection` → `connectNativeWorkspace` → `review-store` → `native_review_owner`。Rust 从 AppData 获取进程锁，验证主 WebView、工作区 ID 和会话代次。认领成功后才打开 Git、恢复文件并安装传输。桌面 Git 使用文件和 HTTP 插件；移动 Git 用 `mobile_git` command 调用 libgit2，并通过发起方的 Channel 回报进度。 |
+| 打开、编辑与保存文章 | `DocumentEditor` → `api('/document')` → 内容服务 → `FileRepository` → Tauri fs。保存时在工作区锁内核对实际文件的 revision。事务记录位于工作区状态目录，供中断后恢复。保存、本地提交、推送和站点部署各有独立结果。 |
+| 上传图片、应用 AI 封面 | `MediaUpload` 与 `AiAssistant` → `media-store.uploadMedia` → `POST /media/upload` → 内容传输 → 仓库校验并写入。上传函数只把已确认的返回值应用到发起上传的身份和连接。较早的扫描或预览与上传重叠时按文件路径合并；下一次扫描重新读取仓库。 |
+| 检查并安装更新 | `NativeUpdates` → 发行清单筛选 → `update-install` → 桌面 updater 或 Android 安装器。iOS 使用配置的商店链接或发行页。界面在后台检查、手动下载、安装前确认和失败重试时使用各自的状态。 |
+
+### 模块归属与数据
+
+| 原位置 | 当前归属 | 决定依据 |
+| --- | --- | --- |
+| 连接页、移动布局、更新器各自读取 UA，Git 读取页面布局标记 | `platform/app-platform.ts` 给四个调用方提供同一分类 | 保留已有 WebView 判断规则，包括以桌面模式运行的 iPad。布局可消费平台信息，Git 可在没有布局标记时启动。 |
+| 普通上传和 AI 封面各自发送 POST 并写入列表 | `src/media-store.ts` 拥有上传接口、当前列表读请求和请求期间的上传结果 | 列表按身份与连接隔离。上传期间账号离开再返回也会产生新代次。服务器已完成的写入不会由客户端回滚或重发。 |
+| `native_review_owner` 在同步命令内访问文件并取得进程锁 | 保留 `src-tauri/src/native_review.rs` 及现有 State，在 `spawn_blocking` 内执行阻塞部分 | IPC 仍使用 `workspaceId`、`epoch`、`claimRecovery`，成功返回布尔值。首次认领返回 true，重复认领返回 false。未认领时的检查会报错，且不创建锁文件。已取得的文件锁随应用进程释放。 |
+
+Markdown、TOML、图片和 Git 对象保存在仓库中。工作区元数据、事务日志和历史记录放在仓库外的状态目录。最近连接、界面偏好及编辑器草稿使用 localStorage。摘要和媒体列表的磁盘快照只供预览。缩略图使用 WebView 的 IndexedDB 数据库 `wondershine-media-thumbnails`（schema 1），上限为 160 条。内容持久化没有依赖 SQL 数据库。
+
+Git 授权交给系统凭据存储，按工作区、远端、提供方及账号分隔。原生直接模式的 AI 密钥只保存在当前连接内存中。调试日志记录阶段和状态，不写入令牌、文稿或请求体。WebView 重建后按现有规则重新检查工作区所有权。Git 任务没有跨进程续传或系统后台同步契约。前端超时不能证明写入已取消。
+
+### 平台、插件与权限
+
+仓库将五个平台都列为已支持。下表记录产品实现和 CI 入口。本次改动的验证结果见工作记录。Android 和 iOS 原生工程由 CI 运行 Tauri CLI 生成。桌面从 `main.rs` 调用库的 `run()`，Android 和 iOS 通过 `mobile_entry_point` 进入同一函数。库产物为 `staticlib`、`cdylib` 和 `rlib`。[Tauri 2 项目结构](https://v2.tauri.app/start/project-structure/)
+
+| 平台 | 工作区 | 安装与更新 | 仓库验证入口 |
+| --- | --- | --- | --- |
+| Windows | 选取现有目录、在 AppData 克隆，或连接 Studio 服务 | x64、ARM64 的 NSIS 和签名 updater | `studio.yml` 的 Windows 构建 |
+| macOS | 同 Windows | Intel、Apple Silicon 的 DMG 和签名 updater | macOS 构建及隔离工作区 WebView 验收脚本 |
+| Linux | 同 Windows | x64、ARM64 的 deb、rpm、AppImage 和签名 updater | Linux 构建和 Rust 测试 |
+| Android | AppData 私有克隆，或连接 Studio 服务 | 四种 ABI 的 APK。由系统安装器确认安装 | Android 构建与模拟器更新脚本 |
+| iOS | AppData 私有克隆，或连接 Studio 服务 | ARM64 真机 IPA，经 TestFlight 或 App Store 分发 | Xcode 构建、ARM64 模拟器启动和签名包检查 |
+
+以下版本来自 `apps/studio/src-tauri/Cargo.lock`。逐个核对了上游发布包的 SHA-256 与锁文件，以及包内的平台说明。桌面指 Windows、macOS、Linux。
+
+| 插件或引擎 | Studio 使用的平台和能力 | 授权、限制或用户反馈 |
+| --- | --- | --- |
+| [fs 2.7.1](https://docs.rs/crate/tauri-plugin-fs/2.7.1) | 五平台读写工作区文件 | 能力列出文件及元数据操作。静态 scope 包含 AppData 目录本身、调试日志和工作区树。预览限私有仓库 `public`、`content` 及桌面选取授权 |
+| [dialog 2.8.4](https://docs.rs/crate/tauri-plugin-dialog/2.8.4)、[persisted-scope 2.4.2](https://docs.rs/crate/tauri-plugin-persisted-scope/2.4.2) | dialog 注册于五平台。Studio 仅在桌面开放本地目录选择，并注册 persisted-scope 恢复文件和图片访问 | `dialog:allow-open`。取消选择可回到连接页。手机使用私有克隆或服务连接 |
+| [http 2.8.3](https://docs.rs/crate/tauri-plugin-http/2.8.3)、[opener 2.7.2](https://docs.rs/crate/tauri-plugin-opener/2.7.2) | 五平台使用原生 HTTP，以及系统浏览器 | HTTP 插件允许 HTTPS 和回环 HTTP，以支持自托管服务。系统打开链接另限 HTTP(S)。CNB 账户接口在 Rust 固定目的地址，并对超时、返回大小和并发数设限 |
+| [keyring-store 0.3.2](https://docs.rs/crate/tauri-plugin-keyring-store/0.3.2) | Windows Credential Manager、macOS Keychain、Linux Secret Service、Android Keystore、iOS Data Protection | 仅授权读取、写入和删除密码。Git 凭据按工作区、仓库和账号归属保存。Linux 需要活动的 Secret Service，iOS 需要应用签名。存储访问失败会提示解锁重试 |
+| [single-instance 2.5.5](https://docs.rs/crate/tauri-plugin-single-instance/2.5.5)、[updater 2.14.1](https://docs.rs/crate/tauri-plugin-updater/2.14.1) | 仅桌面。再次启动显示现有主窗口。更新通过应用下载和安装命令 | updater 在进程内保存已下载的签名包，失败时界面可打开发行页。退出进程后需重新下载 |
+| `studio-mobile-git` 0.1.0 | Android、iOS 使用 git2-rs 0.20.4 和 libgit2-sys 0.18.8+1.9.7。桌面使用 isomorphic-git 1.44.4 | `allow-mobile-git` 仅授本地移动主 WebView。Rust 检查工作区所有权，在阻塞任务池执行 Git。进度 Channel 属于发起调用的 WebView |
+| `studio-apk` 0.1.0 | 仅 Android。Kotlin 插件将下载和验签交给单线程执行器，交由 PackageInstaller 安装 | Tauri 许可为 `unmetered`、`download`、`install`。系统另需网络状态和安装来源许可。安装前检查包名、签名和版本码，下载时核对 SHA-256。权限不足时打开系统设置，返回后可重试 |
+
+Android 插件将 APK 文件和网络工作交给工作线程。iOS 的 Git 调用进入同一个 Rust 阻塞任务池。仓库通过 `configure-ios.mjs` 补充 Xcode 链接库，没有自定义 Swift Git 或更新命令。移动 Git 的进度通知和桌面升级下载使用 Channel；前端放弃等待不会取消已提交的 Git 工作。[移动插件线程](https://v2.tauri.app/develop/plugins/develop-mobile/) · [调用 Rust](https://v2.tauri.app/develop/calling-rust/) · [Channel](https://v2.tauri.app/develop/calling-frontend/#channels)
+
+能力按本地窗口、WebView 和目标平台合并。`studio-local` 使用窗口标签 `main`；其余能力使用 WebView 标签 `main`。当前只有一个主窗口，能力均未配置远程来源。桌面与移动注册的六个应用命令分别列在五份 `permissions/*.toml` 中。tauri-build 2.7.4 会读取这些文件，生成非空的应用权限清单。Tauri 2.12.5 据此在调用前检查命令、窗口、WebView 与来源。只有改为自动生成命令权限时，才需要重新评估 `AppManifest::commands` 与现有手写标识的关系。[能力合并](https://v2.tauri.app/security/capabilities/) · [锁定版构建实现](https://docs.rs/crate/tauri-build/2.7.4/source/src/acl.rs) · [锁定版运行时检查](https://docs.rs/crate/tauri/2.12.5/source/src/webview/mod.rs)
+
+**iOS 发行核对。** fs 插件要求为文件时间戳 API 声明用途。仓库的 `Info.ios.plist` 配置加密出口信息，`configure-ios.mjs` 补链接库。检查时未找到受版本控制的 `PrivacyInfo.xcprivacy` 或时间戳原因。Tauri CLI 2.12.4 的 iOS 工程模板也未包含该文件。发行前应检查构建产物中的隐私清单，核实 `NSPrivacyAccessedAPICategoryFileTimestamp` 与符合实际用途的原因。Tauri 对 App 私有目录推荐 `C617.1`。最终签名 IPA 的清单及商店验收仍需核实。[iOS 文件系统声明](https://v2.tauri.app/plugin/file-system/#ios)
+
+
+### 开发和验证入口
+
+以下是仓库根目录的检查、App 构建及桌面开发入口。Web 和 App 共用前端代码。运行桌面程序还需要目标系统的 Tauri 构建依赖。各目标 SDK、生成工程和安装包格式见 `.github/workflows/studio.yml`。本次执行的命令、环境和结果见工作记录。[工作记录](../plan/native-multi-workspaces.md)
+
+```sh
+npm run typecheck -w @wondershine/studio
+npm test -w @wondershine/studio
+npm run build:app -w @wondershine/studio
+npm run app:dev -w @wondershine/studio
+```
 
 ## 已采用的组件与职责
 
