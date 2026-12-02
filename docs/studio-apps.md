@@ -67,7 +67,7 @@ Enable **Debug mode** under **Interface settings** before reproducing a problem.
 
 In the App, **View log** reads the current log and **Copy log** copies that snapshot. Turning the switch off deletes the App data file `studio-debug.log`. The log starts over at 512 KiB. On the Web, filter the browser console by `[Studio]` at Info level. Disabling debug mode stops new console entries.
 
-For next-day sign-in issues, look for `git.credential` (whether refresh credentials and expiry are present), `oauth.refresh` (refresh due or renewed), and `oauth.response` (provider, stage, HTTP status and recognized OAuth error). `studio.reauthenticate` identifies a Studio session challenge. Entries omit URLs, repository and content paths, request/response bodies, accounts and credential values.
+For next-day sign-in issues, leave Debug mode on before signing in again. Compare `oauth.grant / device_login` (whether the provider returned a usable refresh token) with `git.credential / stored` and the subsequent `keyring_read` or `memory` entry. Remaining lifetimes are in seconds; negative values indicate expiry. An `oauth.refresh` entry with `operation: skipped` and `reason: missing_refresh_token` means Studio stopped locally before contacting the provider. An actual refresh starts with `operation: request`; `oauth.response / refresh` records the provider HTTP status and recognized OAuth error. A `studio.api / workspace/publish` status is from Studio. Enabling logging after the original sign-in cannot recover that earlier response. `studio.reauthenticate` identifies a Studio session challenge. Entries omit URLs, repository and content paths, request/response bodies, accounts and credential values.
 
 ## Native loading diagnostics
 

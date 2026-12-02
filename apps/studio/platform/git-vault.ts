@@ -2,7 +2,7 @@ import { debugLog } from '../src/debug-log';
 import { StudioError } from '../core/errors';
 import { invoke } from '@tauri-apps/api/core';
 import type { WorkspaceProfile } from './hosting';
-import { isOAuthRemote, renewGitGrant, type GitGrant } from './provider-auth';
+import { grantDebugFields, isOAuthRemote, renewGitGrant, type GitGrant } from './provider-auth';
 import type { WorkspaceOAuthCredential } from './git-credential';
 import { providerFetch } from './provider-fetch';
 
@@ -28,10 +28,11 @@ export function workspaceCredential(profile: WorkspaceProfile, initial?: GitGran
     queue = result.then(() => {}, () => {});
     return result;
   }
-  async function store(grant: GitGrant) {
+  async function store(grant: GitGrant, reason: 'connect' | 'reauthorize' | 'manual' | 'refresh') {
     lifecycle.signal.throwIfAborted();
     await vault('set_passwords', { entries: [{ account: await account, secret: JSON.stringify(grant) }] });
     lifecycle.signal.throwIfAborted();
+    debugLog('git.credential', { provider, operation: 'stored', reason, ...grantDebugFields(grant) });
     current = grant; loaded = true; rotated = undefined;
   }
   const { provider, url, username } = profile;
@@ -40,37 +41,39 @@ export function workspaceCredential(profile: WorkspaceProfile, initial?: GitGran
     authorize: (account) => run(async () => {
       if (account.provider !== provider || account.username !== username) throw new StudioError(403, '请使用此工作区原来的 Git 账号重新登录');
       const { token, refreshToken, expiresAt, refreshExpiresAt, clientId } = account;
-      await store({ token, refreshToken, expiresAt, refreshExpiresAt, clientId });
+      await store({ token, refreshToken, expiresAt, refreshExpiresAt, clientId }, 'reauthorize');
     }),
   } : undefined;
   return {
     id: profile.id, oauth, hasToken: () => !!current?.token,
     set: (token: string) => run(async () => {
-      if (token) await store({ token });
+      if (token) await store({ token }, 'manual');
       else { await forgetGitGrant(profile); current = rotated = undefined; loaded = true; }
     }),
-    persistInitial: () => run(async () => { if (initial && current) await store(current); initial = undefined; }),
+    persistInitial: () => run(async () => { if (initial && current) await store(current, 'connect'); initial = undefined; }),
     password: () => run(async () => {
-      if (rotated) await store(rotated);
+      if (rotated) await store(rotated, 'refresh');
+      const operation = loaded ? 'memory' : 'keyring_read';
       if (!loaded) {
         const [saved] = await vault<(string | null)[]>('get_passwords', { accounts: [await account] });
         if (saved) current = JSON.parse(saved) as GitGrant;
         loaded = true;
       }
-      debugLog('git.credential', { provider, reason: current ? 'available' : 'missing', hasRefreshToken: !!current?.refreshToken,
-        hasClientId: !!current?.clientId, hasExpiry: current?.expiresAt != null,
-        refreshExpired: current?.refreshExpiresAt != null && current.refreshExpiresAt <= Date.now() });
+      debugLog('git.credential', { provider, operation, reason: current ? 'available' : 'missing', ...grantDebugFields(current) });
       if (!current) return '';
       if (current.expiresAt != null && current.expiresAt <= Date.now() + (current.refreshToken ? 60_000 : 0)) {
         debugLog('oauth.refresh', { provider, reason: 'due' });
-        if ((provider !== 'github' && provider !== 'cnb') || !current.refreshToken) throw new StudioError(403, '授权已过期，请重新登录');
+        if (provider !== 'github' && provider !== 'cnb') {
+          debugLog('oauth.refresh', { provider, operation: 'skipped', reason: 'unsupported_provider' });
+          throw new StudioError(403, '授权已过期，请重新登录');
+        }
         const renewed = await renewGitGrant(provider, current, providerFetch, lifecycle.signal).catch(error => {
           lifecycle.signal.throwIfAborted();
           throw new StudioError(403, error instanceof Error ? error.message : '授权已过期，请重新登录', { gitAuth: 1 });
         });
         // Keep a rotated grant available if the system store is temporarily locked.
         rotated = renewed;
-        await store(renewed);
+        await store(renewed, 'refresh');
       }
       return current.token;
     }),
