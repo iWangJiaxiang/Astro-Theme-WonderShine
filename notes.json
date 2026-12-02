@@ -37,33 +37,33 @@
   "checks": [
     {
       "area": "tests",
-      "checked_at": "2026-12-01",
-      "result": "Task 9: reviewed theme-build-channel, responsiveness-budgets and summary-index tests with summary-runtime; concurrency, ownership isolation, stale generations and structural scan budgets covered. No independent change selected.",
-      "follow_up": "Static review only; no local install/build/test or remote dispatch. Existing #42/#15 handoffs remain pending; scheduled run noop."
+      "checked_at": "2026-12-02",
+      "result": "Task 9: reviewed responsiveness-budgets, theme-build-channel and summary-runtime integration test source against runtime; no independent worthwhile test change selected.",
+      "follow_up": "Static review only; no install/build/test or remote dispatch. #42/#15 remain awaiting maintainer review. Scheduled run noop after selected tasks, local fallbacks and generic sweep."
     },
     {
       "area": "performance",
-      "checked_at": "2026-12-01",
-      "result": "Fallback 8: reviewed responsive-images four-worker pool, digest work map, copied set and recipe cache; no measured optimization selected.",
-      "follow_up": "Static review only; no local install/build/test or remote dispatch. Existing #42/#15 handoffs remain pending; scheduled run noop."
+      "checked_at": "2026-12-02",
+      "result": "Task 8: reviewed responsive-images digest deduplication, four-worker pool, recipe cache and copied-variant set; no measured optimization identified.",
+      "follow_up": "Static review only; no install/build/test or remote dispatch. #42/#15 remain awaiting maintainer review. Scheduled run noop after selected tasks, local fallbacks and generic sweep."
     },
     {
       "area": "ci",
-      "checked_at": "2026-12-01",
-      "result": "Fallback 4: reviewed ci.yml build, starter, types, tests, package and browser stages and image cache key. No independent engineering change selected.",
-      "follow_up": "Static review only; no local install/build/test or remote dispatch. Existing #42/#15 handoffs remain pending; scheduled run noop."
+      "checked_at": "2026-12-02",
+      "result": "Task 4: reviewed ci.yml image-cache key and build, starter, type, test, package and browser stages; no independent engineering change selected.",
+      "follow_up": "Static review only; no install/build/test or remote dispatch. #42/#15 remain awaiting maintainer review. Scheduled run noop after selected tasks, local fallbacks and generic sweep."
     },
     {
       "area": "docs",
-      "checked_at": "2026-12-01",
-      "result": "Fallback 7: compared releasing.md with Starter 0.3.1 dependency; stale workspace wording remains covered by existing #15 handoff. No duplicate proposal.",
-      "follow_up": "Static review only; no local install/build/test or remote dispatch. Existing #42/#15 handoffs remain pending; scheduled run noop."
+      "checked_at": "2026-12-02",
+      "result": "Task 7: compared releasing.md with Starter canary dependency; outdated workspace wording remains covered by existing #15 handoff.",
+      "follow_up": "Static review only; no install/build/test or remote dispatch. #42/#15 remain awaiting maintainer review. Scheduled run noop after selected tasks, local fallbacks and generic sweep."
     },
     {
       "area": "code",
-      "checked_at": "2026-12-01",
-      "result": "Tasks 1/2/10 and fallback 5: eight open issues labelled, no open PRs or new human comments; reviewed navigation helpers, responsive cleanup and summary-runtime. #42/#15 handoffs unchanged; no source changes.",
-      "follow_up": "Static review only; no local install/build/test or remote dispatch. Existing #42/#15 handoffs remain pending; scheduled run noop."
+      "checked_at": "2026-12-02",
+      "result": "Tasks 3/2/1/10/5: eight open issues labelled, no open PRs or new human comments; reviewed build-theme CSS failure and routes/summary-runtime. Existing #42/#15 handoffs unchanged; no duplicate fix.",
+      "follow_up": "Static review only; no install/build/test or remote dispatch. #42/#15 remain awaiting maintainer review. Scheduled run noop after selected tasks, local fallbacks and generic sweep."
     }
   ],
   "completed_actions": [],
