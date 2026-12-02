@@ -6,6 +6,7 @@
   min-width: 0;
   text-align: start;
 }
+.composer-tools > .content-group-toggle, .language-version-bar > .content-group-toggle { flex: 1 0 auto; }
 .content-group-summary { list-style: none; cursor: pointer; }
 .content-group-summary::marker { content: ""; }
 .content-group-summary::-webkit-details-marker { display: none; }

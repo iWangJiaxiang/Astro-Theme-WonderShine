@@ -18,6 +18,7 @@
 .workspace-record .secondary, .workspace-chooser > .secondary { color:var(--wjx-theme); background:var(--form-surface); }
 .workspace-record .danger { color:var(--wjx-danger, #b73443); }
 .archived-workspaces > summary, .connection-about > summary { align-content:center; min-height:36px; }
+.connection-about { flex: 1; min-width: 0; }
 .connection-about[open] .native-update-controls { justify-content:flex-start; }
 .workspace-record button { min-height:44px }
 .native-connect form { display:grid;gap:1rem;margin-top:1.5rem }
