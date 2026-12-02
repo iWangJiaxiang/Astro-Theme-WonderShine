@@ -1079,6 +1079,7 @@ try {
     const commitOffline = message => execFileSync('git', ['-C', cnbRepo, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.com', 'commit', '--allow-empty', '-m', message]);
     const remoteHead = () => execFileSync('git', [...remoteArgs, 'log', '-1', '--format=%s', cnb.branch]).toString().trim();
 
+    await fs.writeFile(debugPath, '');
     await reopenWithExpiredGrant();
     commitOffline('CNB quick sync after reauthorization');
     await page.locator('.topbar .navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]').click();
@@ -1095,6 +1096,14 @@ try {
     await click('重试同步');
     await page.waitForFunction(() => document.querySelector('.quick-sync-progress')?.textContent.includes('分支已同步'));
     assert.equal(remoteHead(), 'CNB quick sync after reauthorization');
+    const authLog = await fs.readFile(debugPath, 'utf8');
+    const authEvents = authLog.trim().split('\n').map(line => JSON.parse(line));
+    assert.ok(authEvents.some(row => row.operation === 'keyring_read' && row.hasRefreshToken === false));
+    assert.ok(authEvents.some(row => row.operation === 'skipped' && row.reason === 'missing_refresh_token'));
+    assert.ok(authEvents.some(row => row.operation === 'device_login' && row.reason === 'refresh_token_received'));
+    assert.ok(authEvents.some(row => row.operation === 'stored' && row.reason === 'reauthorize' && row.hasRefreshToken));
+    assert.doesNotMatch(authLog, /oauth-fixture-token|oauth-fixture-refresh|device-fixture|TEST-CODE|expired-fixture/);
+
 
     await reopenWithExpiredGrant();
     await page.waitForSelector('.thread-composer textarea');

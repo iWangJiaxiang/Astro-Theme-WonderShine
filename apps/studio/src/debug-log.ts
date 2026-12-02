@@ -45,10 +45,11 @@ export async function setDebugEnabled(enabled: boolean) {
   finally { debugBusy.value = false; }
 }
 
-type DebugEvent = 'debug.enabled' | 'studio.start' | 'studio.api' | 'studio.reauthenticate' | 'git.credential' | 'oauth.refresh' | 'oauth.response';
+type DebugEvent = 'debug.enabled' | 'studio.start' | 'studio.api' | 'studio.reauthenticate' | 'git.credential' | 'oauth.refresh' | 'oauth.response' | 'oauth.grant';
 type Fields = {
   operation?: string; provider?: string; status?: number; reason?: string;
   hasRefreshToken?: boolean; hasClientId?: boolean; hasExpiry?: boolean; refreshExpired?: boolean;
+  accessRemainingSeconds?: number; refreshRemainingSeconds?: number;
 };
 function lineFor(event: DebugEvent, fields?: Fields) {
   return JSON.stringify({ time: new Date().toISOString(), event, ...fields }) + '\n';
