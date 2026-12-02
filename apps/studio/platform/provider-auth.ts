@@ -126,7 +126,7 @@ export async function completeDeviceLogin(provider: AccountProvider, clientId: s
     const data = object(result.data, result.failure('平台返回了无效响应'));
     if (result.ok && text(data.access_token)) {
       if (text(data.token_type).toLowerCase() !== 'bearer') throw result.failure('平台返回了无效响应');
-      return readGrant(data, clientId);
+      return readGrant(data, clientId, provider, 'device_login');
     }
     switch (data.error) {
       case 'authorization_pending': break;
@@ -139,14 +139,29 @@ export async function completeDeviceLogin(provider: AccountProvider, clientId: s
   signal.throwIfAborted();
   throw new ProviderAuthError('token', undefined, '授权已过期，请重新登录');
 }
-function readGrant(data: Record<string, unknown>, clientId: string): GitGrant {
+export function grantDebugFields(grant: GitGrant | undefined) {
+  const now = Date.now();
+  return { hasRefreshToken: !!grant?.refreshToken, hasClientId: !!grant?.clientId, hasExpiry: grant?.expiresAt != null,
+    refreshExpired: grant?.refreshExpiresAt != null && grant.refreshExpiresAt <= now,
+    accessRemainingSeconds: grant?.expiresAt == null ? undefined : Math.floor((grant.expiresAt - now) / 1000),
+    refreshRemainingSeconds: grant?.refreshExpiresAt == null ? undefined : Math.floor((grant.refreshExpiresAt - now) / 1000) };
+}
+function readGrant(data: Record<string, unknown>, clientId: string, provider: AccountProvider, operation: 'device_login' | 'refresh'): GitGrant {
   const expires = (seconds: unknown) => seconds != null && Number.isFinite(Number(seconds)) ? Date.now() + Number(seconds) * 1000 : undefined;
-  return { token: text(data.access_token), clientId, refreshToken: text(data.refresh_token) || undefined,
+  const grant = { token: text(data.access_token), clientId, refreshToken: text(data.refresh_token) || undefined,
     expiresAt: expires(data.expires_in), refreshExpiresAt: expires(data.refresh_token_expires_in) };
+  debugLog('oauth.grant', { provider, operation, ...grantDebugFields(grant),
+    reason: data.refresh_token == null ? 'refresh_token_absent' : grant.refreshToken ? 'refresh_token_received' : 'refresh_token_unusable' });
+  return grant;
 }
 export async function renewGitGrant(provider: AccountProvider, grant: GitGrant, fetcher: ProviderFetch, signal: AbortSignal): Promise<GitGrant> {
   const expired = '授权已过期，请重新登录';
-  if (!grant.refreshToken || !grant.clientId || (grant.refreshExpiresAt != null && grant.refreshExpiresAt <= Date.now())) throw new Error(expired);
+  if (!grant.refreshToken || !grant.clientId || (grant.refreshExpiresAt != null && grant.refreshExpiresAt <= Date.now())) {
+    const skip = !grant.refreshToken ? 'missing_refresh_token' : !grant.clientId ? 'missing_client_id' : 'refresh_token_expired';
+    debugLog('oauth.refresh', { provider, operation: 'skipped', reason: skip });
+    throw new Error(expired);
+  }
+  debugLog('oauth.refresh', { provider, operation: 'request', reason: 'started' });
   const config = providers[provider];
   const result = await json(fetcher, config.origin + config.token, {
     method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -158,7 +173,7 @@ export async function renewGitGrant(provider: AccountProvider, grant: GitGrant, 
     throw new Error(expired);
   }
   debugLog('oauth.refresh', { provider, reason: 'renewed' });
-  const next = readGrant(data, grant.clientId);
+  const next = readGrant(data, grant.clientId, provider, 'refresh');
   return { ...next, refreshToken: next.refreshToken || grant.refreshToken, refreshExpiresAt: next.refreshExpiresAt ?? grant.refreshExpiresAt };
 }
 async function api(provider: AccountProvider, token: string, pathname: string, fetcher: ProviderFetch, signal: AbortSignal, stage: 'account' | 'repos') {
