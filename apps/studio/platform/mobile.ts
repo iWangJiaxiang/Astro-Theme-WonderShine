@@ -1,11 +1,13 @@
+import { appPlatform } from './app-platform';
+
 /** Track the visible viewport for shared overlays without blocking user zoom. */
 export function installMobileShell(native = true): () => void {
-  const mobile = /Android|iPhone|iPad|iPod/.test(navigator.userAgent)
-    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const platform = appPlatform();
+  const mobile = platform !== 'desktop';
   const root = document.documentElement;
   if (native && mobile) {
     root.dataset.nativeMobile = 'true';
-    root.dataset.nativePlatform = /Android/.test(navigator.userAgent) ? 'android' : 'ios';
+    root.dataset.nativePlatform = platform;
   }
   // Keyboard navigation keeps its focus ring. A dialog or route that moves
   // focus after a tap should not paint an unrelated control as selected.
