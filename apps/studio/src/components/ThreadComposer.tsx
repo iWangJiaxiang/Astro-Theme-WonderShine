@@ -1,3 +1,4 @@
+import { ContentGroupSummary } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
 import { translationLocation } from "../../shared/translation";
 import type { ContentLanguages, Json } from "../../shared/types";
@@ -313,7 +314,7 @@ const ThreadComposer: StudioComponent<Props, Events> = component<Props, Events>(
               "details",
               { className: classes("composer-unsaved") },
               element(
-                "summary",
+                ContentGroupSummary,
                 null,
                 t("未保存的动态"),
                 " ",

@@ -1,3 +1,4 @@
+import { ContentGroupSummary } from "./ContentGroup";
 import { dateParts } from "../../shared/form-fields";
 import type { Json } from "../../shared/types";
 import { t } from "../i18n";
@@ -189,7 +190,7 @@ const PublicationDateField: StudioComponent<Props, Events> = component<
                         "details",
                         { className: classes("publication-date-help") },
                         element(
-                          "summary",
+                          ContentGroupSummary,
                           null,
                           t("时间与时区说明"),
                           element("span", null, zone(pending.value.zone)),

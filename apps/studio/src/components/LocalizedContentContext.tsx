@@ -1,3 +1,4 @@
+import { ContentGroupSummary, ContentGroupToggle } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
 import {
   translationLocation,
@@ -381,18 +382,10 @@ const LocalizedContentContext: StudioComponent<Props, Events> = component<
                 ),
               ),
               hasMissingVersion.value
-                ? element(
-                    "button",
-                    {
-                      disabled: blocked.value,
-                      "aria-expanded": adding.value,
-                      className: classes("text-button"),
-                      onClick: domEvent(($event: Event) => {
-                        adding.value = !adding.value;
-                      }),
-                    },
-                    t("＋ 添加语言"),
-                  )
+                ? <ContentGroupToggle className="language-add-toggle" disabled={blocked.value} expanded={adding.value}
+                    onClick={() => { adding.value = !adding.value; }}>
+                    {t("添加语言")}
+                  </ContentGroupToggle>
                 : null,
               props.dirty || !props.revision
                 ? element(
@@ -488,7 +481,7 @@ const LocalizedContentContext: StudioComponent<Props, Events> = component<
                 ? element(
                     "details",
                     { className: classes("translation-setup") },
-                    element("summary", null, t("AI 翻译未配置")),
+                    element(ContentGroupSummary, null, t("AI 翻译未配置")),
                     element(
                       "p",
                       { className: classes("muted small") },
