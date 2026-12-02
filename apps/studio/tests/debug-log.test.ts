@@ -33,13 +33,14 @@ test('refresh diagnostics exclude grant values and clearing waits for the last w
   for (const code of ['invalid_grant', 'secret-unknown-error']) {
     await assert.rejects(renewGitGrant('cnb', grant, async () => Response.json({ error: code, error_description: 'secret-detail' }, { status: 400 }), new AbortController().signal));
   }
+  const logged = await readDebugLog();
+  assert.match(logged, /invalid_grant/);
+  assert.match(logged, /other_error/);
+  assert.doesNotMatch(logged, /secret/);
   let release!: () => void;
   hold = new Promise(resolve => { release = resolve; });
   debugLog('studio.api', { operation: 'workspace/check', status: 403 });
   const clear = setDebugEnabled(false);
-  assert.match(output, /invalid_grant/);
-  assert.match(output, /other_error/);
-  assert.doesNotMatch(output, /secret/);
   release();
   await clear;
   debugLog('studio.start');
