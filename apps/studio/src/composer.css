@@ -66,7 +66,6 @@
 .thread-composer .composer-secondary-actions .text-button { font-size: 11px; }
 .thread-composer .composer-secondary-actions > .small { font-size: 10px; margin-right: auto; }
 .thread-composer .composer-file { padding: 0; flex-basis: 100%; }
-.thread-composer .composer-file summary { cursor: pointer; display: list-item; align-content: center; }
 .thread-composer .composer-file .path-label { margin: 0; line-height: 1.4; }
 @media(min-width:1600px) {
   .thread-composer .markdown-source { min-height: 160px; height: 160px; }
@@ -129,7 +128,7 @@
 .date-shortcuts { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .publication-date-help { padding: 0 12px; border-radius: 8px; background: var(--form-surface); color: var(--studio-muted); font-size: 11px; }
 .publication-date-help summary { cursor: pointer; padding-block: 8px; align-content: center; }
-.publication-date-help summary span { float: right; font-variant-numeric: tabular-nums; }
+.publication-date-help .content-group-title > span { margin-inline-start: .5em; font-variant-numeric: tabular-nums; }
 .publication-date-help p { margin: 0; padding-bottom: 10px; line-height: 1.7; }
 .publication-date-dialog .selection-footer { justify-content: flex-end; padding: 14px 22px; }
 .publication-date-dialog .primary { padding: 9px 16px; font-size: 12px; }

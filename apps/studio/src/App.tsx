@@ -1,3 +1,4 @@
+import { ContentGroupSummary } from "./components/ContentGroup";
 import { NavigationGitSync, NavigationRefresh, RefreshHost, type GitSyncAction } from "./navigation-refresh";
 import QuickSync from "./components/QuickSync";
 import { ErrorDetails, ErrorNotice } from "./components/ErrorNotice";
@@ -475,7 +476,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
         <p className="nav-label">{t("站点管理")}</p>
         {loadingSite.value && !data.value && <LoadingState label="正在加载站点…" compact />}
         <nav aria-label={t("站点设置")}>{siteGroups().map(group => destination(group.id, group.title, icons[group.id] || "file"))}</nav>
-        <details className="studio-preferences" open={more || undefined}><summary>{t("界面设置")}</summary>
+        <details className="studio-preferences" open={more || undefined}><ContentGroupSummary>{t("界面设置")}</ContentGroupSummary>
           <div className="preference-controls"><LanguageSwitcher />
           <button type="button" className="appearance-link" aria-current={view.value === "appearance" ? "page" : undefined} onClick={() => navigate("appearance")}><Icon size={18} name="palette" />{t("外观样式")}</button>
           <button type="button" className="theme-switch" aria-pressed={dark.value} onClick={() => {
