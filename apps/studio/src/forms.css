@@ -96,7 +96,7 @@
 .structured .add-button:hover { background: color-mix(in srgb, var(--wjx-theme) 10%, var(--studio-card)); }
 .object-fields { gap: 12px 20px; }
 .object-fields .advanced-field { padding-top: 2px; }
-.advanced-field summary { width: fit-content; max-width: 100%; font-size: 10px; line-height: 1.7; color: var(--studio-muted); }
+.advanced-field summary { max-width: 100%; font-size: 10px; line-height: 1.7; color: var(--studio-muted); }
 .advanced-field[open] summary { color: var(--wjx-theme); }
 
 /* Image controls keep the filename primary and the preview small. */

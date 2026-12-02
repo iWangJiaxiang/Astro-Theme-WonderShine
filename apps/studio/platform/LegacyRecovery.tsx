@@ -1,3 +1,4 @@
+import { ContentGroupSummary } from "../src/components/ContentGroup";
 import { ErrorNotice } from "../src/components/ErrorNotice";
 import { useState } from 'react';
 import { session } from '../src/api';
@@ -12,7 +13,7 @@ export function LegacyRecovery() {
   const identity = session.value?.identity;
   if (!context || identity?.id !== context.current.id || identity.method !== context.current.method) return null;
   return <details className="legacy-recovery">
-    <summary>{t('恢复旧版远程草稿')}</summary>
+    <ContentGroupSummary>{t('恢复旧版远程草稿')}</ContentGroupSummary>
     <p>{t('旧版草稿没有工作区编号。请确认它们属于当前工作区；仅复制同一服务、登录方式和账号的数据，不删除原件，也不覆盖已有数据。')}</p>
     <p style={{ overflowWrap: 'anywhere' }}>{context.legacy.id}</p>
     <button onClick={() => {

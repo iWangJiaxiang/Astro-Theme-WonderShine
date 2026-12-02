@@ -1,3 +1,4 @@
+import { ContentGroupSummary } from "./ContentGroup";
 import { NavigationRefresh } from "../navigation-refresh";
 import { followPageChange } from "../choice-focus";
 import { ErrorDetails, ErrorNotice } from "./ErrorNotice";
@@ -255,7 +256,7 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                   className: classes("media-directory-disclosure"),
                 },
                 element(
-                  "summary",
+                  ContentGroupSummary,
                   null,
                   element("strong", null, t("图片目录")),
                   element("span", null, folder.value || t("全部图片")),
@@ -323,9 +324,9 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                 }),
               },
               element(
-                "summary",
+                ContentGroupSummary,
                 null,
-                element("strong", null, "＋ ", t("上传图片")),
+                element("strong", null, t("上传图片")),
               ),
               element(MediaUpload, {
                 mode: props.mode,
@@ -371,7 +372,7 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                     className: classes("media-filter-disclosure"),
                   },
                   element(
-                    "summary",
+                    ContentGroupSummary,
                     null,
                     props.mode === "document"
                       ? element(

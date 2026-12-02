@@ -1,3 +1,4 @@
+import { ContentGroupSummary } from "../src/components/ContentGroup";
 import { useRef, useState, type ReactNode } from 'react';
 import { errorMessage, session } from '../src/api';
 import { ErrorNotice } from '../src/components/ErrorNotice';
@@ -20,7 +21,7 @@ export function GitFailure({ message, source, disabled, onAuthorized, children, 
     {expired ? <p role="status" className="muted small">{t('仓库授权已过期')}</p> : <ErrorNotice source={source} message={message} />}
     {oauth && providerClientId(oauth.provider) && <AccountLogin disabled={disabled} reauthorize={oauth} onAuthorized={onAuthorized} />}
     {onToken ? <button type="button" className="secondary" disabled={disabled} onClick={onToken}>{t('使用访问令牌')}</button> :
-      <details className="publish-credential"><summary>{t('使用访问令牌')}</summary>
+      <details className="publish-credential"><ContentGroupSummary>{t('使用访问令牌')}</ContentGroupSummary>
         <label className="field">{t('访问令牌')}<input ref={input} type="password" autoComplete="off" disabled={disabled || saving} /></label>
         <button type="button" className="secondary" disabled={disabled || saving} onClick={async () => {
           const token = input.current?.value.trim();

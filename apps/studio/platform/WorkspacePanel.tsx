@@ -1,3 +1,4 @@
+import { ContentGroupSummary } from "../src/components/ContentGroup";
 import { containModalFocus } from '../src/modal-layer';
 import { ErrorNotice } from "../src/components/ErrorNotice";
 import LoadingState from '../src/components/LoadingState';
@@ -155,7 +156,7 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
     onAuthorized={() => { setAuthFailed(false); void review(publishPath ? 'publish' : retryOperation.current); }} />;
   const credentialField = credential && (pending === 'sync' || pending === 'publish') &&
     <details className="publish-credential" open={authFailed || !credential.hasToken()}>
-      <summary>{t('仓库登录')}</summary>
+      <ContentGroupSummary>{t('仓库登录')}</ContentGroupSummary>
       {credential.hasToken() && <button type="button" className="text-button" disabled={busy} onClick={async () => {
         setStage('处理中…');
         try { await credential.set(''); setNotice('已移除仓库授权'); setAuthFailed(true); }
@@ -177,7 +178,7 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
           {status.ahead > 0 && ' ' + t('同时发送此前保存的 {count} 个版本。', { count: status.ahead })}</p> : <p>{t('将 {count} 个已保存版本发送到 {branch}。', { count: status.ahead, branch: status.branch })}</p>}
         {status.diverged && status.canMerge && <p>{t(mergeNotice)}</p>}
         {!!status.managedChanges?.length && <details open={status.managedChanges.some(path => path !== publishPath)}>
-          <summary>{t('查看文件')}</summary><ul>{status.managedChanges.map(path => <li key={path}>{path}</li>)}</ul>
+          <ContentGroupSummary>{t('查看文件')}</ContentGroupSummary><ul>{status.managedChanges.map(path => <li key={path}>{path}</li>)}</ul>
         </details>}
       </>}
       {notice && (pushed || pending !== 'sync') && <p role="status">{t(pushed ? '网站部署后即可查看。' : notice)}</p>}
@@ -208,7 +209,7 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
         <label className="field"><span>{t('提交说明')}</span><input disabled={busy || !!pending} value={message} maxLength={500} onChange={event => setMessage(event.target.value)} /></label>
         {status.canSync === false && <p className="muted small">{t('App 同步需要 HTTPS 远端；本地保存和提交仍可使用')}</p>}
         {!!status.managedChanges?.length && <details className="workspace-file-list">
-          <summary>{t('托管文件（{count}）', { count: status.managedChanges.length })}</summary>
+          <ContentGroupSummary>{t('托管文件（{count}）', { count: status.managedChanges.length })}</ContentGroupSummary>
           <ul>{status.managedChanges.map(path => <li key={path}><code>{path}</code></li>)}</ul>
         </details>}
         {status.managedChanges?.length === 0 && <p className="muted small">{t('没有待提交的托管文件。')}</p>}
@@ -237,7 +238,7 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
           {pending === 'uncommit' && <p>{t('将清空此分支的 {count} 条待推送记录。文件内容会保留为本地修改，远程仓库不会改变。', { count: status.ahead })}</p>}
           {pending === 'discard' && <p>{t('以下修改将被撤销，新增文件将被移除。已提交的版本会保留。')}</p>}
           {(pending === 'discard' || (pending !== 'uncommit' && !!status.managedChanges?.length)) && <details open>
-            <summary>{t('查看文件')}</summary><ul>{(pending === 'discard' ? status.discardPaths : status.managedChanges)?.map(path => <li key={path}><code>{path}</code></li>)}</ul>
+            <ContentGroupSummary>{t('查看文件')}</ContentGroupSummary><ul>{(pending === 'discard' ? status.discardPaths : status.managedChanges)?.map(path => <li key={path}><code>{path}</code></li>)}</ul>
           </details>}
           {(pending === 'publish' || pending === 'sync') && status.diverged && status.canMerge && <p>{t(mergeNotice)}</p>}
           {pending !== 'discard' && pending !== 'uncommit' && pending !== 'merge' && <p>{t('请核对以上文件范围与待推送提交。未保存的编辑不会包含在内；失败时本地文件和提交会保留。')}</p>}

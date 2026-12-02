@@ -65,7 +65,7 @@
     await wait(() => document.querySelector('[aria-label="图片提示词"]')?.value, 'cover prompt');
     await click('生成图片'); await wait(() => document.querySelector('.ai-image-preview img')?.naturalWidth > 0, 'cover preview');
     await click('保存并设为封面'); await wait(() => !document.querySelector('.ai-assistant-dialog'), 'cover applied'); await click('本地保存'); await notice(); results.push('native-http-image-media-save'); await progress();
-    await click('＋ 添加语言'); await click('AI 翻译');
+    (await wait(() => document.querySelector('.language-add-toggle:enabled'), 'add language')).click(); await click('AI 翻译');
     await heading('Native translated article'); results.push('native-ai-translation-draft'); await progress();
     await click('工作区同步'); await wait(() => document.querySelector('.workspace-status-grid'), 'workspace status'); await click('本地保存'); await click('确认执行');
     await wait(() => text().includes('版本已保存到工作区，尚未推送到远程仓库。'), 'local commit'); results.push('native-git-commit'); await progress();

@@ -1,3 +1,4 @@
+import { ContentGroupSummary } from "../src/components/ContentGroup";
 import { ErrorNotice } from "../src/components/ErrorNotice";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { GitProgressEvent } from 'isomorphic-git';
@@ -189,7 +190,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
         }}>{t('恢复记录')}</button> :
           <button className="secondary" disabled={busy || (item.source === 'local' && !folderAvailable)} onClick={() => { setFocusAfterChoice('connect'); selectWorkspace(item); }}>{t('选择工作区')}</button>}
         <details className="record-management">
-          <summary>{t('管理记录')}</summary>
+          <ContentGroupSummary>{t('管理记录')}</ContentGroupSummary>
           <div className="row">
             {!item.archived && <>
               <button disabled={busy} onClick={() => renameWorkspace(item)}>{t('重命名')}</button>
@@ -209,7 +210,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   </div>;
   if (resuming) return <main className="native-connect"><LoadingState label="正在打开工作区…" compact /></main>;
   return <main className="native-connect"><section className="card connection-card">
-    <div className="connection-brand"><details className="connection-about"><summary>WonderShine Studio</summary>{updateControls}</details><LanguageSwitcher /></div><h1 ref={connectionHeading} tabIndex={-1}>{t('连接创作工作区')}</h1>
+    <div className="connection-brand"><details className="connection-about"><ContentGroupSummary>WonderShine Studio</ContentGroupSummary>{updateControls}</details><LanguageSwitcher /></div><h1 ref={connectionHeading} tabIndex={-1}>{t('连接创作工作区')}</h1>
     {folderAvailable && <div className="connection-modes" role="group" aria-label={t('连接方式')}>
       <button disabled={busy} aria-pressed={local} onClick={() => switchConnection('local')}><Icon name="folder" size={19} />{t('本地文件夹')}</button>
       <button disabled={busy} aria-pressed={connection === 'clone'} onClick={() => switchConnection('clone')}><Icon name="link" size={19} />{t('远程仓库')}</button>
@@ -231,7 +232,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
           {profile.localPath && <div className="selected-repository"><span className="repository-path">{profile.localPath}</span><span className="repository-branch">{profile.branch}</span></div>}
           {!folderAvailable && <p className="muted small">{t('此设备请使用远程仓库，下载后可离线编辑。')}</p>}
         </div> : <label className="field connection-url"><span>{t('仓库地址')}</span><input type="url" required readOnly={existing} placeholder="https://github.com/owner/blog.git" value={profile.url} onChange={e => field('url', e.target.value)} autoCapitalize="none" spellCheck={false} /></label>}
-        {(!local || profile.localPath) && <details className="connection-options"><summary>{t('连接与提交设置')}</summary><div className="connection-option-fields">
+        {(!local || profile.localPath) && <details className="connection-options"><ContentGroupSummary>{t('连接与提交设置')}</ContentGroupSummary><div className="connection-option-fields">
           {!local && !existing && <label className="field checkbox-field">
             <input type="checkbox" checked={includeSubmodules} onChange={event => setIncludeSubmodules(event.target.checked)} />
             <span>{t('下载子模块')}</span>
@@ -252,7 +253,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     {showForm && serviceSwitch}
     {records.length > 0 && <section className="workspace-chooser" aria-label={t('工作区')}>
       {records.filter(item => !item.archived).map(renderRecord)}
-      {records.some(item => item.archived) && <details className="archived-workspaces"><summary>{t('已归档工作区')}</summary>
+      {records.some(item => item.archived) && <details className="archived-workspaces"><ContentGroupSummary>{t('已归档工作区')}</ContentGroupSummary>
         {records.filter(item => item.archived).map(renderRecord)}
       </details>}
       <button className="secondary" disabled={busy} onClick={() => { setFocusAfterChoice('heading'); setProfile(blank()); setService(null); setAddress(''); setToken(''); setError(''); setIncludeSubmodules(false); setConnection(folderAvailable ? 'local' : 'clone'); setShowForm(true); }}>{t('添加工作区')}</button>

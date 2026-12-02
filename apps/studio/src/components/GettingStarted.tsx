@@ -1,3 +1,4 @@
+import { ContentGroupSummary, ContentGroupToggle } from "./ContentGroup";
 import { t } from "../i18n";
 import {
   classes,
@@ -97,15 +98,13 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                 <h1 id="guide-title">{t("使用指南")}</h1>
               ) : (
                 <h2 id="guide-title">
-                  <button
-                    type="button"
+                  <ContentGroupToggle
                     className="guide-toggle"
-                    aria-expanded={showingSteps.value}
+                    expanded={showingSteps.value}
                     onClick={() => { showingSteps.value = !showingSteps.value; }}
                   >
                     {t("从这里开始")}
-                    <Icon name="chevron-down" size={16} />
-                  </button>
+                  </ContentGroupToggle>
                 </h2>
               ),
               !props.expanded
@@ -121,7 +120,7 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                   )
                 : null,
             ),
-            props.mode && (props.expanded || showingSteps.value)
+            props.mode
               ? element(
                   "p",
                   { className: classes("guide-connection") },
@@ -205,7 +204,7 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                   element(
                     "details",
                     null,
-                    element("summary", null, t("话题、标签和系列有什么区别？")),
+                    element(ContentGroupSummary, null, t("话题、标签和系列有什么区别？")),
                     element(
                       "p",
                       null,
@@ -218,7 +217,7 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                     "details",
                     null,
                     element(
-                      "summary",
+                      ContentGroupSummary,
                       null,
                       t("修改话题介绍会让话题排到前面吗？"),
                     ),
@@ -234,7 +233,7 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                     "details",
                     null,
                     element(
-                      "summary",
+                      ContentGroupSummary,
                       null,
                       t("关联了话题，为什么前台没有显示？"),
                     ),
@@ -250,7 +249,7 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                     "details",
                     null,
                     element(
-                      "summary",
+                      ContentGroupSummary,
                       null,
                       t("后台账号、Git token 和 OIDC 有什么区别？"),
                     ),
@@ -266,7 +265,7 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                     "details",
                     null,
                     element(
-                      "summary",
+                      ContentGroupSummary,
                       null,
                       t("图片上传后为什么主站还看不到？"),
                     ),
@@ -281,7 +280,7 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                   element(
                     "details",
                     null,
-                    element("summary", null, t("友链图标为什么有两个地址？")),
+                    element(ContentGroupSummary, null, t("友链图标为什么有两个地址？")),
                     element(
                       "p",
                       null,
@@ -293,7 +292,7 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                   element(
                     "details",
                     null,
-                    element("summary", null, t("保存冲突或登录过期怎么办？")),
+                    element(ContentGroupSummary, null, t("保存冲突或登录过期怎么办？")),
                     element(
                       "p",
                       null,
@@ -306,7 +305,7 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                     "details",
                     null,
                     element(
-                      "summary",
+                      ContentGroupSummary,
                       null,
                       t("如何修改账号、仓库或启用 OIDC？"),
                     ),
@@ -322,7 +321,7 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                     "details",
                     null,
                     element(
-                      "summary",
+                      ContentGroupSummary,
                       null,
                       t("页面正文和页面设置有什么区别？"),
                     ),
