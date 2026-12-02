@@ -2,30 +2,6 @@
 
 // 定义区
 (function() {
-// 随机跳转
-async function fetchRSSAndGetLink(url) {
-    try {
-        const response = await fetch(url);
-        const text = await response.text();
-        const parser = new DOMParser();
-        const xmlDoc = parser.parseFromString(text, "application/xml");
-
-        const items = xmlDoc.getElementsByTagName("item");
-        const links = Array.from(items).map(item => item.getElementsByTagName("link")[0].textContent);
-
-        if (links.length > 0) {
-            const randomLink = links[Math.floor(Math.random() * links.length)];
-            console.log('randomLink:');
-            console.log(randomLink);
-            return randomLink;
-        } else {
-            console.error("No articles found.");
-        }
-    } catch (error) {
-        console.error("Error fetching RSS feed:", error);
-    }
-}
-
 function getPeriod(date) {
     var now = Date.now() / 1000;
     var publish_before = new Date(date).getTime() / 1000;
@@ -68,16 +44,6 @@ function setPostDate() {
             }
         }
     }
-}
-
-window.toRandomPost = async function () {
-    // 跳转全站的文章，可以从 sitemap 中获取所有文章
-    const link = await fetchRSSAndGetLink('/rss.xml');
-
-    // 当前窗口打开
-    //window.location.href = post.permalink;
-    pjax.loadUrl(link)
-    // window.open(post.permalink);
 }
 
 // 复制按钮交互通知

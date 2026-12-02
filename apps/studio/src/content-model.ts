@@ -31,7 +31,7 @@ export function translationDraft(source: ArticleSummary, language: string, defau
       'extra.kind': kind, 'extra.id': id,
       ...(extra?.ai_translation === true || extra?.translation_source ? { 'extra.ai_translation': extra?.ai_translation === true, 'extra.translation_reviewed': false, 'extra.translation_source': source.path } : {}),
       ...(kind === 'topic' ? { layout: 'topic' } : {}),
-      ...Object.fromEntries(['cover', 'disable_comment', ...(kind === 'thread' ? ['topics'] : [])].filter(key => extra?.[key] !== undefined).map(key => [`extra.${key}`, extra![key]])),
+      ...Object.fromEntries(['cover', 'disable_comment', ...(kind === 'thread' ? ['topics', 'in_feed'] : [])].filter(key => extra?.[key] !== undefined).map(key => [`extra.${key}`, extra![key]])),
       ...(kind === 'thread' && metadata.taxonomies ? Object.fromEntries(Object.entries(metadata.taxonomies as Record<string, Json>).map(([key, value]) => [`taxonomies.${key}`, value])) : {}),
     },
   };

@@ -75,6 +75,7 @@ export const documentFields: Field[] = [
   field('extra.cover', '文章封面'), field('extra.global_cover', '公共封面'),
   field('weight', '排序权重', 0, 'number'), field('layout', '页面模板'),
   field('extra.wechat_url', '微信公众号链接'),
+  field('extra.in_feed', '加入 RSS 订阅', true, 'boolean'),
   field('extra.disable_comment', '关闭本页评论', false, 'boolean'),
   field('child_layout', '合集章节模板'), field('render', '生成合集页面', true, 'boolean'),
   field('insert_anchor_links', '标题锚点位置', 'heading'),

@@ -4,7 +4,6 @@ description = "Stories, ideas and everyday moments."
 author = "Alex"
 default_language = "en"
 generate_feeds = true
-feed_filenames = ["atom.xml", "threads.xml", "timeline.xml"]
 
 [[taxonomies]]
 name = "tags"

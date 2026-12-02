@@ -62,16 +62,22 @@ test('table, footnote and subscription shortcode output is usable', () => {
 });
 
 test('subscription URLs follow the configured default language and explicit overrides', () => {
-  const english = { ...context, config: { ...config, default_language: 'en' }, document: { ...context.document, lang: 'en' } };
+  const english = { ...context, config: { ...config, generate_feeds: true, default_language: 'en' }, document: { ...context.document, lang: 'en' } };
   const defaultHtml = renderMarkdown('{{ subscribe_list() }}', english).html;
   assert.match(defaultHtml, /href="\/wechat\/"/);
   assert.match(defaultHtml, /href="\/rss.xml"/);
   assert.doesNotMatch(defaultHtml, /href="\/en\//);
-  const translatedHtml = renderMarkdown('{{ subscribe_list() }}', { ...english, config: { ...config, default_language: 'zh-CN' } }).html;
+  const translatedHtml = renderMarkdown('{{ subscribe_list() }}', { ...english, config: { ...english.config, default_language: 'zh-CN' } }).html;
   assert.match(translatedHtml, /href="\/en\/wechat\/"/);
   assert.match(translatedHtml, /href="\/en\/rss.xml"/);
+  const atomOnly = renderMarkdown('{{ subscribe_list() }}', { ...english, config: { ...english.config, feed_filenames: ['atom.xml'] } }).html;
+  assert.match(atomOnly, /href="\/atom.xml"/);
+  assert.doesNotMatch(atomOnly, /href="\/rss.xml"/);
+  assert.doesNotMatch(renderMarkdown('{{ subscribe_list() }}', context).html, /rss-plan-item rss-plan-rss/);
   const customHtml = renderMarkdown('{{ subscribe_list() }}', { ...english, config: { ...english.config, extra: { subscribe: { rss_url: 'https://rss.test/feed' } } } }).html;
   assert.match(customHtml, /href="https:\/\/rss.test\/feed"/);
+  const unsafe = renderMarkdown('{{ subscribe_list() }}', { ...english, config: { ...english.config, extra: { subscribe: { rss_url: 'javascript:alert(1)' } } } }).html;
+  assert.doesNotMatch(unsafe, /javascript:/);
 });
 
 test('reading analytics preserve Zola Unicode counting and its 200-word reading speed', () => {
