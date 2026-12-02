@@ -245,3 +245,6 @@
 @media (prefers-reduced-motion: reduce) {
   .field input, .field textarea, .field select, .field.form-switch input::after { transition: none; }
 }
+
+.debug-settings { display: grid; gap: .5rem; min-width: 0; }
+.debug-settings textarea { box-sizing: border-box; width: 100%; font-family: monospace; }

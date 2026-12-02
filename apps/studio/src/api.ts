@@ -1,3 +1,4 @@
+import { debugLog } from './debug-log';
 import { StudioError } from '../core/errors';
 import { batch, signal } from '@preact/signals-react';
 import { ref, watch, type Ref } from './reactivity';
@@ -111,6 +112,8 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   }
 }
 async function request<T>(path: string, method: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const route = path.split(/[?#]/, 1)[0];
+  const operation = /^\/(auth\/(?:session|config|login|logout)|workspace\/(?:check|review|sync|publish|commit)|bootstrap|content|media|settings)(?:\/|$)/.exec(route)?.[1] ?? 'other';
   const binary = body instanceof Blob;
   let response: Response;
   const activeTransport = transport;
@@ -122,16 +125,21 @@ async function request<T>(path: string, method: string, body?: unknown, signal?:
     headers: { 'Accept-Language': locale.value, ...(body === undefined ? {} : { 'Content-Type': binary ? 'application/octet-stream' : 'application/json' }), ...(session.value ? { 'X-CSRF-Token': session.value.csrf } : {}) },
     body: body === undefined ? undefined : binary ? body : JSON.stringify(body) });
   } catch (error) {
+    debugLog('studio.api', { operation, reason: 'transport_failure' });
     if (method !== 'GET') throw error;
     throw new ApiError(error instanceof Error && error.name === 'TimeoutError' ? '连接超时，请重试。' : '网络连接失败，请检查网络后重试。', 408);
   }
+  debugLog('studio.api', { operation, status: response.status });
   signal?.throwIfAborted();
   if ((activeTransportGeneration !== transportGeneration || (method === 'GET' && activeScope !== scopeGeneration)) && path !== '/auth/logout') throw new ApiError('连接已更换，请重试', 409);
   const data = await response.json().catch(() => { throw new ApiError(response.status === 413 ? '文件超过服务器上传限制，请选择较小的图片' : '请求失败，请稍后再试', response.ok ? 502 : response.status); });
   signal?.throwIfAborted();
   if ((activeTransportGeneration !== transportGeneration || (method === 'GET' && activeScope !== scopeGeneration)) && path !== '/auth/logout') throw new ApiError('连接已更换，请重试', 409);
   if (!response.ok) {
-    if (response.status === 401 && path !== '/auth/login' && session.value && activeAuthenticationEpoch === authenticationEpoch.value && activeTransportGeneration === transportGeneration) reauthentication.value = true;
+    if (response.status === 401 && path !== '/auth/login' && session.value && activeAuthenticationEpoch === authenticationEpoch.value && activeTransportGeneration === transportGeneration) {
+      debugLog('studio.reauthenticate', { operation, status: 401 });
+      reauthentication.value = true;
+    }
     throw new ApiError(data.messageKey || data.error || '请求失败，请稍后再试', response.status, data.params);
   }
   return data as T;

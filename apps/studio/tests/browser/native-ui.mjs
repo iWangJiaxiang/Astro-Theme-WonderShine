@@ -176,7 +176,8 @@ try {
         await writeGate;
         if (failNextBranchWrite && path.includes('/.git/objects/')) { throw new Error('Simulated branch write failure'); }
         if (path.includes('.clone-') && path.endsWith('/config.toml')) await checkoutGate;
-        await fs.writeFile(path, new Uint8Array(args));
+        const append = options.headers.options && JSON.parse(options.headers.options).append;
+        await fs.writeFile(path, new Uint8Array(args), { flag: append ? 'a' : 'w' });
       } else if (command === 'plugin:fs|rename') {
         await fs.rename(confined(args.oldPath), confined(args.newPath));
         if (args.newPath === join(root, '../state/media-list-v1/snapshot.json')) markMediaSnapshotWritten();
@@ -425,6 +426,25 @@ try {
   }
   await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await page.goto(origin, { waitUntil: 'networkidle0' }); await heading('连接创作工作区');
+  const debugPath = join(appData, 'studio-debug.log');
+  const toggleDebug = '.debug-settings input[type=checkbox]';
+  await page.click('.connection-about > summary');
+  await page.click(toggleDebug);
+  await page.waitForSelector(toggleDebug + ':checked:not(:disabled)');
+  await page.reload({ waitUntil: 'networkidle0' });
+  await heading('连接创作工作区');
+  await page.click('.connection-about > summary');
+  await page.waitForSelector(toggleDebug + ':checked');
+  await click('查看日志');
+  await page.waitForFunction(() => document.querySelector('.debug-settings textarea')?.value.includes('studio.start'));
+  const debugText = await fs.readFile(debugPath, 'utf8');
+  assert.match(debugText, /debug\.enabled/);
+  assert.match(debugText, /studio\.start/);
+  await screenshot('debug-log-native', false);
+  await page.click(toggleDebug);
+  await page.waitForSelector(toggleDebug + ':not(:checked):not(:disabled)');
+  await assert.rejects(fs.access(debugPath), { code: 'ENOENT' });
+  await page.click('.connection-about > summary');
   assert.equal(runtimeChunks.some(name => loadedScripts.has(name)), false, 'Connection screen must not load the Git/content runtime before opening a workspace');
   assert.equal(await page.$$('.workspace-record').then(records => records.length), 2, 'Git and service records share the initial chooser');
   assert.equal(await page.$('.connection-form-fields'), null, 'saved workspaces start at the chooser');

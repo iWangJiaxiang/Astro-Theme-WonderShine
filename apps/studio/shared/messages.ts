@@ -1,5 +1,18 @@
 // Application copy only. Site content and stored configuration values are never translated.
 export const english: Record<string, string> = {
+  "调试模式": "Debug mode",
+  "调试日志": "Debug log",
+  "查看日志": "View log",
+  "复制日志": "Copy log",
+  "日志已复制": "Log copied",
+  "请选择日志文字手动复制": "Select the log text to copy it manually.",
+  "在浏览器控制台筛选 [Studio] 查看日志。": "Filter the browser console by [Studio] to see the log.",
+  "关闭调试模式会删除日志文件。": "Turning off debug mode deletes the log file.",
+  "无法读取调试设置": "Could not read debug settings.",
+  "无法开启调试日志": "Could not enable debug logging.",
+  "无法清理调试日志，请重试": "Could not clear the debug log. Try again.",
+  "无法写入调试日志": "Could not write the debug log.",
+  "无法读取调试日志": "Could not read the debug log.",
   "清空待推送记录": "Clear pending updates",
   "正在清空待推送记录…": "Clearing pending updates…",
   "将清空此分支的 {count} 条待推送记录。文件内容会保留为本地修改，远程仓库不会改变。": "Clear {count} pending updates from this branch? Your files will stay as local changes. The remote repository will stay as it is.",

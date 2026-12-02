@@ -1,3 +1,4 @@
+import DebugSettings from './components/DebugSettings';
 import { ContentGroupSummary } from "./components/ContentGroup";
 import { NavigationGitSync, NavigationRefresh, RefreshHost, type GitSyncAction } from "./navigation-refresh";
 import QuickSync from "./components/QuickSync";
@@ -484,6 +485,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
           }}><Icon name={dark.value ? "sun" : "moon"} size={18} />{t("切换明暗模式")}</button>
           {props.workspaceSwitcher && <button type="button" disabled={pendingMutations.value > 0} onClick={() => void logout()}><Icon size={18} name="switchWorkspace" />{t("切换工作区")}</button>}
           </div>
+          <DebugSettings />
           {props.updateControls}
         </details>
       </div>;
