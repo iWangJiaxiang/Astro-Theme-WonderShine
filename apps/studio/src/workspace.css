@@ -21,7 +21,7 @@
 .content-group-toggle:enabled:hover .content-group-action { text-decoration: underline; }
 .content-group-summary:focus-visible, .content-group-toggle:focus-visible {
   outline: 3px solid var(--wjx-theme);
-  outline-offset: -3px;
+  outline-offset: 2px;
   border-radius: 6px;
 }
 .content-group-summary .when-open,
