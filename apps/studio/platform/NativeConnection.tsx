@@ -1,3 +1,4 @@
+import DebugSettings from '../src/components/DebugSettings';
 import { ContentGroupSummary } from "../src/components/ContentGroup";
 import { ErrorNotice } from "../src/components/ErrorNotice";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -210,7 +211,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   </div>;
   if (resuming) return <main className="native-connect"><LoadingState label="正在打开工作区…" compact /></main>;
   return <main className="native-connect"><section className="card connection-card">
-    <div className="connection-brand"><details className="connection-about"><ContentGroupSummary>WonderShine Studio</ContentGroupSummary>{updateControls}</details><LanguageSwitcher /></div><h1 ref={connectionHeading} tabIndex={-1}>{t('连接创作工作区')}</h1>
+    <div className="connection-brand"><details className="connection-about"><ContentGroupSummary>WonderShine Studio</ContentGroupSummary>{updateControls}<DebugSettings /></details><LanguageSwitcher /></div><h1 ref={connectionHeading} tabIndex={-1}>{t('连接创作工作区')}</h1>
     {folderAvailable && <div className="connection-modes" role="group" aria-label={t('连接方式')}>
       <button disabled={busy} aria-pressed={local} onClick={() => switchConnection('local')}><Icon name="folder" size={19} />{t('本地文件夹')}</button>
       <button disabled={busy} aria-pressed={connection === 'clone'} onClick={() => switchConnection('clone')}><Icon name="link" size={19} />{t('远程仓库')}</button>

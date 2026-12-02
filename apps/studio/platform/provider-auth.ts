@@ -1,3 +1,5 @@
+import { debugLog } from '../src/debug-log';
+
 /** Public-client device authorization. No Studio service or client secret participates. */
 export type AccountProvider = 'github' | 'cnb';
 export type ProviderFetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -48,16 +50,20 @@ export function verificationUrl(provider: AccountProvider, value: string): strin
     || (provider === 'github' && !/^\/login\/device(?:\/|$)/.test(url.pathname))) throw new Error('授权地址无效');
   return url.href;
 }
-async function json(fetcher: ProviderFetch, url: string, init: RequestInit, signal: AbortSignal, stage: LoginStage, timeout = 30000) {
+const knownErrors = ['invalid_grant', 'invalid_client', 'unauthorized_client', 'access_denied', 'expired_token', 'authorization_pending', 'slow_down', 'temporarily_unavailable', 'server_error', 'invalid_request', 'unsupported_grant_type'];
+async function json(fetcher: ProviderFetch, url: string, init: RequestInit, signal: AbortSignal, stage: LoginStage, timeout = 30000, operation: LoginStage | 'refresh' = stage) {
   signal.throwIfAborted();
   const oauth = stage === 'device' || stage === 'token';
   const headers = new Headers(init.headers);
   headers.set('User-Agent', 'WonderShine-Studio');
+  const provider = new URL(url).hostname.endsWith('cnb.cool') ? 'cnb' : 'github';
+  const logResponse = (status: number, reason?: string) => debugLog('oauth.response', { provider, operation, status, reason });
   let response: Response;
   try {
     response = await fetcher(url, { ...init, headers, redirect: 'error', credentials: 'omit', signal: AbortSignal.any([signal, AbortSignal.timeout(Math.max(1, timeout))]) });
   } catch {
     signal.throwIfAborted();
+    logResponse(0, 'transport_failure');
     throw new ProviderAuthError(stage);
   }
   const failure = (message?: string) => new ProviderAuthError(stage, response, message);
@@ -66,12 +72,14 @@ async function json(fetcher: ProviderFetch, url: string, init: RequestInit, sign
     catch { /* Best-effort cleanup must not expose transport details or replace diagnostics. */ }
     signal.throwIfAborted();
   };
-  if (response.url && new URL(response.url).origin !== new URL(url).origin) { await discard(); throw failure('平台返回了无效响应'); }
+  if (response.url && new URL(response.url).origin !== new URL(url).origin) { logResponse(response.status, 'redirect'); await discard(); throw failure('平台返回了无效响应'); }
   // Parse only expected responses; never surface token-bearing response bodies in UI/logs.
-  if (!response.ok && !(oauth && (response.status === 400 || response.status === 401))) { await discard(); throw failure(); }
+  if (!response.ok && !(oauth && (response.status === 400 || response.status === 401))) { logResponse(response.status); await discard(); throw failure(); }
   let data: unknown;
   try { data = await response.json(); }
-  catch { signal.throwIfAborted(); throw failure('平台返回了无效响应'); }
+  catch { signal.throwIfAborted(); logResponse(response.status, 'invalid_json'); throw failure('平台返回了无效响应'); }
+  const code = oauth && data && typeof data === 'object' && 'error' in data ? data.error : undefined;
+  logResponse(response.status, typeof code === 'string' && knownErrors.includes(code) ? code : code ? 'other_error' : undefined);
   if (oauth && !response.ok) {
     const error = object(data, failure('平台返回了无效响应')).error;
     if (error === 'invalid_client' || error === 'unauthorized_client') throw failure('账号登录应用配置无效，请联系应用维护者');
@@ -143,9 +151,13 @@ export async function renewGitGrant(provider: AccountProvider, grant: GitGrant, 
   const result = await json(fetcher, config.origin + config.token, {
     method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: grant.clientId, refresh_token: grant.refreshToken, grant_type: 'refresh_token' }).toString(),
-  }, signal, 'token');
+  }, signal, 'token', 30000, 'refresh');
   const data = object(result.data);
-  if (!result.ok || !text(data.access_token) || text(data.token_type).toLowerCase() !== 'bearer') throw new Error(expired);
+  if (!result.ok || !text(data.access_token) || text(data.token_type).toLowerCase() !== 'bearer') {
+    debugLog('oauth.refresh', { provider, reason: result.ok ? 'invalid_response' : 'rejected' });
+    throw new Error(expired);
+  }
+  debugLog('oauth.refresh', { provider, reason: 'renewed' });
   const next = readGrant(data, grant.clientId);
   return { ...next, refreshToken: next.refreshToken || grant.refreshToken, refreshExpiresAt: next.refreshExpiresAt ?? grant.refreshExpiresAt };
 }

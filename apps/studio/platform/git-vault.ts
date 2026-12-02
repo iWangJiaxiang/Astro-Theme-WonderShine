@@ -1,3 +1,4 @@
+import { debugLog } from '../src/debug-log';
 import { StudioError } from '../core/errors';
 import { invoke } from '@tauri-apps/api/core';
 import type { WorkspaceProfile } from './hosting';
@@ -56,8 +57,12 @@ export function workspaceCredential(profile: WorkspaceProfile, initial?: GitGran
         if (saved) current = JSON.parse(saved) as GitGrant;
         loaded = true;
       }
+      debugLog('git.credential', { provider, reason: current ? 'available' : 'missing', hasRefreshToken: !!current?.refreshToken,
+        hasClientId: !!current?.clientId, hasExpiry: current?.expiresAt != null,
+        refreshExpired: current?.refreshExpiresAt != null && current.refreshExpiresAt <= Date.now() });
       if (!current) return '';
       if (current.expiresAt != null && current.expiresAt <= Date.now() + (current.refreshToken ? 60_000 : 0)) {
+        debugLog('oauth.refresh', { provider, reason: 'due' });
         if ((provider !== 'github' && provider !== 'cnb') || !current.refreshToken) throw new StudioError(403, '授权已过期，请重新登录');
         const renewed = await renewGitGrant(provider, current, providerFetch, lifecycle.signal).catch(error => {
           lifecycle.signal.throwIfAborted();

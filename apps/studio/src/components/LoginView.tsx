@@ -1,3 +1,4 @@
+import DebugSettings from './DebugSettings';
 import { ContentGroupSummary } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
 import { api, errorMessage, reauthentication, session } from "../api";
@@ -188,6 +189,7 @@ const LoginView: StudioComponent<Props, Events> = component<Props, Events>(
             "details",
             { className: classes("login-help") },
             element(ContentGroupSummary, null, t("首次使用或无法登录？")),
+            element(DebugSettings, null),
             element(
               "p",
               null,

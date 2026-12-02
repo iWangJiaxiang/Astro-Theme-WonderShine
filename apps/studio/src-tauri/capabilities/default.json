@@ -30,6 +30,9 @@
           "path": "$APPDATA"
         },
         {
+          "path": "$APPDATA/studio-debug.log"
+        },
+        {
           "path": "$APPDATA/workspaces"
         },
         {

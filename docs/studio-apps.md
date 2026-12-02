@@ -61,6 +61,14 @@ Ordinary Git status queries do not capture file contents. Entering the confirmat
 
 These changes require remote regression verification and platform-specific measurements. Reduced parsing, hashing or duplicate requests alone is not evidence of lower device latency or memory usage.
 
+## Debug mode
+
+Enable **Debug mode** under **Interface settings** before reproducing a problem. At sign-in, expand the login help. On the App connection screen, expand **WonderShine Studio**. The setting persists across restarts on this device.
+
+In the App, **View log** reads the current log and **Copy log** copies that snapshot. Turning the switch off deletes the App data file `studio-debug.log`. The log starts over at 512 KiB. On the Web, filter the browser console by `[Studio]` at Info level. Disabling debug mode stops new console entries.
+
+For next-day sign-in issues, look for `git.credential` (whether refresh credentials and expiry are present), `oauth.refresh` (refresh due or renewed), and `oauth.response` (provider, stage, HTTP status and recognized OAuth error). `studio.reauthenticate` identifies a Studio session challenge. Entries omit URLs, repository and content paths, request/response bodies, accounts and credential values.
+
 ## Native loading diagnostics
 
 Native connections keep one bounded, local-only timing report at localStorage key `wondershine.native.load-diagnostics.v1`. It contains fixed stage names, counts and elapsed milliseconds only: Git open, recovery, content-list requests and recognized Git progress phases. It contains no repository URL, file paths, account identity, credentials, content or raw errors, and is never uploaded automatically. Starting another native connection replaces the report; disposed connections stop updating it. There is not yet an in-app report export UI.
