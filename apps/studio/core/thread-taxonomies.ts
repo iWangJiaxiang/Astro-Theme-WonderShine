@@ -26,6 +26,11 @@ export function validateThreadTaxonomies(path: string, text: string, config: Rec
   }
 }
 
+function candidateTaxonomies(header: string, changes: Record<string, Json>) {
+  const edits = Object.fromEntries(Object.entries(changes).filter(([key]) => key.startsWith('taxonomies.')));
+  return parse(patchToml(header, edits)).taxonomies;
+}
+
 export async function prepareThreadTaxonomies(repository: Repository, path: string, current: FileSnapshot | null, changes: Record<string, Json>) {
   const configFile = await repository.read('config.toml');
   const config = configFile ? parse(configFile.text) : {};
@@ -34,8 +39,7 @@ export async function prepareThreadTaxonomies(repository: Repository, path: stri
   const defaults = Object.fromEntries(['tags', 'categories'].filter(name => names.has(name)).map(name => [`taxonomies.${name}`, []]));
   const filtered = { ...changes };
   const originalMetadata = current ? threadMetadata(current) : {};
-  const candidate = parse(patchToml(current ? splitDocument(current.text).header : '', changes));
-  const taxonomies = candidate.taxonomies;
+  const taxonomies = candidateTaxonomies(current ? splitDocument(current.text).header : '', changes);
   const removed: string[] = [];
   const siblings = !current ? (await listRepositoryText(repository)).filter(file => file.path.startsWith(`content/threads/${location.id}/index`) && file.path !== path) : [];
   if (taxonomies && typeof taxonomies === 'object') for (const [name, value] of Object.entries(taxonomies)) {
@@ -60,9 +64,9 @@ export async function prepareLocalizedTaxonomies(repository: Repository, path: s
   if (language === languages.defaultLanguage) return undefined;
   const names = taxonomyNames(config, language);
   const filtered = { ...changes }, document = current ? splitDocument(current.text) : undefined;
-  const metadata = parse(patchToml(document?.header ?? '', changes));
+  const taxonomies = candidateTaxonomies(document?.header ?? '', changes);
   const removed: string[] = [];
-  for (const [name, value] of Object.entries(metadata.taxonomies || {})) {
+  for (const [name, value] of Object.entries(taxonomies || {})) {
     if (names.has(name)) continue;
     if (!Array.isArray(value) || value.length) taxonomyError(language, name);
     delete filtered[`taxonomies.${name}`]; removed.push(`taxonomies.${name}`);

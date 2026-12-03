@@ -2,7 +2,7 @@ import type { Document, Site } from './types';
 import { normalizeLayout } from './content';
 import { articles, descendants, isPublic, threads, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
 
-export interface Route { path:string; lang:string; type:string; title:string; document?:Document; items?:Document[]; page?:number; pages?:number; base?:string; taxonomy?:string; term?:string; redirect?:string; }
+export interface Route { path:string; lang:string; type:string; title:string; document?:Document; items?:Document[]; page?:number; pages?:number; base?:string; taxonomy?:string; term?:string; feedBase?:string; redirect?:string; }
 
 export function routes(site: Site): Route[] {
   const result = new Map<string, Route>();
@@ -38,7 +38,8 @@ export function routes(site: Site): Route[] {
       add({ path: base, lang, type: 'taxonomy-list', taxonomy: taxonomy.name, title: taxonomy.display_name || taxonomy.name, items: docs });
       for (const term of [...new Set(docs.flatMap(doc => doc.taxonomies[taxonomy.name]))].sort()) {
         const termPath = taxonomySlug(site, term);
-        paginate({ path: `${base}${termPath}/`, lang, type: 'taxonomy', taxonomy: taxonomy.name, term, title: taxonomyName(site, taxonomy.name, term, lang) }, docs.filter(doc => doc.taxonomies[taxonomy.name].includes(term)), taxonomy.paginate_by || 0, taxonomy.paginate_path || 'page');
+        const termBase = `${base}${termPath}/`;
+        paginate({ path: termBase, feedBase: taxonomy.feed ? termBase : undefined, lang, type: 'taxonomy', taxonomy: taxonomy.name, term, title: taxonomyName(site, taxonomy.name, term, lang) }, docs.filter(doc => doc.taxonomies[taxonomy.name].includes(term)), taxonomy.paginate_by || 0, taxonomy.paginate_path || 'page');
       }
     }
   }

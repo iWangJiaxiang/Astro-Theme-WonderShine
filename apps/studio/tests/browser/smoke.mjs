@@ -273,6 +273,11 @@ try {
     await fill('.modal input[placeholder="给它取个名字"]', item.title); await fill('.modal input[placeholder="my-first-story"]', item.slug);
     if (item.parent) await choose('collection-parent', item.parent);
     await click('进入编辑器'); await heading(item.title);
+    if (item.type === 'collection') {
+      assert.equal(await page.$eval('[name="generate_feeds"]:checked', input => input.value), 'inherit');
+      await choose('generate_feeds', 'false');
+      await page.screenshot({path:screenshots+'/collection-rss-setting.png'});
+    }
     await fill('.markdown-source', '# ' + item.title + '\n\nBrowser test content.\n');
     await page.$eval('.metadata-card input[type=checkbox]', el => el.click());
     await click('本地保存'); await page.waitForSelector('.notice.success');
