@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import fs from 'node:fs';
+import {syncBuiltinESMExports} from 'node:module';
 import {localizeConfig,localizeData,localizeUrl,languageDestinations,t} from '../src/lib/locale';
 import type {Site,Document} from '../src/lib/types';
 
@@ -62,6 +64,21 @@ test('framework catalog falls back to bundled labels and respects site overrides
   assert.match(t('built_with','en',source),/Astro/);
 });
 
+test('repeated labels reuse the parsed bundled catalog', context => {
+  const source = site();
+  const first = t('home', 'en', source);
+  const read = context.mock.method(fs, 'readFileSync');
+  syncBuiltinESMExports();
+  try {
+    assert.equal(t('home', 'en', source), first);
+    t('archives', 'en', source);
+    assert.ok(!read.mock.calls.some(call => String(call.arguments[0]).endsWith('theme.toml')));
+  } finally {
+    read.mock.restore();
+    syncBuiltinESMExports();
+  }
+});
+
 test('editing a translation catalog invalidates its cached labels',async()=>{
   const fs=await import('node:fs/promises');const os=await import('node:os');const path=await import('node:path');
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'astro-locale-'));
@@ -71,5 +88,10 @@ test('editing a translation catalog invalidates its cached labels',async()=>{
     assert.equal(t('home','en',source),'Before');
     await fs.writeFile(path.join(root,'labels.toml'),'[en]\nhome="Updated label"\n');
     assert.equal(t('home','en',source),'Updated label');
+    await fs.writeFile(path.join(root,'labels.toml'), '[fr]\nhome="Accueil"\n[zh-Hant]\nhome="首頁"\n');
+    assert.equal(t('home', 'fr-CA', source), 'Accueil');
+    assert.equal(t('home', 'zh-Hant-HK', source), '首頁');
+    await fs.unlink(path.join(root,'labels.toml'));
+    assert.equal(t('home', 'fr-CA', source), t('home', 'en', source));
   }finally{await fs.rm(root,{recursive:true,force:true})}
 });

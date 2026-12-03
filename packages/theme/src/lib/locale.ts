@@ -12,6 +12,19 @@ function readToml(file: string): Dictionary {
   if (!existsSync(file)) return {};
   return parse(readFileSync(file, 'utf8'));
 }
+function readCatalog(file: string): Dictionary {
+  const stat = statSync(file, { throwIfNoEntry: false });
+  if (!stat) {
+    catalogs.delete(file);
+    return {};
+  }
+  const version = `${stat.ino}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
+  const cached = catalogs.get(file);
+  if (cached?.version === version) return cached.data;
+  const data = parse(readFileSync(file, 'utf8'));
+  catalogs.set(file, { version, data });
+  return data;
+}
 export function mergeLocale(base: Dictionary, overlay: Dictionary): Dictionary {
   const result = { ...base };
   for (const [key, value] of Object.entries(overlay)) {
@@ -34,18 +47,24 @@ export function localizeData(site: Site, lang: string): Dictionary {
 }
 export function t(key: string, lang: string, site?: Site, kind = 'theme'): string {
   const config = site?.config || {};
-  const overridePath = kind === 'theme' ? config.extra?.i18n?.catalog_path : config.extra?.i18n?.activity_catalog_path;
-  const file = overridePath ? resolve(site?.root || '.', overridePath) : themePath('locales', kind + '.toml');
-  const stat=existsSync(file)?statSync(file):undefined;
-  const version=stat?`${stat.ino}:${stat.mtimeMs}:${stat.size}`:'missing';
-  if (catalogs.get(file)?.version!==version) catalogs.set(file, {version,data:readToml(file)});
-  const catalog = mergeLocale(readToml(themePath('locales', kind + '.toml')), catalogs.get(file)!.data);
   const translations = lang === (site?.defaultLanguage || 'zh-CN') ? config.translations : config.languages?.[lang]?.translations;
   const override = translations?.[`${kind}_${key}`];
   if (override) return String(override);
   // Framework attribution follows the actual renderer after migration.
   if (key === 'built_with') return lang.startsWith('zh') ? '本站及主题基于 Astro 构建' : 'Built with Astro';
-  return String(catalog[lang]?.[key] ?? catalog[lang.startsWith('zh') ? 'zh' : 'en']?.[key] ?? catalog.en?.[key] ?? key);
+  const bundled = readCatalog(themePath('locales', kind + '.toml'));
+  const overridePath = kind === 'theme' ? config.extra?.i18n?.catalog_path : config.extra?.i18n?.activity_catalog_path;
+  const custom = overridePath ? readCatalog(resolve(site?.root || '.', overridePath)) : undefined;
+  // Try the most specific language first, then its parents, then English.
+  let code = lang;
+  while (code) {
+    const value = custom?.[code]?.[key] ?? bundled[code]?.[key];
+    if (value != null) return String(value);
+    const separator = code.lastIndexOf('-');
+    if (separator < 0) break;
+    code = code.slice(0, separator);
+  }
+  return String(custom?.en?.[key] ?? bundled.en?.[key] ?? key);
 }
 export function languageName(code: string, site?: Site): string {
   return site?.config.extra?.i18n?.language_names?.[code] ||

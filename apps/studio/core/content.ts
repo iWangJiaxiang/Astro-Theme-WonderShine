@@ -66,15 +66,9 @@ export function patchToml(source: string, changes: Record<string, unknown>): str
       continue;
     }
     const tables = nodes.filter((node): node is AST.TOMLTable => node.type === 'TOMLTable');
-    const owned = tables.filter(node => {
-      const name = keyPath(node.key);
-      return name === path || name.startsWith(`${path}.`);
-    });
-    if (owned.length) {
-      for (const node of [...owned].sort((a, b) => b.range[0] - a.range[0])) {
-        result = result.slice(0, node.range[0]) + result.slice(node.range[1]);
-      }
-      result = patchToml(result, { [path]: value });
+    const owns = (name: string) => name === path || name.startsWith(path + '.');
+    if (tables.some(table => owns(keyPath(table.key))) || entries.some(item => owns(item.path))) {
+      result = patchToml(removeTomlFields(result, [path]), { [path]: value });
       continue;
     }
     const parent = tables.filter(t => t.kind === 'standard' && path.startsWith(`${keyPath(t.key)}.`))
