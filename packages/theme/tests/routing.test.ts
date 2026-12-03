@@ -182,6 +182,25 @@ test('feed readers receive literal summary text, HTML excerpts and entry-relativ
   assert.doesNotMatch(atom, /After/);
 });
 
+test('untitled feed entries use the excerpt boundary and readable HTML text', () => {
+  const doc = document('untitled', { title: '', description: '', html: '<p>Beyond the marker</p>', excerpt: '' });
+  const site = fixture([doc]);
+  const render = (kind: string) => renderFeed(site, feeds(site).find(feed => feed.path === kind)!);
+  for (const kind of ['rss', 'articles', 'atom']) {
+    assert.ok(render(kind).includes(`<title>${doc.url}</title>`));
+    assert.doesNotMatch(render(kind), /Beyond the marker/);
+  }
+  doc.excerpt = '<p title="a > b">Read <em>me</em></p>';
+  assert.ok(render('rss').includes('<title>Read me</title>'));
+  delete doc.excerpt;
+  doc.html = '<style>p{color:red}</style><p hidden>Draft note</p><p>Sun<strong>set</strong></p><p><img alt="A &amp; B" src="sky.png"></p>';
+  assert.ok(render('rss').includes('<title>Sunset A &amp; B</title>'));
+  assert.ok(render('atom').includes('<summary type="text">Sunset A &amp; B</summary>'));
+  doc.kind = 'thread';
+  doc.excerpt = '<img alt="Sun &amp; sky" src="sky.png">';
+  for (const kind of ['rss', 'threads', 'timeline']) assert.ok(render(kind).includes('<title>Sun &amp; sky</title>'));
+});
+
 test('default RSS timelines apply opt-outs before limits and keep localized collection membership', () => {
   const section = document('series', { kind: 'section', layout: 'collection-detail', relativePath: 'collections/s/_index.md', url: '/custom-series/' });
   const chapter = document('chapter', { kind: 'page', relativePath: 'collections/s/nested/chapter.md', ancestors: [section.relativePath, 'collections/s/nested/_index.md'] });
