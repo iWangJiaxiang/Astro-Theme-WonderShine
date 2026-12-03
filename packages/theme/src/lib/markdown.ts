@@ -258,7 +258,14 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
       const start = new Token('link_open', 'a', 1);
       start.attrs = [['class', 'heading-anchor'], ['href', `#${id}`], ['aria-label', `Anchor link for: ${id}`]];
       const end = new Token('link_close', 'a', -1);
-      inline.children = [start, ...(inline.children || []), end];
+      const children = inline.children || [];
+      if (children.some(token => token.type === 'link_open' || (token.type === 'html_inline' && /<a(?:\s|>)/i.test(token.content)))) {
+        const marker = new Token('text', '', 0);
+        marker.content = ' #';
+        inline.children = [...children, start, marker, end];
+      } else {
+        inline.children = [start, ...children, end];
+      }
     }
   }
   const aliases = context.config.headingAliases?.[context.document.path] || {};

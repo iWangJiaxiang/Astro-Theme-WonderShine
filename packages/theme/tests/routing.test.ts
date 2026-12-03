@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
-import { loadSite } from '../src/lib/content';
+import { loadSite, paginationSize } from '../src/lib/content';
 import { subscriptionUrl } from '../src/lib/locale';
 import { feeds, renderFeed } from '../src/lib/feeds';
 import { activeTimestamp, articles, descendants, events, internalReference, isPublic, threads, taxonomySlug, topicItems, topics } from '../src/lib/queries';
@@ -85,6 +85,17 @@ test('internal article references resolve visible translations and reject unsupp
   assert.equal(internalReference(site, chapter.relativePath, 'en'), chapter);
   for (const source of [album.relativePath, 'articles/_index.md', 'articles/../secret.md', 'articles\\secret.md', 'https://other.test/article.md']) {
     assert.equal(internalReference(site, source, 'en'), undefined, source);
+  }
+});
+
+test('pagination rejects invalid section and taxonomy sizes before allocating pages', () => {
+  assert.equal(paginationSize('2', 'articles/_index.md'), 2);
+  assert.equal(paginationSize(undefined, 'articles/_index.md'), 0);
+  for (const size of [-1, 0.5, Infinity, 'invalid']) {
+    assert.throws(() => paginationSize(size, 'articles/_index.md'), /paginate_by in articles\/_index/);
+    const site = fixture([document('one')]);
+    site.config.taxonomies[0].paginate_by = size;
+    assert.throws(() => routes(site), /paginate_by in \/tags\//);
   }
 });
 

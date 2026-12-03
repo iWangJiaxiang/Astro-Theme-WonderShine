@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readdir, writeFile, copyFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -31,19 +32,20 @@ const sourceIcon = bundleDirectory ? join(bundleDirectory, 'app-icon-1024.png')
   : 'apps/studio/src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png';
 await copyFile(sourceIcon, join(output, 'app-icon-1024.png'));
 const listing = JSON.parse(run(['simctl', 'list', 'devices', 'available', '-j']));
-const devices = Object.entries(listing.devices).filter(([runtime]) => runtime.includes('iOS'))
+const models = Object.entries(listing.devices)
+  .filter(([runtime]) => /\.iOS-26(?:-|$)/.test(runtime))
   .sort(([left], [right]) => right.localeCompare(left, 'en', { numeric: true }))
-  .flatMap(([, list]) => list);
-const device = devices.find(device => device.name.startsWith('iPhone') && device.isAvailable);
-assert.ok(device, 'An iPhone simulator is required');
-console.log(`Launching ${plist.DTSDKName} build on ${device.name}`);
+  .flatMap(([runtime, devices]) => devices.map(device => ({ ...device, runtime })));
+const model = models.find(device => device.isAvailable && device.name.startsWith('iPhone') && device.deviceTypeIdentifier);
+assert.ok(model, 'An available iPhone model for the iOS 26 runtime is required');
+const udid = run(['simctl', 'create', `Studio smoke ${randomUUID()}`, model.deviceTypeIdentifier, model.runtime]).trim();
+console.log(`Launching ${plist.DTSDKName} build on a new ${model.name} (${model.runtime}, ${udid})`);
 try {
-  if (device.state !== 'Booted') run(['simctl', 'boot', device.udid]);
-  run(['simctl', 'bootstatus', device.udid, '-b'], 240000);
-  run(['simctl', 'status_bar', device.udid, 'override', '--time', '9:41', '--dataNetwork', 'wifi', '--wifiMode', 'active', '--wifiBars', '3', '--batteryState', 'charged', '--batteryLevel', '100']);
-  run(['simctl', 'install', device.udid, app]);
-  const launchArgs = ['simctl', 'launch', device.udid, plist.CFBundleIdentifier];
-  run(['simctl', 'ui', device.udid, 'appearance', 'light']);
+  run(['simctl', 'bootstatus', udid, '-b'], 240000);
+  run(['simctl', 'status_bar', udid, 'override', '--time', '9:41', '--dataNetwork', 'wifi', '--wifiMode', 'active', '--wifiBars', '3', '--batteryState', 'charged', '--batteryLevel', '100']);
+  run(['simctl', 'install', udid, app]);
+  const launchArgs = ['simctl', 'launch', udid, plist.CFBundleIdentifier];
+  run(['simctl', 'ui', udid, 'appearance', 'light']);
   let launch;
   try {
     launch = run(launchArgs, 60_000);
@@ -52,15 +54,15 @@ try {
     // On a new runtime FrontBoard may leave the first open request pending
     // without spawning the app. Keep the installed binary and restart the simulator.
     console.log('The simulator did not complete its launch request. Restarting the installed simulator once.');
-    run(['simctl', 'shutdown', device.udid]);
-    run(['simctl', 'bootstatus', device.udid, '-b'], 240000);
+    run(['simctl', 'shutdown', udid]);
+    run(['simctl', 'bootstatus', udid, '-b'], 240000);
     launch = run(launchArgs);
   }
   for (const appearance of ['light', 'dark']) {
     const dark = appearance === 'dark';
     if (dark) {
-      run(['simctl', 'terminate', device.udid, plist.CFBundleIdentifier]);
-      run(['simctl', 'ui', device.udid, 'appearance', 'dark']);
+      run(['simctl', 'terminate', udid, plist.CFBundleIdentifier]);
+      run(['simctl', 'ui', udid, 'appearance', 'dark']);
       run(launchArgs);
     }
     const capture = join(output, dark ? 'studio-launch-dark.png' : 'studio-launch.png');
@@ -68,7 +70,7 @@ try {
     let painted = false;
     do {
       await new Promise(resolve => setTimeout(resolve, 2000));
-      run(['simctl', 'io', device.udid, 'screenshot', capture]);
+      run(['simctl', 'io', udid, 'screenshot', capture]);
       const { data, info } = await sharp(capture).resize({ width: 160 }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
       // The full-width submit button distinguishes the painted form from the OS launch screen.
       for (let y = Math.floor(info.height * 0.20); y < info.height * 0.90 && !painted; y++) {
@@ -89,13 +91,13 @@ try {
       }
     } while (!painted && Date.now() < deadline);
     if (!painted) {
-      const diagnostics = run(['simctl', 'spawn', device.udid, 'log', 'show', '--last', '2m', '--style', 'compact',
+      const diagnostics = run(['simctl', 'spawn', udid, 'log', 'show', '--last', '2m', '--style', 'compact',
         '--predicate', 'process == "' + plist.CFBundleExecutable + '" OR (process == "com.apple.WebKit.WebContent" AND messageType == error)']);
       await writeFile(join(output, 'launch-diagnostics.log'), diagnostics);
     }
     assert.ok(painted, `The workspace connection screen must appear after a ${appearance} launch`);
   }
-  await writeFile(join(output, 'result.json'), JSON.stringify({ identifier: plist.CFBundleIdentifier, icon: 'AppIcon', device: device.name, launch: launch.trim(), checks: ['compiled icon references', 'install', 'light launch', 'dark launch', 'screenshots'], limitation: 'Pinch, keyboard and assistive interactions still require device acceptance.' }, null, 2));
+  await writeFile(join(output, 'result.json'), JSON.stringify({ identifier: plist.CFBundleIdentifier, icon: 'AppIcon', device: model.name, runtime: model.runtime, udid, launch: launch.trim(), checks: ['compiled icon references', 'install', 'light launch', 'dark launch', 'screenshots'], limitation: 'Pinch, keyboard and assistive interactions still require device acceptance.' }, null, 2));
 } finally {
-  run(['simctl', 'shutdown', device.udid]);
+  run(['simctl', 'delete', udid]);
 }

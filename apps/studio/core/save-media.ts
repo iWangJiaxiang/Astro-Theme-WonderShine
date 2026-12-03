@@ -14,7 +14,7 @@ export function saveMediaValues(path: string, text: string): string[] {
   let body = '';
   if (path.endsWith('.json')) strings(JSON.parse(text));
   else if (path.endsWith('.toml')) strings(parse(text));
-  else if (text.startsWith('+++')) {
+  else if (/^\uFEFF?\+\+\+/.test(text)) {
     const document = splitDocument(text); strings(parse(document.header)); body = document.body;
   } else body = text;
   if (body) walkTokens(lexer(body), token => {
