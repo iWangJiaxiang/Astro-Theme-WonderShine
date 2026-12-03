@@ -14,6 +14,14 @@ test('adds missing fields to the correct table without reparenting existing keys
   const result = patchToml('title="A"\n[extra]\ncover="x"\n[other]\nx=1\n', { description: 'D', 'extra.enabled': true, 'taxonomies.tags': ['a'] });
   assert.deepEqual(parse(result), { title: 'A', description: 'D', extra: { cover: 'x', enabled: true }, other: { x: 1 }, taxonomies: { tags: ['a'] } });
 });
+test('replacing a settings group clears dotted definitions and explicit subtables together', () => {
+  const source = 'post.tags.enabled=true\npost.other=2 # keep\n[post.tags.labels]\nen="Old"\n[unrelated]\nvalue=3\n';
+  const patched = patchToml(source, { 'post.tags': ['new'] });
+  assert.deepEqual(parse(patched), { post: { tags: ['new'], other: 2 }, unrelated: { value: 3 } });
+  assert.ok(patched.includes('post.other=2 # keep'));
+  const withinTable = patchToml('[post]\ntags.enabled=true\nother=2\n', { 'post.tags': ['new'] });
+  assert.deepEqual(parse(withinTable), { post: { tags: ['new'], other: 2 } });
+});
 test('replaces an array of tables without removing adjacent tables or comments', () => {
   const source = '[post]\na=1\n[[post.tags]]\nid="old"\n# keep between\n[[post.tags]]\nid="two"\n# next section\n[menu]\nnav=[]\n';
   const result = patchToml(source, { 'post.tags': [{ id: 'new', name: '新标签', index: 1 }] });

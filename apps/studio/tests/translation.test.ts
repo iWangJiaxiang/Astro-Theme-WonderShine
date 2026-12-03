@@ -65,6 +65,37 @@ test('provider errors, malformed JSON and missing protected tokens never create 
     assert.equal(await repo.read('content/articles/story/index.en.md'), null);
   }
 });
+test('AI translation retains empty source fields and rejects a lost description before writing', async t => {
+  const { repo, content, source } = await fixture(t);
+  const input = { path: source.path, revision: source.revision, language: 'en' };
+  const service = new TranslationService(repo, settings, async (_url, init) => {
+    const fields = JSON.parse(JSON.parse(String(init?.body)).messages[1].content);
+    return response(JSON.stringify({ ...fields, description: ' ', body: fields.body || 'Added body' }));
+  });
+  await assert.rejects(service.create(input), /不完整结果/);
+  assert.equal(await repo.read('content/articles/story/index.en.md'), null);
+  await content.saveDocument(source.path, { description: '' }, '', source.revision);
+  const empty = await content.document(source.path);
+  const saved = await service.create({ ...input, revision: empty.revision });
+  const translated = await content.document(saved.path);
+  assert.equal(translated.body, '');
+  assert.equal(translated.metadata.description, '');
+});
+
+test('translation rejects repeated or renumbered copies of a protected fragment', async t => {
+  const { repo, source } = await fixture(t);
+  for (const zeroPadding of ['', '0']) {
+    const service = new TranslationService(repo, settings, async (_url, init) => {
+      const fields = JSON.parse(JSON.parse(String(init?.body)).messages[1].content);
+      const token = fields.body.match(/(__STUDIO_KEEP_[0-9a-f]+_)(\d+)__/);
+      assert.ok(token);
+      fields.body += token[1] + zeroPadding + token[2] + '__';
+      return response(JSON.stringify(fields));
+    });
+    await assert.rejects(service.create({ path: source.path, revision: source.revision, language: 'en' }), /保留代码或链接/);
+    assert.equal(await repo.read('content/articles/story/index.en.md'), null);
+  }
+});
 test('unreviewed translations cannot publish; text edits reset review unless explicitly reviewed again', async t => {
   const { content, source, service } = await fixture(t);
   const result = await service.create({ path: source.path, revision: source.revision, language: 'en' });

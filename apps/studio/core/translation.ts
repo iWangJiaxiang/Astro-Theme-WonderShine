@@ -48,14 +48,20 @@ function protect(fields: Translatable) {
     return [key, maskFences(String(value), keep).replace(pattern, keep)];
   })) as unknown as Translatable;
   function restore(output: Translatable): Translatable {
-    const combined = Object.values(output).join('\n');
-    for (let i = 0; i < originals.length; i++) {
-      if (combined.split(`__${prefix}${i}__`).length !== 2 || !output[owners[i] as keyof Translatable].includes(`__${prefix}${i}__`)) throw new StudioError(502, '译文未保留代码或链接，请重试');
-    }
-    return Object.fromEntries(Object.entries(output).map(([key, value]) => [key, String(value).replace(new RegExp(`__${prefix}(\\d+)__`, 'g'), (_match: string, index: string) => {
-      if (originals[Number(index)] === undefined) throw new StudioError(502, '译文未保留代码或链接，请重试');
-      return originals[Number(index)];
-    })])) as unknown as Translatable;
+    const seen = new Set<string>();
+    const placeholders = new RegExp(`__${prefix}(\\d+)__`, 'g');
+    const restored = Object.fromEntries(Object.entries(output).map(([key, value]) => [key,
+      String(value).replace(placeholders, (_match: string, index: string) => {
+        const position = Number(index);
+        if (String(position) !== index || owners[position] !== key || seen.has(index)) {
+          throw new StudioError(502, '译文未保留代码或链接，请重试');
+        }
+        seen.add(index);
+        return originals[position];
+      }),
+    ])) as unknown as Translatable;
+    if (seen.size !== originals.length) throw new StudioError(502, '译文未保留代码或链接，请重试');
+    return restored;
   }
   return { masked, restore };
 }
@@ -109,10 +115,10 @@ export class TranslationService {
       const protectedText = protect(fields);
       const output = await this.generate(protectedText.masked, target.sourceLanguage, input.language);
       translated = protectedText.restore(output);
-      if (!fields.title) translated.title = '';
-      if (!fields.description) translated.description = '';
-      if (fields.title.trim() && !translated.title.trim()) throw new StudioError(502, '翻译服务返回了不完整结果，请重试');
-      if (fields.body.trim() && !translated.body.trim()) throw new StudioError(502, '翻译服务返回了不完整结果，请重试');
+      for (const key of ['title', 'description', 'body'] as const) {
+        if (!fields[key].trim()) translated[key] = fields[key];
+        else if (!translated[key].trim()) throw new StudioError(502, '翻译服务返回了不完整结果，请重试');
+      }
     }
     const names = taxonomyNames(config, input.language);
     const removedTaxonomies = Object.keys(metadata.taxonomies || {}).filter(name => !names.has(name)).map(name => `taxonomies.${name}`);
