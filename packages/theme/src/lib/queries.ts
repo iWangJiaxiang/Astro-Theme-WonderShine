@@ -82,6 +82,23 @@ export function internalReference(site: Site, source: string, lang: string): Doc
     if (candidate) return candidate;
   }
 }
+export function articleReferences(site: Site, doc: Document, lang: string, limit = 12) {
+  const result: { url: string; title: string; chosen?: Document }[] = [];
+  if (!Array.isArray(doc.extra.references)) return result;
+  for (const ref of doc.extra.references.slice(0, limit)) {
+    if (ref?.kind === 'internal' && typeof ref.path === 'string') {
+      const chosen = internalReference(site, ref.path, lang);
+      if (chosen) result.push({ url: chosen.url, title: chosen.title || chosen.url, chosen });
+    } else if (ref?.kind === 'external' && typeof ref.url === 'string') {
+      const url = URL.parse(ref.url);
+      if (url && ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) {
+        result.push({ url: url.href, title: typeof ref.title === 'string' && ref.title ? ref.title : ref.url });
+      }
+    }
+  }
+  return result;
+}
+
 export function descendants(site: Site, section: Document) {
   const prefix = section.relativePath.replace(/_index(?:\.[^/]+)?\.md$/, '');
   return site.documents.filter(d => d.lang === section.lang && d.relativePath.startsWith(prefix) && isPublic(d, site)).sort((a,b) => a.weight - b.weight || byDate(a,b));
