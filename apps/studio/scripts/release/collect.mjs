@@ -9,9 +9,10 @@ if (!/^(linux|windows|macos)-(x64|arm64)$|^(android|ios)$/.test(platform)) throw
 const output = resolve('temp/studio-artifacts');
 await mkdir(output, { recursive: true });
 const assets = [];
-async function visit(path) {
+async function visit(path, linuxExtension) {
   for (const entry of await readdir(path, { withFileTypes: true })) {
     const full = join(path, entry.name);
+    if (linuxExtension && !(entry.isFile() && (entry.name.endsWith(linuxExtension) || entry.name.endsWith(linuxExtension + '.sig')))) continue;
     if (entry.isSymbolicLink() || (platform.startsWith('macos-') && entry.isDirectory() && entry.name.endsWith('.app'))) continue;
     if (platform === 'android' && entry.isFile() && entry.name.endsWith('.aab')) continue;
     const simulator = platform === 'ios' && process.env.STUDIO_RELEASE !== 'true' && entry.isDirectory() && entry.name.endsWith('.app');
@@ -30,7 +31,15 @@ async function visit(path) {
     }
   }
 }
-await visit(process.env.STUDIO_BUNDLE_DIR);
+const bundleDir = process.env.STUDIO_BUNDLE_DIR;
+if (platform.startsWith('linux-')) {
+  // Tauri also stages its own AppImage tools below the bundle directories.
+  for (const [directory, extension] of [['appimage', '.AppImage'], ['deb', '.deb'], ['rpm', '.rpm']]) {
+    await visit(join(bundleDir, directory), extension);
+  }
+} else {
+  await visit(bundleDir);
+}
 if (!assets.length) throw new Error(`No installable output found for ${platform}`);
 if (platform === 'android' && process.env.STUDIO_RELEASE === 'true' && (!assets.some(n => n.endsWith('.apk')) || assets.some(n => /unsigned|debug/.test(n)))) throw new Error('Release requires signed APK outputs');
 if (platform === 'ios' && process.env.STUDIO_RELEASE === 'true' && !assets.some(n => n.endsWith('.ipa'))) throw new Error('Release requires an IPA');
