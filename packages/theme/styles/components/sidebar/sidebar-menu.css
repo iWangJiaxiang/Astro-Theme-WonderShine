@@ -766,12 +766,9 @@ li.card-archive-list-item {
 /* -------------------- 订阅卡片 -------------------- */
 
 .rss-plan-list {
-    display: flex;
-    width: 100%;
-    flex-direction: row;
-    flex-wrap: wrap;
-    margin: 0 -4px;
-    position: relative
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 8px;
 }
 
 .rss-plan-item.rss-plan-wechat {
@@ -792,12 +789,10 @@ li.card-archive-list-item {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    min-width: 240px;
-    height: 240px;
-    margin: 4px auto;
+    min-width: 0;
+    min-height: 144px;
     overflow: hidden;
     text-decoration: none;
-    width: calc(100% / 3 - 8px);
     filter: brightness(1);
     transition: .3s
 }
@@ -813,46 +808,37 @@ li.card-archive-list-item {
 .rss-plan-description {
     font-size: 16px;
     color: var(--wjx-white);
-    margin: 26px 0 0 30px;
+    margin: 18px 20px 0;
     line-height: 20px
 }
 
-img.rss-plan-icon {
-    position: absolute;
-    bottom: -50px;
-    right: -20px;
-    height: 140px;
-    user-select: none;
-    -webkit-user-drag: none;
-    transition: all 1.2s cubic-bezier(.39, .575, .565, 1);
-    transform-origin: bottom right;
-    filter: blur(8px);
-    opacity: .6
-}
-
-.rss-plan-item:hover img.rss-plan-icon {
-    bottom: -40px;
-    right: -10px;
-    filter: blur(0);
-    opacity: 1
+#article-container img.rss-plan-icon {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    width: 32px;
+    height: 32px;
+    margin: 0;
 }
 
 .rss-plan-info-group {
-    position: relative;
-    margin: 0 0 26px 30px;
-    color: var(--wjx-white)
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 4px 12px;
+    margin: 18px 20px;
+    color: var(--wjx-white);
 }
 
 .rss-plan-title {
-    font-size: 36px;
+    font-size: 24px;
     font-weight: 700;
-    width: fit-content;
-    line-height: 1
+    line-height: 1.2;
+    overflow-wrap: anywhere;
 }
 
 .rss-plan-info {
-    width: fit-content;
-    opacity: .6
+    grid-column: 1;
 }
 
 #article-container a:not(.fancybox).rss-plan-item:hover {
@@ -981,9 +967,6 @@ span.post-meta-position {
         display: none;
     }
 
-    .rss-plan-item {
-        width: 100%
-    }
 }
 
 /* -------------------- max-width: 900px -------------------- */
@@ -1011,18 +994,6 @@ span.post-meta-position {
 @media screen and (min-width: 901px) {
     #aside-content #card-toc {
         right: 0px !important;
-    }
-}
-
-/* -------------------- max-width: 1024px -------------------- */
-
-@media screen and (max-width: 1024px) {
-    .rss-plan-item {
-        width: calc(100% / 2 - 4px)
-    }
-
-    .rss-plan-item:first-child {
-        width: 100%
     }
 }
 

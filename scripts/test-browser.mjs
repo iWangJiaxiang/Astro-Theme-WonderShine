@@ -128,7 +128,13 @@ export async function checkBrowser(options = demo) {
             assert.match(await rss.text(), /<rss version="2.0"/);
           }
           if (!prefix) {
-            await subscriptionPage.$eval('.rss-plan-rss', link => link.scrollIntoView({block:'center'}));
+            await subscriptionPage.setViewport({width:390,height:844,deviceScaleFactor:1});
+            await subscriptionPage.$eval('.rss-plan-list', list => list.scrollIntoView({block:'center'}));
+            assert.ok(await subscriptionPage.$$eval('.rss-plan-item', cards => cards.every(card => {
+              const title = card.querySelector('.rss-plan-title').getBoundingClientRect();
+              const icon = card.querySelector('img').getBoundingClientRect();
+              return title.right <= icon.left && icon.right <= innerWidth;
+            })));
             await subscriptionPage.waitForFunction(() => !document.querySelector('#loading-box .loading-bg') || getComputedStyle(document.querySelector('#loading-box .loading-bg')).visibility === 'hidden', {polling:100});
             await subscriptionPage.screenshot({path:path.join(screenshots, 'blog-subscriptions.png')});
           }
