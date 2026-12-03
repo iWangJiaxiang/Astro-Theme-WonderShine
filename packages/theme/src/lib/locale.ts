@@ -1,6 +1,7 @@
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse } from 'smol-toml';
+import { defaultFeedFilename } from './feed-config';
 import { themePath } from './theme-paths';
 import type { Site, Document } from './types';
 import { isPublic, taxonomySlug } from './queries';
@@ -70,6 +71,16 @@ export function localizeUrl(path: string, lang: string, site: Site): string {
   }
   return path;
 }
+export function subscriptionUrl(site: Site, lang: string): string | undefined {
+  const home = localeHome(lang, site);
+  const localized = localizeUrl('/subscribe/', lang, site);
+  const page = [...site.documents, ...site.sections].find(doc =>
+    doc.lang === lang && (doc.url === home + 'subscribe/' || doc.url === localized || doc.aliases.includes(home + 'subscribe/')) && isPublic(doc, site));
+  if (page) return page.url;
+  const filename = defaultFeedFilename(site.config, lang);
+  return filename && home + filename;
+}
+
 export function languageDestinations(site: Site, lang: string, doc?: Document) {
   return site.languages.map(code => {
     const version = code === doc?.lang && isPublic(doc, site) ? doc : doc?.translations?.find(item => item.lang === code && isPublic(item, site));

@@ -115,6 +115,22 @@ export async function checkBrowser(options = demo) {
       }
       if (options === demo && ['home', 'chinese'].includes(name)) {
         const prefix = name === 'chinese' ? '/zh-CN' : '';
+        const subscribe = await page.$eval('#footer-bar a[href$="/subscribe/"]', a => a.pathname);
+        assert.equal(subscribe, prefix + '/subscribe/');
+        const subscriptionPage = await browser.newPage();
+        try {
+          await subscriptionPage.goto(origin + subscribe);
+          const feed = await subscriptionPage.$eval('.rss-plan-rss', a => a.pathname);
+          assert.equal(feed, prefix + '/rss.xml');
+          const rss = await fetch(origin + feed);
+          assert.equal(rss.status, 200);
+          assert.match(await rss.text(), /<rss version="2.0"/);
+          if (!prefix) {
+            await subscriptionPage.$eval('.rss-plan-rss', link => link.scrollIntoView({block:'center'}));
+            await subscriptionPage.waitForFunction(() => !document.querySelector('#loading-box .loading-bg') || getComputedStyle(document.querySelector('#loading-box .loading-bg')).visibility === 'hidden', {polling:100});
+            await subscriptionPage.screenshot({path:path.join(screenshots, 'blog-subscriptions.png')});
+          }
+        } finally { await subscriptionPage.close(); }
         const thread = prefix + '/threads/11111111-2222-4333-8444-555555555555/';
         const timeline = prefix + '/timeline/';
         const menu = '#nav .menus_item > a[href="' + prefix + '/threads/"]';

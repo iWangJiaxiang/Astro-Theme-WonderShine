@@ -24,7 +24,6 @@ export async function prepareBrowserFixture(site) {
     'extra.about_reward.sponsors':[{name:'Example A',date:'2020-01-01'},{name:'Example B',date:'2020-01-02'}],
   }));
   await writeFile(join(assetRoot,'data/friends.json'),JSON.stringify({groups:[{name:'Examples',links:[{name:'Example',url:'https://example.com',logo:'/img/logo.webp'}]}]}));
-  const subscribe=join(site,'content/pages/subscribe.md');await writeFile(subscribe,(await readFile(subscribe,'utf8'))+'\n{{ subscribe_list() }}\n');
   for(const [file,layout]of [['docs/_index.md','collection-category'],['docs/user/_index.md','collection-detail'],['docs/user/01 intro.md','collection-content']]){
     const target=join(site,'content/collections',file);await mkdir(join(target,'..'),{recursive:true});await writeFile(target,`+++\ntitle="Guide"\nlayout="${layout}"\ndate=2020-01-01\n+++\nA fictional guide for browser testing.\n`);
   }
