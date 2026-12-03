@@ -12,6 +12,6 @@
   },
   "dependencies": {
     "@wondershine/theme": "0.3.2-canary.47042511758",
-    "astro": "7.4.4"
+    "astro": "7.4.14"
   }
 }
