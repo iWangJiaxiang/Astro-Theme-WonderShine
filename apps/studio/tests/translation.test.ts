@@ -14,7 +14,7 @@ const response = (text: string) => new Response(JSON.stringify({ choices: [{ fin
 const successfulFetch: typeof fetch = async (_url, init) => {
   const payload = JSON.parse(String(init?.body));
   const source = JSON.parse(payload.messages[1].content);
-  return response(JSON.stringify({ title: 'Translated title', description: 'Translated description', body: source.body.replace('你好', 'Hello') }));
+  return response(JSON.stringify({ title: 'Translated title', description: 'Translated description', body: source.body.replace('你好', 'Hello').replaceAll('more', '更多') }));
 };
 async function fixture(t: { after(fn: () => Promise<void>): void }, fetcher = successfulFetch) {
   const root = await mkdtemp(join(tmpdir(), 'studio-translation-'));
@@ -22,7 +22,7 @@ async function fixture(t: { after(fn: () => Promise<void>): void }, fetcher = su
   await writeFile(join(root, 'config.toml'), 'default_language="zh-CN"\n[languages.en]\n');
   const repo = new LocalRepository(root), content = new ContentService(repo);
   const path = 'content/articles/story/index.md';
-  const body = '你好\n\n```js\nconst text = "你好";\n```\n\n`你好` [链接](https://example.com/a)\n\n{{ image(src="photo.png") }}';
+  const body = '你好\n\n```js\nconst text = "你好";\n```\n\n`你好` [链接](https://example.com/a)\n\n{{ image(src="photo.png") }}\n\n<!--\nmore\n-->';
   await repo.write(path, '+++\ntitle="原文"\ndescription="摘要"\ndate=2020-01-01\ndraft=false\n[extra]\ncustom="preserve"\n+++\n' + body, null);
   const source = await content.document(path);
   return { root, repo, content, source, service: new TranslationService(repo, settings, fetcher) };
@@ -38,6 +38,7 @@ test('AI translation creates a new review-required draft and preserves source an
   assert.match(translated.body, /const text = "你好"/);
   assert.ok(translated.body.includes('`你好` [链接](https://example.com/a)'));
   assert.ok(translated.body.includes('{{ image(src="photo.png") }}'));
+  assert.ok(translated.body.includes('<!--\nmore\n-->'));
   assert.equal((await repo.read(source.path))?.revision, source.revision);
   await assert.rejects(service.create({ path: source.path, revision: source.revision, language: 'en' }), /译文已存在/);
 });
