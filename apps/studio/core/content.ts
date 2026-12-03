@@ -128,13 +128,11 @@ export function splitDocument(source: string): { header: string; body: string; s
 export function updateDocument(source: string, changes: Record<string, unknown>, body: string): string {
   const doc = splitDocument(source);
   const delimiterEnd = source.length - doc.body.length;
-  let header = doc.header;
-  const clearedDates = Object.keys(changes).filter(key => ['date', 'updated'].includes(key) && changes[key] === '');
-  if (clearedDates.length) {
-    const entries = parseForESLint(header).ast.body[0].body.filter(node => node.type === 'TOMLKeyValue' && clearedDates.includes(keyPath(node.key)));
-    for (const node of entries.sort((a, b) => b.range[0] - a.range[0])) header = header.slice(0, node.range[0]) + header.slice(node.range[1]);
-  }
-  return source.slice(0, doc.start) + patchToml(header, Object.fromEntries(Object.entries(changes).filter(([key]) => !clearedDates.includes(key)))) + source.slice(doc.end, delimiterEnd) + body;
+  const cleared = Object.keys(changes).filter(key =>
+    (['date', 'updated'].includes(key) && changes[key] === '') || (key === 'generate_feeds' && changes[key] === null));
+  const header = removeTomlFields(doc.header, cleared);
+  const edits = Object.fromEntries(Object.entries(changes).filter(([key]) => !cleared.includes(key)));
+  return source.slice(0, doc.start) + patchToml(header, edits) + source.slice(doc.end, delimiterEnd) + body;
 }
 
 /** Expose calendar values exactly as authored, including offsets and sub-millisecond precision. */

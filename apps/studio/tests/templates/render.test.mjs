@@ -140,13 +140,22 @@ test('subscription cards render configured URLs with HTML escaping', async t => 
   assert.match(html, /class="rss-plan-item rss-plan-rss" href="\/custom-feed.xml"/);
 });
 
-test('subscription cards expose the generated default feed', async t => {
-  const fixture = await site(t, { generate_feeds: true });
+test('subscription cards and paginated taxonomy discovery link to generated feeds', async t => {
+  const fixture = await site(t, { generate_feeds: true, taxonomies: [{name:'tags', feed:true, paginate_by:1}] });
+  const service = new ContentService(new LocalRepository(fixture.root));
+  for (const slug of ['one', 'two']) {
+    await service.saveDocument(`content/articles/${slug}.md`, { title:slug, date:'2020-01-01', draft:false, 'taxonomies.tags':['design'] }, 'Body', null);
+  }
   fixture.build();
   const html = await fixture.html('subscribe');
   assert.match(html, /<div class="rss-plan-list">/);
   assert.match(html, /class="rss-plan-item rss-plan-wechat" href="\/wechat\/"/);
   assert.doesNotMatch(html, /rss-plan-mail|app.follow.is/);
+  const secondPage = await fixture.html('tags/design/page/2');
+  const advertised = [...secondPage.matchAll(/<link[^>]+type="application\/rss\+xml"[^>]+href="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(advertised[0], '/tags/design/rss.xml');
+  assert.ok(advertised.includes('/rss.xml'));
+  assert.match(await readFile(join(fixture.root, 'dist', advertised[0]), 'utf8'), /<rss version="2.0"/);
   assert.match(await readFile(join(fixture.root, 'dist/rss.xml'), 'utf8'), /<rss version="2.0"/);
   assert.match(html, /class="rss-plan-item rss-plan-rss" href="\/rss.xml"/);
 });

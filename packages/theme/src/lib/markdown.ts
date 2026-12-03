@@ -1,5 +1,5 @@
 import MarkdownIt from 'markdown-it';
-import {defaultFeedFilename} from './feed-config';
+import {defaultFeedFilename, siteFeedFilenames} from './feed-config';
 import {highlightCode} from './code-highlight';
 import footnote from 'markdown-it-footnote';
 import taskLists from 'markdown-it-task-lists';
@@ -69,10 +69,25 @@ function subscriptionMarkup(context: MarkdownContext): string {
   const defaultFeed = defaultFeedFilename(context.config, lang);
   const english = !lang.startsWith('zh');
   const prefix = context.document.lang === (context.config.default_language || 'en') ? '' : `/${context.document.lang}`;
+  const names = siteFeedFilenames(context.config, lang);
+  const labels: Record<string, string> = {
+    'rss.xml': english ? 'Timeline RSS' : '综合时间线 RSS',
+    'timeline.xml': english ? 'Timeline RSS' : '综合时间线 RSS',
+    'articles.xml': english ? 'Articles RSS' : '文章 RSS',
+    'threads.xml': english ? 'Threads RSS' : '动态 RSS',
+    'atom.xml': 'Atom',
+  };
+  const feedCards: { href: string; name: string }[] = [];
+  if (config.rss_url) feedCards.push({href: config.rss_url, name: 'RSS'});
+  else if (defaultFeed) feedCards.push({href: `${prefix}/${defaultFeed}`, name: labels[defaultFeed]});
+  for (const filename of ['articles.xml', 'threads.xml']) {
+    const href = `${prefix}/${filename}`;
+    if (names.includes(filename) && !feedCards.some(card => card.href === href)) feedCards.push({href, name: labels[filename]});
+  }
   const cards = [
     { type: 'wechat', href: config.wechat_url || `${prefix}/wechat/`, name: english ? 'WeChat subscription' : '公众号订阅', detail: english ? 'Selected articles<br>Full text' : '推送精选文章<br>推送全文', recommended: true, icon: 'wechat' },
     { type: 'mail', href: config.follow_url || '', name: english ? 'Follow subscription' : 'Follow 订阅', detail: english ? 'All articles<br>Covers and descriptions' : '推送全部文章<br>推送封面与简介', recommended: true, icon: 'mail' },
-    { type: 'rss', href: config.rss_url || (defaultFeed ? `${prefix}/${defaultFeed}` : ''), name: !config.rss_url && defaultFeed === 'atom.xml' ? 'Atom' : 'RSS', detail: english ? 'Subscribe in a feed reader' : '使用阅读器订阅', recommended: false, icon: 'rss' },
+    ...feedCards.map(({href, name}) => ({type: 'rss', href, name, detail: english ? 'Subscribe in a feed reader' : '使用阅读器订阅', recommended: false, icon: 'rss'})),
   ];
   return `<div class="rss-plan-list">${cards.filter(card => {
     try { return card.href && ['http:', 'https:'].includes(new URL(card.href, 'https://content.invalid').protocol); }

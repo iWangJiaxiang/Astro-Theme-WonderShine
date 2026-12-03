@@ -31,7 +31,7 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
     if (!field) throw new StudioError(400, '不允许修改字段：{path}', { path });
     const valid = field.kind === 'structured' ? Array.isArray(field.default) ? Array.isArray(value) : value !== null && typeof value === 'object' && !Array.isArray(value)
       : field.kind === 'boolean' ? typeof value === 'boolean' : field.kind === 'number' ? typeof value === 'number' && Number.isFinite(value) : typeof value === 'string';
-    if (!valid) throw new StudioError(400, '字段“{path}”的格式不正确', { path });
+    if (!valid && !(path === 'generate_feeds' && value === null)) throw new StudioError(400, '字段“{path}”的格式不正确', { path });
     if (path === 'base_url') {
       let url: URL | undefined;
       try { url = new URL(String(value)); } catch { /* Reject incomplete site addresses below. */ }

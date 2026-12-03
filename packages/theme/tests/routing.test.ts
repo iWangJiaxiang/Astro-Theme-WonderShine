@@ -113,6 +113,9 @@ test('feed generation is opt-in, locale switches are honored and hidden sections
   const site = fixture([chapter], [section]);
   delete site.config.generate_feeds;
   assert.deepEqual(feeds(site).map(feed => feed.path), ['collections/atom', 'collections/rss', 'collections/articles', 'collections/threads', 'collections/timeline']);
+  const rss = renderFeed(site, feeds(site).find(feed => feed.kind === 'rss')!);
+  assert.ok(rss.includes('<link>https://example.test/</link>'));
+  assert.ok(rss.includes('href="https://example.test/collections/rss.xml" rel="self"'));
   site.config.generate_feeds = true;
   site.config.languages.en.generate_feeds = false;
   assert.ok(!feeds(site).some(feed => feed.path.startsWith('en/')));
@@ -183,6 +186,19 @@ test('a dated standalone page is excluded from article and timeline feeds at eve
   for (const feed of feeds(site).filter(feed => feed.lang === site.defaultLanguage)) {
     assert.equal(feed.items.includes(page), feed.kind === 'atom', feed.path);
   }
+});
+
+test('feed metadata tracks generation even when the last item is removed', () => {
+  const thread = document('thread', { kind: 'thread', title: '', html: '<p>A &amp; B &lt;3 &#x1f4f0;</p>' });
+  const site = fixture([thread, document('article')]);
+  const rss = () => renderFeed(site, feeds(site).find(feed => feed.path === 'rss')!);
+  assert.ok(rss().includes('<title>A &amp; B &lt;3 📰</title>'));
+  site.documents.forEach(doc => { doc.extra.in_feed = false; });
+  assert.doesNotMatch(rss(), /<item>|lastBuildDate/);
+  const before = Date.now();
+  const atom = renderFeed(site, feeds(site).find(feed => feed.path === 'atom')!);
+  const updated = Date.parse(/<updated>([^<]+)<\/updated>/.exec(atom)![1]);
+  assert.ok(updated >= before && updated <= Date.now());
 });
 
 test('RSS shares only public references that allow syndication', () => {

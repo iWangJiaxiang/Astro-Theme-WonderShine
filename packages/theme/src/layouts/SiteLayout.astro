@@ -7,13 +7,13 @@ import Chrome from '../components/shell/Chrome.astro';
 import RecentComments from '../components/shell/RecentComments.astro';
 import {browserConfig} from '../components/shell/config';
 import {localizeConfig,localeHome,languageDestinations,t} from '../lib/locale';
-import {defaultFeedFilenames,siteFeedFilenames} from '../lib/feed-config';
+import {defaultFeedFilenames,feedFilenames,siteFeedFilenames} from '../lib/feed-config';
 import {sectionFeedFilenames} from '../lib/feeds';
 import {articles} from '../lib/queries';
 import '../styles/shell.css';
 import '../styles/responsive.css';
 import type {Site,Document} from '../lib/types';
-interface Props {site:Site;lang:string;title:string;description?:string;canonical?:string;document?:Document;pageType?:string;bodyClass?:string;}
+interface Props {site:Site;lang:string;title:string;description?:string;canonical?:string;feedBase?:string;document?:Document;pageType?:string;bodyClass?:string;}
 const {site,lang,title,document:doc,pageType='page',bodyClass=''}=Astro.props;
 const config=localizeConfig(site,lang), e=config.extra;
 // Route names select components; the theme expects only page/post document classes.
@@ -32,7 +32,10 @@ const configuredFont=typeof e.style.font_family==='string'?e.style.font_family.t
 const fontStyles=configuredFont&&/^[\p{L}\p{N} ,"'_-]+$/u.test(configuredFont)
   ? `:root{--site-font-family:${configuredFont},"Hiragino Sans GB","Microsoft YaHei",sans-serif}body{font-family:var(--site-font-family)}#aside-content .author-info__description,#aside-content .author-info__name,#site-name,#site-subtitle,#site-title,#error-wrap .error-content .error-info{font-family:var(--site-font-family)}` : '';
 const abstractMode=/^[a-z0-9-]+$/i.test(e.post.abstract?.mode||'')?e.post.abstract.mode:'local';
-const feedNames=siteFeedFilenames(site.config,lang);
+const feedScopes = [
+  ...(Astro.props.feedBase ? [{base:Astro.props.feedBase, names:feedFilenames(site.config,lang), title}] : []),
+  {base:localeHome(lang,site), names:siteFeedFilenames(site.config,lang), title:config.title},
+];
 const articleURLs=articles(site,lang).map(item=>item.url);
 const isPost=htmlType==='post';
 const hasCode=Boolean(e.code.enable && (/<pre[\s>]/.test(doc?.html || '') || ['threads','taxonomy'].includes(pageType) && site.documents.some(item => item.lang===lang && item.kind==='thread' && /<pre[\s>]/.test(item.html))));
@@ -58,7 +61,7 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   {pageType==='links'&&<meta name="robots" content="none"/>}
   {languageDestinations(site,lang,doc).filter(item=>item.translated).map(item=><link class="activity-hreflang" rel="alternate" hreflang={item.code} href={new URL(item.url,config.base_url).href}/>)}
   {doc?.layout==='collection-detail'&&sectionFeedFilenames(site,doc).includes('rss.xml')&&<link rel="alternate" type="application/rss+xml" title={doc.title} href={doc.url+'rss.xml'}/>}
-  {defaultFeedFilenames.filter(name=>feedNames.includes(name)).map(name=><link rel="alternate" type={name==='atom.xml'?'application/atom+xml':'application/rss+xml'} title={['rss.xml','atom.xml'].includes(name)?config.title:`${config.title} - ${t(name.slice(0,-4),lang,site,'activity')}`} href={localeHome(lang,site)+name}/>)}
+  {feedScopes.map(scope=>defaultFeedFilenames.filter(name=>scope.names.includes(name)).map(name=><link rel="alternate" type={name==='atom.xml'?'application/atom+xml':'application/rss+xml'} title={['rss.xml','atom.xml'].includes(name)?scope.title:`${scope.title} - ${t(name.slice(0,-4),lang,site,'activity')}`} href={scope.base+name}/>))}
   <link rel="manifest" href="/manifest.json"/><link rel="icon" href={e.site.favicon||e.site.logo}/><link rel="apple-touch-icon" href={e.site.logo}/>
   <link rel="stylesheet" href={splitStyles?'/dist/css/base.css':'/dist/css/global.css'}/><link rel="stylesheet" href="/icon/font.css"/>
   {splitStyles&&styles.map(name=><link rel="stylesheet" href={`/dist/css/${name}.css`}/>)}
