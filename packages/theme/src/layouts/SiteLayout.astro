@@ -100,14 +100,15 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   <slot name="head"/>
 </head>
 <body>
-  <div id="loading-box" hidden={!e.other.loading_box?.enable} transition:persist="navigation-loading" transition:animate="none" role="status" aria-label={lang.startsWith('zh')?'页面加载中':'Loading page'}><div class="loading-bg"><ResponsiveImage site={site} class="loading-img" src={e.other.loading_box?.img||e.site.logo} alt="" loading="eager" sizes="80px"/><div class="loading-image-dot"/></div></div>
+  <div id="loading-box" hidden={!e.other.loading_box?.enable} transition:persist="navigation-loading" transition:animate="none" role="status" aria-label={lang.startsWith('zh')?'页面加载中':'Loading page'}><div class="loading-bg"><ResponsiveImage site={site} class="loading-img" src={e.other.loading_box?.img||e.site.logo} alt="" loading={e.other.loading_box?.enable ? 'eager' : 'lazy'} fetchpriority={e.other.loading_box?.enable ? 'high' : undefined} sizes="100px"/><div class="loading-image-dot"/></div></div>
   <noscript><style is:inline>#loading-box{display:none!important}</style></noscript>
   <script is:inline>
     (()=>{
-      const stop=()=>{clearTimeout(timer);document.removeEventListener('astro:page-load',finish);document.removeEventListener('astro:before-preparation',stop)};
+      if (document.readyState !== 'loading') return;
+      // Static content is ready before deferred widgets finish initializing.
+      const stop=()=>{document.removeEventListener('readystatechange',finish);document.removeEventListener('astro:before-preparation',stop)};
       const finish=()=>{window.preloader?.endLoading();stop()};
-      const timer=setTimeout(finish,8000);
-      document.addEventListener('astro:page-load',finish,{once:true});
+      document.addEventListener('readystatechange',finish,{once:true});
       // A new navigation takes ownership of the persisted loading screen.
       document.addEventListener('astro:before-preparation',stop,{once:true});
     })();
