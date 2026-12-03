@@ -43,7 +43,7 @@ export function patchToml(source: string, changes: Record<string, unknown>): str
     for (const node of nodes) {
       if (node.type === 'TOMLKeyValue') entries.push({ path: keyPath(node.key), node });
       else if (node.kind === 'standard' && !node.resolvedKey.some(k => typeof k === 'number')) {
-        for (const item of node.body) entries.push({ path: `${node.resolvedKey.join('.')}.${keyPath(item.key)}`, node: item });
+        for (const item of node.body) entries.push({ path: `${keyPath(node.key)}.${keyPath(item.key)}`, node: item });
       }
     }
     const entry = entries.find(e => e.path === path);
@@ -97,7 +97,7 @@ export function removeTomlFields(source: string, paths: string[]): string {
     const entries: { path: string; node: AST.TOMLKeyValue }[] = [];
     for (const node of nodes) {
       if (node.type === 'TOMLKeyValue') entries.push({ path: keyPath(node.key), node });
-      else if (node.kind === 'standard' && !node.resolvedKey.some(k => typeof k === 'number')) for (const item of node.body) entries.push({ path: `${node.resolvedKey.join('.')}.${keyPath(item.key)}`, node: item });
+      else if (node.kind === 'standard' && !node.resolvedKey.some(k => typeof k === 'number')) for (const item of node.body) entries.push({ path: `${keyPath(node.key)}.${keyPath(item.key)}`, node: item });
     }
     const entry = entries.find(value => value.path === path);
     if (entry) {

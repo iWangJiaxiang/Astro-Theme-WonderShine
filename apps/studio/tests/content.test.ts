@@ -26,6 +26,9 @@ test('preserves nested inline-table siblings when updating one member', () => {
 });
 test('dotted quoted keys remain independent of nested settings during edits and removal', () => {
   const source = '"extra.cover"="literal"\n[extra]\ncover="old"\n["extra.section"]\nkeep=true\n';
+  const tables = '["extra.section"]\nname="literal"\n[extra.section]\nname="real"\n';
+  assert.equal(patchToml(tables, { 'extra.section.name': 'new' }), tables.replace('"real"', '"new"'));
+  assert.equal(removeTomlFields(tables, ['extra.section.name']), tables.replace('name="real"', ''));
   const edited = patchToml(source, { 'extra.cover': 'new', 'extra.section': { enabled: true } });
   assert.deepEqual(parse(edited), { 'extra.cover': 'literal', extra: { cover: 'new', section: { enabled: true } }, 'extra.section': { keep: true } });
   assert.equal(removeTomlFields(source, ['extra.cover']), source.replace('cover="old"', ''));
