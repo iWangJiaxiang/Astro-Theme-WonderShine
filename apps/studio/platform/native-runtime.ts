@@ -1,3 +1,4 @@
+import { appPlatform } from './app-platform';
 import type { ProgressCallback } from 'isomorphic-git';
 import { NativeAiController } from './native-ai';
 import { appDataDir } from '@tauri-apps/api/path';
@@ -57,7 +58,7 @@ export async function connectNativeWorkspace(profile: WorkspaceProfile, token: s
   const reviewStore = await openNativeWorkspaceReviews(state, base);
   const reviews = { store: reviewStore, source: nativeReviewSource(root) };
   const credential = workspaceCredential(profile, grant || (token ? { token } : undefined));
-  const git = typeof document !== 'undefined' && document.documentElement.dataset.nativeMobile
+  const git = appPlatform() !== 'desktop'
     ? (await import('./mobile-git')).mobileGit(files, root, state, profile, credential.password, reviews)
     : new (await import('./git-engine')).NativeGitEngine(files, root, state, profile, http,
       async () => ({ username: profile.username || 'oauth2', password: await credential.password() }), reviews, httpFor);
