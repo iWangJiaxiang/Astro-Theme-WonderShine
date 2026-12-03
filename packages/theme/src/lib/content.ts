@@ -1,5 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { isPublic } from './queries';
 import { themePath } from './theme-paths';
 import { parse } from 'smol-toml';
 import { renderMarkdown, slugify } from './markdown';
@@ -9,10 +10,22 @@ export interface LoadSiteOptions { root?: string; includeDrafts?: boolean; }
 
 export function parseFrontmatter(source: string, filename = 'document'): { data: DataRecord; body: string } {
   const normalized = source.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-  const match = /^\+\+\+\s*\n([^]*?)\n\+\+\+(?:\n|$)/.exec(normalized);
-  if (!match) throw new Error(`Expected TOML frontmatter in ${filename}`);
-  try { return { data: parse(match[1]), body: normalized.slice(match[0].length) }; }
-  catch (error) { throw new Error(`Invalid TOML frontmatter in ${filename}: ${error instanceof Error ? error.message : error}`); }
+  const opening = /^\+\+\+[ \t]*\n/.exec(normalized);
+  if (!opening) throw new Error(`Expected TOML frontmatter in ${filename}`);
+  const delimiters = /^\+\+\+[ \t]*(?:\n|$)/gm;
+  delimiters.lastIndex = opening[0].length;
+  let firstError: unknown;
+  for (let match = delimiters.exec(normalized); match; match = delimiters.exec(normalized)) {
+    try {
+      const data = parse(normalized.slice(opening[0].length, match.index));
+      return { data, body: normalized.slice(delimiters.lastIndex) };
+    } catch (error) {
+      // A delimiter inside a multiline TOML string leaves an incomplete header.
+      firstError ??= error;
+    }
+  }
+  if (firstError) throw new Error(`Invalid TOML frontmatter in ${filename}: ${firstError instanceof Error ? firstError.message : firstError}`);
+  throw new Error(`Expected closing TOML frontmatter delimiter in ${filename}`);
 }
 
 async function readToml(filename: string, optional = false): Promise<DataRecord> {
@@ -73,7 +86,7 @@ function pathSegment(value: string, config: DataRecord): string {
 export function normalizeLayout(value: unknown): string | undefined {
   return typeof value === 'string' ? value.replace(/^page\//, '').replace(/\.html$/, '') : undefined;
 }
-function collectAssets(contentRoot: string, assetFiles: string[], documents: Document[], includeDrafts = false): ContentAsset[] {
+function collectAssets(contentRoot: string, assetFiles: string[], documents: Document[], visibleOwners: Set<Document>): ContentAsset[] {
   const ownersByDirectory = new Map<string, Document[]>();
   for (const doc of documents) {
     if (!/(?:^|\/)_?index(?:\.[^/.]+)?\.md$/.test(doc.relativePath)) continue;
@@ -92,7 +105,7 @@ function collectAssets(contentRoot: string, assetFiles: string[], documents: Doc
       owners = ownersByDirectory.get(directory);
     }
     for (const owner of owners ?? []) {
-      if (owner.draft && !includeDrafts) continue;
+      if (!visibleOwners.has(owner)) continue;
       const suffix = path.posix.relative(directory, relative);
       const asset = { source: filename, path: `${owner.path}${suffix}` };
       owner.assets.push(asset);
@@ -184,7 +197,6 @@ export async function loadSite(options: LoadSiteOptions = {}): Promise<Site> {
     }
   }
   for (const group of byGroup.values()) for (const doc of group) doc.translations = group.filter(other => other !== doc && (options.includeDrafts || !other.draft));
-  const assets = collectAssets(contentRoot, files.filter(filename => !filename.endsWith('.md')), all, options.includeDrafts);
   const visible = all.filter(doc => options.includeDrafts || !doc.draft);
   const paths = new Map<string, string>();
   for (const doc of visible) {
@@ -199,6 +211,10 @@ export async function loadSite(options: LoadSiteOptions = {}): Promise<Site> {
     const rendered = renderMarkdown(doc.body, { root, document: doc, config, documentsBySource: bySource, insertAnchorLinks: anchorLinks });
     Object.assign(doc, rendered);
   }
-  return { root, config, data, localizedData, documents: visible.filter(doc => doc.kind !== 'section'), sections,
-    languages, defaultLanguage, assets };
+  const site: Site = { root, config, data, localizedData, documents: visible.filter(doc => doc.kind !== 'section'),
+    sections, languages, defaultLanguage, assets: [] };
+  const now = Date.now();
+  const visibleOwners = new Set(options.includeDrafts ? all : all.filter(doc => isPublic(doc, site, now)));
+  site.assets = collectAssets(contentRoot, files.filter(filename => !filename.endsWith('.md')), all, visibleOwners);
+  return site;
 }

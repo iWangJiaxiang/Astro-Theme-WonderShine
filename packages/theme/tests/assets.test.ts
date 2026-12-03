@@ -25,7 +25,18 @@ test('asset snapshots use the requested site, preserve precedence and remove sta
   await symlink(path.join(workspace, 'outside.txt'), path.join(root, 'public/linked.txt'));
   await writeFile(path.join(root, '_headers'), '/\n  X-Test: first');
 
+  for (const [bundle, fields] of [['scheduled', 'date=2999-01-01'], ['hidden', 'render=false']]) {
+    const directory = path.join(root, 'content/articles/example', bundle);
+    await mkdir(directory);
+    await writeFile(path.join(directory, 'index.md'), `+++\n${fields}\n+++\nBody`);
+    await writeFile(path.join(directory, 'private.txt'), 'bundle only');
+  }
   await prepareAssets(root, output);
+  for (const bundle of ['scheduled', 'hidden']) {
+    for (const prefix of ['articles/example', 'custom-route', 'en/custom-route']) {
+      await assert.rejects(access(path.join(output, prefix, bundle, 'private.txt')), { code: 'ENOENT' });
+    }
+  }
   assert.equal(await readFile(path.join(output, 'shared.txt'), 'utf8'), 'site');
   assert.equal(await readFile(path.join(output, 'custom-route/cover.png'), 'utf8'), 'bundle-image');
   assert.equal(await readFile(path.join(output, 'en/custom-route/cover.png'), 'utf8'), 'bundle-image');
@@ -64,6 +75,7 @@ test('dev watches source changes without looping over generated output', () => {
     assert.equal(isSiteInput(path.join(root, file), root), true, file);
   }
   assert.equal(isSiteInput(path.join(root, 'custom/i18n.toml'), root, 'custom/i18n.toml'), true);
+  assert.equal(isSiteInput(path.join(root, 'custom/activity.toml'), root, undefined, 'custom/activity.toml'), true);
   for (const file of ['dist/index.html', '.astro-assets/generated/image.png', 'node_modules/dependency/index.js', 'data.en.toml.backup']) {
     assert.equal(isSiteInput(path.join(root, file), root), false, file);
   }

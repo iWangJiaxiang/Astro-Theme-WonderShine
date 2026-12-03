@@ -12,6 +12,10 @@ const context = { config, document: { path: '/articles/example/', relativePath: 
 
 test('TOML frontmatter preserves typed metadata, dates, body and useful diagnostics', () => {
   const parsed = parseFrontmatter('+++\r\ntitle = "Example"\r\ndate=2026-01-02\r\ndraft=false\r\n+++\r\n# Body');
+  const multiline = parseFrontmatter('\uFEFF+++ \r\ncaption="""start\r\n+++\r\nend"""\r\n+++ \r\nBody\r\n+++');
+  assert.equal(multiline.data.caption, 'start\n+++\nend');
+  assert.equal(multiline.body, 'Body\n+++');
+  assert.deepEqual(parseFrontmatter('+++\n+++\nBody').data, {});
   assert.equal(parsed.data.title, 'Example');
   assert.equal(parsed.data.draft, false);
   assert.equal(parsed.body, '# Body');
