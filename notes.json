@@ -37,33 +37,33 @@
   "checks": [
     {
       "area": "tests",
-      "checked_at": "2026-12-02",
-      "result": "Task 9: reviewed responsiveness-budgets, theme-build-channel and summary-runtime integration test source against runtime; no independent worthwhile test change selected.",
-      "follow_up": "Static review only; no install/build/test or remote dispatch. #42/#15 remain awaiting maintainer review. Scheduled run noop after selected tasks, local fallbacks and generic sweep."
+      "checked_at": "2026-12-03",
+      "result": "Task 9: reviewed synthetic responsiveness budgets and npm release assertions against runtime/release docs; no independent worthwhile test change selected.",
+      "follow_up": "Static review only; no install/build/test or remote dispatch. Existing #42/#15 await maintainer review. No new action after selected tasks, local fallbacks and bounded generic sweep; monthly issue unchanged for genuine noop."
     },
     {
       "area": "performance",
-      "checked_at": "2026-12-02",
-      "result": "Task 8: reviewed responsive-images digest deduplication, four-worker pool, recipe cache and copied-variant set; no measured optimization identified.",
-      "follow_up": "Static review only; no install/build/test or remote dispatch. #42/#15 remain awaiting maintainer review. Scheduled run noop after selected tasks, local fallbacks and generic sweep."
+      "checked_at": "2026-12-03",
+      "result": "Task 8: reviewed responsive-images digest promise deduplication, bounded workers, variant copying and recipe invalidation; no measurable opportunity established.",
+      "follow_up": "Static review only; no install/build/test or remote dispatch. Existing #42/#15 await maintainer review. No new action after selected tasks, local fallbacks and bounded generic sweep; monthly issue unchanged for genuine noop."
     },
     {
       "area": "ci",
-      "checked_at": "2026-12-02",
-      "result": "Task 4: reviewed ci.yml image-cache key and build, starter, type, test, package and browser stages; no independent engineering change selected.",
-      "follow_up": "Static review only; no install/build/test or remote dispatch. #42/#15 remain awaiting maintainer review. Scheduled run noop after selected tasks, local fallbacks and generic sweep."
+      "checked_at": "2026-12-03",
+      "result": "Task 4: reviewed ci.yml build/check/package/browser stages and image-cache recipe key; no independent engineering change selected.",
+      "follow_up": "Static review only; no install/build/test or remote dispatch. Existing #42/#15 await maintainer review. No new action after selected tasks, local fallbacks and bounded generic sweep; monthly issue unchanged for genuine noop."
     },
     {
       "area": "docs",
-      "checked_at": "2026-12-02",
-      "result": "Task 7: compared releasing.md with Starter canary dependency; outdated workspace wording remains covered by existing #15 handoff.",
-      "follow_up": "Static review only; no install/build/test or remote dispatch. #42/#15 remain awaiting maintainer review. Scheduled run noop after selected tasks, local fallbacks and generic sweep."
+      "checked_at": "2026-12-03",
+      "result": "Task 7: compared releasing.md, npm-releases.md and Starter dependency; stale workspace wording already covered by #15 handoff.",
+      "follow_up": "Static review only; no install/build/test or remote dispatch. Existing #42/#15 await maintainer review. No new action after selected tasks, local fallbacks and bounded generic sweep; monthly issue unchanged for genuine noop."
     },
     {
       "area": "code",
-      "checked_at": "2026-12-02",
-      "result": "Tasks 3/2/1/10/5: eight open issues labelled, no open PRs or new human comments; reviewed build-theme CSS failure and routes/summary-runtime. Existing #42/#15 handoffs unchanged; no duplicate fix.",
-      "follow_up": "Static review only; no install/build/test or remote dispatch. #42/#15 remain awaiting maintainer review. Scheduled run noop after selected tasks, local fallbacks and generic sweep."
+      "checked_at": "2026-12-03",
+      "result": "Tasks 5/3/2/1/10: reviewed shared navigation and navigation assertions, CSS subprocess failure and all actionable issue comments; no new human activity. #42/#15 remain existing handoffs; no duplicate fix. One unrelated open PR #56.",
+      "follow_up": "Static review only; no install/build/test or remote dispatch. Existing #42/#15 await maintainer review. No new action after selected tasks, local fallbacks and bounded generic sweep; monthly issue unchanged for genuine noop."
     }
   ],
   "completed_actions": [],
