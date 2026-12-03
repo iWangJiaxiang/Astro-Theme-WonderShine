@@ -37,6 +37,14 @@ test('removing a missing nested field leaves an inline table byte-for-byte intac
   const source = 'extra = { other = 1 } # keep formatting\n';
   assert.equal(removeTomlFields(source, ['extra.site.seo']), source);
 });
+test('clearing translation metadata removes explicit tables, arrays and dotted descendants', () => {
+  for (const fields of ['[extra.translation_source]\nlang="en"', '[[extra.translation_source]]\nlang="en"', 'extra.translation_source.lang="en"']) {
+    const source = fields + '\n[extra.other]\nkeep=1\n';
+    const result = removeTomlFields(source, ['extra.translation_source']);
+    assert.deepEqual(parse(result), { extra: { other: { keep: 1 } } });
+    assert.ok(result.includes('[extra.other]\nkeep=1'));
+  }
+});
 test('rejects overlapping paths and prototype keys instead of corrupting TOML', () => {
   assert.throws(() => patchToml('', { 'extra': {}, 'extra.cover': 'x' }));
   assert.throws(() => patchToml('', { '__proto__.x': 'x' }));

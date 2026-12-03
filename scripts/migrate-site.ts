@@ -1,5 +1,5 @@
 import { cp, mkdir, readFile, readdir, realpath, lstat, writeFile } from 'node:fs/promises';
-import { resolve, join, dirname, relative } from 'node:path';
+import { resolve, join, dirname, relative, basename, sep, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'smol-toml';
 import { patchToml, removeTomlFields, splitDocument } from '../apps/studio/server/content.js';
@@ -7,19 +7,29 @@ import { patchToml, removeTomlFields, splitDocument } from '../apps/studio/serve
 export async function migrateSite(sourcePath: string, destinationPath: string, themeArchive: string, headingAliases?: string) {
   const source = await realpath(sourcePath), destination = resolve(destinationPath);
   const parent = await realpath(dirname(destination));
-  if (destination === source || (join(parent, destination.split('/').at(-1)!) + '/').startsWith(source + '/')) throw new Error('Choose a new directory outside the source site.');
-  await readFile(join(source, 'config.toml'), 'utf8');
-  await lstat(join(source, 'content'));
+  const distance = relative(source, join(parent, basename(destination)));
+  if (!isAbsolute(distance) && distance !== '..' && !distance.startsWith('..' + sep)) {
+    throw new Error('Choose a new directory outside the source site.');
+  }
+  const configPath = join(source, 'config.toml');
+  if (!(await lstat(configPath)).isFile() || !(await lstat(join(source, 'content'))).isDirectory()) {
+    throw new Error('Migration requires a regular config.toml and content directory, without symlinks.');
+  }
+  const sourceConfig = await readFile(configPath, 'utf8');
   const archive = await realpath(themeArchive);
   await mkdir(destination); // Exclusive creation: an existing site is never overwritten.
-  const copy = async (from: string, to: string) => cp(from, to, { recursive: true, filter: async file => !(await lstat(file)).isSymbolicLink() && !relative(source,file).split('/').some(part => part.startsWith('.') || part === 'node_modules') && !/^(?:static|public)\/(?:admin|admin-sveltia)(?:\/|$)/.test(relative(source,file)) });
+  const copy = async (from: string, to: string) => cp(from, to, { recursive: true, filter: async file => {
+    const parts = relative(source, file).split(sep);
+    return !(await lstat(file)).isSymbolicLink() && !parts.some(part => part.startsWith('.') || part === 'node_modules')
+      && !(['static', 'public'].includes(parts[0]) && ['admin', 'admin-sveltia'].includes(parts[1]));
+  } });
   await copy(join(source, 'content'), join(destination, 'content'));
   for (const file of await readdir(source)) if (/^data(?:\.[\w-]+)?\.toml$/.test(file)) await copy(join(source, file), join(destination, file));
   for (const dir of ['static', 'public']) {
     try { const stat = await lstat(join(source, dir)); if (stat.isDirectory()) await copy(join(source, dir), join(destination, 'public')); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   }
-  let config = removeTomlFields(await readFile(join(source, 'config.toml'), 'utf8'), ['theme', 'compile_sass', 'build_search_index', 'minify_html']);
+  const config = removeTomlFields(sourceConfig, ['theme', 'compile_sass', 'build_search_index', 'minify_html']);
   await writeFile(join(destination, 'config.toml'), config);
   let documents = 0;
   async function convert(directory: string) {

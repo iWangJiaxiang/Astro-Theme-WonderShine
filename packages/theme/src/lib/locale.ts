@@ -1,7 +1,7 @@
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse } from 'smol-toml';
-import { defaultFeedFilename, siteFeedFilenames } from './feed-config';
+import { defaultFeedFilename, feedFilenames, siteFeedFilenames } from './feed-config';
 import { themePath } from './theme-paths';
 import type { Site, Document } from './types';
 import { isPublic, taxonomySlug } from './queries';
@@ -64,10 +64,22 @@ export function localizeUrl(path: string, lang: string, site: Site): string {
   const source = all.find(doc => routeKey(doc.url) === routeKey(route));
   const translated = source?.lang === lang && isPublic(source, site) ? source : source?.translations?.find(doc => doc.lang === lang && isPublic(doc, site));
   if (translated) return translated.url + suffix;
-  if (/^\/(tags|categories)(\/|$)/.test(route)) {
-    const [, taxonomy, term] = route.split('/');
-    const terms = site.documents.filter(doc => doc.lang === lang && isPublic(doc, site)).flatMap(doc => doc.taxonomies?.[taxonomy] || []);
-    if ((!term && terms.length) || terms.some(value => taxonomySlug(site, value) === decodeURIComponent(term || ''))) return `/${lang}${route}` + suffix;
+  const [, taxonomy, term, ...tail] = routeKey(route).split('/');
+  const definition = site.config.languages?.[lang]?.taxonomies?.find((item: { name: string }) => item.name === taxonomy);
+  if (!definition) return path;
+  const documents = site.documents.filter(doc => doc.lang === lang && doc.taxonomies[taxonomy]?.length && isPublic(doc, site));
+  if (!term) return documents.length ? `/${lang}${route}` + suffix : path;
+  let decoded = term;
+  try { decoded = decodeURIComponent(term); } catch { /* A safe slug may contain a literal percent sign. */ }
+  const count = documents.filter(doc => doc.taxonomies[taxonomy].some(value => {
+    const slug = taxonomySlug(site, value);
+    return slug === term || slug === decoded;
+  })).length;
+  if (count && (!tail.length ||
+    (tail.length === 2 && tail[0] === (definition.paginate_path || 'page') && /^[1-9]\d*$/.test(tail[1]) &&
+      definition.paginate_by > 0 && Number(tail[1]) <= Math.ceil(count / definition.paginate_by)) ||
+    (tail.length === 1 && definition.feed && feedFilenames(site.config, lang).includes(tail[0])))) {
+    return `/${lang}${route}` + suffix;
   }
   return path;
 }

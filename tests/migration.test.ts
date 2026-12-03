@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm, symlink, access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { migrateSite } from '../scripts/migrate-site.ts';
@@ -29,4 +29,16 @@ test('migration preserves source bytes and URLs while Studio edits the new forma
  assert.ok((await readFile(join(destination,'public/uploads/image.svg'))).length);
  await assert.rejects(migrateSite(source,destination,archive),/exist/i);
  await assert.rejects(migrateSite(source,join(source,'nested'),archive),/outside/);
+});
+
+test('migration rejects linked required inputs before creating a partial site', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'wondershine-migration-inputs-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const source = join(root, 'old'), destination = join(root, 'new'), archive = join(root, 'theme.tgz');
+  await mkdir(join(source, 'content'), { recursive: true });
+  await writeFile(archive, 'fixture');
+  await writeFile(join(root, 'other.toml'), 'title="Other site"');
+  await symlink(join(root, 'other.toml'), join(source, 'config.toml'));
+  await assert.rejects(migrateSite(source, destination, archive), /without symlinks/);
+  await assert.rejects(access(destination), { code: 'ENOENT' });
 });

@@ -66,6 +66,12 @@ test('activity sorting accepts later published updates and ignores future or old
   assert.equal(events(site, 'zh-CN')[0], recent);
 });
 
+test('thread activity retains millisecond order for updates in the same second', () => {
+  const older = document('a', { kind: 'thread', updated: '2020-02-01T00:00:00.100Z' });
+  const newer = document('z', { kind: 'thread', updated: '2020-02-01T00:00:00.200Z' });
+  assert.deepEqual(threads(fixture([older, newer]), 'zh-CN'), [newer, older]);
+});
+
 test('internal article references resolve visible translations and reject unsupported paths', () => {
   const original = document('original');
   const translation = document('translation', { lang: 'en', relativePath: 'articles/original/index.en.md', url: '/en/articles/original/' });

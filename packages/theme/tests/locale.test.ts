@@ -45,6 +45,12 @@ test('language links never expose future, hidden or disabled activity translatio
 test('taxonomy navigation uses public translated terms and their generated slugs',()=>{
   const translated=document({lang:'en',taxonomies:{tags:['Chinese 中文']}});
   const source=site({documents:[translated]});
+  assert.equal(localizeUrl('/tags/', 'en', source), '/tags/');
+  source.config.languages.en.taxonomies = [{ name: 'tags' }, { name: 'series' }];
+  translated.taxonomies.series = ['Books'];
+  assert.equal(localizeUrl('/series/books/?q=en#list', 'en', source), '/en/series/books/?q=en#list');
+  assert.equal(localizeUrl('/series/books/page/2/', 'en', source), '/series/books/page/2/');
+  assert.equal(localizeUrl('/tags/50%/', 'en', source), '/tags/50%/');
   assert.equal(localizeUrl('/tags/chinese-zhong-wen/','en',source),'/en/tags/chinese-zhong-wen/');
   translated.date='2999-01-01';
   assert.equal(localizeUrl('/tags/','en',source),'/tags/');
