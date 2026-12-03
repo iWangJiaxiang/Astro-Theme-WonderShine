@@ -141,7 +141,11 @@ test('subscription cards render configured URLs with HTML escaping', async t => 
 });
 
 test('subscription cards and paginated taxonomy discovery link to generated feeds', async t => {
-  const fixture = await site(t, { generate_feeds: true, taxonomies: [{name:'tags', feed:true, paginate_by:1}] });
+  const fixture = await site(t, { generate_feeds: true, feed_filenames:['rss.xml'], 'languages.en.feed_filenames':['atom.xml'], taxonomies: [{name:'tags', feed:true, paginate_by:1}] });
+  const series = join(fixture.root, 'content/collections/series');
+  await mkdir(series, {recursive:true});
+  await writeFile(join(series, '_index.en.md'), '+++\ntitle="Series"\nlayout="collection-detail"\ngenerate_feeds=true\n+++\n');
+  await writeFile(join(fixture.root, 'content/pages/timeline.md'), '+++\ntitle="Timeline"\nlayout="timeline"\npath="/timeline/"\n+++\n');
   const service = new ContentService(new LocalRepository(fixture.root));
   for (const slug of ['one', 'two']) {
     await service.saveDocument(`content/articles/${slug}.md`, { title:slug, date:'2020-01-01', draft:false, 'taxonomies.tags':['design'] }, 'Body', null);
@@ -153,6 +157,13 @@ test('subscription cards and paginated taxonomy discovery link to generated feed
   assert.doesNotMatch(html, /rss-plan-mail|app.follow.is/);
   const secondPage = await fixture.html('tags/design/page/2');
   const advertised = [...secondPage.matchAll(/<link[^>]+type="application\/rss\+xml"[^>]+href="([^"]+)"/g)].map(match => match[1]);
+  const collection = await fixture.html('en/collections/series');
+  const atom = '/en/collections/series/atom.xml';
+  const alternate = [...collection.matchAll(/<link[^>]+type="application\/atom\+xml"[^>]+href="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(alternate, [atom, '/en/atom.xml']);
+  assert.ok(collection.includes(`<a class="post-meta-pv" href="${atom}"`));
+  assert.match(await readFile(join(fixture.root, 'dist', atom), 'utf8'), /<feed xmlns="http:\/\/www.w3.org\/2005\/Atom"/);
+  assert.match(await fixture.html('timeline'), /<nav class="activity-subscriptions"[^>]*>\s*<a href="\/rss.xml"/);
   assert.equal(advertised[0], '/tags/design/rss.xml');
   assert.ok(advertised.includes('/rss.xml'));
   assert.match(await readFile(join(fixture.root, 'dist', advertised[0]), 'utf8'), /<rss version="2.0"/);

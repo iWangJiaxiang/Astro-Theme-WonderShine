@@ -126,9 +126,9 @@ path = "articles/welcome/index.md"
 
 页脚的「订阅」优先打开当前语言的订阅页，缺少订阅页时直接打开该语言已生成的订阅。Demo 的订阅页使用 `{{ subscribe_list() }}`，列出当前语言已启用的综合、文章和动态订阅。动态中的文章引用会附上标题和链接，退出收录的站内文章也会从订阅中的引用卡片省略。
 
-各语言有独立地址，例如 `/zh-CN/articles.xml`。显式设置的 `feed_filenames` 决定生成哪些文件；语言表可以覆盖 `generate_feeds` 和 `feed_filenames`。合集详情（`collection-detail`）默认随当前语言的 `rss.xml` 启用。单个合集可在其 `_index.md` 顶层设置 `generate_feeds = false` 关闭。启用订阅的标签和分类只收录属于该词条的内容；阅读器可从词条页及其分页发现对应订阅。
+各语言有独立地址，例如 `/zh-CN/articles.xml`。显式设置的 `feed_filenames` 决定生成哪些文件；语言表可以覆盖 `generate_feeds` 和 `feed_filenames`。合集详情（`collection-detail`）默认随当前语言的 `rss.xml` 启用。显式启用合集订阅时，详情页会列出可供阅读器发现的格式；仅配置 Atom 时，页面订阅按钮直接打开合集 Atom。单个合集可在其 `_index.md` 顶层设置 `generate_feeds = false` 关闭。启用订阅的标签和分类只收录属于该词条的内容；阅读器可从词条页及其分页发现对应订阅。
 
-Studio 的合集属性提供「生成合集订阅」，可选择跟随主题默认设置、启用或停用。文章、普通页面和合集章节在「内容属性」、动态在「更多选项」中提供「加入 RSS 订阅」，默认开启。手工编辑时，在对应语言文件的 frontmatter 中设置：
+Studio 的合集属性提供「生成合集订阅」，可选择跟随主题默认设置、启用或停用。文章、普通页面和合集章节在「内容属性」、动态在「更多选项」中提供「加入 RSS 订阅」，默认开启。普通页面可以在同一处填写或清空发布时间，只有带日期的公开页面会进入 Atom。手工编辑时，在对应语言文件的 frontmatter 中设置：
 
 ```toml
 [extra]

@@ -6,7 +6,8 @@ import {localeHome,t} from '../lib/locale';
 const {site,lang,current}=Astro.props;
 const summary=activitySummary(site,lang),home=localeHome(lang,site);
 const recent=summary.recent.filter(thread=>thread.url!==current);
-const feeds=siteFeedFilenames(site.config,lang).filter(name=>['articles.xml','threads.xml','timeline.xml'].includes(name));
+const names=siteFeedFilenames(site.config,lang);
+const feeds=names.filter(name=>['articles.xml','threads.xml','timeline.xml'].includes(name) || (name==='rss.xml'&&!names.includes('timeline.xml')));
 const tr=(key:string)=>t(key,lang,site,'activity');
 ---
 <section class="activity-overview" aria-label={tr('public_overview')}>
@@ -21,7 +22,7 @@ const tr=(key:string)=>t(key,lang,site,'activity');
   <h3>{tr('topics')}</h3>
   {summary.topics.length ? <ul class="activity-topic-counts">{summary.topics.map(({topic,count})=><li><a href={topic.url}>#{topic.title}<span>{count} {tr('entries')}</span></a></li>)}</ul> : <p>{tr('empty_topics')}</p>}
   {feeds.length>0&&<nav class="activity-subscriptions" aria-label={tr('subscribe')}>{feeds.map(name=>{
-    const kind=name.split('.')[0];
+    const kind=name==='rss.xml'?'timeline':name.split('.')[0];
     return <a href={home+name}>{tr(kind)} RSS ↗</a>;
   })}</nav>}
 </section>
