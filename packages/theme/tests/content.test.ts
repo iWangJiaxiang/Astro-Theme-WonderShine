@@ -78,6 +78,7 @@ test('subscription URLs follow the configured default language and explicit over
   assert.match(customHtml, /href="https:\/\/rss.test\/feed"/);
   const unsafe = renderMarkdown('{{ subscribe_list() }}', { ...english, config: { ...english.config, extra: { subscribe: { rss_url: 'javascript:alert(1)' } } } }).html;
   assert.doesNotMatch(unsafe, /javascript:/);
+  assert.match(unsafe, /href="\/rss.xml"/);
 });
 
 test('reading analytics preserve Zola Unicode counting and its 200-word reading speed', () => {

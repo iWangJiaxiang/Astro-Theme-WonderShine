@@ -139,7 +139,7 @@ test('feed rendering respects locale, XML escaping, limits, authors and full-con
   site.config.feed_limit = 1;
   const atom = feeds(site).find(feed => feed.path === 'atom')!;
   const rendered = renderFeed(site, atom);
-  assert.equal((rendered.match(/<entry>/g) || []).length, 1);
+  assert.equal((rendered.match(/<entry\b/g) || []).length, 1);
   assert.match(rendered, /<title>A &lt; B<\/title>/);
   assert.match(rendered, /<name>Writer &amp; Editor<\/name>/);
   assert.match(rendered, /One &amp; two/);
@@ -150,6 +150,35 @@ test('feed rendering respects locale, XML escaping, limits, authors and full-con
   assert.match(english, /<title>English<\/title>/);
   assert.match(english, /<subtitle>English summary<\/subtitle>/);
   assert.match(english, /xml:lang="en"/);
+});
+
+test('feed limits and Atom updates preserve subsecond publication times', () => {
+  const newer = document('z', { date: '2020-01-01T00:00:00.200Z' });
+  const older = document('a', { date: '2020-01-01T00:00:00.100Z' });
+  const site = fixture([older, newer]);
+  site.config.feed_limit = 1;
+  for (const feed of feeds(site).filter(feed => ['rss', 'atom'].includes(feed.path))) {
+    const source = renderFeed(site, feed);
+    assert.match(source, /<title>z<\/title>/);
+    assert.doesNotMatch(source, /<title>a<\/title>/);
+    if (feed.kind === 'atom') assert.ok(source.includes(`<updated>${newer.date}</updated>`));
+  }
+});
+
+test('feed readers receive literal summary text, HTML excerpts and entry-relative links', () => {
+  const doc = document('summary', { description: 'Use <label> & text' });
+  const site = fixture([doc]);
+  const at = (name: string) => renderFeed(site, feeds(site).find(feed => feed.path === name)!);
+  assert.ok(at('rss').includes('Use &amp;lt;label&amp;gt; &amp;amp; text</description>'));
+  assert.ok(at('atom').includes('<summary type="text">Use &lt;label&gt; &amp; text</summary>'));
+  doc.description = '';
+  doc.html = '<p>A &amp; B</p>';
+  assert.ok(at('atom').includes('<summary type="text">A &amp; B</summary>'));
+  doc.html = '<a href="#note">Note</a><span id="continue-reading"></span><p>After</p>';
+  const atom = at('atom');
+  assert.ok(atom.includes('<entry xml:base="https://example.test/articles/summary/">'));
+  assert.ok(atom.includes('<summary type="html">&lt;a href=&quot;#note&quot;&gt;Note&lt;/a&gt;</summary>'));
+  assert.doesNotMatch(atom, /After/);
 });
 
 test('default RSS timelines apply opt-outs before limits and keep localized collection membership', () => {
