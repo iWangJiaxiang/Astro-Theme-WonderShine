@@ -99,9 +99,18 @@ export function removeTomlFields(source: string, paths: string[]): string {
       if (node.type === 'TOMLKeyValue') entries.push({ path: keyPath(node.key), node });
       else if (node.kind === 'standard' && !node.resolvedKey.some(k => typeof k === 'number')) for (const item of node.body) entries.push({ path: `${keyPath(node.key)}.${keyPath(item.key)}`, node: item });
     }
-    const entry = entries.find(value => value.path === path);
-    if (entry) {
-      result = result.slice(0, entry.node.range[0]) + result.slice(entry.node.range[1]);
+    const owns = (name: string) => name === path || name.startsWith(path + '.');
+    const ranges: [number, number][] = [];
+    for (const node of nodes) {
+      if (node.type === 'TOMLTable' && owns(keyPath(node.key))) ranges.push(node.range);
+    }
+    for (const entry of entries) {
+      if (owns(entry.path) && !ranges.some(([start, end]) => start <= entry.node.range[0] && end >= entry.node.range[1])) {
+        ranges.push(entry.node.range);
+      }
+    }
+    if (ranges.length) {
+      for (const [start, end] of ranges.sort((a, b) => b[0] - a[0])) result = result.slice(0, start) + result.slice(end);
       continue;
     }
     const ancestor = entries.find(value => path.startsWith(`${value.path}.`) && value.node.value.type === 'TOMLInlineTable');

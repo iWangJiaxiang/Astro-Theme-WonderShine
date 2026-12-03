@@ -3,7 +3,7 @@ import { slugify } from './markdown';
 
 export const plain = (html: string) => html.replace(/<[^>]+>/g, '').trim();
 const milliseconds = (date?: string) => date ? Date.parse(date) || 0 : 0;
-export const timestamp = (date?: string) => Math.floor(milliseconds(date) / 1000);
+export const timestamp = (date?: string) => milliseconds(date) / 1000;
 export const byDate = (a: Document, b: Document) => milliseconds(b.date) - milliseconds(a.date) || a.url.localeCompare(b.url);
 
 /** One public-content boundary for lists, feeds, references, and generated routes. */
@@ -23,7 +23,7 @@ export function activeMilliseconds(doc: Document, now = Date.now()): number {
   return updated > published && updated <= now ? updated : published;
 }
 
-export const activeTimestamp = (doc: Document, now = Date.now()) => Math.floor(activeMilliseconds(doc, now) / 1000);
+export const activeTimestamp = (doc: Document, now = Date.now()) => activeMilliseconds(doc, now) / 1000;
 
 export const articles = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'article' && isPublic(d, site)).sort(byDate);
 export const threads = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'thread' && isPublic(d, site)).sort((a,b) => activeTimestamp(b) - activeTimestamp(a) || byDate(a,b));
