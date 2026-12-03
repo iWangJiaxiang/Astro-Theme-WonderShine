@@ -36,6 +36,8 @@ test('dotted quoted keys remain independent of nested settings during edits and 
 test('removing a missing nested field leaves an inline table byte-for-byte intact', () => {
   const source = 'extra = { other = 1 } # keep formatting\n';
   assert.equal(removeTomlFields(source, ['extra.site.seo']), source);
+  const localized = '[taxonomies]\n"专题"=["a"]\ntags=["b"]\n';
+  assert.deepEqual(parse(removeTomlFields(localized, ['taxonomies.专题'])), { taxonomies: { tags: ['b'] } });
 });
 test('clearing translation metadata removes explicit tables, arrays and dotted descendants', () => {
   for (const fields of ['[extra.translation_source]\nlang="en"', '[[extra.translation_source]]\nlang="en"', 'extra.translation_source.lang="en"']) {

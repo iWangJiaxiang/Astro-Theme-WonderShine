@@ -92,7 +92,6 @@ export function patchToml(source: string, changes: Record<string, unknown>): str
 export function removeTomlFields(source: string, paths: string[]): string {
   let result = source;
   for (const path of paths) {
-    if (getValue(parse(result), path) === undefined) continue;
     const nodes = parseForESLint(result).ast.body[0].body;
     const entries: { path: string; node: AST.TOMLKeyValue }[] = [];
     for (const node of nodes) {
@@ -117,9 +116,13 @@ export function removeTomlFields(source: string, paths: string[]): string {
     if (ancestor) {
       const value = structuredClone(getValue(parse(result), ancestor.path)) as Record<string, unknown>;
       const tail = path.slice(ancestor.path.length + 1).split('.');
-      let cursor = value;
-      for (const key of tail.slice(0, -1)) cursor = cursor[key] as Record<string, unknown>;
-      delete cursor[tail.at(-1)!];
+      let cursor: unknown = value;
+      for (const key of tail.slice(0, -1)) {
+        cursor = cursor && typeof cursor === 'object' && Object.hasOwn(cursor, key) ? (cursor as Record<string, unknown>)[key] : undefined;
+      }
+      const leaf = tail.at(-1)!;
+      if (!cursor || typeof cursor !== 'object' || !Object.hasOwn(cursor, leaf)) continue;
+      delete (cursor as Record<string, unknown>)[leaf];
       result = patchToml(result, { [ancestor.path]: value });
     }
   }
