@@ -83,6 +83,15 @@ function pathSegment(value: string, config: DataRecord): string {
   return slugify(value);
 }
 
+export function paginationSize(value: unknown, source: string): number {
+  if (value == null) return 0;
+  const size = typeof value === 'string' ? Number(value) : value;
+  if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) {
+    throw new Error(`Invalid paginate_by in ${source}: expected a nonnegative integer`);
+  }
+  return size;
+}
+
 export function normalizeLayout(value: unknown): string | undefined {
   return typeof value === 'string' ? value.replace(/^page\//, '').replace(/\.html$/, '') : undefined;
 }
@@ -170,7 +179,7 @@ export async function loadSite(options: LoadSiteOptions = {}): Promise<Site> {
         const normalized = canonicalPath(String(alias));
         return /\.[a-z0-9]+\/$/i.test(normalized) ? normalized.slice(0, -1) : normalized;
       }), translations: [], kind, layout: normalizeLayout(frontmatter.layout || frontmatter.template), slug, weight: Number(frontmatter.weight) || 0,
-      render: frontmatter.render !== false, transparent: Boolean(frontmatter.transparent), paginateBy: Number(frontmatter.paginate_by) || 0,
+      render: frontmatter.render !== false, transparent: Boolean(frontmatter.transparent), paginateBy: paginationSize(frontmatter.paginate_by, relativePath),
       childLayout: normalizeLayout(frontmatter.child_layout || frontmatter.page_template), parent: undefined, ancestors: [], frontmatter, assets: [], wordCount: 0, readingTime: 0,
     } satisfies Document;
   }));

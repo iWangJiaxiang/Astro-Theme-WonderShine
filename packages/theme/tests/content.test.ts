@@ -58,6 +58,14 @@ test('heading anchors remain compatible with existing Chinese URLs and duplicate
   assert.doesNotMatch(result.html, /\{#填坑\}/);
 });
 
+test('headings with authored links retain separate navigable permalinks', () => {
+  for (const label of ['[Guide](/guide/)', '<a href="/guide/">Guide</a>']) {
+    const { html, toc } = renderMarkdown('## Read ' + label, context);
+    assert.equal(toc[0].id, 'read-guide');
+    assert.match(html, /<a href="\/guide\/">Guide<\/a>\s*<a class="heading-anchor" href="#read-guide"/);
+  }
+});
+
 test('shortcodes render outside code while code samples and raw HTML remain intact', () => {
   const result = renderMarkdown('{{ image(img_name="pic.png", width=300, alt="A & B") }}\n\n`{{ image(img_name="literal.png") }}`\n\n```tera\n{{ image(img_name="code.png") }}\n{% if foo %}{{ secrets.TOKEN }}{% endif %}\n```\n\n<iframe src="https://example.org/embed"></iframe>\n\n:smile:', context);
   assert.match(result.html, /max-width:300px/);

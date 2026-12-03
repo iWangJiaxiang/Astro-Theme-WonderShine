@@ -117,13 +117,18 @@ export async function checkMedia({ page, base, theme, screenshots, click, headin
   await fill('dialog.media-dialog[open] [aria-label="搜索仓库图片"]', '媒体 配图');
   await page.waitForSelector(`dialog.media-dialog[open] [data-media-path="${shared}"]`);
   await page.click(`dialog.media-dialog[open] [data-media-path="${shared}"]`); await click('使用这张图片');
+  const body = await page.$eval('.markdown-source', node => node.value);
+  await fill('.markdown-source', body + '\n![versioned](/img/%E5%AA%92%E4%BD%93%20%E9%85%8D%E5%9B%BE.webp?v=2#detail)');
   await click('本地保存'); await page.waitForSelector('.editor-page > .notice.success');
   const saved = splitDocument(await readFile(base + '/site/content/articles/studio-browser-test/index.md', 'utf8'));
   assert.equal(parse(saved.header).extra.cover, '封面 配图.webp');
   assert.equal(parse(saved.header).extra.global_cover, '/img/媒体 配图.webp');
   assert.match(saved.body, /!\[媒体 配图.webp\]\(\/img\/%E5%AA%92%E4%BD%93%20%E9%85%8D%E5%9B%BE.webp\)/);
   await click('正文预览'); await page.waitForSelector('.markdown-preview img');
-  await page.waitForFunction(() => document.querySelector('.markdown-preview img')?.naturalWidth > 0);
+  await page.waitForFunction(() => {
+    const image = document.querySelector('.markdown-preview img[alt="versioned"]');
+    return image?.naturalWidth > 0 && new URL(image.src).hash === '#detail';
+  });
 
   await click('站点信息'); await heading('站点信息');
   await page.setViewport({ width: 390, height: 844 });

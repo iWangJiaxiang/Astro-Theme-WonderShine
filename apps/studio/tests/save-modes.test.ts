@@ -90,13 +90,14 @@ test('persistent server saves content, language sections and referenced media to
   const content = new ContentService(repository);
   const path = 'content/articles/example/index.en.md';
   const head = run('rev-parse', 'HEAD');
-  const result = await content.saveDocument(path, {title:'English',draft:true,'extra.cover':'/uploads/new cover (1).png'}, '![Image](</uploads/new cover (1).png>)', null, 'branch');
+  const imported = await repository.write(path, '\uFEFF+++\r\ntitle="Imported"\r\n+++\r\nBody', null);
+  const result = await content.saveDocument(path, {title:'English',draft:true,'extra.cover':'/uploads/new cover (1).png'}, 'Body', imported.revision, 'branch');
   assert.equal(result.branchPending, undefined);
   assert.ok(result.branch);
   assert.equal(run('rev-parse', 'HEAD'), head);
   assert.match(run('show', `${result.branch}:${path}`), /English/);
   assert.ok(run('ls-tree', '-r', result.branch!).includes('public/uploads/new cover (1).png'));
-  const unchanged = await content.saveDocument(path, {}, '![Image](</uploads/new cover (1).png>)', result.revision, 'branch');
+  const unchanged = await content.saveDocument(path, {}, 'Body', result.revision, 'branch');
   assert.equal(unchanged.commit, result.commit);
   const old = (await repository.read(path))!;
   await repository.write(path, old.text + '\nNewer client edit', old.revision);
