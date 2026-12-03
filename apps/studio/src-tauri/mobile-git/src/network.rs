@@ -186,7 +186,7 @@ fn submodules(
         if fs::read_dir(&target).map_err(|_| CLONE)?.next().is_some() {
             return Err(CLONE.into());
         }
-        let address = module.url().ok_or(CLONE)?;
+        let address = module.url().map_err(|_| CLONE)?.ok_or(CLONE)?;
         let url = if address.starts_with("./") || address.starts_with("../") {
             let base = format!("{}/", origin.as_str().trim_end_matches('/'));
             url::Url::parse(&base).and_then(|base| base.join(address))
@@ -245,7 +245,8 @@ pub(super) fn clone_into(
             conn.default_branch()
                 .map_err(|_| CLONE)?
                 .as_str()
-                .and_then(|s| s.strip_prefix("refs/heads/"))
+                .map_err(|_| CLONE)?
+                .strip_prefix("refs/heads/")
                 .ok_or(CLONE)?
                 .to_owned()
         } else {
