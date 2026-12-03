@@ -92,7 +92,7 @@ function subscriptionMarkup(context: MarkdownContext): string {
   return `<div class="rss-plan-list">${cards.filter(card => {
     try { return card.href && ['http:', 'https:'].includes(new URL(card.href, 'https://content.invalid').protocol); }
     catch { return false; }
-  }).map(card => `<a class="rss-plan-item rss-plan-${card.type}" href="${escapeHtml(card.href)}" target="_blank" rel="noopener"><div class="rss-plan-description">${card.detail}</div><div class="rss-plan-info-group"><div class="rss-plan-title">${card.name}</div><div class="rss-plan-info">${english ? (card.recommended ? 'Recommended' : 'Alternative') : (card.recommended ? '推荐的订阅方式' : '备用订阅方式')}</div><img class="rss-plan-icon no-lightbox" src="/img/${card.icon}.svg" alt="${card.icon}" loading="lazy" decoding="async"></div></a>`).join('')}</div>`;
+  }).map(card => `<a class="rss-plan-item rss-plan-${card.type}" href="${escapeHtml(card.href)}" target="_blank" rel="noopener"><div class="rss-plan-description">${card.detail}</div><div class="rss-plan-info-group"><div class="rss-plan-title">${card.name}</div><div class="rss-plan-info">${english ? (card.recommended ? 'Recommended' : 'Alternative') : (card.recommended ? '推荐的订阅方式' : '备用订阅方式')}</div><img class="rss-plan-icon no-lightbox" src="/img/${card.icon}.svg" alt="" loading="lazy" decoding="async"></div></a>`).join('')}</div>`;
 }
 
 function shortcodeMarkup(name: string, args: Record<string, string | number | boolean>, context: MarkdownContext): string {
