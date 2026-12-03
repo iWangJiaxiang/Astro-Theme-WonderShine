@@ -492,6 +492,8 @@ var toggleCardCategory = function () {
 var rightSideFn = {
     switchReadMode: () => { // read-mode
         const $body = document.body
+        const stylesheet = document.getElementById('read-mode-styles')
+        if (stylesheet) stylesheet.media = 'all'
         $body.classList.add('read-mode')
         const newEle = document.createElement('button')
         newEle.type = 'button'
