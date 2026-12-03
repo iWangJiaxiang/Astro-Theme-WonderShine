@@ -40,7 +40,7 @@ function protect(fields: Translatable) {
   const prefix = `STUDIO_KEEP_${[...crypto.getRandomValues(new Uint8Array(8))].map(value => value.toString(16).padStart(2, '0')).join('')}_`;
   const originals: string[] = [];
   const owners: string[] = [];
-  const pattern = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}|!?\[[^\]\n]*\]\([^\n]*?\)|^ {0,3}\[[^\]\n]+\]:[^\n]*|<[^>\n]+>|https?:\/\/[^\s<>]+/gm;
+  const pattern = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}|!?\[[^\]\n]*\]\([^\n]*?\)|^ {0,3}\[[^\]\n]+\]:[^\n]*|<!--\s*more\s*-->|<[^>\n]+>|https?:\/\/[^\s<>]+/gm;
   const masked = Object.fromEntries(Object.entries(fields).map(([key, value]) => {
     const keep = (text: string) => {
       const token = `__${prefix}${originals.length}__`; originals.push(text); owners.push(key); return token;
