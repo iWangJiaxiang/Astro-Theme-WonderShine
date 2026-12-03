@@ -15,6 +15,7 @@
 #loading-box { position:fixed; inset:0; z-index:1999; pointer-events:none; user-select:none; }
 #loading-box .loading-bg { position:absolute; inset:0; display:flex; background:var(--wjx-card-bg); opacity:1; visibility:visible; pointer-events:auto; transition:opacity .2s ease,visibility 0s; }
 #loading-box.loaded .loading-bg { opacity:0; visibility:hidden; pointer-events:none; transition:opacity .2s ease,visibility 0s .2s; }
+#loading-box.initial-load-complete .loading-bg { transition:none; }
 #loading-box .loading-img { width:100px; height:100px; border-radius:50%; margin:auto; object-fit:cover; }
 #loading-box:not(.loaded) .loading-img { animation:loadingAction .2s infinite alternate; }
 #loading-box .loading-image-dot { width:30px; height:30px; background:#6bdf8f; position:absolute; border-radius:50%; border:6px solid #fff; top:50%; left:50%; transform:translate(18px,24px); }
