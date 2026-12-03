@@ -105,9 +105,13 @@
     border: var(--style-border);
     width: calc(100% - 300px);
     align-self: flex-start;
-    animation: slide-in .6s .1s backwards;
     position: relative;
     overflow: hidden
+}
+
+/* Keep the article body readable from its first paint. */
+.page .layout > div:first-child:not(.recent-posts) {
+    animation: slide-in .6s .1s backwards;
 }
 
 #tag {
