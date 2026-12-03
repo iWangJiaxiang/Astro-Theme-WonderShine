@@ -376,7 +376,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
               field.path,
             )) &&
           (!isPage ||
-            ["path", "layout", "extra.disable_comment", "extra.in_feed"].includes(field.path)) &&
+            ["path", "layout", "date", "extra.disable_comment", "extra.in_feed"].includes(field.path)) &&
           (field.path !== "generate_feeds" || (isSection && isCollection)) &&
           (!isSection || field.path !== "extra.in_feed") &&
           (isCollection || field.path !== "extra.tags") &&

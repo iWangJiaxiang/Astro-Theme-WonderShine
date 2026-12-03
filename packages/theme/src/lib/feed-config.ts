@@ -10,7 +10,6 @@ export function siteFeedFilenames(config: DataRecord, lang: string): string[] {
   return (config.languages?.[lang]?.generate_feeds ?? config.generate_feeds) === true ? feedFilenames(config, lang) : [];
 }
 
-export function defaultFeedFilename(config: DataRecord, lang: string): string | undefined {
-  const names = siteFeedFilenames(config, lang);
+export function defaultFeedFilename(names: string[]): string | undefined {
   return ['rss.xml', 'timeline.xml', 'atom.xml'].find(name => names.includes(name)) ?? names[0];
 }

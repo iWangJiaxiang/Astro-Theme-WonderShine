@@ -67,6 +67,13 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   assert.equal(await page.$eval('[name="extra.subscribe.follow_url"]', input => input.value), '/studio-subscription/');
   await saveSettings();
   await click('正文与属性');
+  await page.$eval('[name="date"]', input => {
+    if (input.type !== 'date' || input.required) throw new Error('Expected optional publication date');
+    input.value = '2020-06-15';
+    input.dispatchEvent(new Event('input', { bubbles:true }));
+  });
+  await page.$eval('[name="extra.in_feed"]', input => input.scrollIntoView({ block:'center' }));
+  await page.screenshot({ path: screenshots + '/page-feed-properties.png' });
   const releaseSave = delayNextDocumentSave();
   try {
     await click('本地保存');
@@ -74,6 +81,7 @@ export async function checkPageManagement({ page, base, screenshots, click, head
     assert.equal(await page.$eval('.page-settings-pane', pane => pane.inert), true, 'settings must stay inert during a pending content save');
   } finally { releaseSave(); }
   await page.waitForSelector('.editor-page > .notice.success');
+  assert.match(await readFile(base + '/site/content/pages/subscribe.md', 'utf8'), /^date\s*=\s*"?2020-06-15/m);
   await fill('.markdown-source', subscriptionBody); await click('本地保存');
   await page.waitForSelector('.editor-page > .notice.success');
   await page.click('.page-editor-tabs button:last-child');

@@ -2,8 +2,9 @@ import type { Document, Site } from './types';
 import { slugify } from './markdown';
 
 export const plain = (html: string) => html.replace(/<[^>]+>/g, '').trim();
-export const timestamp = (date?: string) => date ? Math.floor(new Date(date).getTime() / 1000) || 0 : 0;
-export const byDate = (a: Document, b: Document) => timestamp(b.date) - timestamp(a.date) || a.url.localeCompare(b.url);
+const milliseconds = (date?: string) => date ? Date.parse(date) || 0 : 0;
+export const timestamp = (date?: string) => Math.floor(milliseconds(date) / 1000);
+export const byDate = (a: Document, b: Document) => milliseconds(b.date) - milliseconds(a.date) || a.url.localeCompare(b.url);
 
 /** One public-content boundary for lists, feeds, references, and generated routes. */
 export function isPublic(doc: Document, site: Site, now = Date.now()): boolean {
@@ -16,11 +17,13 @@ export function isPublic(doc: Document, site: Site, now = Date.now()): boolean {
   return !doc.ancestors.some(source => site.sections.find(section => section.relativePath === source)?.draft);
 }
 
-export function activeTimestamp(doc: Document, now = Date.now()): number {
-  const published = timestamp(doc.date);
-  const updated = timestamp(doc.updated);
-  return updated > published && updated <= Math.floor(now / 1000) ? updated : published;
+export function activeMilliseconds(doc: Document, now = Date.now()): number {
+  const published = milliseconds(doc.date);
+  const updated = Date.parse(doc.updated ?? '');
+  return updated > published && updated <= now ? updated : published;
 }
+
+export const activeTimestamp = (doc: Document, now = Date.now()) => Math.floor(activeMilliseconds(doc, now) / 1000);
 
 export const articles = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'article' && isPublic(d, site)).sort(byDate);
 export const threads = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'thread' && isPublic(d, site)).sort((a,b) => activeTimestamp(b) - activeTimestamp(a) || byDate(a,b));
