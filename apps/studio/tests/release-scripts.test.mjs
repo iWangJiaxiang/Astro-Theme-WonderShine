@@ -228,9 +228,19 @@ else if (args[1] === 'upload') {
       await rm(join(root, 'bundle'), { recursive: true });
       await mkdir(join(root, 'bundle'));
       const files = platform === 'android' ? ['app-release.apk'] : platform === 'ios' ? ['app.ipa'] : platform.startsWith('linux') ? ['app.deb', 'app.rpm', 'app.AppImage'] : platform.startsWith('macos') ? ['app.dmg', 'app.app.tar.gz'] : ['app.exe'];
-      for (const file of files) await writeFile(join(root, 'bundle', file), `${platform} fixture`);
-      for (const file of files.filter(name => /\.(deb|rpm|AppImage|exe|gz)$/.test(name))) {
-        await writeFile(join(root, 'bundle', file + '.sig'), 'fixture signature');
+      for (const file of files) {
+        const bundle = platform.startsWith('linux') ? file.split('.').pop().toLowerCase() : '';
+        const directory = join(root, 'bundle', bundle);
+        await mkdir(directory, { recursive: true });
+        await writeFile(join(directory, file), `${platform} fixture`);
+        if (/\.(deb|rpm|AppImage|exe|gz)$/.test(file)) {
+          await writeFile(join(directory, file + '.sig'), 'fixture signature');
+        }
+      }
+      if (platform.startsWith('linux')) {
+        const tools = join(root, 'bundle/appimage/tools');
+        await mkdir(tools);
+        await writeFile(join(tools, 'linuxdeploy-plugin-appimage.AppImage'), 'packaging tool');
       }
       env.STUDIO_PLATFORM = platform;
       run('collect');
