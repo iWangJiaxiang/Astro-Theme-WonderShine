@@ -21,7 +21,11 @@ function inline(value: unknown): string {
   if (value && typeof value === 'object') return `{ ${Object.entries(value).map(([k, v]) => `${JSON.stringify(k)} = ${inline(v)}`).join(', ')} }`;
   throw new Error('配置值只能包含文本、数字、布尔值、列表或对象');
 }
-const keyPath = (key: AST.TOMLKey) => key.keys.map(k => k.type === 'TOMLBare' ? k.name : k.value).join('.');
+// An authored quoted key can contain a literal dot. Keep it distinct from a nested path.
+const keyPath = (key: AST.TOMLKey) => key.keys.map(part => {
+  const name = part.type === 'TOMLBare' ? part.name : part.value;
+  return name.includes('.') ? JSON.stringify(name) : name;
+}).join('.');
 
 /** Patch syntax ranges, never serialize the whole source document. */
 export function patchToml(source: string, changes: Record<string, unknown>): string {
@@ -88,11 +92,12 @@ export function patchToml(source: string, changes: Record<string, unknown>): str
 export function removeTomlFields(source: string, paths: string[]): string {
   let result = source;
   for (const path of paths) {
+    if (getValue(parse(result), path) === undefined) continue;
     const nodes = parseForESLint(result).ast.body[0].body;
     const entries: { path: string; node: AST.TOMLKeyValue }[] = [];
     for (const node of nodes) {
       if (node.type === 'TOMLKeyValue') entries.push({ path: keyPath(node.key), node });
-      else if (node.kind === 'standard') for (const item of node.body) entries.push({ path: `${node.resolvedKey.join('.')}.${keyPath(item.key)}`, node: item });
+      else if (node.kind === 'standard' && !node.resolvedKey.some(k => typeof k === 'number')) for (const item of node.body) entries.push({ path: `${node.resolvedKey.join('.')}.${keyPath(item.key)}`, node: item });
     }
     const entry = entries.find(value => value.path === path);
     if (entry) {

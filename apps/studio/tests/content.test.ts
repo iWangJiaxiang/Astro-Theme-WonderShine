@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { parse as parseToml } from 'smol-toml';
 const parse = (text: string) => JSON.parse(JSON.stringify(parseToml(text)));
-import { patchToml, splitDocument, updateDocument } from '../server/content.js';
+import { patchToml, removeTomlFields, splitDocument, updateDocument } from '../server/content.js';
 
 test('patches one scalar without rewriting comments, unknown fields or multiline strings', () => {
   const source = '# title comment\ntitle = "Old" # inline\nunknown = 42\n[extra]\ntext = """hello\nworld"""\n';
@@ -23,6 +23,16 @@ test('replaces an array of tables without removing adjacent tables or comments',
 test('preserves nested inline-table siblings when updating one member', () => {
   const result = patchToml('extra = { cover = "a", unknown = 12 }\n', { 'extra.cover': 'b' });
   assert.deepEqual(parse(result), { extra: { cover: 'b', unknown: 12 } });
+});
+test('dotted quoted keys remain independent of nested settings during edits and removal', () => {
+  const source = '"extra.cover"="literal"\n[extra]\ncover="old"\n["extra.section"]\nkeep=true\n';
+  const edited = patchToml(source, { 'extra.cover': 'new', 'extra.section': { enabled: true } });
+  assert.deepEqual(parse(edited), { 'extra.cover': 'literal', extra: { cover: 'new', section: { enabled: true } }, 'extra.section': { keep: true } });
+  assert.equal(removeTomlFields(source, ['extra.cover']), source.replace('cover="old"', ''));
+});
+test('removing a missing nested field leaves an inline table byte-for-byte intact', () => {
+  const source = 'extra = { other = 1 } # keep formatting\n';
+  assert.equal(removeTomlFields(source, ['extra.site.seo']), source);
 });
 test('rejects overlapping paths and prototype keys instead of corrupting TOML', () => {
   assert.throws(() => patchToml('', { 'extra': {}, 'extra.cover': 'x' }));

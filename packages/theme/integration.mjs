@@ -7,7 +7,7 @@ import { assetSourceDirectories, isSiteInput, prepareAssets, siteConfigurationFi
 
 /** Theme assets and routes are package-owned; authored files always remain in siteRoot. */
 export default function wondershine(options = {}) {
-  let root, files, user, publicDir, timer, closed = false, refresh = Promise.resolve();
+  let root, files, catalogs, user, publicDir, timer, closed = false, refresh = Promise.resolve();
   return { name: '@wondershine/theme', hooks: {
     'astro:config:setup': async ({ config, command, updateConfig, addWatchFile, injectRoute }) => {
       root = path.resolve(options.siteRoot || process.env.ASTRO_SITE_ROOT || fileURLToPath(config.root));
@@ -17,7 +17,8 @@ export default function wondershine(options = {}) {
       const identity = createHash('sha256').update(root + '\0' + output).digest('hex').slice(0, 16);
       publicDir = path.join(root, '.astro-assets', identity, command);
       process.env.ASTRO_IMAGE_MANIFEST_PATH = path.join(publicDir, '_images/manifest.json');
-      files = siteConfigurationFiles(root, user.extra?.i18n?.catalog_path);
+      catalogs = [user.extra?.i18n?.catalog_path, user.extra?.i18n?.activity_catalog_path];
+      files = siteConfigurationFiles(root, ...catalogs);
       updateConfig({ site: process.env.ASTRO_SITE_URL || user.base_url, output: 'static', trailingSlash: 'ignore',
         publicDir: pathToFileURL(publicDir + path.sep), outDir: pathToFileURL(output + path.sep),
         devToolbar: { enabled: false }, vite: { server: { fs: { allow: [root, fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(config.root)] },
@@ -34,7 +35,7 @@ export default function wondershine(options = {}) {
       server.watcher.add([path.join(root, 'content'), ...assetSourceDirectories(root), ...files,
         ...['data.toml', '_headers', '_redirects', ...Object.keys(user.languages || {}).map(lang => 'data.' + lang + '.toml')].map(file => path.join(root, file))]);
       server.watcher.on('all', (event, file) => {
-        if (closed || files.includes(path.resolve(file)) || !['add','change','unlink','addDir','unlinkDir'].includes(event) || !isSiteInput(file, root, user.extra?.i18n?.catalog_path)) return;
+        if (closed || files.includes(path.resolve(file)) || !['add','change','unlink','addDir','unlinkDir'].includes(event) || !isSiteInput(file, root, ...catalogs)) return;
         clearTimeout(timer);
         timer = setTimeout(() => { refresh = refresh.then(async () => {
           if (closed) return;
