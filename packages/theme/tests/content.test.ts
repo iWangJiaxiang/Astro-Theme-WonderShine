@@ -35,6 +35,20 @@ test('source links, bundle paths and external links retain their destinations', 
   assert.match(html, /src="\/articles\/example\/cover.png"[^>]*loading="lazy"/);
 });
 
+test('source links decode the filename and preserve query and fragment bytes', () => {
+  const ctx = { ...context, documentsBySource: new Map([['articles/C#.md', { path: '/articles/c-sharp/' }]]) };
+  const href = '@/content/articles/C%23.md?lang=en#part%23two';
+  assert.equal(resolveContentUrl(href, ctx), '/articles/c-sharp/?lang=en#part%23two');
+  assert.match(renderMarkdown(`[Article](${href})`, ctx).html, /href="\/articles\/c-sharp\/\?lang=en#part%23two"/);
+});
+
+test('external link options use the origin, including protocol and port', () => {
+  const render = (href: string) => renderMarkdown(`[Link](${href})`, context).html;
+  assert.match(render('https://example.com.other.test/post'), /rel="noopener nofollow"/);
+  assert.match(render('https://example.com:8443/post'), /target="_blank"/);
+  assert.doesNotMatch(render('//example.com/post'), /target=|rel=/);
+});
+
 test('heading anchors remain compatible with existing Chinese URLs and duplicate headings', () => {
   assert.equal(slugify('背景'), 'bei-jing');
   const result = renderMarkdown('# 背景\n\n## 内容\n\n# 背景\n\n# 填坑 {#填坑}', context);
@@ -157,6 +171,9 @@ test('Markdown task lists retain disabled checkboxes until a page enables intera
 
 
 test('site-owned heading aliases remain inside headings without duplication', () => {
+  const constructor = renderMarkdown('## Constructor', context);
+  assert.equal(constructor.toc[0].id, 'constructor');
+  assert.doesNotMatch(constructor.html, /legacy-anchor/);
   const ctx={...context,config:{...config,headingAliases:{'/articles/example/':{'new-heading':'old-heading'}}}};
   assert.match(renderMarkdown('## New heading',ctx).html,/<h2[^>]*><span id="old-heading"/);
   assert.equal([...renderMarkdown('# Existing {#old-heading}\n\n## New heading',ctx).html.matchAll(/id="old-heading"/g)].length,1);

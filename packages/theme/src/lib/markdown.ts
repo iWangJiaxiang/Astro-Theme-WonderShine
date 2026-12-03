@@ -35,16 +35,16 @@ function decode(value: string): string {
 /** Preserve root/external URLs and resolve content references before relative assets. */
 export function resolveContentUrl(value: string, context: MarkdownContext): string {
   if (/^(?:[a-z][a-z\d+.-]*:|\/\/|\/|#)/i.test(value)) return value;
-  const decoded = decode(value);
-  if (decoded.startsWith('@/')) {
-    const [source, fragment] = decoded.slice(2).split('#');
-    const document = context.documentsBySource.get(source.replace(/^content\//, ''));
+  const sourceEnd = value.search(/[?#]/);
+  const filename = decode(sourceEnd < 0 ? value : value.slice(0, sourceEnd));
+  if (filename.startsWith('@/')) {
+    const source = filename.slice(2).replace(/^content\//, '');
+    const document = context.documentsBySource.get(source);
     if (!document) throw new Error(`Unknown content reference ${value} in ${context.document.relativePath}`);
-    return `${document.path}${fragment ? `#${fragment}` : ''}`;
+    return document.path + (sourceEnd < 0 ? '' : value.slice(sourceEnd));
   }
-  return new URL(value, `https://content.invalid${context.document.path}`).pathname +
-    new URL(value, `https://content.invalid${context.document.path}`).search +
-    new URL(value, `https://content.invalid${context.document.path}`).hash;
+  const url = new URL(value, `https://content.invalid${context.document.path}`);
+  return url.pathname + url.search + url.hash;
 }
 
 function shortcodeArguments(source: string): Record<string, string | number | boolean> {
@@ -161,6 +161,7 @@ function markdownExcerpt(html: string): { html: string; excerpt?: string } {
 
 export function renderMarkdown(body: string, context: MarkdownContext) {
   const settings = context.config.markdown || {};
+  const siteUrl = URL.parse(context.config.base_url || 'https://content.invalid');
   const md = new MarkdownIt({ html: true, linkify: false, typographer: Boolean(settings.smart_punctuation), breaks: false });
   // The plugin declaration targets the CommonJS MarkdownIt type; runtime API is identical.
   md.use(footnote as unknown as (markdown: MarkdownIt) => void);
@@ -211,8 +212,8 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
     const token = tokens[index];
     const href = resolveContentUrl(token.attrGet('href') || '', context);
     token.attrSet('href', href);
-    const external = /^(https?:)?\/\//.test(href) && !href.startsWith(String(context.config.base_url || 'https://content.invalid'));
-    if (external) {
+    const target = /^(?:https?:)?\/\//i.test(href) ? URL.parse(href, siteUrl ?? undefined) : null;
+    if (target && target.origin !== siteUrl?.origin) {
       const rel: string[] = [];
       if (settings.external_links_target_blank) { token.attrSet('target', '_blank'); rel.push('noopener'); }
       if (settings.external_links_no_follow) rel.push('nofollow');
@@ -263,7 +264,7 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
   const aliases = context.config.headingAliases?.[context.document.path] || {};
   md.renderer.rules.heading_open = (headingTokens, index, options, _env, renderer) => {
     const current = headingTokens[index].attrGet('id') || '';
-    const legacy = aliases[current];
+    const legacy = Object.hasOwn(aliases, current) && typeof aliases[current] === 'string' ? aliases[current] : undefined;
     const alias = legacy && !usedIds.has(legacy)
       ? `<span id="${escapeHtml(legacy)}" class="legacy-anchor" aria-hidden="true" style="display:block;position:relative;top:-80px;height:0;overflow:hidden"></span>`
       : '';

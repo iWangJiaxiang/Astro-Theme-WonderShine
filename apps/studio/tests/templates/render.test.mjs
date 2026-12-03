@@ -149,6 +149,10 @@ test('subscription cards and paginated taxonomy discovery link to generated feed
   const series = join(fixture.root, 'content/collections/series');
   await mkdir(series, {recursive:true});
   await writeFile(join(series, '_index.en.md'), '+++\ntitle="Series"\nlayout="collection-detail"\ngenerate_feeds=true\n+++\n');
+  const folder = join(series, 'folder');
+  await mkdir(folder);
+  await writeFile(join(folder, '_index.en.md'), '+++\ntitle="Chapter folder"\nrender=false\nchild_layout="collection-content"\n+++\n');
+  await writeFile(join(folder, 'chapter.en.md'), '+++\ntitle="Chapter"\n+++\n');
   await writeFile(join(fixture.root, 'content/pages/timeline.md'), '+++\ntitle="Timeline"\nlayout="timeline"\npath="/timeline/"\n+++\n');
   const service = new ContentService(new LocalRepository(fixture.root));
   for (const slug of ['one', 'two']) {
@@ -162,6 +166,10 @@ test('subscription cards and paginated taxonomy discovery link to generated feed
   const secondPage = await fixture.html('tags/design/page/2');
   const advertised = [...secondPage.matchAll(/<link[^>]+type="application\/rss\+xml"[^>]+href="([^"]+)"/g)].map(match => match[1]);
   const collection = await fixture.html('en/collections/series');
+  const chapter = await fixture.html('en/collections/series/folder/chapter');
+  assert.ok(chapter.includes('Chapter folder'));
+  assert.doesNotMatch(chapter, /href="\/en\/collections\/series\/folder\/"/);
+  assert.match(chapter, /href="\/en\/collections\/series\/folder\/chapter\/" class="tree-link"/);
   const atom = '/en/collections/series/atom.xml';
   const alternate = [...collection.matchAll(/<link[^>]+type="application\/atom\+xml"[^>]+href="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(alternate, [atom, '/en/atom.xml']);

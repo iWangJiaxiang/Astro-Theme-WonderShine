@@ -20,7 +20,7 @@ export function publicContentUrl(path: string | undefined, base: string | undefi
 
 export function isPublishedContent(item: ArticleSummary | undefined, now = Date.now()): boolean {
   if (!item || item.draft || item.error || item.render === false) return false;
-  if (!item.date && (item.kind === 'page' || item.kind === 'collection')) return true;
+  if (!item.date && (item.kind === 'page' || item.kind === 'collection' || item.kind === 'article')) return true;
   const date = Date.parse(item.date);
   return !Number.isNaN(date) && date <= now;
 }
@@ -28,13 +28,13 @@ export function isPublishedContent(item: ArticleSummary | undefined, now = Date.
 export function previewLink(href: string, items: ArticleSummary[], currentPath: string | undefined, siteUrl: string | undefined): string | undefined {
   if (href.startsWith('#')) return href;
   if (href.startsWith('@/')) {
-    const hash = href.indexOf('#');
+    const sourceEnd = href.search(/[?#]/);
     let sourcePath: string;
-    try { sourcePath = decodeURIComponent(href.slice(2, hash < 0 ? undefined : hash)); } catch { return undefined; }
+    try { sourcePath = decodeURIComponent(href.slice(2, sourceEnd < 0 ? undefined : sourceEnd)).replace(/^content\//, ''); } catch { return undefined; }
     const target = items.find(item => item.path.replace(/^content\//, '') === sourcePath);
     if (!isPublishedContent(target)) return undefined;
     const url = publicContentUrl(target?.publicPath, siteUrl);
-    return url ? url + (hash < 0 ? '' : href.slice(hash)) : undefined;
+    return url ? url + (sourceEnd < 0 ? '' : href.slice(sourceEnd)) : undefined;
   }
   try {
     const target = new URL(href, publicContentUrl(currentPath, siteUrl));

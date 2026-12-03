@@ -2,7 +2,7 @@
 import {utcDateTitle} from '../lib/date-display';
 import LocalizedEmpty from './LocalizedEmpty.astro';
 import ResponsiveImage from './ResponsiveImage.astro';
-import {descendants,cover} from '../lib/queries';
+import {descendants,cover,isPublic} from '../lib/queries';
 import {localizeConfig,t} from '../lib/locale';
 import Comments from './Comments.astro';
 import Sidebar from './Sidebar.astro';
@@ -46,7 +46,7 @@ const schema={'@context':'https://schema.org','@type':content?'Article':'Collect
       <ArticleCopyright site={site} document={doc} lang={lang}/><hr/><Comments site={site} document={doc} lang={lang}/>
     </div>
   </div>
-  <aside class="aside-content left-content" id="collection-aside" style="order:-1"><div class="sticky_layout"><div class="card-widget wjx-right-widget card-collection-tree" id="card-collection-tree"><div class="card-content"><a href={collection.url}><div class="item-headline"><i class="icon-book-open"/><span>{collection.title}</span></div></a><div class="collection-tree"><CollectionTree site={site} section={collection} current={doc}/></div></div></div></div></aside>
+  <aside class="aside-content left-content" id="collection-aside" style="order:-1"><div class="sticky_layout"><div class="card-widget wjx-right-widget card-collection-tree" id="card-collection-tree"><div class="card-content"><a href={isPublic(collection,site)?collection.url:undefined}><div class="item-headline"><i class="icon-book-open"/><span>{collection.title}</span></div></a><div class="collection-tree"><CollectionTree site={site} section={collection} current={doc}/></div></div></div></div></aside>
   <Sidebar site={site} document={doc} lang={lang} kind="collectionWidget"/>
 </main>}
 <script>
