@@ -26,6 +26,7 @@ export interface Document {
   taxonomies: Record<string, string[]>;
   body: string;
   html: string;
+  excerpt?: string;
   toc: TocEntry[];
   aliases: string[];
   translations: Document[];

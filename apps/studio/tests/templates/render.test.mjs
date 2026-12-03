@@ -128,12 +128,16 @@ test('WeChat accepts remote QR images and avatar filenames containing quotes', a
 
 test('subscription cards render configured URLs with HTML escaping', async t => {
   const fixture = await site(t, {
+    generate_feeds: true, feed_filenames: ['articles.xml', 'threads.xml', 'timeline.xml'],
     'extra.subscribe.wechat_url': '/custom-wechat/',
     'extra.subscribe.follow_url': 'https://example.com/follow?one=1&two=2',
     'extra.subscribe.rss_url': '/custom-feed.xml',
   });
   fixture.build();
   const html = await fixture.html('subscribe');
+  const discovery = [...html.matchAll(/<link[^>]+type="application\/rss\+xml"[^>]+href="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(discovery, ['/timeline.xml', '/articles.xml', '/threads.xml']);
+  assert.match(await readFile(join(fixture.root, 'dist', discovery[0]), 'utf8'), /<rss version="2.0"/);
   assert.match(html, /<div class="rss-plan-list">/);
   assert.match(html, /class="rss-plan-item rss-plan-wechat" href="\/custom-wechat\/"/);
   assert.match(html, /class="rss-plan-item rss-plan-mail" href="https:\/\/example.com\/follow\?one=1&amp;two=2"/);
