@@ -180,8 +180,8 @@ export class GitWorkspaceRepository implements Repository {
     return { head, remoteHead, ahead, behind };
   }
   private async inspect(): Promise<{ status: WorkspaceStatus; review: ReviewState }> {
-    // In isomorphic-git 1.44.4, logs populate only the pack cache. Share it with
-    // one final matrix, then discard: never carry its index cache across mutations.
+    // Share one cache between the history and status reads. A later inspection
+    // must start fresh because Git operations can change the index.
     const cache = {};
     const { head, remoteHead, ahead, behind } = await this.branchStatus(cache);
     let lastSync: string | null = null;
