@@ -17,6 +17,10 @@ test('Markdown preview resolves native content links and disables missing or pri
   const chinese = { ...article, path: 'content/articles/测试/index.md' };
   assert.equal(resolve('@/articles/%E6%B5%8B%E8%AF%95/index.md#%E8%AF%B4%E6%98%8E', [chinese]), 'https://example.com/articles/example/#%E8%AF%B4%E6%98%8E');
   assert.equal(resolve('@/articles/%ZZ/index.md'), undefined);
+  const csharp = { ...article, path: 'content/articles/C#.md', publicPath: '/articles/c-sharp/' };
+  assert.equal(resolve('@/content/articles/C%23.md?lang=en#part%23two', [csharp]), 'https://example.com/articles/c-sharp/?lang=en#part%23two');
+  assert.equal(resolve('@/articles/example/index.md', [{ ...article, date: '' }]), 'https://example.com/articles/example/');
+  assert.equal(resolve('@/articles/example/index.md', [{ ...article, date: '', draft: true }]), undefined);
   const page: ArticleSummary = { ...article, kind: 'page', date: '', path: 'content/pages/about.md', publicPath: '/about/' };
   assert.equal(previewLink('@/pages/about.md', [page], '/threads/123/', 'https://example.com'), 'https://example.com/about/');
   assert.equal(isPublishedContent({ ...page, date: 'invalid' }), false);
