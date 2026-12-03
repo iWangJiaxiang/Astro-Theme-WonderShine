@@ -1,3 +1,4 @@
+import { decodeHTML } from 'entities';
 import type { Document, Site } from './types';
 import { activeTimestamp, articleReferences, byDate, isPublic, plain, taxonomyDocuments, taxonomySlug } from './queries';
 import { defaultFeedFilenames, feedFilenames, siteFeedFilenames } from './feed-config';
@@ -65,7 +66,7 @@ export function feeds(site: Site): Feed[] {
       return position >= 0 && (section.layout === 'collection-detail' ||
         doc.ancestors.slice(position + 1).every(parent => site.sections.find(item => item.relativePath === parent)?.transparent));
     });
-    addScope(section.url.slice(1), section.lang, names, docs, { titleSuffix: section.title, sectionPath: section.url }, true);
+    addScope(section.url.slice(1), section.lang, names, docs, { titleSuffix: section.title, sectionPath: section.render ? section.url : localeRoot }, true);
   }
   return [...result.values()];
 }
@@ -91,17 +92,16 @@ export function renderFeed(site: Site, feed: Feed): string {
   const title = [config.title, feed.titleSuffix, kindTitle].filter(Boolean).join(' - ');
   const link = absolute(feed.sectionPath || (feed.lang === site.defaultLanguage ? '/' : `/${feed.lang}/`));
   const self = absolute(`/${feed.path}.xml`);
-  const updated = new Date(Math.max(0, ...items.map(doc => activeTimestamp(doc) * 1000))).toISOString();
   if (feed.kind === 'atom') {
     const follow = config.extra?.feed?.follow;
-    return `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${xml(feed.lang)}"><title>${xml(title)}</title>${config.description ? `<subtitle>${xml(config.description)}</subtitle>` : ''}${config.extra?.site?.logo ? `<icon>${xml(absolute(config.extra.site.logo))}</icon>` : ''}<link href="${xml(self)}" rel="self" type="application/atom+xml"/><link href="${xml(link)}" rel="alternate" type="text/html"/><id>${xml(self)}</id><generator uri="https://astro.build/">Astro</generator><updated>${xml(updated)}</updated>${config.author ? `<author><name>${xml(config.author)}</name></author>` : ''}${follow?.feed_id ? `<follow_challenge><feedId>${xml(follow.feed_id)}</feedId><userId>${xml(follow.user_id)}</userId></follow_challenge>` : ''}${items.map(doc => `<entry><title>${xml(doc.title)}</title><link href="${xml(absolute(doc.url))}" rel="alternate" type="text/html"/><id>${xml(absolute(doc.url))}</id><published>${xml(isoDate(doc.date))}</published><updated>${xml(new Date(activeTimestamp(doc) * 1000).toISOString())}</updated>${author(doc, config).map(name => `<author><name>${xml(name)}</name></author>`).join('')}${contentSummary(doc) ? `<summary type="html">${xml(contentSummary(doc))}</summary>` : ''}${config.extra?.feed?.full_content_in_feed ? `<content type="html" xml:base="${xml(absolute(doc.url))}">${xml(doc.html)}</content>` : ''}</entry>`).join('')}</feed>`;
+    return `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${xml(feed.lang)}"><title>${xml(title)}</title>${config.description ? `<subtitle>${xml(config.description)}</subtitle>` : ''}${config.extra?.site?.logo ? `<icon>${xml(absolute(config.extra.site.logo))}</icon>` : ''}<link href="${xml(self)}" rel="self" type="application/atom+xml"/><link href="${xml(link)}" rel="alternate" type="text/html"/><id>${xml(self)}</id><generator uri="https://astro.build/">Astro</generator><updated>${new Date().toISOString()}</updated>${config.author ? `<author><name>${xml(config.author)}</name></author>` : ''}${follow?.feed_id ? `<follow_challenge><feedId>${xml(follow.feed_id)}</feedId><userId>${xml(follow.user_id)}</userId></follow_challenge>` : ''}${items.map(doc => `<entry><title>${xml(doc.title)}</title><link href="${xml(absolute(doc.url))}" rel="alternate" type="text/html"/><id>${xml(absolute(doc.url))}</id><published>${xml(isoDate(doc.date))}</published><updated>${xml(new Date(activeTimestamp(doc) * 1000).toISOString())}</updated>${author(doc, config).map(name => `<author><name>${xml(name)}</name></author>`).join('')}${contentSummary(doc) ? `<summary type="html">${xml(contentSummary(doc))}</summary>` : ''}${config.extra?.feed?.full_content_in_feed ? `<content type="html" xml:base="${xml(absolute(doc.url))}">${xml(doc.html)}</content>` : ''}</entry>`).join('')}</feed>`;
   }
   const entries = items.map(doc => {
     const references = doc.kind === 'thread' ? articleReferences(site, doc, feed.lang).filter(ref => ref.chosen?.extra.in_feed !== false) : [];
     const links = references.map(ref => `<p><a href="${xml(absolute(ref.url))}">${xml(ref.title)}</a></p>`).join('');
-    const itemTitle = doc.title || plain(doc.html).slice(0, 70) || references[0]?.title || doc.url;
+    const itemTitle = doc.title || Array.from(decodeHTML(plain(doc.html))).slice(0, 70).join('') || references[0]?.title || doc.url;
     const description = custom ? doc.html : contentSummary(doc) || doc.html;
     return `<item><title>${xml(itemTitle)}</title><link>${xml(absolute(doc.url))}</link><guid isPermaLink="true">${xml(absolute(doc.url))}</guid><pubDate>${new Date(isoDate(doc.date)).toUTCString()}</pubDate>${!custom ? `<dc:creator>${xml(author(doc, config)[0])}</dc:creator>` : ''}<description xml:base="${xml(absolute(doc.url))}">${xml(description + links)}</description></item>`;
   });
-  return `<?xml version="1.0" encoding="utf-8"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>${xml(title)}</title><link>${xml(link)}</link><description>${xml(config.description || title)}</description><language>${xml(feed.lang)}</language><generator>Astro</generator><atom:link href="${xml(self)}" rel="self" type="application/rss+xml"/><lastBuildDate>${new Date(updated).toUTCString()}</lastBuildDate>${entries.join('')}</channel></rss>`;
+  return `<?xml version="1.0" encoding="utf-8"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>${xml(title)}</title><link>${xml(link)}</link><description>${xml(config.description || title)}</description><language>${xml(feed.lang)}</language><generator>Astro</generator><atom:link href="${xml(self)}" rel="self" type="application/rss+xml"/>${entries.join('')}</channel></rss>`;
 }

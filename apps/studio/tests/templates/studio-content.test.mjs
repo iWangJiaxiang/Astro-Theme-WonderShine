@@ -128,6 +128,25 @@ test('Studio localized navigation and page settings use the Astro locale overlay
   assert.deepEqual(localizeConfig(site, 'en').extra.activity, {enable:true,threads_intro:'English threads',topics_intro:'English topics',timeline_intro:'English timeline'});
 });
 
+test('Studio can disable page syndication and restore collection feed inheritance', async t => {
+  const {root, service} = await fixture(t);
+  const section = 'content/collections/series/_index.en.md';
+  const page = 'content/pages/info.md';
+  await service.saveDocument(section, {title:'Series', layout:'collection-detail', draft:false, generate_feeds:false}, '', null);
+  await service.saveDocument(page, {title:'Info', date:'2020-01-01', draft:false, 'extra.in_feed':false}, '', null);
+  const disabled = feeds(await loadSite({root}));
+  assert.ok(!disabled.some(feed => feed.path === 'en/collections/series/rss'));
+  assert.ok(!disabled.find(feed => feed.path === 'atom').items.some(doc => doc.title === 'Info'));
+  for (const value of [true, null]) {
+    const saved = await service.document(section);
+    await service.saveDocument(section, {generate_feeds:value}, saved.body, saved.revision);
+    assert.equal((await service.document(section)).metadata.generate_feeds, value ?? undefined);
+    const scoped = feeds(await loadSite({root})).filter(feed => feed.path.startsWith('en/collections/series/'));
+    assert.ok(scoped.some(feed => feed.kind === 'rss'));
+    assert.equal(scoped.some(feed => feed.kind === 'atom'), value === true);
+  }
+});
+
 test('feeds remain well-formed when pasted content contains invalid XML characters', async t => {
   const { root, service } = await fixture(t);
   await service.saveDocument(article, { title: 'XML', date: '2020-01-01', draft: false }, 'before\u000bmiddle\uffffafter 📰', null);

@@ -376,7 +376,8 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
               field.path,
             )) &&
           (!isPage ||
-            ["path", "layout", "extra.disable_comment"].includes(field.path)) &&
+            ["path", "layout", "extra.disable_comment", "extra.in_feed"].includes(field.path)) &&
+          (field.path !== "generate_feeds" || (isSection && isCollection)) &&
           (!isSection || field.path !== "extra.in_feed") &&
           (isCollection || field.path !== "extra.tags") &&
           (isSection ||
@@ -2016,7 +2017,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                             })
                           : documentChoices[field.path]
                             ? element(SelectionField, {
-                                modelValue: values.value[field.path],
+                                modelValue: field.path === "generate_feeds" ? String(values.value[field.path] ?? "inherit") : values.value[field.path],
                                 options: selectOptions(field.path),
                                 name: field.path,
                                 label: t(field.label),
@@ -2026,11 +2027,15 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                                 hint:
                                   field.path === "layout" && settingsDirty.value
                                     ? t("请先保存页面设置，再更换模板。")
-                                    : !values.value[field.path]
+                                    : field.path !== "generate_feeds" && !values.value[field.path]
                                       ? t("留空时使用站点默认设置。")
                                       : undefined,
                                 onUpdateModelValue: (($event) => {
-                                  values.value[field.path] = $event;
+                                  if (field.path === "generate_feeds") {
+                                    values.value[field.path] = $event === "inherit" ? null : $event === "true";
+                                  } else {
+                                    values.value[field.path] = $event;
+                                  }
                                 }) satisfies EventHandler<
                                   typeof SelectionField,
                                   "onUpdateModelValue"

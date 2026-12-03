@@ -120,11 +120,13 @@ export async function checkBrowser(options = demo) {
         const subscriptionPage = await browser.newPage();
         try {
           await subscriptionPage.goto(origin + subscribe);
-          const feed = await subscriptionPage.$eval('.rss-plan-rss', a => a.pathname);
-          assert.equal(feed, prefix + '/rss.xml');
-          const rss = await fetch(origin + feed);
-          assert.equal(rss.status, 200);
-          assert.match(await rss.text(), /<rss version="2.0"/);
+          const feeds = await subscriptionPage.$$eval('.rss-plan-rss', links => links.map(link => link.pathname));
+          assert.deepEqual(feeds, ['rss.xml', 'articles.xml', 'threads.xml'].map(name => prefix + '/' + name));
+          for (const feed of feeds) {
+            const rss = await fetch(origin + feed);
+            assert.equal(rss.status, 200);
+            assert.match(await rss.text(), /<rss version="2.0"/);
+          }
           if (!prefix) {
             await subscriptionPage.$eval('.rss-plan-rss', link => link.scrollIntoView({block:'center'}));
             await subscriptionPage.waitForFunction(() => !document.querySelector('#loading-box .loading-bg') || getComputedStyle(document.querySelector('#loading-box .loading-bg')).visibility === 'hidden', {polling:100});

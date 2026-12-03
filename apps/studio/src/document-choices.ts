@@ -15,6 +15,11 @@ export const documentChoices: Record<string, Choice[]> = {
     { value: 'collection-content', label: '章节 / 曲目' },
     { value: 'collection-category', label: '合集分类' },
   ],
+  generate_feeds: [
+    { value: 'inherit', label: '跟随主题默认设置' },
+    { value: 'true', label: '启用' },
+    { value: 'false', label: '停用' },
+  ],
   child_layout: [
     { value: 'collection-content', label: '章节 / 曲目' },
     { value: 'post', label: '文章' },
