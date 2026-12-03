@@ -32,12 +32,12 @@
     "@types/markdown-it": "^14.1.2",
     "@types/markdown-it-emoji": "^3.0.1",
     "@types/markdown-it-footnote": "^3.0.4",
-    "@types/node": "^24.0.0",
-    "parse5": "^8.0.1",
+    "@types/node": "^24.19.4",
+    "parse5": "^8.1.1",
     "tsx": "^4.20.0",
     "typescript": "^5.9.3",
-    "@tailwindcss/cli": "4.3.1",
-    "tailwindcss": "4.3.1",
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5",
     "esbuild": "0.28.2"
   }
 }

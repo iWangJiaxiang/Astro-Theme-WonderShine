@@ -204,7 +204,7 @@ fn changes(repo: &Repository, paths: Option<&[String]>, discard: bool) -> Result
     }
     let mut rows = Vec::new();
     for entry in repo.statuses(Some(&mut opts)).map_err(|_| READ)?.iter() {
-        let path = entry.path().ok_or(READ)?;
+        let path = entry.path().map_err(|_| READ)?;
         if internal(path) {
             continue;
         }
@@ -413,14 +413,16 @@ pub fn execute(
         return Err(INVALID.into());
     }
     let remote = repo.find_remote("origin").map_err(|_| READ)?;
-    if remote.url() != Some(&p.url) || remote.pushurl().is_some_and(|u| u != p.url) {
+    if remote.url().map_err(|_| INVALID)? != p.url
+        || remote.pushurl().map_err(|_| INVALID)?.is_some_and(|url| url != p.url)
+    {
         return Err(INVALID.into());
     }
     let head_ref = repo.head().map_err(|_| READ)?;
-    let branch = head_ref
-        .shorthand()
-        .filter(|_| head_ref.is_branch())
-        .ok_or(INVALID)?;
+    if !head_ref.is_branch() {
+        return Err(INVALID.into());
+    }
+    let branch = head_ref.shorthand().map_err(|_| INVALID)?;
     if branch != p.branch && !(p.branch.is_empty() && matches!(job, Job::Open { .. })) {
         return Err(INVALID.into());
     }
@@ -603,7 +605,11 @@ mod tests {
         );
         let before = git(&root, &["rev-parse", "HEAD"]);
         let run = |action| execute(base.path(), &p, action, "", &|_, _, _| {});
-        assert_eq!(run(Job::Open { clone: false, include_submodules: false }).unwrap(), p.branch);
+        let open = || run(Job::Open { clone: false, include_submodules: false });
+        git(&root, &["config", "remote.origin.pushurl", "https://git.example.test/other.git"]);
+        assert_eq!(open(), Err(INVALID.into()));
+        git(&root, &["config", "--unset", "remote.origin.pushurl"]);
+        assert_eq!(open().unwrap(), p.branch);
         fs::write(root.join(path), "discard me").unwrap();
         fs::write(root.join("new.txt"), "new").unwrap();
         let rows = changes(&Repository::open(&root).unwrap(), None, true).unwrap();
