@@ -223,10 +223,7 @@ try {
       else if (command === 'plugin:keyring-store|set_passwords') { for (const { account, secret } of args.entries) keyring.set(account, secret); }
       else if (command === 'plugin:keyring-store|delete_passwords') { for (const key of args.accounts) keyring.delete(key); }
       else if (command === 'plugin:opener|open_url' && args.url === 'https://example.com/') siteOpened();
-      else if (!allowOAuthHttp && command === 'plugin:http|fetch') {
-        offlineRequests.push([args.clientConfig.method, args.clientConfig.url]);
-        throw new Error('Fixture is offline');
-      } else if (allowOAuthHttp && command === 'plugin:opener|open_url') {
+      else if (allowOAuthHttp && command === 'plugin:opener|open_url') {
         assert.ok(/^https:\/\/(github.com\/login\/device|cnb.cool\/oauth2\/device)/.test(args.url));
       } else if (allowOAuthHttp && command === 'cnb_account_get') {
         assert.equal(args.token, 'oauth-fixture-token');
@@ -243,10 +240,17 @@ try {
           ? {username:cnbUsername,nickname:'Fixture Writer'}
           : [{id:'1',path:'fixture-writer/blog',visibility_level:'Public'}]);
         value = {status:failed?403:200,headers:[['x-trace-id','0123456789abcdef']],body};
-      } else if (allowOAuthHttp && command.startsWith('plugin:http|')) {
+      } else if (command === 'plugin:http|fetch' || (allowOAuthHttp && command.startsWith('plugin:http|'))) {
         const operation = command.split('|')[1];
         if (operation === 'fetch') {
-          const config = args.clientConfig, url = new URL(config.url);
+          // plugin-http sends the body as bytes and URL-encodes its options in an IPC header.
+          assert.ok(Array.isArray(args), 'HTTP IPC must carry a binary body');
+          const config = JSON.parse(decodeURIComponent(options.headers['client-config']));
+          if (!allowOAuthHttp) {
+            offlineRequests.push([config.method, config.url]);
+            throw new Error('Fixture is offline');
+          }
+          const url = new URL(config.url);
           assert.notEqual(url.origin, 'https://api.cnb.cool', 'CNB discovery must use the narrow command, not the Origin-injecting HTTP plugin');
           assert.ok(config.url === themeTags || ['https://github.com', 'https://api.github.com', 'https://cnb.cool'].includes(url.origin));
           assert.equal(config.maxRedirections, 0, 'OAuth must disable redirects in the actual native client');
