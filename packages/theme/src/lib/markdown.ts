@@ -1,5 +1,5 @@
 import MarkdownIt from 'markdown-it';
-import {siteFeedFilenames} from './feed-config';
+import {defaultFeedFilename} from './feed-config';
 import {highlightCode} from './code-highlight';
 import footnote from 'markdown-it-footnote';
 import taskLists from 'markdown-it-task-lists';
@@ -66,8 +66,7 @@ function shortcodeArguments(source: string): Record<string, string | number | bo
 function subscriptionMarkup(context: MarkdownContext): string {
   const lang = context.document.lang;
   const config = { ...context.config.extra?.subscribe, ...context.config.extra?.locale?.[lang]?.subscribe };
-  const names = siteFeedFilenames(context.config, lang);
-  const defaultFeed = ['rss.xml', 'timeline.xml', 'atom.xml', ...names].find(name => names.includes(name));
+  const defaultFeed = defaultFeedFilename(context.config, lang);
   const english = !lang.startsWith('zh');
   const prefix = context.document.lang === (context.config.default_language || 'en') ? '' : `/${context.document.lang}`;
   const cards = [

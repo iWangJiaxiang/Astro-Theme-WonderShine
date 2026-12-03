@@ -3,13 +3,14 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import test from 'node:test';
+import { SaxesParser } from 'saxes';
 import { LocalRepository } from '../../server/repository.ts';
 import { ContentService } from '../../server/content-service.ts';
 import { TranslationService } from '../../server/translation.ts';
 import { loadSite } from '../../../../packages/theme/src/lib/content.ts';
 import { localizeConfig, localizeData } from '../../../../packages/theme/src/lib/locale.ts';
 import { internalReference, isPublic, topicItems, cover } from '../../../../packages/theme/src/lib/queries.ts';
-import { feeds } from '../../../../packages/theme/src/lib/feeds.ts';
+import { feeds, renderFeed } from '../../../../packages/theme/src/lib/feeds.ts';
 import { routes } from '../../../../packages/theme/src/lib/routes.ts';
 
 async function fixture(t) {
@@ -58,10 +59,10 @@ test('Studio writes multilingual content that Astro routes, links and filters co
   const originalThread = await service.document(thread);
   const translatedThread = await translations.createManual({ path: thread, revision: originalThread.revision, language: 'en' });
   const threadEnglish = await service.document(translatedThread.path);
-  await service.saveDocument(translatedThread.path, { draft: false, 'extra.in_feed': true }, 'English thread', threadEnglish.revision);
+  await service.saveDocument(translatedThread.path, { draft: false, 'extra.in_feed': true }, '', threadEnglish.revision);
   await service.saveDocument('content/articles/private/index.md', { title: 'Draft article', draft: true }, 'Private', null);
   await service.saveDocument('content/articles/future/index.md', { title: 'Future article', draft: false, date: '2999-01-01' }, 'Future', null);
-  await service.saveDocument('content/collections/series/_index.md', { title: 'Series', draft: false, layout: 'collection-detail', child_layout: 'collection-content' }, 'Series introduction', null);
+  await service.saveDocument('content/collections/series/_index.md', { title: 'Series', draft: false, layout: 'page/collection-detail.html', child_layout: 'page/collection-content.html' }, 'Series introduction', null);
   await service.saveDocument('content/collections/series/chapter/index.md', { title: 'Chapter', draft: false, date: '2020-01-01' }, 'Chapter body', null);
   let site = await loadSite({ root });
   const available = routes(site);
@@ -85,6 +86,13 @@ test('Studio writes multilingual content that Astro routes, links and filters co
   assert.equal(threadEnglish.metadata.extra.in_feed, false);
   assert.ok(feeds(site).find(feed => feed.path === 'en/rss').items.includes(englishThread));
   assert.ok(!feeds(site).find(feed => feed.path === 'rss').items.some(doc => doc.kind === 'thread'));
+  const englishFeed = feeds(site).find(feed => feed.path === 'en/threads');
+  const rss = renderFeed(site, englishFeed);
+  assert.match(rss, /<title>English article<\/title>/);
+  assert.ok(rss.includes('https://example.test/en/articles/compatibility/'));
+  assert.ok(rss.includes('https://example.org/article'));
+  assert.deepEqual(feeds(site).find(feed => feed.path === 'collections/series/rss').items.map(doc => doc.title), ['Chapter']);
+  assert.ok(available.some(route => route.path === '/collections/series/' && route.type === 'collection-detail'));
   const englishTopic = site.documents.find(doc => doc.relativePath === topicTranslation.path.slice(8));
   assert.ok(topicItems(site, englishTopic).some(doc => doc === englishThread));
   assert.equal(site.documents.find(doc => doc.title === 'Chapter')?.layout, 'collection-content');
@@ -118,4 +126,16 @@ test('Studio localized navigation and page settings use the Astro locale overlay
   assert.equal(localizeData(site, 'en').equipment.groups[0].title, 'English equipment');
   assert.equal(localizeConfig(site, 'zh-CN').extra.activity.threads_intro, '中文动态说明');
   assert.deepEqual(localizeConfig(site, 'en').extra.activity, {enable:true,threads_intro:'English threads',topics_intro:'English topics',timeline_intro:'English timeline'});
+});
+
+test('feeds remain well-formed when pasted content contains invalid XML characters', async t => {
+  const { root, service } = await fixture(t);
+  await service.saveDocument(article, { title: 'XML', date: '2020-01-01', draft: false }, 'before\u000bmiddle\uffffafter 📰', null);
+  const site = await loadSite({ root });
+  site.config.extra.feed.full_content_in_feed = true;
+  for (const feed of feeds(site).filter(feed => ['rss', 'atom'].includes(feed.path))) {
+    const source = renderFeed(site, feed);
+    assert.match(source, /before�middle�after 📰/);
+    new SaxesParser({ xmlns: true }).write(source).close();
+  }
 });

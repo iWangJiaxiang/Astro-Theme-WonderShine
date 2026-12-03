@@ -3,6 +3,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { loadSite } from '../src/lib/content';
+import { subscriptionUrl } from '../src/lib/locale';
 import { feeds, renderFeed } from '../src/lib/feeds';
 import { activeTimestamp, articles, descendants, events, internalReference, isPublic, threads, taxonomySlug, topicItems, topics } from '../src/lib/queries';
 import { routes } from '../src/lib/routes';
@@ -174,4 +175,46 @@ test('default RSS timelines apply opt-outs before limits and keep localized coll
   assert.doesNotMatch(rss, /chapter|excluded/);
   section.frontmatter.generate_feeds = false;
   assert.ok(!feeds(site).some(feed => feed.path === 'custom-series/rss'));
+});
+
+test('a dated standalone page is excluded from article and timeline feeds at every tag', () => {
+  const page = document('about', { kind: 'page', relativePath: 'pages/about.md' });
+  const site = fixture([page, document('article')]);
+  for (const feed of feeds(site).filter(feed => feed.lang === site.defaultLanguage)) {
+    assert.equal(feed.items.includes(page), feed.kind === 'atom', feed.path);
+  }
+});
+
+test('RSS shares only public references that allow syndication', () => {
+  const target = document('target', { title: 'Book & notes' });
+  const hidden = document('hidden', { draft: true });
+  const excluded = document('excluded', { extra: { in_feed: false } });
+  const thread = document('share', { kind: 'thread', title: '', body: '', html: '', description: '', extra: { references: [
+    ...[hidden, excluded, target].map(doc => ({ kind: 'internal', path: doc.relativePath })),
+    { kind: 'external', url: 'https://reader.test/?a=1&b=2', title: '<Book>' },
+    { kind: 'external', url: 'https://user@private.test/' },
+    { kind: 'external', url: 'data:text/plain,invalid' },
+  ] } });
+  const site = fixture([target, hidden, excluded, thread]);
+  for (const feed of feeds(site).filter(feed => ['threads', 'rss', 'timeline'].includes(feed.path))) {
+    const source = renderFeed(site, feed);
+    assert.ok(source.includes('https://reader.test/?a=1&amp;amp;b=2'));
+    assert.ok(source.includes('&amp;lt;Book&amp;gt;'));
+    assert.ok(source.includes('Book &amp;amp; notes'));
+    assert.doesNotMatch(source, /hidden|excluded|private.test|data:text/);
+  }
+});
+
+test('subscription links prefer a public page in the current language and fall back to an enabled feed', () => {
+  const page = document('subscribe', { url: '/subscribe/' });
+  const translation = document('订阅', { lang: 'en', url: '/en/follow/' });
+  page.translations = [translation];
+  const site = fixture([page, translation]);
+  assert.equal(subscriptionUrl(site, 'en'), '/en/follow/');
+  translation.draft = true;
+  site.config.languages.en.feed_filenames = ['atom.xml'];
+  assert.equal(subscriptionUrl(site, 'en'), '/en/atom.xml');
+  site.config.languages.en.generate_feeds = false;
+  assert.equal(subscriptionUrl(site, 'en'), undefined);
+  assert.equal(subscriptionUrl(site, site.defaultLanguage), '/subscribe/');
 });

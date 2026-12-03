@@ -1,9 +1,10 @@
 ---
 import ResponsiveImage from '../ResponsiveImage.astro';
-import { t,localizeConfig,localizeData,localizeUrl,localeHome } from '../../lib/locale';
+import { t,localizeConfig,localizeData,subscriptionUrl,localizeUrl,localeHome } from '../../lib/locale';
 const {site,lang} = Astro.props;
 const config = localizeConfig(site,lang), data=localizeData(site,lang), footer=config.extra.footer || {}, social=footer.social_media || {};
 const tr=(key:string)=>t(key,lang,site);
+const subscribe=subscriptionUrl(site,lang);
 const year=new Date().getFullYear(), start=Number(config.extra.site.start_year || year);
 ---
 <footer id="footer">
@@ -27,7 +28,7 @@ const year=new Date().getFullYear(), start=Number(config.extra.site.start_year |
       </div>
     </div></div>
     <div class="footer-bar-right">
-      <a class="footer-bar-link" href={localizeUrl('/subscribe/',lang,site)}>{tr('subscribe')}</a>
+      {subscribe&&<a class="footer-bar-link" href={subscribe}>{tr('subscribe')}</a>}
       {footer.theme && <a class="footer-bar-link" href="https://github.com/iWangJiaxiang/Astro-Theme-WonderShine" target="_blank" rel="noopener">{tr('theme')}</a>}
       {footer.about && <a class="footer-bar-link" href={localizeUrl('/about/',lang,site)}>{tr('about')}</a>}
       {footer.feedback && <a class="footer-bar-link" href={footer.feedback_url} target="_blank" rel="noopener">{tr('feedback')}</a>}

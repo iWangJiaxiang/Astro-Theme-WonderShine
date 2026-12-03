@@ -24,6 +24,11 @@ try {
  for(const page of ['index.html','zh-CN/index.html','articles/welcome/index.html','zh-CN/articles/welcome/index.html','threads/11111111-2222-4333-8444-555555555555/index.html','collections/field-notes/first/index.html','sitemap.xml'])assert.ok((await readFile(path.join(site,'dist',page))).length,page);
  const html=await readFile(path.join(site,'dist/index.html'),'utf8');
  const localized=await readFile(path.join(site,'dist/zh-CN/index.html'),'utf8');
+ for (const [page, prefix] of [[html, ''], [localized, '/zh-CN']]) {
+   const link = page.match(/<a class="footer-bar-link" href="([^"]+)">(?:Subscribe|订阅)<\/a>/);
+   assert.equal(link?.[1], prefix + '/rss.xml');
+   assert.match(await readFile(path.join(site, 'dist', link[1]), 'utf8'), /<rss version="2.0"/);
+ }
  assert.match(html,/class="home-carousel"[\s\S]+id="home-threads-title"/);
  assert.match(localized,/class="home-carousel"[\s\S]+id="home-threads-title"/);
  assert.match(html,/id="home-threads-title"[^>]*>.*?Recent threads<\/h2>/);

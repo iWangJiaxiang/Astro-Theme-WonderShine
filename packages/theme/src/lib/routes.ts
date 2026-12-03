@@ -1,4 +1,5 @@
 import type { Document, Site } from './types';
+import { normalizeLayout } from './content';
 import { articles, descendants, isPublic, threads, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
 
 export interface Route { path:string; lang:string; type:string; title:string; document?:Document; items?:Document[]; page?:number; pages?:number; base?:string; taxonomy?:string; term?:string; redirect?:string; }
@@ -16,7 +17,7 @@ export function routes(site: Site): Route[] {
   };
   for (const document of [...site.sections, ...site.documents]) {
     if (!isPublic(document, site)) continue;
-    const type = document.layout?.replace(/^page\//, '').replace(/\.html$/, '') || (document.kind === 'section' ? 'index' : document.kind === 'article' ? 'post' : document.kind);
+    const type = normalizeLayout(document.layout) || (document.kind === 'section' ? 'index' : document.kind === 'article' ? 'post' : document.kind);
     const route: Route = { path: document.url, lang: document.lang, type, title: document.title, document };
     const paginatePath = document.frontmatter.paginate_path || 'page';
     if (type === 'index') paginate(route, articles(site, document.lang), document.paginateBy || 8, paginatePath);
