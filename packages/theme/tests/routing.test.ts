@@ -174,7 +174,8 @@ test('feed readers receive literal summary text, HTML excerpts and entry-relativ
   doc.description = '';
   doc.html = '<p>A &amp; B</p>';
   assert.ok(at('atom').includes('<summary type="text">A &amp; B</summary>'));
-  doc.html = '<a href="#note">Note</a><span id="continue-reading"></span><p>After</p>';
+  doc.excerpt = '<a href="#note">Note</a>';
+  doc.html = doc.excerpt + '<span id="continue-reading"></span><p>After</p>';
   const atom = at('atom');
   assert.ok(atom.includes('<entry xml:base="https://example.test/articles/summary/">'));
   assert.ok(atom.includes('<summary type="html">&lt;a href=&quot;#note&quot;&gt;Note&lt;/a&gt;</summary>'));

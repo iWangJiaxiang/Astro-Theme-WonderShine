@@ -13,3 +13,8 @@ export function siteFeedFilenames(config: DataRecord, lang: string): string[] {
 export function defaultFeedFilename(names: string[]): string | undefined {
   return ['rss.xml', 'timeline.xml', 'atom.xml'].find(name => names.includes(name)) ?? names[0];
 }
+
+export function discoveryFilenames(names: string[]): string[] {
+  const first = defaultFeedFilename(names);
+  return first ? [first, ...names.filter(name => name !== first)] : [];
+}

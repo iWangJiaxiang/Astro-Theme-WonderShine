@@ -71,10 +71,6 @@ export function feeds(site: Site): Feed[] {
   return [...result.values()];
 }
 
-function excerpt(doc: Document): string {
-  const end = doc.html.indexOf('<span id="continue-reading"></span>');
-  return end < 0 ? '' : doc.html.slice(0, end);
-}
 function isoDate(date?: string): string {
   const milliseconds = date ? Date.parse(date) : NaN;
   return Number.isFinite(milliseconds) ? new Date(milliseconds).toISOString() : '1970-01-01T00:00:00.000Z';
@@ -97,8 +93,8 @@ export function renderFeed(site: Site, feed: Feed): string {
     const follow = config.extra?.feed?.follow;
     const fullContent = config.extra?.feed?.full_content_in_feed;
     const entries = items.map(doc => {
-      const intro = excerpt(doc);
-      const summary = intro || doc.description || (fullContent ? '' : Array.from(decodeHTML(plain(doc.html))).slice(0, 160).join(''));
+      const intro = doc.excerpt;
+      const summary = intro ?? (doc.description || (fullContent ? '' : Array.from(decodeHTML(plain(doc.html))).slice(0, 160).join('')));
       return `<entry xml:base="${xml(absolute(doc.url))}"><title>${xml(doc.title)}</title><link href="${xml(absolute(doc.url))}" rel="alternate" type="text/html"/><id>${xml(absolute(doc.url))}</id><published>${xml(isoDate(doc.date))}</published><updated>${xml(new Date(activeMilliseconds(doc)).toISOString())}</updated>${author(doc, config).map(name => `<author><name>${xml(name)}</name></author>`).join('')}${summary ? `<summary type="${intro ? 'html' : 'text'}">${xml(summary)}</summary>` : ''}${fullContent ? `<content type="html">${xml(doc.html)}</content>` : ''}</entry>`;
     }).join('');
     return `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${xml(feed.lang)}"><title>${xml(title)}</title>${config.description ? `<subtitle>${xml(config.description)}</subtitle>` : ''}${config.extra?.site?.logo ? `<icon>${xml(absolute(config.extra.site.logo))}</icon>` : ''}<link href="${xml(self)}" rel="self" type="application/atom+xml"/><link href="${xml(link)}" rel="alternate" type="text/html"/><id>${xml(self)}</id><generator uri="https://astro.build/">Astro</generator><updated>${new Date().toISOString()}</updated>${config.author ? `<author><name>${xml(config.author)}</name></author>` : ''}${follow?.feed_id ? `<follow_challenge><feedId>${xml(follow.feed_id)}</feedId><userId>${xml(follow.user_id)}</userId></follow_challenge>` : ''}${entries}</feed>`;
@@ -107,7 +103,7 @@ export function renderFeed(site: Site, feed: Feed): string {
     const references = doc.kind === 'thread' ? articleReferences(site, doc, feed.lang).filter(ref => ref.chosen?.extra.in_feed !== false) : [];
     const links = references.map(ref => `<p><a href="${xml(absolute(ref.url))}">${xml(ref.title)}</a></p>`).join('');
     const itemTitle = doc.title || Array.from(decodeHTML(plain(doc.html))).slice(0, 70).join('') || references[0]?.title || doc.url;
-    const description = custom ? doc.html : excerpt(doc) || xml(doc.description) || doc.html;
+    const description = custom ? doc.html : doc.excerpt ?? (xml(doc.description) || doc.html);
     return `<item><title>${xml(itemTitle)}</title><link>${xml(absolute(doc.url))}</link><guid isPermaLink="true">${xml(absolute(doc.url))}</guid><pubDate>${new Date(isoDate(doc.date)).toUTCString()}</pubDate>${!custom ? `<dc:creator>${xml(author(doc, config)[0])}</dc:creator>` : ''}<description xml:base="${xml(absolute(doc.url))}">${xml(description + links)}</description></item>`;
   });
   return `<?xml version="1.0" encoding="utf-8"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>${xml(title)}</title><link>${xml(link)}</link><description>${xml(config.description || title)}</description><language>${xml(feed.lang)}</language><generator>Astro</generator><atom:link href="${xml(self)}" rel="self" type="application/rss+xml"/>${entries.join('')}</channel></rss>`;

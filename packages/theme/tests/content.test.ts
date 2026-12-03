@@ -61,6 +61,23 @@ test('table, footnote and subscription shortcode output is usable', () => {
   assert.match(html, /公众号订阅/);
 });
 
+test('feed excerpts end at an authored marker and preserve literal examples', () => {
+  const examples = '`<!-- more -->`\n\n```html\n<!-- more -->\n```';
+  const code = renderMarkdown(examples, context);
+  assert.equal(code.excerpt, undefined);
+  assert.equal(code.html.match(/&lt;!-- more --&gt;/g)?.length, 2);
+  const nested = renderMarkdown(examples + '\n\n- **Intro <!-- more -->after**', context);
+  assert.ok(nested.excerpt?.endsWith('<li><strong>Intro </strong></li></ul>'));
+  assert.ok(nested.html.includes('<strong>Intro <span id="continue-reading"></span>after</strong>'));
+  const raw = renderMarkdown('<div data-example="<!-- more -->">Before<!--more-->After</div>', context);
+  assert.ok(raw.html.includes('data-example="<!-- more -->"'));
+  assert.ok(raw.excerpt?.endsWith('>Before</div>'));
+  const block = renderMarkdown('Intro\n\n<!-- more -->\n\nAfter', context);
+  assert.equal(block.excerpt, '<p>Intro</p>');
+  const legacy = renderMarkdown('Intro<span id="continue-reading"></span>After', context);
+  assert.equal(legacy.excerpt, '<p>Intro</p>');
+});
+
 test('subscription URLs follow the configured default language and explicit overrides', () => {
   const english = { ...context, config: { ...config, generate_feeds: true, default_language: 'en' }, document: { ...context.document, lang: 'en' } };
   const defaultHtml = renderMarkdown('{{ subscribe_list() }}', english).html;

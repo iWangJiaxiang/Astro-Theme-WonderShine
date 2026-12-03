@@ -158,3 +158,19 @@ test('feeds remain well-formed when pasted content contains invalid XML characte
     new SaxesParser({ xmlns: true }).write(source).close();
   }
 });
+
+test('Studio Markdown excerpts reach the RSS and Atom reader as balanced HTML', async t => {
+  const { root, service } = await fixture(t);
+  await service.saveDocument(article, { title: 'Excerpt', date: '2020-01-01', draft: false }, '**Intro <!-- more -->after**', null);
+  await service.saveDocument('content/articles/empty-excerpt.md', { title: 'Empty excerpt', date: '2020-01-01', draft: false }, '<!-- more -->\n\nBody after the marker', null);
+  const site = await loadSite({ root });
+  const available = feeds(site);
+  for (const name of ['rss', 'articles', 'atom']) {
+    const feed = available.find(feed => feed.path === name);
+    assert.ok(feed, name);
+    const source = renderFeed(site, feed);
+    assert.ok(source.includes('&lt;p&gt;&lt;strong&gt;Intro &lt;/strong&gt;&lt;/p&gt;'));
+    assert.ok(source.includes('<title>Empty excerpt</title>'));
+    assert.doesNotMatch(source, /continue-reading|after/);
+  }
+});

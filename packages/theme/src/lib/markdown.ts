@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it';
+import { parseFragment, serialize, type DefaultTreeAdapterMap } from 'parse5';
 import {defaultFeedFilename, siteFeedFilenames} from './feed-config';
 import {highlightCode} from './code-highlight';
 import footnote from 'markdown-it-footnote';
@@ -134,7 +135,31 @@ export function readingAnalytics(body: string): { wordCount: number; readingTime
   return { wordCount, readingTime: Math.ceil(wordCount / 200) };
 }
 
-export function renderMarkdown(body: string, context: MarkdownContext): { html: string; toc: TocEntry[]; wordCount: number; readingTime: number } {
+function excerptMarker(node: DefaultTreeAdapterMap['node']): DefaultTreeAdapterMap['node'] | undefined {
+  if ('data' in node && node.nodeName === '#comment' && /^\s*more\s*$/.test(node.data)) return node;
+  if ('tagName' in node && node.tagName === 'span' && node.attrs.some(attr => attr.name === 'id' && attr.value === 'continue-reading')) return node;
+  if ('childNodes' in node) {
+    for (const child of node.childNodes) {
+      const marker = excerptMarker(child);
+      if (marker) return marker;
+    }
+  }
+}
+
+function markdownExcerpt(html: string): { html: string; excerpt?: string } {
+  if (!/<!--\s*more\s*-->|continue-reading/.test(html)) return { html };
+  const marker = excerptMarker(parseFragment(html, { sourceCodeLocationInfo: true }));
+  if (!marker?.sourceCodeLocation) return { html };
+  const location = marker.sourceCodeLocation;
+  const before = html.slice(0, location.startOffset);
+  // The marker can occur inside emphasis, a paragraph or a list.
+  return {
+    html: marker.nodeName === '#comment' ? before + '<span id="continue-reading"></span>' + html.slice(location.endOffset) : html,
+    excerpt: serialize(parseFragment(before)).trim(),
+  };
+}
+
+export function renderMarkdown(body: string, context: MarkdownContext) {
   const settings = context.config.markdown || {};
   const md = new MarkdownIt({ html: true, linkify: false, typographer: Boolean(settings.smart_punctuation), breaks: false });
   // The plugin declaration targets the CommonJS MarkdownIt type; runtime API is identical.
@@ -204,7 +229,7 @@ export function renderMarkdown(body: string, context: MarkdownContext): { html: 
     return `<pre${attributes}><code${attributes}>${highlighted}</code></pre>\n`;
   };
   const environment = {};
-  const tokens = md.parse(body.replace(/<!--\s*more\s*-->/g, '<span id="continue-reading"></span>'), environment);
+  const tokens = md.parse(body, environment);
   const toc: TocEntry[] = [];
   const parents: TocEntry[] = [];
   const usedIds = new Set<string>();
@@ -247,5 +272,5 @@ export function renderMarkdown(body: string, context: MarkdownContext): { html: 
     return renderer.renderToken(headingTokens, index, options) + alias;
   };
   const html = md.renderer.render(tokens, md.options, environment);
-  return { html, toc, ...readingAnalytics(body) };
+  return { ...markdownExcerpt(html), toc, ...readingAnalytics(body) };
 }
