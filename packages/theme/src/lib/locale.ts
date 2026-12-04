@@ -94,11 +94,18 @@ export function localizeUrl(path: string, lang: string, site: Site): string {
     const slug = taxonomySlug(site, value);
     return slug === term || slug === decoded;
   })).length;
-  if (count && (!tail.length ||
-    (tail.length === 2 && tail[0] === (definition.paginate_path || 'page') && /^[1-9]\d*$/.test(tail[1]) &&
-      definition.paginate_by > 0 && Number(tail[1]) <= Math.ceil(count / definition.paginate_by)) ||
-    (tail.length === 1 && definition.feed && feedFilenames(site.config, lang).includes(tail[0])))) {
+  if (!count) return path;
+  if (!tail.length || (tail.length === 1 && definition.feed && feedFilenames(site.config, lang).includes(tail[0]))) {
     return `/${lang}${route}` + suffix;
+  }
+  if (tail.length === 2 && /^[1-9]\d*$/.test(tail[1]) && definition.paginate_by > 0 &&
+      Number(tail[1]) <= Math.ceil(count / definition.paginate_by)) {
+    const targetSegment = definition.paginate_path || 'page';
+    const original = site.config.taxonomies?.find((item: { name: string }) => item.name === taxonomy);
+    if (tail[0] === targetSegment) return `/${lang}${route}` + suffix;
+    if (original && tail[0] === (original.paginate_path || 'page')) {
+      return `/${lang}/${taxonomy}/${term}/${targetSegment}/${tail[1]}/` + suffix;
+    }
   }
   return path;
 }

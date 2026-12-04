@@ -1,6 +1,7 @@
 import { parse } from 'smol-toml';
 import type { ArticleReference, ArticleSummary, ContentLanguages, Json } from '../shared/types.js';
 import { stringValues } from '../shared/choices.js';
+import { documentLayout } from '../shared/content-layout.js';
 import { contentLink } from '../shared/content-links.js';
 import { translationLocation } from '../shared/translation.js';
 import { getValue } from './content.js';
@@ -89,7 +90,7 @@ export function readContentSummaryFacts(file: { path: string; text: string }): C
       references: summaryReferences(getValue(metadata, 'extra.references')),
       topics: stringValues(getValue(metadata, 'extra.topics')), draft: metadata.draft === true,
       tags: stringValues(getValue(metadata, 'taxonomies.tags')), categories: stringValues(getValue(metadata, 'taxonomies.categories')),
-      displayTags: stringValues(getValue(metadata, 'extra.tags')), layout: typeof metadata.layout === 'string' ? metadata.layout : undefined,
+      displayTags: stringValues(getValue(metadata, 'extra.tags')), layout: documentLayout(metadata),
       link: { ...(typeof link.path === 'string' ? { path: link.path } : {}), ...(typeof link.slug === 'string' ? { slug: link.slug } : {}) },
       description: typeof metadata.description === 'string' ? metadata.description : '', render: metadata.render !== false,
       weight: typeof metadata.weight === 'number' ? metadata.weight : 0,

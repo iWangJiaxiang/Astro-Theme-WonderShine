@@ -31,10 +31,14 @@ export function isBackupImageField(path: string): boolean {
 }
 export function storedMediaPath(value: string, mode: MediaMode, documentPath = ''): string | null {
   if (!value || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(value)) return null;
-  if (mode === 'colocated' && !value.startsWith('/')) return supportsColocatedMedia(documentPath) ? documentDirectory(documentPath) + value : null;
   if (value.startsWith('/')) return 'public/' + value.slice(1);
-  if (value.startsWith('public/')) return value;
-  if (mode === 'document' && supportsColocatedMedia(documentPath)) return documentDirectory(documentPath) + value;
+  if (mode !== 'colocated' && value.startsWith('public/')) return value;
+  if ((mode === 'document' || mode === 'colocated') && supportsColocatedMedia(documentPath)) {
+    const segments = value.split('/');
+    if (segments.some(segment => !segment || segment === '..')) return null;
+    const relative = segments.filter(segment => segment !== '.').join('/');
+    if (relative) return documentDirectory(documentPath) + relative;
+  }
   return null;
 }
 let mediaResolver: ((path: string, version: number) => string) | undefined;

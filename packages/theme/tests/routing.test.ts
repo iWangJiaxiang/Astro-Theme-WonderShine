@@ -300,3 +300,12 @@ test('subscription links prefer a public page in the current language and fall b
   assert.equal(subscriptionUrl(site, 'en'), undefined);
   assert.equal(subscriptionUrl(site, site.defaultLanguage), '/subscribe/');
 });
+
+test('references resolve published translations of filenames containing consecutive dots', () => {
+  const original = document('release', { relativePath: 'articles/v1..v2.md' });
+  const translated = document('release-en', { relativePath: 'articles/v1..v2.en.md', lang: 'en' });
+  const site = fixture([original, translated]);
+  assert.equal(internalReference(site, original.relativePath, 'en'), translated);
+  translated.draft = true;
+  assert.equal(internalReference(site, original.relativePath, 'en'), original);
+});

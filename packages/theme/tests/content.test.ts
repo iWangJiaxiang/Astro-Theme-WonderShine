@@ -196,3 +196,11 @@ test('non-default language case is preserved in URLs and translation links', asy
   assert.ok(site.sections.some(doc => doc.url === '/zh-CN/articles/'));
   assert.ok([...site.documents, ...site.sections].every(doc => !doc.url.startsWith('/zh-cn/')));
 });
+
+test('explicit heading IDs retain document-wide Markdown references', () => {
+  const { html, toc } = renderMarkdown('## [Guide][docs] {#manual}\n\n## Note[^n] {#note}\n\n[docs]: /guide/\n\n[^n]: More text', context);
+  assert.deepEqual(toc.map(entry => [entry.title, entry.id]), [['Guide', 'manual'], ['Note', 'note']]);
+  assert.match(html, /id="manual"><a href="\/guide\/">Guide<\/a>\s*<a class="heading-anchor" href="#manual"/);
+  assert.match(html, /id="note">Note<sup class="footnote-ref">/);
+  assert.equal(html.match(/class="footnote-backref"/g)?.length, 1);
+});

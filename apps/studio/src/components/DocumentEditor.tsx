@@ -24,6 +24,7 @@ import {
   markdownImage,
   type MediaItem,
 } from "../../shared/media";
+import { documentLayout } from "../../shared/content-layout";
 import { childLayoutChoices, pageProfile } from "../../shared/page-settings";
 import { documentFields } from "../../shared/settings";
 import { translationLocation } from "../../shared/translation";
@@ -583,6 +584,10 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                 (field.path === "draft" ? false : field.default),
             ]),
           );
+          for (const key of ["layout", "child_layout"] as const) {
+            const layout = documentLayout(doc.metadata, key);
+            if (layout !== undefined) values.value[key] = layout;
+          }
           baseline.value = JSON.parse(JSON.stringify(values.value));
         }
         pristineValues.value = JSON.stringify(values.value);

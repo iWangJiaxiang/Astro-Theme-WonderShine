@@ -74,7 +74,7 @@ export function taxonomyDocuments(site: Site, lang: string, name: string): Docum
   return site.documents.filter(doc => doc.lang === lang && doc.taxonomies[name]?.length && isPublic(doc, site)).sort(byDate);
 }
 export function internalReference(site: Site, source: string, lang: string): Document | undefined {
-  if (!source || source.includes('..') || source.includes('\\') || !/^(articles\/|collections\/(?!album\/))/.test(source) || !source.endsWith('.md')) return;
+  if (!source || source.split('/').some(part => !part || part.startsWith('.')) || source.includes('\\') || !/^(articles\/|collections\/(?!album\/))/.test(source) || !source.endsWith('.md')) return;
   const sourceLocale = site.languages.find(code => source.endsWith(`.${code}.md`));
   const canonical = sourceLocale ? `${source.slice(0, -(sourceLocale.length + 4))}.md` : source;
   if (/(?:^|\/)\_index\.md$/.test(canonical)) return;
