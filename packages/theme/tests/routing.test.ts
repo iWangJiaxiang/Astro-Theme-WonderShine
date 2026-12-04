@@ -201,6 +201,27 @@ test('untitled feed entries use the excerpt boundary and readable HTML text', ()
   for (const kind of ['rss', 'threads', 'timeline']) assert.ok(render(kind).includes('<title>Sun &amp; sky</title>'));
 });
 
+test('feed titles parse quoted attributes and image alternatives in both formats', () => {
+  const doc = document('cover', { title: '', excerpt: '<p title="a > b">A &amp; B <img alt="Sun &amp; sky"></p>' });
+  const site = fixture([doc]);
+  for (const kind of ['rss', 'atom']) {
+    const output = renderFeed(site, feeds(site).find(feed => feed.kind === kind)!);
+    assert.ok(output.includes('<title>A &amp; B Sun &amp; sky</title>'));
+  }
+});
+
+test('Atom automatic summaries use visible text and limit Unicode code points', () => {
+  const prefix = '😀'.repeat(159) + '🌱';
+  const doc = document('long', { title: '', description: '', html: '<p hidden>Hidden</p><p>' + prefix + '⚡</p>' });
+  const site = fixture([doc]);
+  const atom = feeds(site).find(feed => feed.kind === 'atom')!;
+  assert.ok(renderFeed(site, atom).includes('<summary type="text">' + prefix + '</summary>'));
+  site.config.extra.feed.full_content_in_feed = true;
+  const full = renderFeed(site, atom);
+  assert.ok(!full.includes('<summary'));
+  assert.ok(full.includes(prefix + '⚡'));
+});
+
 test('default RSS timelines apply opt-outs before limits and keep localized collection membership', () => {
   const section = document('series', { kind: 'section', layout: 'collection-detail', relativePath: 'collections/s/_index.md', url: '/custom-series/' });
   const chapter = document('chapter', { kind: 'page', relativePath: 'collections/s/nested/chapter.md', ancestors: [section.relativePath, 'collections/s/nested/_index.md'] });

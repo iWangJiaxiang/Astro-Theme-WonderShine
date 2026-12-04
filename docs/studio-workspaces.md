@@ -14,8 +14,6 @@ Use **Switch workspace** in the App header. It uses the existing dirty-editor co
 
 Service records contain only an ID, display label and HTTPS origin (no path, query, embedded password or token). Password login is still required on each connection; OIDC remains browser-only. Service draft identities include the workspace record ID and origin; authentication cookies and CSRF values are not rewritten. Earlier service recovery data scoped by origin/account is never silently assigned to a record. After authenticating, expand **Recover legacy remote drafts** in the sidebar and explicitly confirm **Copy legacy drafts and settings** only if those ambiguous drafts belong to this workspace. The source scope is derived from the authenticated transport's exact HTTPS origin, login method and account; other origins/methods/accounts are excluded. This copies document drafts, thread sessions and unsaved threads, settings recovery, guide preference and scoped default save preference. Originals are retained and every existing target wins (including newer drafts); retries are safe. Reopen the workspace after importing so mounted editors and settings load the copied data. Storage failures can leave a partial copy; original data remains intact and retry skips completed copies. Git credentials are stored in the system credential store for the selected workspace and account. Service cookies and client API keys remain session-only.
 
-Registry and transport isolation tests and native production-browser chooser, dirty-switch cancellation and pending-write coverage are included in source. They require remote CI execution; these additions have not been locally executed or validated on physical devices.
-
 ## Choose storage deliberately
 
 - `STUDIO_SITE_ROOT`: edit an existing local site directory. Saving writes files; Studio does not manage Git for this mode.
@@ -56,7 +54,7 @@ Content revisions are opaque identities backed by private exact-text baselines, 
 
 Unknown, expired, evicted or pre-upgrade SHA-based revisions produce a conflict instead of silently adopting current content. Keep recovery drafts and merge against a freshly loaded document. Stable workspace IDs, save-scope hashes and authentication-state key names are unchanged.
 
-Node acquires the shared baseline lock before reading authoritative file text and holds it through revision registration. This prevents an old read waiting for the lock from later replacing a newer editing baseline. Native repositories likewise serialize snapshot reads by filesystem authority, root and path across repository instances. Batch mutations and recovery reserve all affected paths together; guards run before those reservations so they may read the repository without lock reentry. Saves recheck their revisions after waiting for those reservations, and recovery checks every affected file before restoring any file. Unrelated paths remain independently readable. These locks coordinate Studio operations only: external editors do not participate, and validation followed by a file write is not an atomic compare-and-write against external processes.
+Studio locks coordinate Studio operations. External editors can change files between validation and a write.
 
 ## Save, commit and synchronize
 
@@ -105,10 +103,6 @@ A process interruption can also leave a sibling `<workspace>.studio-lock` direct
 
 A `pending` marker in `content-revisions-v1` means baseline publication was interrupted. Removing only `lock` does not make this state valid. Back up the private state and inspect/recover it with the service stopped; do not remove `pending` just to bypass the check. If an administrator replaces a damaged baseline store with a new empty private store after preserving the backup, old editing tokens become invalid and open drafts must be reloaded and merged. Never restore an old baseline store while workers are active.
 
-## Verified coverage
-
-`apps/studio/tests/git-workspace.test.ts` uses a temporary bare Git remote served over smart HTTP. It covers initial download, offline save and commit, reopening, stale saves, fast-forward, refused/retried pushes, media, unrelated staged files, divergence, interrupted-sync protection, deployment-mode validation, and authenticated/CSRF-protected routes. It does not use user repositories or live provider tokens.
-
 ## 保存方式与默认值
 
 文章、动态、话题和设置的保存按钮右侧有下拉菜单。选择本次使用的方式后，可点击「将当前方式设为默认」。默认值保存在当前设备的 localStorage，按工作区与登录身份隔离；连接自建创作中心时还按服务地址隔离。自动保存沿用当前编辑器的方式，切换默认值不会立即执行保存。
@@ -132,7 +126,5 @@ API：`PUT /api/document` 和 `PUT /api/settings/:id` 接受可选 `saveMode: "l
 
 The thread editor's **Publish thread** action in a persistent Git workspace saves the content locally and opens the review in place. The review lists all managed changes on the configured branch. **Confirm publication** commits the reviewed files and synchronizes the configured branch in one operation on mobile, desktop and persistent Web workspaces. The preview includes existing unpushed versions. Closing the review keeps the local save. A later click reopens the review, including after a failed push. The native push step accepts a replacement access token for this workspace under **Repository sign-in**. Draft saves, autosaves and saving to a separate branch do not start this flow.
 
-
-In an app-managed checkout, committing before an explicit follow-up review can acknowledge the commit without computing a disposable status. The next review reads the new HEAD and file state. Each mutation validates the review bytes, and can reuse its own scan while holding the workspace lock. Synchronization reads the remote refs after fetching and pushing. A fast-forward checkout or an externally editable folder gets a fresh final worktree status.
 
 On iOS and Android, Tauri runs libgit2 in a blocking worker thread. The existing clone, index, refs, unpublished commits and private review directory are reused across upgrades. Publishing from an app-managed clone discovers the changed paths once. The next local commit rechecks only those paths and their reviewed bytes. The explicit publish action commits and pushes under the same workspace lock. If another workspace operation takes the lock between steps, the next step discovers changes across the checkout again. Path lists live only in the active session. Fetching remote history, checking merge conflicts and inspecting the resulting checkout still run independently.

@@ -1,9 +1,21 @@
 import { vditorRoot } from '../server/vendor.js';
 import { join } from 'node:path';
-import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
+import { build, type Plugin } from 'esbuild';
 import { mkdir, cp, readFile, writeFile, rm } from 'node:fs/promises';
+
+const excludeInProcessTransport: Plugin = {
+  name: 'exclude-native-transport',
+  setup(builder) {
+    const forbidden = fileURLToPath(new URL('../core/transport.ts', import.meta.url));
+    builder.onLoad({ filter: /[/\\]core[/\\]transport\.ts$/ }, ({ path }) => {
+      if (path === forbidden) return { errors: [{ text: 'The in-process workspace transport cannot be included in an HTTP deployment.' }] };
+    });
+  },
+};
+
 // Bundle JS libraries; Node built-ins remain external. The createRequire banner supports CommonJS dependencies.
-const shared = { bundle: true, platform: 'node' as const, target: 'node20', format: 'esm' as const,
+const shared = { bundle: true, platform: 'node' as const, target: 'node20', plugins: [excludeInProcessTransport], format: 'esm' as const,
   banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" } };
 await build({ ...shared, entryPoints: ['server/standalone.ts'], outfile: 'dist/server.mjs' });
 await mkdir('dist/client/vendor/vditor', { recursive: true });

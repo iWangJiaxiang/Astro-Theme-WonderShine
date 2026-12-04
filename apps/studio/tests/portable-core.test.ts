@@ -29,7 +29,10 @@ test('portable content core bundles for the browser without Node polyfills or ex
   const result = await build({ entryPoints: [fileURLToPath(new URL('../core/transport.ts', import.meta.url))], bundle: true,
     platform: 'browser', format: 'esm', write: false, metafile: true });
   assert.ok(result.outputFiles[0].text.includes('createContentTransport'));
-  assert.equal(Object.keys(result.metafile.inputs).some(path => /\/server\//.test(path)), false);
+  for (const file of Object.keys(result.metafile.inputs)) {
+    assert.doesNotMatch(file, /(?:^|[/\\])(?:server|platform|src-tauri)[/\\]/);
+    assert.doesNotMatch(file, /(?:^|[/\\])node_modules[/\\](?:@tauri-apps|react|react-dom|vue|preact)(?:[/\\]|$)/);
+  }
   assert.equal(Object.values(result.metafile.outputs).some(output => output.imports.some(item => item.external)), false);
 });
 
