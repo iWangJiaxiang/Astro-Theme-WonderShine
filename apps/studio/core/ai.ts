@@ -4,6 +4,8 @@ import { MAX_UPLOAD_SIZE } from '../shared/media.js';
 import { validateUpload } from './media-validation.js';
 import { StudioError } from './errors.js';
 
+const coverPromptLimit = 1200;
+
 async function boundedJson(response: Response, limit: number): Promise<unknown> {
   if (!response.ok || !response.body) { await response.body?.cancel(); throw new StudioError(502, 'AI 服务请求失败，请检查服务配置后重试'); }
   const reader = response.body.getReader(), chunks: Uint8Array[] = [];
@@ -43,7 +45,7 @@ export class AiService {
       const settings = this.textSettings!;
       const instruction = input.task === 'summary'
         ? `Write a concise, factual 1–3 sentence article description in ${input.language}. Use only information in the provided article. Return only plain text, no heading, Markdown or invented claims.`
-        : `Write an image generation prompt in ${input.language} for an editorial blog cover based on the title and summary. Describe a clear visual concept, composition, lighting and color. Landscape composition with a readable focal subject, no written text, logos or watermarks. Return only the prompt, at most 1200 characters.`;
+        : `Write an image generation prompt in ${input.language} for an editorial blog cover based on the title and summary. Describe a clear visual concept, composition, lighting and color. Landscape composition with a readable focal subject, no written text, logos or watermarks. Return only the prompt, at most ${coverPromptLimit} characters.`;
       const raw = object(await boundedJson(await this.fetcher(`${settings.baseUrl}/chat/completions`, {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(90_000),
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${settings.apiKey}` },
@@ -54,7 +56,11 @@ export class AiService {
       }), 256_000));
       const choice = object(Array.isArray(raw.choices) ? raw.choices[0] : null), text = object(choice.message).content;
       if ((choice.finish_reason && choice.finish_reason !== 'stop') || typeof text !== 'string' || !text.trim() || text.length > 4000) throw new StudioError(502, 'AI 返回内容不完整，请重试');
-      return { text: text.trim() };
+      const result = text.trim();
+      if (input.task === 'cover-prompt' && Array.from(result).length > coverPromptLimit) {
+        throw new StudioError(502, 'AI 返回结果超过大小限制');
+      }
+      return { text: result };
     });
   }
   async image(input: { prompt: string }): Promise<AiImageResult> {
