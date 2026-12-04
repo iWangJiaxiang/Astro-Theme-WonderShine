@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {featuredDocument,pageNumbers,taxonomyTerms} from '../src/components/home/data';
+import {featuredDocument,homeRecommendations,pageNumbers,taxonomyTerms} from '../src/components/home/data';
 import type {Site,Document} from '../src/lib/types';
 function document(overrides:Partial<Document>={}):Document {
  return {id:'source',relativePath:'articles/source.md',path:'/source/',url:'/source/',lang:'zh-CN',title:'Source',description:'',draft:false,extra:{},taxonomies:{tags:['Mixed Case']},body:'',html:'',toc:[],aliases:[],translations:[],kind:'article',slug:'source',weight:0,render:true,transparent:false,paginateBy:0,ancestors:[],frontmatter:{},assets:[],wordCount:0,readingTime:0,...overrides};
@@ -17,4 +17,17 @@ test('featured content resolves a published translation and never exposes an una
 });
 test('pagination preserves first and last page without duplicated current numbers',()=>{
  assert.deepEqual(pageNumbers(1,3),[1,2,3]);assert.deepEqual(pageNumbers(5,20),[1,'…',3,4,5,6,7,'…',20]);assert.deepEqual(pageNumbers(20,20),[1,'…',18,19,20]);
+});
+
+test('a zero recommendation limit keeps the daily card independent', () => {
+  const source = site();
+  source.documents = ['one', 'two', 'three'].map(id => document({ url: '/' + id + '/' }));
+  const settings = { type: 'latest', max_posts: 0 };
+  source.config.extra = { top: { banner_right: { today_recommend: { enable: true }, recommend_post: settings } } };
+  assert.ok(homeRecommendations(source, 'zh-CN').daily);
+  assert.equal(homeRecommendations(source, 'zh-CN').posts.length, 0);
+  settings.max_posts = -1;
+  assert.equal(homeRecommendations(source, 'zh-CN').posts.length, 0);
+  settings.max_posts = 1;
+  assert.equal(homeRecommendations(source, 'zh-CN').posts.length, 1);
 });

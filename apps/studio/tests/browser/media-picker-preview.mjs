@@ -10,7 +10,7 @@ export async function checkMediaPickerPreview(browser) {
       resolveDir: fileURLToPath(new URL('../../', import.meta.url)), loader: 'tsx', contents: `
 import { createRoot } from 'react-dom/client';
 import MediaPicker from './src/components/MediaPicker';
-import { setMediaPreviewLoader } from './src/media-store';
+import { addUploadedMedia, mediaListing, setMediaPreviewLoader } from './src/media-store';
 import { setApiTransport } from './src/api';
 import { setMediaResolver } from './shared/media';
 const items = Array.from({ length: 25 }, (_, i) => ({
@@ -31,6 +31,8 @@ setApiTransport(async (path) => {
   await ready;
   return Response.json({ items, truncated: false });
 });
+window.addUpload = () => addUploadedMedia({ ...items[0], path: 'public/upload.svg', name: 'upload.svg' });
+window.uploadCount = () => mediaListing.value.items.filter(item => item.path === 'public/upload.svg').length;
 window.openPicker = previewIndex => {
   setMediaPreviewLoader(async () => ({ items: [items[previewIndex]], truncated: false }));
   createRoot(document.getElementById('root')).render(<MediaPicker mode="public" selected="public/24.svg" documentPath="" svgOnly={false} />);
@@ -39,7 +41,7 @@ window.openPicker = previewIndex => {
     bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false,
     define: { 'process.env.NODE_ENV': '"development"' },
   });
-  for (const scenario of ['missing', 'moved', 'user searching']) {
+  for (const scenario of ['missing', 'moved', 'user searching', 'upload during scan']) {
     const page = await browser.newPage();
     try {
       const previewIndex = scenario === 'moved' ? 24 : 0;
@@ -47,6 +49,19 @@ window.openPicker = previewIndex => {
       await page.addScriptTag({ content: fixture.outputFiles[0].text });
       await page.evaluate(index => window.openPicker(index), previewIndex);
       await page.waitForSelector(`dialog:modal .media-browser[aria-busy=true] [data-media-path="public/${previewIndex}.svg"]`);
+      if (scenario === 'upload during scan') {
+        await page.evaluate(() => { window.addUpload(); window.finishListing(); });
+        await page.waitForSelector('.media-browser[aria-busy=false] .media-pagination');
+        assert.equal(await page.evaluate(() => window.uploadCount()), 1);
+        await page.type('.media-search input', 'upload.svg');
+        await page.waitForSelector('[data-media-path="public/upload.svg"]');
+        await page.click('.picker-navigation .navigation-refresh');
+        await page.waitForFunction(() => typeof window.finishRefresh === 'function');
+        await page.evaluate(() => window.finishRefresh());
+        await page.waitForSelector('.media-browser[aria-busy=false]');
+        assert.equal(await page.evaluate(() => window.uploadCount()), 0);
+        continue;
+      }
       if (scenario === 'user searching') await page.type('.media-search input', '.svg');
       await page.evaluate(() => window.finishListing());
       await page.waitForSelector('.media-browser[aria-busy=false] .media-pagination');
