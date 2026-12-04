@@ -118,7 +118,7 @@ export async function checkMedia({ page, base, theme, screenshots, click, headin
   await page.waitForSelector(`dialog.media-dialog[open] [data-media-path="${shared}"]`);
   await page.click(`dialog.media-dialog[open] [data-media-path="${shared}"]`); await click('使用这张图片');
   const body = await page.$eval('.markdown-source', node => node.value);
-  await fill('.markdown-source', body + '\n![versioned](/img/%E5%AA%92%E4%BD%93%20%E9%85%8D%E5%9B%BE.webp?v=2#detail)');
+  await fill('.markdown-source', body + '\n![versioned](/img/%E5%AA%92%E4%BD%93%20%E9%85%8D%E5%9B%BE.webp?v=2#detail)\n![colocated](./封面%20配图.webp)');
   await click('本地保存'); await page.waitForSelector('.editor-page > .notice.success');
   const saved = splitDocument(await readFile(base + '/site/content/articles/studio-browser-test/index.md', 'utf8'));
   assert.equal(parse(saved.header).extra.cover, '封面 配图.webp');
@@ -127,7 +127,8 @@ export async function checkMedia({ page, base, theme, screenshots, click, headin
   await click('正文预览'); await page.waitForSelector('.markdown-preview img');
   await page.waitForFunction(() => {
     const image = document.querySelector('.markdown-preview img[alt="versioned"]');
-    return image?.naturalWidth > 0 && new URL(image.src).hash === '#detail';
+    const colocated = document.querySelector('.markdown-preview img[alt="colocated"]');
+    return image?.naturalWidth > 0 && new URL(image.src).hash === '#detail' && colocated?.naturalWidth > 0;
   });
 
   await click('站点信息'); await heading('站点信息');

@@ -38,6 +38,8 @@ test('media paths respect global and colocated field semantics', () => {
   assert.equal(mediaValue(local, 'colocated', 'content/articles/demo/index.md'), 'cover.png');
   assert.equal(mediaValue(local, 'document', 'content/articles/demo/_index.md'), 'cover.png');
   for (const mode of ['colocated', 'document'] as const) {
+    assert.equal(storedMediaPath('././cover.png', mode, 'content/articles/demo/index.md'), local.path);
+    assert.equal(storedMediaPath('./../other/cover.png', mode, 'content/articles/demo/index.md'), null);
     assert.equal(mediaValue(local, mode, 'content/articles/demo/story.md'), null);
     assert.equal(storedMediaPath('cover.png', mode, 'content/articles/demo/story.md'), null);
   }

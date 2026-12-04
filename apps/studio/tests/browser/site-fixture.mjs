@@ -6,6 +6,7 @@ import { patchToml } from '../../server/content.ts';
 export async function prepareBrowserFixture(site) {
   const example=fileURLToPath(new URL('../../../../examples/demo/',import.meta.url));
   await cp(example,site,{recursive:true,filter:file=>!/(?:^|\/)(?:dist|node_modules|\.astro|\.astro-assets)(?:\/|$)/.test(file)});
+  await writeFile(join(site, 'content/pages/equipment.md'), '+++\ntitle="equipment"\ntemplate="page/equipment.html"\npath="equipment"\n+++\nDemo equipment.\n');
   const assetRoot=join(site,'public');await mkdir(join(assetRoot,'img'),{recursive:true});
   const image=await sharp(await readFile(new URL('../../../../packages/theme/assets/img/logo.svg',import.meta.url))).webp().toBuffer();
   await writeFile(join(assetRoot,'img/logo.webp'),image);

@@ -3,10 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { parse } from 'smol-toml';
 
 export async function checkPageManagement({ page, base, screenshots, click, heading, fill, delayNextDocumentSave }) {
-  const openPage = async path => {
+  const openPage = async (path, label) => {
     await click('页面'); await heading('页面');
     await page.waitForSelector(`.content-row[data-path="${path}"]`);
     assert.equal(await page.$$eval('.content-library .content-row', rows => rows.some(row => row.innerText.includes('_index.md'))), false);
+    if (label) assert.ok((await page.$eval(`.content-row[data-path="${path}"]`, row => row.textContent)).includes(label));
     await page.click(`.content-row[data-path="${path}"]`);
     await page.waitForSelector('.page-editor-tabs');
     await click('页面设置');
@@ -15,7 +16,7 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   const config = async () => parse(await readFile(base + '/site/config.toml', 'utf8'));
   const data = async () => parse(await readFile(base + '/site/data.toml', 'utf8'));
 
-  await openPage('content/pages/equipment.md');
+  await openPage('content/pages/equipment.md', '装备页');
   await page.waitForSelector('[name="extra.equipment.big_title"]');
   assert.equal(await page.$eval('.page-editor-tabs [aria-pressed="true"]', el => el.textContent), '页面设置');
   assert.equal(await page.$('.editor-save-actions'), null, 'template settings expose only their own save action');

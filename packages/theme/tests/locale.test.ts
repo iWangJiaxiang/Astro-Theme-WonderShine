@@ -95,3 +95,12 @@ test('editing a translation catalog invalidates its cached labels',async()=>{
     assert.equal(t('home', 'fr-CA', source), t('home', 'en', source));
   }finally{await fs.rm(root,{recursive:true,force:true})}
 });
+
+test('taxonomy links use the pagination segment and page count of the target language', () => {
+  const source = site({ documents: [document({ lang: 'en', taxonomies: { tags: ['Tech'] } }), document({ lang: 'en', taxonomies: { tags: ['Tech'] } })] });
+  source.config.taxonomies = [{ name: 'tags', paginate_by: 1, paginate_path: 'seite' }];
+  source.config.languages.en.taxonomies = [{ name: 'tags', paginate_by: 1, paginate_path: 'p' }];
+  assert.equal(localizeUrl('/tags/tech/seite/2/?view=all#list', 'en', source), '/en/tags/tech/p/2/?view=all#list');
+  assert.equal(localizeUrl('/tags/tech/p/2/', 'en', source), '/en/tags/tech/p/2/');
+  for (const path of ['/tags/tech/seite/3/', '/tags/tech/other/2/']) assert.equal(localizeUrl(path, 'en', source), path);
+});

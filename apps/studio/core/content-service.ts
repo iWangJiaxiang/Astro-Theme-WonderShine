@@ -1,3 +1,4 @@
+import { documentLayout } from '../shared/content-layout.js';
 import { checkPackageRevision, readThemePackage, themePackageWrites } from './theme-package.js';
 import { channelPath, pinPath, versionPath, themePin, themeChannel, resolveThemeVersion } from './theme-channel.js';
 import { saveBatch, validateSaveMode } from './save.js';
@@ -167,7 +168,7 @@ export class ContentService {
     }
     const text = updateDocument(base, effectiveChanges, body);
     const metadata = parse(splitDocument(text).header);
-    const needsDate = (!isSection && !path.startsWith('content/pages/')) || ['post', 'collection-content'].includes(String(metadata.layout)) || (isSection && !!metadata.updated);
+    const needsDate = (!isSection && !path.startsWith('content/pages/')) || ['post', 'collection-content'].includes(documentLayout(metadata) || '') || (isSection && !!metadata.updated);
     if (needsDate && !metadata.date && (effectiveChanges.date === '' || (isSection && !!effectiveChanges.updated))) throw new StudioError(400, '这类内容需要发布时间，请选择日期后保存');
     if (!isThread && (!metadata.title || typeof metadata.title !== 'string')) throw new StudioError(400, '请填写标题');
     const sections = await localeSectionWrites(this.repository, path);

@@ -229,6 +229,18 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
     const highlighted = context.config.extra?.code?.enable ? highlightCode(token.content, language) : escapeHtml(token.content);
     return `<pre${attributes}><code${attributes}>${highlighted}</code></pre>\n`;
   };
+  // Strip the explicit ID before inline parsing so references and footnotes use the document environment.
+  md.core.ruler.before('inline', 'heading_ids', state => {
+    for (const [index, heading] of state.tokens.entries()) {
+      if (heading.type !== 'heading_open') continue;
+      const inline = state.tokens[index + 1];
+      const explicit = /\s*\{#([^\s}]+)(?:\s+[^}]*)?\}\s*$/.exec(inline.content);
+      if (explicit) {
+        heading.attrSet('id', explicit[1]);
+        inline.content = inline.content.slice(0, explicit.index);
+      }
+    }
+  });
   const environment = {};
   const tokens = md.parse(body, environment);
   const toc: TocEntry[] = [];
@@ -238,13 +250,8 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
     const heading = tokens[index];
     if (heading.type !== 'heading_open') continue;
     const inline = tokens[index + 1];
-    const explicit = /\s*\{#([^\s}]+)(?:\s+[^}]*)?\}\s*$/.exec(inline.content);
-    if (explicit) {
-      inline.content = inline.content.slice(0, explicit.index);
-      inline.children = md.parseInline(inline.content, {})[0].children;
-    }
     const title = plainText(inline.children || []);
-    let id = explicit?.[1] || slugify(title);
+    let id = heading.attrGet('id') || slugify(title);
     const base = id;
     let suffix = 1;
     while (usedIds.has(id)) id = `${base}-${suffix++}`;
@@ -259,7 +266,7 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
       start.attrs = [['class', 'heading-anchor'], ['href', `#${id}`], ['aria-label', `Anchor link for: ${id}`]];
       const end = new Token('link_close', 'a', -1);
       const children = inline.children || [];
-      if (children.some(token => token.type === 'link_open' || (token.type === 'html_inline' && /<a(?:\s|>)/i.test(token.content)))) {
+      if (children.some(token => token.type === 'link_open' || token.type === 'footnote_ref' || (token.type === 'html_inline' && /<a(?:\s|>)/i.test(token.content)))) {
         const marker = new Token('text', '', 0);
         marker.content = ' #';
         inline.children = [...children, start, marker, end];
