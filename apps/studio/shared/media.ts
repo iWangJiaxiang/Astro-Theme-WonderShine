@@ -41,6 +41,19 @@ export function storedMediaPath(value: string, mode: MediaMode, documentPath = '
   }
   return null;
 }
+export function mediaReference(value: string, mode: MediaMode, documentPath = '') {
+  const pathname = value.split(/[?#]/, 1)[0];
+  let decoded: string;
+  try { decoded = decodeURIComponent(pathname); } catch { return null; }
+  const path = storedMediaPath(decoded, mode, documentPath);
+  const hash = value.indexOf('#');
+  return path ? { path, fragment: hash < 0 ? '' : value.slice(hash) } : null;
+}
+export function mediaPreviewURL(reference: ReturnType<typeof mediaReference>, version = 0): string | undefined {
+  if (!reference) return;
+  try { return mediaURL(reference.path, version) + reference.fragment; }
+  catch { return; } // Native resolvers reject incomplete paths while the field is being edited.
+}
 let mediaResolver: ((path: string, version: number) => string) | undefined;
 export function setMediaResolver(resolver?: (path: string, version: number) => string): void { mediaResolver = resolver; }
 export const mediaURL = (path: string, version = 0) => mediaResolver ? mediaResolver(path, version) : `/api/media/file?path=${encodeURIComponent(path)}&v=${version}`;

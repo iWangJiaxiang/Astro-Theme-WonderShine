@@ -1,6 +1,6 @@
 import { followChoiceChange } from "../choice-focus";
 import { ErrorNotice } from "./ErrorNotice";
-import { mediaURL, storedMediaPath, type MediaMode } from "../../shared/media";
+import { mediaPreviewURL, mediaReference, type MediaMode } from "../../shared/media";
 import { t } from "../i18n";
 import { mediaVersion } from "../media-store";
 import {
@@ -33,18 +33,12 @@ const ImageField: StudioComponent<Props, Events> = component<Props, Events>(
     const pickerTrigger = ref<HTMLButtonElement>();
     const opened = ref(false),
       failed = ref(false);
-    const path = computed(() =>
-      storedMediaPath(props.modelValue, props.mode, props.documentPath),
+    const reference = computed(() =>
+      mediaReference(props.modelValue, props.mode, props.documentPath),
     );
-    const src = computed(() =>
-      !props.preview
-        ? ""
-        : path.value
-          ? mediaURL(path.value, mediaVersion.value)
-          : /^https?:\/\//i.test(props.modelValue)
-            ? props.modelValue
-            : "",
-    );
+    const src = computed(() => props.preview
+      ? mediaPreviewURL(reference.value, mediaVersion.value) || (/^https?:\/\//i.test(props.modelValue) ? props.modelValue : "")
+      : "");
     watch(src, () => {
       failed.value = false;
     });
@@ -152,7 +146,7 @@ const ImageField: StudioComponent<Props, Events> = component<Props, Events>(
               returnFocus: pickerTrigger.value,
               mode: props.mode,
               documentPath: props.documentPath,
-              selected: path.value || "",
+              selected: reference.value?.path || "",
               svgOnly: props.name.endsWith("svg_sprite"),
               onSelect: ((_item, value) =>
                 emit("update:modelValue", value)) satisfies EventHandler<

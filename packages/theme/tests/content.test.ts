@@ -204,3 +204,12 @@ test('explicit heading IDs retain document-wide Markdown references', () => {
   assert.match(html, /id="note">Note<sup class="footnote-ref">/);
   assert.equal(html.match(/class="footnote-backref"/g)?.length, 1);
 });
+
+test('punctuation headings have a usable permalink without renaming other anchors', () => {
+  const result = renderMarkdown('# ???\n\n# Section\n\n# !!!\n\n# Next {#section-1}', {
+    ...context, config: { ...config, headingAliases: { [context.document.path]: { section: 'section-2' } } },
+  });
+  assert.deepEqual(result.toc.map(item => item.id), ['section-3', 'section', '-1', 'section-1']);
+  assert.match(result.html, /id="section-3"><a class="heading-anchor" href="#section-3"/);
+  assert.match(result.html, /id="section-2" class="legacy-anchor"/);
+});

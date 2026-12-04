@@ -246,6 +246,8 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
   const toc: TocEntry[] = [];
   const parents: TocEntry[] = [];
   const usedIds = new Set<string>();
+  const aliases = context.config.headingAliases?.[context.document.path] || {};
+  const headings: { heading: Token; inline: Token; title: string; id: string }[] = [];
   for (let index = 0; index < tokens.length; index++) {
     const heading = tokens[index];
     if (heading.type !== 'heading_open') continue;
@@ -256,6 +258,18 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
     let suffix = 1;
     while (usedIds.has(id)) id = `${base}-${suffix++}`;
     usedIds.add(id);
+    headings.push({ heading, inline, title, id });
+  }
+  // Assign the empty anchor last so existing heading IDs and legacy links keep their targets.
+  const empty = headings.find(item => !item.id);
+  if (empty) {
+    const reserved = new Set([...usedIds, ...Object.values(aliases)]);
+    let id = 'section';
+    for (let suffix = 1; reserved.has(id); suffix++) id = `section-${suffix}`;
+    usedIds.add(id);
+    empty.id = id;
+  }
+  for (const { heading, inline, title, id } of headings) {
     heading.attrSet('id', id);
     const entry: TocEntry = { id, title, level: Number(heading.tag.slice(1)), permalink: `${context.document.path}#${id}`, children: [] };
     while (parents.length && parents[parents.length - 1].level >= entry.level) parents.pop();
@@ -275,7 +289,6 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
       }
     }
   }
-  const aliases = context.config.headingAliases?.[context.document.path] || {};
   md.renderer.rules.heading_open = (headingTokens, index, options, _env, renderer) => {
     const current = headingTokens[index].attrGet('id') || '';
     const legacy = Object.hasOwn(aliases, current) && typeof aliases[current] === 'string' ? aliases[current] : undefined;

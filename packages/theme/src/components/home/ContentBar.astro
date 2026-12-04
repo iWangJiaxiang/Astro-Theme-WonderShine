@@ -1,5 +1,5 @@
 ---
-import {localizeConfig,localizeUrl,t} from '../../lib/locale';
+import {localeHome,localizeConfig,localizeUrl,t} from '../../lib/locale';
 import {taxonomyTerms} from './data';
 const {site,lang,taxonomy,current}=Astro.props,config=localizeConfig(site,lang),settings=config.extra.layout.navs;
 const mode=taxonomy||settings.nav||'category';
@@ -10,12 +10,18 @@ if(mode==='custom-category')terms=terms.filter(item=>(settings.nav_category||[])
 if(mode==='custom-tag')terms=terms.filter(item=>(settings.nav_tag||settings.navTag||[]).includes(item.term));
 const url=(path:string)=>localizeUrl(path,lang,site),tr=(key:string)=>t(key,lang,site);
 const more=taxonomy||settings.nav_more||settings.navMore||kind;
-const moreKind=more==='tags'?'tags':'categories';
-const moreUrl=more==='customUrl'?(settings.nav_more_custom_url||settings.navMoreCustomUrl):more==='hide'?'':taxonomyTerms(site,lang,moreKind).length?url(`/${moreKind}/`):'';
+const moreKind=taxonomy||(more==='tags'?'tags':'categories');
+const choices=lang===site.defaultLanguage?site.config.taxonomies:site.config.languages?.[lang]?.taxonomies;
+const definition=choices?.find((item:{name:string})=>item.name===moreKind);
+let moreUrl: string | undefined;
+if (taxonomy) moreUrl = localeHome(lang,site) + taxonomy + '/';
+else if (more === 'customUrl') moreUrl = settings.nav_more_custom_url || settings.navMoreCustomUrl;
+else if (more !== 'hide' && definition && taxonomyTerms(site,lang,moreKind).length) moreUrl = url(`/${moreKind}/`);
+const moreLabel=taxonomy?(definition?.display_name||tr(taxonomy)):tr(more==='customUrl'?'ui_more_information':moreKind);
 const visible=taxonomy||['category','tag','custom-category','custom-tag','custom-url'].includes(mode);
 ---
 {visible&&<div id="category-bar"><div class="category-bar-items" id="category-bar-items">
   {currentTerm&&<div class="category-bar-item select" id={currentTerm.term}><a href={currentTerm.url}>{currentTerm.name}</a></div>}
   <div class:list={['category-bar-item',{select:!current}]} id="category-bar-home"><a href={url('/')}>{tr('ui_home')}</a></div>
   {mode==='custom-url'?(settings.nav_custom_url||[]).map((item:any)=><div class="category-bar-item"><a href={url(item.url)}>{item.title}</a></div>):terms.filter(item=>item.term!==current).map(item=><div class="category-bar-item" id={item.term}><a href={item.url}>{item.name}</a></div>)}
-</div>{moreUrl&&<a class="category-bar-more" href={moreUrl}>{tr(more==='customUrl'?'ui_more_information':moreKind)}</a>}</div>}
+</div>{moreUrl&&<a class="category-bar-more" href={moreUrl}>{moreLabel}</a>}</div>}

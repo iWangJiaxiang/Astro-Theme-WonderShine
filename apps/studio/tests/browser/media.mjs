@@ -206,6 +206,17 @@ export async function checkMedia({ page, base, theme, screenshots, click, headin
   assert.equal(await page.$eval('[name="extra.site.logo"]', el => el.value), savedLogo);
   await page.select('.language-switcher select', 'zh-CN'); await heading('站点信息');
 
+  const versionedLogo = '/img/' + encodeURIComponent('媒体 配图.webp') + '?v=3#logo';
+  await fill('[name="extra.site.logo"]', versionedLogo);
+  await page.waitForFunction(() => {
+    const image = document.querySelector('[data-image-field="extra.site.logo"] .image-field-preview img');
+    return image?.naturalWidth > 0 && new URL(image.src).hash === '#logo';
+  });
+  await assertCurrentOnly();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('dialog.media-dialog[open]'));
+  assert.equal(await page.$eval('[name="extra.site.logo"]', el => el.value), versionedLogo);
+
   // An unsaved noncanonical value exercises preservation without bypassing revision checks.
   await fill('[name="extra.site.logo"]', shared);
   await assertCurrentOnly();
