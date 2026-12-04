@@ -1,14 +1,19 @@
 import type { Document, Site } from './types';
 import { slugify } from './markdown';
 
-export const plain = (html: string) => html.replace(/<[^>]+>/g, '').trim();
+export { plain } from './plain-text';
 const milliseconds = (date?: string) => date ? Date.parse(date) || 0 : 0;
 export const timestamp = (date?: string) => milliseconds(date) / 1000;
 export const byDate = (a: Document, b: Document) => milliseconds(b.date) - milliseconds(a.date) || a.url.localeCompare(b.url);
 
 /** One public-content boundary for lists, feeds, references, and generated routes. */
 export function isPublic(doc: Document, site: Site, now = Date.now()): boolean {
-  if (doc.draft || doc.render === false) return false;
+  return doc.render !== false && isPublished(doc, site, now);
+}
+
+/** Structural sections can be published without generating their own page. */
+export function isPublished(doc: Document, site: Site, now = Date.now()): boolean {
+  if (doc.draft) return false;
   if (['thread', 'topic'].includes(doc.kind) && !site.config.extra?.activity?.enable) return false;
   if (doc.date) {
     const date = Date.parse(doc.date);

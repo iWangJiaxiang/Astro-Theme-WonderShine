@@ -169,3 +169,13 @@ test('fixed thread templates and matching slugs preserve unrelated TOML through 
     assert.equal(result.body, 'Updated');
   }
 });
+
+test('an imported thread cannot retain an impossible date during a body edit', async t => {
+  const { content, repo } = await fixture(t);
+  const path = 'content/threads/calendar/index.md';
+  const imported = await repo.write(path, '+++\ndate="2025-02-29T12:00:00Z"\npath="threads/calendar"\nextra.kind="thread"\nextra.id="calendar"\n+++\nBefore', null);
+  await assert.rejects(content.saveDocument(path, {}, 'After', imported.revision), /完整时间和时区/);
+  assert.equal((await content.document(path)).body, 'Before');
+  await content.saveDocument(path, { date: '2024-02-29T12:00:59.999999999999999999+08:00' }, 'After', imported.revision);
+  assert.equal((await content.document(path)).metadata.date, '2024-02-29T12:00:59.999999999999999999+08:00');
+});
