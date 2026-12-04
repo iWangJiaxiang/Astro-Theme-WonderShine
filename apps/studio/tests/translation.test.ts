@@ -27,6 +27,15 @@ async function fixture(t: { after(fn: () => Promise<void>): void }, fetcher = su
   const source = await content.document(path);
   return { root, repo, content, source, service: new TranslationService(repo, settings, fetcher) };
 }
+test('translation rejects extra response fields before writing a draft', async t => {
+  const { repo, source, service } = await fixture(t, async (_url, init) => {
+    const fields = JSON.parse(JSON.parse(String(init?.body)).messages[1].content);
+    return response(JSON.stringify({ ...fields, unrelated: true }));
+  });
+  await assert.rejects(service.create({ path: source.path, revision: source.revision, language: 'en' }), /格式/);
+  assert.equal(await repo.read('content/articles/story/index.en.md'), null);
+});
+
 test('AI translation creates a new review-required draft and preserves source and protected Markdown', async t => {
   const { repo, content, source, service } = await fixture(t);
   const result = await service.create({ path: source.path, revision: source.revision, language: 'en' });

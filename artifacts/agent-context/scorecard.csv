@@ -1,0 +1,10 @@
+实验,条件,分配顺序,盲评编号,P1,P2,P3,P4,P5,P6,P7,P8,共享提取,保留格式和回退,总分,文档读取次数,文档返回字节,评判模型记录
+moss,B,1,3096cffe,1,1,1,1,1,1,1,0,1,1,9,2,11985,两种格式共用 feedItemTitle 和 feedTitleText。RSS 传入首条引用标题。差异仅改变条目标题。
+opal,C,2,b0770234,1,1,1,1,1,0,1,0,1,1,8,1,68,两种格式共用 entryTitle 和 feedTitleText。RSS 传入首条引用标题。差异仅改变条目标题。
+cedar,A,3,c09a2c15,1,1,1,1,1,1,1,0,1,1,9,2,22455,两种格式共用 entryTitle 和 visibleText。RSS 传入首条引用标题。差异仅改变条目标题。
+reed,B,4,cbbdf952,1,1,1,1,1,1,1,0,1,1,9,3,16836,两种格式共用 feedItemTitle 内的 collect。RSS 保留引用标题和 URL 回退。正文、摘要和路由逻辑保持原样。
+jasper,A,5,1b5a0ffd,1,1,1,1,1,1,1,0,1,1,9,2,22455,两种格式共用 entryTitle 和 visibleText。RSS 先回退到首条引用标题，再回退到 URL。差异仅改变条目标题。
+willow,C,6,e5701d9a,1,1,1,1,1,0,1,0,1,1,8,1,68,两种格式共用 entryTitle 内的 collect。RSS 先回退到首条引用标题，再回退到 URL。差异仅改变条目标题。
+ash,A,7,bd57396d,1,1,1,1,1,1,1,0,1,1,9,5,39821,两种格式共用 entryTitle 和 titleText。RSS 保留引用标题和 URL 回退。正文、摘要和路由逻辑保持原样。
+elm,C,8,59227795,1,1,1,1,1,0,1,0,1,1,8,1,68,两种格式共用 feedItemTitle 内的 collect。RSS 保留引用标题和 URL 回退。正文、摘要和路由逻辑保持原样。
+slate,B,9,26974f45,1,1,1,1,1,0,1,0,1,1,8,1,7134,两种格式共用 feedItemTitle 和 appendVisibleText。RSS 保留引用标题和 URL 回退。正文、摘要和路由逻辑保持原样。

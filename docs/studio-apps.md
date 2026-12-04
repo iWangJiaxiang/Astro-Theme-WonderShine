@@ -2,14 +2,6 @@
 
 The Studio UI uses React/Vite. The Astro website remains a separate static build. Existing Node HTTP and cloud-function deployments are retained; neither WebSockets nor a Rust/WASM server is required.
 
-## Implemented architecture
-
-- `apps/studio/src`: React DOM UI; existing editor controllers integrate via Signals for React. New components can use ordinary React hooks. No Vue runtime is shipped.
-- `apps/studio/core`: shared content rules, TOML-preserving edits, multilingual content, validation and an in-process transport. Server modules reexport these rules, and network deployments retain authentication, authorization and CSRF checks.
-- `apps/studio/shared/repository.ts`: content storage contract, independent of Node.
-- `apps/studio/platform`: filesystem, Git engine, hosting-provider capabilities, API transports and connection screens.
-- `apps/studio/src-tauri`: desktop/mobile app shell using filesystem and HTTPS plugins. No Node sidecar. `buffer` supplies byte-array compatibility required by isomorphic-git; it is not a Node runtime.
-
 ## Connection modes
 
 **Local folder (desktop)** opens an existing blog Git repository in place through the system directory picker. It detects the checked-out branch, origin and repository-local author identity; it does not clone, checkout or copy content to AppData. A missing author identity can be supplied under connection settings before committing. Repositories without a remote, or with an SSH remote, can be edited and committed offline; built-in synchronization requires an HTTPS origin. The chosen directory must contain a normal `.git/` directory, `content/`, `config.toml` and `data.toml`. Worktree/submodule roots, detached HEAD and symlinked repositories are rejected. Writes are blocked during merges, rebases and other unfinished Git operations. Status reads preserve the index. Recovery journals live in AppData under a path-derived workspace ID; moving the repository does not migrate its previous recovery state.
@@ -43,11 +35,7 @@ Downloaded repositories use the private App data directory; selected desktop rep
 
 ## Cross-platform content loading
 
-Native content reads combine fresh path/symlink checks with file metadata and bounded reads instead of repeating the same checks at both repository and filesystem layers. Directory enumeration reuses native entry types for discovery, but every subsequent read or recursive traversal rechecks its path. Checks are never cached across operations. Generic filesystem adapters retain the previous fallback checks. Checkout also reuses metadata already obtained during each `stat` operation, but still performs fresh per-component checks when writing.
-
 Studio no longer derives document revisions by hashing file contents. Local files use opaque versions backed by exact text baselines; saves still read the actual file inside the repository write lock. Online Git uses the existing committed blob identity, scoped to repository, branch and path, so reads and saves do not require the same server process. Git object integrity, authentication/PKCE and stable workspace/path identity hashes remain unchanged.
-
-Summary scans and relationship guards use fresh text-only reads without populating document baselines. The shared summary index retains compact facts, updates existing documents from actual successful repository writes, and reprojects configuration changes without rereading every Markdown file. New paths trigger a fresh scan to preserve repository enumeration order. Overlapping or uncertain writes and Git synchronization invalidate the index. Malformed article references are normalized to an empty summary reference list rather than retaining arbitrary metadata; this does not rewrite source documents.
 
 App-managed clones keep two bounded, private snapshots per workspace. The media snapshot stores paths and file metadata. The content snapshot stores summary facts for articles, threads, pages, collections and topics. A matching snapshot skips directory discovery on reopen. Saves update the content index, uploads add media entries, and sync or publish invalidates snapshots before checkout changes. Explicit refresh rereads the checkout. Opening a document and checking a save revision continue to use current files.
 
@@ -91,20 +79,7 @@ Builds, packaging and tests now run only on remote GitHub Actions runners. See [
 
 For a lightweight local UI preview, run `npm run dev:app -w @wondershine/studio`. It starts Vite without invoking Cargo or packaging. Native capabilities require the App produced by CI. Desktop runs a single instance to protect local workspace operations; launching it again shows, restores and focuses the existing window.
 
-## Verification
-
-The following commands are runner-side references, not local verification instructions. The workflow invokes the relevant checks remotely.
-
-```sh
-npm run typecheck -w @wondershine/studio
-npm run test -w @wondershine/studio
-npm run build -w @wondershine/studio
-npm run test:browser -w @wondershine/studio
-npm run test:native-browser -w @wondershine/studio
-node apps/studio/tests/browser/native-ui.mjs
-```
-
-Native engine integration tests run actual Git smart-HTTP against temporary bare repositories and cover offline reopen, commits, fast-forward, rejected pushes, divergence and interrupted operations. Browser tests execute the portable core without Node globals and normalize filesystem statistics through the actual Tauri adapter. Full native UI tests use the configured CSP and an IPC fixture; they are not a substitute for real iOS/Android devices or live hosting-provider authentication tests.
+## Provider sign-in
 
 The installed App supports GitHub and CNB device authorization and account repository selection. The maintainer supplies public Client IDs through `VITE_STUDIO_GITHUB_CLIENT_ID` and `VITE_STUDIO_CNB_CLIENT_ID`; no client secret or Studio service participates. GitHub requires Device Flow enabled and requests `repo` access for private repository editing. The CNB application needs device authorization enabled and the `account-profile:r`, `account-engage:r`, `repo-basic-info:r`, and `repo-code:rw` permissions. Authorization and repository API calls go directly to the selected platform. The connected workspace stores its grant in the system credential store and reuses it across restarts. Builds without a Client ID continue to support manual Git remotes and access tokens.
 
@@ -112,17 +87,11 @@ CNB uses `POST https://cnb.cool/oauth2/device/auth` with a form-encoded `client_
 
 Provider login errors distinguish device authorization, token polling, account profile, and repository listing (`stage=device/token/account/repos`). Diagnostics show the HTTP status (or `HTTP=unavailable` for transport failures) and only format-validated `x-trace-id`, `traceparent`, or `x-github-request-id` response headers. Do not share raw response bodies or credentials. A browser approval screen alone does not prove token exchange or account/repository access succeeded. An unauthenticated device-flow check on 2026-11-05 observed CNB `400 authorization_pending`, which the existing poller supports; authorized flows still require device acceptance. A token result clears the device code before account loading, and terminal failures no longer display an active authorization wait or a false empty repository list.
 
-CNB account/repository discovery uses the native `cnb_account_get` command for exactly `GET https://api.cnb.cool/user` and `GET https://api.cnb.cool/user/repos?page_size=100&page=N&role=Developer&status=active` (pages 1–1,000,000). The HTTP plugin otherwise adds the WebView Origin; CNB can reject that Origin even when the same Bearer token works without it. The command takes a resource selector, page and in-memory token, not a caller-provided URL or headers. A separate reqwest client sends no Origin or cookies, keeps normal TLS verification, requires HTTPS and refuses every redirect. It does not spoof a trusted Origin or enable `unsafe-headers`. CNB OAuth POSTs, GitHub, generic Git, AI and Studio server transport are unchanged.
-
-The command permission is granted only to the bundled local `main` WebView, with no remote-origin or desktop-only exemption (iOS/Android use the same ACL). Native work is capped at four concurrent requests, 10 seconds to connect, 30 seconds total and 2 MiB per successful response. Error/redirect bodies are discarded; only HTTP status and format-validated CNB trace headers cross back for diagnostics. Oversized/invalid bodies retain status but fail parsing safely. Cancellation immediately rejects the frontend operation and discards late results; it does **not** interrupt an already-issued native request, which finishes or hits its timeout. Tokens are not persisted or logged by this command.
-
-Regression coverage includes the actual JS adapter/IPC contract and Rust loopback HTTP tests asserting absence of Origin/cookies and refusal to follow redirects. The loopback destination/HTTP override exists only in Rust test code, never in production command parameters. The Rust tests are included in the existing `http_permissions` CI target. Browser IPC fixtures are not native transport or live iOS acceptance; runner-side compile/tests and real-device CNB sign-in remain necessary before claiming the fix is verified.
-
 Provider-specific discovery is separate from the generic Git transport. Other Git providers continue to use explicit remote URLs. PR/MR and deployment-status APIs remain unimplemented. Automated tests use fixture credentials only; real account authorization needs a configured provider application.
 
 On mobile, the installed App applies safe-area spacing, touch targets, 16px editing controls, pinch-zoom restrictions and keyboard-aware dialogs. The web edition retains browser zoom. CI checks the generated AppIcon catalog and captures an installed iOS simulator launch; physical-device gesture, keyboard and accessibility acceptance remains separate.
 
-### Actual macOS WebView acceptance test
+## Actual macOS WebView acceptance test
 
 This additional acceptance suite needs a remote macOS runner with a graphical session. It is not currently part of the default hosted-runner workflow. Do not run it on the development machine. On a suitable remote runner, build the offline frontend and explicit debug test feature:
 
@@ -139,7 +108,7 @@ The local variant uses an external temporary repository and restarts the process
 
 The `native-smoke` runner is gated by both an explicit Cargo feature and debug assertions; ordinary and release builds do not load test configuration or inject test scripts. Rebuild without `native-smoke` before packaging an App for use.
 
-### Responsive form screenshot audit
+## Responsive form screenshot audit
 
 On a remote runner, after building the Studio frontend and server, run from the repository root:
 
@@ -150,7 +119,7 @@ node apps/studio/tests/browser/native-ui.mjs
 
 The first command uses a temporary demo site and captures form pages and dialogs at 1440, 1024 and 390 pixels. It checks viewport overflow, compressed controls and sidebar obstruction, and records browser errors. The second covers App initialization, local selection/cancellation, offline editing and client API forms with a test IPC host. Screenshots and JSON reports remain in `apps/studio/test-results/`; inspect them visually as well as checking automated results. No personal site or live provider is used.
 
-### Save destinations
+## Save destinations
 
 The save split button supports local files and an independent local Git branch for native workspaces. Its menu can remember a per-workspace default; autosave uses the current selection. Branch saves keep the active branch and index unchanged and do not push or merge. See [保存方式与默认值](studio-workspaces.md#保存方式与默认值) for deployment capabilities, partial-save recovery and the manual PR handoff.
 

@@ -9,51 +9,6 @@
 #   gh aw lint .github/workflows/repo-assist.lock.yml
 #   git diff --check
 #
-# Source Markdown: merge this engine into BOTH the main engine and
-# safe-outputs.threat-detection.engine. Keep your existing triggers/tools/outputs.
-#   engine:
-#     id: codex
-#     model-provider: openai
-#     model: ghaw-placeholder-model
-#     env:
-#       CODEX_API_KEY: __GH_AW_PATCH_API_KEY__
-#       OPENAI_API_KEY: __GH_AW_PATCH_API_KEY__
-#       GH_AW_PRIVATE_OPENAI_URL: __GH_AW_PATCH_API_URL__
-#       OPENAI_BASE_URL_ENV: GH_AW_PRIVATE_OPENAI_URL
-# For gh-aw v1.2.2, set features.gh-aw-detection: false in the top-level
-# Markdown frontmatter to select the supported inline detector. This does not
-# disable safe-outputs.threat-detection. Use a Boolean false, without quotes.
-# Also set sandbox.agent.model-fallback: false. Remove old model/endpoint
-# overrides, including engine.api-target and engine.env.OPENAI_BASE_URL.
-# Remove --model/-m from engine.args in both phases; let engine.model select it.
-# The generated model argument can precede or follow "exec". Both documented
-# gh-aw forms are accepted; other shell forms are reported as unrecognized.
-# Do not put real values or a private host in Markdown or network.allowed.
-# CODEX_API_KEY / OPENAI_API_KEY are env names, NOT additional GitHub Secrets.
-# Both AWF CLI and images must support
-# --openai-base-url-env. AWF accepts HTTPS/default port 443 without credentials,
-# query, or fragment for this private-endpoint option.
-#
-# Only gh-aw-generated block YAML is supported, not arbitrary YAML. Unknown
-# layouts, conflicting settings, aliases, and non-empty flow collections fail.
-# LF and CRLF are preserved; mixed endings or a missing final LF are rejected.
-# The metadata header stays unchanged. The script replaces placeholder env
-# values (including job-level GH_AW_ENGINE_MODEL), checks preflight/main/detection
-# inputs, adds the private AWF flag,
-# adds all three values to existing redaction steps, and updates manifest.secrets.
-# Secret references are never inserted into run scripts. Unexpected placeholders
-# outside supported env entries cause a failure with all remaining line numbers
-# and marker names, without printing the contents of those lines.
-# Missing targets cause a failure.
-# Reapply after compile/update/upgrade. gh aw run --push may recompile.
-# This cannot remove addresses already present elsewhere or in Git history.
-# No user workflow, live API, or AWF container was exercised for this artifact.
-#
-# References:
-# https://github.github.com/gh-aw/setup/cli/
-# https://github.github.com/gh-aw-firewall/reference/cli-reference/
-# https://github.com/github/gh-aw/issues/41929
-
 set -eu
 LC_ALL=C
 export LC_ALL
