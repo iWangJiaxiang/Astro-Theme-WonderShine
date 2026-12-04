@@ -127,3 +127,14 @@ test('topic identity and routing stay fixed, while unknown metadata and translat
   await assert.rejects(() => content.saveDocument(path, { title: 'Stale update' }, 'Old', first.revision), /文件已更新/);
   assert.equal((await content.document(path)).revision, edited.revision);
 });
+
+test('topic association checks the stored calendar date before writing the article', async t => {
+  const { content, repo } = await fixture(t);
+  const path = 'content/topics/calendar/index.md';
+  await content.saveDocument(path, topic('calendar'), '', null);
+  const saved = await content.document(path);
+  await repo.write(path, saved.text.replaceAll('2026-10-27T01:00:00.000Z', '2026-04-31T01:00:00Z'), saved.revision);
+  const article = 'content/articles/dated.md';
+  await assert.rejects(content.saveDocument(article, { title: 'Calendar', 'extra.topics': ['calendar'] }, '', null), /完整时间和时区/);
+  assert.equal(await repo.read(article), null);
+});

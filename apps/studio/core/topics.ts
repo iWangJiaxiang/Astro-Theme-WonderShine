@@ -4,7 +4,8 @@ import type { Repository } from '../shared/repository.js';
 import { formDocumentMetadata, splitDocument, getValue } from './content.js';
 import { threadLanguages } from './threads.js';
 import { StudioError } from './errors.js';
-import { listRepositoryText } from './repository-text.js';
+import { isPublicationTimestamp } from '../shared/form-fields.js';
+import { readTranslationSiblings } from './repository-text.js';
 
 export function topicPath(path: string, languages: ContentLanguages) {
   const match = path.match(/^content\/topics\/([a-zA-Z0-9][a-zA-Z0-9_-]*)\/index(?:\.([A-Za-z0-9-]+))?\.md$/);
@@ -23,7 +24,7 @@ export async function topicChanges(repository: Repository, path: string, current
   const languages = threadLanguages(config ? parse(config.text) : {});
   const location = topicPath(path, languages);
   const existing = current ? topicMetadata(current) : undefined;
-  const siblings = current ? [] : (await listRepositoryText(repository)).filter(file => file.path !== path && file.path.startsWith(`content/topics/${location.id}/index`));
+  const siblings = current ? [] : await readTranslationSiblings(repository, path, languages);
   const sibling = siblings[0] ? topicMetadata(siblings[0]) : undefined;
   return { 'extra.kind': 'topic', 'extra.id': location.id, layout: 'topic', ...changes,
     date: String(existing?.date ?? sibling?.date ?? now.toISOString()), updated: now.toISOString() };
@@ -39,7 +40,7 @@ export function validateTopic(file: Pick<FileSnapshot, 'path' | 'text'>, languag
   if (metadata.slug !== undefined && metadata.slug !== '' && metadata.slug !== location.id) throw new StudioError(400, '话题文件 {path} 的 slug 必须与目录 id 一致', { path: file.path });
   for (const key of ['date', 'updated']) {
     const value = String(metadata[key] ?? '');
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) || !Number.isFinite(Date.parse(value))) throw new StudioError(400, '话题文件 {path} 的创建和更新时间必须包含完整时间和时区', { path: file.path });
+    if (!isPublicationTimestamp(value)) throw new StudioError(400, '话题文件 {path} 的创建和更新时间必须包含完整时间和时区', { path: file.path });
   }
   return { ...location, date: Date.parse(String(metadata.date)) };
 }

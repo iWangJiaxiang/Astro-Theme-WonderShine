@@ -20,7 +20,15 @@ try {
  p.dependencies['@wondershine/theme']='file:'+path.join(temporary,packed.filename);
  await writeFile(path.join(site,'package.json'),JSON.stringify(p,null,2));
  run(['install','--no-audit','--no-fund','--fetch-retries=1','--fetch-timeout=30000'],site);
+ await writeFile(path.join(site,'content/articles/summary-check.md'), '+++\ntitle="Summary check"\ndate=2025-01-01\ntaxonomies.tags=["New term"]\n+++\nA & B\n\nSecond paragraph. <span hidden>Hidden detail</span>');
+ const futureDirectory = path.join(site,'content/collections/field-notes/scheduled');
+ await mkdir(futureDirectory);
+ await writeFile(path.join(futureDirectory,'_index.md'), '+++\ntitle="Future group probe"\ndate=2999-01-01\n+++\n');
  run(['run','build'],site);
+ const built = page => readFile(path.join(site,'dist',page,'index.html'),'utf8');
+ assert.match(await built('tags'), /href="\/tags\/new-term\/" id="New term"/);
+ assert.match(await built('tags/new-term'), /<div class="content">A &amp; B Second paragraph\.<\/div>/);
+ assert.doesNotMatch(await built('collections/field-notes'), /Future group probe/);
  for(const page of ['index.html','zh-CN/index.html','articles/welcome/index.html','zh-CN/articles/welcome/index.html','threads/11111111-2222-4333-8444-555555555555/index.html','collections/field-notes/first/index.html','sitemap.xml'])assert.ok((await readFile(path.join(site,'dist',page))).length,page);
  const html=await readFile(path.join(site,'dist/index.html'),'utf8');
  const localized=await readFile(path.join(site,'dist/zh-CN/index.html'),'utf8');

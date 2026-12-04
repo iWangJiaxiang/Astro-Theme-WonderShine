@@ -1,6 +1,6 @@
-import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
+import { plain } from './plain-text';
 import type { Document, Site } from './types';
-import { activeMilliseconds, articleReferences, byDate, isPublic, taxonomyDocuments, taxonomySlug } from './queries';
+import { activeMilliseconds, articleReferences, byDate, isPublic, isPublished, taxonomyDocuments, taxonomySlug } from './queries';
 import { defaultFeedFilenames, feedFilenames, siteFeedFilenames } from './feed-config';
 import { t } from './locale';
 import { localeConfig } from './content';
@@ -15,7 +15,7 @@ export function sectionFeedFilenames(site: Site, section: Document): string[] {
   const enabled = section.frontmatter.generate_feeds;
   if (enabled === true) {
     // Explicit section feeds may exist without an HTML index.
-    if (isPublic({ ...section, render: true }, site)) return feedFilenames(site.config, section.lang);
+    if (isPublished(section, site)) return feedFilenames(site.config, section.lang);
   } else if (enabled !== false && section.layout === 'collection-detail' && isPublic(section, site)
     && siteFeedFilenames(site.config, section.lang).includes('rss.xml')) {
     return ['rss.xml'];
@@ -79,20 +79,8 @@ function author(doc: Document, config: Site['config']): string[] {
   return Array.isArray(doc.frontmatter.authors) && doc.frontmatter.authors.length ? doc.frontmatter.authors.map(String) : [String(config.author || 'Unknown')];
 }
 
-function readerText(node: DefaultTreeAdapterMap['node']): string {
-  if ('value' in node) return node.value;
-  if ('tagName' in node) {
-    if (['script', 'style', 'template'].includes(node.tagName) || node.attrs.some(attr => attr.name === 'hidden' || (attr.name === 'aria-hidden' && attr.value === 'true'))) return '';
-    if (node.tagName === 'img') return node.attrs.find(attr => attr.name === 'alt')?.value || '';
-    if (node.tagName === 'br') return ' ';
-  }
-  if (!('childNodes' in node)) return '';
-  const text = node.childNodes.map(readerText).join('');
-  return 'tagName' in node && /^(?:p|div|h[1-6]|li|blockquote|pre|td|th|tr)$/.test(node.tagName) ? ` ${text} ` : text;
-}
-
 function shortText(html: string, limit: number): string {
-  const text = readerText(parseFragment(html)).replace(/\s+/g, ' ').trim();
+  const text = plain(html);
   return Array.from(text).slice(0, limit).join('');
 }
 

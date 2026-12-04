@@ -86,6 +86,10 @@ for (const summaryOnly of [true, false]) {
     replace([{ path: 'content/topics/research/index.en.md', text: topic() }, { path: threadPath, text: linked }]);
     await validateContentRelations(repository, topicPath, null);
     await assert.rejects(validateContentRelations(repository, topicPath, topic(now.toISOString())), /创建时间/);
+    replace([
+      { path: 'content/topics/research/index-notes.md', text: document('invalid TOML') },
+      { path: 'content/topics/research/index.en.md', text: topic() },
+    ]);
     const changes = await topicChanges(repository, topicPath, null, {}, now);
     assert.equal(changes.date, date);
     assert.equal(changes.updated, now.toISOString());
@@ -129,7 +133,10 @@ for (const summaryOnly of [true, false]) {
     const { repository, replace } = fixture(summaryOnly, [{ path: threadPath, text: document('taxonomies.tags=["Research"]') }]);
     const prepare = () => prepareThreadTaxonomies(repository, 'content/threads/note/index.en.md', null, { 'taxonomies.tags': ['Research'] });
     assert.deepEqual((await prepare()).changes, {});
-    replace([{ path: threadPath, text: document('taxonomies.tags=["Changed"]') }]);
+    replace([
+      { path: 'content/threads/note/index-backup.md', text: document('taxonomies.tags=["Research"]') },
+      { path: threadPath, text: document('taxonomies.tags=["Changed"]') },
+    ]);
     await assert.rejects(prepare(), /未配置/);
     replace([{ path: threadPath, text: document('invalid TOML') }]);
     await assert.rejects(prepare(), /TOML/);

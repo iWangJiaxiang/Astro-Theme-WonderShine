@@ -15,8 +15,8 @@ interface Props {site:Site;route:Route;}
 const {site,route}=Astro.props,{lang,type}=route;
 const config=localizeConfig(site,lang),all=articles(site,lang),items=route.items||all,url=(path:string)=>localizeUrl(path,lang,site);
 const years=[...new Set(items.map(doc=>doc.date?.slice(0,4)||''))].filter(Boolean).sort().reverse();
-const terms=taxonomyTerms(site,lang,route.taxonomy||'tags',true);
 const taxonomyList=type==='taxonomy-list',taxonomy=type==='taxonomy',tr=(key:string)=>t(key,lang,site);
+const terms=taxonomyList?taxonomyTerms(site,lang,route.taxonomy||'tags'):[];
 ---
 <main class={`layout ${taxonomyList?'hide-aside':config.extra.sidebar.location}`} id="content-inner"><div id={taxonomyList?'page':taxonomy?'category':'archive'}>
   {taxonomyList?<><h1 class="page-title" style="display:inline">{tr(route.taxonomy||'tags')}</h1><div class="category-lists"><div class="tag-cloud-list is-center">{terms.map(term=><a style="font-size:1em" href={term.url} id={term.term}><span style="font-size:22px" class="tags-punctuation">{term.name}</span><span class="tagsPageCount">{term.count}</span></a>)}</div></div></>:

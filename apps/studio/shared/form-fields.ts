@@ -67,9 +67,13 @@ export function dateParts(value: string) {
   const [year, month, day] = match[1].split('-').map(Number);
   const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   if (!year || month < 1 || month > 12 || day < 1 || day > [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]) return null;
-  if (match[3]) { const [hour, minute, second = 0] = match[3].split(':').map(Number); if (hour > 23 || minute > 59 || second >= 60) return null; }
+  if (match[3]) { const [hour, minute, second = 0] = match[3].split('.')[0].split(':').map(Number); if (hour > 23 || minute > 59 || second >= 60) return null; }
   if (match[4] && !/^[Zz]$/.test(match[4])) { const [hour, minute] = match[4].slice(1).split(':').map(Number); if (hour > 23 || minute > 59) return null; }
   return { date: match[1], separator: match[2] || 'T', time: match[3] || '', zone: match[4] || '' };
+}
+export function isPublicationTimestamp(value: string): boolean {
+  const parts = dateParts(value);
+  return !!parts && parts.separator === 'T' && parts.time.length >= 8 && /^(Z|[+-]\d{2}:\d{2})$/.test(parts.zone);
 }
 export function updateDate(value: string, part: 'date' | 'time', next: string): string {
   const current = dateParts(value);

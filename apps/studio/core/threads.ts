@@ -1,3 +1,4 @@
+import { isPublicationTimestamp } from '../shared/form-fields.js';
 import { parse } from 'smol-toml';
 import type { FileSnapshot, Json } from '../shared/types.js';
 import type { WriteGuard } from '../shared/repository.js';
@@ -48,7 +49,7 @@ export function validateThread(file: Pick<FileSnapshot, 'path' | 'text'>, langua
   const value = (key: string) => String(getValue(metadata, `extra.${key}`) ?? '');
   if (value('kind') !== 'thread' || value('id') !== location.id) throw new StudioError(400, '动态需要有效的 kind 和 id，id 必须与目录一致');
   const date = String(metadata.date ?? '');
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(date) || !Number.isFinite(Date.parse(date))) throw new StudioError(400, '动态发布时间必须包含完整时间和时区');
+  if (!isPublicationTimestamp(date)) throw new StudioError(400, '动态发布时间必须包含完整时间和时区');
   const references = getValue(metadata, 'extra.references');
   if (!String(metadata.title || '').trim() && !splitDocument(file.text).body.trim() && !(Array.isArray(references) && references.length)) throw new StudioError(400, '请填写动态正文、标题或引用文章');
 }
