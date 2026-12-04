@@ -67,3 +67,21 @@ test('editing a translation catalog invalidates its cached labels',async()=>{
     assert.equal(t('home','en',source),'Updated label');
   }finally{await fs.rm(root,{recursive:true,force:true})}
 });
+
+test('bundled Chinese and English catalogs expose the same keys and interpolation fields', async () => {
+  const { readFile, readdir } = await import('node:fs/promises');
+  const { parse } = await import('smol-toml');
+  const directory = new URL('../locales/', import.meta.url);
+  for (const file of (await readdir(directory)).filter(name => name.endsWith('.toml'))) {
+    const catalog = parse(await readFile(new URL(file, directory), 'utf8'));
+    const entries = (locale: string) => {
+      const labels = catalog[locale];
+      assert.ok(labels && typeof labels === 'object' && !Array.isArray(labels), file + ': ' + locale);
+      return Object.entries(labels).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => {
+        assert.equal(typeof value, 'string', file + ': ' + key);
+        return [key, String(value).match(/\$?\{\w+\}/g)?.sort() ?? []];
+      });
+    };
+    assert.deepEqual(entries('en'), entries(catalog['zh-CN'] ? 'zh-CN' : 'zh'), file);
+  }
+});

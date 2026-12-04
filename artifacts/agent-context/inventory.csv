@@ -1,0 +1,142 @@
+基线文件,基线字节,审计后字节,用途,处置,成功读过的实验编号,基线SHA256,A可取字节,B可取字节,C可取字节
+.gitattributes,52,52,已有可执行规则或结构化配置,保留独立用途,—,a8301f0868de1d8d71c787b2b9c458c2834e3b008ba845c4f2db341b965e69e0,52,52,52
+.github/actions/browser-fonts/action.yml,1554,1554,已有可执行规则或结构化配置,保留独立用途,—,80ad6ede5ff80ccc73107cb111dfe3f29781adaab0ac0ca1dbd4a8bd1eefcc22,1554,1554,1554
+.github/actions/browser-fonts/packages.sha256,228,228,已有可执行规则或结构化配置,保留独立用途,—,9cd302137ea13fce0e8656858bd75401a1223f6c186055da69a9398cbc0f5bb4,228,228,228
+.github/aw/actions-lock.json,199,199,已有可执行规则或结构化配置,保留独立用途,—,5b1413c22f5042b971c3a2931090062691abc9b2c9a63977d986a85de1ee30b9,屏蔽,屏蔽,屏蔽
+.github/skills/agentic-workflows/SKILL.md,9427,0,开发 agent 按需 skill,移除；基线 Git 保有原文,—,ddbe5aa84d95aa6dca25fedd3b23717b14e5944e5c4ebab42c0560a2a38efe4b,9427,无,无
+.github/workflows/ci.yml,6531,6531,已有可执行规则或结构化配置,保留独立用途,—,a17bf64bebe5e126d3546ec289d6463d86b517c092816e84b5d61c7a74841dc6,6531,6531,6531
+.github/workflows/lighthouse.yml,4724,4724,已有可执行规则或结构化配置,保留独立用途,—,8af748e9b277ccc0b507250b9cfaa7ada62ca6d1b0baf75888629f4f0a8e04f6,4724,4724,4724
+.github/workflows/npm-publish.yml,8796,8796,已有可执行规则或结构化配置,保留独立用途,—,f605877c21c254b285f85831c4d98006d3d3b1e118334c969cab96edad04be2b,8796,8796,8796
+.github/workflows/repo-assist.lock.yml,267333,267333,生成工作流与内嵌引导；实验接口屏蔽,精简或增加可执行约束,—,a3895b3140c4f4fac85c65dc6c6751718e85588df2f5d31b24eaedffc56d4a4e,屏蔽,屏蔽,屏蔽
+.github/workflows/repo-assist.md,43170,40981,在线 Repo Assist：配置与作者提示,删除已由工作流执行的重复规则；保留在线任务,—,9ad199376f56dc3baac3d4fd6568a8b82876aa1480dc0ef9f9e1964692d8c5de,43170,仅结构化前置配置,仅结构化前置配置
+.github/workflows/studio.yml,28904,28904,已有可执行规则或结构化配置,保留独立用途,—,5adf5349a3285b867d2d3d1512203746071d1ad37fe42605c0114e99bb76307c,28904,28904,28904
+.gitignore,259,259,已有可执行规则或结构化配置,保留独立用途,—,13fc8ffeebe3b18c0d4a03fd056cb6524c55b0ca70da15883063ac0cf493cb43,259,259,259
+.vscode/settings.json,65,65,已有可执行规则或结构化配置,保留独立用途,—,45db8801178cb3b9e8413cdf5f0b2c8af4c684a2c73b5a2c4d81cad60b675849,65,65,65
+AGENTS.md,12166,68,开发 agent 默认,采用 C 根指令,"moss,opal,cedar,reed,jasper,willow,elm,slate,ash",a067081a5c7acca90946eeb2e93b9b2f7306759a62b58f1233f978f3351d8666,12166,7134,68
+LICENSE,34522,34522,法律/第三方归属,保留独立用途,—,20b067f86de375aae6db0f283ab2e65de24d537733b89bd58432c101259d84cf,34522,34522,34522
+NOTICE.md,1608,1608,法律/第三方归属,保留独立用途,—,5e19bffc40d21378bb524010d40060f4a24c494d25d64675372a6abb3ece3b37,1608,1608,1608
+README.md,5389,5389,用户/运维人员手册，按需查阅,保留独立用途,ash,2f8de7baca3259d6776861190b917de075ab8966d5b73a721566e120c55592ec,5389,无,无
+apps/studio/.gitignore,76,76,已有可执行规则或结构化配置,保留独立用途,—,d30af3300a1803efe299a7a35f1e6be90845af506713d46e4bf16bc50cac26c2,76,76,76
+apps/studio/README.md,5284,5284,用户/运维人员手册，按需查阅,保留独立用途,—,ca5b6fddca51306199b60f8185ac288705c073cc193e926257fe9c42947c2b90,5284,无,无
+apps/studio/core/README.md,3394,0,内部架构与实现规范,移除；基线 Git 保有原文,—,5a8b338288b48a57d56f7899430a9e3444223c042b59c0397082feef0273a5c8,3394,无,无
+apps/studio/core/ai.ts,6201,6449,产品模型调用；统计宿主源码字节,精简或增加可执行约束,—,6318f4905de4da1a73717fbdaa055c78e03a9c041dd88e137ec0c18605b6e946,6201,6201,6201
+apps/studio/core/translation.ts,11582,11630,产品模型调用；统计宿主源码字节,精简或增加可执行约束,—,8f3120561811c746335ac3861386abf841483ae8e0f7a6a6d9ea74e856d6db22,11582,11582,11582
+apps/studio/design.md,1338,0,内部架构与实现规范,移除；基线 Git 保有原文,—,7061aa240ef968bb8ddac21bf8bb6c651bb840859c3e5521be8db4a01f54b93a,1338,无,无
+apps/studio/index.html,720,720,产品 HTML 或第三方示例,保留独立用途,—,45524ed1bfacaa497acbbfee97cd8b63d84efdc8df307e782137f7273f5feb24,720,720,720
+apps/studio/src-tauri/android-updater/.gitignore,83,83,已有可执行规则或结构化配置,保留独立用途,—,7b8dd16d6b2f8eaa3a38e3972cd5ff116380880df60ddeb914e1c870d0a84ca7,83,83,83
+apps/studio/src-tauri/android-updater/android/consumer-rules.pro,51,51,已有可执行规则或结构化配置,保留独立用途,—,1ab460859ec331a47a7cd39f63c316d018beb95d4b2ad2d43799d1cd1e318540,51,51,51
+apps/studio/src/README.md,2012,0,内部架构与实现规范,移除；基线 Git 保有原文,—,c7618c0dc25affaa1a20953eaef27c272dfdfdb211cc5190fcb9cd1e4e5717ed,2012,无,无
+apps/studio/tsconfig.json,657,657,已有可执行规则或结构化配置,保留独立用途,—,bebe52b4159c0486689cbfc39fcb78fe1a7dd0e326012f146d4e54aac3a54a72,657,657,657
+artifacts/ui-ux/20261201/.gitignore,42,42,已有可执行规则或结构化配置,保留独立用途,—,931c81e712449111b253ca91cfca266d58bb9768d15ed68e41ef5ff9946f6eb0,42,42,42
+artifacts/ui-ux/20261201/README.md,6656,6656,历史验收证据,保留独立用途,—,a5243728010fff0f34d45cff63a6fc8d24b80dd0dcbd392c2a47b3a5b6ba4b00,6656,无,无
+artifacts/ui-ux/20261201/index.html,970098,970098,历史验收索引,保留独立用途,—,c942ee4dab7523e07acaa7cf107ea35e88d6dda7fd387c7126e117ddb5bf7fc5,970098,970098,970098
+artifacts/ui-ux/20261201/issues.md,5287,5287,历史验收证据,保留独立用途,—,c684be65ddf225dd547778980f06308de03b0f17d395df3ccb872c8918bf6688,5287,无,无
+artifacts/ui-ux/20261201/regression.md,6609,6609,历史验收证据,保留独立用途,—,1d10fe7773be494de95cc8d0ee46ff9db584b1ec15448bc969fd6540929cc803,6609,无,无
+artifacts/ui-ux/20261201/visual-first.md,4969,4969,历史验收证据,保留独立用途,—,bfdb76a965979922a6633d931858d3ed456218c47669f32697cfc3b7ffb7199f,4969,无,无
+artifacts/ui-ux/20261201/visual-full.md,6955,6955,历史验收证据,保留独立用途,—,1c6b4f9c31c9bc4c0d863ebc1c727593c7e1213475c1c788bc50a74f6c752d96,6955,无,无
+docs/configuration.md,10289,10289,用户/运维人员手册，按需查阅,保留独立用途,"moss,cedar,reed,jasper,ash",e635669220c0cbabca8cf552c038da551d16e28bc971d08474c152318a1ccf5f,10289,4851,无
+docs/deployment.md,3864,3864,用户/运维人员手册，按需查阅,保留独立用途,—,e528c9482a3443eca391cf21236105b53c7431c1dae22f74f9dd342edc28aa1d,3864,无,无
+docs/getting-started.md,11149,11149,用户/运维人员手册，按需查阅,保留独立用途,—,077df48149eea9ac65cfc027ac529297dc51b98eaf49ef992358edfe7096d250,11149,无,无
+docs/migration.md,12295,12295,用户/运维人员手册，按需查阅,保留独立用途,—,c575751787967f8e89c716d4f3d161f046b2b06c1059eec48078cb8a9ef3bad9,12295,无,无
+docs/npm-releases.md,7245,7245,用户/运维人员手册，按需查阅,保留独立用途,—,3c85e6ddb19287ee8bf2824b50c95f7fb55aced7b9fbb4ac9309502413afa967,7245,无,无
+docs/releasing.md,3835,3835,用户/运维人员手册，按需查阅,保留独立用途,—,b0559b0c1752ca72b63b449a2ef38a942077dd42bc2743e5c6dd86bb63fca83d,3835,无,无
+docs/studio-apps.md,26174,21302,用户/运维人员手册，按需查阅,精简或增加可执行约束,—,178e0f4aafb2c6a3330b4589fb3da6845927043f3efafbc7bf6797c38a5ec91d,26174,无,无
+docs/studio-releases.md,8605,8605,用户/运维人员手册，按需查阅,保留独立用途,—,e2016e7bbc59fa3d2d2e0502deb4dc1ef0c63e61365636121d8069c2c1ed57fb,8605,无,无
+docs/studio-technology.md,11161,0,内部架构与实现规范,移除；基线 Git 保有原文,—,cb84f397b2750781c186da2f41c1cbcbfdf4fc76b223acde91615d9620f8dacf,11161,无,无
+docs/studio-workspaces.md,23211,21293,用户/运维人员手册，按需查阅,精简或增加可执行约束,—,02eed13549708848669ea04407fa174a620431fac17d6758ae575036b171c703,23211,无,无
+docs/upgrading.md,4277,4277,用户/运维人员手册，按需查阅,保留独立用途,—,01de268a6f9cd9863a405ca1db8216add7ca012de9e931c86ab86f1e0c957183,4277,无,无
+examples/demo/content/_index.md,40,40,产品示例内容,保留独立用途,—,6765baf79aedc19b74e7d437c0537ecbca9364708b76e024ab390b448c09e2bd,40,40,40
+examples/demo/content/_index.zh-CN.md,40,40,产品示例内容,保留独立用途,—,6765baf79aedc19b74e7d437c0537ecbca9364708b76e024ab390b448c09e2bd,40,40,40
+examples/demo/content/articles/_index.md,69,69,产品示例内容,保留独立用途,—,3d46ee3e51eefcaeaae47274159fd3807a96662feba381c643f2fa76f08f8155,69,69,69
+examples/demo/content/articles/_index.zh-CN.md,69,69,产品示例内容,保留独立用途,—,3d46ee3e51eefcaeaae47274159fd3807a96662feba381c643f2fa76f08f8155,69,69,69
+examples/demo/content/articles/welcome/index.md,500,500,产品示例内容,保留独立用途,—,92ebe2602af112c137a6232e23b4d4833bb78c0e103ae075feefb498b18db36c,500,500,500
+examples/demo/content/articles/welcome/index.zh-CN.md,325,325,产品示例内容,保留独立用途,—,2a424dcbc7cb09fdda8dd90b96c26ed91b44bb5ceb376d91ae491d70433139e0,325,325,325
+examples/demo/content/code-check.md,247,247,产品示例内容,保留独立用途,—,26a01584f2dcaefc84c8263789412196730ecde82cc4fad57211969b01515864,247,247,247
+examples/demo/content/collections/_index.md,52,52,产品示例内容,保留独立用途,—,cda3dd424fae516c2f97c07c7e71d47bb2e42df3ef633f96f6f46c472211deb3,52,52,52
+examples/demo/content/collections/_index.zh-CN.md,52,52,产品示例内容,保留独立用途,—,cda3dd424fae516c2f97c07c7e71d47bb2e42df3ef633f96f6f46c472211deb3,52,52,52
+examples/demo/content/collections/field-notes/_index.md,158,158,产品示例内容,保留独立用途,—,0a96454a0e6fb0e15dd427a3137b17b6331632f6061e575d39210f335c333be3,158,158,158
+examples/demo/content/collections/field-notes/_index.zh-CN.md,158,158,产品示例内容,保留独立用途,—,0a96454a0e6fb0e15dd427a3137b17b6331632f6061e575d39210f335c333be3,158,158,158
+examples/demo/content/collections/field-notes/first.md,161,161,产品示例内容,保留独立用途,—,69339f523d5c2782a88099e83c28c472b3fff1ea813b05e81c76e4ad3ee810af,161,161,161
+examples/demo/content/collections/field-notes/first.zh-CN.md,150,150,产品示例内容,保留独立用途,—,8d6edfcb59dcf4dd1826ea65de1f666d2fcc8da81a3aabe912f0fc73e8bd8f93,150,150,150
+examples/demo/content/pages/_index.md,56,56,产品示例内容,保留独立用途,—,6a76a926eefd2b811978ee3214309b033ff6ec40394ea3c0f8709aa6023f90a9,56,56,56
+examples/demo/content/pages/_index.zh-CN.md,56,56,产品示例内容,保留独立用途,—,6a76a926eefd2b811978ee3214309b033ff6ec40394ea3c0f8709aa6023f90a9,56,56,56
+examples/demo/content/pages/about.md,82,82,产品示例内容,保留独立用途,—,6c910877614035e759b3e6c9260c2ff2ff1995d369be9e5ed77269c3c154b1d5,82,82,82
+examples/demo/content/pages/about.zh-CN.md,89,89,产品示例内容,保留独立用途,—,f90d65adcdc8855d4d0b22ecb508a0d1f4b67368a9c9f5a121236ae32e03d185,89,89,89
+examples/demo/content/pages/archives.md,116,116,产品示例内容,保留独立用途,—,377a0ec36037f465eabc0136bf888c27653ebdb3fd8a9887f2ccb738c4f5737c,116,116,116
+examples/demo/content/pages/archives.zh-CN.md,122,122,产品示例内容,保留独立用途,—,1d480e2a48f7011c13fc19ce04d07db3c91ea01f556505eebfa513adb8ee673c,122,122,122
+examples/demo/content/pages/cookies.md,111,111,产品示例内容,保留独立用途,—,601d8e925b474211c6789a15031bca9e5f8b4c0673329b53b95f20231c71defd,111,111,111
+examples/demo/content/pages/cookies.zh-CN.md,117,117,产品示例内容,保留独立用途,—,f55333bf74a4531a8482a9391703e5418d058efe5d00eee46c76b09dec2fb087,117,117,117
+examples/demo/content/pages/copyright.md,115,115,产品示例内容,保留独立用途,—,d8350f21a9e92639b64d002dc0dab718f6cc5a512e92be921a7273bd9697c771,115,115,115
+examples/demo/content/pages/copyright.zh-CN.md,121,121,产品示例内容,保留独立用途,—,cf1b07e3e92726369000c14f7fd8ebbaf5db40c19b2965d334f7e3e55999ebb0,121,121,121
+examples/demo/content/pages/equipment.md,119,119,产品示例内容,保留独立用途,—,7649e7949ffccec54c2698621ca6c3dedde1c714989dcf4dfe1d920f8bd6db0f,119,119,119
+examples/demo/content/pages/equipment.zh-CN.md,125,125,产品示例内容,保留独立用途,—,595a646309231d62d06e4c14c6934a4d98ef8fe2d883a30ab2c9ffea8c31ae24,125,125,125
+examples/demo/content/pages/friends.md,113,113,产品示例内容,保留独立用途,—,f2d72d57cd34be329fab6d819638465f224d465efbcd9a72d7ff06e7e997d09e,113,113,113
+examples/demo/content/pages/friends.zh-CN.md,119,119,产品示例内容,保留独立用途,—,6a79caf4660a58c2016365905dfaae5d8855f3b673d77a49508f576911d60074,119,119,119
+examples/demo/content/pages/music.md,107,107,产品示例内容,保留独立用途,—,b4ac8bf74d566044f13f23c7260f62c5b96f69793c5aed0fe08daf93662eb2bb,107,107,107
+examples/demo/content/pages/music.zh-CN.md,113,113,产品示例内容,保留独立用途,—,fc225624845066e8d5c97e3ee8b31080165bdc55f6a48474fca5cb2ea650face,113,113,113
+examples/demo/content/pages/privacy.md,111,111,产品示例内容,保留独立用途,—,4e8e9cc4dc664668161681532726d98d9f395cd42f4d02c6ca0ef107478b54c1,111,111,111
+examples/demo/content/pages/privacy.zh-CN.md,117,117,产品示例内容,保留独立用途,—,1fc1d7d5243a828b5b5a8597deecc95278f745486463965dcbf76652bb10996d,117,117,117
+examples/demo/content/pages/subscribe.md,88,88,产品示例内容,保留独立用途,—,73da8f211a7a368b4f4e0e6dff0122cb7933da89056711445b7bd9fca9a192f2,88,88,88
+examples/demo/content/pages/subscribe.zh-CN.md,91,91,产品示例内容,保留独立用途,—,30796fc1acbbb96f3a06b053d1a256a13188f777c5aa251c47cf41368b5654f5,91,91,91
+examples/demo/content/pages/wechat.md,110,110,产品示例内容,保留独立用途,—,4a78cb9680fe0d77fb9b02762d1ee5e0c7f8aaf5a170e2a0b53bb82d8a9ee055,110,110,110
+examples/demo/content/pages/wechat.zh-CN.md,116,116,产品示例内容,保留独立用途,—,9eb92d244efdd8848eb16e5833f5eedda4fdb40d4f073c031b58469d4c63872f,116,116,116
+examples/demo/content/threads/11111111-2222-4333-8444-555555555555/index.md,405,405,产品示例内容,保留独立用途,—,f677c16a59df3bf33a794916e62f59fcc8919d03aa1aea774153c5a8c0ded588,405,405,405
+examples/demo/content/threads/11111111-2222-4333-8444-555555555555/index.zh-CN.md,397,397,产品示例内容,保留独立用途,—,0b91c3741918b657d762bc8750a2bc353425f2b2cdb87f22b713affefd1434de,397,397,397
+examples/demo/content/threads/22222222-2222-4333-8444-555555555555/index.md,309,309,产品示例内容,保留独立用途,—,5cff598a7b5600d227ffa6884cb104597e2bd55078926102c548bfcd1dc8347d,309,309,309
+examples/demo/content/threads/22222222-2222-4333-8444-555555555555/index.zh-CN.md,305,305,产品示例内容,保留独立用途,—,555ca6cbd6158c6e07c3be489298d4e7297f95f3304115381e939e1dc43bbd63,305,305,305
+examples/demo/content/threads/33333333-2222-4333-8444-555555555555/index.md,308,308,产品示例内容,保留独立用途,—,491639db092eeee7156bdda72314b814902b741951e5a53ad4a69fab5b820cb4,308,308,308
+examples/demo/content/threads/33333333-2222-4333-8444-555555555555/index.zh-CN.md,303,303,产品示例内容,保留独立用途,—,4a8acbc1355b5ca1dd9cc1c49c18384137d43543101ed7c1cacaeda84ae4a472,303,303,303
+examples/demo/content/threads/_index.md,45,45,产品示例内容,保留独立用途,—,88645f6f418de4e28d0de14cd8dd97f866b6f2a421d0f8e524bf3105fd6728a4,45,45,45
+examples/demo/content/threads/_index.zh-CN.md,45,45,产品示例内容,保留独立用途,—,88645f6f418de4e28d0de14cd8dd97f866b6f2a421d0f8e524bf3105fd6728a4,45,45,45
+examples/demo/content/timeline/_index.md,47,47,产品示例内容,保留独立用途,—,778224b1dfb39773f55674945053756990aab210bfc5b07273b03bdd5d17dc48,47,47,47
+examples/demo/content/timeline/_index.zh-CN.md,47,47,产品示例内容,保留独立用途,—,778224b1dfb39773f55674945053756990aab210bfc5b07273b03bdd5d17dc48,47,47,47
+examples/demo/content/topics/_index.md,43,43,产品示例内容,保留独立用途,—,dafb312409614af0a5c8ab1f67f5df06755fa62fec7e0fcf4d7b0cad4baef036,43,43,43
+examples/demo/content/topics/_index.zh-CN.md,43,43,产品示例内容,保留独立用途,—,dafb312409614af0a5c8ab1f67f5df06755fa62fec7e0fcf4d7b0cad4baef036,43,43,43
+examples/demo/content/topics/t_design/index.md,181,181,产品示例内容,保留独立用途,—,ff7b494bd09eb84ab9b7ff51c6ed813f511f75dae3dd5fab1f78a0d2cb3e336a,181,181,181
+examples/demo/content/topics/t_design/index.zh-CN.md,179,179,产品示例内容,保留独立用途,—,5662672925ab752e9ba8b31c428632078f32034927c3eb0e7bfff740447509c4,179,179,179
+examples/demo/tsconfig.json,98,98,已有可执行规则或结构化配置,保留独立用途,—,2c5eb18e6cae077d3f34a46098fec78ee155804c435bd262b802d2f6b0fc996e,98,98,98
+examples/starter/content/_index.md,40,40,产品示例内容,保留独立用途,—,6765baf79aedc19b74e7d437c0537ecbca9364708b76e024ab390b448c09e2bd,40,40,40
+examples/starter/content/_index.zh-CN.md,40,40,产品示例内容,保留独立用途,—,6765baf79aedc19b74e7d437c0537ecbca9364708b76e024ab390b448c09e2bd,40,40,40
+examples/starter/content/articles/_index.md,69,69,产品示例内容,保留独立用途,—,3d46ee3e51eefcaeaae47274159fd3807a96662feba381c643f2fa76f08f8155,69,69,69
+examples/starter/content/articles/_index.zh-CN.md,69,69,产品示例内容,保留独立用途,—,3d46ee3e51eefcaeaae47274159fd3807a96662feba381c643f2fa76f08f8155,69,69,69
+examples/starter/content/articles/welcome/index.md,500,500,产品示例内容,保留独立用途,—,92ebe2602af112c137a6232e23b4d4833bb78c0e103ae075feefb498b18db36c,500,500,500
+examples/starter/content/articles/welcome/index.zh-CN.md,325,325,产品示例内容,保留独立用途,—,2a424dcbc7cb09fdda8dd90b96c26ed91b44bb5ceb376d91ae491d70433139e0,325,325,325
+examples/starter/content/collections/_index.md,52,52,产品示例内容,保留独立用途,—,cda3dd424fae516c2f97c07c7e71d47bb2e42df3ef633f96f6f46c472211deb3,52,52,52
+examples/starter/content/collections/_index.zh-CN.md,52,52,产品示例内容,保留独立用途,—,cda3dd424fae516c2f97c07c7e71d47bb2e42df3ef633f96f6f46c472211deb3,52,52,52
+examples/starter/content/collections/field-notes/_index.md,158,158,产品示例内容,保留独立用途,—,0a96454a0e6fb0e15dd427a3137b17b6331632f6061e575d39210f335c333be3,158,158,158
+examples/starter/content/collections/field-notes/_index.zh-CN.md,158,158,产品示例内容,保留独立用途,—,0a96454a0e6fb0e15dd427a3137b17b6331632f6061e575d39210f335c333be3,158,158,158
+examples/starter/content/collections/field-notes/first.md,161,161,产品示例内容,保留独立用途,—,69339f523d5c2782a88099e83c28c472b3fff1ea813b05e81c76e4ad3ee810af,161,161,161
+examples/starter/content/collections/field-notes/first.zh-CN.md,161,161,产品示例内容,保留独立用途,—,69339f523d5c2782a88099e83c28c472b3fff1ea813b05e81c76e4ad3ee810af,161,161,161
+examples/starter/content/pages/_index.md,56,56,产品示例内容,保留独立用途,—,6a76a926eefd2b811978ee3214309b033ff6ec40394ea3c0f8709aa6023f90a9,56,56,56
+examples/starter/content/pages/_index.zh-CN.md,56,56,产品示例内容,保留独立用途,—,6a76a926eefd2b811978ee3214309b033ff6ec40394ea3c0f8709aa6023f90a9,56,56,56
+examples/starter/content/pages/about.md,82,82,产品示例内容,保留独立用途,—,6c910877614035e759b3e6c9260c2ff2ff1995d369be9e5ed77269c3c154b1d5,82,82,82
+examples/starter/content/pages/about.zh-CN.md,89,89,产品示例内容,保留独立用途,—,f90d65adcdc8855d4d0b22ecb508a0d1f4b67368a9c9f5a121236ae32e03d185,89,89,89
+examples/starter/content/threads/11111111-2222-4333-8444-555555555555/index.md,405,405,产品示例内容,保留独立用途,—,f677c16a59df3bf33a794916e62f59fcc8919d03aa1aea774153c5a8c0ded588,405,405,405
+examples/starter/content/threads/11111111-2222-4333-8444-555555555555/index.zh-CN.md,397,397,产品示例内容,保留独立用途,—,0b91c3741918b657d762bc8750a2bc353425f2b2cdb87f22b713affefd1434de,397,397,397
+examples/starter/content/threads/_index.md,45,45,产品示例内容,保留独立用途,—,88645f6f418de4e28d0de14cd8dd97f866b6f2a421d0f8e524bf3105fd6728a4,45,45,45
+examples/starter/content/threads/_index.zh-CN.md,45,45,产品示例内容,保留独立用途,—,88645f6f418de4e28d0de14cd8dd97f866b6f2a421d0f8e524bf3105fd6728a4,45,45,45
+examples/starter/content/timeline/_index.md,47,47,产品示例内容,保留独立用途,—,778224b1dfb39773f55674945053756990aab210bfc5b07273b03bdd5d17dc48,47,47,47
+examples/starter/content/timeline/_index.zh-CN.md,47,47,产品示例内容,保留独立用途,—,778224b1dfb39773f55674945053756990aab210bfc5b07273b03bdd5d17dc48,47,47,47
+examples/starter/content/topics/_index.md,43,43,产品示例内容,保留独立用途,—,dafb312409614af0a5c8ab1f67f5df06755fa62fec7e0fcf4d7b0cad4baef036,43,43,43
+examples/starter/content/topics/_index.zh-CN.md,43,43,产品示例内容,保留独立用途,—,dafb312409614af0a5c8ab1f67f5df06755fa62fec7e0fcf4d7b0cad4baef036,43,43,43
+examples/starter/content/topics/t_design/index.md,181,181,产品示例内容,保留独立用途,—,ff7b494bd09eb84ab9b7ff51c6ed813f511f75dae3dd5fab1f78a0d2cb3e336a,181,181,181
+examples/starter/content/topics/t_design/index.zh-CN.md,179,179,产品示例内容,保留独立用途,—,5662672925ab752e9ba8b31c428632078f32034927c3eb0e7bfff740447509c4,179,179,179
+examples/starter/tsconfig.json,98,98,已有可执行规则或结构化配置,保留独立用途,—,2c5eb18e6cae077d3f34a46098fec78ee155804c435bd262b802d2f6b0fc996e,98,98,98
+packages/theme/LICENSE,34522,34522,法律/第三方归属,保留独立用途,—,20b067f86de375aae6db0f283ab2e65de24d537733b89bd58432c101259d84cf,34522,34522,34522
+packages/theme/NOTICE.md,1176,1176,法律/第三方归属,保留独立用途,—,d2298b871ab614f6d01d454595d734e4d377ccc713cd1486e4b0db718ce478ce,1176,1176,1176
+packages/theme/README.md,1688,1688,用户/运维人员手册，按需查阅,保留独立用途,ash,2a98a6dec4c310298752c80e24b2fc9e44c34391bc941a6614c6d57d9fc79d58,1688,无,无
+packages/theme/assets/icon/Read Me.txt,748,748,法律/第三方归属,保留独立用途,—,f9e644f25fbedefb16f3bb32a02618dad9b3a727d4dbacd97901d083466356a1,748,748,748
+packages/theme/assets/icon/demo.html,131270,131270,产品 HTML 或第三方示例,保留独立用途,—,7409ae19766888d22d8925d986b977477554958afa824dc23790f8ed7bc9de0c,131270,131270,131270
+packages/theme/assets/libs/dplayer/dplayer.html,2209,2209,产品 HTML 或第三方示例,保留独立用途,—,ab731437aa36a13c8a5be7be5c4d76e64e5d64881e6d0387f09514b67045f34f,2209,2209,2209
+plan/dependency-update-20261203.md,1175,0,历史开发任务与决定,移除；基线 Git 保有原文,—,38058d2a668a9a70a172d8368e4971d098f568e99f209e01bb58d4062648f7fa,1175,无,无
+plan/native-multi-workspaces.md,624,0,历史开发任务与决定,移除；基线 Git 保有原文,—,519e073cf1cd2880545d11d0bd6abda91daabaeab94e23623aed0b9c6c5aee5f,624,无,无
+plan/studio-content-cache.md,2614,0,历史开发任务与决定,移除；基线 Git 保有原文,—,73f31e0f4ba0c7153843d76ef3f0fdef0d72711a4ab00a8f3539e2bc126ba3e0,2614,无,无
+plan/studio-content-loading-scoped.md,1775,0,历史开发任务与决定,移除；基线 Git 保有原文,—,1eceaf522a14e4ecc0c769448abc8d61bd660ee7d8d877a7661b41ca101c1039,1775,无,无
+plan/studio-issue-followups-2026-11-03.md,1043,0,历史开发任务与决定,移除；基线 Git 保有原文,—,566d059b23fb9331bd8920f97f9c5e90d766b15d59cdbcfe82a67e7ff26a2dc5,1043,无,无
+plan/studio-oauth-reauthorization.md,470,0,历史开发任务与决定,移除；基线 Git 保有原文,—,a7a6114b4e9ffb018c89af56d9e6eafe7f2bcab9234ebe424f71bb5572107fcb,470,无,无
+plan/studio-page-audit.md,1032,0,历史开发任务与决定,移除；基线 Git 保有原文,—,e70f4921a96b80e8411bc40bcf0e8cda7d0d17ed41b84653b7989d6dbf24cbce,1032,无,无
+plan/studio-ux-20261201/coverage.md,31019,31019,历史验收证据,保留独立用途,—,8134e200ae35411ae04a396650ba74fc160e6b46d370a2b14867cb8487c75bbe,31019,无,无
+plan/studio-ux-20261201/plan.md,1785,0,历史开发任务与决定,移除；基线 Git 保有原文,—,1bc10c13ea28771f054c6a044ef8a5a47cb169c20097ea40aea0731539a9f088,1785,无,无
+plan/workspaces-loading.md,1114,0,历史开发任务与决定,移除；基线 Git 保有原文,—,8f06e5b7fe39f08d62f1fe3f6f271e9346dc867c14d72f88a71d47d29f7955cc,1114,无,无
+scripts/patch_ghaw_codex_secrets.sh,26372,23791,运维程序与脚本头部说明,精简或增加可执行约束,—,9efa12eb1b2813b841e01886b1f4aab379fa1e53a76ecfcb54ef383e00e467ac,26372,26372,26372
+tsconfig.json,206,265,已有可执行规则或结构化配置,精简或增加可执行约束,—,0d4c34402dacf72232b612d61f8f78078a4bf7fc0a0f46a2a22fb9e62be4699c,265,265,265
