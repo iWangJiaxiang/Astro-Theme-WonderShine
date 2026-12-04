@@ -19,6 +19,13 @@ test('AI summary and cover prompt use current content and language without writi
   await service.text({ ...summary, task: 'cover-prompt', language: 'zh-CN' });
   assert.match(sent[1].messages[0].content, /image generation prompt in zh-CN/);
 });
+test('cover prompts enforce the character limit without splitting Unicode pairs', async () => {
+  const service = (length: number) => new AiService(settings, undefined, async () => completion('🌱'.repeat(length)));
+  const request = { ...summary, task: 'cover-prompt' as const };
+  assert.equal((await service(1200).text(request)).text, '🌱'.repeat(1200));
+  await assert.rejects(service(1201).text(request), /大小限制/);
+  assert.equal((await service(1201).text(summary)).text, '🌱'.repeat(1201));
+});
 test('AI handles missing configuration, invalid input, provider errors and incomplete results safely', async () => {
   await assert.rejects(new AiService().text(summary), /尚未配置/);
   for (const fetcher of [async () => new Response('fixture-secret', { status: 401 }), async () => completion(''), async () => { throw new Error('fixture-secret'); }, async () => new Response('{}')]) {
