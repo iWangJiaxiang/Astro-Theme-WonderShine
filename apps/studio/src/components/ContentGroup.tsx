@@ -19,7 +19,11 @@ export function ContentGroupSummary({ children }: { children: ReactNode }) {
   return <summary className="content-group-summary"><GroupLabel>{children}</GroupLabel></summary>;
 }
 
-type ToggleProps = ButtonHTMLAttributes<HTMLButtonElement> & { expanded: boolean };
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
+type ToggleProps = Omit<ButtonProps, "aria-expanded" | "type" | "onClick"> & {
+  expanded: boolean;
+  onClick: NonNullable<ButtonProps["onClick"]>;
+};
 
 export function ContentGroupToggle({ children, expanded, className = "", ...props }: ToggleProps) {
   return <button {...props} type="button" aria-expanded={expanded} className={`content-group-toggle ${className}`}>
