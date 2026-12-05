@@ -171,8 +171,10 @@ export class LocalRepository implements Repository {
               } else await rm(item.file, { force: true });
             } catch { recoveryFailed = true; }
           }
-          if (recoveryFailed) keepJournal = true;
-          if (recoveryFailed) throw new StudioError(500, '保存或版本记录失败，部分文件回滚未完成；结果不确定，请备份并重新读取文件后检查，勿重复覆盖');
+          if (recoveryFailed) {
+            keepJournal = true;
+            throw new StudioError(500, '保存或版本记录失败，部分文件回滚未完成；结果不确定，请备份并重新读取文件后检查，勿重复覆盖');
+          }
           throw error;
         }
       } finally { for (const item of staged) await rm(item.temporary, { force: true }); }
