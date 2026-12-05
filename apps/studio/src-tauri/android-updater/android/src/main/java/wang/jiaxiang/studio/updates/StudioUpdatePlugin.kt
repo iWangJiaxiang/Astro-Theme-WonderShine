@@ -13,6 +13,11 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.View
+import android.view.WindowManager
+import android.webkit.WebView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -82,6 +87,18 @@ class InstallResult : BroadcastReceiver() {
 
 @TauriPlugin
 class StudioUpdatePlugin(private val host: Activity) : Plugin(host) {
+    override fun load(webView: WebView) {
+        host.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        val content = host.findViewById<View>(android.R.id.content)
+        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(content)
+    }
+
     private val worker = Executors.newSingleThreadExecutor()
     private val cache get() = File(host.cacheDir, "studio-update")
     private fun task(invoke: Invoke, fallback: String, action: () -> Unit) {

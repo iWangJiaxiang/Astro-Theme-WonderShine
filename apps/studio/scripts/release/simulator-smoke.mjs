@@ -81,6 +81,12 @@ try {
           if (width > info.width * 0.55) { painted = true; break; }
         }
       }
+      if (painted) {
+        const edge = y => (Math.floor(info.height * y) * info.width + 2) * info.channels;
+        const middle = edge(0.50), bottom = edge(0.94);
+        assert.ok([0, 1, 2].every(c => Math.abs(data[middle + c] - data[bottom + c]) <= 3),
+          'The connection background must fill the bottom of the screen');
+      }
       if (painted && dark) {
         // Sample the connection-page gutter, outside the card and system bars.
         const gutter = (Math.floor(info.height / 2) * info.width + 2) * info.channels;
@@ -95,7 +101,7 @@ try {
     }
     assert.ok(painted, `The workspace connection screen must appear after a ${appearance} launch`);
   }
-  await writeFile(join(output, 'result.json'), JSON.stringify({ identifier: plist.CFBundleIdentifier, icon: 'AppIcon', device: device.name, launch: launch.trim(), checks: ['compiled icon references', 'install', 'light launch', 'dark launch', 'screenshots'], limitation: 'Pinch, keyboard and assistive interactions still require device acceptance.' }, null, 2));
+  await writeFile(join(output, 'result.json'), JSON.stringify({ identifier: plist.CFBundleIdentifier, icon: 'AppIcon', device: device.name, udid: device.udid, launch: launch.trim(), checks: ['compiled icon references', 'install', 'light launch', 'dark launch', 'screenshots'], limitation: 'Pinch, keyboard and assistive interactions still require device acceptance.' }, null, 2));
 } finally {
   run(['simctl', 'shutdown', device.udid]);
 }

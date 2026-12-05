@@ -36,6 +36,8 @@ for stage in before prototype after; do
 done
 ```
 
+检查现有界面时使用 `studio_ux=current`。该入口运行当前源码及与 after 相同的截图布局断言，跳过历史补丁。
+
 当前分支的 `studio_ux_extra=true` 默认运行全部附加场景，含话题和删除。只重跑话题、筛选和删除可另指定 `-f studio_ux_group=actions`。本次历史验收分两次收集附加场景，以下下载命令保留原来的目录分组。完整重跑时仅下载合并的 extra 产物即可。
 
 在 GitHub Actions 结果页下载对应 artifact。常规三阶段放在本目录的 `before/`、`prototype/`、`after/`；附加场景放在相应阶段的 `extra/`，话题关联、筛选和全部语言删除放在 `actions/`；回归截图与 JSON 放在 `regression/`。专用 workflow 的 artifact 保留 30 天。以下命令在本目录中执行，RUN、STAGE 对应上表的运行和阶段。
