@@ -46,7 +46,8 @@ try {
     }, 'Studio WebView');
     const browser = await puppeteer.connect({ browserURL: url, defaultViewport: null });
     try {
-      const page = (await browser.pages()).find(p => p.url().includes('tauri.localhost'));
+      const target = await browser.waitForTarget(t => t.type() === 'page' && t.url().includes('tauri.localhost'));
+      const page = await target.page();
       const field = '.connection-url input';
       await page.waitForSelector(field, { visible: true });
       async function capture(state) {
