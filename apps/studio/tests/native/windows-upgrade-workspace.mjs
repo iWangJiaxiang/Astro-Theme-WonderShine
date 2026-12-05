@@ -5,17 +5,22 @@ import puppeteer from 'puppeteer-core';
 
 const [stage, id] = process.argv.slice(2);
 assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
+const appUrl = url => /^(?:https?:\/\/tauri\.localhost|tauri:\/\/localhost)(?:\/|$)/.test(url);
 const browserURL = 'http://127.0.0.1:9222';
 let browser;
 for (let i = 0; i < 60 && !browser; i++) {
-  browser = await puppeteer.connect({ browserURL, defaultViewport: null }).catch(() => undefined);
+  browser = await puppeteer.connect({ browserURL, defaultViewport: null, _isPageTarget: target => target.type() === 'page' || target.type() === 'webview' || appUrl(target.url()) }).catch(() => undefined);
   if (!browser) await delay(1000);
 }
 assert.ok(browser, 'Installed Studio WebView2 did not start');
 try {
-  const pages = await browser.pages();
-  const page = pages.find(p => new URL(p.url()).hostname === 'tauri.localhost');
-  assert.ok(page, 'Studio WebView not found');
+  // WebView2 may attach the window before its first navigation commits.
+  const target = await browser.waitForTarget(target => appUrl(target.url()), { timeout: 60_000 }).catch(async error => {
+    const targets = await fetch(browserURL + '/json/list').then(r => r.json());
+    console.error('WebView2 targets:', targets.map(t => [t.type, new URL(t.url).origin]));
+    throw error;
+  });
+  const page = await target.asPage();
   if (stage === 'baseline') {
     await page.evaluate(id => localStorage.setItem('wondershine.native.workspaces.v1', JSON.stringify([{
       id, label: 'Upgrade fixture', provider: 'generic', url: 'https://fixture.invalid/blog.git',
