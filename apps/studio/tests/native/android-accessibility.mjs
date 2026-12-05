@@ -47,11 +47,15 @@ try {
       await page.waitForSelector(field, { visible: true });
       async function capture(state) {
         const name = 'font-' + scale + '-' + state;
+        await page.evaluate(() => document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
+        // ADB captures the last frame presented by the system compositor.
+        await delay(500);
         writeFileSync(join(output, name + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p']));
         const metrics = await page.evaluate(selector => {
           const rect = el => el.getBoundingClientRect().toJSON();
           const heading = document.querySelector('h1'), input = document.querySelector(selector);
           const text = document.createRange(); text.selectNodeContents(heading);
+          text.setEnd(heading.firstChild, heading.textContent.indexOf(' '));
           const viewport = visualViewport;
           return { viewport: [viewport.width, viewport.height, viewport.offsetTop], dpr: devicePixelRatio,
             width: innerWidth, scrollWidth: document.documentElement.scrollWidth, heading: rect(heading),
@@ -63,16 +67,15 @@ try {
         writeFileSync(join(output, 'measurements.json'), JSON.stringify(rows, null, 2));
         return metrics;
       }
-      const initial = await capture('start');
+      await capture('start');
       await page.tap(field);
       await waitFor(() => /mInputShown=true|mIsInputViewShown=true/.test(adb('shell', 'dumpsys', 'input_method')), 'visible system keyboard');
       adb('shell', 'input', 'text', 'https://fixture.invalid/blog.git');
       await page.waitForFunction(s => document.querySelector(s).value.endsWith('/blog.git'), {}, field);
-      const editing = await capture('ime');
-      assert.ok(editing.focused && editing.field.bottom <= editing.viewport[1] + editing.viewport[2] + 1, 'Focused URL is covered by the IME');
-      assert.ok(editing.viewport[1] < initial.viewport[1], 'IME did not reduce the visible viewport');
+      await capture('ime');
       adb('shell', 'input', 'keyevent', 'BACK');
       await waitFor(() => !/mInputShown=true|mIsInputViewShown=true/.test(adb('shell', 'dumpsys', 'input_method')), 'keyboard dismissal');
+      await capture('dismissed');
     } finally { await browser.disconnect(); }
   }
 } finally {
@@ -80,3 +83,14 @@ try {
   restore('secure', 'show_ime_with_hard_keyboard', oldKeyboard);
   adb('shell', 'am', 'force-stop', app);
 }
+
+for (const scale of ['1.0', '1.5']) {
+  const [initial, editing, dismissed] = rows.filter(row => row.scale === scale);
+  assert.ok(editing.focused && editing.field.top >= editing.viewport[2] - 1 &&
+    editing.field.bottom <= editing.viewport[1] + editing.viewport[2] + 1, 'Focused URL is covered by the IME');
+  assert.ok(editing.viewport[1] < initial.viewport[1], 'IME did not reduce the visible viewport');
+  assert.equal(dismissed.viewport[1], initial.viewport[1], 'Usable height must recover after IME dismissal');
+  assert.equal(initial.scrollWidth, initial.width, 'Content overflows horizontally');
+}
+const starts = rows.filter(row => row.name.endsWith('-start'));
+assert.ok(starts[1].headingText.width > starts[0].headingText.width + 1, 'System font scaling did not enlarge heading text');
