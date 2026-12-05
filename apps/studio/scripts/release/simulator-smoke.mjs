@@ -95,7 +95,7 @@ try {
     }
     assert.ok(painted, `The workspace connection screen must appear after a ${appearance} launch`);
   }
-  await writeFile(join(output, 'result.json'), JSON.stringify({ identifier: plist.CFBundleIdentifier, icon: 'AppIcon', device: device.name, launch: launch.trim(), checks: ['compiled icon references', 'install', 'light launch', 'dark launch', 'screenshots'], limitation: 'Pinch, keyboard and assistive interactions still require device acceptance.' }, null, 2));
+  await writeFile(join(output, 'result.json'), JSON.stringify({ identifier: plist.CFBundleIdentifier, icon: 'AppIcon', device: device.name, udid: device.udid, launch: launch.trim(), checks: ['compiled icon references', 'install', 'light launch', 'dark launch', 'screenshots'], limitation: 'Pinch, keyboard and assistive interactions still require device acceptance.' }, null, 2));
 } finally {
   run(['simctl', 'shutdown', device.udid]);
 }
