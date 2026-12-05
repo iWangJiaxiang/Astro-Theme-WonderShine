@@ -24,7 +24,8 @@ try {
       : /authentication|unauthorized|invalid.*(?:api|credential)|not authorized/i.test(output) ? 'Apple authentication failed.'
       : /already.*uploaded|duplicate|previously used/i.test(output) ? 'Apple rejected a duplicate build.'
       : 'Apple did not confirm a successful upload.';
-    throw new Error(`TestFlight upload failed. ${reason} Raw Apple output is withheld to protect account information.`);
+    const codes = [...new Set(output.match(/\bITMS-\d{4,6}\b/g) || [])].join(', ');
+    throw new Error(`TestFlight upload failed. ${reason} Exit ${result.status ?? 'unavailable'}. ${codes} Raw Apple output is withheld to protect account information.`);
   }
   console.log('Apple confirmed the TestFlight upload.');
 } finally { await rm(directory, { recursive: true, force: true }); }
