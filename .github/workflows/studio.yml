@@ -32,6 +32,13 @@ on:
       upgrade_from:
         description: 'Verify a public Studio version upgrades to the committed candidate (all platforms, main only)'
         type: string
+      upgrade_run:
+        description: 'Retest installers from this main Studio run without rebuilding'
+        type: string
+      upgrade_platform:
+        description: 'Platform to retest when upgrade_run is set'
+        type: choice
+        options: [windows-x64, android, linux-x64, macos-arm64]
       performance_runs:
         description: 'Profile the Linux App from one or two Studio CI run IDs, comma separated'
         type: string
@@ -39,7 +46,7 @@ permissions:
   contents: read
 concurrency:
   # Queue main pushes and signed distributions so a later push cannot cancel an upload.
-  group: ${{ inputs.performance_runs != '' && format('studio-performance-{0}', github.run_id) || (github.ref == 'refs/heads/main' && github.event_name == 'push' || inputs.publish || github.event_name == 'release') && 'studio-distribution' || format('studio-{0}-{1}', inputs.target || 'all', github.ref) }}
+  group: ${{ inputs.upgrade_run != '' && format('studio-upgrade-{0}', github.run_id) || inputs.performance_runs != '' && format('studio-performance-{0}', github.run_id) || (github.ref == 'refs/heads/main' && github.event_name == 'push' || inputs.publish || github.event_name == 'release') && 'studio-distribution' || format('studio-{0}-{1}', inputs.target || 'all', github.ref) }}
   queue: ${{ (github.ref == 'refs/heads/main' && github.event_name == 'push' || inputs.publish || github.event_name == 'release') && 'max' || 'single' }}
   cancel-in-progress: ${{ !(github.ref == 'refs/heads/main' && github.event_name == 'push' || inputs.publish || github.event_name == 'release') }}
 env:
@@ -49,6 +56,58 @@ env:
   VITE_STUDIO_RELEASE_REPOSITORY: ${{ github.repository }}
   VITE_STUDIO_IOS_UPDATE_URL: ${{ vars.STUDIO_IOS_UPDATE_URL }}
 jobs:
+  retest-upgrade:
+    if: github.event_name == 'workflow_dispatch' && inputs.upgrade_run != '' && !inputs.publish
+    runs-on: ${{ inputs.upgrade_platform == 'windows-x64' && 'windows-2022' || inputs.upgrade_platform == 'macos-arm64' && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN: ${{ inputs.upgrade_run }}
+      STUDIO_PLATFORM: ${{ inputs.upgrade_platform }}
+      UPGRADE_FROM: ${{ inputs.upgrade_from }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Identify the main build
+        shell: bash
+        run: |
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq 'select(.head_branch == "main" and .path == ".github/workflows/studio.yml" and (.event == "push" or .event == "workflow_dispatch")) | .head_sha')
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+          echo "STUDIO_SOURCE=$sha" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.upgrade_run }}
+          name: studio-app-${{ inputs.upgrade_platform }}
+          path: temp/studio-artifacts
+      - name: Match the platform manifest to its source
+        shell: bash
+        run: |
+          version=$(jq -er --arg sha "$STUDIO_SOURCE" --arg platform "$STUDIO_PLATFORM" 'select(.source == $sha and .platform == $platform) | .version' "temp/studio-artifacts/$STUDIO_PLATFORM.json")
+          echo "STUDIO_VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7.1.0
+        if: runner.os == 'Windows'
+        with:
+          node-version: '24'
+      - if: runner.os == 'Windows'
+        run: npm ci
+      - if: inputs.upgrade_platform != 'android'
+        run: python apps/studio/tests/native/released-upgrade.py
+      - if: inputs.upgrade_platform == 'android'
+        run: sudo chmod a+rw /dev/kvm
+      - if: inputs.upgrade_platform == 'android'
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disk-size: 6G
+          script: python3 apps/studio/tests/native/released-upgrade.py
   native-performance:
     if: github.event_name == 'workflow_dispatch' && inputs.performance_runs != '' && !inputs.publish
     runs-on: ubuntu-24.04
@@ -106,7 +165,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    if: inputs.performance_runs == '' && (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'studio-v'))
+    if: inputs.performance_runs == '' && inputs.upgrade_run == '' && (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'studio-v'))
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.context.outputs.version }}
