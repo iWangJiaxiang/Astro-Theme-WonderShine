@@ -283,7 +283,7 @@ test('signed IPA export declaration must be the boolean false', () => {
   assert.doesNotThrow(() => validateIOSExportCompliance({ ITSAppUsesNonExemptEncryption: false }));
 });
 
-test('TestFlight requires explicit Apple success even with exit zero, and always removes API keys', async () => {
+test('TestFlight checks tool failures and removes API keys before processing verification', async () => {
   const root = await mkdtemp(join(tmpdir(), 'studio-testflight-'));
   try {
     await mkdir(join(root, 'bin'));
@@ -293,7 +293,7 @@ test('TestFlight requires explicit Apple success even with exit zero, and always
       APPLE_API_KEY: 'FIXTUREKEY', APPLE_API_ISSUER: 'private-issuer-fixture', APPLE_API_KEY_BASE64: Buffer.from('private-p8-fixture').toString('base64') };
     for (const fixture of [
       { output: 'UPLOAD FAILED with 1 error: SDK version issue. private-issuer-fixture', exit: 0, success: false },
-      { output: 'No confirmation from Apple. private-issuer-fixture', exit: 0, success: false },
+      { output: 'No confirmation from Apple. private-issuer-fixture', exit: 0, success: true },
       { output: 'UPLOAD SUCCEEDED', exit: 1, success: false },
       { output: 'UPLOAD SUCCEEDED but Validation failed', exit: 0, success: false },
       { output: 'UPLOAD SUCCEEDED', exit: 0, success: true },

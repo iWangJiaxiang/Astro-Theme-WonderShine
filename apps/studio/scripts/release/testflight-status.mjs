@@ -1,4 +1,10 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readAppMetadata } from './verify-ios-sdk.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
+
+import { appStoreConnectClient } from './app-store-connect.mjs';
 
 // Verify the exact uploaded build without changing tester groups.
 export async function checkTestFlight(metadata, get) {
@@ -41,4 +47,14 @@ export async function checkTestFlight(metadata, get) {
     await delay(30_000);
   }
   throw new Error(`${label}: Apple processing was not confirmed before timeout.`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const manifest = JSON.parse(await readFile('temp/studio-artifacts/ios.json', 'utf8'));
+  const ipa = manifest.files.find(file => /^[\w.-]+\.ipa$/.test(file.name));
+  if (!ipa) throw new Error('Missing iOS IPA');
+  await checkTestFlight(readAppMetadata(resolve('temp/studio-artifacts', ipa.name)), appStoreConnectClient({
+    id: process.env.APPLE_API_KEY, issuer: process.env.APPLE_API_ISSUER,
+    pem: Buffer.from(process.env.APPLE_API_KEY_BASE64, 'base64'),
+  }));
 }
