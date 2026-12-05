@@ -10,7 +10,7 @@ assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
 const app = 'wang.jiaxiang.wondershine_studio';
 const output = 'apps/studio/test-results/android-accessibility';
 const artifacts = 'temp/studio-artifacts';
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', timeout: 30000 }).trim();
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', timeout: args[0] === 'install' ? 120000 : 30000 }).trim();
 async function waitFor(read, label) {
   for (let i = 0; i < 60; i++) {
     if (await read()) return;
@@ -35,7 +35,8 @@ try {
     adb('shell', 'monkey', '-p', app, '1');
     const url = 'http://127.0.0.1:9222';
     await waitFor(async () => {
-      const pid = adb('shell', 'pidof', app);
+      const pid = adb('shell', 'pidof ' + app + ' || true');
+      if (!pid) return false;
       adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid);
       return fetch(url + '/json/list').then(r => r.json()).then(list => list.some(t => t.url.includes('tauri.localhost'))).catch(() => false);
     }, 'Studio WebView');
