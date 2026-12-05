@@ -862,7 +862,8 @@ try {
       const main = document.querySelector('.native-connect');
       const card = document.querySelector('.connection-card').getBoundingClientRect();
       const footer = document.querySelector('footer');
-      const padding = main.getBoundingClientRect().top + parseFloat(getComputedStyle(main).paddingTop);
+      const padding = parseFloat(getComputedStyle(document.querySelector('.native-shell-connecting')).paddingTop)
+        + parseFloat(getComputedStyle(main).paddingTop);
       return { top: card.top, padding, hasFooter: !!footer, height: document.documentElement.scrollHeight, viewport: innerHeight };
     });
     assert.ok(Math.abs(layout.top - layout.padding) <= 1, name + ': connection card starts at safe-area padding, without a centering gap');
