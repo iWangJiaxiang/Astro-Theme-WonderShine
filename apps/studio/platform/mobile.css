@@ -1,5 +1,7 @@
 /* Scoped to the installed mobile app; browser accessibility remains unchanged. */
 html[data-native-mobile] { touch-action: pan-x pan-y pinch-zoom; -webkit-text-size-adjust: 100%; }
+html[data-native-platform=ios] { -webkit-text-size-adjust: var(--native-text-scale, 100%); }
+.native-system-font { position: fixed; visibility: hidden; pointer-events: none; width: 1em; font: -apple-system-body; }
 html[data-native-mobile] body { overscroll-behavior-y: none; }
 /* Keep first-run content and updates in one viewport, not one viewport each. */
 html[data-native-mobile]:has(.native-shell-connecting) { overscroll-behavior-y: none; }
@@ -9,6 +11,7 @@ html[data-native-mobile] .native-shell-connecting {
   flex-direction: column;
   background: var(--wjx-background);
 }
+html[data-native-platform=ios] .native-shell-connecting { min-height: 100dvh; }
 html[data-native-mobile] .native-shell-connecting .native-connect {
   flex: 1;
   min-height: 0;

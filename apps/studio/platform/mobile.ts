@@ -7,6 +7,22 @@ export function installMobileShell(native = true): () => void {
     root.dataset.nativeMobile = 'true';
     root.dataset.nativePlatform = /Android/.test(navigator.userAgent) ? 'android' : 'ios';
   }
+  let systemFont: HTMLSpanElement | undefined;
+  let fontObserver: ResizeObserver | undefined;
+  if (root.dataset.nativePlatform === 'ios') {
+    // WebKit exposes the user's Dynamic Type body size through this system font.
+    systemFont = document.createElement('span');
+    systemFont.className = 'native-system-font';
+    systemFont.setAttribute('aria-hidden', 'true');
+    document.body.append(systemFont);
+    const updateFont = () => {
+      const size = parseFloat(getComputedStyle(systemFont!).fontSize);
+      if (size > 0) root.style.setProperty('--native-text-scale', (size / 17 * 100) + '%');
+    };
+    updateFont();
+    fontObserver = new ResizeObserver(updateFont);
+    fontObserver.observe(systemFont);
+  }
   // Keyboard navigation keeps its focus ring. A dialog or route that moves
   // focus after a tap should not paint an unrelated control as selected.
   let pointerTarget: EventTarget | null = null;
@@ -41,6 +57,9 @@ export function installMobileShell(native = true): () => void {
   update();
   return () => {
     clearRing();
+    fontObserver?.disconnect();
+    systemFont?.remove();
+    root.style.removeProperty('--native-text-scale');
     document.removeEventListener('pointerdown', onPointer, true);
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('focusin', onFocus, true);
