@@ -3,7 +3,7 @@ import { uploadMediaFile } from './media-upload.js';
 import { listMediaFiles, readMediaFile } from './media-files.js';
 import type { FileSnapshot, SaveResult } from '../shared/types.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { StudioError } from './errors.js';
 import { contentRevisions, type RevisionRegistry, type SnapshotRevisionStrategy } from '../core/revision.js';
@@ -13,6 +13,13 @@ export const revisionOf = (text: string) => createHash('sha256').update(text).di
 export { validatePath, validateRepositoryPath } from '../shared/repository.js';
 export type { Repository, RepositoryWrite, WriteGuard } from '../shared/repository.js';
 import { validateRepositoryPath, type Repository, type RepositoryWrite, type WriteGuard } from '../shared/repository.js';
+interface SaveJournal {
+  id: string;
+  files: { path: string; before: string | null; afterHash: string | null }[];
+}
+const digest = (text: string | null) => text === null ? null : revisionOf(text);
+const stagedPath = (file: string, id: string) => join(dirname(file), `.studio-${revisionOf(file)}-${id}.tmp`);
+
 export class LocalRepository implements Repository {
   readonly mode = 'local';
   constructor(public root: string, private snapshotRevisions?: SnapshotRevisionStrategy, private revisions?: RevisionRegistry) {
@@ -92,13 +99,15 @@ export class LocalRepository implements Repository {
     const lock = join(this.root, '.studio-write-lock');
     let acquired = false;
     for (let i = 0; i < 80; i++) {
-      try { await mkdir(lock); acquired = true; break; }
+      try { await mkdir(lock, { mode: 0o700 }); acquired = true; break; }
       catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
         await new Promise(r => setTimeout(r, 25));
       }
     }
-    if (!acquired) throw new StudioError(423, '另一个保存任务正在执行，请稍后重试');
+    if (!acquired) throw new StudioError(423, '保存锁被占用；若服务曾中断，请停服后检查保存日志');
+    let keepJournal = false;
+    const id = randomUUID();
     try {
       const staged: { file: string; temporary: string; previous: FileSnapshot | null; text: string | null }[] = [];
       try {
@@ -111,9 +120,17 @@ export class LocalRepository implements Repository {
             const children = await readdir(dirname(file));
             if (children.some(p => !/^_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(p))) throw new StudioError(409, '专栏或合集仍有子内容，不能删除');
           }
-          staged.push({ file, temporary: `${file}.${randomUUID()}.tmp`, previous, text });
+          staged.push({ file, temporary: stagedPath(file, id), previous, text });
         }
         if (guard) await guard(this);
+        const journal: SaveJournal = {
+          id, files: staged.map(({ previous, text }, i) => ({
+            path: entries[i].path, before: previous?.text ?? null, afterHash: digest(text),
+          })),
+        };
+        // Publish the complete rollback record before creating any staged file.
+        await writeFile(join(lock, 'preparing'), JSON.stringify(journal), { mode: 0o600, flag: 'wx', flush: true });
+        await rename(join(lock, 'preparing'), join(lock, 'transaction.json'));
         for (const { file, temporary, previous, text } of staged) {
           if (previous) {
             const history = join(this.root, '.studio-history');
@@ -154,10 +171,47 @@ export class LocalRepository implements Repository {
               } else await rm(item.file, { force: true });
             } catch { recoveryFailed = true; }
           }
+          if (recoveryFailed) keepJournal = true;
           if (recoveryFailed) throw new StudioError(500, '保存或版本记录失败，部分文件回滚未完成；结果不确定，请备份并重新读取文件后检查，勿重复覆盖');
           throw error;
         }
       } finally { for (const item of staged) await rm(item.temporary, { force: true }); }
-    } finally { await rm(lock, { recursive: true, force: true }); }
+    } finally { if (!keepJournal) await rm(lock, { recursive: true, force: true }); }
+  }
+
+  /** Offline administrator operation: every worker using this checkout must be stopped. */
+  async recoverInterruptedSave(): Promise<void> {
+    const lock = join(this.root, '.studio-write-lock');
+    const journalFile = join(lock, 'transaction.json');
+    const lockInfo = await lstat(lock);
+    if (!lockInfo.isDirectory()) throw new Error('Invalid save lock');
+    const info = await lstat(journalFile);
+    if (!info.isFile() || info.nlink !== 1) throw new Error('Invalid save journal');
+    const journal: SaveJournal = JSON.parse(await readFile(journalFile, 'utf8'));
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(journal.id)
+      || !Array.isArray(journal.files) || !journal.files.length) throw new Error('Invalid save journal');
+    const seen = new Set<string>();
+    const checked = [];
+    for (const { path, before, afterHash } of journal.files) {
+      if (seen.has(path) || (before !== null && typeof before !== 'string') ||
+        (afterHash !== null && (typeof afterHash !== 'string' || !/^[0-9a-f]{64}$/.test(afterHash)))) throw new Error('Invalid save entry');
+      seen.add(path);
+      const file = await this.safePath(path);
+      const current = (await this.readText(path))?.text ?? null;
+      if (current !== before && digest(current) !== afterHash) throw new Error('File changed after interruption: ' + path);
+      checked.push({ file, before, restore: current !== before });
+    }
+    for (const { file, before, restore } of checked) {
+      const temporary = stagedPath(file, journal.id);
+      await rm(temporary, { force: true });
+      if (!restore) continue;
+      if (before === null) await rm(file);
+      else {
+        await writeFile(temporary, before, { flag: 'wx', mode: 0o600, flush: true });
+        await rename(temporary, file);
+      }
+    }
+    await rm(journalFile);
+    await rmdir(lock);
   }
 }

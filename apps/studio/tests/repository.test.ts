@@ -128,3 +128,37 @@ test('restart and eviction fail closed, and summary reads do not evict editor ba
   await assert.rejects(repo.write(first.path, 'unknown', 'unknown-token'), /已更新/);
   assert.equal(await readFile(join(root, first.path), 'utf8'), first.text);
 });
+
+test('offline recovery rolls back a process interrupted between file replacements', async t => {
+  const { spawnSync } = await import('node:child_process');
+  const root = await mkdtemp(join(tmpdir(), 'studio-interrupted-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, 'config.toml'), 'original');
+  const moduleUrl = new URL('../server/repository.ts', import.meta.url).href;
+  const child = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
+    import fs from 'node:fs/promises';
+    import { syncBuiltinESMExports } from 'node:module';
+    const rename = fs.rename;
+    fs.rename = async (...args) => {
+      await rename(...args);
+      if (args[1] === process.env.SITE + '/config.toml') process.exit(42);
+    };
+    syncBuiltinESMExports();
+    const { LocalRepository } = await import(${JSON.stringify(moduleUrl)});
+    const repo = new LocalRepository(process.env.SITE, { revision: async () => 'base' });
+    await repo.writeBatch([
+      { path: 'config.toml', text: 'updated', expectedRevision: 'base' },
+      { path: 'data.toml', text: 'created', expectedRevision: null },
+    ]);
+  `], { env: { ...process.env, SITE: root }, encoding: 'utf8' });
+  assert.equal(child.status, 42, child.stderr);
+  const repo = new LocalRepository(root, { revision: async () => 'base' });
+  assert.equal(await readFile(join(root, 'config.toml'), 'utf8'), 'updated');
+  await writeFile(join(root, 'data.toml'), 'independent change');
+  await assert.rejects(repo.recoverInterruptedSave(), /changed after interruption/);
+  assert.equal(await readFile(join(root, 'config.toml'), 'utf8'), 'updated');
+  await rm(join(root, 'data.toml'));
+  await repo.recoverInterruptedSave();
+  assert.equal(await readFile(join(root, 'config.toml'), 'utf8'), 'original');
+  await repo.write('config.toml', 'next save', 'base');
+});
