@@ -41,10 +41,7 @@ jobs:
           jq -n --arg device "$name" --arg udid "$udid" '{device:$device,udid:$udid}' > apps/studio/test-results/ios-simulator/result.json
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" temp/studio-artifacts/*.app
-          pid=$(xcrun simctl launch "$udid" wang.jiaxiang.wondershine-studio | awk '{print $NF}')
-          sleep 8
-          xcrun lldb --batch -p "$pid" -o 'expression -l objc++ -- @import UIKit;' -o 'expression -l objc++ -O -- [(id)[[[UIApplication sharedApplication] windows] firstObject] recursiveDescription]' -o 'detach' > apps/studio/test-results/ios-simulator/host-view.txt 2>&1 || true
-          xcrun simctl terminate "$udid" wang.jiaxiang.wondershine-studio
+          bash apps/studio/tests/native/ios-accessibility/inspect-host.sh "$udid"
           command -v xcodegen || brew install xcodegen
           bash apps/studio/tests/native/ios-accessibility/run.sh
       - if: inputs.platform == 'android'
