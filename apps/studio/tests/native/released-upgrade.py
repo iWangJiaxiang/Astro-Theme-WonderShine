@@ -112,6 +112,8 @@ with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temporary:
     run("git", "-C", repo, "remote", "add", "origin", "https://fixture.invalid/blog.git")
     (repo / "config.toml").write_text('title="Upgrade check site"\nbase_url="https://fixture.invalid"\ndefault_language="en"\n')
     (repo / "data.toml").write_text("")
+    for directory in ["public", "content/pages", "content/collections", "content/notes", "content/threads", "content/topics"]:
+        (repo / directory).mkdir(parents=True)
     run("git", "-C", repo, "add", "config.toml", "data.toml")
     run("git", "-C", repo, "-c", "user.name=QA", "-c", "user.email=qa@example.invalid", "commit", "-q", "--allow-empty", "-m", "unpublished commit")
     commit = run("git", "-C", repo, "rev-parse", "HEAD")
