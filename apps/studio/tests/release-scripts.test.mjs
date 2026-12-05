@@ -206,7 +206,7 @@ if (args[0] === 'api') {
   else if (args[1].includes('/releases/tags/')) state.release ? result(state.release) : fail('HTTP 404');
   else fail('unexpected API');
 } else if (args[1] === 'create') {
-  if (!state.sha || args[args.indexOf('--target') + 1] !== 'main') fail('wrong release source'); state.release = { draft: true, prerelease: false, assets: [] }; save();
+  if (!state.sha || args[args.indexOf('--target') + 1] !== 'main') fail('wrong release source'); state.release = { draft: true, prerelease: false, assets: [], target_commitish: 'main' }; save();
 } else if (args[1] === 'edit') { state.release.draft = false; save(); }
 else if (args[1] === 'view') result({ assets: state.release.assets });
 else if (args[1] === 'upload') {
