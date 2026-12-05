@@ -28,14 +28,19 @@ artifacts = Path("temp/studio-artifacts")
 candidate, = artifacts.glob("*" + ext)
 require(json.loads((artifacts / (platform + ".json")).read_text())["version"] == version, "Candidate version mismatch")
 
-def launch(binary):
+def launch(binary, stage):
     args = [str(binary)]
     if platform == "linux-x64":
         args = ["xvfb-run", "-a", *args]
-    with subprocess.Popen(args, start_new_session=os.name == "posix") as app:
+    environment = dict(os.environ)
+    if platform == "windows-x64":
+        environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1"
+    with subprocess.Popen(args, env=environment, start_new_session=os.name == "posix") as app:
         try:
             time.sleep(6)
             require(app.poll() is None, "Installed Studio exited during startup")
+            if platform == "windows-x64":
+                run("node", "apps/studio/tests/native/windows-upgrade-workspace.mjs", stage, relative.parts[1])
         finally:
             if os.name == "posix":
                 import signal
@@ -72,7 +77,7 @@ def install(file, expected, directory):
         os.environ["STUDIO_TEST_BINARY"] = str(binary)
         recorded = run("powershell", "-NoProfile", "-Command", "(Get-Item -LiteralPath $env:STUDIO_TEST_BINARY).VersionInfo.ProductVersion")
         require(recorded.split("+")[0] in [expected, expected + ".0"], "Wrong installed executable version")
-    launch(binary)
+    return binary
 
 app_id = "wang.jiaxiang.wondershine-studio"
 relative = Path("workspaces/00000000-0000-4000-8000-000000000001/repo")
@@ -91,17 +96,20 @@ with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temporary:
         run("adb", "root")
         run("adb", "wait-for-device")
         run("adb", "install", old)
-        run("adb", "shell", "monkey", "-p", app, "1")
-        run("adb", "shell", "am", "force-stop", app)
-        device = "/data/user/0/" + app + "/files/" + relative.as_posix()
+        from android_upgrade_ui import control, open_draft, start_profile
+        device = start_profile(app, "https://fixture.invalid/blog.git")
         repo = root / "repo"
     else:
-        install(old, baseline, root)
+        old_binary = install(old, baseline, root)
         data = {"linux-x64": Path.home() / ".local/share", "macos-arm64": Path.home() / "Library/Application Support",
                 "windows-x64": Path(os.environ.get("APPDATA", "."))}[platform]
         repo = data / app_id / relative
     repo.mkdir(parents=True, exist_ok=False)
-    run("git", "init", "-q", repo)
+    run("git", "init", "-q", "-b", "main", repo)
+    run("git", "-C", repo, "remote", "add", "origin", "https://fixture.invalid/blog.git")
+    (repo / "config.toml").write_text('title="Upgrade check site"\nbase_url="https://fixture.invalid"\ndefault_language="en"\n')
+    (repo / "data.toml").write_text("")
+    run("git", "-C", repo, "add", "config.toml", "data.toml")
     run("git", "-C", repo, "-c", "user.name=QA", "-c", "user.email=qa@example.invalid", "commit", "-q", "--allow-empty", "-m", "unpublished commit")
     commit = run("git", "-C", repo, "rev-parse", "HEAD")
     draft = repo / "content/articles/qa/index.md"
@@ -113,6 +121,9 @@ with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temporary:
         run("adb", "push", str(repo) + "/.", device)
         run("adb", "shell", "chown", "-R", owner, "/data/user/0/" + app + "/files/workspaces")
         run("adb", "shell", "restorecon", "-R", "/data/user/0/" + app + "/files/workspaces")
+        control("Download and start writing", "下载并开始创作", tap=True)
+        open_draft()
+        run("adb", "shell", "am", "force-stop", app)
         run("adb", "install", "-r", candidate)
         require("versionName=" + version in run("adb", "shell", "dumpsys", "package", app).split(), "Wrong installed APK")
         run("adb", "shell", "svc", "wifi", "disable")
@@ -120,12 +131,14 @@ with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temporary:
         run("adb", "shell", "monkey", "-p", app, "1")
         time.sleep(6)
         require(run("adb", "shell", "pidof", app), "Offline launch failed")
+        open_draft()
         repo = root / "restored"
         run("adb", "pull", device, repo)
         draft = repo / "content/articles/qa/index.md"
     else:
-        install(candidate, version, root)
+        launch(old_binary, "baseline")
+        launch(install(candidate, version, root), "candidate")
     require(run("git", "-C", repo, "rev-parse", "HEAD") == commit, "Local commit changed")
     require(run("git", "-C", repo, "cat-file", "-t", commit) == "commit", "Commit object missing")
-    require(draft.read_text().endswith("Local draft.\n"), "Local draft changed")
+    require(draft.read_text() == '+++\ndraft=true\ntitle="Upgrade check"\n+++\nLocal draft.\n', "Local draft changed")
     print(f"{platform}: {baseline} -> {version}, installed app launched and retained draft and commit")
