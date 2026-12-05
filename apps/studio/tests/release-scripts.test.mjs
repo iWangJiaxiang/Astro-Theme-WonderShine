@@ -14,15 +14,17 @@ const script = name => fileURLToPath(new URL(`../scripts/release/${name}.mjs`, i
 test('only stable Studio release tags publish; pushes and PRs never publish', () => {
   for (const value of ['0.0.0', '1.2.3-beta', '1.2.3\nmalicious', '1.2', '01.2.3', '2.100.0', '2001.0.0']) assert.throws(() => stableVersion(value));
   assert.equal(stableVersion('0.2.0'), '0.2.0');
+  assert.throws(() => releaseContext('workflow_dispatch', { ref: 'refs/heads/main', inputs: { version: '1.0.0', publish: 'true' } }, '0.2.0', 'abc'), /committed/);
+  assert.throws(() => releaseContext('release', { release: { tag_name: 'studio-v0.2.0', target_commitish: 'feature' } }, '0.2.0', 'abc'), /target main/);
   for (const event of ['push', 'pull_request']) assert.equal(releaseContext(event, {}, '0.1.0', 'abc').release, 'false');
-  assert.equal(releaseContext('workflow_dispatch', { ref: 'refs/heads/main', inputs: { version: '0.2.0', publish: 'true' } }, '0.1.0', 'abc').tag, 'studio-v0.2.0');
-  assert.equal(releaseContext('release', { release: { tag_name: 'studio-v0.3.0' } }, '0.1.0', 'abc').version, '0.3.0');
+  assert.equal(releaseContext('workflow_dispatch', { ref: 'refs/heads/main', inputs: { version: '0.2.0', publish: 'true' } }, '0.2.0', 'abc').tag, 'studio-v0.2.0');
+  assert.equal(releaseContext('release', { release: { tag_name: 'studio-v0.3.0', target_commitish: 'main' } }, '0.3.0', 'abc').version, '0.3.0');
   assert.throws(() => releaseContext('release', { release: { tag_name: 'theme-v1.0.0' } }, '0.1.0', 'abc'));
   assert.throws(() => releaseContext('release', { release: { tag_name: 'studio-v1.0.0', prerelease: true } }, '0.1.0', 'abc'));
 });
 
 test('iOS-only distribution signs and uploads without publishing a GitHub Release', () => {
-  const context = releaseContext('workflow_dispatch', { ref: 'refs/heads/main', inputs: { target: 'ios', version: '0.2.0', publish: 'true' } }, '0.1.0', 'abc');
+  const context = releaseContext('workflow_dispatch', { ref: 'refs/heads/main', inputs: { target: 'ios', version: '0.2.0', publish: 'true' } }, '0.2.0', 'abc');
   assert.equal(context.target, 'ios');
   assert.equal(context.iosRelease, 'true');
   assert.equal(context.testflight, 'true');
@@ -42,7 +44,7 @@ test('full releases retain optional TestFlight while push and PR cannot opt in',
     assert.equal(context.release, 'true');
     assert.equal(context.iosRelease, 'true');
     assert.equal(context.testflight, String(enabled));
-    const tag = releaseContext('release', { release: { tag_name: 'studio-v0.2.0' } }, '0.1.0', 'abc', enabled);
+    const tag = releaseContext('release', { release: { tag_name: 'studio-v0.2.0', target_commitish: 'main' } }, '0.2.0', 'abc', enabled);
     assert.equal(tag.target, 'all');
     assert.equal(tag.testflight, String(enabled));
   }
@@ -198,12 +200,13 @@ const save = () => fs.writeFileSync(process.env.FAKE_GH_STATE, JSON.stringify(st
 const fail = text => { save(); console.error(text); process.exit(1); };
 const result = value => { save(); console.log(JSON.stringify(value)); };
 if (args[0] === 'api') {
-  if (args[1].includes('/git/ref/')) state.sha ? result({ object: { sha: state.sha } }) : fail('HTTP 404');
+  if (args.includes('--method') && args.includes('POST') && args.includes('ref=refs/tags/studio-v0.2.0')) { state.sha = args.at(-1).slice(4); result({}); }
+  else if (args[1].includes('/git/ref/')) state.sha ? result({ object: { sha: state.sha } }) : fail('HTTP 404');
   else if (args[1].includes('/commits/')) state.sha ? result({ sha: state.sha }) : fail('HTTP 422');
   else if (args[1].includes('/releases/tags/')) state.release ? result(state.release) : fail('HTTP 404');
   else fail('unexpected API');
 } else if (args[1] === 'create') {
-  state.sha = args[args.indexOf('--target') + 1]; state.release = { draft: true, prerelease: false, assets: [] }; save();
+  if (!state.sha || args[args.indexOf('--target') + 1] !== 'main') fail('wrong release source'); state.release = { draft: true, prerelease: false, assets: [] }; save();
 } else if (args[1] === 'edit') { state.release.draft = false; save(); }
 else if (args[1] === 'view') result({ assets: state.release.assets });
 else if (args[1] === 'upload') {

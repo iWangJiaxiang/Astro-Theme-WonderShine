@@ -18,7 +18,7 @@ export async function checkTestFlight(metadata, credentials) {
       if (!appId) {
         const apps = await get('apps', { 'filter[bundleId]': bundle, limit: '1' });
         appId = apps.data[0]?.id;
-        if (!appId) { console.log(`${label}: uploaded; this key cannot see the app.`); return; }
+        if (!appId) throw new Error('App is not visible to the upload key');
       }
       const result = await get('builds', {
         'filter[app]': appId,
@@ -31,7 +31,7 @@ export async function checkTestFlight(metadata, credentials) {
       buildRecord = result.data.find(item => item.attributes.version === build && related.some(rel =>
         rel.type === 'preReleaseVersions' && rel.id === item.relationships?.preReleaseVersion?.data?.id && rel.attributes.version === version));
     } catch (error) {
-      if (/HTTP 40[13]/.test(error.message)) { console.log(`${label}: uploaded; processing status is unavailable to the upload key.`); return; }
+      if (/HTTP 40[13]|not visible/.test(error.message)) throw new Error(`${label}: cannot verify Apple processing with this key.`);
       console.log(`${label}: waiting for App Store Connect status.`);
     }
     if (buildRecord) {
@@ -45,7 +45,7 @@ export async function checkTestFlight(metadata, credentials) {
     }
     await delay(30_000);
   }
-  console.log(`${label}: uploaded; Apple processing has not been confirmed yet.`);
+  throw new Error(`${label}: Apple processing was not confirmed before timeout.`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
