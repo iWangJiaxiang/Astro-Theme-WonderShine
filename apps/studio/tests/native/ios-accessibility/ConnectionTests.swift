@@ -6,6 +6,10 @@ final class ConnectionTests: XCTestCase {
         app.launch()
         let field = app.webViews.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 30))
+        let main = app.webViews.descendants(matching: .other).matching(identifier: "main").firstMatch
+        XCTAssertTrue(main.exists)
+        let safeTop = main.frame.minY
+        XCTAssertGreaterThan(safeTop, app.frame.minY)
         let initial = field.frame
         print("Studio app \(app.frame), web view \(app.webViews.firstMatch.frame), field \(initial)")
         let label = app.webViews.staticTexts[field.label].firstMatch
@@ -39,7 +43,8 @@ final class ConnectionTests: XCTestCase {
         evidence.lifetime = .keepAlways
         add(evidence)
         print("Studio field before \(initial), after \(edited), keyboard \(keyboard.frame), app \(app.frame)")
-        XCTAssertGreaterThanOrEqual(edited.minY, app.frame.minY)
+        XCTAssertGreaterThanOrEqual(main.frame.minY, safeTop - 1)
+        XCTAssertGreaterThanOrEqual(edited.minY, safeTop)
         XCTAssertLessThanOrEqual(edited.maxY, keyboard.frame.minY + 1)
     }
 }
