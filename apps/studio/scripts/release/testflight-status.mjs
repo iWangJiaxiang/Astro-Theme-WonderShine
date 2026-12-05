@@ -1,15 +1,9 @@
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { readAppMetadata } from './verify-ios-sdk.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
-import { appStoreConnectClient } from './app-store-connect.mjs';
 
-// The upload has already succeeded. Query that signed build without changing tester groups.
-export async function checkTestFlight(metadata, credentials) {
+// Verify the exact uploaded build without changing tester groups.
+export async function checkTestFlight(metadata, get) {
   const { CFBundleIdentifier: bundle, CFBundleShortVersionString: version, CFBundleVersion: build } = metadata;
   const label = `TestFlight ${version} (${build})`;
-  const get = appStoreConnectClient(credentials);
   let appId;
   const deadline = Date.now() + 8 * 60_000;
   while (Date.now() < deadline) {
@@ -32,7 +26,8 @@ export async function checkTestFlight(metadata, credentials) {
         rel.type === 'preReleaseVersions' && rel.id === item.relationships?.preReleaseVersion?.data?.id && rel.attributes.version === version));
     } catch (error) {
       if (/HTTP 40[13]|not visible/.test(error.message)) throw new Error(`${label}: cannot verify Apple processing with this key.`);
-      console.log(`${label}: waiting for App Store Connect status.`);
+      const status = /HTTP \d{3}/.exec(error.message)?.[0] || 'connection unavailable';
+      console.log(`${label}: waiting for App Store Connect status (${status}).`);
     }
     if (buildRecord) {
       const state = buildRecord.attributes.processingState;
@@ -46,14 +41,4 @@ export async function checkTestFlight(metadata, credentials) {
     await delay(30_000);
   }
   throw new Error(`${label}: Apple processing was not confirmed before timeout.`);
-}
-
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const manifest = JSON.parse(await readFile('temp/studio-artifacts/ios.json', 'utf8'));
-  const ipa = manifest.files.find(file => /^[\w.-]+\.ipa$/.test(file.name));
-  if (!ipa) throw new Error('Missing iOS IPA');
-  await checkTestFlight(readAppMetadata(resolve('temp/studio-artifacts', ipa.name)), {
-    id: process.env.APPLE_API_KEY, issuer: process.env.APPLE_API_ISSUER,
-    pem: Buffer.from(process.env.APPLE_API_KEY_BASE64, 'base64'),
-  });
 }
