@@ -38,7 +38,7 @@ jobs:
           name=$(xcrun simctl list devices available -j | jq -r '[.devices|to_entries[]|select(.key|contains("iOS"))|.value[]|select(.name|startswith("iPhone"))] | first.name')
           udid=$(xcrun simctl list devices available -j | jq -er --arg name "$name" '[.devices|to_entries[]|select(.key|contains("iOS"))|.value[]|select(.name==$name)]|first.udid')
           mkdir -p apps/studio/test-results/ios-simulator
-          jq -n --arg device "$name" '{device:$device}' > apps/studio/test-results/ios-simulator/result.json
+          jq -n --arg device "$name" --arg udid "$udid" '{device:$device,udid:$udid}' > apps/studio/test-results/ios-simulator/result.json
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" temp/studio-artifacts/*.app
           pid=$(xcrun simctl launch "$udid" wang.jiaxiang.wondershine-studio | awk '{print $NF}')

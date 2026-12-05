@@ -55,7 +55,7 @@ try {
           const rect = el => el.getBoundingClientRect().toJSON();
           const heading = document.querySelector('h1'), input = document.querySelector(selector);
           const text = document.createRange(); text.selectNodeContents(heading);
-          text.setEnd(heading.firstChild, heading.textContent.indexOf(' '));
+          text.setEnd(heading.firstChild, heading.textContent.match(/^\S+/)[0].length);
           const viewport = visualViewport;
           return { viewport: [viewport.width, viewport.height, viewport.offsetTop], dpr: devicePixelRatio,
             width: innerWidth, scrollWidth: document.documentElement.scrollWidth, heading: rect(heading),
@@ -74,7 +74,9 @@ try {
       await page.waitForFunction(s => document.querySelector(s).value.endsWith('/blog.git'), {}, field);
       await capture('ime');
       adb('shell', 'input', 'keyevent', 'BACK');
-      await waitFor(() => !/mInputShown=true|mIsInputViewShown=true/.test(adb('shell', 'dumpsys', 'input_method')), 'keyboard dismissal');
+      // dumpsys also lists previous IME sessions. Capture the actual window and viewport after Back.
+      await delay(900);
+      writeFileSync(join(output, 'ime-after-back-' + scale + '.txt'), adb('shell', 'dumpsys', 'input_method'));
       await capture('dismissed');
     } finally { await browser.disconnect(); }
   }

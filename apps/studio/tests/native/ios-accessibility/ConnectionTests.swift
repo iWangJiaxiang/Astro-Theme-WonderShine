@@ -8,6 +8,12 @@ final class ConnectionTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 30))
         let initial = field.frame
         print("Studio app \(app.frame), web view \(app.webViews.firstMatch.frame), field \(initial)")
+        let label = app.webViews.staticTexts[field.label].firstMatch
+        XCTAssertTrue(label.exists)
+        let metrics = XCTAttachment(string: String(Double(label.frame.height)))
+        metrics.name = "repository-label-height"
+        metrics.lifetime = .keepAlways
+        add(metrics)
         let tree = XCTAttachment(string: app.webViews.firstMatch.debugDescription)
         tree.name = "connection-layout"
         tree.lifetime = .keepAlways
