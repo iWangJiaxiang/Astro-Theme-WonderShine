@@ -23,6 +23,9 @@ final class ConnectionTests: XCTestCase {
         start.lifetime = .keepAlways
         add(start)
 
+        for _ in 0..<4 where !field.isHittable { app.swipeUp() }
+        XCTAssertTrue(field.isHittable)
+        XCTAssertLessThanOrEqual(field.frame.width, app.frame.width)
         field.tap()
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
