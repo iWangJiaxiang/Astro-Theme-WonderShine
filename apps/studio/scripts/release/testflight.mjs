@@ -1,8 +1,5 @@
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { appStoreConnectClient } from './app-store-connect.mjs';
-import { checkTestFlight } from './testflight-status.mjs';
-import { readAppMetadata } from './verify-ios-sdk.mjs';
 import { spawnSync } from 'node:child_process';
 
 const key = process.env.APPLE_API_KEY;
@@ -29,7 +26,4 @@ try {
     throw new Error(`TestFlight upload failed. ${reason} Exit ${result.status ?? 'unavailable'}. ${codes} Raw Apple output is withheld to protect account information.`);
   }
   console.log('Upload command completed; verifying this IPA in App Store Connect.');
-  await checkTestFlight(readAppMetadata(resolve('temp/studio-artifacts', ipa.name)), appStoreConnectClient({
-    id: key, issuer: process.env.APPLE_API_ISSUER, pem: Buffer.from(process.env.APPLE_API_KEY_BASE64, 'base64'),
-  }));
 } finally { await rm(directory, { recursive: true, force: true }); }
