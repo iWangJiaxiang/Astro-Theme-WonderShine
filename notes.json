@@ -22,56 +22,35 @@
       "state": "commented",
       "updated_at": "2026-11-22",
       "note": "Explained repeated report_incomplete notification is not build failure evidence; #13/#15 remain actual tracked work. No new human activity; avoid repeating."
-    }
-  ],
-  "fixes": [
+    },
     {
-      "issue": 13,
-      "pr": null,
-      "branch": "repo-assist/fix-issue-13-css-process-failures-5866d74f1ac4b7fa",
-      "status": "open",
-      "updated_at": "2026-11-25",
-      "note": "PR creation denied by repository Actions permissions; existing branch and patch handed off in issue #42, not a PR. Reviewed helper and test source; remote validation pending. Do not duplicate or retry PR creation without changed permissions."
+      "number": 13,
+      "state": "commented",
+      "updated_at": "2026-12-05",
+      "note": "ddf65c3 now throws error and rejects status !== 0; recommended closure, superseding #42. No CI claim."
+    },
+    {
+      "number": 15,
+      "state": "commented",
+      "updated_at": "2026-12-05",
+      "note": "Current releasing docs use theme:install; old branch superseded. Recommended closure."
     }
   ],
+  "fixes": [],
   "checks": [
-    {
-      "area": "tests",
-      "checked_at": "2026-12-05",
-      "result": "Task 9: reviewed theme-build-channel install/tag/pin assertions and navigation behavior coverage; no independent worthwhile gap selected.",
-      "follow_up": "Static review only; no local install/build/test or remote dispatch."
-    },
-    {
-      "area": "performance",
-      "checked_at": "2026-12-05",
-      "result": "Task 8: reviewed responsive-images bounded workers, digest promise deduplication and copied variants; no measurable opportunity established.",
-      "follow_up": "No benchmarks run; no speculative optimization."
-    },
-    {
-      "area": "ci",
-      "checked_at": "2026-12-05",
-      "result": "Task 4: reviewed ci.yml UX selection, regression stages and theme verification entry; no independent change selected.",
-      "follow_up": "No workflow dispatch or release action."
-    },
-    {
-      "area": "docs",
-      "checked_at": "2026-12-05",
-      "result": "Task 7: reviewed upgrading.md and releasing.md against theme-version script; stale Starter wording already covered by #15.",
-      "follow_up": "Keep existing handoff; do not duplicate."
-    },
     {
       "area": "code",
       "checked_at": "2026-12-05",
-      "result": "Tasks 3/2/1/10/5: eight open issues remain labelled with no new human comments; reviewed CSS failure, navigation and public query boundaries. Existing #42/#15 handoffs remain pending; sole open PR #56 is unrelated.",
-      "follow_up": "Selected tasks and bounded generic sweep complete with no new action. Monthly issue unchanged for genuine noop; existing fixes still await maintainer review and remote CI."
+      "result": "Tasks 7/3/5 plus Task 2: eight labelled open issues, sole unrelated PR #56; reviewed releasing docs, CSS build, navigation, channel tests, responsive-image deduplication and CI. Found ddf65c3 supersedes #13/#15/#42 handoffs; commented #13/#15 and rolled monthly summary to December.",
+      "follow_up": "No source changes or install/build/test; remote CI not dispatched. Existing comments #16/#18/#26 remain pending."
     }
   ],
   "completed_actions": [],
   "priorities": [
     {
-      "task": 6,
-      "item": "Review existing #42 CSS fix handoff",
-      "note": "Await maintainer PR creation from existing branch and remote CI; #15 likewise holds existing docs branch. No duplicate PR attempts."
+      "task": 2,
+      "item": "Confirm resolved handoffs #13/#15/#42",
+      "note": "ddf65c3 supersedes old branches; evidence posted on #13 and #15. Await maintainer closure; no duplicate PR. Static review only."
     }
   ]
 }
