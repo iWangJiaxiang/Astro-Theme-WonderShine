@@ -15,6 +15,7 @@
     "password": "tsx scripts/password.ts",
     "test:browser": "tsx tests/browser/smoke.mjs && node tests/browser/react-lifecycle.mjs",
     "test:loading": "tsx tests/browser/loading-runner.mjs",
+    "recover-save": "tsx scripts/recover-save.ts",
     "doctor": "tsx --env-file-if-exists=.env scripts/doctor.ts",
     "test:site": "tsx --test --test-concurrency=1 tests/templates/*.test.*",
     "setup": "tsx scripts/setup.ts",
