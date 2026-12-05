@@ -2,8 +2,7 @@
 set -euo pipefail
 results="$PWD/apps/studio/test-results/ios-simulator"
 fixture="$PWD/apps/studio/tests/native/ios-accessibility"
-name=$(jq -er .device "$results/result.json")
-udid=$(xcrun simctl list devices available -j | jq -er --arg name "$name" '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name == $name)] | first.udid')
+udid=$(jq -er .udid "$results/result.json")
 xcodegen generate --spec "$fixture/project.yml" --project "$fixture"
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
 xcrun simctl bootstatus "$udid" -b
