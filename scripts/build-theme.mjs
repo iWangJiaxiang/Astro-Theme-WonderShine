@@ -11,5 +11,6 @@ await build({absWorkingDir:process.cwd(),entryPoints:['packages/theme/scripts/as
 await mkdir('packages/theme/assets/dist/css', {recursive:true});
 for(const name of ['base','fancybox','global','index','post','about','archive','equipment','friend','collection','taxonomy','wechat','404-page']) {
   const result=spawnSync(process.execPath,['node_modules/@tailwindcss/cli/dist/index.mjs','-i','packages/theme/styles/'+name+'.css','-o','packages/theme/assets/dist/css/'+(name==='404-page'?'404':name)+'.css','--minify'],{stdio:'inherit'});
-  if(result.status)process.exit(result.status);
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`CSS build failed for ${name}: ${result.signal ?? result.status}`);
 }

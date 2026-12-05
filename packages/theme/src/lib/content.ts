@@ -1,5 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { isPublic } from './queries';
 import { themePath } from './theme-paths';
 import { parse } from 'smol-toml';
 import { renderMarkdown, slugify } from './markdown';
@@ -73,7 +74,7 @@ function pathSegment(value: string, config: DataRecord): string {
 export function normalizeLayout(value: unknown): string | undefined {
   return typeof value === 'string' ? value.replace(/^page\//, '').replace(/\.html$/, '') : undefined;
 }
-function collectAssets(contentRoot: string, assetFiles: string[], documents: Document[], includeDrafts = false): ContentAsset[] {
+function collectAssets(contentRoot: string, assetFiles: string[], documents: Document[], visible: (owner: Document) => boolean): ContentAsset[] {
   const ownersByDirectory = new Map<string, Document[]>();
   for (const doc of documents) {
     if (!/(?:^|\/)_?index(?:\.[^/.]+)?\.md$/.test(doc.relativePath)) continue;
@@ -92,7 +93,7 @@ function collectAssets(contentRoot: string, assetFiles: string[], documents: Doc
       owners = ownersByDirectory.get(directory);
     }
     for (const owner of owners ?? []) {
-      if (owner.draft && !includeDrafts) continue;
+      if (!visible(owner)) continue;
       const suffix = path.posix.relative(directory, relative);
       const asset = { source: filename, path: `${owner.path}${suffix}` };
       owner.assets.push(asset);
@@ -184,7 +185,9 @@ export async function loadSite(options: LoadSiteOptions = {}): Promise<Site> {
     }
   }
   for (const group of byGroup.values()) for (const doc of group) doc.translations = group.filter(other => other !== doc && (options.includeDrafts || !other.draft));
-  const assets = collectAssets(contentRoot, files.filter(filename => !filename.endsWith('.md')), all, options.includeDrafts);
+  const now = Date.now();
+  const assets = collectAssets(contentRoot, files.filter(filename => !filename.endsWith('.md')), all,
+    owner => options.includeDrafts === true || isPublic(owner, { config, sections }, now));
   const visible = all.filter(doc => options.includeDrafts || !doc.draft);
   const paths = new Map<string, string>();
   for (const doc of visible) {
