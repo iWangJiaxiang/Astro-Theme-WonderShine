@@ -71,11 +71,17 @@ try {
         writeFileSync(join(output, 'measurements.json'), JSON.stringify(rows, null, 2));
         return metrics;
       }
+      let bounds;
+      // Chromium can expose DOM nodes before Android draws the form and its accessibility tree.
+      for (let attempt = 0; attempt < 6 && !bounds; attempt++) {
+        adb('shell', 'uiautomator', 'dump', '/sdcard/studio-connection.xml');
+        const tree = adb('shell', 'cat', '/sdcard/studio-connection.xml');
+        writeFileSync(join(output, 'connection-' + scale + '.xml'), tree);
+        const inputNode = tree.match(/<node\b[^>]*class="android.widget.EditText"[^>]*>/)?.[0];
+        bounds = inputNode?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+        if (!bounds) await delay(500);
+      }
       const initial = await capture('start');
-      adb('shell', 'uiautomator', 'dump', '/sdcard/studio-connection.xml');
-      const tree = adb('shell', 'cat', '/sdcard/studio-connection.xml');
-      const inputNode = tree.match(/<node\b[^>]*class="android.widget.EditText"[^>]*>/)?.[0];
-      const bounds = inputNode?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
       assert.ok(bounds, 'Repository URL must be available to Android accessibility');
       const [, left, top, right, bottom] = bounds.map(Number);
       adb('shell', 'input', 'tap', String(Math.round((left + right) / 2)), String(Math.round((top + bottom) / 2)));
