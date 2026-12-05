@@ -378,7 +378,7 @@ jobs:
       STUDIO_VERSION: ${{ needs.prepare.outputs.version }}
       STUDIO_SOURCE: ${{ needs.prepare.outputs.sha }}
       STUDIO_PLATFORM: ${{ matrix.platform }}
-      STUDIO_RELEASE: ${{ needs.prepare.outputs.release }}
+      STUDIO_RELEASE: ${{ needs.prepare.outputs.release == 'true' || (github.ref == 'refs/heads/main' && inputs.upgrade_from != '') }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -405,12 +405,12 @@ jobs:
         run: node apps/studio/scripts/release/desktop-updater.mjs
         env:
           STUDIO_UPDATER_PUBLIC_KEY: ${{ vars.STUDIO_UPDATER_PUBLIC_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ needs.prepare.outputs.release == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ env.STUDIO_RELEASE == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
       - name: Build desktop installers
         run: npm exec -w @wondershine/studio -- tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} -- --locked
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ needs.prepare.outputs.release == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ needs.prepare.outputs.release == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ env.STUDIO_RELEASE == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ env.STUDIO_RELEASE == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
       - name: Native permissions regression
         if: matrix.platform == 'macos-arm64'
         run: cargo test --locked --manifest-path apps/studio/src-tauri/Cargo.toml --features custom-protocol --test http_permissions
