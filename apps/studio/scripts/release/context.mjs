@@ -26,7 +26,9 @@ export function releaseContext(eventName, event, fallback, sha, uploadTestflight
   const release = publish && target === 'all';
   const tag = eventName === 'release' ? event.release?.tag_name : '';
   if (eventName === 'release' && (!tag?.startsWith('studio-v') || event.release?.prerelease || event.release?.draft)) throw new Error('Only stable studio-vX.Y.Z releases are supported');
+  if (eventName === 'release' && event.release.target_commitish !== 'main') throw new Error('Studio Release must target main');
   const version = stableVersion(tag ? tag.slice(8) : (manual && event.inputs?.version) || fallback);
+  if (publish && version !== fallback) throw new Error('Publish the Studio version committed on main');
   return { version, tag: `studio-v${version}`, release: String(release), sha, target,
     iosRelease: String(publish || autoTestflight), testflight: String(autoTestflight || (publish && (target === 'ios' || uploadTestflight))) };
 }

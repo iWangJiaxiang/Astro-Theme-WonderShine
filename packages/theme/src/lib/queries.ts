@@ -7,7 +7,7 @@ export const timestamp = (date?: string) => Math.floor(milliseconds(date) / 1000
 export const byDate = (a: Document, b: Document) => milliseconds(b.date) - milliseconds(a.date) || a.url.localeCompare(b.url);
 
 /** One public-content boundary for lists, feeds, references, and generated routes. */
-export function isPublic(doc: Document, site: Site, now = Date.now()): boolean {
+export function isPublic(doc: Document, site: Pick<Site, 'config' | 'sections'>, now = Date.now()): boolean {
   if (doc.draft || doc.render === false) return false;
   if (['thread', 'topic'].includes(doc.kind) && !site.config.extra?.activity?.enable) return false;
   if (doc.date) {

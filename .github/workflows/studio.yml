@@ -29,6 +29,9 @@ on:
         description: 'Publish: all → GitHub Release; ios → TestFlight only'
         type: boolean
         default: false
+      upgrade_from:
+        description: 'Verify a public Studio version upgrades to the committed candidate (all platforms, main only)'
+        type: string
       performance_runs:
         description: 'Profile the Linux App from one or two Studio CI run IDs, comma separated'
         type: string
@@ -100,6 +103,9 @@ jobs:
             temp/openbox.log
           retention-days: 7
   prepare:
+    permissions:
+      contents: read
+      actions: read
     if: inputs.performance_runs == '' && (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'studio-v'))
     runs-on: ubuntu-24.04
     outputs:
@@ -113,15 +119,43 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '0' || '1' }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
+      - name: Check upgrade rehearsal inputs
+        if: inputs.upgrade_from != ''
+        env:
+          BASELINE: ${{ inputs.upgrade_from }}
+          VALID_TARGET: ${{ github.ref == 'refs/heads/main' && inputs.target == 'all' && !inputs.publish && inputs.version == '' }}
+        run: |
+          test "$VALID_TARGET" = true
+          [[ "$BASELINE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
       - id: context
         run: node apps/studio/scripts/release/context.mjs
         env:
           STUDIO_UPLOAD_TESTFLIGHT: ${{ vars.STUDIO_UPLOAD_TESTFLIGHT }}
+      - name: Verify the signed build belongs to main
+        if: steps.context.outputs.iosRelease == 'true'
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Check prior full verification on the main commit
+        if: steps.context.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/studio.yml/runs?branch=main&head_sha=$GITHUB_SHA&status=completed&per_page=100" --jq '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | .id')
+          for run in $runs; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" | jq -e '
+              [.jobs[] | select(.conclusion == "success") | .name] as $ok |
+              (["verify", "ios", "ios-simulator", "android"] - $ok | length == 0) and
+              ([$ok[] | select(startswith("desktop ("))] | unique | length == 6)' >/dev/null; then
+              echo "Verified Studio on main in run $run"
+              exit 0
+            fi
+          done
+          echo "Run the full Studio checks on this main commit before releasing." >&2
+          exit 1
       - name: Validate GitHub Release source and version
         if: steps.context.outputs.release == 'true'
         run: node apps/studio/scripts/release/preflight.mjs
@@ -329,6 +363,12 @@ jobs:
       - run: node apps/studio/scripts/release/collect.mjs
         env:
           STUDIO_BUNDLE_DIR: apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle
+      - name: Upgrade the public desktop installation
+        if: inputs.upgrade_from != '' && (matrix.platform == 'linux-x64' || matrix.platform == 'windows-x64' || matrix.platform == 'macos-arm64')
+        env:
+          UPGRADE_FROM: ${{ inputs.upgrade_from }}
+          GH_TOKEN: ${{ github.token }}
+        run: python apps/studio/tests/native/released-upgrade.py
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: studio-app-${{ matrix.platform }}
@@ -343,7 +383,7 @@ jobs:
     env:
       STUDIO_VERSION: ${{ needs.prepare.outputs.version }}
       STUDIO_SOURCE: ${{ needs.prepare.outputs.sha }}
-      STUDIO_RELEASE: ${{ needs.prepare.outputs.release }}
+      STUDIO_RELEASE: ${{ needs.prepare.outputs.release == 'true' || inputs.upgrade_from != '' }}
       STUDIO_PLATFORM: android
     steps:
       - uses: actions/checkout@v7.0.1
@@ -355,7 +395,7 @@ jobs:
           node-version: '24'
           cache: npm
       - name: Validate Android signing configuration
-        if: needs.prepare.outputs.release == 'true'
+        if: env.STUDIO_RELEASE == 'true'
         run: node apps/studio/scripts/release/signing-preflight.mjs
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -391,10 +431,10 @@ jobs:
       - run: npm exec -w @wondershine/studio -- tauri android init --ci
       - run: node apps/studio/scripts/release/icons.mjs android
       - name: Debug APK
-        if: needs.prepare.outputs.release != 'true'
+        if: env.STUDIO_RELEASE != 'true'
         run: npm exec -w @wondershine/studio -- tauri android build --ci --debug --apk
       - name: Configure release signing
-        if: needs.prepare.outputs.release == 'true'
+        if: env.STUDIO_RELEASE == 'true'
         run: node apps/studio/scripts/release/android-sign.mjs
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -402,7 +442,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - name: Signed APK
-        if: needs.prepare.outputs.release == 'true'
+        if: env.STUDIO_RELEASE == 'true'
         run: npm exec -w @wondershine/studio -- tauri android build --ci --apk
         env:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
@@ -421,13 +461,13 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Prepare emulator update and wrong-signer APKs
-        if: needs.prepare.outputs.release != 'true'
+        if: env.STUDIO_RELEASE != 'true'
         run: bash apps/studio/tests/native/prepare-android-update.sh
       - name: Allow hardware-accelerated Android emulator
-        if: needs.prepare.outputs.release != 'true'
+        if: env.STUDIO_RELEASE != 'true' || inputs.upgrade_from != ''
         run: sudo chmod a+rw /dev/kvm
       - name: Verify user-confirmed upgrade on Android
-        if: needs.prepare.outputs.release != 'true'
+        if: env.STUDIO_RELEASE != 'true'
         uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           disk-size: 6G
@@ -435,6 +475,18 @@ jobs:
           target: google_apis
           arch: x86_64
           script: node apps/studio/tests/native/android-update.mjs
+      - name: Upgrade the public APK with the signed candidate
+        if: inputs.upgrade_from != ''
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        env:
+          UPGRADE_FROM: ${{ inputs.upgrade_from }}
+          GH_TOKEN: ${{ github.token }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disk-size: 6G
+          script: python3 apps/studio/tests/native/released-upgrade.py
   ios:
     needs: prepare
     runs-on: xcode-27

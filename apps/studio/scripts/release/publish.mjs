@@ -35,6 +35,7 @@ const tagRef = api(`git/ref/tags/${tag}`);
 const commit = tagRef ? api(`commits/${tag}`) : null;
 if (commit && commit.sha !== process.env.STUDIO_SOURCE) throw new Error('Release tag moved to another source commit');
 const existing = api(`releases/tags/${tag}`);
+if (existing && existing.target_commitish !== 'main') throw new Error('Existing Studio Release must target main');
 if (existing?.prerelease) throw new Error('Only stable Studio releases are supported');
 let release = existing ? { isDraft: existing.draft } : null;
 if (release) {
@@ -43,7 +44,10 @@ if (release) {
 } else {
   const notes = 'temp/studio-release-notes.md';
   await writeFile(notes, `WonderShine Studio ${version}\n\nWindows / macOS / Linux / Android 安装包见下方附件。iOS IPA 需要通过 TestFlight / App Store 分发，不能直接安装。\n\n下载前可核对 SHA256SUMS。桌面及 Android 支持在应用内下载并确认安装。\n\nSource: ${process.env.STUDIO_SOURCE}\n`);
-  gh(['release', 'create', tag, '--target', process.env.STUDIO_SOURCE, '--title', `WonderShine Studio ${version}`, '--notes-file', notes, '--draft']);
+  if (!tagRef) {
+    execFileSync('gh', ['api', '--method', 'POST', `repos/${repository}/git/refs`, '-f', `ref=refs/tags/${tag}`, '-f', `sha=${process.env.STUDIO_SOURCE}`], { stdio: 'pipe' });
+  }
+  gh(['release', 'create', tag, '--verify-tag', '--target', 'main', '--title', `WonderShine Studio ${version}`, '--notes-file', notes, '--draft']);
   release = { isDraft: true };
 }
 await writeFile(join(root, 'SHA256SUMS'), assets.map(file => `${file.sha256}  ${file.name}\n`).join(''));
