@@ -294,12 +294,14 @@ test('TestFlight checks tool failures and removes API keys before processing ver
     for (const fixture of [
       { output: 'UPLOAD FAILED with 1 error: SDK version issue. private-issuer-fixture', exit: 0, success: false },
       { output: 'No confirmation from Apple. private-issuer-fixture', exit: 0, success: true },
+      { output: '{"product-errors":[{"code":-19000}]}', exit: 0, success: false, json: true },
+      { output: 'Diagnostic ERROR: telemetry unavailable. private-issuer-fixture', exit: 0, success: true },
       { output: 'UPLOAD SUCCEEDED', exit: 1, success: false },
       { output: 'UPLOAD SUCCEEDED but Validation failed', exit: 0, success: false },
       { output: 'UPLOAD SUCCEEDED', exit: 0, success: true },
       { output: 'No errors uploading', exit: 0, success: true },
     ]) {
-      await writeFile(join(root, 'bin/xcrun'), `#!/usr/bin/env node\nconsole.error(${JSON.stringify(fixture.output)});process.exit(${fixture.exit});\n`, { mode: 0o755 });
+      await writeFile(join(root, 'bin/xcrun'), `#!/usr/bin/env node\nconsole.${fixture.json ? 'log' : 'error'}(${JSON.stringify(fixture.output)});process.exit(${fixture.exit});\n`, { mode: 0o755 });
       const result = spawnSync(process.execPath, [script('testflight')], { cwd: root, env, encoding: 'utf8' });
       assert.equal(result.status === 0, fixture.success);
       assert.doesNotMatch(result.stdout + result.stderr, /private-issuer-fixture|private-p8-fixture|FIXTUREKEY/);
