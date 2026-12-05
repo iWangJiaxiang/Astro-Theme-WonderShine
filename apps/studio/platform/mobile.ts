@@ -45,6 +45,9 @@ export function installMobileShell(native = true): () => void {
   if (native && mobile && viewport) viewport.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
   const update = () => {
     const view = window.visualViewport;
+    if (root.dataset.nativePlatform === 'ios') {
+      root.style.setProperty('--native-layout-height', document.documentElement.clientHeight + 'px');
+    }
     root.style.setProperty('--native-visible-height', `${view?.height ?? innerHeight}px`);
     root.style.setProperty('--native-visible-top', `${view?.offsetTop ?? 0}px`);
     root.style.setProperty('--studio-visible-width', `${view?.width ?? innerWidth}px`);
@@ -70,6 +73,7 @@ export function installMobileShell(native = true): () => void {
     window.visualViewport?.removeEventListener('resize', update);
     window.visualViewport?.removeEventListener('scroll', update);
     window.removeEventListener('resize', update);
+    root.style.removeProperty('--native-layout-height');
     root.style.removeProperty('--native-visible-height');
     root.style.removeProperty('--native-visible-top');
     root.style.removeProperty('--studio-visible-width');
