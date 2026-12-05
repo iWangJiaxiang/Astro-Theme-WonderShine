@@ -65,3 +65,9 @@ fork 的 CI 默认通过 `github.repository` 指向自己的 Release；直接源
 ## 验证范围
 
 构建、测试与打包仅在远程 CI 执行。实际平台结果以对应源码提交的 CI 记录为准；模拟器构建、真实签名、TestFlight 上传和真机安装分别验收。操作步骤与运行记录不纳入此文档。
+
+### 从公开旧版验收候选安装包
+
+将候选版本及锁文件合入并验证后，从 main 手动运行 Studio 全平台工作流，publish 关闭、version 留空，upgrade_from 填已公开的 Studio 版本（如 0.2.0）。GitHub 托管 runner 校验旧安装包的公开摘要，再在 Windows x64、macOS ARM64、Linux x64 和 Android 模拟器上安装旧版、写入测试草稿与本地提交、覆盖安装候选包并重新启动。Android 候选 APK 使用发行证书。该入口产生 CI 验收产物，不创建 Release。
+
+正式发行的 tag、手动输入版本必须与 main 已提交的 Studio 版本相同。TestFlight 验收需要 App Store Connect 返回该版本和 build 的 VALID 状态。测试人员在受邀设备上记录安装的版本与 build，并确认能够打开工作区。

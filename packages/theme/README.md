@@ -10,7 +10,7 @@ Custom CSS: `public/css/custom.css`. Exported components: `@wondershine/theme/co
 
 License: AGPL-3.0-or-later. Source: https://github.com/iWangJiaxiang/Astro-Theme-WonderShine
 
-Install a channel in your blog and commit the resulting manifest and lockfile:
+For a fresh copy of the Starter, run `npm run theme:install` to install the current stable theme and its matching Astro peer. To switch an existing blog, install the selected channel and its required Astro version together, then commit the manifest and lockfile:
 
 | Channel | Audience | Command |
 | --- | --- | --- |

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import * as fs from 'node:fs/promises';
+import fsPromises, * as fs from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -169,6 +170,39 @@ for (const adapter of adapters) {
     await a.clear(); assert.deepEqual(await b.load(), record('two'));
   }));
 }
+
+test('file reader rechecks the current snapshot after two writers replace its directory entry', posix, async t => fixture(async (base, repository) => {
+  const directory = join(base, 'state'), target = join(directory, 'snapshot.json');
+  const first = createFileSummaryStore(directory, [repository]), second = createFileSummaryStore(directory, [repository]);
+  await first.save(record());
+  const a = record('workspace:one', 'First writer'), b = record('workspace:one', 'Second writer');
+  let replaced = false;
+  const originalLstat = fs.lstat;
+  const lookup = t.mock.method(fsPromises, 'lstat', async (...args: Parameters<typeof originalLstat>) => {
+    if (args[0] !== target || replaced) return originalLstat(...args);
+    replaced = true;
+    // Hold the looked-up inode while both writers publish. Return the actual
+    // metadata that a pathname lookup can observe after its entry is unlinked.
+    const old = await fs.open(target, 'r');
+    try {
+      await Promise.all([first.save(a), second.save(b)]);
+      const info = await old.stat();
+      assert.equal(info.nlink, 0);
+      return info;
+    } finally { await old.close(); }
+  });
+  syncBuiltinESMExports();
+  try {
+    const value = await first.load();
+    assert.equal(replaced, true);
+    const current = JSON.parse(await fs.readFile(target, 'utf8'));
+    assert.deepEqual(value, current);
+    assert.deepEqual(value, current.rows[0].title === a.rows[0].title ? a : b);
+  } finally {
+    lookup.mock.restore();
+    syncBuiltinESMExports();
+  }
+}));
 
 test('index fixture waits for an in-flight save even when assertions or persistence fail', async () => {
   for (const fail of [false, true]) {

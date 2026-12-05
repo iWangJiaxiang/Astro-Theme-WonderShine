@@ -1516,6 +1516,7 @@ export const english: Record<string, string> = {
   "不允许访问此文件路径": "Access to this file path is not allowed.",
   "不允许读写符号链接": "Reading or writing symbolic links is not allowed.",
   "文件超过 1 MB 编辑限制": "This file exceeds the 1 MB editing limit.",
+  "保存锁被占用；若服务曾中断，请停服后检查保存日志": "Save lock in use. If the service was interrupted, stop its workers and inspect the save journal.",
   "另一个保存任务正在执行，请稍后重试": "Another save is in progress. Try again shortly.",
   "专栏或合集仍有子内容，不能删除": "Remove the content inside this column or collection before deleting it.",
   "历史备份不允许使用符号链接": "History backups cannot use symbolic links.",
