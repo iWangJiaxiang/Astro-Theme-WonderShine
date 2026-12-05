@@ -47,6 +47,9 @@ try {
       await page.waitForSelector(field, { visible: true });
       async function capture(state) {
         const name = 'font-' + scale + '-' + state;
+        await page.evaluate(() => document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
+        // ADB captures the last frame presented by the system compositor.
+        await delay(500);
         writeFileSync(join(output, name + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p']));
         const metrics = await page.evaluate(selector => {
           const rect = el => el.getBoundingClientRect().toJSON();
