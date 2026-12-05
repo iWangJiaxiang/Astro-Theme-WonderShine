@@ -446,6 +446,9 @@ try {
           language: header.querySelector('select').getBoundingClientRect().toJSON() };
       });
       connectionRows.push(row);
+      assert.equal(row.open, open);
+      assert.equal(row.wordRects.length, 1, 'The product name must wrap between words');
+      assert.ok(row.language.right <= row.header.right + 1, 'The language control must fit the header');
       await page.screenshot({ path: join(screenshots, 'connection-brand-' + width + (open ? '-open' : '-closed') + '.png') });
       if (open) await page.click('.connection-about > summary');
     }
