@@ -47,34 +47,44 @@ export function createFileSummaryStore(privateDirectory: string, forbiddenRoots:
     if (process.platform === 'win32' || typeof process.getuid !== 'function'
       || info.uid !== process.getuid() || (info.mode & 0o777) !== mode) throw unsafe();
   }
-  async function ordinary(path: string, directoryEntry: boolean, privateEntry = false) {
+  async function checkDirectory(path: string): Promise<void> {
     const root = parse(path).root;
     let current = root;
     const rootInfo = await lstat(root);
     if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw unsafe();
-    const parts = path.slice(root.length).split(sep).filter(Boolean);
-    for (let index = 0; index < parts.length; index++) {
-      current = join(current, parts[index]);
+    for (const part of path.slice(root.length).split(sep).filter(Boolean)) {
+      current = join(current, part);
       const info = await lstat(current);
-      const leaf = index === parts.length - 1;
-      if (info.isSymbolicLink() || (leaf && !directoryEntry ? !info.isFile() : !info.isDirectory())) throw unsafe();
-      if (current === directory || leaf && privateEntry) privateMode(info, leaf && !directoryEntry ? 0o600 : 0o700);
-      if (leaf && !directoryEntry && info.nlink !== 1) throw unsafe();
+      if (!info.isDirectory() || info.isSymbolicLink()) throw unsafe();
+      if (current === directory) privateMode(info, 0o700);
     }
   }
+  async function checkFile(path: string): Promise<void> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await checkDirectory(dirname(path));
+      const info = await lstat(path);
+      if (!info.isFile() || info.isSymbolicLink()) throw unsafe();
+      privateMode(info, 0o600);
+      if (info.nlink === 1) return;
+      // A rename can unlink the inode during lstat. Recheck the published path
+      // from its root; temporary files must retain their single link throughout.
+      if (path !== target || info.nlink !== 0) throw unsafe();
+    }
+    throw new Error('Summary preview changed during path check');
+  }
   async function optionalFile(path: string): Promise<boolean> {
-    try { await ordinary(path, false, true); return true; }
+    try { await checkFile(path); return true; }
     catch (error) { if (missing(error)) return false; throw error; }
   }
   async function ensure(): Promise<void> {
     if (process.platform === 'win32') throw unsafe();
-    await ordinary(dirname(directory), true);
+    await checkDirectory(dirname(directory));
     try { await mkdir(directory, { mode: 0o700 }); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
-    await ordinary(directory, true, true);
+    await checkDirectory(directory);
   }
   async function syncDirectory(): Promise<void> {
-    await ordinary(directory, true, true);
+    await checkDirectory(directory);
     const handle = await open(directory, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
     try { privateMode(await handle.stat(), 0o700); await handle.sync(); }
     finally { await handle.close(); }
@@ -118,7 +128,7 @@ export function createFileSummaryStore(privateDirectory: string, forbiddenRoots:
       await checkBoundaries();
       await ensure();
       const temporary = join(directory, '.snapshot-' + randomUUID() + '.tmp');
-      await ordinary(directory, true, true);
+      await checkDirectory(directory);
       const handle = await open(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
       let owned = true;
       try {
@@ -129,7 +139,7 @@ export function createFileSummaryStore(privateDirectory: string, forbiddenRoots:
           await handle.writeFile(text, 'utf8');
           await handle.sync();
         } finally { await handle.close(); }
-        await ordinary(temporary, false, true);
+        await checkFile(temporary);
         await optionalFile(target); // Refuse an existing symlink rather than overwrite it.
         await rename(temporary, target);
         owned = false;
@@ -145,7 +155,7 @@ export function createFileSummaryStore(privateDirectory: string, forbiddenRoots:
       // propagates so the index abandons incremental state and rebuilds safely.
       await checkBoundaries();
       await removeOwn(target);
-      try { await ordinary(directory, true, true); }
+      try { await checkDirectory(directory); }
       catch (error) { if (missing(error)) return; throw error; }
       await syncDirectory();
       // This is not a freshness barrier: another worker can publish after unlink.
