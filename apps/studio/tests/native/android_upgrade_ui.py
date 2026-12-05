@@ -41,7 +41,7 @@ def start_profile(app, remote):
     control(role="android.widget.EditText", tap=True)
     adb("shell", "input", "text", remote)
     control("Connection & commit settings", "连接与提交设置", tap=True)
-    control("Detect default branch", "自动识别默认分支", tap=True)
+    control("Branch", "分支", tap=True)
     adb("shell", "input", "text", "main")
     control("Connection & commit settings", "连接与提交设置", tap=True)
     control("Download and start writing", "下载并开始创作", tap=True)
