@@ -3,6 +3,7 @@ import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:f
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import sharp from 'sharp';
 import { isSiteInput, prepareAssets } from '../scripts/astro-assets';
 
 test('asset snapshots use the requested site, preserve precedence and remove stale files', async t => {
@@ -16,7 +17,8 @@ test('asset snapshots use the requested site, preserve precedence and remove sta
   const content = path.join(root, 'content/articles/example/index.md');
   await writeFile(content, '+++\ntitle="Asset owner"\npath="custom-route"\n+++\nBody');
   await writeFile(path.join(root, 'content/articles/example/index.en.md'), '+++\ntitle="Translation"\npath="en/custom-route"\n+++\nBody');
-  await writeFile(path.join(root, 'content/articles/example/cover.png'), 'bundle-image');
+  const image = await sharp({ create: { width: 9, height: 7, channels: 3, background: '#ab3901' } }).png().toBuffer();
+  await writeFile(path.join(root, 'content/articles/example/cover.png'), image);
   await writeFile(path.join(root, 'static/shared.txt'), 'theme');
   await writeFile(path.join(root, 'public/shared.txt'), 'site');
   await writeFile(path.join(root, 'public/removed.txt'), 'old');
@@ -27,10 +29,27 @@ test('asset snapshots use the requested site, preserve precedence and remove sta
 
   await prepareAssets(root, output);
   assert.equal(await readFile(path.join(output, 'shared.txt'), 'utf8'), 'site');
-  assert.equal(await readFile(path.join(output, 'custom-route/cover.png'), 'utf8'), 'bundle-image');
-  assert.equal(await readFile(path.join(output, 'en/custom-route/cover.png'), 'utf8'), 'bundle-image');
+  assert.deepEqual(await readFile(path.join(output, 'custom-route/cover.png')), image);
+  assert.deepEqual(await readFile(path.join(output, 'en/custom-route/cover.png')), image);
   await assert.rejects(access(path.join(output, '.private')));
   await assert.rejects(access(path.join(output, 'linked.txt')));
+
+  for (const hidden of ['date=2999-01-01', 'render=false', 'draft=true']) {
+    await writeFile(content, `+++\ntitle="Hidden"\npath="custom-route"\n${hidden}\n+++\nBody`);
+    await prepareAssets(root, output);
+    await assert.rejects(access(path.join(output, 'custom-route/cover.png')), { code: 'ENOENT' });
+    assert.deepEqual(await readFile(path.join(output, 'en/custom-route/cover.png')), image);
+    const manifest = JSON.parse(await readFile(path.join(output, '_images/manifest.json'), 'utf8'));
+    assert.ok(!Object.hasOwn(manifest, '/custom-route/cover.png'));
+    assert.ok(manifest['/en/custom-route/cover.png'].webp.length);
+  }
+
+  const variants = JSON.parse(await readFile(path.join(output, '_images/manifest.json'), 'utf8'))['/en/custom-route/cover.png'];
+  await writeFile(path.join(root, 'content/articles/example/index.en.md'), '+++\ntitle="Hidden translation"\ndraft=true\n+++\nBody');
+  await prepareAssets(root, output);
+  for (const variant of [...variants.webp, ...variants.avif]) {
+    await assert.rejects(access(path.join(output, variant.src)), { code: 'ENOENT' });
+  }
 
   await rm(path.join(root, 'public/shared.txt'));
   await rm(path.join(root, 'public/removed.txt'));
@@ -38,14 +57,14 @@ test('asset snapshots use the requested site, preserve precedence and remove sta
   await writeFile(content, '+++\ntitle="Moved owner"\npath="new-route"\n+++\nBody');
   await prepareAssets(root, output);
   assert.equal(await readFile(path.join(output, 'shared.txt'), 'utf8'), 'theme');
-  assert.equal(await readFile(path.join(output, 'new-route/cover.png'), 'utf8'), 'bundle-image');
+  assert.deepEqual(await readFile(path.join(output, 'new-route/cover.png')), image);
   await assert.rejects(access(path.join(output, 'custom-route/cover.png')));
   await assert.rejects(access(path.join(output, 'removed.txt')));
   await assert.rejects(access(path.join(output, '_headers')));
 
   await writeFile(content, '+++\ntitle=\n+++\nBroken');
   await assert.rejects(prepareAssets(root, output), /Invalid TOML/);
-  assert.equal(await readFile(path.join(output, 'new-route/cover.png'), 'utf8'), 'bundle-image');
+  assert.deepEqual(await readFile(path.join(output, 'new-route/cover.png')), image);
 });
 
 test('asset preparation refuses a destination that contains source content', async t => {
