@@ -43,7 +43,10 @@ try {
     await node.asElement().click();
   }
   await clickText(['Posts', '文章']);
-  await page.waitForFunction(() => document.body.innerText.includes('Upgrade check'));
+  await page.waitForFunction(() => document.body.innerText.includes('Upgrade check')).catch(async error => {
+    console.error(stage + ' post library:', await page.evaluate(() => document.body.innerText.slice(-4000)));
+    throw error;
+  });
   console.log(stage + ': opened the saved workspace and found its draft in the post library');
 } finally {
   browser.disconnect();
