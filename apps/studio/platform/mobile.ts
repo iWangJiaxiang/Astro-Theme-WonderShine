@@ -9,7 +9,7 @@ export function installMobileShell(native = true): () => void {
   }
   let systemFont: HTMLSpanElement | undefined;
   let fontObserver: ResizeObserver | undefined;
-  if (root.dataset.nativePlatform === 'ios') {
+  if (root.dataset.nativePlatform === 'ios' && CSS.supports('font', '-apple-system-body')) {
     // WebKit exposes the user's Dynamic Type body size through this system font.
     systemFont = document.createElement('span');
     systemFont.className = 'native-system-font';
@@ -17,7 +17,7 @@ export function installMobileShell(native = true): () => void {
     document.body.append(systemFont);
     const updateFont = () => {
       const size = parseFloat(getComputedStyle(systemFont!).fontSize);
-      if (size > 0) root.style.setProperty('--native-text-scale', (size / 17 * 100) + '%');
+      if (size > 0) root.style.setProperty('--native-text-scale', (Math.max(1, size / 17) * 100) + '%');
     };
     updateFont();
     fontObserver = new ResizeObserver(updateFont);

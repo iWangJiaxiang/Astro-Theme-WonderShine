@@ -11,6 +11,8 @@ const app = 'wang.jiaxiang.wondershine_studio';
 const output = 'apps/studio/test-results/android-accessibility';
 const artifacts = 'temp/studio-artifacts';
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', timeout: args[0] === 'install' ? 120000 : 30000 }).trim();
+// Read the manager state only; dumping the active IME itself can block during startup.
+const imeState = () => adb('shell', "dumpsys input_method | grep -m1 -E '^[[:space:]]*mInputShown='");
 async function waitFor(read, label) {
   for (let i = 0; i < 60; i++) {
     if (await read()) return;
@@ -30,8 +32,10 @@ try {
   adb('install', '-r', join(artifacts, readdirSync(artifacts).find(name => name.endsWith('.apk'))));
   adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
   for (const scale of ['1.0', '1.5']) {
-    adb('shell', 'settings', 'put', 'system', 'font_scale', scale);
     adb('shell', 'am', 'force-stop', app);
+    adb('shell', 'settings', 'put', 'system', 'font_scale', scale);
+    // Allow ActivityManager to finish applying the new system configuration before launch.
+    await delay(1500);
     adb('shell', 'monkey', '-p', app, '1');
     const url = 'http://127.0.0.1:9222';
     await waitFor(async () => {
@@ -67,27 +71,40 @@ try {
         writeFileSync(join(output, 'measurements.json'), JSON.stringify(rows, null, 2));
         return metrics;
       }
-      await capture('start');
-      await page.tap(field);
-      await waitFor(() => /mInputShown=true|mIsInputViewShown=true/.test(adb('shell', 'dumpsys', 'input_method')), 'visible system keyboard');
+      const initial = await capture('start');
+      adb('shell', 'uiautomator', 'dump', '/sdcard/studio-connection.xml');
+      const tree = adb('shell', 'cat', '/sdcard/studio-connection.xml');
+      const inputNode = tree.match(/<node\b[^>]*class="android.widget.EditText"[^>]*>/)?.[0];
+      const bounds = inputNode?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+      assert.ok(bounds, 'Repository URL must be available to Android accessibility');
+      const [, left, top, right, bottom] = bounds.map(Number);
+      adb('shell', 'input', 'tap', String(Math.round((left + right) / 2)), String(Math.round((top + bottom) / 2)));
+      await delay(800);
+      writeFileSync(join(output, 'font-' + scale + '-tap.png'), execFileSync('adb', ['exec-out', 'screencap', '-p']));
+      await page.waitForFunction(s => document.activeElement === document.querySelector(s), {}, field);
+      await page.waitForFunction(height => visualViewport.height < height, {}, initial.viewport[1]);
+      assert.equal(imeState(), 'mInputShown=true', 'System keyboard must be visible');
+      await capture('focused');
       adb('shell', 'input', 'text', 'https://fixture.invalid/blog.git');
-      await page.waitForFunction(s => document.querySelector(s).value.endsWith('/blog.git'), {}, field);
-      await capture('ime');
+      const editing = await capture('ime');
+      assert.equal(editing.value, 'https://fixture.invalid/blog.git', 'System keyboard input must reach the focused URL');
       adb('shell', 'input', 'keyevent', 'BACK');
       // dumpsys also lists previous IME sessions. Capture the actual window and viewport after Back.
       await delay(900);
-      writeFileSync(join(output, 'ime-after-back-' + scale + '.txt'), adb('shell', 'dumpsys', 'input_method'));
+      assert.equal(imeState(), 'mInputShown=false', 'System keyboard must dismiss');
       await capture('dismissed');
     } finally { await browser.disconnect(); }
   }
 } finally {
-  restore('system', 'font_scale', oldScale);
-  restore('secure', 'show_ime_with_hard_keyboard', oldKeyboard);
-  adb('shell', 'am', 'force-stop', app);
+  if (adb('devices').split('\n').some(line => /\sdevice$/.test(line))) {
+    restore('system', 'font_scale', oldScale);
+    restore('secure', 'show_ime_with_hard_keyboard', oldKeyboard);
+    adb('shell', 'am', 'force-stop', app);
+  }
 }
 
 for (const scale of ['1.0', '1.5']) {
-  const [initial, editing, dismissed] = rows.filter(row => row.scale === scale);
+  const [initial, , editing, dismissed] = rows.filter(row => row.scale === scale);
   assert.ok(editing.focused && editing.field.top >= editing.viewport[2] - 1 &&
     editing.field.bottom <= editing.viewport[1] + editing.viewport[2] + 1, 'Focused URL is covered by the IME');
   assert.ok(editing.viewport[1] < initial.viewport[1], 'IME did not reduce the visible viewport');

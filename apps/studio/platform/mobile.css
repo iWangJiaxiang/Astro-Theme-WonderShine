@@ -11,7 +11,10 @@ html[data-native-mobile] .native-shell-connecting {
   flex-direction: column;
   background: var(--wjx-background);
 }
-html[data-native-platform=ios] .native-shell-connecting { min-height: 100dvh; }
+/* WKWebView excludes its safe areas from dvh on the connection screen. */
+html[data-native-platform=ios] .native-shell-connecting {
+  min-height: calc(100dvh + env(safe-area-inset-top) + env(safe-area-inset-bottom));
+}
 html[data-native-mobile] .native-shell-connecting .native-connect {
   flex: 1;
   min-height: 0;
