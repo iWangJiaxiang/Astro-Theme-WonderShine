@@ -14,6 +14,9 @@ try {
  assert.ok(!names.some(name=>name.includes('stale-build-probe')), 'prepack must remove stale generated output');
  for(const name of ['integration.mjs','dist/assets.mjs','assets/dist/css/global.css','defaults/config.toml','locales/theme.toml','src/pages/[...path].astro'])assert.ok(names.includes(name),name);
  assert.ok(!names.some(name=>/^(?:examples|apps|tests|content)\//.test(name)));
+ for (const sheet of ['base', 'fancybox', 'global', 'index', 'post', 'about', 'archive', 'equipment', 'friend', 'collection', 'taxonomy', 'wechat', '404']) {
+   assert.ok(packed.files.some(file => file.path === `assets/dist/css/${sheet}.css` && file.size > 0), sheet);
+ }
  const site=path.join(temporary,'site');
  await cp('examples/starter',site,{recursive:true,filter:file=>!/(?:^|\/)(?:node_modules|dist|\.astro|\.astro-assets)(?:\/|$)/.test(file)});
  const p=JSON.parse(await readFile(path.join(site,'package.json'),'utf8'));
