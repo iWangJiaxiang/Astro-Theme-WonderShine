@@ -20,6 +20,9 @@ html[data-native-mobile] .native-shell-connecting .native-connect {
 }
 /* The iOS layout viewport excludes the system bars. Keep the form scroller between them. */
 html[data-native-platform=ios] .native-shell-connecting {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--native-visible-top, 0px);
   min-height: 0;
   height: calc(var(--native-layout-height, 100dvh) + env(safe-area-inset-top) + env(safe-area-inset-bottom));
   padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
