@@ -534,7 +534,15 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          script: node apps/studio/tests/native/android-update.mjs
+          script: |
+            node apps/studio/tests/native/android-accessibility.mjs
+            node apps/studio/tests/native/android-update.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && env.STUDIO_RELEASE != 'true'
+        with:
+          name: studio-android-accessibility
+          path: apps/studio/test-results/android-accessibility/
+          retention-days: 7
       - name: Upgrade the public APK with the signed candidate
         if: inputs.upgrade_from != ''
         uses: reactivecircus/android-emulator-runner@v2.38.0

@@ -430,6 +430,28 @@ try {
   }
   await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await page.goto(origin, { waitUntil: 'networkidle0' }); await heading('连接创作工作区');
+  const connectionRows = [];
+  for (const width of [320, 390, 1440]) {
+    await setViewport({ width, height: width === 320 ? 568 : width === 390 ? 844 : 900, deviceScaleFactor: 1 });
+    for (const open of [false, true]) {
+      if (open) await page.click('.connection-about > summary');
+      const row = await page.$eval('.connection-brand', header => {
+        const title = header.querySelector('.content-group-title');
+        const word = document.createRange();
+        word.setStart(title.firstChild, 0);
+        word.setEnd(title.firstChild, 'WonderShine'.length);
+        return { width: innerWidth, open: header.querySelector('details').open, font: getComputedStyle(title).fontSize,
+          wordRects: [...word.getClientRects()].map(r => r.toJSON()), header: header.getBoundingClientRect().toJSON(),
+          about: header.querySelector('details').getBoundingClientRect().toJSON(),
+          language: header.querySelector('select').getBoundingClientRect().toJSON() };
+      });
+      connectionRows.push(row);
+      await page.screenshot({ path: join(screenshots, 'connection-brand-' + width + (open ? '-open' : '-closed') + '.png') });
+      if (open) await page.click('.connection-about > summary');
+    }
+  }
+  await fs.writeFile(join(screenshots, 'connection-brand.json'), JSON.stringify(connectionRows, null, 2));
+  await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   const debugPath = join(appData, 'studio-debug.log');
   const toggleDebug = '.debug-settings input[type=checkbox]';
   await page.click('.connection-about > summary');
