@@ -41,16 +41,24 @@ def start_profile(app, remote):
     control(role="android.widget.EditText", tap=True)
     adb("shell", "input", "text", remote)
     control("Connection & commit settings", "连接与提交设置", tap=True)
-    control("Detect default branch", "自动识别默认分支", tap=True)
+    control("Branch", "分支", tap=True)
     adb("shell", "input", "text", "main")
     control("Connection & commit settings", "连接与提交设置", tap=True)
     control("Download and start writing", "下载并开始创作", tap=True)
     # The first offline connection allocates the profile ID; seed that exact checkout.
     control("Initial workspace download failed", "首次下载 Git 工作区失败")
-    directory = "/data/user/0/" + app + "/files/workspaces"
-    records = adb("shell", "ls", directory).split()
-    record, = [item for item in records if re.fullmatch(r"[a-f0-9-]{36}", item)]
-    return directory + "/" + record + "/repo"
+    roots = ["/data/user/0/" + app, "/storage/emulated/0/Android/data/" + app]
+    records = []
+    for root in roots:
+        if subprocess.run(["adb", "shell", "test", "-d", root]).returncode != 0:
+            continue
+        for path in adb("shell", "find", root, "-type", "d", "-name", "workspaces").splitlines():
+            if path.startswith(root + "/"):
+                records.extend(path + "/" + item for item in adb("shell", "ls", path).split()
+                               if re.fullmatch(r"[a-f0-9-]{36}", item))
+    if len(records) != 1:
+        raise RuntimeError(f"Expected one workspace allocated by the installed release, found {records}")
+    return records[0] + "/repo"
 
 def open_draft():
     control("Posts", "文章", tap=True)

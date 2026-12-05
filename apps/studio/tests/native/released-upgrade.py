@@ -11,7 +11,7 @@ import tempfile
 import time
 
 def run(*args):
-    return subprocess.check_output(args, text=True).strip()
+    return subprocess.check_output(args, encoding="utf-8").strip()
 
 def require(condition, message):
     if not condition:
@@ -26,7 +26,10 @@ require(re.fullmatch(r"\d+\.\d+\.\d+", baseline) and
 ext = {"linux-x64": ".deb", "windows-x64": ".exe", "macos-arm64": ".dmg", "android": ".apk"}[platform]
 artifacts = Path("temp/studio-artifacts")
 candidate, = artifacts.glob("*" + ext)
-require(json.loads((artifacts / (platform + ".json")).read_text())["version"] == version, "Candidate version mismatch")
+manifest = json.loads((artifacts / (platform + ".json")).read_text())
+require(manifest["version"] == version and manifest["source"] == os.environ["STUDIO_SOURCE"], "Candidate identity mismatch")
+record, = [f for f in manifest["files"] if f["name"] == candidate.name]
+require(hashlib.sha256(candidate.read_bytes()).hexdigest() == record["sha256"], "Candidate digest mismatch")
 
 def launch(binary, stage):
     args = [str(binary)]
@@ -109,6 +112,8 @@ with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temporary:
     run("git", "-C", repo, "remote", "add", "origin", "https://fixture.invalid/blog.git")
     (repo / "config.toml").write_text('title="Upgrade check site"\nbase_url="https://fixture.invalid"\ndefault_language="en"\n')
     (repo / "data.toml").write_text("")
+    for directory in ["public", "content/pages", "content/collections", "content/notes", "content/threads", "content/topics"]:
+        (repo / directory).mkdir(parents=True)
     run("git", "-C", repo, "add", "config.toml", "data.toml")
     run("git", "-C", repo, "-c", "user.name=QA", "-c", "user.email=qa@example.invalid", "commit", "-q", "--allow-empty", "-m", "unpublished commit")
     commit = run("git", "-C", repo, "rev-parse", "HEAD")
@@ -119,8 +124,8 @@ with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temporary:
         owner = run("adb", "shell", "stat", "-c", "%u:%g", "/data/user/0/" + app)
         run("adb", "shell", "mkdir", "-p", device)
         run("adb", "push", str(repo) + "/.", device)
-        run("adb", "shell", "chown", "-R", owner, "/data/user/0/" + app + "/files/workspaces")
-        run("adb", "shell", "restorecon", "-R", "/data/user/0/" + app + "/files/workspaces")
+        run("adb", "shell", "chown", "-R", owner, device)
+        run("adb", "shell", "restorecon", "-R", device)
         control("Download and start writing", "下载并开始创作", tap=True)
         open_draft()
         run("adb", "shell", "am", "force-stop", app)
