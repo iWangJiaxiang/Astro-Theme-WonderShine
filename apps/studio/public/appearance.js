@@ -1,8 +1,5 @@
 // A classic script runs before the first paint, including the native connection screen.
 (() => {
-  if ('__TAURI_INTERNALS__' in window && /Android|iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0) {
-    document.querySelector('meta[name="viewport"]').content = 'width=device-width, initial-scale=1, viewport-fit=cover';
-  }
   let scheme;
   try {
     scheme = localStorage.getItem('studio-site-scheme');

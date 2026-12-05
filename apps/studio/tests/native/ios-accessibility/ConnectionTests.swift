@@ -27,7 +27,9 @@ final class ConnectionTests: XCTestCase {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
         field.typeText("https://fixture.invalid/blog.git")
-        XCTAssertEqual(field.value as? String, "https://fixture.invalid/blog.git")
+        let typed = NSPredicate(format: "value == %@", "https://fixture.invalid/blog.git")
+        let valueUpdated = XCTNSPredicateExpectation(predicate: typed, object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [valueUpdated], timeout: 5), .completed)
         let edited = field.frame
         let evidence = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         evidence.name = "connection-keyboard"
