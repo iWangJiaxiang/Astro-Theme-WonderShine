@@ -7,6 +7,11 @@ final class ConnectionTests: XCTestCase {
         let field = app.webViews.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 30))
         let initial = field.frame
+        print("Studio app \(app.frame), web view \(app.webViews.firstMatch.frame), field \(initial)")
+        let tree = XCTAttachment(string: app.webViews.firstMatch.debugDescription)
+        tree.name = "connection-layout"
+        tree.lifetime = .keepAlways
+        add(tree)
         let start = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         start.name = "connection-start"
         start.lifetime = .keepAlways
