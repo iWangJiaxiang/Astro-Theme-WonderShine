@@ -1,0 +1,21 @@
+name: StudioAccessibility
+options:
+  bundleIdPrefix: test.wondershine
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  GENERATE_INFOPLIST_FILE: YES
+targets:
+  StudioChecks:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ConnectionTests.swift]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: test.wondershine.studio-checks
+schemes:
+  StudioAccessibility:
+    build:
+      targets:
+        StudioChecks: all
+    test:
+      targets: [StudioChecks]
