@@ -7,6 +7,22 @@ export function installMobileShell(native = true): () => void {
     root.dataset.nativeMobile = 'true';
     root.dataset.nativePlatform = /Android/.test(navigator.userAgent) ? 'android' : 'ios';
   }
+  let systemFont: HTMLSpanElement | undefined;
+  let fontObserver: ResizeObserver | undefined;
+  if (root.dataset.nativePlatform === 'ios' && CSS.supports('font', '-apple-system-body')) {
+    // WebKit exposes the user's Dynamic Type body size through this system font.
+    systemFont = document.createElement('span');
+    systemFont.className = 'native-system-font';
+    systemFont.setAttribute('aria-hidden', 'true');
+    document.body.append(systemFont);
+    const updateFont = () => {
+      const size = parseFloat(getComputedStyle(systemFont!).fontSize);
+      if (size > 0) root.style.setProperty('--native-text-scale', (Math.max(1, size / 17) * 100) + '%');
+    };
+    updateFont();
+    fontObserver = new ResizeObserver(updateFont);
+    fontObserver.observe(systemFont);
+  }
   // Keyboard navigation keeps its focus ring. A dialog or route that moves
   // focus after a tap should not paint an unrelated control as selected.
   let pointerTarget: EventTarget | null = null;
@@ -29,6 +45,9 @@ export function installMobileShell(native = true): () => void {
   if (native && mobile && viewport) viewport.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
   const update = () => {
     const view = window.visualViewport;
+    if (root.dataset.nativePlatform === 'ios') {
+      root.style.setProperty('--native-layout-height', document.documentElement.clientHeight + 'px');
+    }
     root.style.setProperty('--native-visible-height', `${view?.height ?? innerHeight}px`);
     root.style.setProperty('--native-visible-top', `${view?.offsetTop ?? 0}px`);
     root.style.setProperty('--studio-visible-width', `${view?.width ?? innerWidth}px`);
@@ -41,6 +60,9 @@ export function installMobileShell(native = true): () => void {
   update();
   return () => {
     clearRing();
+    fontObserver?.disconnect();
+    systemFont?.remove();
+    root.style.removeProperty('--native-text-scale');
     document.removeEventListener('pointerdown', onPointer, true);
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('focusin', onFocus, true);
@@ -51,6 +73,7 @@ export function installMobileShell(native = true): () => void {
     window.visualViewport?.removeEventListener('resize', update);
     window.visualViewport?.removeEventListener('scroll', update);
     window.removeEventListener('resize', update);
+    root.style.removeProperty('--native-layout-height');
     root.style.removeProperty('--native-visible-height');
     root.style.removeProperty('--native-visible-top');
     root.style.removeProperty('--studio-visible-width');

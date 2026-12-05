@@ -8,6 +8,7 @@ on:
         default: 'off'
         options:
           - 'off'
+          - current
           - before
           - prototype
           - after
@@ -40,6 +41,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Select the requested Studio presentation
+        if: inputs.studio_ux != 'current'
         env:
           STAGE: ${{ inputs.studio_ux }}
         run: |
@@ -69,7 +71,7 @@ jobs:
           STUDIO_UX_CAPTURE: '1'
           STUDIO_UX_GROUP: ${{ inputs.studio_ux_group }}
           STUDIO_UX_EXTRA: ${{ inputs.studio_ux_extra && '1' || '0' }}
-          STUDIO_UX_STAGE: ${{ inputs.studio_ux }}
+          STUDIO_UX_STAGE: ${{ inputs.studio_ux == 'current' && 'after' || inputs.studio_ux }}
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:

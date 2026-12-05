@@ -3,6 +3,7 @@ set -euo pipefail
 # Reuse the runner's debug keystore. Only the emulator ABI is needed.
 version="$(node -e 'console.log((Number(process.env.STUDIO_VERSION.split(".")[0])+1)+".0.0")')"
 npm exec -w @wondershine/studio -- tauri android build --ci --debug --apk --target x86_64 --config "{\"version\":\"$version\"}"
+apps/studio/src-tauri/gen/android/gradlew --stop
 apk="$(find apps/studio/src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -type f -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)"
 test -s "$apk"
 other="$RUNNER_TEMP/studio-other-signer.apk"
