@@ -534,7 +534,15 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          script: node apps/studio/tests/native/android-update.mjs
+          script: |
+            node apps/studio/tests/native/android-accessibility.mjs
+            node apps/studio/tests/native/android-update.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && env.STUDIO_RELEASE != 'true'
+        with:
+          name: studio-android-accessibility
+          path: apps/studio/test-results/android-accessibility/
+          retention-days: 7
       - name: Upgrade the public APK with the signed candidate
         if: inputs.upgrade_from != ''
         uses: reactivecircus/android-emulator-runner@v2.38.0
@@ -650,7 +658,7 @@ jobs:
     needs: [prepare, ios]
     if: github.event_name == 'push' || needs.prepare.outputs.iosRelease != 'true'
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
@@ -671,6 +679,10 @@ jobs:
         run: |
           tar -xzf temp/studio-simulator/ios-simulator-*.app.tar.gz -C temp/studio-simulator
           node apps/studio/scripts/release/simulator-smoke.mjs temp/studio-simulator
+      - name: Check Studio with the iOS keyboard and accessibility text sizes
+        run: |
+          command -v xcodegen || brew install xcodegen
+          bash apps/studio/tests/native/ios-accessibility/run.sh
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -684,7 +696,7 @@ jobs:
       needs.verify.result == 'success' && needs.ios.result == 'success' &&
       (needs.ios-simulator.result == 'success' || (github.event_name != 'push' && needs.ios-simulator.result == 'skipped'))
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
