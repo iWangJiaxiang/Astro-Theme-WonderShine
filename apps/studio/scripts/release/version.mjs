@@ -12,6 +12,7 @@ if (iosBuildNumber !== undefined) {
 }
 for (const file of ['apps/studio/package.json', 'apps/studio/src-tauri/tauri.conf.json']) {
   const json = JSON.parse(readFileSync(file, 'utf8'));
+  if (process.env.STUDIO_RELEASE === 'true' && json.version !== version) throw new Error('Commit the Studio version in ' + file);
   json.version = version;
   if (file.endsWith('tauri.conf.json') && iosBuildNumber) {
     json.bundle ??= {};
@@ -22,11 +23,14 @@ for (const file of ['apps/studio/package.json', 'apps/studio/src-tauri/tauri.con
 }
 const lockFile = 'package-lock.json';
 const lock = JSON.parse(readFileSync(lockFile, 'utf8'));
+if (process.env.STUDIO_RELEASE === 'true' && lock.packages['apps/studio'].version !== version) throw new Error('Commit the Studio version in ' + lockFile);
 lock.packages['apps/studio'].version = version;
 writeFileSync(lockFile, `${JSON.stringify(lock, null, 2)}\n`);
 for (const file of ['apps/studio/src-tauri/Cargo.toml', 'apps/studio/src-tauri/Cargo.lock']) {
   const text = readFileSync(file, 'utf8');
   const pattern = /(name = "wondershine-studio"\s+version = ")[^"]+(")/;
   if (!pattern.test(text)) throw new Error(`Studio version not found in ${file}`);
-  writeFileSync(file, text.replace(pattern, (_, before, after) => `${before}${version}${after}`));
+  const stamped = text.replace(pattern, (_, before, after) => `${before}${version}${after}`);
+  if (process.env.STUDIO_RELEASE === 'true' && stamped !== text) throw new Error('Commit the Studio version in ' + file);
+  writeFileSync(file, stamped);
 }

@@ -35,6 +35,7 @@ const tagRef = api(`git/ref/tags/${tag}`);
 const commit = tagRef ? api(`commits/${tag}`) : null;
 if (commit && commit.sha !== process.env.STUDIO_SOURCE) throw new Error('Release tag moved to another source commit');
 const existing = api(`releases/tags/${tag}`);
+if (existing && existing.target_commitish !== 'main') throw new Error('Existing Studio Release must target main');
 if (existing?.prerelease) throw new Error('Only stable Studio releases are supported');
 let release = existing ? { isDraft: existing.draft } : null;
 if (release) {

@@ -12,5 +12,6 @@ const commit = tagRef ? api(`commits/${tag}`) : null;
 if (commit && commit.sha !== process.env.STUDIO_SOURCE) throw new Error('Release tag belongs to another source commit; choose a new version or run from that tag');
 const release = api(`releases/tags/${tag}`);
 if (release?.assets.some(asset => asset.name === 'studio-release.json')) throw new Error('This Studio release is already complete. Choose a new version.');
+if (release && release.target_commitish !== 'main') throw new Error('Existing Studio Release must target main');
 if (release?.prerelease) throw new Error('Studio App distribution currently supports stable releases only');
 console.log('Release source and version are valid; each platform checks its own signing configuration.');

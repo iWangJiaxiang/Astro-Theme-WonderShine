@@ -103,6 +103,9 @@ jobs:
             temp/openbox.log
           retention-days: 7
   prepare:
+    permissions:
+      contents: read
+      actions: read
     if: inputs.performance_runs == '' && (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'studio-v'))
     runs-on: ubuntu-24.04
     outputs:
@@ -136,6 +139,23 @@ jobs:
       - name: Verify the signed build belongs to main
         if: steps.context.outputs.iosRelease == 'true'
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Check prior full verification on the main commit
+        if: steps.context.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/studio.yml/runs?branch=main&head_sha=$GITHUB_SHA&status=completed&per_page=100" --jq '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | .id')
+          for run in $runs; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" | jq -e '
+              [.jobs[] | select(.conclusion == "success") | .name] as $ok |
+              (["verify", "ios", "ios-simulator", "android"] - $ok | length == 0) and
+              ([$ok[] | select(startswith("desktop ("))] | unique | length == 6)' >/dev/null; then
+              echo "Verified Studio on main in run $run"
+              exit 0
+            fi
+          done
+          echo "Run the full Studio checks on this main commit before releasing." >&2
+          exit 1
       - name: Validate GitHub Release source and version
         if: steps.context.outputs.release == 'true'
         run: node apps/studio/scripts/release/preflight.mjs
