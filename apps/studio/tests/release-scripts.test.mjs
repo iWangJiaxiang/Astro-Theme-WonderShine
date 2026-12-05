@@ -8,6 +8,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { stableVersion, releaseContext } from '../scripts/release/context.mjs';
 import { validateIOSSdk, validateIOSExportCompliance } from '../scripts/release/verify-ios-sdk.mjs';
 import { validateSigningConfiguration } from '../scripts/release/signing-preflight.mjs';
+import { checkTestFlight } from '../scripts/release/testflight-status.mjs';
 import { nextTestFlightBuildNumber } from '../scripts/release/testflight-build-number.mjs';
 
 const script = name => fileURLToPath(new URL(`../scripts/release/${name}.mjs`, import.meta.url));
@@ -305,4 +306,23 @@ test('TestFlight requires explicit Apple success even with exit zero, and always
       await assert.rejects(readFile(join(root, 'studio-appstore/private_keys/AuthKey_FIXTUREKEY.p8')), { code: 'ENOENT' });
     }
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('TestFlight requires Apple to validate the exact version and build', async () => {
+  const metadata = { CFBundleIdentifier: 'fixture.app', CFBundleShortVersionString: '1.0.0', CFBundleVersion: '1' };
+  const get = state => async (resource, params) => {
+    if (resource === 'apps') {
+      assert.equal(params['filter[bundleId]'], metadata.CFBundleIdentifier);
+      return { data: [{ id: 'app' }] };
+    }
+    assert.equal(params['filter[app]'], 'app');
+    assert.equal(params['filter[preReleaseVersion.version]'], '1.0.0');
+    assert.equal(params['filter[version]'], '1');
+    return {
+      data: [{ attributes: { version: '1', processingState: state }, relationships: { preReleaseVersion: { data: { id: 'release' } } } }],
+      included: [{ type: 'preReleaseVersions', id: 'release', attributes: { version: '1.0.0' } }],
+    };
+  };
+  await checkTestFlight(metadata, get('VALID'));
+  await assert.rejects(checkTestFlight(metadata, get('INVALID')), /Apple processing INVALID/);
 });
