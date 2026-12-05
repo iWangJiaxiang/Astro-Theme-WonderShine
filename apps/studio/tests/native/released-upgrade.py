@@ -11,7 +11,7 @@ import tempfile
 import time
 
 def run(*args):
-    return subprocess.check_output(args, text=True).strip()
+    return subprocess.check_output(args, encoding="utf-8").strip()
 
 def require(condition, message):
     if not condition:
@@ -26,7 +26,10 @@ require(re.fullmatch(r"\d+\.\d+\.\d+", baseline) and
 ext = {"linux-x64": ".deb", "windows-x64": ".exe", "macos-arm64": ".dmg", "android": ".apk"}[platform]
 artifacts = Path("temp/studio-artifacts")
 candidate, = artifacts.glob("*" + ext)
-require(json.loads((artifacts / (platform + ".json")).read_text())["version"] == version, "Candidate version mismatch")
+manifest = json.loads((artifacts / (platform + ".json")).read_text())
+require(manifest["version"] == version and manifest["source"] == os.environ["STUDIO_SOURCE"], "Candidate identity mismatch")
+record, = [f for f in manifest["files"] if f["name"] == candidate.name]
+require(hashlib.sha256(candidate.read_bytes()).hexdigest() == record["sha256"], "Candidate digest mismatch")
 
 def launch(binary, stage):
     args = [str(binary)]
