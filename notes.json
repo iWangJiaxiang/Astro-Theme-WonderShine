@@ -40,9 +40,9 @@
   "checks": [
     {
       "area": "code",
-      "checked_at": "2026-12-05",
-      "result": "Tasks 7/3/5 plus Task 2: eight labelled open issues, sole unrelated PR #56; reviewed releasing docs, CSS build, navigation, channel tests, responsive-image deduplication and CI. Found ddf65c3 supersedes #13/#15/#42 handoffs; commented #13/#15 and rolled monthly summary to December.",
-      "follow_up": "No source changes or install/build/test; remote CI not dispatched. Existing comments #16/#18/#26 remain pending."
+      "checked_at": "2026-12-06",
+      "result": "Tasks 9/5/7: reviewed channel integration tests, responsiveness budgets, CSS build failure handling, release helpers, CI and upgrade docs. Corrected upgrade guidance to distinguish locked builds from explicit theme:update; docs-only draft PR prepared on repo-assist/basics-upgrade-channel-20261206.",
+      "follow_up": "Remote build/test not executed: no authorized dispatch tool; diff check passed. Existing issue handoffs unchanged; sole existing PR #56 unrelated."
     }
   ],
   "completed_actions": [],
