@@ -10,10 +10,21 @@ export interface LoadSiteOptions { root?: string; includeDrafts?: boolean; }
 
 export function parseFrontmatter(source: string, filename = 'document'): { data: DataRecord; body: string } {
   const normalized = source.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-  const match = /^\+\+\+\s*\n([^]*?)\n\+\+\+(?:\n|$)/.exec(normalized);
-  if (!match) throw new Error(`Expected TOML frontmatter in ${filename}`);
-  try { return { data: parse(match[1]), body: normalized.slice(match[0].length) }; }
-  catch (error) { throw new Error(`Invalid TOML frontmatter in ${filename}: ${error instanceof Error ? error.message : error}`); }
+  const opening = /^\+\+\+[ \t]*\n/.exec(normalized);
+  if (!opening) throw new Error(`Expected TOML frontmatter in ${filename}`);
+  const closing = /^\+\+\+[ \t]*(?:\n|$)/gm;
+  closing.lastIndex = opening[0].length;
+  let parseError: unknown;
+  for (let match = closing.exec(normalized); match; match = closing.exec(normalized)) {
+    try {
+      return { data: parse(normalized.slice(opening[0].length, match.index)), body: normalized.slice(closing.lastIndex) };
+    } catch (error) {
+      // A delimiter line can also occur inside a TOML multiline string.
+      parseError ??= error;
+    }
+  }
+  if (parseError) throw new Error(`Invalid TOML frontmatter in ${filename}: ${parseError instanceof Error ? parseError.message : parseError}`);
+  throw new Error(`Expected closing TOML frontmatter delimiter in ${filename}`);
 }
 
 async function readToml(filename: string, optional = false): Promise<DataRecord> {
