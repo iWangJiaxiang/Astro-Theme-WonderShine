@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { parse as parseToml } from 'smol-toml';
 const parse = (text: string) => JSON.parse(JSON.stringify(parseToml(text)));
-import { patchToml, splitDocument, updateDocument } from '../server/content.js';
+import { patchToml, removeTomlFields, splitDocument, updateDocument } from '../server/content.js';
 
 test('patches one scalar without rewriting comments, unknown fields or multiline strings', () => {
   const source = '# title comment\ntitle = "Old" # inline\nunknown = 42\n[extra]\ntext = """hello\nworld"""\n';
@@ -42,4 +42,14 @@ test('every theme sample Markdown document roundtrips unchanged', async () => {
     const source = await readFile(new URL(name, base), 'utf8');
     assert.equal(updateDocument(source, {}, splitDocument(source).body), source, name);
   }
+});
+
+test('editing nested paths preserves quoted keys containing dots', () => {
+  const original = '"extra.cover" = "literal"\n[extra]\ncover = "old"\n["extra.about"]\ntitle = "literal table"\n';
+  const edited = patchToml(original, { 'extra.cover': 'new', 'extra.about.title': 'nested' });
+  assert.deepEqual(parse(edited), { 'extra.cover': 'literal', extra: { cover: 'new', about: { title: 'nested' } }, 'extra.about': { title: 'literal table' } });
+  assert.deepEqual(parse(removeTomlFields(edited, ['extra.cover'])).extra, { about: { title: 'nested' } });
+  assert.equal(parse(removeTomlFields(edited, ['extra.cover']))['extra.cover'], 'literal');
+  const inline = 'extra = { keep = true }';
+  assert.equal(removeTomlFields(inline, ['extra.absent.child']), inline);
 });

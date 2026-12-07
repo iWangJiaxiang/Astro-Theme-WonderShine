@@ -21,7 +21,20 @@ function inline(value: unknown): string {
   if (value && typeof value === 'object') return `{ ${Object.entries(value).map(([k, v]) => `${JSON.stringify(k)} = ${inline(v)}`).join(', ')} }`;
   throw new Error('配置值只能包含文本、数字、布尔值、列表或对象');
 }
-const keyPath = (key: AST.TOMLKey) => key.keys.map(k => k.type === 'TOMLBare' ? k.name : k.value).join('.');
+// Quoted TOML keys may contain literal dots that are not path separators.
+const pathSegment = (name: string) => /^[\w-]+$/.test(name) ? name : JSON.stringify(name);
+const keyPath = (key: AST.TOMLKey) => key.keys.map(k => pathSegment(k.type === 'TOMLBare' ? k.name : k.value)).join('.');
+
+function tableEntries(nodes: (AST.TOMLTable | AST.TOMLKeyValue)[]) {
+  const entries: { path: string; node: AST.TOMLKeyValue }[] = [];
+  for (const node of nodes) {
+    if (node.type === 'TOMLKeyValue') entries.push({ path: keyPath(node.key), node });
+    else if (node.kind === 'standard' && !node.resolvedKey.some(k => typeof k === 'number')) {
+      for (const item of node.body) entries.push({ path: `${keyPath(node.key)}.${keyPath(item.key)}`, node: item });
+    }
+  }
+  return entries;
+}
 
 /** Patch syntax ranges, never serialize the whole source document. */
 export function patchToml(source: string, changes: Record<string, unknown>): string {
@@ -35,13 +48,7 @@ export function patchToml(source: string, changes: Record<string, unknown>): str
     const data = parse(result);
     if (isDeepStrictEqual(JSON.parse(JSON.stringify(getValue(data, path) ?? null)), JSON.parse(JSON.stringify(value)))) continue;
     const nodes = parseForESLint(result).ast.body[0].body;
-    const entries: { path: string; node: AST.TOMLKeyValue }[] = [];
-    for (const node of nodes) {
-      if (node.type === 'TOMLKeyValue') entries.push({ path: keyPath(node.key), node });
-      else if (node.kind === 'standard' && !node.resolvedKey.some(k => typeof k === 'number')) {
-        for (const item of node.body) entries.push({ path: `${node.resolvedKey.join('.')}.${keyPath(item.key)}`, node: item });
-      }
-    }
+    const entries = tableEntries(nodes);
     const entry = entries.find(e => e.path === path);
     if (entry) {
       const [start, end] = entry.node.value.range;
@@ -73,7 +80,7 @@ export function patchToml(source: string, changes: Record<string, unknown>): str
       result = patchToml(result, { [path]: value });
       continue;
     }
-    const parent = tables.filter(t => t.kind === 'standard' && path.startsWith(`${keyPath(t.key)}.`))
+    const parent = tables.filter(t => t.kind === 'standard' && !t.resolvedKey.some(k => typeof k === 'number') && path.startsWith(`${keyPath(t.key)}.`))
       .sort((a, b) => keyPath(b.key).length - keyPath(a.key).length)[0];
     const lineEnd = parent ? result.indexOf('\n', parent.range[1]) : -1;
     const position = parent ? (lineEnd === -1 ? result.length : lineEnd + 1) : (tables[0]?.range[0] ?? result.length);
@@ -89,11 +96,7 @@ export function removeTomlFields(source: string, paths: string[]): string {
   let result = source;
   for (const path of paths) {
     const nodes = parseForESLint(result).ast.body[0].body;
-    const entries: { path: string; node: AST.TOMLKeyValue }[] = [];
-    for (const node of nodes) {
-      if (node.type === 'TOMLKeyValue') entries.push({ path: keyPath(node.key), node });
-      else if (node.kind === 'standard') for (const item of node.body) entries.push({ path: `${node.resolvedKey.join('.')}.${keyPath(item.key)}`, node: item });
-    }
+    const entries = tableEntries(nodes);
     const entry = entries.find(value => value.path === path);
     if (entry) {
       result = result.slice(0, entry.node.range[0]) + result.slice(entry.node.range[1]);
@@ -101,7 +104,9 @@ export function removeTomlFields(source: string, paths: string[]): string {
     }
     const ancestor = entries.find(value => path.startsWith(`${value.path}.`) && value.node.value.type === 'TOMLInlineTable');
     if (ancestor) {
-      const value = structuredClone(getValue(parse(result), ancestor.path)) as Record<string, unknown>;
+      const data = parse(result);
+      if (getValue(data, path) === undefined) continue;
+      const value = structuredClone(getValue(data, ancestor.path)) as Record<string, unknown>;
       const tail = path.slice(ancestor.path.length + 1).split('.');
       let cursor = value;
       for (const key of tail.slice(0, -1)) cursor = cursor[key] as Record<string, unknown>;
