@@ -46,17 +46,17 @@
   "checks": [
     {
       "area": "code",
-      "checked_at": "2026-12-06",
-      "result": "Tasks 10/3/2: verified all 9 open issues and sole unrelated PR #56; read comments on outstanding handoffs. #39 historical signal explained against current CSS checks. Task 3 substituted Task 2; fixed duplicate monthly summary and invalid PR reference to actual #64 handoff.",
-      "follow_up": "No source changes or build/test execution. #64 review and remote validation remain maintainer handoff; no duplicate PR."
+      "checked_at": "2026-12-07",
+      "result": "Tasks 9/3/4 and 2 fallback: issues unchanged; PRs #56/#66 open. Reviewed channel/release tests, CSS failure handling, CI/source checks. Generic 8/10/7/5: image caching/deduplication covered; #66 covers #64 docs; reviewed upgrade commands and image fallbacks. No separate change selected.",
+      "follow_up": "Remote CI required; no builds/tests run. Consider CSS subprocess regression coverage later. Assessment-only run; no monthly update."
     }
   ],
   "completed_actions": [],
   "priorities": [
     {
       "task": 2,
-      "item": "Follow up #64 documentation handoff and resolved #13/#15/#42",
-      "note": "#64 is a branch handoff issue, not an open PR; Actions PR creation was denied. Do not duplicate. Remote CI pending; wait for maintainer/new activity."
+      "item": "Track #64 upgrade documentation handoff covered by contributor PR #66",
+      "note": "PR #66 explicitly includes explicit channel-update documentation. Avoid duplicate work; await merge or new maintainer activity. Existing issue closure recommendations remain pending."
     }
   ]
 }
