@@ -5,7 +5,7 @@ import TopicLinks from '../TopicLinks.astro';
 import {commentsEnabled} from '../../lib/comments';
 import {utcDateTitle} from '../../lib/date-display';
 import {localizeConfig,localizeUrl,t} from '../../lib/locale';
-import {activeTimestamp,cover,formatDateTime,plain,threads,timestamp} from '../../lib/queries';
+import {activeMilliseconds,cover,formatDateTime,plain,threads} from '../../lib/queries';
 import type {Site} from '../../lib/types';
 import type {homeRecommendations} from './data';
 
@@ -42,7 +42,7 @@ const aboveFold=!(top.above?.enable_above??top.above?.enable);
     <header><h2 id="home-threads-title">{t('recent_threads',lang,site,'activity')}</h2>
       <a class="home-threads-more" href={localizeUrl('/threads/',lang,site)}>{tr('ui_more')} <span aria-hidden="true">›</span></a></header>
     {recent.length ? <div class="home-feed-clip"><ol>{recent.map(thread=>{
-      const date=activeTimestamp(thread)>timestamp(thread.date)?thread.updated:thread.date;
+      const date=activeMilliseconds(thread)>Date.parse(thread.date ?? '')?thread.updated:thread.date;
       return <li data-thread-id={thread.extra.id}>
         <div class="home-thread-meta"><time datetime={date} title={utcDateTitle(date)}>{formatDateTime(date,lang)}</time>
           {commentsEnabled(config,thread)&&<a class="home-thread-comment" href={thread.url+'#post-comment'}><i class="icon-chat--fill" aria-hidden="true"/> {tr('comments')}</a>}</div>

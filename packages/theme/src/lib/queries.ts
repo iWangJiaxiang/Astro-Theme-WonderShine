@@ -26,7 +26,7 @@ export function activeMilliseconds(doc: Document, now = Date.now()): number {
 export const activeTimestamp = (doc: Document, now = Date.now()) => Math.floor(activeMilliseconds(doc, now) / 1000);
 
 export const articles = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'article' && isPublic(d, site)).sort(byDate);
-export const threads = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'thread' && isPublic(d, site)).sort((a,b) => activeTimestamp(b) - activeTimestamp(a) || byDate(a,b));
+export const threads = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'thread' && isPublic(d, site)).sort((a,b) => activeMilliseconds(b) - activeMilliseconds(a) || byDate(a,b));
 export const topics = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'topic' && isPublic(d, site));
 export const events = (site: Site, lang: string) => [...articles(site,lang), ...threads(site,lang)].sort(byDate);
 export const topicItems = (site: Site, topic: Document) => isPublic(topic, site) && topic.extra.id ? events(site,topic.lang).filter(d => Array.isArray(d.extra.topics) && d.extra.topics.includes(topic.extra.id)) : [];
@@ -54,11 +54,19 @@ export function formatDateTime(date?: string, lang = 'zh-CN') {
 
 export function activitySummary(site: Site, lang: string) {
   const recent = threads(site, lang);
+  const posts = articles(site, lang);
+  const counts = new Map<string, number>();
+  for (const doc of [...posts, ...recent]) {
+    if (!Array.isArray(doc.extra.topics)) continue;
+    for (const id of new Set(doc.extra.topics)) {
+      if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
   return {
-    articleCount: articles(site, lang).length,
+    articleCount: posts.length,
     threadCount: recent.length,
     recent: recent.slice(0, 4),
-    topics: topics(site, lang).map(topic => ({ topic, count: topicItems(site, topic).length })),
+    topics: topics(site, lang).map(topic => ({ topic, count: counts.get(topic.extra.id) ?? 0 })),
   };
 }
 
