@@ -20,7 +20,7 @@ import { randomBytes } from 'node:crypto';
 const studio = fileURLToPath(new URL('../../', import.meta.url));
 const base = await mkdtemp(join(tmpdir(), 'studio-form-audit-'));
 const uxCapture = process.env.STUDIO_UX_CAPTURE === '1';
-const templates = uxCapture ? new Set(JSON.parse(await readFile(new URL('../../../../artifacts/ui-ux/20261201/templates.json', import.meta.url), 'utf8'))) : new Set();
+const templates = uxCapture ? new Set(JSON.parse(await readFile(new URL('./fixtures/ui-ux/templates.json', import.meta.url), 'utf8'))) : new Set();
 const screenshots = join(studio, 'test-results', uxCapture ? 'ux-capture' : 'form-audit');
 await mkdir(screenshots, { recursive: true });
 await prepareBrowserFixture(join(base, 'site'));

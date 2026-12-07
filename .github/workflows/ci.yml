@@ -45,7 +45,7 @@ jobs:
         env:
           STAGE: ${{ inputs.studio_ux }}
         run: |
-          for patch in artifacts/ui-ux/20261201/{prototype,guide,selection}.patch; do
+          for patch in apps/studio/tests/browser/fixtures/ui-ux/{prototype,guide,selection}.patch; do
             if git apply --reverse --check "$patch" 2>/dev/null; then
               if [[ "$STAGE" == before ]]; then git apply --reverse "$patch"; fi
             else
