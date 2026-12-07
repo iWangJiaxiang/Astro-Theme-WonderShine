@@ -9,8 +9,11 @@ export async function migrateSite(sourcePath: string, destinationPath: string, t
   const parent = await realpath(dirname(destination));
   const target = relative(source, join(parent, basename(destination)));
   if (!isAbsolute(target) && target !== '..' && !target.startsWith('..' + sep)) throw new Error('Choose a new directory outside the source site.');
-  await readFile(join(source, 'config.toml'), 'utf8');
-  await lstat(join(source, 'content'));
+  const configFile = join(source, 'config.toml');
+  if (!(await lstat(configFile)).isFile() || !(await lstat(join(source, 'content'))).isDirectory()) {
+    throw new Error('Expected a regular config.toml file and content directory in the source site.');
+  }
+  const originalConfig = await readFile(configFile, 'utf8');
   const archive = await realpath(themeArchive);
   await mkdir(destination); // Exclusive creation: an existing site is never overwritten.
   const copy = async (from: string, to: string) => cp(from, to, { recursive: true, filter: async file => {
@@ -24,7 +27,7 @@ export async function migrateSite(sourcePath: string, destinationPath: string, t
     try { const stat = await lstat(join(source, dir)); if (stat.isDirectory()) await copy(join(source, dir), join(destination, 'public')); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   }
-  const config = removeTomlFields(await readFile(join(source, 'config.toml'), 'utf8'), ['theme', 'compile_sass', 'build_search_index', 'minify_html']);
+  const config = removeTomlFields(originalConfig, ['theme', 'compile_sass', 'build_search_index', 'minify_html']);
   await writeFile(join(destination, 'config.toml'), config);
   let documents = 0;
   async function convert(directory: string) {
