@@ -20,7 +20,12 @@ test('migration preserves source bytes and URLs while Studio edits the new forma
  await writeFile(join(source,'static/admin/index.html'),'legacy admin');
  await writeFile(join(source,'static/uploads/image.svg'),'<svg xmlns="http://www.w3.org/2000/svg"/>');
  const archive=join(root,'theme.tgz'),aliases=join(root,'aliases.json');await writeFile(archive,'fixture');await writeFile(aliases,JSON.stringify({'/articles/example/':{'new-heading':'old-heading'}}));
+ await mkdir(join(source, 'public/.state'), { recursive: true });
+ await writeFile(join(source, 'public/.state/private'), 'hidden');
  await migrateSite(source,destination,archive,aliases);
+ await assert.rejects(readFile(join(destination, 'public/.state/private')), { code: 'ENOENT' });
+ const ignore = (await readFile(join(destination, '.gitignore'), 'utf8')).split('\n');
+ for (const rule of ['.state/', '.studio-write-lock/', '.studio-history/', '!.env.example']) assert.ok(ignore.includes(rule), rule);
  assert.equal(await readFile(join(source,'content/articles/example/index.md'),'utf8'),text);
  const site=await loadSite({root:destination});const example=site.documents.find(doc=>doc.path==='/articles/example/')!;assert.equal(example.layout,'post');assert.equal(example.body,'## New heading\n\nBody remains exact.\n');assert.match(example.html,/id="old-heading"/);assert.ok(site.documents.some(doc=>doc.path==='/articles/admin/'));await assert.rejects(readFile(join(destination,'public/admin/index.html')),/ENOENT/);
  const service=new ContentService(new LocalRepository(destination));const doc=await service.document('content/articles/example/index.md');
