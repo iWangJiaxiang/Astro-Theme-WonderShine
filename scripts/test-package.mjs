@@ -25,6 +25,11 @@ try {
  run(['install','--no-audit','--no-fund','--fetch-retries=1','--fetch-timeout=30000'],site);
  run(['run','build'],site);
  for(const page of ['index.html','zh-CN/index.html','articles/welcome/index.html','zh-CN/articles/welcome/index.html','threads/11111111-2222-4333-8444-555555555555/index.html','collections/field-notes/first/index.html','sitemap.xml'])assert.ok((await readFile(path.join(site,'dist',page))).length,page);
+ const robots = await readFile(path.join(site, 'dist/robots.txt'), 'utf8');
+ const sitemap = await readFile(path.join(site, 'dist/sitemap.xml'), 'utf8');
+ const sitemapUrl = new URL(robots.match(/^Sitemap: (.+)$/m)?.[1]);
+ assert.equal(sitemapUrl.pathname, '/sitemap.xml');
+ assert.ok(sitemap.includes(`<loc>${sitemapUrl.origin}/</loc>`));
  const html=await readFile(path.join(site,'dist/index.html'),'utf8');
  const localized=await readFile(path.join(site,'dist/zh-CN/index.html'),'utf8');
  for (const [page, prefix] of [[html, ''], [localized, '/zh-CN']]) {
