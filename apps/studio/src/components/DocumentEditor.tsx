@@ -570,6 +570,8 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
               .filter((field) => field.path !== "date")
               .map((field) => [field.path, structuredClone(field.default)]),
           );
+          // Show a preview immediately. Only an explicit selection is submitted as the date.
+          if (article && !props.initial.date) baseline.value.date = new Date().toISOString();
           values.value = {
             ...JSON.parse(JSON.stringify(baseline.value)),
             ...(!article && !isSection && !isTopic && !isThread ? { date: new Date().toISOString() } : {}),
