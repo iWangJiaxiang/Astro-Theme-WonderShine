@@ -4,6 +4,7 @@ import { parse } from 'smol-toml';
 import { defaultFeedFilename, siteFeedFilenames } from './feed-config';
 import { themePath } from './theme-paths';
 import type { Site, Document } from './types';
+import { pageRoutes } from './page-site';
 import { isPublic, taxonomySlug } from './queries';
 
 type Dictionary = Record<string, any>;
@@ -71,13 +72,15 @@ export function localizeUrl(path: string, lang: string, site: Site): string {
   const [route] = path.split(/[?#]/);
   const suffix = path.slice(route.length);
   if (route === '/') return localeHome(lang, site) + suffix;
-  const all = [...site.documents, ...site.sections];
-  const source = all.find(doc => routeKey(doc.url) === routeKey(route));
+  const key = routeKey(route);
+  const source = site.documents.find(doc => routeKey(doc.url) === key) ?? site.sections.find(doc => routeKey(doc.url) === key);
   const translated = source?.lang === lang && isPublic(source, site) ? source : source?.translations?.find(doc => doc.lang === lang && isPublic(doc, site));
   if (translated) return translated.url + suffix;
-  const [, taxonomy, term] = route.split('/');
+  const [, taxonomy, ...rest] = key.split('/');
+  const term = rest.join('/');
   const configuredTaxonomies = site.config.languages?.[lang]?.taxonomies;
-  if (['tags', 'categories'].includes(taxonomy) || configuredTaxonomies?.some((item: Dictionary) => item.name === taxonomy)) {
+  const definition = configuredTaxonomies?.find((item: Dictionary) => item.name === taxonomy);
+  if (definition) {
     let decodedTerm = term;
     try { if (term) decodedTerm = decodeURIComponent(term); } catch { /* A literal percent is valid in a taxonomy name. */ }
     const matches = site.documents.some(doc =>
@@ -86,7 +89,13 @@ export function localizeUrl(path: string, lang: string, site: Site): string {
         return !term || slug === term || slug === decodedTerm;
       })
     );
-    if (matches) return `/${lang}${route}` + suffix;
+    const destination = `/${lang}${route}`;
+    if (matches) return destination + suffix;
+    if (rest.length > 1 && definition.paginate_by > 0) {
+      const paginated = pageRoutes(site).some(page => page.lang === lang && page.taxonomy === taxonomy
+        && (routeKey(page.path) === routeKey(destination) || routeKey(page.path) === `/${lang}/${taxonomy}/${decodedTerm}`));
+      if (paginated) return destination + suffix;
+    }
   }
   return path;
 }

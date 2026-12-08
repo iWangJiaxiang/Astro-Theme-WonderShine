@@ -40,14 +40,14 @@ export async function prepareThreadTaxonomies(repository: Repository, path: stri
   const filtered = { ...changes };
   const originalMetadata = current ? threadMetadata(current) : {};
   const taxonomies = candidateTaxonomies(current ? splitDocument(current.text).header : '', changes);
-  const removed: string[] = [];
+  const removed: string[][] = [];
   const siblings = !current ? (await listRepositoryText(repository)).filter(file => file.path.startsWith(`content/threads/${location.id}/index`) && file.path !== path) : [];
   if (taxonomies && typeof taxonomies === 'object') for (const [name, value] of Object.entries(taxonomies)) {
     if (names.has(name)) continue;
-    const inherited = siblings.some(file => isDeepStrictEqual(getValue(threadMetadata(file), `taxonomies.${name}`), value));
+    const inherited = siblings.some(file => isDeepStrictEqual(getValue(threadMetadata(file), ['taxonomies', name]), value));
     if ((!Array.isArray(value) || value.length > 0) && !inherited) taxonomyError(location.lang, name);
     delete filtered[`taxonomies.${name}`];
-    if (getValue(originalMetadata, `taxonomies.${name}`) !== undefined) removed.push(`taxonomies.${name}`);
+    if (getValue(originalMetadata, ['taxonomies', name]) !== undefined) removed.push(['taxonomies', name]);
   }
   let base = current?.text;
   if (base && removed.length) {
@@ -65,11 +65,11 @@ export async function prepareLocalizedTaxonomies(repository: Repository, path: s
   const names = taxonomyNames(config, language);
   const filtered = { ...changes }, document = current ? splitDocument(current.text) : undefined;
   const taxonomies = candidateTaxonomies(document?.header ?? '', changes);
-  const removed: string[] = [];
+  const removed: string[][] = [];
   for (const [name, value] of Object.entries(taxonomies || {})) {
     if (names.has(name)) continue;
     if (!Array.isArray(value) || value.length) taxonomyError(language, name);
-    delete filtered[`taxonomies.${name}`]; removed.push(`taxonomies.${name}`);
+    delete filtered[`taxonomies.${name}`]; removed.push(['taxonomies', name]);
   }
   const base = current && document ? current.text.slice(0, document.start) + removeTomlFields(document.header, removed) + current.text.slice(document.end) : undefined;
   return { changes: filtered, defaults: Object.fromEntries(['tags', 'categories'].filter(name => names.has(name)).map(name => [`taxonomies.${name}`, []])), base };
