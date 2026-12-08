@@ -1,5 +1,7 @@
 import type { WriteGuard, RepositoryWrite } from './repository.js';
 import fs from 'node:fs';
+import { ReadableStream as NodeReadableStream } from 'node:stream/web';
+import { readGitBody } from '../shared/git-response.js';
 import type { MediaFile, MediaListing, MediaUploadResult } from '../shared/media.js';
 import { validateUpload } from './media-upload.js';
 import { validateMediaPath } from './media-files.js';
@@ -25,17 +27,30 @@ export function gitHttp(url: string): HttpClient {
   return { request: async request => {
     // Never forward repository credentials through redirects or to another host.
     if (new URL(request.url).origin !== origin) throw new Error('Git 请求越过配置的域名');
-    const parts: Uint8Array[] = [];
-    if (request.body) for await (const part of request.body) parts.push(part);
-    const response = await fetch(request.url, {
-      method: request.method, headers: request.headers, redirect: 'error',
-      body: parts.length ? Buffer.concat(parts) : undefined,
-      signal: AbortSignal.timeout(30_000),
-    });
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    async function* body() { yield bytes; }
-    return { url: response.url, method: request.method!, statusCode: response.status, statusMessage: response.statusText,
-      headers: Object.fromEntries(response.headers.entries()), body: body() };
+    const timeout = AbortSignal.timeout(30_000);
+    const options: RequestInit & { duplex?: 'half' } = {
+      method: request.method,
+      headers: request.headers,
+      redirect: 'error',
+      signal: request.signal ? AbortSignal.any([request.signal, timeout]) : timeout,
+    };
+    if (request.body) {
+      options.body = NodeReadableStream.from(request.body) as ReadableStream<Uint8Array>;
+      options.duplex = 'half';
+    }
+
+    const response = await fetch(request.url, options);
+    // Git can retry discovery with credentials without reading the challenge body.
+    const authChallenge = request.method === 'GET' && (response.status === 401 || response.status === 203);
+    if (authChallenge) await response.body?.cancel();
+    return {
+      url: response.url,
+      method: request.method,
+      statusCode: response.status,
+      statusMessage: response.statusText,
+      headers: Object.fromEntries(response.headers),
+      body: readGitBody(authChallenge ? null : response.body),
+    };
   } };
 }
 export class GitRepository implements Repository {
