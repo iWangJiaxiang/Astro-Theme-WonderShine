@@ -3,12 +3,22 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { parse as parseToml } from 'smol-toml';
 const parse = (text: string) => JSON.parse(JSON.stringify(parseToml(text)));
-import { patchToml, splitDocument, updateDocument } from '../server/content.js';
+import { patchToml, removeTomlFields, splitDocument, updateDocument } from '../server/content.js';
 
 test('patches one scalar without rewriting comments, unknown fields or multiline strings', () => {
   const source = '# title comment\ntitle = "Old" # inline\nunknown = 42\n[extra]\ntext = """hello\nworld"""\n';
   const result = patchToml(source, { title: '新标题' });
   assert.equal(result, source.replace('"Old"', '"新标题"'));
+});
+test('editing nested TOML fields preserves keys that contain literal dots', () => {
+  const source = '"extra.cover" = "keep"\n[extra]\ncover = "old"\n';
+  const updated = patchToml(source, { 'extra.cover': 'new' });
+  assert.equal(updated, source.replace('"old"', '"new"'));
+  const removed = parse(removeTomlFields(source, ['extra.cover']));
+  assert.equal(removed['extra.cover'], 'keep');
+  assert.deepEqual(removed.extra, {});
+  const inline = 'extra = { label = "keep" }\n';
+  assert.equal(removeTomlFields(inline, ['extra.nested.missing']), inline);
 });
 test('adds missing fields to the correct table without reparenting existing keys', () => {
   const result = patchToml('title="A"\n[extra]\ncover="x"\n[other]\nx=1\n', { description: 'D', 'extra.enabled': true, 'taxonomies.tags': ['a'] });
