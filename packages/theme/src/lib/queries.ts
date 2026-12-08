@@ -26,9 +26,13 @@ export function activeMilliseconds(doc: Document, now = Date.now()): number {
 export const activeTimestamp = (doc: Document, now = Date.now()) => Math.floor(activeMilliseconds(doc, now) / 1000);
 
 export const articles = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'article' && isPublic(d, site)).sort(byDate);
-export const threads = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'thread' && isPublic(d, site)).sort((a,b) => activeTimestamp(b) - activeTimestamp(a) || byDate(a,b));
+export const threads = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'thread' && isPublic(d, site)).sort((a,b) => activeMilliseconds(b) - activeMilliseconds(a) || byDate(a,b));
 export const topics = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'topic' && isPublic(d, site));
-export const events = (site: Site, lang: string) => [...articles(site,lang), ...threads(site,lang)].sort(byDate);
+export function events(site: Site, lang: string): Document[] {
+  return site.documents.filter(doc =>
+    doc.lang === lang && (doc.kind === 'article' || doc.kind === 'thread') && isPublic(doc, site)
+  ).sort(byDate);
+}
 export const topicItems = (site: Site, topic: Document) => isPublic(topic, site) && topic.extra.id ? events(site,topic.lang).filter(d => Array.isArray(d.extra.topics) && d.extra.topics.includes(topic.extra.id)) : [];
 
 export function cover(doc: Document, site: Site, fallback = true): string {
@@ -54,11 +58,19 @@ export function formatDateTime(date?: string, lang = 'zh-CN') {
 
 export function activitySummary(site: Site, lang: string) {
   const recent = threads(site, lang);
+  const publishedArticles = articles(site, lang);
+  const counts = new Map<string, number>();
+  for (const item of [...publishedArticles, ...recent]) {
+    if (!Array.isArray(item.extra.topics)) continue;
+    for (const id of new Set<string>(item.extra.topics)) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
   return {
-    articleCount: articles(site, lang).length,
+    articleCount: publishedArticles.length,
     threadCount: recent.length,
     recent: recent.slice(0, 4),
-    topics: topics(site, lang).map(topic => ({ topic, count: topicItems(site, topic).length })),
+    topics: topics(site, lang).map(topic => ({ topic, count: topic.extra.id ? counts.get(topic.extra.id) ?? 0 : 0 })),
   };
 }
 
@@ -73,6 +85,18 @@ export function taxonomySlug(site: Site, term: string): string {
 export function taxonomyDocuments(site: Site, lang: string, name: string): Document[] {
   return site.documents.filter(doc => doc.lang === lang && doc.taxonomies[name]?.length && isPublic(doc, site)).sort(byDate);
 }
+export function groupTaxonomyDocuments(documents: Document[], name: string): Map<string, Document[]> {
+  const groups = new Map<string, Document[]>();
+  for (const document of documents) {
+    for (const term of new Set(document.taxonomies[name])) {
+      const members = groups.get(term);
+      if (members) members.push(document);
+      else groups.set(term, [document]);
+    }
+  }
+  return groups;
+}
+
 export function internalReference(site: Site, source: string, lang: string): Document | undefined {
   if (!source || source.includes('..') || source.includes('\\') || !/^(articles\/|collections\/(?!album\/))/.test(source) || !source.endsWith('.md')) return;
   const sourceLocale = site.languages.find(code => source.endsWith(`.${code}.md`));

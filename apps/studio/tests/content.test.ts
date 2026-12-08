@@ -3,12 +3,29 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { parse as parseToml } from 'smol-toml';
 const parse = (text: string) => JSON.parse(JSON.stringify(parseToml(text)));
-import { patchToml, splitDocument, updateDocument } from '../server/content.js';
+import { patchToml, removeTomlFields, splitDocument, updateDocument } from '../server/content.js';
 
 test('patches one scalar without rewriting comments, unknown fields or multiline strings', () => {
   const source = '# title comment\ntitle = "Old" # inline\nunknown = 42\n[extra]\ntext = """hello\nworld"""\n';
   const result = patchToml(source, { title: '新标题' });
   assert.equal(result, source.replace('"Old"', '"新标题"'));
+});
+test('editing nested TOML fields preserves keys that contain literal dots', () => {
+  const source = '"extra.cover" = "keep"\n[extra]\ncover = "old"\n';
+  const updated = patchToml(source, { 'extra.cover': 'new' });
+  assert.equal(updated, source.replace('"old"', '"new"'));
+  const removed = parse(removeTomlFields(source, ['extra.cover']));
+  assert.equal(removed['extra.cover'], 'keep');
+  assert.deepEqual(removed.extra, {});
+  const inline = 'extra = { label = "keep" }\n';
+  assert.equal(removeTomlFields(inline, ['extra.nested.missing']), inline);
+  const categories = '[taxonomies]\n"标签" = ["one"]\ntags = ["two"]\n';
+  assert.deepEqual(parse(removeTomlFields(categories, ['taxonomies.标签'])).taxonomies, { tags: ['two'] });
+});
+test('removing metadata clears dotted fields, named tables and table arrays', () => {
+  const source = 'extra.translation.draft = true\n[extra.translation.info]\nid = 1\n'
+    + '[[extra.translation.sources]]\nid = "en"\n[extra.other]\ntitle = "keep"\n';
+  assert.deepEqual(parse(removeTomlFields(source, ['extra.translation'])), { extra: { other: { title: 'keep' } } });
 });
 test('adds missing fields to the correct table without reparenting existing keys', () => {
   const result = patchToml('title="A"\n[extra]\ncover="x"\n[other]\nx=1\n', { description: 'D', 'extra.enabled': true, 'taxonomies.tags': ['a'] });
@@ -42,4 +59,14 @@ test('every theme sample Markdown document roundtrips unchanged', async () => {
     const source = await readFile(new URL(name, base), 'utf8');
     assert.equal(updateDocument(source, {}, splitDocument(source).body), source, name);
   }
+});
+
+test('editing nested paths preserves quoted keys containing dots', () => {
+  const original = '"extra.cover" = "literal"\n[extra]\ncover = "old"\n["extra.about"]\ntitle = "literal table"\n';
+  const edited = patchToml(original, { 'extra.cover': 'new', 'extra.about.title': 'nested' });
+  assert.deepEqual(parse(edited), { 'extra.cover': 'literal', extra: { cover: 'new', about: { title: 'nested' } }, 'extra.about': { title: 'literal table' } });
+  assert.deepEqual(parse(removeTomlFields(edited, ['extra.cover'])).extra, { about: { title: 'nested' } });
+  assert.equal(parse(removeTomlFields(edited, ['extra.cover']))['extra.cover'], 'literal');
+  const inline = 'extra = { keep = true }';
+  assert.equal(removeTomlFields(inline, ['extra.absent.child']), inline);
 });

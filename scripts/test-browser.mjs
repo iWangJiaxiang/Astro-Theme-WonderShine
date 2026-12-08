@@ -108,6 +108,7 @@ export async function checkBrowser(options = demo) {
       await settled();
       if (options === demo) {
         assert.equal(await page.$('script[data-umami-src]'), null, 'Demo analytics default to off');
+        if (name === 'topics') assert.equal(await page.$eval('.topic-card[data-count="1"] .topic-stats span', el => el.textContent.trim()), '1 entry');
         const surface = {home:'home', chinese:'home', threads:'threads', timeline:'timeline'}[name];
         if (surface) assert.ok(await page.$(`[data-thread-surface="${surface}"] [data-thread-id]`));
         else assert.equal(await page.$('[data-thread-surface] [data-thread-id]'), null);
@@ -537,6 +538,10 @@ export async function checkBrowser(options = demo) {
           assert.notEqual(await page.$eval('#to_comment', node => getComputedStyle(node).display), 'none', route + ': available comments are not hidden');
         }
       };
+      for (const route of ['/friends/', '/zh-CN/friends/']) {
+        const html = await (await fetch(origin + route)).text();
+        assert.equal(html.includes('class="banner-button" href="#post-comment"'), html.includes('id="post-comment"'), route);
+      }
       // Check emitted HTML before any scripts, then first loads and repeated ClientRouter swaps.
       for (const [route, expected] of commentRoutes) {
         const html = await (await fetch(origin + route)).text();

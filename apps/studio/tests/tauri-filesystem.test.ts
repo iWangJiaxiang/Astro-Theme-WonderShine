@@ -20,12 +20,16 @@ async function fixture(run: (value: {
   const calls: { command: string; path: string }[] = [];
   let before = async (_command: string, _path: string) => {};
   Object.defineProperty(globalThis, 'window', { configurable: true, value: { __TAURI_INTERNALS__: {
-    invoke: async (command: string, args: { path: string }) => {
-      const path = args.path;
+    invoke: async (command: string, args: { path: string } | Uint8Array, options?: { headers: { path: string; options: string } }) => {
+      const path = args instanceof Uint8Array ? decodeURIComponent(options!.headers.path) : args.path;
       calls.push({ command, path });
       await before(command, path);
       // The plugin remains the authority for desktop grants, independently of JS roots.
       if (path !== root && !path.startsWith(root + '/')) throw new Error('forbidden path: filesystem scope');
+      if (command === 'plugin:fs|write_file' && args instanceof Uint8Array) {
+        const settings = JSON.parse(options!.headers.options);
+        return fs.writeFile(path, args, { flag: settings.createNew ? 'wx' : 'w', mode: settings.mode });
+      }
       if (command === 'native_workspace_stat') {
         const value = await fs.lstat(path).catch(error => {
           if (error.code !== 'ENOENT') throw error;
@@ -60,6 +64,13 @@ async function article(root: string) {
   await fs.mkdir(root + '/content/articles/hello', { recursive: true });
   await fs.writeFile(root + '/' + path, 'hello');
 }
+
+test('exclusive snapshot writes preserve an existing file', async () => fixture(async ({ root, files }) => {
+  const target = root + '/snapshot.tmp';
+  await files.writeFile(target, 'original', { flag: 'wx', mode: 0o600 });
+  await assert.rejects(files.writeFile(target, 'replacement', { flag: 'wx', mode: 0o600 }), { code: 'EEXIST' });
+  assert.equal(await fs.readFile(target, 'utf8'), 'original');
+}));
 
 test('private checkout checks cross the native bridge once before reading', async () => fixture(async ({ root, calls, before }) => {
   await article(root);

@@ -10,7 +10,7 @@ if(mode==='custom-category')terms=terms.filter(item=>(settings.nav_category||[])
 if(mode==='custom-tag')terms=terms.filter(item=>(settings.nav_tag||settings.navTag||[]).includes(item.term));
 const url=(path:string)=>localizeUrl(path,lang,site),tr=(key:string)=>t(key,lang,site);
 const more=taxonomy||settings.nav_more||settings.navMore||kind;
-const moreKind=more==='tags'?'tags':'categories';
+const moreKind = taxonomy || (more === 'tags' ? 'tags' : 'categories');
 const moreUrl=more==='customUrl'?(settings.nav_more_custom_url||settings.navMoreCustomUrl):more==='hide'?'':taxonomyTerms(site,lang,moreKind).length?url(`/${moreKind}/`):'';
 const visible=taxonomy||['category','tag','custom-category','custom-tag','custom-url'].includes(mode);
 ---

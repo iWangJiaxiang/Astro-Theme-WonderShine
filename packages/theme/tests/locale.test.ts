@@ -46,6 +46,11 @@ test('taxonomy navigation uses public translated terms and their generated slugs
   const translated=document({lang:'en',taxonomies:{tags:['Chinese 中文']}});
   const source=site({documents:[translated]});
   assert.equal(localizeUrl('/tags/chinese-zhong-wen/','en',source),'/en/tags/chinese-zhong-wen/');
+  source.config.slugify = { taxonomies: 'safe' };
+  source.config.languages.en.taxonomies = [{ name: 'series' }];
+  translated.taxonomies.series = ['100%'];
+  assert.equal(localizeUrl('/series/100%/', 'en', source), '/en/series/100%/');
+  assert.equal(localizeUrl('/series/100%25/', 'en', source), '/en/series/100%25/');
   translated.date='2999-01-01';
   assert.equal(localizeUrl('/tags/','en',source),'/tags/');
 });
@@ -54,6 +59,10 @@ test('framework catalog falls back to bundled labels and respects site overrides
   source.config.languages.en.translations={theme_home:'Custom home'};
   assert.equal(t('home','en',source),'Custom home');
   assert.match(t('built_with','en',source),/Astro/);
+  assert.equal(t('entries','en',source,'activity',1),'entry');
+  assert.equal(t('entries','en',source,'activity',2),'entries');
+  source.config.languages.en.translations.activity_entries='items in this topic';
+  assert.equal(t('entries','en',source,'activity',1),'items in this topic');
 });
 
 test('editing a translation catalog invalidates its cached labels',async()=>{

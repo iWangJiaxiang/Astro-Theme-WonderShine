@@ -10,7 +10,7 @@
 | --- | --- |
 | `content/**/*.md` | 保留目录与正文，转换 TOML frontmatter 中的布局字段 |
 | `config.toml` | 保留站点设置，删除 `theme`、`compile_sass`、`build_search_index`、`minify_html` |
-| `data.toml`、`data.<语言>.toml` | 复制到新站根目录 |
+| `data.toml`、`data.<语言>.toml` | 复制到新站根目录；旧站缺少 `data.toml` 时生成空文件，供 Studio 打开 |
 | `static/` | 复制为 `public/` |
 | 手工维护的 `public/` | 合并到新站 `public/`，同名文件覆盖从 `static/` 复制的版本 |
 | 文章同目录图片 | 随内容目录一起复制 |
@@ -79,25 +79,11 @@ npm run migrate:site -- \
 
 工具将其保存为 `compatibility/heading-aliases.json`。已经迁移完成的站点也可手动新增该文件再构建；工具不会自动推断旧锚点。
 
-## 3. 把主题包保存在新站中
+## 3. 安装并预览新站
 
-迁移工具生成的依赖最初指向 `--theme` 的绝对路径。这适合本机试跑，但其他设备没有这个路径。首次安装前，将包复制进新站并改为相对依赖：
+迁移工具会将主题包复制到新站的 `vendor/`，并在 `package.json` 中写入对应的相对依赖。进入新站后安装并预览：
 
 ```sh
-node --input-type=module <<'JS'
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-const site = process.env.BLOG_SITE;
-const archive = process.env.THEME_ARCHIVE;
-const filename = path.basename(archive);
-await mkdir(path.join(site, 'vendor'), { recursive: true });
-await cp(archive, path.join(site, 'vendor', filename));
-const pkgPath = path.join(site, 'package.json');
-const pkg = JSON.parse(await readFile(pkgPath, 'utf8'));
-pkg.dependencies['@wondershine/theme'] = `file:vendor/${filename}`;
-await writeFile(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
-JS
-
 cd "$BLOG_SITE"
 npm install
 npm run build

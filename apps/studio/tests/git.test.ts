@@ -7,8 +7,30 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { StudioError } from '../server/errors.js';
 import { ContentService } from '../server/content-service.js';
-import { GitRepository } from '../server/git-repository.js';
+import { GitRepository, gitHttp } from '../server/git-repository.js';
 import { applyThemeUpdate, checkThemeUpdate } from '../core/theme-update.js';
+
+test('Git transport delivers open response streams and releases them on early exit', async t => {
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(Uint8Array.of(42)); },
+    cancel() { cancelled = true; },
+  });
+  t.mock.method(globalThis, 'fetch', async (_url: string, options: RequestInit) => {
+    assert.ok(options.body instanceof ReadableStream);
+    assert.equal(await new Response(options.body).text(), 'upload');
+    return new Response(stream);
+  });
+
+  async function* upload() { yield new TextEncoder().encode('upload'); }
+  const url = 'https://git.test/repo.git';
+  const response = await gitHttp(url).request({ url, method: 'POST', body: upload() });
+  assert.ok(response.body);
+  const first = await response.body.next();
+  assert.deepEqual(first.value, Uint8Array.of(42));
+  await response.body.return?.();
+  assert.equal(cancelled, true);
+});
 
 test('HTTPS Git adapter clones, pushes only edited paths and rejects stale revisions via smart HTTP', async t => {
   const root = await mkdtemp(join(tmpdir(), 'studio-git-'));

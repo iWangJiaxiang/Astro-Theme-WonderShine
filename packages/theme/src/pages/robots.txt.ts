@@ -1,2 +1,8 @@
-import {loadSite} from '../lib/content';
-export async function GET(){const site=await loadSite();return new Response(`User-agent: *\nAllow: /\nSitemap: ${new URL('/sitemap.xml',site.config.base_url).href}\n`,{headers:{'Content-Type':'text/plain'}});}
+import type { APIContext } from 'astro';
+
+export function GET({ site }: APIContext) {
+  const sitemap = new URL('/sitemap.xml', site);
+  return new Response(`User-agent: *\nAllow: /\nSitemap: ${sitemap.href}\n`, {
+    headers: { 'Content-Type': 'text/plain' },
+  });
+}

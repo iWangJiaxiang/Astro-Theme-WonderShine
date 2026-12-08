@@ -32,6 +32,17 @@ on:
 permissions:
   contents: read
 jobs:
+  windows-migration:
+    if: github.event_name != 'workflow_dispatch' || inputs.studio_ux == 'off'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx --no-install tsx --test tests/migration.test.ts
   studio-ux:
     if: github.event_name == 'workflow_dispatch' && inputs.studio_ux != 'off'
     runs-on: ubuntu-24.04
@@ -94,7 +105,6 @@ jobs:
           npm run test:browser -w @wondershine/studio
           npx --no-install tsx apps/studio/tests/browser/root-modals-runner.mjs
           node apps/studio/tests/browser/upload-collapsed-feedback.mjs
-          mkdir -p /tmp/opencode
           node apps/studio/tests/browser/settings-mounted-safety.mjs
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ always() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}

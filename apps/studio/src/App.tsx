@@ -14,14 +14,10 @@ import {
   element,
   Fragment,
   classes,
-  portal,
   domRef,
   domEvent,
-  combineEvents,
   renderList,
-  modelValue,
   type EventHandler,
-  type EditorHandle,
   type StudioComponent,
 } from "./react-component";
 import ViewTransition from "./components/ViewTransition";
@@ -74,7 +70,7 @@ function readStudioAppearance(): Record<string, string> {
 }
 const App: StudioComponent<Props, Events> = component<Props, Events>(
   "App",
-  (props, emit, expose) => {
+  (props) => {
     type Bootstrap = {
       site: Record<string, Json>;
       appearance: Record<string, Json>;

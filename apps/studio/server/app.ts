@@ -64,10 +64,11 @@ export function createApp(options: AppOptions) {
     auth.checkOrigin(c);
     if (!options.config.passwordHash) throw new StudioError(404, '未启用账号密码登录');
     attempts = attempts.filter(time => Date.now() - time < 60_000);
-    if (attempts.length >= 5 || activePasswordCheck) throw new StudioError(429, '登录尝试过于频繁，请一分钟后重试');
+    if (attempts.length >= 5) throw new StudioError(429, '登录尝试过于频繁，请一分钟后重试');
     attempts.push(Date.now());
     const input = await c.req.json<{ username: string; password: string }>();
-    if (typeof input.password !== 'string' || typeof input.username !== 'string') throw new StudioError(400, '请输入账号和密码');
+    if (typeof input?.password !== 'string' || typeof input.username !== 'string') throw new StudioError(400, '请输入账号和密码');
+    if (activePasswordCheck) throw new StudioError(429, '登录尝试过于频繁，请一分钟后重试');
     activePasswordCheck = true;
     try {
       const valid = await verifyPassword(input.password, options.config.passwordHash);

@@ -23,7 +23,7 @@ test('seconds use Shanghai time including midnight, without mutating source prec
 test('sidebar counts and topics share the language and publication boundary',()=>{
   const source=site();
   source.sections=[doc({relativePath:'threads/_index.md',draft:true})];
-  source.documents=[doc({extra:{topics:['public']}}),doc({kind:'article',extra:{topics:['public']}}),doc({kind:'topic',extra:{id:'public'}}),
+  source.documents=[doc({extra:{topics:['public','public']}}),doc({kind:'article',extra:{topics:['public']}}),doc({kind:'topic',extra:{id:'public'}}),
     ...[{draft:true},{render:false},{date:'2999-01-01'},{lang:'zh-CN'},{ancestors:['threads/_index.md']}].flatMap(overrides=>[
       doc(overrides),doc({...overrides,kind:'topic',extra:{id:'private'}}),doc({...overrides,kind:'article'}),
     ])];
@@ -37,4 +37,13 @@ test('sidebar counts and topics share the language and publication boundary',()=
   assert.equal(activitySummary(source,'en').recent.length,4);
   source.documents=[];
   assert.deepEqual(activitySummary(source,'en'),{articleCount:0,threadCount:0,recent:[],topics:[]});
+});
+
+test('recent threads use update precision within the same second', () => {
+  const source = site();
+  source.documents = [
+    doc({ id: 'older', date: '2025-01-01', updated: '2025-02-01T00:00:00.900Z' }),
+    doc({ id: 'newer', date: '2025-01-15', updated: '2025-02-01T00:00:00.100Z' }),
+  ];
+  assert.deepEqual(activitySummary(source, 'en').recent.map(item => item.id), ['older', 'newer']);
 });

@@ -1,6 +1,6 @@
 import type { Document, Site } from './types';
 import { normalizeLayout } from './content';
-import { articles, descendants, isPublic, threads, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
+import { articles, descendants, isPublic, threads, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
 
 export interface Route { path:string; lang:string; type:string; title:string; document?:Document; items?:Document[]; page?:number; pages?:number; base?:string; taxonomy?:string; term?:string; feedBase?:string; redirect?:string; }
 
@@ -36,10 +36,11 @@ export function routes(site: Site): Route[] {
       if (!docs.length) continue;
       const base = `${prefix}${taxonomy.name}/`;
       add({ path: base, lang, type: 'taxonomy-list', taxonomy: taxonomy.name, title: taxonomy.display_name || taxonomy.name, items: docs });
-      for (const term of [...new Set(docs.flatMap(doc => doc.taxonomies[taxonomy.name]))].sort()) {
+      const groups = groupTaxonomyDocuments(docs, taxonomy.name);
+      for (const term of [...groups.keys()].sort()) {
         const termPath = taxonomySlug(site, term);
         const termBase = `${base}${termPath}/`;
-        paginate({ path: termBase, feedBase: taxonomy.feed ? termBase : undefined, lang, type: 'taxonomy', taxonomy: taxonomy.name, term, title: taxonomyName(site, taxonomy.name, term, lang) }, docs.filter(doc => doc.taxonomies[taxonomy.name].includes(term)), taxonomy.paginate_by || 0, taxonomy.paginate_path || 'page');
+        paginate({ path: termBase, feedBase: taxonomy.feed ? termBase : undefined, lang, type: 'taxonomy', taxonomy: taxonomy.name, term, title: taxonomyName(site, taxonomy.name, term, lang) }, groups.get(term)!, taxonomy.paginate_by || 0, taxonomy.paginate_path || 'page');
       }
     }
   }
