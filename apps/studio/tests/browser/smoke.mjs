@@ -178,9 +178,19 @@ try {
  assert.equal(activityConfig.locale['zh-CN'].activity.timeline_intro, '按时间浏览最新记录。');
  await page.screenshot({path:screenshots+'/activity-settings-desktop.png'});
  for(const name of ['导航菜单','友链管理','关于页设置','标签与分类','主题维护']){await click(name);await heading(name);assert.equal(await page.$('.notice.error'),null,name)}
+ // Reproduce the Shanghai-after-midnight / previous-UTC-day boundary in the actual editor.
  await page.emulateTimezone('Asia/Shanghai');
+ await page.evaluate(() => {
+   window.originalDate = Date;
+   window.Date = class extends Date {
+     constructor(...args) { super(...(args.length ? args : ['2026-10-27T00:30:00+08:00'])); }
+     static now() { return new window.originalDate('2026-10-27T00:30:00+08:00').getTime(); }
+   };
+ });
  await click('文章');await heading('文章');await click('新建文章');await fill('.modal input[placeholder="给它取个名字"]','Browser test story');await fill('.modal input[placeholder="my-first-story"]','studio-browser-test');await click('进入编辑器');await heading('Browser test story');
- assert.equal(await page.$eval('.metadata-card input[name=date]', input => input.value), '');
+ assert.equal(await page.$eval('.metadata-card input[name=date]', input => input.value), '2026-10-26');
+ assert.match(await page.$eval('.metadata-card input[name="date-time"]', input => input.value), /^16:30/);
+ await page.evaluate(() => { window.Date = window.originalDate; delete window.originalDate; });
  await choose('taxonomies.tags', 'tech');
  await choose('taxonomies.categories', 'misc');
  assert.equal(await page.$('[data-field="layout"] input[value=""]'), null, 'empty layout must not be selectable');
