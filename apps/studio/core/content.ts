@@ -8,8 +8,9 @@ function segments(path: string): string[] {
   if (parts.some(p => !/^[\w-]+$/.test(p) || forbidden.has(p))) throw new Error('不支持的配置路径');
   return parts;
 }
-export function getValue(object: unknown, path: string): unknown {
-  return segments(path).reduce<unknown>((value, key) => value && typeof value === 'object'
+export function getValue(object: unknown, path: string | string[]): unknown {
+  const parts = typeof path === 'string' ? segments(path) : path;
+  return parts.reduce<unknown>((value, key) => value && typeof value === 'object'
     && Object.hasOwn(value, key) ? (value as Record<string, unknown>)[key] : undefined, object);
 }
 function inline(value: unknown): string {
@@ -21,12 +22,12 @@ function inline(value: unknown): string {
   if (value && typeof value === 'object') return `{ ${Object.entries(value).map(([k, v]) => `${JSON.stringify(k)} = ${inline(v)}`).join(', ')} }`;
   throw new Error('配置值只能包含文本、数字、布尔值、列表或对象');
 }
+// Quote path components that could be confused with separators or quoted names.
+function keyComponent(name: string): string {
+  return !name || /[."\\]/.test(name) ? JSON.stringify(name) : name;
+}
 function keyPath(key: AST.TOMLKey): string {
-  return key.keys.map(part => {
-    const name = part.type === 'TOMLBare' ? part.name : part.value;
-    // Keep a quoted key containing a dot distinct from a nested field path.
-    return name.includes('.') || !name ? JSON.stringify(name) : name;
-  }).join('.');
+  return key.keys.map(part => keyComponent(part.type === 'TOMLBare' ? part.name : part.value)).join('.');
 }
 
 function fieldEntries(nodes: (AST.TOMLKeyValue | AST.TOMLTable)[]) {
@@ -63,28 +64,41 @@ export function patchToml(source: string, changes: Record<string, unknown>): str
       continue;
     }
     const ancestor = entries.find(e => path.startsWith(`${e.path}.`) && e.node.value.type === 'TOMLInlineTable');
-    if (ancestor) {
-      const current = structuredClone(getValue(data, ancestor.path)) as Record<string, unknown>;
-      const tail = path.slice(ancestor.path.length + 1).split('.');
-      let cursor = current;
-      for (const part of tail.slice(0, -1)) {
-        if (!cursor[part] || typeof cursor[part] !== 'object') cursor[part] = {};
-        cursor = cursor[part] as Record<string, unknown>;
+    if (ancestor?.node.value.type === 'TOMLInlineTable') {
+      let table = ancestor.node.value;
+      let relative = path.slice(ancestor.path.length + 1);
+      while (true) {
+        const member = table.body.find(item => relative === keyPath(item.key) || relative.startsWith(keyPath(item.key) + '.'));
+        if (!member) {
+          if (table.body.some(item => keyPath(item.key).startsWith(relative + '.'))) {
+            result = patchToml(removeTomlFields(result, [path]), { [path]: value });
+          } else {
+            const start = table.range[0] + 1;
+            const assignment = ` ${relative} = ${inline(value)}${table.body.length ? ',' : ' '}`;
+            result = result.slice(0, start) + assignment + result.slice(start);
+          }
+          break;
+        }
+        const name = keyPath(member.key);
+        const tail = relative.slice(name.length + 1);
+        if (tail && member.value.type === 'TOMLInlineTable') {
+          table = member.value;
+          relative = tail;
+          continue;
+        }
+        const [start, end] = member.value.range;
+        const replacement = tail ? `{ ${tail} = ${inline(value)} }` : inline(value);
+        result = result.slice(0, start) + replacement + result.slice(end);
+        break;
       }
-      cursor[tail.at(-1)!] = value;
-      result = patchToml(result, { [ancestor.path]: current });
       continue;
     }
     const tables = nodes.filter((node): node is AST.TOMLTable => node.type === 'TOMLTable');
-    const owned = tables.filter(node => {
-      const name = keyPath(node.key);
-      return name === path || name.startsWith(`${path}.`);
-    });
-    if (owned.length) {
-      for (const node of [...owned].sort((a, b) => b.range[0] - a.range[0])) {
-        result = result.slice(0, node.range[0]) + result.slice(node.range[1]);
-      }
-      result = patchToml(result, { [path]: value });
+    if (getValue(data, path) !== undefined) {
+      // A table can also be defined by several dotted assignments.
+      const cleared = removeTomlFields(result, [path]);
+      if (cleared === result) throw new Error('不支持的配置路径');
+      result = patchToml(cleared, { [path]: value });
       continue;
     }
     const parent = tables.filter(t => t.kind === 'standard' && !t.resolvedKey.some(part => typeof part === 'number') && path.startsWith(`${keyPath(t.key)}.`))
@@ -99,13 +113,16 @@ export function patchToml(source: string, changes: Record<string, unknown>): str
 }
 
 /** Remove selected fields without reserializing unrelated TOML metadata. */
-export function removeTomlFields(source: string, paths: string[]): string {
+export function removeTomlFields(source: string, paths: (string | string[])[]): string {
   let result = source;
-  for (const path of paths) {
-    const nodes = parseForESLint(result).ast.body[0].body;
+  for (const field of paths) {
+    const parts = typeof field === 'string' ? field.split('.') : field;
+    const path = parts.map(keyComponent).join('.');
+    const tree = parseForESLint(result).ast;
+    const nodes = tree.body[0].body;
     const entries = fieldEntries(nodes);
     const matches = (name: string) => name === path || name.startsWith(path + '.');
-    const depth = path.split('.').length;
+    const depth = parts.length;
     const tables = nodes.filter((node): node is AST.TOMLTable =>
       node.type === 'TOMLTable' && matches(keyPath(node.key))
       && !node.resolvedKey.slice(0, depth).some(part => typeof part === 'number'));
@@ -118,24 +135,36 @@ export function removeTomlFields(source: string, paths: string[]): string {
       }
       continue;
     }
-    const ancestor = entries.find(value => path.startsWith(`${value.path}.`) && value.node.value.type === 'TOMLInlineTable');
-    if (ancestor) {
-      const data = parse(result);
-      if (getValue(data, path) === undefined) continue;
-      const value = structuredClone(getValue(data, ancestor.path)) as Record<string, unknown>;
-      const tail = path.slice(ancestor.path.length + 1).split('.');
-      let parent: unknown = value;
-      for (const key of tail.slice(0, -1)) {
-        if (!parent || typeof parent !== 'object' || !Object.hasOwn(parent, key)) {
-          parent = undefined;
-          break;
-        }
-        parent = (parent as Record<string, unknown>)[key];
+    const ancestor = entries.find(entry => path.startsWith(entry.path + '.') && entry.node.value.type === 'TOMLInlineTable');
+    if (ancestor?.node.value.type !== 'TOMLInlineTable') continue;
+
+    // Delete syntax ranges so dates, integer bases and quoted keys in siblings survive.
+    const ranges: [number, number][] = [];
+    const followingCommas = new Map<number, [number, number]>();
+    for (const [index, token] of tree.tokens.entries()) {
+      if (token.type === 'Punctuator' && token.value === ',' && index > 0) {
+        followingCommas.set(tree.tokens[index - 1].range[1], token.range);
       }
-      const key = tail[tail.length - 1];
-      if (!parent || typeof parent !== 'object' || !Object.hasOwn(parent, key)) continue;
-      delete (parent as Record<string, unknown>)[key];
-      result = patchToml(result, { [ancestor.path]: value });
+    }
+    function collectInlineRemovals(table: AST.TOMLInlineTable, prefix: string) {
+      const names = table.body.map(member => prefix + '.' + keyPath(member.key));
+      const lastKept = names.map(matches).lastIndexOf(false);
+      for (const [index, member] of table.body.entries()) {
+        const name = names[index];
+        const removed = matches(name);
+        if (removed) ranges.push(member.range);
+        else if (path.startsWith(name + '.') && member.value.type === 'TOMLInlineTable') {
+          collectInlineRemovals(member.value, name);
+        }
+        if (removed || (index === lastKept && index < table.body.length - 1)) {
+          const comma = followingCommas.get(member.range[1]);
+          if (comma) ranges.push(comma);
+        }
+      }
+    }
+    collectInlineRemovals(ancestor.node.value, ancestor.path);
+    for (const [start, end] of ranges.sort((left, right) => right[0] - left[0])) {
+      result = result.slice(0, start) + result.slice(end);
     }
   }
   parse(result);

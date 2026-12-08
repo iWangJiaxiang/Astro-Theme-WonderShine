@@ -27,6 +27,25 @@ test('removing metadata clears dotted fields, named tables and table arrays', ()
     + '[[extra.translation.sources]]\nid = "en"\n[extra.other]\ntitle = "keep"\n';
   assert.deepEqual(parse(removeTomlFields(source, ['extra.translation'])), { extra: { other: { title: 'keep' } } });
 });
+test('removing literal taxonomy names preserves neighboring inline TOML values', () => {
+  const source = 'taxonomies = { "标签" = [], "a.b" = [1], a.b = [2], stamp = 2020-01-02, number = 0xff }';
+  const edited = removeTomlFields(source, [['taxonomies', '标签'], ['taxonomies', 'a.b']]);
+  assert.deepEqual(parse(edited), parse('taxonomies = { a.b = [2], stamp = 2020-01-02, number = 0xff }'));
+  assert.ok(edited.includes('stamp = 2020-01-02, number = 0xff'));
+  assert.deepEqual(parse(removeTomlFields('extra = { nested = { a.b = 1, a.c = 2 } }', ['extra.nested.a'])), { extra: { nested: {} } });
+  assert.deepEqual(parse(removeTomlFields('extra = { a = 1, b = 2 }', ['extra.b'])), { extra: { a: 1 } });
+});
+test('inline edits preserve neighboring TOML types and token spelling', () => {
+  const source = 'extra = { stamp = 2020-01-02, nested = { value = 1, number = 0xff }, "a.b" = 4 }';
+  const edited = patchToml(source, { 'extra.nested.value': 2, 'extra.new.title': 'ok' });
+  assert.ok(edited.includes('stamp = 2020-01-02, nested = { value = 2, number = 0xff }, "a.b" = 4'));
+  assert.deepEqual((parse(edited).extra as Record<string, unknown>).new, { title: 'ok' });
+  assert.deepEqual(parse(patchToml('extra = { a.b = 1, a.c = 2 }', { 'extra.a': ['new'] })).extra, { a: ['new'] });
+});
+test('replacing a table also replaces dotted assignments belonging to it', () => {
+  const source = 'post.tags.name = "first"\npost.tags.rank = 1\npost.other = "keep"\n';
+  assert.deepEqual(parse(patchToml(source, { 'post.tags': ['new'] })), { post: { tags: ['new'], other: 'keep' } });
+});
 test('adds missing fields to the correct table without reparenting existing keys', () => {
   const result = patchToml('title="A"\n[extra]\ncover="x"\n[other]\nx=1\n', { description: 'D', 'extra.enabled': true, 'taxonomies.tags': ['a'] });
   assert.deepEqual(parse(result), { title: 'A', description: 'D', extra: { cover: 'x', enabled: true }, other: { x: 1 }, taxonomies: { tags: ['a'] } });

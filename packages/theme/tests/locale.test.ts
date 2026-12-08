@@ -45,9 +45,17 @@ test('language links never expose future, hidden or disabled activity translatio
 test('taxonomy navigation uses public translated terms and their generated slugs',()=>{
   const translated=document({lang:'en',taxonomies:{tags:['Chinese 中文']}});
   const source=site({documents:[translated]});
+  assert.equal(localizeUrl('/tags/chinese-zhong-wen/', 'en', source), '/tags/chinese-zhong-wen/');
+  source.config.languages.en.taxonomies = [{ name: 'tags' }];
+  assert.equal(localizeUrl('/tags/chinese-zhong-wen/other/', 'en', source), '/tags/chinese-zhong-wen/other/');
   assert.equal(localizeUrl('/tags/chinese-zhong-wen/','en',source),'/en/tags/chinese-zhong-wen/');
+  source.config.languages.en.taxonomies[0].paginate_by = 1;
+  source.documents.push(document({ lang: 'en', url: '/en/second/', taxonomies: translated.taxonomies }));
+  assert.equal(localizeUrl('/tags/chinese-zhong-wen/page/2/?q=1', 'en', source), '/en/tags/chinese-zhong-wen/page/2/?q=1');
+  assert.equal(localizeUrl('/tags/chinese-zhong-wen/page/3/', 'en', source), '/tags/chinese-zhong-wen/page/3/');
+  source.documents.pop();
   source.config.slugify = { taxonomies: 'safe' };
-  source.config.languages.en.taxonomies = [{ name: 'series' }];
+  source.config.languages.en.taxonomies = [{ name: 'series' }, { name: 'tags' }];
   translated.taxonomies.series = ['100%'];
   assert.equal(localizeUrl('/series/100%/', 'en', source), '/en/series/100%/');
   assert.equal(localizeUrl('/series/100%25/', 'en', source), '/en/series/100%25/');
@@ -59,6 +67,9 @@ test('framework catalog falls back to bundled labels and respects site overrides
   source.config.languages.en.translations={theme_home:'Custom home'};
   assert.equal(t('home','en',source),'Custom home');
   assert.match(t('built_with','en',source),/Astro/);
+  for (const language of ['zh', 'zh-CN', 'zh-HK']) {
+    assert.equal(t('threads', language, source, 'activity'), '动态');
+  }
   assert.equal(t('entries','en',source,'activity',1),'entry');
   assert.equal(t('entries','en',source,'activity',2),'entries');
   source.config.languages.en.translations.activity_entries='items in this topic';

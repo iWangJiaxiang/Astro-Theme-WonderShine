@@ -28,6 +28,9 @@ test('TOML frontmatter preserves typed metadata, dates, body and useful diagnost
 
 test('source links, bundle paths and external links retain their destinations', () => {
   assert.equal(resolveContentUrl('@/articles/other/index.md#heading', context), '/articles/other/#heading');
+  assert.equal(resolveContentUrl('@/articles/other/index.md?q=a%26b#part%23two', context), '/articles/other/?q=a%26b#part%23two');
+  const encoded = { ...context, documentsBySource: new Map([['pages/Q#A?.md', { path: '/questions/' }]]) };
+  assert.equal(resolveContentUrl('@/pages/Q%23A%3F.md#answer', encoded), '/questions/#answer');
   assert.equal(resolveContentUrl('image%201.png', context), '/articles/example/image%201.png');
   assert.equal(resolveContentUrl('/img/pic.svg', context), '/img/pic.svg');
   assert.equal(resolveContentUrl('https://example.org/a', context), 'https://example.org/a');
@@ -36,6 +39,12 @@ test('source links, bundle paths and external links retain their destinations', 
   assert.match(html, /href="\/articles\/other\/"/);
   assert.match(html, /target="_blank" rel="noopener nofollow"/);
   assert.match(html, /src="\/articles\/example\/cover.png"[^>]*loading="lazy"/);
+});
+
+test('external link settings follow the URL origin', () => {
+  const { html } = renderMarkdown('[Local](//example.com/post) [External](https://example.com.other.test/post)', context);
+  assert.match(html, /href="\/\/example\.com\/post">Local/);
+  assert.match(html, /href="https:\/\/example\.com\.other\.test\/post" target="_blank" rel="noopener nofollow"/);
 });
 
 test('heading anchors remain compatible with existing Chinese URLs and duplicate headings', () => {

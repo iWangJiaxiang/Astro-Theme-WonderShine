@@ -56,21 +56,33 @@ export function formatDateTime(date?: string, lang = 'zh-CN') {
   return `${day} ${time}`;
 }
 
-export function activitySummary(site: Site, lang: string) {
-  const recent = threads(site, lang);
-  const publishedArticles = articles(site, lang);
-  const counts = new Map<string, number>();
-  for (const item of [...publishedArticles, ...recent]) {
-    if (!Array.isArray(item.extra.topics)) continue;
+export function topicStatistics(items: Document[]) {
+  const stats = new Map<string, { count: number; active: number }>();
+  for (const item of items) {
+    if (!Array.isArray(item.extra.topics) || !item.extra.topics.length) continue;
+    const active = activeTimestamp(item);
     for (const id of new Set<string>(item.extra.topics)) {
-      counts.set(id, (counts.get(id) ?? 0) + 1);
+      const previous = stats.get(id);
+      if (previous) {
+        previous.count++;
+        previous.active = Math.max(previous.active, active);
+      } else {
+        stats.set(id, { count: 1, active });
+      }
     }
   }
+  return stats;
+}
+
+export function activitySummary(site: Site, lang: string) {
+  const recent = threads(site, lang);
+  const publishedArticles = site.documents.filter(doc => doc.lang === lang && doc.kind === 'article' && isPublic(doc, site));
+  const stats = topicStatistics([...publishedArticles, ...recent]);
   return {
     articleCount: publishedArticles.length,
     threadCount: recent.length,
     recent: recent.slice(0, 4),
-    topics: topics(site, lang).map(topic => ({ topic, count: topic.extra.id ? counts.get(topic.extra.id) ?? 0 : 0 })),
+    topics: topics(site, lang).map(topic => ({ topic, count: topic.extra.id ? stats.get(topic.extra.id)?.count ?? 0 : 0 })),
   };
 }
 
