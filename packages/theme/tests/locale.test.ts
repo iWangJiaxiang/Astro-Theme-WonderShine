@@ -59,6 +59,10 @@ test('framework catalog falls back to bundled labels and respects site overrides
   source.config.languages.en.translations={theme_home:'Custom home'};
   assert.equal(t('home','en',source),'Custom home');
   assert.match(t('built_with','en',source),/Astro/);
+  assert.equal(t('entries','en',source,'activity',1),'entry');
+  assert.equal(t('entries','en',source,'activity',2),'entries');
+  source.config.languages.en.translations.activity_entries='items in this topic';
+  assert.equal(t('entries','en',source,'activity',1),'items in this topic');
 });
 
 test('editing a translation catalog invalidates its cached labels',async()=>{

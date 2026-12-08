@@ -50,7 +50,7 @@ function bundle() {
     bundle: true, write: false, platform: 'node', format: 'cjs', target: 'node22',
     plugins: [{ name: 'native-runtime-boundaries', setup(builder) {
       builder.onResolve({ filter: /.*/ }, args => {
-        if (args.kind === 'entry-point') return;
+        if (args.kind === 'entry-point' || args.path === './app-platform') return;
         const key = args.path.replace(/\.js$/, '');
         if (!exportsByModule[key]) throw new Error('Unmocked runtime import: ' + args.path);
         return { path: key, namespace: 'runtime-boundary' };
@@ -75,7 +75,7 @@ function profile(localPath?: string): WorkspaceProfile {
     ...(localPath ? { source: 'local' as const, localPath } : {}),
   };
 }
-async function fixture(appData = base + '/', holdState = false) {
+async function fixture(appData = base + '/', holdState = false, userAgent = 'Desktop') {
   const events: string[] = [];
   const files = { lstat: async () => ({ dev: 0, ino: 1, ctimeMs: 0, isDirectory: () => true, isSymbolicLink: () => false }) };
   const store = {};
@@ -110,7 +110,10 @@ async function fixture(appData = base + '/', holdState = false) {
       constructor() { events.push('local:construct'); }
       async recover() { events.push('local:recover'); recoveryEntered.resolve(); await recovered.promise; events.push('local:ready'); }
     } },
-    './mobile-git': { mobileGit: () => { throw new Error('Unexpected mobile worker on desktop'); } },
+    './mobile-git': { mobileGit: () => {
+      events.push('mobile:construct');
+      return { async open() { events.push('mobile:open'); } };
+    } },
     './git-engine': { NativeGitEngine: class {
       constructor(_files: unknown, _root: string, _state: string, _profile: unknown, _http: unknown,
         _credentials: unknown, adapter: { store: unknown; source: unknown }) {
@@ -149,7 +152,7 @@ async function fixture(appData = base + '/', holdState = false) {
     } },
   };
   const module = { exports: {} };
-  runInNewContext(await bundle(), { module, exports: module.exports, boundaries, localStorage: {} });
+  runInNewContext(await bundle(), { module, exports: module.exports, boundaries, localStorage: {}, navigator: { userAgent } });
   const runtime = module.exports as Runtime;
   return { runtime, events, store, source, stateCreated, stateEntered, owner, ownerEntered, opened, openEntered, recovered, recoveryEntered,
     injected: () => injected };
@@ -211,4 +214,15 @@ test('overlapping checkout/state paths are rejected before any directory creatio
       /Git 工作区与状态目录必须分开存储/);
     assert.deepEqual(f.events, [], 'overlap must fail before mkdir/ensure/inspection/ownership: ' + localPath);
   }
+});
+
+test('a mobile workspace opens with native Git before any layout marker exists', async () => {
+  const f = await fixture(base, false, 'Android Studio');
+  f.owner.resolve(f.store); f.opened.resolve(); f.recovered.resolve();
+  const dispose = await f.runtime.connectNativeWorkspace(profile(), '', () => {});
+  try {
+    assert.ok(f.events.includes('mobile:open'));
+    assert.ok(!f.events.includes('git:construct'));
+    assert.ok(f.events.includes('api:expose'));
+  } finally { dispose(); }
 });

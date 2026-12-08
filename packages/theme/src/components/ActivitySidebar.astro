@@ -8,7 +8,7 @@ const summary=activitySummary(site,lang),home=localeHome(lang,site);
 const recent=summary.recent.filter(thread=>thread.url!==current);
 const names=siteFeedFilenames(site.config,lang);
 const feeds=names.filter(name=>['articles.xml','threads.xml','timeline.xml'].includes(name) || (name==='rss.xml'&&!names.includes('timeline.xml')));
-const tr=(key:string)=>t(key,lang,site,'activity');
+const tr=(key:string,count?:number)=>t(key,lang,site,'activity',count);
 ---
 <section class="activity-overview" aria-label={tr('public_overview')}>
   <h2>{tr('overview')}</h2>
@@ -20,7 +20,7 @@ const tr=(key:string)=>t(key,lang,site,'activity');
   {recent.length>0&&<><h3>{tr('recent')}</h3>
    <ul class="activity-recent">{recent.map(thread=><li><a href={thread.url}>{thread.title||plain(thread.html).slice(0,80)||tr('thread')}</a><time datetime={thread.date} title={utcDateTitle(thread.date)}>{formatDateTime(thread.date,lang)}</time></li>)}</ul></>}
   <h3>{tr('topics')}</h3>
-  {summary.topics.length ? <ul class="activity-topic-counts">{summary.topics.map(({topic,count})=><li><a href={topic.url}>#{topic.title}<span>{count} {tr('entries')}</span></a></li>)}</ul> : <p>{tr('empty_topics')}</p>}
+  {summary.topics.length ? <ul class="activity-topic-counts">{summary.topics.map(({topic,count})=><li><a href={topic.url}>#{topic.title}<span>{count} {tr('entries',count)}</span></a></li>)}</ul> : <p>{tr('empty_topics')}</p>}
   {feeds.length>0&&<nav class="activity-subscriptions" aria-label={tr('subscribe')}>{feeds.map(name=>{
     const kind=name==='rss.xml'?'timeline':name.split('.')[0];
     return <a href={home+name}>{tr(kind)} RSS ↗</a>;

@@ -60,3 +60,13 @@ test('every theme sample Markdown document roundtrips unchanged', async () => {
     assert.equal(updateDocument(source, {}, splitDocument(source).body), source, name);
   }
 });
+
+test('editing nested paths preserves quoted keys containing dots', () => {
+  const original = '"extra.cover" = "literal"\n[extra]\ncover = "old"\n["extra.about"]\ntitle = "literal table"\n';
+  const edited = patchToml(original, { 'extra.cover': 'new', 'extra.about.title': 'nested' });
+  assert.deepEqual(parse(edited), { 'extra.cover': 'literal', extra: { cover: 'new', about: { title: 'nested' } }, 'extra.about': { title: 'literal table' } });
+  assert.deepEqual(parse(removeTomlFields(edited, ['extra.cover'])).extra, { about: { title: 'nested' } });
+  assert.equal(parse(removeTomlFields(edited, ['extra.cover']))['extra.cover'], 'literal');
+  const inline = 'extra = { keep = true }';
+  assert.equal(removeTomlFields(inline, ['extra.absent.child']), inline);
+});
