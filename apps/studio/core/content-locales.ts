@@ -28,7 +28,7 @@ export async function localeSectionWrites(repository: Repository, path: string):
         if (!candidate) continue;
         const doc = splitDocument(candidate.text), metadata = parse(doc.header);
         const names = taxonomyNames(config, language);
-        const unsupported = Object.keys(metadata.taxonomies || {}).filter(name => !names.has(name)).map(name => `taxonomies.${name}`);
+        const unsupported = Object.keys(metadata.taxonomies || {}).filter(name => !names.has(name)).map(name => ['taxonomies', name]);
         const header = removeTomlFields(doc.header, ['path', 'aliases', 'extra.ai_translation', 'extra.translation_reviewed', 'extra.translation_source', ...unsupported]);
         entries.push({ path: target, text: `+++\n${header.trim()}\n+++\n`, expectedRevision: null });
         sources.push({ path: candidate.path, revision: candidate.revision });

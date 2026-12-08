@@ -35,12 +35,13 @@ function decode(value: string): string {
 /** Preserve root/external URLs and resolve content references before relative assets. */
 export function resolveContentUrl(value: string, context: MarkdownContext): string {
   if (/^(?:[a-z][a-z\d+.-]*:|\/\/|\/|#)/i.test(value)) return value;
-  const decoded = decode(value);
-  if (decoded.startsWith('@/')) {
-    const [source, fragment] = decoded.slice(2).split('#');
-    const document = context.documentsBySource.get(source.replace(/^content\//, ''));
+  const [pathname] = value.split(/[?#]/, 1);
+  const source = decode(pathname);
+  if (source.startsWith('@/')) {
+    const relativePath = source.slice(2).replace(/^content\//, '');
+    const document = context.documentsBySource.get(relativePath);
     if (!document) throw new Error(`Unknown content reference ${value} in ${context.document.relativePath}`);
-    return `${document.path}${fragment ? `#${fragment}` : ''}`;
+    return document.path + value.slice(pathname.length);
   }
   const url = new URL(value, `https://content.invalid${context.document.path}`);
   return url.pathname + url.search + url.hash;
@@ -160,6 +161,7 @@ function markdownExcerpt(html: string): { html: string; excerpt?: string } {
 
 export function renderMarkdown(body: string, context: MarkdownContext) {
   const settings = context.config.markdown || {};
+  const siteUrl = URL.parse(context.config.base_url || 'https://content.invalid');
   const md = new MarkdownIt({ html: true, linkify: false, typographer: Boolean(settings.smart_punctuation), breaks: false });
   // The plugin declaration targets the CommonJS MarkdownIt type; runtime API is identical.
   md.use(footnote as unknown as (markdown: MarkdownIt) => void);
@@ -210,7 +212,7 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
     const token = tokens[index];
     const href = resolveContentUrl(token.attrGet('href') || '', context);
     token.attrSet('href', href);
-    const external = /^(https?:)?\/\//.test(href) && !href.startsWith(String(context.config.base_url || 'https://content.invalid'));
+    const external = /^(https?:)?\/\//i.test(href) && URL.parse(href, siteUrl?.href)?.origin !== siteUrl?.origin;
     if (external) {
       const rel: string[] = [];
       if (settings.external_links_target_blank) { token.attrSet('target', '_blank'); rel.push('noopener'); }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {activitySummary,formatDateTime} from '../src/lib/queries';
+import {activitySummary,formatDateTime,topicStatistics} from '../src/lib/queries';
 import {utcDateTitle} from '../src/lib/date-display';
 import type {Document,Site} from '../src/lib/types';
 
@@ -46,4 +46,15 @@ test('recent threads use update precision within the same second', () => {
     doc({ id: 'newer', date: '2025-01-15', updated: '2025-02-01T00:00:00.100Z' }),
   ];
   assert.deepEqual(activitySummary(source, 'en').recent.map(item => item.id), ['older', 'newer']);
+});
+
+test('topic cards count an event once and use its latest public activity', () => {
+  const items = [
+    doc({ date: '2025-01-01', updated: '2025-02-01', extra: { topics: ['alpha', 'beta', 'alpha'] } }),
+    doc({ date: '2025-01-10', updated: '2999-01-01', extra: { topics: ['beta'] } }),
+  ];
+  const stats = topicStatistics(items);
+  const active = Date.parse('2025-02-01') / 1000;
+  assert.deepEqual(stats.get('alpha'), { count: 1, active });
+  assert.deepEqual(stats.get('beta'), { count: 2, active });
 });

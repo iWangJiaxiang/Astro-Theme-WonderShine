@@ -37,6 +37,7 @@ const devices = Object.entries(listing.devices).filter(([runtime]) => runtime.in
 const device = devices.find(device => device.name.startsWith('iPhone') && device.isAvailable);
 assert.ok(device, 'An iPhone simulator is required');
 console.log(`Launching ${plist.DTSDKName} build on ${device.name}`);
+let smokeFailed = false;
 try {
   if (device.state !== 'Booted') run(['simctl', 'boot', device.udid]);
   run(['simctl', 'bootstatus', device.udid, '-b'], 240000);
@@ -94,14 +95,24 @@ try {
         assert.ok(rgb.every(channel => channel < 55), `Dark launch painted a light background: ${rgb}`);
       }
     } while (!painted && Date.now() < deadline);
-    if (!painted) {
-      const diagnostics = run(['simctl', 'spawn', device.udid, 'log', 'show', '--last', '2m', '--style', 'compact',
-        '--predicate', 'process == "' + plist.CFBundleExecutable + '" OR (process == "com.apple.WebKit.WebContent" AND messageType == error)']);
-      await writeFile(join(output, 'launch-diagnostics.log'), diagnostics);
-    }
     assert.ok(painted, `The workspace connection screen must appear after a ${appearance} launch`);
   }
   await writeFile(join(output, 'result.json'), JSON.stringify({ identifier: plist.CFBundleIdentifier, icon: 'AppIcon', device: device.name, udid: device.udid, launch: launch.trim(), checks: ['compiled icon references', 'install', 'light launch', 'dark launch', 'screenshots'], limitation: 'Pinch, keyboard and assistive interactions still require device acceptance.' }, null, 2));
+} catch (error) {
+  smokeFailed = true;
+  const predicate = `process == "${plist.CFBundleExecutable}" OR (process == "com.apple.WebKit.WebContent" AND messageType == error) OR eventMessage CONTAINS[c] "${plist.CFBundleIdentifier}"`;
+  try {
+    const diagnostics = run(['simctl', 'spawn', device.udid, 'log', 'show', '--last', '3m', '--style', 'compact', '--predicate', predicate], 30_000);
+    await writeFile(join(output, 'launch-diagnostics.log'), diagnostics);
+  } catch (diagnosticError) {
+    console.warn('Simulator log collection failed:', diagnosticError.message);
+  }
+  throw error;
 } finally {
-  run(['simctl', 'shutdown', device.udid]);
+  try {
+    run(['simctl', 'shutdown', device.udid]);
+  } catch (shutdownError) {
+    if (!smokeFailed) throw shutdownError;
+    console.warn('Simulator shutdown failed:', shutdownError.message);
+  }
 }

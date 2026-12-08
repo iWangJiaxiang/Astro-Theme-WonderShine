@@ -137,7 +137,7 @@ npm run preview -- --host 127.0.0.1 --port 4325
 
 先完成内容迁移，再让新 Studio 指向新站。新 Studio 写入 `layout`、`child_layout`；不要让它误写正在使用的 Zola 旧站目录。
 
-确认新站根目录有可解析的 `data.toml`。迁移工具允许旧站没有这个文件，但 Studio Setup 需要它；缺少时可先创建空的 `data.toml`，再按 [配置与内容格式](configuration.md) 填写导航等数据。不要覆盖已有数据文件。
+Studio Setup 会读取新站根目录的 `data.toml`。迁移工具会复制旧站的数据文件，旧站缺少时会在新站创建空文件。需要添加导航等数据时，请参阅 [配置与内容格式](configuration.md)。
 
 按 [从零搭建：连接创作中心](getting-started.md#5-连接创作中心) 设置 `STUDIO_SITE_ROOT`。Setup 不覆盖已有 `.env`；已经运行过 Studio 时，应手动核对站点路径及 Git 模式配置。旧站账号密码不会被自动导入。
 
