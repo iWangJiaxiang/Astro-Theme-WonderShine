@@ -144,7 +144,7 @@
 @media screen and (max-width: 768px) {
     .layout > div:first-child:not(.recent-posts) {
         border-radius: 0;
-        padding: 0rem 1rem !important;
+        padding: 0 var(--layout-gutter, 1rem) !important;
         box-shadow: none !important;
         background: var(--wjx-background);
     }
@@ -160,7 +160,7 @@
     }
 
     .layout > .recent-posts {
-        padding-inline: 1rem;
+        padding-inline: var(--layout-gutter, 1rem);
     }
 
     .layout > div:first-child:not(.recent-posts) {
@@ -182,7 +182,7 @@
     #aside-content {
         z-index: 99;
         background: var(--wjx-background);
-        padding: 0 1rem;
+        padding: 0 var(--layout-gutter, 1rem);
         display: flex;
         flex-direction: column;
         width: 100%;
