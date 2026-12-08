@@ -411,19 +411,23 @@ export async function checkBrowser(options = demo) {
         }
       }
       if (options === demo && ['threads', 'thread', 'topics', 'topic', 'timeline'].includes(name)) {
-        await finishLayout();
-        const edges = await page.evaluate(() => {
-          const nav = document.querySelector('#nav-group');
-          const main = document.querySelector('.activity-main').getBoundingClientRect();
-          const sidebar = document.querySelector('#aside-content').getBoundingClientRect();
-          const bounds = nav.getBoundingClientRect();
-          const style = getComputedStyle(nav);
-          return {
-            left: main.left - bounds.left - parseFloat(style.paddingLeft),
-            right: bounds.right - parseFloat(style.paddingRight) - sidebar.right,
-          };
-        });
-        assert.ok(Math.abs(edges.left) <= 1 && Math.abs(edges.right) <= 1, JSON.stringify({ name, edges }));
+        for (const width of [390, 820, 1100, 1440]) {
+          await page.setViewport({ width, height: 900 });
+          await finishLayout();
+          const edges = await page.evaluate(() => {
+            const nav = document.querySelector('#nav-group');
+            const heading = document.querySelector('.activity-heading').getBoundingClientRect();
+            const sidebar = document.querySelector('#aside-content').getBoundingClientRect();
+            const bounds = nav.getBoundingClientRect();
+            const style = getComputedStyle(nav);
+            const right = sidebar.width && sidebar.left >= heading.right ? sidebar.right : heading.right;
+            return {
+              left: heading.left - bounds.left - parseFloat(style.paddingLeft),
+              right: bounds.right - parseFloat(style.paddingRight) - right,
+            };
+          });
+          assert.ok(Math.abs(edges.left) <= 1 && Math.abs(edges.right) <= 1, JSON.stringify({ name, width, edges }));
+        }
         assert.equal(await page.$eval('#aside-content .card-recent-post .title', link => link.pathname), '/articles/welcome/');
         assert.ok(await page.$('#aside-content .activity-topic-counts a'));
         await page.setViewport({width:390,height:844});
