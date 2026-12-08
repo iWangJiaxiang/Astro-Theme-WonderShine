@@ -85,6 +85,18 @@ export function taxonomySlug(site: Site, term: string): string {
 export function taxonomyDocuments(site: Site, lang: string, name: string): Document[] {
   return site.documents.filter(doc => doc.lang === lang && doc.taxonomies[name]?.length && isPublic(doc, site)).sort(byDate);
 }
+export function groupTaxonomyDocuments(documents: Document[], name: string): Map<string, Document[]> {
+  const groups = new Map<string, Document[]>();
+  for (const document of documents) {
+    for (const term of new Set(document.taxonomies[name])) {
+      const members = groups.get(term);
+      if (members) members.push(document);
+      else groups.set(term, [document]);
+    }
+  }
+  return groups;
+}
+
 export function internalReference(site: Site, source: string, lang: string): Document | undefined {
   if (!source || source.includes('..') || source.includes('\\') || !/^(articles\/|collections\/(?!album\/))/.test(source) || !source.endsWith('.md')) return;
   const sourceLocale = site.languages.find(code => source.endsWith(`.${code}.md`));

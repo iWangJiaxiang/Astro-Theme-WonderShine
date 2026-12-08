@@ -1,6 +1,6 @@
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import type { Document, Site } from './types';
-import { activeMilliseconds, articleReferences, byDate, isPublic, taxonomyDocuments, taxonomySlug } from './queries';
+import { activeMilliseconds, articleReferences, byDate, isPublic, groupTaxonomyDocuments, taxonomyDocuments, taxonomySlug } from './queries';
 import { defaultFeedFilenames, feedFilenames, siteFeedFilenames } from './feed-config';
 import { t } from './locale';
 import { localeConfig } from './content';
@@ -50,9 +50,10 @@ export function feeds(site: Site): Feed[] {
     for (const taxonomy of taxonomies || []) {
       if (!taxonomy.feed) continue;
       const docs = taxonomyDocuments(site, lang, taxonomy.name);
-      for (const term of [...new Set(docs.flatMap(doc => doc.taxonomies[taxonomy.name]))].sort()) {
+      const groups = groupTaxonomyDocuments(docs, taxonomy.name);
+      for (const term of [...groups.keys()].sort()) {
         const termPath = `${prefix}${taxonomy.name}/${taxonomySlug(site, term)}/`;
-        addScope(termPath, lang, feedFilenames(site.config, lang), docs.filter(doc => doc.taxonomies[taxonomy.name].includes(term)), { titleSuffix: term, sectionPath: `/${termPath}` });
+        addScope(termPath, lang, feedFilenames(site.config, lang), groups.get(term)!, { titleSuffix: term, sectionPath: `/${termPath}` });
       }
     }
   }
