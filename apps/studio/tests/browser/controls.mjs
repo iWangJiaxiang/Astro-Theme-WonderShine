@@ -342,10 +342,12 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   assert.equal(dateData.date, '2026-10-26T00:30:12.123456+08:00');
   assert.equal(Object.hasOwn(dateData, 'updated'), false, 'clearing updated removes the field, not an invalid empty datetime');
   await page.screenshot({ path: screenshots + '/form-date-editor.png', fullPage: true });
+  const beforeSave = Date.now();
   await fill('input[name="date"]', ''); await click('本地保存');
-  await page.waitForSelector('.editor-page > .notice.error');
-  assert.match(await page.$eval('.editor-page > .notice.error', el => el.textContent), /需要发布时间/);
-  assert.equal(parse(splitDocument(await readFile(dateFile, 'utf8')).header).date, '2026-10-26T00:30:12.123456+08:00');
+  await page.waitForFunction(() => !!document.querySelector('input[name="date"]')?.value);
+  const automatic = parse(splitDocument(await readFile(dateFile, 'utf8')).header).date;
+  assert.ok(Date.parse(automatic) >= beforeSave && Date.parse(automatic) <= Date.now());
+  assert.equal(await page.$eval('input[name="date"]', el => el.value), automatic.slice(0, 10));
   await click('← 返回内容库');
 
 

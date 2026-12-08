@@ -33,6 +33,8 @@ cover = "cover.svg"
 - 支持 `index`、`post`、`archives`、`threads`、`thread`、`timeline`、`topics`、`topic`、`collection-list`、`collection-category`、`collection-detail`、`collection-content`、`empty`、`about`、`friends`、`equipment`、`music`、`wechat`。
 - 动态源码在 `content/threads/<UUID>/index.md`；公开地址为 `/threads/<UUID>/`，由 Studio 维护。
 - 话题是独立内容，标签与分类仍在 `taxonomies` 下。系列是有章节的目录，音乐专辑仍可使用系列组件配置展示。
+- `content/articles/` 中的文章（含草稿和译文）必须在 TOML 元数据中填写 `date`，例如 `date = 2026-10-24`。缺少日期或日期无法解析时，构建会报告源文件并停止。
+- Studio 创建或保存文章时，若本次未指定日期或将日期清空，会把 `date` 写成保存当刻的 UTC 时间。手动填写的日期优先。新建文章译文也使用创建时间。
 - 草稿、`render = false`、未来发布时间及草稿目录下的内容不公开；当前实现没有发布未来内容的配置开关。静态网站到期后仍须重新构建。
 - 目录和分类的 `paginate_by` 接受非负整数。正数指定每页条数，负数或小数会使构建失败，并报告配置位置。
 - `extra.references` 的站内文章引用按内容路径保存，渲染时优先当前语言。

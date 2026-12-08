@@ -9,6 +9,7 @@ import { settingsSchemas, legacyAppearance, documentFields } from '../shared/set
 import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadata, removeTomlFields } from './content.js';
 import { type Repository, type RepositoryWrite, validatePath } from '../shared/repository.js';
 import { StudioError } from './errors.js';
+import { isArticlePath } from '../shared/library.js';
 import { dateParts } from '../shared/form-fields.js';
 import { fillFieldDefaults } from '../shared/form-defaults.js';
 import { prepareThreadTaxonomies, validateThreadTaxonomies, prepareLocalizedTaxonomies, validateLocalizedTaxonomies } from './thread-taxonomies.js';
@@ -153,13 +154,15 @@ export class ContentService {
     const isTopic = path.startsWith('content/topics/') && !isSection;
     const threadTaxonomies = isThread ? await prepareThreadTaxonomies(this.repository, path, current, changes) : !isTopic ? await prepareLocalizedTaxonomies(this.repository, path, current, changes) : undefined;
     const contentChanges = isTopic ? await topicChanges(this.repository, path, current, changes, this.now()) : threadTaxonomies?.changes ?? changes;
-    const effectiveChanges = translationReviewChanges(current?.text, contentChanges, body);
+    const articleDate = isArticlePath(path) ? String(contentChanges.date || this.now().toISOString()) : undefined;
+    const effectiveChanges = translationReviewChanges(current?.text,
+      articleDate ? { ...contentChanges, date: articleDate } : contentChanges, body);
     if (isThread) {
       Object.assign(effectiveChanges, threadRouteChanges(path, current?.text, contentChanges, await this.languages()));
       delete effectiveChanges.aliases;
       delete effectiveChanges['extra.comment_path'];
     }
-    const defaults = { draft: true, ...(path.startsWith('content/pages/') ? { layout: 'empty', 'extra.type': 'page' } : {}), ...(isSection && path.startsWith('content/collections/') ? { 'extra.cover': '/img/default-cover.svg', 'extra.tags': [] } : {}), ...(isSection ? {} : { date: this.now().toISOString(), ...(isTopic ? {} : threadTaxonomies?.defaults ?? { 'taxonomies.tags': [], 'taxonomies.categories': [] }) }) };
+    const defaults = { draft: true, ...(path.startsWith('content/pages/') ? { layout: 'empty', 'extra.type': 'page' } : {}), ...(isSection && path.startsWith('content/collections/') ? { 'extra.cover': '/img/default-cover.svg', 'extra.tags': [] } : {}), ...(isSection ? {} : { date: articleDate ?? this.now().toISOString(), ...(isTopic ? {} : threadTaxonomies?.defaults ?? { 'taxonomies.tags': [], 'taxonomies.categories': [] }) }) };
     let base = threadTaxonomies?.base ?? current?.text ?? `+++\n${patchToml('', defaults)}+++\n`;
     if (isThread && current) {
       const document = splitDocument(base);
@@ -171,7 +174,7 @@ export class ContentService {
     if (needsDate && !metadata.date && (effectiveChanges.date === '' || (isSection && !!effectiveChanges.updated))) throw new StudioError(400, '这类内容需要发布时间，请选择日期后保存');
     if (!isThread && (!metadata.title || typeof metadata.title !== 'string')) throw new StudioError(400, '请填写标题');
     const sections = await localeSectionWrites(this.repository, path);
-    return saveBatch(this.repository, [{ path, text, expectedRevision: revision || null }, ...sections.entries], async repository => {
+    const saved = await saveBatch(this.repository, [{ path, text, expectedRevision: revision || null }, ...sections.entries], async repository => {
       await sections.guard(repository);
       if (!current && path.startsWith('content/collections/') && !/^content\/collections\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path)) {
         const parent = /\/(?:_?index)(?:\.[A-Za-z0-9-]+)?\.md$/.test(path) ? posix.dirname(posix.dirname(path)) : posix.dirname(path);
@@ -188,6 +191,7 @@ export class ContentService {
       }
       await validateContentRelations(repository, path, text);
     }, saveMode);
+    return articleDate ? { ...saved, articleDate } : saved;
   }
   async documentVersions(path: string, repository = this.repository): Promise<DocumentVersion[]> {
     documentPath(path);

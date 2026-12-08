@@ -998,6 +998,7 @@ export const english: Record<string, string> = {
   "{p0}日期": "{p0} date",
   "时间（可选）": "Time (optional)",
   "{p0}时间": "{p0} time",
+  "未指定日期时，每次保存都会使用当前时间作为发布时间。": "Each save sets the publication date to the current time unless you choose a date.",
   "时间显示到毫秒；未修改时间时保留原有完整精度。": "Time is shown to the millisecond. Untouched values keep their original precision.",
   "时区：{p0}，修改时保留此时区": "Time zone: {p0}. Editing keeps this time zone.",
   "未指定时区，按站点原有规则处理": "No time zone set; the site's existing rules apply.",

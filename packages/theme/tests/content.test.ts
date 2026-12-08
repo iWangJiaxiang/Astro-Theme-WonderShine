@@ -41,6 +41,24 @@ test('source links, bundle paths and external links retain their destinations', 
   assert.match(html, /src="\/articles\/example\/cover.png"[^>]*loading="lazy"/);
 });
 
+test('articles including draft translations need a publication date during a build', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'wondershine-article-date-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const folder = path.join(root, 'content/articles');
+  await mkdir(folder, { recursive: true });
+  await writeFile(path.join(root, 'config.toml'), 'default_language = "en"\n[languages.fr]\n');
+  await writeFile(path.join(folder, '_index.md'), '+++\ntitle = "Archive"\n+++\n');
+  const article = path.join(folder, 'story.fr.md');
+  for (const field of ['', 'date = ""', 'date = "invalid"']) {
+    await writeFile(article, `+++\ndraft = true\n${field}\n+++\n`);
+    await assert.rejects(loadSite({ root }), /article date in content\/articles\/story\.fr\.md/);
+  }
+  await writeFile(article, '+++\ndate = 2020-02-29\n+++\n');
+  const site = await loadSite({ root });
+  assert.equal(site.documents.length, 1);
+  assert.equal(site.sections.length, 1);
+});
+
 test('public Markdown references warn once per unpublished target or fail in strict mode', async t => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'wondershine-content-links-'));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -53,11 +71,11 @@ test('public Markdown references warn once per unpublished target or fail in str
     '[draft](@/articles/draft.md?q=1#part)', '[again](@/articles/draft.md#other)',
     '[scheduled](@/articles/future.md)', '[published](@/articles/live.md)',
   ];
-  await writeFile(sourceFile, '+++\n+++\n' + links.join('\n\n'));
-  await writeFile(path.join(articles, 'draft.md'), '+++\ndraft = true\n+++\n');
+  await writeFile(sourceFile, '+++\ndate = 2020-01-01\n+++\n' + links.join('\n\n'));
+  await writeFile(path.join(articles, 'draft.md'), '+++\ndate = 2020-01-01\ndraft = true\n+++\n');
   await writeFile(path.join(articles, 'future.md'), '+++\ndate = 2999-01-01\n+++\n[hidden](@/articles/hidden.md)');
-  await writeFile(path.join(articles, 'hidden.md'), '+++\nrender = false\n+++\n');
-  await writeFile(path.join(articles, 'live.md'), '+++\n+++\n');
+  await writeFile(path.join(articles, 'hidden.md'), '+++\ndate = 2020-01-01\nrender = false\n+++\n');
+  await writeFile(path.join(articles, 'live.md'), '+++\ndate = 2020-01-01\n+++\n');
 
   const warnings: string[] = [];
   t.mock.method(console, 'warn', (message: string) => warnings.push(message));
@@ -74,7 +92,7 @@ test('public Markdown references warn once per unpublished target or fail in str
   await writeFile(configFile, '[markdown]\nstrict_content_links = true\n');
   await assert.rejects(loadSite({ root }), { message: expected });
   await loadSiteAssets(root);
-  await writeFile(sourceFile, '+++\n+++\n[published](@/articles/live.md)');
+  await writeFile(sourceFile, '+++\ndate = 2020-01-01\n+++\n[published](@/articles/live.md)');
   await loadSite({ root });
   assert.deepEqual(warnings, [expected]);
 });

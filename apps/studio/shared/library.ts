@@ -1,7 +1,10 @@
 import type { ArticleSummary } from './types.js';
 
 export const collectionRoot = 'content/collections/_index.md';
-export const isSection = (item: ArticleSummary) => /\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(item.path);
+export const isSection = (item: Pick<ArticleSummary, 'path'>) => /\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(item.path);
+export function isArticlePath(path: string): boolean {
+  return path.startsWith('content/articles/') && path.endsWith('.md') && !isSection({ path });
+}
 export const isLibraryItem = (item: ArticleSummary) => item.kind === 'collection' ? !/^content\/collections\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(item.path) : !isSection(item);
 export const sectionDirectory = (path: string) => path.replace(/_index(?:\.[A-Za-z0-9-]+)?\.md$/, '');
 
