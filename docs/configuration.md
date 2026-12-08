@@ -34,6 +34,7 @@ cover = "cover.svg"
 - 动态源码在 `content/threads/<UUID>/index.md`；公开地址为 `/threads/<UUID>/`，由 Studio 维护。
 - 话题是独立内容，标签与分类仍在 `taxonomies` 下。系列是有章节的目录，音乐专辑仍可使用系列组件配置展示。
 - 草稿、`render = false`、未来发布时间及草稿目录下的内容不公开；当前实现没有发布未来内容的配置开关。静态网站到期后仍须重新构建。
+- 目录和分类的 `paginate_by` 接受非负整数。正数指定每页条数，负数或小数会使构建失败，并报告配置位置。
 - `extra.references` 的站内文章引用按内容路径保存，渲染时优先当前语言。
 - `extra.ai_translation`、翻译来源和审核状态仍由 Studio 维护。
 - 内置 `image` 与 `subscribe_list` shortcode 是主题提供的 Markdown 扩展，不运行 Tera。其他自定义 Tera 模板不能自动移植。

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
-import { loadSite } from '../src/lib/content';
+import { loadSite, paginationSize } from '../src/lib/content';
 import { subscriptionUrl } from '../src/lib/locale';
 import { feeds, renderFeed } from '../src/lib/feeds';
 import { activeTimestamp, articles, descendants, events, internalReference, isPublic, threads, taxonomySlug, topicItems, topics } from '../src/lib/queries';
@@ -303,4 +303,15 @@ test('subscription links prefer a public page in the current language and fall b
   site.config.languages.en.generate_feeds = false;
   assert.equal(subscriptionUrl(site, 'en'), undefined);
   assert.equal(subscriptionUrl(site, site.defaultLanguage), '/subscribe/');
+});
+
+test('pagination sizes preserve whole pages and identify invalid content or taxonomy settings', () => {
+  assert.equal(paginationSize(undefined, 'articles/_index.md'), 0);
+  assert.equal(paginationSize('2', 'articles/_index.md'), 2);
+  for (const value of [-1, 0.5, Infinity, 'many']) {
+    assert.throws(() => paginationSize(value, 'articles/_index.md'), /Invalid paginate_by in articles\/_index\.md/);
+  }
+  const site = fixture([document('first')]);
+  site.config.taxonomies[0].paginate_by = 0.25;
+  assert.throws(() => routes(site), /Invalid paginate_by in \/tags\//);
 });
