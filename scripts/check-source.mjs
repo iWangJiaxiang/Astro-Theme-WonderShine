@@ -5,6 +5,12 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
 const files = execFileSync('git', ['ls-files', '--cached', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+// A merge can restore old commits even if its final tree omits the directory.
+const contextHistory = execFileSync('git', [
+  'rev-list', '-1', '--full-history', 'HEAD', '--', 'artifacts/agent-context',
+], { encoding: 'utf8' }).trim();
+assert.equal(contextHistory, '', 'Agent context found in commit history: ' + contextHistory);
+
 const lockfiles = new Set(['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb']);
 assert.deepEqual(files.filter(file => lockfiles.has(basename(file))), ['package-lock.json'], 'Keep one npm workspace lockfile');
 for (const file of files) {
