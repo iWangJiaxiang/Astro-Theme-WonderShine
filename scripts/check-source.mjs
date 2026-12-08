@@ -8,6 +8,7 @@ const files = execFileSync('git', ['ls-files', '--cached', '-z'], { encoding: 'u
 const lockfiles = new Set(['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb']);
 assert.deepEqual(files.filter(file => lockfiles.has(basename(file))), ['package-lock.json'], 'Keep one npm workspace lockfile');
 for (const file of files) {
+  assert.doesNotMatch(file, /^artifacts\/agent-context(?:\/|$)/, 'Keep agent context outside Git: ' + file);
   assert.doesNotMatch(file, /^(?:artifacts\/ui-ux|plan\/performance-screenshots[^/]*|apps\/studio\/test-results|test-results)\//, 'Keep QA captures outside Git: ' + file);
   assert.doesNotMatch(file, /(?:^|\/)(?:dist|\.astro|\.astro-assets)\/|^apps\/studio\/src-tauri\/(?:target|gen)\//, 'Generated output in Git: ' + file);
 }
