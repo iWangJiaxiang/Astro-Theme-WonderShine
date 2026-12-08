@@ -76,10 +76,16 @@ try {
       // Chromium can expose DOM nodes before Android draws the form and its accessibility tree.
       for (let attempt = 0; attempt < 6 && !bounds; attempt++) {
         const xml = '/sdcard/studio-connection.xml';
-        // Some Android builds kill the dump process after it writes the complete hierarchy.
-        adb('shell', `rm -f ${xml} && (uiautomator dump ${xml} || test -s ${xml})`);
-        const tree = adb('shell', 'cat', xml);
-        if (!tree.trimEnd().endsWith('</hierarchy>')) continue;
+        // A dump can fail after writing a valid tree or return success before a tree is available.
+        const tree = adb('shell', `
+          rm -f ${xml} || exit 1
+          uiautomator dump ${xml} >&2 || true
+          if [ -s ${xml} ]; then cat ${xml}; fi
+        `);
+        if (!tree.endsWith('</hierarchy>')) {
+          await delay(500);
+          continue;
+        }
         writeFileSync(join(output, 'connection-' + scale + '.xml'), tree);
         const inputNode = tree.match(/<node\b[^>]*class="android.widget.EditText"[^>]*>/)?.[0];
         bounds = inputNode?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
