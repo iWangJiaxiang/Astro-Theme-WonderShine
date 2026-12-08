@@ -15,8 +15,8 @@ test('asset snapshots use the requested site, preserve precedence and remove sta
   await mkdir(path.join(root, 'static'), { recursive: true });
   await writeFile(path.join(root, 'config.toml'), 'base_url="https://assets.test"\ndefault_language="zh-CN"\ntheme="custom"\n[languages.en]\ntitle="English"');
   const content = path.join(root, 'content/articles/example/index.md');
-  await writeFile(content, '+++\ntitle="Asset owner"\npath="custom-route"\n+++\nBody');
-  await writeFile(path.join(root, 'content/articles/example/index.en.md'), '+++\ntitle="Translation"\npath="en/custom-route"\n+++\nBody');
+  await writeFile(content, '+++\ntitle="Asset owner"\ndate=2020-01-01\npath="custom-route"\n+++\nBody');
+  await writeFile(path.join(root, 'content/articles/example/index.en.md'), '+++\ntitle="Translation"\ndate=2020-01-01\npath="en/custom-route"\n+++\nBody');
   const image = await sharp({ create: { width: 9, height: 7, channels: 3, background: '#ab3901' } }).png().toBuffer();
   await writeFile(path.join(root, 'content/articles/example/cover.png'), image);
   await writeFile(path.join(root, 'static/shared.txt'), 'theme');
@@ -34,7 +34,7 @@ test('asset snapshots use the requested site, preserve precedence and remove sta
   await assert.rejects(access(path.join(output, '.private')));
   await assert.rejects(access(path.join(output, 'linked.txt')));
 
-  for (const hidden of ['date=2999-01-01', 'render=false', 'draft=true']) {
+  for (const hidden of ['date=2999-01-01', 'render=false\ndate=2020-01-01', 'draft=true\ndate=2020-01-01']) {
     await writeFile(content, `+++\ntitle="Hidden"\npath="custom-route"\n${hidden}\n+++\nBody`);
     await prepareAssets(root, output);
     await assert.rejects(access(path.join(output, 'custom-route/cover.png')), { code: 'ENOENT' });
@@ -45,7 +45,7 @@ test('asset snapshots use the requested site, preserve precedence and remove sta
   }
 
   const variants = JSON.parse(await readFile(path.join(output, '_images/manifest.json'), 'utf8'))['/en/custom-route/cover.png'];
-  await writeFile(path.join(root, 'content/articles/example/index.en.md'), '+++\ntitle="Hidden translation"\ndraft=true\n+++\nBody');
+  await writeFile(path.join(root, 'content/articles/example/index.en.md'), '+++\ntitle="Hidden translation"\ndate=2020-01-01\ndraft=true\n+++\nBody');
   await prepareAssets(root, output);
   for (const variant of [...variants.webp, ...variants.avif]) {
     await assert.rejects(access(path.join(output, variant.src)), { code: 'ENOENT' });
@@ -54,7 +54,7 @@ test('asset snapshots use the requested site, preserve precedence and remove sta
   await rm(path.join(root, 'public/shared.txt'));
   await rm(path.join(root, 'public/removed.txt'));
   await rm(path.join(root, '_headers'));
-  await writeFile(content, '+++\ntitle="Moved owner"\npath="new-route"\n+++\nBody');
+  await writeFile(content, '+++\ntitle="Moved owner"\ndate=2020-01-01\npath="new-route"\n+++\nBody');
   await prepareAssets(root, output);
   assert.equal(await readFile(path.join(output, 'shared.txt'), 'utf8'), 'theme');
   assert.deepEqual(await readFile(path.join(output, 'new-route/cover.png')), image);

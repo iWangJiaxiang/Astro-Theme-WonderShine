@@ -178,12 +178,16 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
       publicPath = canonicalPath(normalizedSegments.join('/'));
     }
     const kind = isSection ? 'section' : relativePath.startsWith('articles/') ? 'article' : frontmatter.extra?.kind === 'thread' || relativePath.startsWith('threads/') ? 'thread' : relativePath.startsWith('topics/') ? 'topic' : 'page';
+    const date = dateValue(frontmatter.date);
+    if (kind === 'article' && (!date || !Number.isFinite(Date.parse(date)))) {
+      throw new Error(`Missing or invalid article date in content/${relativePath}: set date in the TOML frontmatter`);
+    }
     const taxonomies: Record<string, string[]> = {};
     for (const [name, values] of Object.entries(frontmatter.taxonomies || {})) taxonomies[name] = Array.isArray(values) ? values.map(String) : [];
     return {
       id: String(frontmatter.extra?.id || info.group), relativePath, path: publicPath, url: publicPath,
       lang: info.lang, title: String(frontmatter.title || ''), description: String(frontmatter.description || '').trim(),
-      date: dateValue(frontmatter.date), updated: dateValue(frontmatter.updated), draft: Boolean(frontmatter.draft),
+      date, updated: dateValue(frontmatter.updated), draft: Boolean(frontmatter.draft),
       extra: frontmatter.extra || {}, taxonomies, body, html: '', toc: [], aliases: (frontmatter.aliases || []).map((alias: string) => {
         // Aliases containing a file extension (e.g. legacy .html URLs) remain file routes.
         const normalized = canonicalPath(String(alias));

@@ -104,15 +104,30 @@ test('list normalizes native TOML dates and string dates before chronological so
   assert.deepEqual(items.map(item => item.date.slice(0, 10)), ['2026-10-24', '2024-12-17']);
 });
 
-test('date clearing keeps optional fields valid and prevents removing required publication dates', async t => {
-  const root = await mkdtemp(join(tmpdir(), 'studio-calendar-')); t.after(async () => { await rm(root, { recursive: true, force: true }); await rm(root + '.studio-revisions-v1', { recursive: true, force: true }); });
-  const content = new ContentService(new LocalRepository(root));
-  await content.saveDocument('content/articles/calendar/index.md', { title: 'Calendar', date: '2026-10-24T10:20:30+08:00', updated: '2026-10-25' }, '# Calendar', null);
-  const article = await content.document('content/articles/calendar/index.md');
-  assert.equal(article.metadata.date, '2026-10-24T10:20:30+08:00');
-  await assert.rejects(() => content.saveDocument(article.path, { date: '' }, article.body, article.revision), /需要发布时间/);
-  await content.saveDocument(article.path, { updated: '' }, article.body, article.revision);
-  assert.equal(Object.hasOwn((await content.document(article.path)).metadata, 'updated'), false);
+test('article saves use the save time unless a publication date is supplied', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'studio-calendar-'));
+  t.after(async () => {
+    await rm(root, { recursive: true, force: true });
+    await rm(root + '.studio-revisions-v1', { recursive: true, force: true });
+  });
+  let now = new Date('2026-10-24T00:00:00Z');
+  const content = new ContentService(new LocalRepository(root), () => now);
+  const path = 'content/articles/calendar/index.md';
+  await content.saveDocument(path, { title: 'Calendar', updated: '2026-10-25' }, '# Calendar', null);
+  let article = await content.document(path);
+  assert.equal(article.metadata.date, now.toISOString());
+  const chosen = '2026-10-24T10:20:30.123456+08:00';
+  await content.saveDocument(path, { date: chosen }, article.body, article.revision);
+  article = await content.document(path);
+  assert.equal(article.metadata.date, chosen);
+  now = new Date('2026-10-27T15:00:00Z');
+  await content.saveDocument(path, { updated: '' }, 'Edited body', article.revision);
+  article = await content.document(path);
+  assert.equal(article.metadata.date, now.toISOString());
+  assert.equal(Object.hasOwn(article.metadata, 'updated'), false);
+  now = new Date('2026-10-28T12:00:00Z');
+  await content.saveDocument(path, { date: '' }, article.body, article.revision);
+  assert.equal((await content.document(path)).metadata.date, now.toISOString());
   await assert.rejects(() => content.saveDocument('content/articles/invalid/index.md', { title: 'Invalid', date: '2026-02-30' }, '', null), /有效的日期/);
 });
 
