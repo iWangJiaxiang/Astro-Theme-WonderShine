@@ -45,9 +45,17 @@ test('language links never expose future, hidden or disabled activity translatio
 test('taxonomy navigation uses public translated terms and their generated slugs',()=>{
   const translated=document({lang:'en',taxonomies:{tags:['Chinese 中文']}});
   const source=site({documents:[translated]});
+  assert.equal(localizeUrl('/tags/chinese-zhong-wen/', 'en', source), '/tags/chinese-zhong-wen/');
+  source.config.languages.en.taxonomies = [{ name: 'tags' }];
+  assert.equal(localizeUrl('/tags/chinese-zhong-wen/other/', 'en', source), '/tags/chinese-zhong-wen/other/');
   assert.equal(localizeUrl('/tags/chinese-zhong-wen/','en',source),'/en/tags/chinese-zhong-wen/');
+  source.config.languages.en.taxonomies[0].paginate_by = 1;
+  source.documents.push(document({ lang: 'en', url: '/en/second/', taxonomies: translated.taxonomies }));
+  assert.equal(localizeUrl('/tags/chinese-zhong-wen/page/2/?q=1', 'en', source), '/en/tags/chinese-zhong-wen/page/2/?q=1');
+  assert.equal(localizeUrl('/tags/chinese-zhong-wen/page/3/', 'en', source), '/tags/chinese-zhong-wen/page/3/');
+  source.documents.pop();
   source.config.slugify = { taxonomies: 'safe' };
-  source.config.languages.en.taxonomies = [{ name: 'series' }];
+  source.config.languages.en.taxonomies = [{ name: 'series' }, { name: 'tags' }];
   translated.taxonomies.series = ['100%'];
   assert.equal(localizeUrl('/series/100%/', 'en', source), '/en/series/100%/');
   assert.equal(localizeUrl('/series/100%25/', 'en', source), '/en/series/100%25/');

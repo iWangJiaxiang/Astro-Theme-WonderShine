@@ -116,7 +116,7 @@ export class TranslationService {
       if (fields.body.trim() && !translated.body.trim()) throw new StudioError(502, '翻译服务返回了不完整结果，请重试');
     }
     const names = taxonomyNames(config, input.language);
-    const removedTaxonomies = Object.keys(metadata.taxonomies || {}).filter(name => !names.has(name)).map(name => `taxonomies.${name}`);
+    const removedTaxonomies = Object.keys(metadata.taxonomies || {}).filter(name => !names.has(name)).map(name => ['taxonomies', name]);
     const header = removeTomlFields(doc.header, ['path', 'aliases', 'updated', 'extra.thread_root', 'extra.reply_to', ...(input.path.startsWith('content/threads/') ? ['extra.comment_path'] : []), ...removedTaxonomies]);
     const changes: Record<string, Json> = { title: translated.title, description: translated.description, draft: true };
     if (ai) Object.assign(changes, { 'extra.ai_translation': true, 'extra.translation_reviewed': false, 'extra.translation_source': input.path });
