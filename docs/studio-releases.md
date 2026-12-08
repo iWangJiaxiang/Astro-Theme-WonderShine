@@ -2,6 +2,8 @@
 
 Studio 使用 `.github/workflows/studio.yml`。**构建、打包、单元测试和浏览器测试在 GitHub Actions 执行，不在开发电脑上运行。** 本地修改源码即可，无需安装 Android SDK、Xcode 或执行 Tauri 打包。
 
+功能分支推送自动运行快速源码检查。打开或更新 PR 后，CI 根据变更路径运行完整验证，涉及 Studio 构建输入时运行原生平台矩阵。需要在开 PR 前验证时，可以手动启动工作流。合入 `main` 后，CI 按变更路径验证合并后的提交。
+
 Release 标题统一为 `WonderShine Studio X.Y.Z`，例如 `WonderShine Studio 0.2.0`；版本标签使用 `studio-vX.Y.Z`。
 
 所有新发行（包括稳定版、预发布及 TestFlight 发布）仅允许从远端 `main` 的已验证提交创建。必须先合入发行代码和版本变更、通过对应远程验证，再创建 `studio-v*` tag 和 GitHub Release（target 为 `main`），或从 `main` 启动 TestFlight 发布。禁止从 feature 或其他非 main 分支创建新发行。非 main 分支可以执行不发布的构建与验证；已发布 tag 和发行不可移动、覆盖或重发。此规则与主题发行一致。

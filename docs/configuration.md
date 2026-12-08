@@ -38,6 +38,15 @@ cover = "cover.svg"
 - `extra.ai_translation`、翻译来源和审核状态仍由 Studio 维护。
 - 内置 `image` 与 `subscribe_list` shortcode 是主题提供的 Markdown 扩展，不运行 Tera。其他自定义 Tera 模板不能自动移植。
 
+公开页面中的 Markdown 链接可用 `@/articles/welcome.md` 引用 `content/` 下的文件。目标文件存在但本次未公开时，构建默认保留链接，并在日志中列出来源和目标文件。同一页面多次引用同一文件只报告一次。需要让此类引用阻止构建时，在站点的 `config.toml` 中启用严格检查：
+
+```toml
+[markdown]
+strict_content_links = true
+```
+
+两种模式下，引用不存在的源文件都会使 Markdown 渲染失败。
+
 `extra.locale.<语言>` 覆盖主题设置；`data.<语言>.toml` 覆盖数据。主题界面翻译位于包内 `locales/`，站点可通过 `translations.theme_<key>`、`languages.<语言>.translations.theme_<key>` 覆盖文案，也可设置 `extra.i18n.catalog_path` 指向自有词典。动态页面使用 `activity_<key>` 文案和 `extra.i18n.activity_catalog_path` 词典。
 
 资源优先级为主题内置资源 → 旧格式兼容 `static/` → `public/`，同名资源以站点版本为准。新站点和 Studio 统一写入 `public/`。同目录文章媒体可直接写相对路径。

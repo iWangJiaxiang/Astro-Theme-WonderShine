@@ -2,6 +2,7 @@ name: Studio apps & release
 run-name: Studio ${{ inputs.target || 'all' }} / ${{ inputs.version || github.ref_name }} / ${{ github.event_name }}
 on:
   push:
+    branches: [main]
     paths: &studio_paths
       - 'apps/studio/**'
       - 'packages/**'
