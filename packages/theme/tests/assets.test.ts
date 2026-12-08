@@ -83,6 +83,7 @@ test('dev watches source changes without looping over generated output', () => {
     assert.equal(isSiteInput(path.join(root, file), root), true, file);
   }
   assert.equal(isSiteInput(path.join(root, 'custom/i18n.toml'), root, 'custom/i18n.toml'), true);
+  assert.equal(isSiteInput(path.join(root, 'custom/activity.toml'), root, undefined, 'custom/activity.toml'), true);
   for (const file of ['dist/index.html', '.astro-assets/generated/image.png', 'node_modules/dependency/index.js', 'data.en.toml.backup']) {
     assert.equal(isSiteInput(path.join(root, file), root), false, file);
   }

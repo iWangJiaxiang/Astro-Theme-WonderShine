@@ -94,7 +94,6 @@ jobs:
           npm run test:browser -w @wondershine/studio
           npx --no-install tsx apps/studio/tests/browser/root-modals-runner.mjs
           node apps/studio/tests/browser/upload-collapsed-feedback.mjs
-          mkdir -p /tmp/opencode
           node apps/studio/tests/browser/settings-mounted-safety.mjs
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ always() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}

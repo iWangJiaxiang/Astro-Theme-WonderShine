@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -13,7 +14,7 @@ const self = fileURLToPath(import.meta.url);
 const studio = fileURLToPath(new URL('../../', import.meta.url));
 const fixtureURL = new URL('./settings-mounted-safety-fixture.mjs', import.meta.url).href;
 const output = join(studio, 'test-results/settings-mounted-safety');
-const temporary = '/tmp/opencode';
+const temporary = tmpdir();
 const origin = 'https://mounted-safety.example/';
 const caps = Object.freeze({ workerMs: 180000, operationMs: 10000, bytes: 65536, faults: 4, actions: 24, boundaries: 8, resources: 16 });
 const codes = new Set(['setup', 'dependency', 'bundle', 'observer', 'browser', 'navigation', 'fixture', 'ready', 'input', 'counter', 'transport', 'completion', 'epoch', 'draft', 'identity', 'retirement', 'exit-command', 'retired-owner', 'retired-settings-dom', 'retired-overlay-dom', 'retired-controls', 'retired-model', 'retired-notifications', 'portal', 'busy', 'adoption', 'relations', 'guard', 'compatibility', 'drain', 'cleanup', 'deadline', 'report', 'matrix', 'worker', 'page', 'console', 'resource', 'dialog', 'unhandled']);
@@ -484,13 +485,14 @@ async function worker(base) {
 // No parent filesystem promise: bounded killable IO helpers own each operation.
 // Only fixed-shape capped numeric/boolean/enum reports cross process boundaries.
 const ioSource = `
+import { tmpdir } from 'node:os';
 import { mkdir, rm, open, writeFile } from 'node:fs/promises';
 import { join, dirname, basename } from 'node:path';
 const [op, output, base, capText] = process.argv.slice(1), cap = Number(capText);
 try {
   if (cap !== 65536) throw 0;
   if (op === 'create' || op === 'remove') {
-    if (dirname(base) !== '/tmp/opencode' || !/^studio-settings-mounted-[a-f0-9]{32}$/.test(basename(base))) throw 0;
+    if (dirname(base) !== tmpdir() || !/^studio-settings-mounted-[a-f0-9]{32}$/.test(basename(base))) throw 0;
     if (op === 'create') await mkdir(base); else await rm(base, { recursive: true, force: true });
   } else if (op === 'init') {
     await mkdir(output, { recursive: true });
