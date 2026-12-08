@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {featuredDocument,pageNumbers,taxonomyTerms} from '../src/components/home/data';
+import {featuredDocument,homeRecommendations,pageNumbers,taxonomyTerms} from '../src/components/home/data';
 import type {Site,Document} from '../src/lib/types';
 function document(overrides:Partial<Document>={}):Document {
  return {id:'source',relativePath:'articles/source.md',path:'/source/',url:'/source/',lang:'zh-CN',title:'Source',description:'',draft:false,extra:{},taxonomies:{tags:['Mixed Case']},body:'',html:'',toc:[],aliases:[],translations:[],kind:'article',slug:'source',weight:0,render:true,transparent:false,paginateBy:0,ancestors:[],frontmatter:{},assets:[],wordCount:0,readingTime:0,...overrides};
@@ -17,4 +17,13 @@ test('featured content resolves a published translation and never exposes an una
 });
 test('pagination preserves first and last page without duplicated current numbers',()=>{
  assert.deepEqual(pageNumbers(1,3),[1,2,3]);assert.deepEqual(pageNumbers(5,20),[1,'…',3,4,5,6,7,'…',20]);assert.deepEqual(pageNumbers(20,20),[1,'…',18,19,20]);
+});
+
+test('zero recommended posts keeps the independently configured daily feature', () => {
+  const source = site();
+  source.documents = [document(), document({ url: '/other/' })];
+  source.config.extra = { top: { banner_right: { recommend_post: { max_posts: 0 } } } };
+  const recommendations = homeRecommendations(source, 'zh-CN');
+  assert.equal(recommendations.daily?.url, '/other/');
+  assert.deepEqual(recommendations.posts, []);
 });

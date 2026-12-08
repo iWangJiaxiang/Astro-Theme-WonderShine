@@ -1,4 +1,3 @@
-import { parse } from 'smol-toml';
 import type { ArticleReference, ContentLanguages, FileSnapshot } from '../shared/types.js';
 import { translationLocation } from '../shared/translation.js';
 import { getValue, splitDocument } from './content.js';
@@ -8,7 +7,7 @@ import { listRepositoryText } from './repository-text.js';
 
 const isArticle = (path: string) => /^content\/(articles|collections)\//.test(path) && !path.startsWith('content/collections/album/') && !/\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path);
 function references(file: Pick<FileSnapshot, 'path' | 'text'>, languages: ContentLanguages): ArticleReference[] {
-  const value = getValue(parse(splitDocument(file.text).header), 'extra.references');
+  const value = getValue(splitDocument(file.text).metadata, 'extra.references');
   if (value === undefined) return [];
   const invalid = () => new StudioError(400, '引用文章格式不正确，请重新选择文章或填写有效的 HTTP(S) 地址');
   if (!Array.isArray(value) || value.length > 12) throw invalid();
@@ -44,7 +43,7 @@ export async function validateArticleReferences(repository: Repository, path: st
     for (const ref of links) {
       const matches = files.filter(file => isArticle(file.path) && translationLocation(file.path, languages.defaultLanguage, languages).translationKey === `content/${ref.path}`);
       if (!matches.length) throw new StudioError(400, '引用的本站文章不存在：{path}', { path: ref.path });
-      for (const match of matches) parse(splitDocument(match.text).header);
+      for (const match of matches) splitDocument(match.text);
     }
     return;
   }

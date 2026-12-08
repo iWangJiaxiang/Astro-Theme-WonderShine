@@ -5,6 +5,7 @@ import { getValue, splitDocument, formDocumentMetadata } from './content.js';
 import type { ContentLanguages } from '../shared/types.js';
 import { StudioError } from './errors.js';
 import { listRepositoryText } from './repository-text.js';
+import { dateParts } from '../shared/form-fields.js';
 import { canonicalNativeThreadRoute } from '../shared/thread-routes.js';
 
 export function threadLanguages(config: Record<string, unknown>): ContentLanguages {
@@ -22,7 +23,10 @@ export function threadPath(path: string, languages: ContentLanguages) {
 
 
 export function threadMetadata(file: Pick<FileSnapshot, 'path' | 'text'>): Record<string, unknown> {
-  try { return formDocumentMetadata(splitDocument(file.text).header); }
+  try {
+    const document = splitDocument(file.text);
+    return formDocumentMetadata(document.header, document.metadata);
+  }
   catch { throw new StudioError(400, '动态文件 {path} 的 TOML 格式需要检查', { path: file.path }); }
 }
 
@@ -48,7 +52,9 @@ export function validateThread(file: Pick<FileSnapshot, 'path' | 'text'>, langua
   const value = (key: string) => String(getValue(metadata, `extra.${key}`) ?? '');
   if (value('kind') !== 'thread' || value('id') !== location.id) throw new StudioError(400, '动态需要有效的 kind 和 id，id 必须与目录一致');
   const date = String(metadata.date ?? '');
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(date) || !Number.isFinite(Date.parse(date))) throw new StudioError(400, '动态发布时间必须包含完整时间和时区');
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(date) || !dateParts(date)) {
+    throw new StudioError(400, '动态发布时间必须包含完整时间和时区');
+  }
   const references = getValue(metadata, 'extra.references');
   if (!String(metadata.title || '').trim() && !splitDocument(file.text).body.trim() && !(Array.isArray(references) && references.length)) throw new StudioError(400, '请填写动态正文、标题或引用文章');
 }

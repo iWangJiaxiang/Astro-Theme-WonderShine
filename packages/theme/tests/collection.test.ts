@@ -36,3 +36,21 @@ test('collection cards preserve directory order when weights match',()=>{
  const column=document('collections/column/_index.md',{title:'文章系列',parent:root.relativePath}),album=document('collections/album/_index.md',{title:'专辑',parent:root.relativePath});
  site.sections=[root,column,album];assert.deepEqual(childSections(site,root,true),[album,column]);
 });
+
+test('scheduled folders stay out of collection trees and chapter sidebar headings', () => {
+  const site = fixture();
+  const collection = document('collections/manual/_index.md');
+  const scheduled = document('collections/manual/later/_index.md', {
+    parent: collection.relativePath, date: '2999-01-01',
+  });
+  const chapter = document('collections/manual/later/chapter.md', {
+    parent: scheduled.relativePath, ancestors: [collection.relativePath, scheduled.relativePath],
+  });
+  site.sections = [collection, scheduled];
+  assert.deepEqual(childSections(site, collection), []);
+  assert.equal(ownerCollection(site, chapter), collection);
+  scheduled.date = undefined;
+  scheduled.render = false;
+  assert.deepEqual(childSections(site, collection), [scheduled]);
+  assert.equal(ownerCollection(site, chapter), scheduled);
+});
