@@ -1,10 +1,9 @@
-import { loadPageSite } from '../lib/page-site';
-import {routes} from '../lib/routes';
+import { loadPageSite, pageRoutes } from '../lib/page-site';
 import {xml} from '../lib/feeds';
 import type {APIContext} from 'astro';
 export async function getStaticPaths(){
  const site=await loadPageSite();
- return routes(site).filter(r=>r.redirect&&r.path.endsWith('.html')).map(route=>({params:{alias:route.path.slice(1,-5)},props:{site,route}}));
+ return pageRoutes(site).filter(r=>r.redirect&&r.path.endsWith('.html')).map(route=>({params:{alias:route.path.slice(1,-5)},props:{site,route}}));
 }
 export function GET({props}:APIContext){
  const {site,route}=props;

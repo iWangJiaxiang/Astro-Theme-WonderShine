@@ -1,12 +1,23 @@
 import type {Site,Document} from '../../lib/types';
-import {articles,cover,isPublic,taxonomyDocuments,taxonomyName,taxonomySlug} from '../../lib/queries';
+import {articles,cover,isPublic,groupTaxonomyDocuments,taxonomyDocuments,taxonomyName,taxonomySlug} from '../../lib/queries';
 import {localizeConfig,localizeData,localizeUrl} from '../../lib/locale';
 export function taxonomyTerms(site:Site,lang:string,kind:string,configuredOnly=false) {
-  const docs=taxonomyDocuments(site,lang,kind),data=localizeData(site,lang);
-  const configured=[...(data.post?.[kind]||[])].sort((a,b)=>(a.index||0)-(b.index||0));
-  const terms=[...new Set(docs.flatMap(doc=>doc.taxonomies[kind]||[]))];
-  const ordered=[...configured.map(item=>item.id).filter(id=>terms.includes(id)),...(configuredOnly?[]:terms.filter(term=>!configured.some(item=>item.id===term)).sort())];
-  return ordered.map(term=>({term,name:taxonomyName(site,kind,term,lang),url:localizeUrl(`/${kind}/${taxonomySlug(site,term)}/`,lang,site),count:docs.filter(doc=>doc.taxonomies[kind]?.includes(term)).length}));
+  const groups = groupTaxonomyDocuments(taxonomyDocuments(site, lang, kind), kind);
+  const data = localizeData(site, lang);
+  const configured = [...(data.post?.[kind] || [])].sort((a, b) => (a.index || 0) - (b.index || 0));
+  const ordered = new Set<string>();
+  for (const item of configured) {
+    if (groups.has(item.id)) ordered.add(item.id);
+  }
+  if (!configuredOnly) {
+    for (const term of [...groups.keys()].sort()) ordered.add(term);
+  }
+  return [...ordered].map(term => ({
+    term,
+    name: taxonomyName(site, kind, term, lang),
+    url: localizeUrl(`/${kind}/${taxonomySlug(site, term)}/`, lang, site),
+    count: groups.get(term)!.length,
+  }));
 }
 export function featuredDocument(site:Site,source:string|undefined,lang:string):Document|undefined {
   if(!source)return;

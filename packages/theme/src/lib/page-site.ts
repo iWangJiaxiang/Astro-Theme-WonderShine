@@ -1,4 +1,5 @@
 import { loadSite } from './content';
+import { routes, type Route } from './routes';
 import type { Site } from './types';
 
 let snapshot: { buildId: string; site: Promise<Site> } | undefined;
@@ -14,4 +15,15 @@ export function loadPageSite(): Promise<Site> {
   });
   snapshot = { buildId, site };
   return site;
+}
+
+// Each page loader supplies a fresh site in dev and a shared snapshot in a build.
+const routesBySite = new WeakMap<Site, Route[]>();
+
+export function pageRoutes(site: Site): Route[] {
+  const cached = routesBySite.get(site);
+  if (cached) return cached;
+  const result = routes(site);
+  routesBySite.set(site, result);
+  return result;
 }

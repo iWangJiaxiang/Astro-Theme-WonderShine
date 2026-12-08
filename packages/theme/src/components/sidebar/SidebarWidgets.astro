@@ -1,29 +1,36 @@
 ---
 import ResponsiveImage from '../ResponsiveImage.astro';
 import ProfileCard from '../shell/ProfileCard.astro';
-import {articles,cover,taxonomyName,taxonomyDocuments,taxonomySlug} from '../../lib/queries';
+import {articles,cover,taxonomyName,groupTaxonomyDocuments,taxonomyDocuments,taxonomySlug} from '../../lib/queries';
 import {localizeConfig,subscriptionUrl,localizeUrl,t} from '../../lib/locale';
-import {routes} from '../../lib/routes';
+import { pageRoutes } from '../../lib/page-site';
 import type {Site,Document} from '../../lib/types';
 interface Props {site:Site;lang:string;document?:Document;kind?:string;widgets?:Array<{widget:string}>;}
 const {site,lang,document,kind='indexWidget'}=Astro.props;
 const config=localizeConfig(site,lang),sidebar=config.extra.sidebar,extra=config.extra;
 const widgets=Astro.props.widgets||sidebar.widgets[kind]||[];
-const posts=articles(site,lang),url=(path:string)=>localizeUrl(path,lang,site),tr=(key:string)=>t(key,lang,site);
-const terms=(name:string)=>{
-  const documents=taxonomyDocuments(site,lang,name);
-  return [...new Set(documents.flatMap(post=>post.taxonomies[name]||[]))].sort().map(term=>({
-    term,name:taxonomyName(site,name,term,lang),url:url(`/${name}/${taxonomySlug(site,term)}/`),count:documents.filter(post=>post.taxonomies[name]?.includes(term)).length
+const url = (path: string) => localizeUrl(path, lang, site);
+const tr = (key: string) => t(key, lang, site);
+const hasWidget = (name: string) => widgets.some((item: { widget: string }) => item.widget === name);
+const posts = ['recent-posts', 'archives', 'stat'].some(hasWidget) ? articles(site, lang) : [];
+const terms = (name: string) => {
+  const groups = groupTaxonomyDocuments(taxonomyDocuments(site, lang, name), name);
+  return [...groups.keys()].sort().map(term => ({
+    term,
+    name: taxonomyName(site, name, term, lang),
+    url: url(`/${name}/${taxonomySlug(site, term)}/`),
+    count: groups.get(term)!.length,
   }));
 };
-const tags=terms('tags'),categories=terms('categories');
+const tags = ['tags', 'tags-stat', 'stat'].some(hasWidget) ? terms('tags') : [];
+const categories = ['categories', 'stat'].some(hasWidget) ? terms('categories') : [];
 const wechat=sidebar.wechat||{},music=sidebar.music||{};
 const wechatUrl=wechat.url?url(wechat.url):subscriptionUrl(site,lang);
 const years=[...new Set(posts.map(post=>post.date?.slice(0,4)).filter(Boolean))];
 const custom=(widget:string)=>extra.aside?.[`card_${widget.replace('-','_')}`];
-const commentUrl=sidebar.newcomment?.newcommentUrl?url(sidebar.newcomment.newcommentUrl):'';
+const commentUrl = hasWidget('comments') && sidebar.newcomment?.newcommentUrl ? url(sidebar.newcomment.newcommentUrl) : '';
 const commentPath=commentUrl.split(/[?#]/)[0].replace(/\/?$/,'/');
-const commentLink=/^https?:\/\//.test(commentUrl)||routes(site).some(route=>route.path===commentPath)?commentUrl:'';
+const commentLink = commentUrl && (/^https?:\/\//.test(commentUrl) || pageRoutes(site).some(route => route.path === commentPath)) ? commentUrl : '';
 ---
 <Fragment>
   {widgets.map(({widget}:any)=> <>
