@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { loadSite, localeConfig, parseFrontmatter } from '../src/lib/content';
+import { loadPageSite } from '../src/lib/page-site';
 import { readingAnalytics, renderMarkdown, resolveContentUrl, slugify } from '../src/lib/markdown';
 
 const repository = path.resolve(import.meta.dirname, '../../../examples/demo');
@@ -135,6 +136,26 @@ test('draft ancestors are private while metadata, explicit HTML aliases and loca
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+
+test('page routes share a build snapshot and reload on the next build or in dev', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'astro-page-site-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const originalEnv = process.env;
+  process.env = { ...originalEnv, ASTRO_SITE_ROOT: root, WONDERSHINE_BUILD_ID: 'first' };
+  t.after(() => { process.env = originalEnv; });
+  await mkdir(path.join(root, 'content'));
+  const configFile = path.join(root, 'config.toml');
+  await assert.rejects(loadPageSite(), { code: 'ENOENT' });
+  await writeFile(configFile, 'title="First"');
+  const first = loadPageSite();
+  assert.equal(loadPageSite(), first);
+  assert.equal((await first).config.title, 'First');
+  await writeFile(configFile, 'title="Updated"');
+  process.env.WONDERSHINE_BUILD_ID = 'next';
+  assert.equal((await loadPageSite()).config.title, 'Updated');
+  delete process.env.WONDERSHINE_BUILD_ID;
+  assert.notEqual(await loadPageSite(), await loadPageSite());
+});
 
 test('deployment URL override reaches the content configuration used by feeds and metadata', async () => {
   const previous=process.env.ASTRO_SITE_URL;
