@@ -7,7 +7,7 @@ import {
 } from '../shared/workspace-confirmation.js';
 
 const unavailable = () => new StudioError(503, workspaceReviewUnavailable);
-const missing = (error: unknown) => /not found|no such file|os error 2|系统找不到/i.test(String(error));
+const missing = (error: unknown) => /not found|no such file|os error [23]\b|系统找不到/i.test(String(error));
 function absolute(path: string) {
   const value = path.replace(/\\/g, '/').replace(/\/$/, '');
   if (!/^(?:\/|[a-zA-Z]:\/)/.test(value) || value.includes('\0')

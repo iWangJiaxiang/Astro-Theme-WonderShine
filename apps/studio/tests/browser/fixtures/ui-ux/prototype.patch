@@ -171,12 +171,12 @@ index 6814ea3..e3cf534 100644
                            ? t("主题色需要六位十六进制值，例如 #425AEF。")
                            : t("颜色格式暂时无法预览。"),
 diff --git a/apps/studio/src/components/LibraryFilterToggle.tsx b/apps/studio/src/components/LibraryFilterToggle.tsx
-index f1500e4..8de97df 100644
+index 12f0530..6ce4379 100644
 --- a/apps/studio/src/components/LibraryFilterToggle.tsx
 +++ b/apps/studio/src/components/LibraryFilterToggle.tsx
-@@ -14,3 +14,14 @@ export default function LibraryFilterToggle({ language, status }: { language: st
-     <Icon name="chevron-down" size={16} />
-   </button>;
+@@ -13,3 +13,14 @@ export default function LibraryFilterToggle({ language, status }: { language: st
+     <span className="filter-selection">{[language, label].filter(Boolean).join(" ")}</span>
+   </ContentGroupToggle>;
  }
 +
 +export function ClearLibraryFilters({ searchId, onClear }: { searchId: string; onClear: () => void }) {

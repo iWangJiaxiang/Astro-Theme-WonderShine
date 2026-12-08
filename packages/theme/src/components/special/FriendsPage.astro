@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import Comments from '../Comments.astro';
+import { hasCommentArea } from '../../lib/comments';
 import { t } from '../../lib/locale';
 import type { Friend, FriendGroup } from './types';
 const { site, config, data, lang, document: doc } = Astro.props;
@@ -13,13 +14,18 @@ if (options.dynamic_render) {
   const source = existsSync(resolve(site.root, `public/data/friends.${lang}.json`)) ? resolve(site.root, `public/data/friends.${lang}.json`) : existsSync(resolve(site.root, 'public/data/friends.json')) ? resolve(site.root, 'public/data/friends.json') : file;
   if (existsSync(source)) groups = (JSON.parse(readFileSync(source, 'utf8')).groups || []).map((group: FriendGroup) => ({...group,items:group.links || [],display_style:group.display_style || 'beautify'}));
 }
+const showComments = hasCommentArea('links', config, doc);
+const hasRandomFriend = groups.some(group => group.display_style !== 'deprecated' && group.items?.length);
 const all = groups.flatMap(group => group.items || []);
 const pairs = Array.from({length:Math.ceil(all.length / 2)},(_,index)=>all.slice(index*2,index*2+2));
 const logo = (item: Friend) => options.prefer_local_logo ? (item.local_logo || item.logo) : (item.logo || item.local_logo);
 ---
 <main class="layout hide-aside" id="content-inner"><div id="page">
   <div class="flink" id="banners"><div class="banners-title"><div class="banners-title-small">{options.small_title}</div><div class="banners-title-big">{options.big_title}</div></div>
-    <div class="banner-button-group"><button type="button" class="banner-button secondary" data-random-friend><i class="icon-paper-plane1"></i><span class="banner-button-text">{t('random_visit',lang,site)}</span></button><a class="banner-button" href="#post-comment"><i class="icon-link"></i><span class="banner-button-text">{t('request_link',lang,site)}</span></a></div>
+    <div class="banner-button-group">
+      {hasRandomFriend && <button type="button" class="banner-button secondary" data-random-friend><i class="icon-paper-plane1"></i><span class="banner-button-text">{t('random_visit',lang,site)}</span></button>}
+      {showComments && <a class="banner-button" href="#post-comment"><i class="icon-link"></i><span class="banner-button-text">{t('request_link',lang,site)}</span></a>}
+    </div>
     <div class="tags-group-all nowrapMove"><div class="tags-group-wrapper" id="tags-group-wrapper">{pairs.map(pair => <div class="tags-group-icon-pair">{pair.map(item => <a class="tags-group-icon" target="_blank" rel="noopener noreferrer" href={item.url} title={item.display_name}><img src={logo(item)} alt={item.display_name || ''} loading="lazy" decoding="async" /></a>)}</div>)}</div></div>
   </div>
   <div class="flink" id="friend-container"><div id="friend-groups">{groups.map((group,index) => <>
@@ -31,7 +37,7 @@ const logo = (item: Friend) => options.prefer_local_logo ? (item.local_logo || i
     )}</div>}
   </>)}</div></div>
   <div id="article-container" set:html={doc?.html || ''} />
-  {options.enable_comment !== false && <Comments site={site} lang={lang} document={doc} />}
+  {showComments && <Comments site={site} lang={lang} document={doc} />}
 </div></main>
 <script is:inline data-astro-rerun>
 (() => {
