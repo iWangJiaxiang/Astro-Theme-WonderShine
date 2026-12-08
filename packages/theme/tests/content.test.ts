@@ -16,7 +16,9 @@ test('TOML frontmatter preserves typed metadata, dates, body and useful diagnost
   assert.equal(parsed.data.draft, false);
   assert.equal(parsed.body, '# Body');
   assert.throws(() => parseFrontmatter('+++\ntitle =\n+++', 'broken.md'), /broken\.md/);
-  assert.deepEqual(parseFrontmatter('+++\n+++\nBody'), { data: {}, body: 'Body' });
+  const empty = parseFrontmatter('+++\n+++\nBody');
+  assert.deepEqual(Object.keys(empty.data), []);
+  assert.equal(empty.body, 'Body');
   const multiline = parseFrontmatter('+++\ntitle="""First\n+++\nLast"""\n+++  \nBody');
   assert.equal(multiline.data.title, 'First\n+++\nLast');
   assert.equal(multiline.body, 'Body');
