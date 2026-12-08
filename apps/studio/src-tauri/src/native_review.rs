@@ -1,5 +1,5 @@
-use crate::native_workspace_stat::is_canonical_uuid;
 //! Process-lifetime ownership for private Studio workspaces and review storage.
+use crate::native_workspace_stat::is_canonical_uuid;
 use std::{collections::HashSet, fs::{self, File, OpenOptions}, path::Path, sync::Mutex};
 use tauri::Manager;
 
