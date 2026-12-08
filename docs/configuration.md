@@ -92,6 +92,8 @@ compact_paths = ["/about", "/zh-CN/about"]
 
 `config.toml` 的 `[extra.top]` 中 `recent_top = true` 显示首页横幅与推荐区。启用动态时，推荐文章在左侧轮播，右侧列出最近三条公开动态。桌面作者卡沿用原组件，只同步封面配色；首页手机视图隐藏名片。缺图或外站封面不允许取色时沿用主题色。关闭动态时保留原横幅及 `extra.top.banner_left.category_groups` 分类入口。文章推荐读取 `data.toml` 的 `post.recommend_posts`，今日推荐读取 `post.today_recommend`。可以在语言配置和 `data.<语言>.toml` 中覆盖相应设置。
 
+`extra.top.banner_right.recommend_post.max_posts` 控制推荐文章数，最多显示 6 篇。设为 `0` 可关闭文章推荐列表，今日推荐仍由 `extra.top.banner_right.today_recommend.enable` 单独控制。
+
 ## 动态与订阅
 
 `config.toml` 的 `[extra.activity]` 下 `enable = true` 启用动态与话题；主题默认启用。首页第一页按有效更新时间展示最近三条公开动态。「更多」打开完整列表；开启评论的条目链接到各自的评论区，内容溢出时底部淡出。关闭动态功能后，动态与话题内容不会进入公开查询，自动动态导航入口也不再添加。手写导航不会因此自动删除，请同步检查菜单。

@@ -1,6 +1,9 @@
 import { parse } from 'smol-toml';
+import { splitDocument } from './document-frontmatter.js';
 import { parseForESLint, type AST } from 'toml-eslint-parser';
 import { isDeepStrictEqual } from './portable.js';
+
+export { splitDocument };
 
 const forbidden = new Set(['__proto__', 'prototype', 'constructor']);
 function segments(path: string): string[] {
@@ -171,18 +174,6 @@ export function removeTomlFields(source: string, paths: (string | string[])[]): 
   return result;
 }
 
-export function splitDocument(source: string): { header: string; body: string; start: number; end: number } {
-  const opening = /^\uFEFF?\+\+\+[ \t]*\r?\n/.exec(source);
-  if (!opening) throw new Error('文章需要使用 +++ 包裹 TOML 元数据');
-  const delimiters = /^\+\+\+[ \t]*(?:\r?\n|$)/gm;
-  delimiters.lastIndex = opening[0].length;
-  for (let match = delimiters.exec(source); match; match = delimiters.exec(source)) {
-    const header = source.slice(opening[0].length, match.index);
-    try { parse(header); } catch { continue; }
-    return { header, body: source.slice(delimiters.lastIndex), start: opening[0].length, end: match.index };
-  }
-  throw new Error('文章 TOML 元数据格式不正确');
-}
 export function updateDocument(source: string, changes: Record<string, unknown>, body: string): string {
   const doc = splitDocument(source);
   const delimiterEnd = source.length - doc.body.length;
@@ -194,8 +185,7 @@ export function updateDocument(source: string, changes: Record<string, unknown>,
 }
 
 /** Expose calendar values exactly as authored, including offsets and sub-millisecond precision. */
-export function formDocumentMetadata(source: string): Record<string, unknown> {
-  const metadata: Record<string, unknown> = parse(source);
+export function formDocumentMetadata(source: string, metadata: Record<string, unknown> = parse(source)): Record<string, unknown> {
   for (const node of parseForESLint(source).ast.body[0].body) {
     if (node.type !== 'TOMLKeyValue' || !['date', 'updated'].includes(keyPath(node.key))) continue;
     const value = node.value;

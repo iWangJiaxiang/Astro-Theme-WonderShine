@@ -134,7 +134,7 @@ export class ContentService {
     const file = await this.repository.read(path);
     if (!file) throw new StudioError(404, '未找到文章');
     const doc = splitDocument(file.text);
-    return { ...file, body: doc.body, metadata: asJson(formDocumentMetadata(doc.header)) as Record<string, Json> };
+    return { ...file, body: doc.body, metadata: asJson(formDocumentMetadata(doc.header, doc.metadata)) as Record<string, Json> };
   }
   async saveDocument(path: string, changes: unknown, body: string, revision: string | null, saveMode?: unknown) {
     validateSaveMode(this.repository, saveMode);
@@ -166,7 +166,7 @@ export class ContentService {
       base = base.slice(0, document.start) + removeTomlFields(document.header, ['aliases', 'extra.comment_path', 'extra.thread_root', 'extra.reply_to']) + base.slice(document.end);
     }
     const text = updateDocument(base, effectiveChanges, body);
-    const metadata = parse(splitDocument(text).header);
+    const metadata = splitDocument(text).metadata;
     const needsDate = (!isSection && !path.startsWith('content/pages/')) || ['post', 'collection-content'].includes(String(metadata.layout)) || (isSection && !!metadata.updated);
     if (needsDate && !metadata.date && (effectiveChanges.date === '' || (isSection && !!effectiveChanges.updated))) throw new StudioError(400, '这类内容需要发布时间，请选择日期后保存');
     if (!isThread && (!metadata.title || typeof metadata.title !== 'string')) throw new StudioError(400, '请填写标题');

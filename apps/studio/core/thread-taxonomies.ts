@@ -19,7 +19,7 @@ function taxonomyError(language: string, name: string): never {
 export function validateThreadTaxonomies(path: string, text: string, config: Record<string, unknown>): void {
   const { lang } = threadPath(path, threadLanguages(config));
   const names = taxonomyNames(config, lang);
-  const metadata = parse(splitDocument(text).header);
+  const metadata = splitDocument(text).metadata;
   const taxonomies = metadata.taxonomies;
   if (taxonomies && typeof taxonomies === 'object') {
     for (const name of Object.keys(taxonomies)) if (!names.has(name)) taxonomyError(lang, name);
@@ -78,6 +78,6 @@ export async function prepareLocalizedTaxonomies(repository: Repository, path: s
 export function validateLocalizedTaxonomies(path: string, text: string, config: Record<string, unknown>): void {
   const languages = threadLanguages(config), language = translationLocation(path, languages.defaultLanguage, languages).sourceLanguage;
   if (language === languages.defaultLanguage) return;
-  const names = taxonomyNames(config, language), metadata = parse(splitDocument(text).header);
+  const names = taxonomyNames(config, language), metadata = splitDocument(text).metadata;
   for (const name of Object.keys(metadata.taxonomies || {})) if (!names.has(name)) taxonomyError(language, name);
 }

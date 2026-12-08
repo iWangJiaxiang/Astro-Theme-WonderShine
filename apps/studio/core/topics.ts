@@ -14,7 +14,10 @@ export function topicPath(path: string, languages: ContentLanguages) {
   return { id: match[1], lang };
 }
 export function topicMetadata(file: Pick<FileSnapshot, 'path' | 'text'>): Record<string, unknown> {
-  try { return formDocumentMetadata(splitDocument(file.text).header); }
+  try {
+    const document = splitDocument(file.text);
+    return formDocumentMetadata(document.header, document.metadata);
+  }
   catch { throw new StudioError(400, '话题文件 {path} 的 TOML 格式需要检查', { path: file.path }); }
 }
 
