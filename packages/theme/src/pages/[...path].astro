@@ -1,5 +1,5 @@
 ---
-import {loadSite} from '../lib/content';
+import { loadPageSite } from '../lib/page-site';
 import {routes} from '../lib/routes';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import HomePage from '../components/HomePage.astro';
@@ -15,7 +15,7 @@ import ArchivePage from '../components/ArchivePage.astro';
 import CollectionPage from '../components/CollectionPage.astro';
 import SpecialPage from '../components/SpecialPage.astro';
 export async function getStaticPaths(){
-  const site=await loadSite();
+  const site=await loadPageSite();
   return routes(site).filter(route=>!route.path.endsWith('.html')).map(route=>({params:{path:route.path.replace(/^\/+|\/+$/g,'')||undefined},props:{site,route}}));
 }
 const {site,route}=Astro.props;

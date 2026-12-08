@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { parse } from 'smol-toml';
 import { assetSourceDirectories, isSiteInput, prepareAssets, siteConfigurationFiles } from './dist/assets.mjs';
 
@@ -13,6 +13,7 @@ export default function wondershine(options = {}) {
       root = path.resolve(options.siteRoot || process.env.ASTRO_SITE_ROOT || fileURLToPath(config.root));
       user = parse(await fs.readFile(path.join(root, 'config.toml'), 'utf8'));
       process.env.ASTRO_SITE_ROOT = root;
+      process.env.WONDERSHINE_BUILD_ID = command === 'build' ? randomUUID() : '';
       const output = path.resolve(process.env.ASTRO_OUT_DIR || fileURLToPath(config.outDir));
       const identity = createHash('sha256').update(root + '\0' + output).digest('hex').slice(0, 16);
       publicDir = path.join(root, '.astro-assets', identity, command);
