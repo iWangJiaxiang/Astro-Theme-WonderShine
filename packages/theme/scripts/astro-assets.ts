@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { loadSite } from '../src/lib/content';
+import { loadSiteAssets } from '../src/lib/content';
 import { prepareResponsiveImages, publishImageManifest } from './responsive-images';
 
 import { themePath } from '../src/lib/theme-paths';
@@ -28,7 +28,7 @@ export function isSiteInput(filename: string, root: string, catalogPath?: string
 export async function prepareAssets(root: string, destination: string) {
   root = path.resolve(root);
   destination = path.resolve(destination);
-  const site = await loadSite({ root });
+  const site = await loadSiteAssets(root);
   const sources = assetSourceDirectories(root);
   if (inside(destination, root) || [path.join(root, 'content'), ...sources].some(source => inside(source, destination) || inside(destination, source))) {
     throw new Error('Generated assets must be outside source directories');
