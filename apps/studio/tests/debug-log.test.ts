@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { debugLog, initializeDebugLog, readDebugLog, setDebugEnabled, type DebugFile } from '../src/debug-log.js';
+import { debugBusy, debugLog, initializeDebugLog, readDebugLog, setDebugEnabled, type DebugFile } from '../src/debug-log.js';
 import { completeDeviceLogin, renewGitGrant } from '../platform/provider-auth.js';
 
 test('refresh diagnostics exclude grant values and clearing waits for the last write', async () => {
@@ -11,7 +11,14 @@ test('refresh diagnostics exclude grant values and clearing waits for the last w
     remove: async () => { output = ''; },
     read: async () => output,
   };
-  await initializeDebugLog(file);
+  let loadFile!: (adapter: DebugFile) => void;
+  const loading = initializeDebugLog(new Promise(resolve => { loadFile = resolve; }));
+  assert.equal(debugBusy.value, true);
+  await setDebugEnabled(true);
+  assert.equal(output, '');
+  loadFile(file);
+  await loading;
+  assert.equal(debugBusy.value, false);
   await setDebugEnabled(true);
   const device = { deviceCode: 'secret-device', userCode: 'secret-code', verificationUrl: 'https://cnb.cool', interval: 1, expiresAt: Date.now() + 60000 };
   for (const refreshToken of [undefined, 'secret-issued']) {

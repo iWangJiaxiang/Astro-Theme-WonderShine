@@ -15,7 +15,7 @@
 
 ## 2. 更新 npm 依赖
 
-使用主题构建前脚本的站点，请在 Studio 的「主题维护 → 主题版本」检查更新、切换部署渠道或填写指定版本。构建日志会输出最终使用的版本。见[部署设置](deployment.md#用-studio-选择主题版本)。
+Starter 的 `npm run build` 使用已安装的主题。可以在 Studio 的「主题维护 → 主题版本」选择渠道或指定版本。部署流水线需要跟随渠道时，先执行 `npm ci`，再执行 `npm run theme:update`；如果依赖清单或锁文件有变更，再执行一次 `npm ci`，然后构建。已在 `prebuild` 调用旧更新脚本的站点切换到这个流程时，可移除重复调用。见[部署设置](deployment.md#用-studio-选择主题版本)。
 
 手动管理 npm 依赖时，按渠道升级可选择稳定版 `latest`、公开测试版 `next` 或维护者试用的 `canary`。见[三个渠道的安装与切换](npm-releases.md#选择安装渠道)。
 

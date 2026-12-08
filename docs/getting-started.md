@@ -60,8 +60,6 @@ await cp(starter, site, {
 const pkg = JSON.parse(await readFile(path.join(site, 'package.json'), 'utf8'));
 pkg.name = 'my-blog';
 await writeFile(path.join(site, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
-await writeFile(path.join(site, '.gitignore'),
-  'node_modules/\ndist/\n.astro/\n.astro-assets/\n.state/\n.studio-history/\n.studio-write-lock/\n.env\n.env.*\n!.env.example\n.DS_Store\n');
 JS
 ```
 

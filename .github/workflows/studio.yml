@@ -348,7 +348,6 @@ jobs:
       - name: Mounted Settings safety (independent synthetic fixture)
         timeout-minutes: 5
         run: |
-          mkdir -p /tmp/opencode
           node apps/studio/tests/browser/settings-mounted-safety.mjs
         env:
           STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}

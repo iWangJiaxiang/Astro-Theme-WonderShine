@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { parse } from 'smol-toml';
 import { assetSourceDirectories, isSiteInput, prepareAssets, siteConfigurationFiles } from './dist/assets.mjs';
 
@@ -13,11 +13,12 @@ export default function wondershine(options = {}) {
       root = path.resolve(options.siteRoot || process.env.ASTRO_SITE_ROOT || fileURLToPath(config.root));
       user = parse(await fs.readFile(path.join(root, 'config.toml'), 'utf8'));
       process.env.ASTRO_SITE_ROOT = root;
+      process.env.WONDERSHINE_BUILD_ID = command === 'build' ? randomUUID() : '';
       const output = path.resolve(process.env.ASTRO_OUT_DIR || fileURLToPath(config.outDir));
       const identity = createHash('sha256').update(root + '\0' + output).digest('hex').slice(0, 16);
       publicDir = path.join(root, '.astro-assets', identity, command);
       process.env.ASTRO_IMAGE_MANIFEST_PATH = path.join(publicDir, '_images/manifest.json');
-      files = siteConfigurationFiles(root, user.extra?.i18n?.catalog_path);
+      files = siteConfigurationFiles(root, user.extra?.i18n?.catalog_path, user.extra?.i18n?.activity_catalog_path);
       updateConfig({ site: process.env.ASTRO_SITE_URL || user.base_url, output: 'static', trailingSlash: 'ignore',
         publicDir: pathToFileURL(publicDir + path.sep), outDir: pathToFileURL(output + path.sep),
         devToolbar: { enabled: false }, vite: { server: { fs: { allow: [root, fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(config.root)] },
@@ -34,7 +35,7 @@ export default function wondershine(options = {}) {
       server.watcher.add([path.join(root, 'content'), ...assetSourceDirectories(root), ...files,
         ...['data.toml', '_headers', '_redirects', ...Object.keys(user.languages || {}).map(lang => 'data.' + lang + '.toml')].map(file => path.join(root, file))]);
       server.watcher.on('all', (event, file) => {
-        if (closed || files.includes(path.resolve(file)) || !['add','change','unlink','addDir','unlinkDir'].includes(event) || !isSiteInput(file, root, user.extra?.i18n?.catalog_path)) return;
+        if (closed || files.includes(path.resolve(file)) || !['add','change','unlink','addDir','unlinkDir'].includes(event) || !isSiteInput(file, root, user.extra?.i18n?.catalog_path, user.extra?.i18n?.activity_catalog_path)) return;
         clearTimeout(timer);
         timer = setTimeout(() => { refresh = refresh.then(async () => {
           if (closed) return;

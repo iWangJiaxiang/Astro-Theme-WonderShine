@@ -34,6 +34,20 @@ export function comparePathComponents(a: string, b: string): number {
   return left.length - right.length;
 }
 export async function ensureDirectory(fs: WorkspaceFiles, path: string): Promise<void> {
-  try { const info = await fs.lstat(path); if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('目录不可用'); }
-  catch (error) { if (!missingFile(error)) throw error; await ensureDirectory(fs, parentPath(path)); await fs.mkdir(path); }
+  let info: FileInfo;
+  try {
+    info = await fs.lstat(path);
+  } catch (error) {
+    const parent = parentPath(path);
+    if (!missingFile(error) || parent === path) throw error;
+    await ensureDirectory(fs, parent);
+    try {
+      await fs.mkdir(path);
+      return;
+    } catch (creationError) {
+      if ((creationError as { code?: string }).code !== 'EEXIST') throw creationError;
+      info = await fs.lstat(path);
+    }
+  }
+  if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('目录不可用');
 }

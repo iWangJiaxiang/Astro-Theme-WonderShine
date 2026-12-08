@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { loadSite } from '../src/lib/content';
+import { loadSiteAssets } from '../src/lib/content';
 import { prepareResponsiveImages, publishImageManifest } from './responsive-images';
 
 import { themePath } from '../src/lib/theme-paths';
@@ -10,15 +10,15 @@ const inside = (parent: string, child: string) => child === parent || child.star
 export function assetSourceDirectories(root: string) {
   return [themePath('assets'), path.resolve(root, 'static'), path.resolve(root, 'public')];
 }
-export function siteConfigurationFiles(root: string, catalogPath?: string): string[] {
+export function siteConfigurationFiles(root: string, ...catalogPaths: (string | undefined)[]): string[] {
   return [path.join(root, 'config.toml'), path.join(root, 'compatibility/heading-aliases.json'), themePath('defaults/config.toml'),
-    themePath('locales/theme.toml'), themePath('locales/activity.toml'), ...(catalogPath ? [path.resolve(root, catalogPath)] : [])];
+    themePath('locales/theme.toml'), themePath('locales/activity.toml'), ...catalogPaths.flatMap(file => file ? [path.resolve(root, file)] : [])];
 }
 
 /** Filesystem inputs are outside Astro's module graph, so dev must watch them explicitly. */
-export function isSiteInput(filename: string, root: string, catalogPath?: string): boolean {
+export function isSiteInput(filename: string, root: string, ...catalogPaths: (string | undefined)[]): boolean {
   const absolute = path.resolve(filename);
-  if (siteConfigurationFiles(root, catalogPath).includes(absolute)) return true;
+  if (siteConfigurationFiles(root, ...catalogPaths).includes(absolute)) return true;
   if ([path.resolve(root, 'content'), ...assetSourceDirectories(root)].some(source => inside(source, absolute))) return true;
   return path.dirname(absolute) === path.resolve(root) && /^(?:config\.toml|data(?:\.[^.]+)?\.toml|_headers|_redirects)$/.test(path.basename(absolute));
 }
@@ -27,7 +27,7 @@ export function isSiteInput(filename: string, root: string, catalogPath?: string
 export async function prepareAssets(root: string, destination: string) {
   root = path.resolve(root);
   destination = path.resolve(destination);
-  const site = await loadSite({ root });
+  const site = await loadSiteAssets(root);
   const sources = assetSourceDirectories(root);
   if (inside(destination, root) || [path.join(root, 'content'), ...sources].some(source => inside(source, destination) || inside(destination, source))) {
     throw new Error('Generated assets must be outside source directories');

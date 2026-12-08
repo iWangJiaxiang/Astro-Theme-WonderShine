@@ -2,7 +2,7 @@
 import ResponsiveImage from '../ResponsiveImage.astro';
 import {cover} from '../../lib/queries';
 import {localizeConfig,localizeData,localizeUrl,t} from '../../lib/locale';
-import {routes} from '../../lib/routes';
+import { pageRoutes } from '../../lib/page-site';
 import type {Site} from '../../lib/types';
 import {homeRecommendations} from './data';
 
@@ -14,7 +14,7 @@ const left=top.banner_left;
 const skills=data.skill?.items||[];
 const pairs=Array.from({length:Math.ceil(skills.length/2)},(_,index)=>skills.slice(index*2,index*2+2));
 const configured=left.category_groups||[];
-const paths=new Set(routes(site).filter(route=>route.lang===lang).map(route=>route.path));
+const paths=new Set(pageRoutes(site).filter(route=>route.lang===lang).map(route=>route.path));
 const groups=configured.filter((group:any)=>!/^\/(tags|categories)\//.test(group.url)||paths.has(url(group.url).split(/[?#]/)[0].replace(/\/?$/,'/')));
 if(configured.length&&!groups.length){
   for(const group of [

@@ -176,8 +176,11 @@ try {
         await writeGate;
         if (failNextBranchWrite && path.includes('/.git/objects/')) { throw new Error('Simulated branch write failure'); }
         if (path.includes('.clone-') && path.endsWith('/config.toml')) await checkoutGate;
-        const append = options.headers.options && JSON.parse(options.headers.options).append;
-        await fs.writeFile(path, new Uint8Array(args), { flag: append ? 'a' : 'w' });
+        const settings = JSON.parse(options.headers.options || '{}');
+        await fs.writeFile(path, new Uint8Array(args), {
+          flag: settings.createNew ? 'wx' : settings.append ? 'a' : 'w',
+          mode: settings.mode,
+        });
       } else if (command === 'plugin:fs|rename') {
         await fs.rename(confined(args.oldPath), confined(args.newPath));
         if (args.newPath === join(root, '../state/media-list-v1/snapshot.json')) markMediaSnapshotWritten();

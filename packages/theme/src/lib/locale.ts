@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse } from 'smol-toml';
 import { defaultFeedFilename, siteFeedFilenames } from './feed-config';
@@ -7,10 +7,19 @@ import type { Site, Document } from './types';
 import { isPublic, taxonomySlug } from './queries';
 
 type Dictionary = Record<string, any>;
-const catalogs = new Map<string, {version:string;data:Dictionary}>();
+const tomlFiles = new Map<string, { version: string; data: Dictionary }>();
 function readToml(file: string): Dictionary {
-  if (!existsSync(file)) return {};
-  return parse(readFileSync(file, 'utf8'));
+  const stat = statSync(file, { throwIfNoEntry: false });
+  if (!stat) {
+    tomlFiles.delete(file);
+    return {};
+  }
+  const version = `${stat.ino}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
+  const cached = tomlFiles.get(file);
+  if (cached?.version === version) return cached.data;
+  const data = parse(readFileSync(file, 'utf8'));
+  tomlFiles.set(file, { version, data });
+  return data;
 }
 export function mergeLocale(base: Dictionary, overlay: Dictionary): Dictionary {
   const result = { ...base };
@@ -32,20 +41,22 @@ export function localizeConfig(site: Site, lang: string): Dictionary {
 export function localizeData(site: Site, lang: string): Dictionary {
   return site.localizedData?.[lang] || mergeLocale(site.data || {}, readToml(resolve(site.root || '.',`data.${lang}.toml`)));
 }
-export function t(key: string, lang: string, site?: Site, kind = 'theme'): string {
+export function t(key: string, lang: string, site?: Site, kind = 'theme', count?: number): string {
   const config = site?.config || {};
-  const overridePath = kind === 'theme' ? config.extra?.i18n?.catalog_path : config.extra?.i18n?.activity_catalog_path;
-  const file = overridePath ? resolve(site?.root || '.', overridePath) : themePath('locales', kind + '.toml');
-  const stat=existsSync(file)?statSync(file):undefined;
-  const version=stat?`${stat.ino}:${stat.mtimeMs}:${stat.size}`:'missing';
-  if (catalogs.get(file)?.version!==version) catalogs.set(file, {version,data:readToml(file)});
-  const catalog = mergeLocale(readToml(themePath('locales', kind + '.toml')), catalogs.get(file)!.data);
+  const form = count === 1 ? key + '_one' : key;
   const translations = lang === (site?.defaultLanguage || 'zh-CN') ? config.translations : config.languages?.[lang]?.translations;
-  const override = translations?.[`${kind}_${key}`];
+  const override = translations?.[`${kind}_${form}`] || translations?.[`${kind}_${key}`];
   if (override) return String(override);
   // Framework attribution follows the actual renderer after migration.
   if (key === 'built_with') return lang.startsWith('zh') ? '本站及主题基于 Astro 构建' : 'Built with Astro';
-  return String(catalog[lang]?.[key] ?? catalog[lang.startsWith('zh') ? 'zh' : 'en']?.[key] ?? catalog.en?.[key] ?? key);
+  const overridePath = kind === 'theme' ? config.extra?.i18n?.catalog_path : config.extra?.i18n?.activity_catalog_path;
+  const custom = overridePath ? readToml(resolve(site?.root || '.', overridePath)) : {};
+  const bundled = readToml(themePath('locales', kind + '.toml'));
+  for (const code of [lang, lang.startsWith('zh') ? 'zh' : 'en', 'en']) {
+    const label = custom[code]?.[form] ?? custom[code]?.[key] ?? bundled[code]?.[form] ?? bundled[code]?.[key];
+    if (label != null) return String(label);
+  }
+  return key;
 }
 export function languageName(code: string, site?: Site): string {
   return site?.config.extra?.i18n?.language_names?.[code] ||
@@ -64,10 +75,18 @@ export function localizeUrl(path: string, lang: string, site: Site): string {
   const source = all.find(doc => routeKey(doc.url) === routeKey(route));
   const translated = source?.lang === lang && isPublic(source, site) ? source : source?.translations?.find(doc => doc.lang === lang && isPublic(doc, site));
   if (translated) return translated.url + suffix;
-  if (/^\/(tags|categories)(\/|$)/.test(route)) {
-    const [, taxonomy, term] = route.split('/');
-    const terms = site.documents.filter(doc => doc.lang === lang && isPublic(doc, site)).flatMap(doc => doc.taxonomies?.[taxonomy] || []);
-    if ((!term && terms.length) || terms.some(value => taxonomySlug(site, value) === decodeURIComponent(term || ''))) return `/${lang}${route}` + suffix;
+  const [, taxonomy, term] = route.split('/');
+  const configuredTaxonomies = site.config.languages?.[lang]?.taxonomies;
+  if (['tags', 'categories'].includes(taxonomy) || configuredTaxonomies?.some((item: Dictionary) => item.name === taxonomy)) {
+    let decodedTerm = term;
+    try { if (term) decodedTerm = decodeURIComponent(term); } catch { /* A literal percent is valid in a taxonomy name. */ }
+    const matches = site.documents.some(doc =>
+      doc.lang === lang && isPublic(doc, site) && doc.taxonomies[taxonomy]?.some(value => {
+        const slug = taxonomySlug(site, value);
+        return !term || slug === term || slug === decodedTerm;
+      })
+    );
+    if (matches) return `/${lang}${route}` + suffix;
   }
   return path;
 }

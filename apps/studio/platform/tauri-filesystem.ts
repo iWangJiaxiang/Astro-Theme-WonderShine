@@ -11,6 +11,9 @@ export function nativeFileInfo(value: native.FileInfo): FileInfo {
     isFile: () => value.isFile, isDirectory: () => value.isDirectory, isSymbolicLink: () => value.isSymlink };
 }
 
+const missingPath = /not found|no such file|os error [23]\b|系统找不到/i;
+const alreadyExists = /already exists|file exists|os error (?:17|80|183)\b/i;
+
 /** App-scoped filesystem only. Repository symlinks are deliberately unsupported. */
 export function tauriFiles(root: string, additionalRoots: string[] = [], privateCheckout?: string): WorkspaceFiles {
   const bases = [root, ...additionalRoots].map(value => value.replace(/\\/g, '/').replace(/\/$/, '')).sort((a, b) => b.length - a.length);
@@ -23,7 +26,7 @@ export function tauriFiles(root: string, additionalRoots: string[] = [], private
     try { return await operation(); } catch (cause) {
       if (cause instanceof StudioError) throw cause;
       const message = String(cause);
-      const code = /not found|no such file|os error 2|系统找不到/i.test(message) ? 'ENOENT' : /already exists|os error 17/i.test(message) ? 'EEXIST' : 'EIO';
+      const code = missingPath.test(message) ? 'ENOENT' : alreadyExists.test(message) ? 'EEXIST' : 'EIO';
       throw Object.assign(new Error(message), { code });
     }
   }
@@ -48,7 +51,7 @@ export function tauriFiles(root: string, additionalRoots: string[] = [], private
     for (const part of result.slice(base.length).split('/').filter(Boolean)) {
       current += '/' + part;
       try { info = await native.lstat(current); if (info.isSymlink) throw new StudioError(400, '不允许读写符号链接'); }
-      catch (error) { if (/not found|no such file|os error 2/i.test(String(error))) return { path: result }; throw error; }
+      catch (error) { if (missingPath.test(String(error))) return { path: result }; throw error; }
     }
     // Metadata lives only for this operation; never cache a safety check across calls.
     return { path: result, info: nativeFileInfo(info) };
@@ -74,7 +77,14 @@ export function tauriFiles(root: string, additionalRoots: string[] = [], private
     readCheckedDirectory: path => run(async () => (await native.readDir((await checked(path)).path)).map(item => ({
       name: item.name, isFile: item.isFile, isDirectory: item.isDirectory, isSymbolicLink: item.isSymlink,
     }))),
-    writeFile: (path, data) => run(async () => native.writeFile((await checked(path)).path, typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data))),
+    writeFile: (path, data, options) => run(async () => {
+      const target = (await checked(path)).path;
+      const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
+      const settings = typeof options === 'object' && options !== null ? options : {};
+      const createNew = 'flag' in settings && settings.flag === 'wx';
+      const mode = 'mode' in settings && typeof settings.mode === 'number' ? settings.mode : undefined;
+      await native.writeFile(target, bytes, { createNew, mode });
+    }),
     readdir: path => run(async () => (await native.readDir((await checked(path)).path)).map(item => item.name)),
     mkdir: (path, options) => run(async () => native.mkdir((await checked(path)).path, options)),
     rmdir: path => run(async () => native.remove((await checked(path)).path)),

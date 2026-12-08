@@ -10,10 +10,23 @@ export interface LoadSiteOptions { root?: string; includeDrafts?: boolean; }
 
 export function parseFrontmatter(source: string, filename = 'document'): { data: DataRecord; body: string } {
   const normalized = source.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-  const match = /^\+\+\+\s*\n([^]*?)\n\+\+\+(?:\n|$)/.exec(normalized);
-  if (!match) throw new Error(`Expected TOML frontmatter in ${filename}`);
-  try { return { data: parse(match[1]), body: normalized.slice(match[0].length) }; }
-  catch (error) { throw new Error(`Invalid TOML frontmatter in ${filename}: ${error instanceof Error ? error.message : error}`); }
+  const opening = /^\+\+\+[ \t]*\n/.exec(normalized);
+  if (!opening) throw new Error(`Expected TOML frontmatter in ${filename}`);
+  const delimiters = /^\+\+\+[ \t]*(?:\n|$)/gm;
+  delimiters.lastIndex = opening[0].length;
+  let firstError: unknown;
+  for (const delimiter of normalized.matchAll(delimiters)) {
+    const header = normalized.slice(opening[0].length, delimiter.index);
+    try {
+      const data = parse(header);
+      return { data, body: normalized.slice(delimiter.index + delimiter[0].length) };
+    } catch (error) {
+      // A delimiter line can also be part of a multiline TOML string.
+      firstError ??= error;
+    }
+  }
+  if (firstError instanceof Error) throw new Error(`Invalid TOML frontmatter in ${filename}: ${firstError.message}`);
+  throw new Error(`Expected closing TOML frontmatter delimiter in ${filename}`);
 }
 
 async function readToml(filename: string, optional = false): Promise<DataRecord> {
@@ -106,7 +119,16 @@ function collectAssets(contentRoot: string, assetFiles: string[], documents: Doc
 }
 
 /** Read site-owned content; layouts are rendered by Astro. */
-export async function loadSite(options: LoadSiteOptions = {}): Promise<Site> {
+export function loadSite(options: LoadSiteOptions = {}): Promise<Site> {
+  return readSite(options, true);
+}
+
+export async function loadSiteAssets(root: string): Promise<Pick<Site, 'config' | 'assets'>> {
+  const { config, assets } = await readSite({ root }, false);
+  return { config, assets };
+}
+
+async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promise<Site> {
   const root = path.resolve(options.root || process.env.ASTRO_SITE_ROOT || process.cwd());
   const userConfig = await readToml(path.join(root, 'config.toml'));
   const theme = await readToml(themePath('defaults/config.toml'));
@@ -198,6 +220,7 @@ export async function loadSite(options: LoadSiteOptions = {}): Promise<Site> {
         paths.set(pathname, doc.relativePath);
       }
     }
+    if (!renderBodies) continue;
     const anchorLinks = doc.frontmatter.insert_anchor_links || [...doc.ancestors].reverse().map(source => bySource.get(source)?.frontmatter.insert_anchor_links).find(Boolean) || 'none';
     const rendered = renderMarkdown(doc.body, { root, document: doc, config, documentsBySource: bySource, insertAnchorLinks: anchorLinks });
     Object.assign(doc, rendered);

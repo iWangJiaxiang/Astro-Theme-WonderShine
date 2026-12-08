@@ -9,7 +9,7 @@ import {sectionFeedFilenames} from '../../lib/feeds';
 import {descendants,cover} from '../../lib/queries';
 import {localizeConfig,localizeUrl,t} from '../../lib/locale';
 const {site,document:doc,lang}=Astro.props;
-const config=localizeConfig(site,lang),items=descendants(site,doc),tr=(key:string)=>t(key,lang,site),url=(path:string)=>localizeUrl(path,lang,site);
+const config=localizeConfig(site,lang),items=descendants(site,doc),tr=(key:string,count?:number)=>t(key,lang,site,'theme',count),url=(path:string)=>localizeUrl(path,lang,site);
 const feed=defaultFeedFilename(sectionFeedFilenames(site,doc));
 const original=!doc.extra.reprint_url,comments=config.extra.comments;
 const wordCount=items.reduce((total,item)=>total+item.wordCount,0),readingTime=items.reduce((total,item)=>total+item.readingTime,0);
@@ -27,7 +27,7 @@ const wordCount=items.reduce((total,item)=>total+item.wordCount,0),readingTime=i
     <div id="post-meta"><div class="meta-secondline">
       {feed&&<a class="post-meta-pv" href={doc.url+feed}><i class="icon-rss post-meta-icon"/>{tr('subscribe')} {feed==='atom.xml'?'Atom':'RSS'}</a>}
       {original&&<span class="post-meta-author" title={tr('collection_author')}><i class="icon-zuozhe post-meta-icon"/>{config.author}</span>}
-      <span class="post-meta-wordcount"><i class="icon-book post-meta-icon" title={tr('entry_count')}/><span class="post-meta-label">{tr('entry_count_label')}</span><span class="word-count">{items.length} {tr('entries')}</span><span class="post-meta-separator"/><i class="icon-file-word post-meta-icon" title={tr('word_count')}/><span class="post-meta-label">{tr('word_count_label')}</span><span class="word-count">{wordCount} {tr('words')}</span><span class="post-meta-separator"/><i class="icon-clock post-meta-icon" title={tr('reading_time')}/><span class="post-meta-label">{tr('reading_time_label')}</span><span>{readingTime} {tr('minutes')}</span></span>
+      <span class="post-meta-wordcount"><i class="icon-book post-meta-icon" title={tr('entry_count')}/><span class="post-meta-label">{tr('entry_count_label')}</span><span class="word-count">{items.length} {tr('entries',items.length)}</span><span class="post-meta-separator"/><i class="icon-file-word post-meta-icon" title={tr('word_count')}/><span class="post-meta-label">{tr('word_count_label')}</span><span class="word-count">{wordCount} {tr('words',wordCount)}</span><span class="post-meta-separator"/><i class="icon-clock post-meta-icon" title={tr('reading_time')}/><span class="post-meta-label">{tr('reading_time_label')}</span><span>{readingTime} {tr('minutes')}</span></span>
       {doc.date&&<span class="post-meta-date"><i class="icon-calendar-days post-meta-icon"/><time datetime={doc.date} title={utcDateTitle(doc.date)}>{doc.date.slice(0,10).replaceAll('-','/')}</time></span>}
       {config.extra.post.update_time&&doc.updated&&<span class="post-meta-date"><i class="icon-pencil post-meta-icon" title={tr('updated')}/><time datetime={doc.updated} title={utcDateTitle(doc.updated)}>{doc.updated.slice(0,10).replaceAll('-','/')}</time></span>}
       {doc.extra.wechat_url?<a class="post-meta-pv" href={doc.extra.wechat_url} target="_blank" rel="noopener noreferrer"><i class="icon-weixin1 post-meta-icon"/>{tr('wechat_sync')}</a>:<span class="post-meta-wechat" title={tr('blog_first')}><i class="icon-rss post-meta-icon"/>{tr('blog_exclusive')}</span>}

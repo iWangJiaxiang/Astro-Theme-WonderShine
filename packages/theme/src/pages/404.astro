@@ -1,11 +1,11 @@
 ---
-import {loadSite} from '../lib/content';
+import { loadPageSite } from '../lib/page-site';
 import {articles,cover} from '../lib/queries';
 import {localizeConfig,localeHome,t} from '../lib/locale';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import Navigation from '../components/shell/Navigation.astro';
 import ResponsiveImage from '../components/ResponsiveImage.astro';
-const site=await loadSite(),lang=site.defaultLanguage;
+const site=await loadPageSite(),lang=site.defaultLanguage;
 const config=localizeConfig(site,lang),error=config.extra.other.error_404;
 const posts=articles(site,lang).slice(0,6);
 const title=lang.startsWith('zh')?'404 未找到页面':'404 Page not found';

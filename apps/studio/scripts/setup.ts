@@ -77,7 +77,7 @@ async function main() {
     await writeNewEnvironment(destination, env);
     console.log(say('\nCreated private .env with a password hash and random session secret. No site files were changed.', '\n已创建私有 .env，保存密码哈希并生成随机会话密钥。未修改站点文件。'));
     console.log(say('Next: npm run doctor → npm run dev. Open ', '下一步：npm run doctor → npm run dev。浏览器打开 ') + env.STUDIO_ORIGIN);
-    console.log(say('Use your Studio admin username and password to sign in. Guide: docs/quick-start.en.md', '使用刚设置的后台账号和密码登录。入门文档：docs/quick-start.zh-CN.md'));
+    console.log(say('Use your Studio admin username and password to sign in. See docs/getting-started.md in the WonderShine repository.', '使用刚设置的后台账号和密码登录。入门步骤见 WonderShine 仓库中的 docs/getting-started.md。'));
     if (git) console.log(say('Run npm run doctor -- --connect to verify repository reads; this does not test push permissions.', '运行 npm run doctor -- --connect 检查仓库读取；不会测试推送权限。'));
   } catch (error) {
     if (!cancelled) throw error;

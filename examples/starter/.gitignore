@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.astro/
+.astro-assets/
+.state/
+.studio-history/
+.studio-write-lock/
+.env
+.env.*
+!.env.example
+.DS_Store
