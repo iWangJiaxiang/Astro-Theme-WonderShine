@@ -40,6 +40,12 @@
       "state": "commented",
       "updated_at": "2026-12-06",
       "note": "Historical incomplete signal, not build failure evidence; current CSS failure checks cover #13. Commented once; await maintainer."
+    },
+    {
+      "number": 64,
+      "state": "commented",
+      "updated_at": "2026-12-08",
+      "note": "PR #66 merged; current upgrading section 2 covers explicit update sequence. Recommended closing handoff; do not duplicate old branch."
     }
   ],
   "fixes": [],
@@ -47,16 +53,10 @@
     {
       "area": "code",
       "checked_at": "2026-12-08",
-      "result": "Tasks 9/5/10 and fallback 2: reviewed asset snapshots/tests, CSS failure checks and channel tests; issues unchanged, #66 covers #64. Generic 8/7/4: reviewed image concurrency/dedup/cache, upgrading docs and CI checks. No independent change confirmed.",
-      "follow_up": "Possible future CSS subprocess regression test. No builds/tests run: remote CI required; no run-specific install/cache configuration. Assessment only; no monthly update."
+      "result": "Tasks 3/7/2: CSS fix and upgrade guide verified; #66 merged. Commented #64 recommending closure. Fallbacks: reviewed channel tests, image workers/dedup, completed backlog, Windows migration CI and pagination bounds. No independent change warranted.",
+      "follow_up": "Await maintainer closure decisions. No installs/builds/tests run: remote CI required. Monthly summary corrected for merged #66."
     }
   ],
   "completed_actions": [],
-  "priorities": [
-    {
-      "task": 2,
-      "item": "Track #64 upgrade documentation handoff covered by contributor PR #66",
-      "note": "PR #66 explicitly includes explicit channel-update documentation. Avoid duplicate work; await merge or new maintainer activity. Existing issue closure recommendations remain pending."
-    }
-  ]
+  "priorities": []
 }
