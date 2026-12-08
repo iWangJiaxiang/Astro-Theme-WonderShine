@@ -1,4 +1,5 @@
 import type { HttpClient } from 'isomorphic-git';
+import { readGitBody } from '../shared/git-response';
 import { validateRemote } from './hosting';
 export function createGitHttp(remote: string, requestFetch: typeof fetch): HttpClient {
   const origin = validateRemote(remote).origin;
@@ -26,20 +27,6 @@ export function createGitHttp(remote: string, requestFetch: typeof fetch): HttpC
     // Release these native response resources before returning the status.
     if (response.status !== 200) await response.body?.cancel().catch(() => {});
     return { url: request.url, method: request.method || 'GET', statusCode: response.status, statusMessage: response.statusText,
-      headers: Object.fromEntries(response.headers), body: (async function* () {
-        if (response.status !== 200) return;
-        const reader = response.body?.getReader();
-        if (!reader) return;
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) return;
-            yield value;
-          }
-        } finally {
-          await reader.cancel().catch(() => {});
-          reader.releaseLock();
-        }
-      })() };
+      headers: Object.fromEntries(response.headers), body: readGitBody(response.status === 200 ? response.body : null) };
   } };
 }
