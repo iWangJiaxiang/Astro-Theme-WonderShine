@@ -4,27 +4,6 @@
   --activity-muted:var(--wjx-secondtext,#6b7280);
   color:var(--wjx-fontcolor,#263043)
 }
-.activity-layout{
-  max-width:1360px;
-  margin:32px auto 80px;
-  padding:0 48px;
-  display:grid;
-  grid-template-columns:minmax(0,900px) 260px;
-  gap:48px;
-  align-items:start
-}
-/* Thread pages use the same discovery widgets as articles. */
-.thread-layout #aside-content { display: block; width: 100%; min-width: 0; padding: 0; animation: none; scroll-margin-top: 72px; }
-.thread-layout #aside-content .sticky_layout { position: static; margin: 0; }
-.thread-layout #aside-content .card-widget { margin: 0 0 1rem; }
-@media (min-width: 901px) {
-  .thread-layout.left-aside { grid-template-columns: 260px minmax(0, 900px); }
-  .thread-layout.left-aside #aside-content { grid-column: 1; grid-row: 1; }
-  .thread-layout.left-aside .activity-main { grid-column: 2; }
-  .thread-layout.hide-aside, html.hide-aside .thread-layout { grid-template-columns: minmax(0, 900px); justify-content: center; }
-  html.hide-aside .thread-layout #aside-content { display: none; }
-  html.hide-aside .thread-layout .activity-main { grid-column: 1; }
-}
 .activity-main{
   min-width:0
 }
@@ -96,11 +75,11 @@
   padding:0;
   margin-bottom:22px
 }
-.thread-layout .thread-author{
+.activity-layout .thread-author{
   display:grid;
   grid-template-columns:36px minmax(0,1fr) auto
 }
-.thread-layout .thread-author>strong{
+.activity-layout .thread-author>strong{
   justify-self:start;
   white-space:normal;
   overflow-wrap:anywhere
@@ -186,42 +165,6 @@
   padding-top:16px;
   border-top:1px solid var(--activity-line);
   font-size:13px
-}
-.activity-aside{
-  position:sticky;
-  top:100px;
-  border-top:3px solid var(--wjx-theme,#425aef);
-  padding-top:24px;
-  margin-top:8px;
-  font-size:14px;
-  line-height:1.9
-}
-.activity-aside.timeline-aside{
-  border:0;
-  padding:0;
-  margin-top:0
-}
-.timeline-aside .card-widget{
-  padding:1rem;
-  border:var(--style-border);
-  border-radius:12px;
-  background:var(--wjx-card-bg);
-  box-shadow:var(--wjx-shadow-border)
-}
-.timeline-aside .activity-overview h2{margin:0 0 .75rem}
-.activity-aside h2{
-  font-size:20px
-}
-.activity-aside p{
-  color:var(--activity-muted)
-}
-.activity-aside>a{
-  color:var(--wjx-theme,#425aef)
-}
-.activity-aside hr{
-  border:0;
-  border-top:1px solid var(--activity-line);
-  margin:24px 0
 }
 .activity-empty{
   padding:48px 32px;
@@ -329,26 +272,7 @@
 .activity-comments h2{
   font-size:20px
 }
-@media(min-width:1700px){
-  .activity-layout{
-    max-width:1480px;
-    grid-template-columns:minmax(0,1000px) 280px;
-    gap:64px
-  }
-}
 @media(max-width:900px){
-  .activity-layout{
-    display:block;
-    padding:0 20px
-  }
-  .activity-aside{
-    display:block;
-    position:static;
-    margin-top:24px;
-    padding-top:16px;
-    border-top:1px solid var(--wjx-card-border)
-  }
-  .activity-aside.timeline-aside{margin-top:24px}
   .thread-card{
     padding:22px 18px
   }
@@ -367,9 +291,9 @@
   }
 }
 @media(max-width:600px){
-  .thread-layout .thread-author{grid-template-columns:36px minmax(0,1fr);row-gap:0}
-  .thread-layout .thread-author>picture{grid-row:1 / 3}
-  .thread-layout .thread-author>time{grid-column:2;margin:0;white-space:normal}
+  .activity-layout .thread-author{grid-template-columns:36px minmax(0,1fr);row-gap:0}
+  .activity-layout .thread-author>picture{grid-row:1 / 3}
+  .activity-layout .thread-author>time{grid-column:2;margin:0;white-space:normal}
 }
 [data-theme=dark] .activity-toolbar .is-active{
   color:#18171d

@@ -159,6 +159,10 @@
         padding: 0;
     }
 
+    .layout > .recent-posts {
+        padding-inline: 1rem;
+    }
+
     .layout > div:first-child:not(.recent-posts) {
         z-index: 10;
     }
