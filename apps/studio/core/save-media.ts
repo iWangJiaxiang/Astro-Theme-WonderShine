@@ -1,6 +1,6 @@
 import { parse } from 'smol-toml';
 import { lexer, walkTokens } from 'marked';
-import { splitDocument } from './content.js';
+import { splitDocument } from './document-frontmatter.js';
 
 /** Parse structured values before URLs, preserving spaces and parentheses in file names. */
 export function saveMediaValues(path: string, text: string): string[] {
@@ -14,8 +14,10 @@ export function saveMediaValues(path: string, text: string): string[] {
   let body = '';
   if (path.endsWith('.json')) strings(JSON.parse(text));
   else if (path.endsWith('.toml')) strings(parse(text));
-  else if (text.startsWith('+++')) {
-    const document = splitDocument(text); strings(parse(document.header)); body = document.body;
+  else if (/^\uFEFF?\+\+\+/.test(text)) {
+    const document = splitDocument(text);
+    strings(document.metadata);
+    body = document.body;
   } else body = text;
   if (body) walkTokens(lexer(body), token => {
     if (token.type === 'image' || token.type === 'link') values.add(token.href);

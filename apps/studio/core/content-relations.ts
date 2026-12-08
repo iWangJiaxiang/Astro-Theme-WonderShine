@@ -10,7 +10,7 @@ import { validateArticleReferences } from './article-references.js';
 
 const isTopic = (path: string) => /^content\/topics\/[^/]+\/index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path);
 function metadata(file: Pick<FileSnapshot, 'path' | 'text'>) {
-  try { return parse(splitDocument(file.text).header); }
+  try { return splitDocument(file.text).metadata; }
   catch { throw new StudioError(400, '内容文件 {path} 的 TOML 格式需要检查', { path: file.path }); }
 }
 function topicIds(file: Pick<FileSnapshot, 'path' | 'text'>): string[] {

@@ -120,5 +120,6 @@ test('media references preserve structured filenames, markdown references and HT
   assert.ok(values.includes('/uploads/my cover (1).png'));
   assert.ok(values.includes('/uploads/another image (2).png'));
   assert.ok(values.includes('/uploads/html cover.png'));
+  assert.deepEqual(saveMediaValues('content/articles/bom.md', '\uFEFF+++\r\n[extra]\r\ncover="/uploads/bom cover.png"\r\n+++\r\nBody'), ['/uploads/bom cover.png']);
   assert.deepEqual(saveMediaValues('data.toml', 'logo="/img/my logo.svg"'), ['/img/my logo.svg']);
 });

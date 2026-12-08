@@ -45,6 +45,16 @@ test('independent threads can change dates, translate and delete without chain d
   await assert.rejects(() => content.saveDocument('content/threads/wrong/index.md', thread('different'), '', null), /目录一致/);
 });
 
+test('editing an existing thread validates the authored calendar date', async t => {
+  const { content, repo } = await fixture(t);
+  const path = 'content/threads/scheduled/index.md';
+  const source = '+++\ndate="2025-02-29T10:00:00Z"\n[extra]\nkind="thread"\nid="scheduled"\n+++\nOriginal';
+  const original = await repo.write(path, source, null);
+  await assert.rejects(content.saveDocument(path, {}, 'Edited', original.revision), /发布时间/);
+  assert.equal((await repo.read(path))?.text, source);
+  await content.saveDocument(path, { date: '2024-02-29T10:00:00Z' }, 'Edited', original.revision);
+});
+
 test('editing legacy threads removes obsolete chain fields and retains unknown TOML and shortcodes', async t => {
   const { content, repo } = await fixture(t);
   const path = 'content/threads/legacy/index.md';
