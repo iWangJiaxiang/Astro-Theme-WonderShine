@@ -67,6 +67,9 @@ test('framework catalog falls back to bundled labels and respects site overrides
   source.config.languages.en.translations={theme_home:'Custom home'};
   assert.equal(t('home','en',source),'Custom home');
   assert.match(t('built_with','en',source),/Astro/);
+  for (const language of ['zh', 'zh-CN', 'zh-HK']) {
+    assert.equal(t('threads', language, source, 'activity'), '动态');
+  }
   assert.equal(t('entries','en',source,'activity',1),'entry');
   assert.equal(t('entries','en',source,'activity',2),'entries');
   source.config.languages.en.translations.activity_entries='items in this topic';
