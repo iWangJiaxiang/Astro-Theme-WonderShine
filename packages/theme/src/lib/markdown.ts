@@ -161,6 +161,7 @@ function markdownExcerpt(html: string): { html: string; excerpt?: string } {
 
 export function renderMarkdown(body: string, context: MarkdownContext) {
   const settings = context.config.markdown || {};
+  const siteUrl = URL.parse(context.config.base_url || 'https://content.invalid');
   const md = new MarkdownIt({ html: true, linkify: false, typographer: Boolean(settings.smart_punctuation), breaks: false });
   // The plugin declaration targets the CommonJS MarkdownIt type; runtime API is identical.
   md.use(footnote as unknown as (markdown: MarkdownIt) => void);
@@ -211,7 +212,7 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
     const token = tokens[index];
     const href = resolveContentUrl(token.attrGet('href') || '', context);
     token.attrSet('href', href);
-    const external = /^(https?:)?\/\//.test(href) && !href.startsWith(String(context.config.base_url || 'https://content.invalid'));
+    const external = /^(https?:)?\/\//i.test(href) && URL.parse(href, siteUrl?.href)?.origin !== siteUrl?.origin;
     if (external) {
       const rel: string[] = [];
       if (settings.external_links_target_blank) { token.attrSet('target', '_blank'); rel.push('noopener'); }
