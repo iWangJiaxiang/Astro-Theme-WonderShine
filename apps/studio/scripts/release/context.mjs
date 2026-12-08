@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, appendFileSync } from 'node:fs';
 
 export function stableVersion(value) {
@@ -9,7 +9,11 @@ export function stableVersion(value) {
   return value;
 }
 
-function studioPushPaths(before, after) {
+function studioPushPaths(before, after, forced) {
+  if (forced && spawnSync('git', ['cat-file', '-e', before + '^{commit}']).status !== 0) {
+    console.log('Previous main commit is unavailable after the history rewrite. Skipping automatic TestFlight upload.');
+    return [];
+  }
   const args = /^0+$/.test(before) ? ['ls-tree', '-r', '--name-only', '-z', after]
     : ['diff', '--name-only', '--no-renames', '-z', before, after];
   return execFileSync('git', [...args, '--', 'apps/studio'], { encoding: 'utf8' }).split('\0');
@@ -39,7 +43,7 @@ if (process.argv[1]?.endsWith('/context.mjs')) {
   const { GITHUB_EVENT_NAME: name, GITHUB_REF: ref, GITHUB_SHA: sha } = process.env;
   const uploadTestflight = process.env.STUDIO_UPLOAD_TESTFLIGHT === 'true';
   const paths = name === 'push' && ref === 'refs/heads/main' && !event.deleted && uploadTestflight
-    ? studioPushPaths(event.before, sha) : [];
+    ? studioPushPaths(event.before, sha, event.forced) : [];
   const context = releaseContext(name, { ...event, ref }, pkg.version, sha, uploadTestflight, paths);
   for (const [key, value] of Object.entries(context)) appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value}\n`);
 }

@@ -37,7 +37,12 @@ jobs:
         id: version
         env:
           BEFORE: ${{ github.event.before }}
+          FORCED: ${{ github.event.forced }}
         run: |
+          if [[ "$FORCED" == true ]] && ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "::notice::Previous main commit is unavailable after the history rewrite. Skipping automatic canary."
+            exit 0
+          fi
           read_version() { git show "$1:packages/theme/package.json" | jq -er .version; }
           current=$(read_version HEAD)
           previous=$(read_version "$BEFORE")
