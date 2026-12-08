@@ -35,12 +35,13 @@ function decode(value: string): string {
 /** Preserve root/external URLs and resolve content references before relative assets. */
 export function resolveContentUrl(value: string, context: MarkdownContext): string {
   if (/^(?:[a-z][a-z\d+.-]*:|\/\/|\/|#)/i.test(value)) return value;
-  const decoded = decode(value);
-  if (decoded.startsWith('@/')) {
-    const [source, fragment] = decoded.slice(2).split('#');
-    const document = context.documentsBySource.get(source.replace(/^content\//, ''));
+  const [pathname] = value.split(/[?#]/, 1);
+  const source = decode(pathname);
+  if (source.startsWith('@/')) {
+    const relativePath = source.slice(2).replace(/^content\//, '');
+    const document = context.documentsBySource.get(relativePath);
     if (!document) throw new Error(`Unknown content reference ${value} in ${context.document.relativePath}`);
-    return `${document.path}${fragment ? `#${fragment}` : ''}`;
+    return document.path + value.slice(pathname.length);
   }
   const url = new URL(value, `https://content.invalid${context.document.path}`);
   return url.pathname + url.search + url.hash;
