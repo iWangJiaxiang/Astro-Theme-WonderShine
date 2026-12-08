@@ -14,10 +14,9 @@ const NativeShell = lazy(() => import('../platform/NativeShell'));
 const native = '__TAURI_INTERNALS__' in window;
 const disposeMobileShell = installMobileShell(native);
 import.meta.hot?.dispose(disposeMobileShell);
-async function start() {
-  await initializeDebugLog(native ? (await import('../platform/debug-file')).debugFile : undefined);
-  createRoot(document.getElementById('app')!).render(native
-    ? createElement(Suspense, { fallback: createElement('p', { role: 'status' }, 'Opening Studio…') }, createElement(NativeShell))
-    : createElement(App));
-}
-void start();
+const debugFile = native ? import('../platform/debug-file').then(module => module.debugFile) : undefined;
+void initializeDebugLog(debugFile);
+
+createRoot(document.getElementById('app')!).render(native
+  ? createElement(Suspense, { fallback: createElement('p', { role: 'status' }, 'Opening Studio…') }, createElement(NativeShell))
+  : createElement(App));

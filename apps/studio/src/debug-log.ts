@@ -15,15 +15,21 @@ export interface DebugFile {
 let file: DebugFile | undefined;
 let writes = Promise.resolve();
 
-export async function initializeDebugLog(nativeFile?: DebugFile) {
-  file = nativeFile;
+export async function initializeDebugLog(nativeFile?: DebugFile | Promise<DebugFile>) {
+  debugBusy.value = true;
   try {
+    file = nativeFile ? await nativeFile : undefined;
     debugEnabled.value = file ? await file.exists() : localStorage.getItem(webKey) === '1';
     if (!file) window.addEventListener('storage', event => {
       if (event.key === webKey || event.key === null) debugEnabled.value = event.newValue === '1';
     });
-    debugLog('studio.start');
-  } catch { debugError.value = '无法读取调试设置'; }
+  } catch {
+    debugError.value = '无法读取调试设置';
+    return;
+  } finally {
+    debugBusy.value = false;
+  }
+  debugLog('studio.start');
 }
 
 export async function setDebugEnabled(enabled: boolean) {
@@ -32,6 +38,10 @@ export async function setDebugEnabled(enabled: boolean) {
   debugError.value = '';
   try {
     await writes;
+    if (nativeDebug && !file) {
+      debugError.value = '无法读取调试设置';
+      return;
+    }
     if (file) {
       if (enabled) await file.append(lineFor('debug.enabled'));
       else await file.remove();
