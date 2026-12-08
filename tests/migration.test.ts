@@ -42,7 +42,6 @@ test('migration preserves source bytes and URLs while Studio edits the new forma
  await assert.rejects(migrateSite(source,join(source,'nested'),archive),/outside/);
 });
 
-
 test('migration rejects a linked content root before creating the new site', async t => {
   const root = await mkdtemp(join(tmpdir(), 'wondershine-migrate-link-'));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -53,6 +52,6 @@ test('migration rejects a linked content root before creating the new site', asy
   await writeFile(archive, 'fixture');
   await writeFile(join(source, 'config.toml'), 'title="Example"');
   await symlink(external, join(source, 'content'), 'junction');
-  await assert.rejects(migrateSite(source, destination, archive), /regular config.toml file and content directory/);
+  await assert.rejects(migrateSite(source, destination, archive), /Expected a content directory/);
   await assert.rejects(lstat(destination), { code: 'ENOENT' });
 });
