@@ -102,22 +102,37 @@ export function patchToml(source: string, changes: Record<string, unknown>): str
 export function removeTomlFields(source: string, paths: string[]): string {
   let result = source;
   for (const path of paths) {
-    const data = parse(result);
-    if (getValue(data, path) === undefined) continue;
     const nodes = parseForESLint(result).ast.body[0].body;
     const entries = fieldEntries(nodes);
-    const entry = entries.find(value => value.path === path);
-    if (entry) {
-      result = result.slice(0, entry.node.range[0]) + result.slice(entry.node.range[1]);
+    const matches = (name: string) => name === path || name.startsWith(path + '.');
+    const depth = path.split('.').length;
+    const tables = nodes.filter((node): node is AST.TOMLTable =>
+      node.type === 'TOMLTable' && matches(keyPath(node.key))
+      && !node.resolvedKey.slice(0, depth).some(part => typeof part === 'number'));
+    const fields = entries.filter(entry => matches(entry.path)
+      && !(entry.node.parent.type === 'TOMLTable' && tables.includes(entry.node.parent)));
+    const removals = [...tables, ...fields.map(entry => entry.node)];
+    if (removals.length) {
+      for (const node of removals.sort((left, right) => right.range[0] - left.range[0])) {
+        result = result.slice(0, node.range[0]) + result.slice(node.range[1]);
+      }
       continue;
     }
     const ancestor = entries.find(value => path.startsWith(`${value.path}.`) && value.node.value.type === 'TOMLInlineTable');
     if (ancestor) {
-      const value = structuredClone(getValue(data, ancestor.path)) as Record<string, unknown>;
+      const value = structuredClone(getValue(parse(result), ancestor.path)) as Record<string, unknown>;
       const tail = path.slice(ancestor.path.length + 1).split('.');
-      let cursor = value;
-      for (const key of tail.slice(0, -1)) cursor = cursor[key] as Record<string, unknown>;
-      delete cursor[tail.at(-1)!];
+      let parent: unknown = value;
+      for (const key of tail.slice(0, -1)) {
+        if (!parent || typeof parent !== 'object' || !Object.hasOwn(parent, key)) {
+          parent = undefined;
+          break;
+        }
+        parent = (parent as Record<string, unknown>)[key];
+      }
+      const key = tail[tail.length - 1];
+      if (!parent || typeof parent !== 'object' || !Object.hasOwn(parent, key)) continue;
+      delete (parent as Record<string, unknown>)[key];
       result = patchToml(result, { [ancestor.path]: value });
     }
   }
