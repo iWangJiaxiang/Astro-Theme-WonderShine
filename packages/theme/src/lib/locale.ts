@@ -74,10 +74,18 @@ export function localizeUrl(path: string, lang: string, site: Site): string {
   const source = all.find(doc => routeKey(doc.url) === routeKey(route));
   const translated = source?.lang === lang && isPublic(source, site) ? source : source?.translations?.find(doc => doc.lang === lang && isPublic(doc, site));
   if (translated) return translated.url + suffix;
-  if (/^\/(tags|categories)(\/|$)/.test(route)) {
-    const [, taxonomy, term] = route.split('/');
-    const terms = site.documents.filter(doc => doc.lang === lang && isPublic(doc, site)).flatMap(doc => doc.taxonomies?.[taxonomy] || []);
-    if ((!term && terms.length) || terms.some(value => taxonomySlug(site, value) === decodeURIComponent(term || ''))) return `/${lang}${route}` + suffix;
+  const [, taxonomy, term] = route.split('/');
+  const configuredTaxonomies = site.config.languages?.[lang]?.taxonomies;
+  if (['tags', 'categories'].includes(taxonomy) || configuredTaxonomies?.some((item: Dictionary) => item.name === taxonomy)) {
+    let decodedTerm = term;
+    try { if (term) decodedTerm = decodeURIComponent(term); } catch { /* A literal percent is valid in a taxonomy name. */ }
+    const matches = site.documents.some(doc =>
+      doc.lang === lang && isPublic(doc, site) && doc.taxonomies[taxonomy]?.some(value => {
+        const slug = taxonomySlug(site, value);
+        return !term || slug === term || slug === decodedTerm;
+      })
+    );
+    if (matches) return `/${lang}${route}` + suffix;
   }
   return path;
 }

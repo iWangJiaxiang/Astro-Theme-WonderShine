@@ -42,9 +42,8 @@ export function resolveContentUrl(value: string, context: MarkdownContext): stri
     if (!document) throw new Error(`Unknown content reference ${value} in ${context.document.relativePath}`);
     return `${document.path}${fragment ? `#${fragment}` : ''}`;
   }
-  return new URL(value, `https://content.invalid${context.document.path}`).pathname +
-    new URL(value, `https://content.invalid${context.document.path}`).search +
-    new URL(value, `https://content.invalid${context.document.path}`).hash;
+  const url = new URL(value, `https://content.invalid${context.document.path}`);
+  return url.pathname + url.search + url.hash;
 }
 
 function shortcodeArguments(source: string): Record<string, string | number | boolean> {

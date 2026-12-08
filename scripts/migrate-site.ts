@@ -59,7 +59,7 @@ export async function migrateSite(sourcePath: string, destinationPath: string, t
   }
   await writeFile(join(destination, 'package.json'), JSON.stringify({ name: 'wondershine-site', private: true, type: 'module', scripts: { dev: 'astro dev', build: 'astro build', preview: 'astro preview' }, dependencies: { '@wondershine/theme': 'file:' + archive, astro: '7.4.14' } }, null, 2) + '\n');
   await writeFile(join(destination, 'astro.config.mjs'), "import { defineConfig } from 'astro/config';\nimport wondershine from '@wondershine/theme';\nexport default defineConfig({integrations:[wondershine()]});\n");
-  await writeFile(join(destination, '.gitignore'), 'node_modules/\ndist/\n.astro/\n.astro-assets/\n.studio-history/\n.env*\n');
+  await cp(new URL('../examples/starter/.gitignore', import.meta.url), join(destination, '.gitignore'));
   return { documents, destination };
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

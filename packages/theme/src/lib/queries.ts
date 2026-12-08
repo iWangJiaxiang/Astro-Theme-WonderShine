@@ -28,7 +28,11 @@ export const activeTimestamp = (doc: Document, now = Date.now()) => Math.floor(a
 export const articles = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'article' && isPublic(d, site)).sort(byDate);
 export const threads = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'thread' && isPublic(d, site)).sort((a,b) => activeTimestamp(b) - activeTimestamp(a) || byDate(a,b));
 export const topics = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'topic' && isPublic(d, site));
-export const events = (site: Site, lang: string) => [...articles(site,lang), ...threads(site,lang)].sort(byDate);
+export function events(site: Site, lang: string): Document[] {
+  return site.documents.filter(doc =>
+    doc.lang === lang && (doc.kind === 'article' || doc.kind === 'thread') && isPublic(doc, site)
+  ).sort(byDate);
+}
 export const topicItems = (site: Site, topic: Document) => isPublic(topic, site) && topic.extra.id ? events(site,topic.lang).filter(d => Array.isArray(d.extra.topics) && d.extra.topics.includes(topic.extra.id)) : [];
 
 export function cover(doc: Document, site: Site, fallback = true): string {
