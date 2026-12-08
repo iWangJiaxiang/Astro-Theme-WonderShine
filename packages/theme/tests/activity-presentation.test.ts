@@ -38,3 +38,12 @@ test('sidebar counts and topics share the language and publication boundary',()=
   source.documents=[];
   assert.deepEqual(activitySummary(source,'en'),{articleCount:0,threadCount:0,recent:[],topics:[]});
 });
+
+test('recent threads use update precision within the same second', () => {
+  const source = site();
+  source.documents = [
+    doc({ id: 'older', date: '2025-01-01', updated: '2025-02-01T00:00:00.900Z' }),
+    doc({ id: 'newer', date: '2025-01-15', updated: '2025-02-01T00:00:00.100Z' }),
+  ];
+  assert.deepEqual(activitySummary(source, 'en').recent.map(item => item.id), ['older', 'newer']);
+});

@@ -10,16 +10,15 @@ const inside = (parent: string, child: string) => child === parent || child.star
 export function assetSourceDirectories(root: string) {
   return [themePath('assets'), path.resolve(root, 'static'), path.resolve(root, 'public')];
 }
-export function siteConfigurationFiles(root: string, catalogPath?: string, activityCatalogPath?: string): string[] {
+export function siteConfigurationFiles(root: string, ...catalogPaths: (string | undefined)[]): string[] {
   return [path.join(root, 'config.toml'), path.join(root, 'compatibility/heading-aliases.json'), themePath('defaults/config.toml'),
-    themePath('locales/theme.toml'), themePath('locales/activity.toml'), ...(catalogPath ? [path.resolve(root, catalogPath)] : []),
-    ...(activityCatalogPath ? [path.resolve(root, activityCatalogPath)] : [])];
+    themePath('locales/theme.toml'), themePath('locales/activity.toml'), ...catalogPaths.flatMap(file => file ? [path.resolve(root, file)] : [])];
 }
 
 /** Filesystem inputs are outside Astro's module graph, so dev must watch them explicitly. */
-export function isSiteInput(filename: string, root: string, catalogPath?: string, activityCatalogPath?: string): boolean {
+export function isSiteInput(filename: string, root: string, ...catalogPaths: (string | undefined)[]): boolean {
   const absolute = path.resolve(filename);
-  if (siteConfigurationFiles(root, catalogPath, activityCatalogPath).includes(absolute)) return true;
+  if (siteConfigurationFiles(root, ...catalogPaths).includes(absolute)) return true;
   if ([path.resolve(root, 'content'), ...assetSourceDirectories(root)].some(source => inside(source, absolute))) return true;
   return path.dirname(absolute) === path.resolve(root) && /^(?:config\.toml|data(?:\.[^.]+)?\.toml|_headers|_redirects)$/.test(path.basename(absolute));
 }

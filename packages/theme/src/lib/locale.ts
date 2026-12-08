@@ -41,18 +41,19 @@ export function localizeConfig(site: Site, lang: string): Dictionary {
 export function localizeData(site: Site, lang: string): Dictionary {
   return site.localizedData?.[lang] || mergeLocale(site.data || {}, readToml(resolve(site.root || '.',`data.${lang}.toml`)));
 }
-export function t(key: string, lang: string, site?: Site, kind = 'theme'): string {
+export function t(key: string, lang: string, site?: Site, kind = 'theme', count?: number): string {
   const config = site?.config || {};
+  const form = count === 1 ? key + '_one' : key;
   const translations = lang === (site?.defaultLanguage || 'zh-CN') ? config.translations : config.languages?.[lang]?.translations;
-  const override = translations?.[`${kind}_${key}`];
+  const override = translations?.[`${kind}_${form}`] || translations?.[`${kind}_${key}`];
   if (override) return String(override);
   // Framework attribution follows the actual renderer after migration.
   if (key === 'built_with') return lang.startsWith('zh') ? '本站及主题基于 Astro 构建' : 'Built with Astro';
   const overridePath = kind === 'theme' ? config.extra?.i18n?.catalog_path : config.extra?.i18n?.activity_catalog_path;
-  const custom = overridePath ? readToml(resolve(site?.root || '.', overridePath)) : undefined;
+  const custom = overridePath ? readToml(resolve(site?.root || '.', overridePath)) : {};
   const bundled = readToml(themePath('locales', kind + '.toml'));
-  for (const locale of [lang, lang.startsWith('zh') ? 'zh' : 'en', 'en']) {
-    const label = custom?.[locale]?.[key] ?? bundled[locale]?.[key];
+  for (const code of [lang, lang.startsWith('zh') ? 'zh' : 'en', 'en']) {
+    const label = custom[code]?.[form] ?? custom[code]?.[key] ?? bundled[code]?.[form] ?? bundled[code]?.[key];
     if (label != null) return String(label);
   }
   return key;

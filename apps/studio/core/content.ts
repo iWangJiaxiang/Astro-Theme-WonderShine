@@ -120,7 +120,9 @@ export function removeTomlFields(source: string, paths: string[]): string {
     }
     const ancestor = entries.find(value => path.startsWith(`${value.path}.`) && value.node.value.type === 'TOMLInlineTable');
     if (ancestor) {
-      const value = structuredClone(getValue(parse(result), ancestor.path)) as Record<string, unknown>;
+      const data = parse(result);
+      if (getValue(data, path) === undefined) continue;
+      const value = structuredClone(getValue(data, ancestor.path)) as Record<string, unknown>;
       const tail = path.slice(ancestor.path.length + 1).split('.');
       let parent: unknown = value;
       for (const key of tail.slice(0, -1)) {

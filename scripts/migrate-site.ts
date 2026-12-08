@@ -47,7 +47,7 @@ export async function migrateSite(sourcePath: string, destinationPath: string, t
         const text = await readFile(file, 'utf8'), doc = splitDocument(text), meta = parse(doc.header);
         const changes: Record<string, string> = {};
         for (const [oldKey, newKey] of [['template', 'layout'], ['page_template', 'child_layout']]) {
-          if (typeof meta[oldKey] === 'string' && !meta[newKey]) changes[newKey] = String(meta[oldKey]).replace(/^page\//, '').replace(/\.html$/, '');
+          if (typeof meta[oldKey] === 'string' && !Object.hasOwn(meta, newKey)) changes[newKey] = String(meta[oldKey]).replace(/^page\//, '').replace(/\.html$/, '');
         }
         if (Object.hasOwn(meta, 'template') || Object.hasOwn(meta, 'page_template')) {
           const header = patchToml(removeTomlFields(doc.header, ['template', 'page_template']), changes);

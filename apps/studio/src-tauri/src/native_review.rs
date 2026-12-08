@@ -77,24 +77,33 @@ impl Owner {
     fn authorize(&mut self, base: &Path, workspace: &str, epoch: &str, claim: bool) -> Result<bool, &'static str> {
         if !uuid(workspace) || !uuid(epoch) { return Err(INVALID); }
         if let Some(current) = &self.epoch { if current != epoch { return Err(RESTART); } }
+        if !claim {
+            return if self.claimed.contains(workspace) { Ok(false) } else { Err(INVALID) };
+        }
+        if self.claimed.len() >= 4096 && !self.claimed.contains(workspace) { return Err(UNAVAILABLE); }
         if self.file.is_none() { self.file = Some(acquire(base)?); self.epoch = Some(epoch.to_owned()); }
-        if claim {
-            if self.claimed.len() >= 4096 && !self.claimed.contains(workspace) { return Err(UNAVAILABLE); }
-            // Set BEFORE responding; lost responses never grant a second recovery.
-            Ok(self.claimed.insert(workspace.to_owned()))
-        } else if self.claimed.contains(workspace) { Ok(false) } else { Err(INVALID) }
+        // Set BEFORE responding; lost responses never grant a second recovery.
+        Ok(self.claimed.insert(workspace.to_owned()))
     }
 }
 
 #[tauri::command]
-pub fn native_review_owner(
-    app: tauri::AppHandle, webview: tauri::Webview,
-    ownership: tauri::State<'_, ReviewOwnership>, workspace_id: String, epoch: String, claim_recovery: bool,
+pub async fn native_review_owner(
+    app: tauri::AppHandle,
+    webview: tauri::Webview,
+    workspace_id: String,
+    epoch: String,
+    claim_recovery: bool,
 ) -> Result<bool, &'static str> {
     if webview.label() != "main" { return Err(INVALID); }
-    let base = app.path().app_data_dir().map_err(|_| UNAVAILABLE)?;
-    let mut owner = ownership.0.lock().map_err(|_| UNAVAILABLE)?;
-    owner.authorize(&base, &workspace_id, &epoch, claim_recovery)
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = app.path().app_data_dir().map_err(|_| UNAVAILABLE)?;
+        let ownership = app.try_state::<ReviewOwnership>().ok_or(UNAVAILABLE)?;
+        let mut owner = ownership.0.lock().map_err(|_| UNAVAILABLE)?;
+        owner.authorize(&base, &workspace_id, &epoch, claim_recovery)
+    })
+    .await
+    .map_err(|_| UNAVAILABLE)?
 }
 
 #[cfg(test)]
@@ -151,7 +160,9 @@ mod tests {
         let mut owner = Owner::default();
         assert_eq!(owner.authorize(&base, "../state", EPOCH, true), Err(INVALID));
         assert_eq!(owner.authorize(&base, ID, "bad-epoch", true), Err(INVALID));
+        assert_eq!(owner.authorize(&base, ID, EPOCH, false), Err(INVALID));
         assert!(owner.file.is_none());
+        assert!(owner.epoch.is_none());
         assert_eq!(fs::read_dir(&base).unwrap().count(), 0);
         fs::remove_dir_all(base).unwrap();
     }

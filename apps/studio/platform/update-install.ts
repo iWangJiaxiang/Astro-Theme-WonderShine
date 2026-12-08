@@ -1,12 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import type { ApkAsset } from './app-updates';
 
-export function appPlatform() {
-  if (/Android/.test(navigator.userAgent)) return 'android';
-  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
-  return 'desktop';
-}
-
 export const apkUnmetered = () => invoke<boolean>('plugin:studio-apk|unmetered');
 
 export async function downloadUpdate(version: string, apk: ApkAsset | undefined, automatic: boolean, report: (bytes: number, total?: number) => void) {
