@@ -17,6 +17,7 @@ export async function migrateSite(sourcePath: string, destinationPath: string, t
   if (!(await lstat(join(source, 'content'))).isDirectory()) throw new Error('Expected a content directory.');
   const sourceConfig = await readFile(configPath, 'utf8');
   const archive = await realpath(themeArchive);
+  if (!(await lstat(archive)).isFile()) throw new Error('Expected a theme package file.');
   await mkdir(destination); // Exclusive creation: an existing site is never overwritten.
   const copy = (from: string, to: string) => cp(from, to, {
     recursive: true,
@@ -28,6 +29,8 @@ export async function migrateSite(sourcePath: string, destinationPath: string, t
     },
   });
   await copy(join(source, 'content'), join(destination, 'content'));
+  // Studio also opens migrated sites whose old theme had no data file.
+  await writeFile(join(destination, 'data.toml'), '');
   for (const file of await readdir(source)) if (/^data(?:\.[\w-]+)?\.toml$/.test(file)) await copy(join(source, file), join(destination, file));
   for (const dir of ['static', 'public']) {
     try { const stat = await lstat(join(source, dir)); if (stat.isDirectory()) await copy(join(source, dir), join(destination, 'public')); }
@@ -46,7 +49,10 @@ export async function migrateSite(sourcePath: string, destinationPath: string, t
         for (const [oldKey, newKey] of [['template', 'layout'], ['page_template', 'child_layout']]) {
           if (typeof meta[oldKey] === 'string' && !meta[newKey]) changes[newKey] = String(meta[oldKey]).replace(/^page\//, '').replace(/\.html$/, '');
         }
-        await writeFile(file, '+++\n' + patchToml(removeTomlFields(doc.header, ['template', 'page_template']), changes) + '\n+++\n' + doc.body);
+        if (Object.hasOwn(meta, 'template') || Object.hasOwn(meta, 'page_template')) {
+          const header = patchToml(removeTomlFields(doc.header, ['template', 'page_template']), changes);
+          await writeFile(file, text.slice(0, doc.start) + header + text.slice(doc.end));
+        }
         documents++;
       }
     }
@@ -57,9 +63,25 @@ export async function migrateSite(sourcePath: string, destinationPath: string, t
     await mkdir(join(destination, 'compatibility'), { recursive: true });
     await writeFile(join(destination, 'compatibility/heading-aliases.json'), text);
   }
-  await writeFile(join(destination, 'package.json'), JSON.stringify({ name: 'wondershine-site', private: true, type: 'module', scripts: { dev: 'astro dev', build: 'astro build', preview: 'astro preview' }, dependencies: { '@wondershine/theme': 'file:' + archive, astro: '7.4.14' } }, null, 2) + '\n');
-  await writeFile(join(destination, 'astro.config.mjs'), "import { defineConfig } from 'astro/config';\nimport wondershine from '@wondershine/theme';\nexport default defineConfig({integrations:[wondershine()]});\n");
-  await cp(new URL('../examples/starter/.gitignore', import.meta.url), join(destination, '.gitignore'));
+  const archiveName = basename(archive);
+  await mkdir(join(destination, 'vendor'));
+  await cp(archive, join(destination, 'vendor', archiveName));
+  const starter = new URL('../examples/starter/', import.meta.url);
+  const starterManifest = JSON.parse(await readFile(new URL('package.json', starter), 'utf8'));
+  const manifest = {
+    name: 'wondershine-site',
+    private: true,
+    type: 'module',
+    scripts: { dev: 'astro dev', build: 'astro build', preview: 'astro preview' },
+    dependencies: {
+      '@wondershine/theme': 'file:vendor/' + archiveName,
+      astro: starterManifest.dependencies.astro,
+    },
+  };
+  await writeFile(join(destination, 'package.json'), JSON.stringify(manifest, null, 2) + '\n');
+  for (const name of ['astro.config.mjs', '.gitignore']) {
+    await cp(new URL(name, starter), join(destination, name));
+  }
   return { documents, destination };
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
