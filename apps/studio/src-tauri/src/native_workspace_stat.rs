@@ -10,6 +10,16 @@ const INVALID: &str = "Invalid private workspace path";
 const SYMLINK: &str = "Private workspace path contains a symlink";
 const UNAVAILABLE: &str = "Unable to inspect private workspace path";
 
+pub(crate) fn is_canonical_uuid(value: &str) -> bool {
+    value.len() == 36 && value.bytes().enumerate().all(|(index, byte)| {
+        if matches!(index, 8 | 13 | 18 | 23) {
+            byte == b'-'
+        } else {
+            byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()
+        }
+    })
+}
+
 fn metadata(base: &Path, path: &Path) -> Result<Option<Metadata>, &'static str> {
     let relative = path.strip_prefix(base).map_err(|_| INVALID)?;
     let mut parts = relative.components();
@@ -21,8 +31,7 @@ fn metadata(base: &Path, path: &Path) -> Result<Option<Metadata>, &'static str> 
     let Some(id) = workspace.to_str() else {
         return Err(INVALID);
     };
-    if id.len() != 36
-        || !id.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte) || byte == b'-')
+    if !is_canonical_uuid(id)
         || !parts.all(|part| matches!(part, Component::Normal(_)))
     {
         return Err(INVALID);
@@ -102,6 +111,7 @@ mod tests {
         for invalid in [
             home.clone(), workspace.join("state/snapshot.json"), repo.join("../repo/content"),
             repo.join("../../outside"), home.join("workspaces/not-a-workspace/repo"),
+            home.join("workspaces/000000000000400080000000000000000001/repo"),
         ] {
             assert_eq!(metadata(&home, &invalid).unwrap_err(), INVALID);
         }

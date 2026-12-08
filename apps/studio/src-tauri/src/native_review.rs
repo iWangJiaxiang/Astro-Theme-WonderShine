@@ -1,3 +1,4 @@
+use crate::native_workspace_stat::is_canonical_uuid;
 //! Process-lifetime ownership for private Studio workspaces and review storage.
 use std::{collections::HashSet, fs::{self, File, OpenOptions}, path::Path, sync::Mutex};
 use tauri::Manager;
@@ -20,11 +21,6 @@ impl ReviewOwnership {
     pub fn owns_workspace(&self, id: &str) -> bool {
         self.0.lock().is_ok_and(|owner| owner.claimed.contains(id))
     }
-}
-fn uuid(value: &str) -> bool {
-    value.len() == 36 && value.bytes().enumerate().all(|(i, b)| {
-        if [8, 13, 18, 23].contains(&i) { b == b'-' } else { b.is_ascii_hexdigit() && !b.is_ascii_uppercase() }
-    })
 }
 fn ordinary(path: &Path, directory: bool) -> Result<(), &'static str> {
     let info = fs::symlink_metadata(path).map_err(|_| UNAVAILABLE)?;
@@ -75,7 +71,7 @@ fn acquire(base: &Path) -> Result<File, &'static str> {
 }
 impl Owner {
     fn authorize(&mut self, base: &Path, workspace: &str, epoch: &str, claim: bool) -> Result<bool, &'static str> {
-        if !uuid(workspace) || !uuid(epoch) { return Err(INVALID); }
+        if !is_canonical_uuid(workspace) || !is_canonical_uuid(epoch) { return Err(INVALID); }
         if let Some(current) = &self.epoch { if current != epoch { return Err(RESTART); } }
         if !claim {
             return if self.claimed.contains(workspace) { Ok(false) } else { Err(INVALID) };
