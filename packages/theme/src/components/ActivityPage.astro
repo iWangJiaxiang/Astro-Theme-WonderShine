@@ -28,8 +28,8 @@ const intro=isTopic?document.description:typeof configuredIntro==='string'&&conf
 const topicActivity=isTopic?lastActivity(items):0;
 const topicActivityDate=topicActivity?new Date(topicActivity*1000).toISOString():undefined;
 ---
-<main class:list={['activity-layout', (isThreads||isDetail)&&['thread-layout',config.extra.sidebar.location]]} id="content-inner">
-<div class="activity-main" data-thread-surface={isThreads?'threads':isTimeline?'timeline':undefined} data-activity-list={(!isThreads&&!isDetail)||undefined} data-page-size="12" data-sort={isTopics?'active':'published'} data-topic-id={isTopic?document.extra.id:undefined}>
+<main class:list={['layout', 'activity-layout', config.extra.sidebar.location]} id="content-inner">
+<div class="recent-posts activity-main" data-thread-surface={isThreads?'threads':isTimeline?'timeline':undefined} data-activity-list={(!isThreads&&!isDetail)||undefined} data-page-size="12" data-sort={isTopics?'active':'published'} data-topic-id={isTopic?document.extra.id:undefined}>
 {isDetail ? <>
   <header class="activity-heading"><h1>{title}</h1></header>
   <ThreadCard site={site} document={document} lang={lang} detail/>
@@ -49,12 +49,11 @@ return <article class="topic-card" data-activity-item data-kind="topic" data-id=
 {!isThreads&&<nav class="activity-pagination" data-activity-pagination aria-label={tr('pages')} hidden><button type="button" data-activity-previous>← {tr('previous')}</button><span data-activity-page aria-live="polite"></span><button type="button" data-activity-next>{tr('next')} →</button></nav>}
 </>}
 </div>
-{isThreads||isDetail ? <Sidebar site={site} lang={lang} kind="postWidget">
-  <div class="card-widget"><ActivitySidebar site={site} lang={lang} current={isDetail?document.url:undefined}/></div>
-</Sidebar> : isTimeline ? <aside class="activity-aside timeline-aside">
-  <div class="card-widget"><ActivitySidebar site={site} lang={lang}/></div>
-</aside> : <aside class="activity-aside">
-  {isTopic ? <>
+<Sidebar site={site} lang={lang} kind="postWidget">
+  <div class="card-widget">
+    <ActivitySidebar site={site} lang={lang} current={isDetail ? document.url : undefined}/>
+  </div>
+  {isTopic && <section class="card-widget">
     <h2>{tr('topic_record')}</h2>
     <dl class="topic-dates">
       <dt>{tr('created')}</dt><dd><time datetime={document.date} title={utcDateTitle(document.date)}>{formatDate(document.date,lang)}</time></dd>
@@ -62,7 +61,6 @@ return <article class="topic-card" data-activity-item data-kind="topic" data-id=
       <dt>{tr('last_activity')}</dt><dd>{topicActivityDate?<time datetime={topicActivityDate} title={utcDateTitle(topicActivityDate)}>{formatDate(topicActivityDate,lang)}</time>:tr('no_activity')}</dd>
     </dl>
     <p>{items.length} {tr('entries',items.length)}</p>
-  </> : <><h2>{title}</h2><p>{tr('topics_aside')}</p></>}
-  <a href={url(isTopics?'/threads/':'/topics/')}>{isTopics?tr('threads'):`# ${tr('topics')}`} →</a>
-</aside>}
+  </section>}
+</Sidebar>
 </main>

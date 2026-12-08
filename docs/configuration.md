@@ -91,7 +91,7 @@ compact_paths = ["/about", "/zh-CN/about"]
 
 ## 首页推荐
 
-`config.toml` 的 `[extra.top]` 中 `recent_top = true` 显示首页横幅与推荐区。启用动态时，推荐文章在左侧轮播，右侧列出最近三条公开动态。桌面作者卡沿用原组件，只同步封面配色；首页手机视图隐藏名片。缺图或外站封面不允许取色时沿用主题色。关闭动态时保留原横幅及 `extra.top.banner_left.category_groups` 分类入口。文章推荐读取 `data.toml` 的 `post.recommend_posts`，今日推荐读取 `post.today_recommend`。可以在语言配置和 `data.<语言>.toml` 中覆盖相应设置。
+`config.toml` 的 `[extra.top]` 中 `recent_top = true` 显示首页横幅与推荐区。启用动态时，推荐文章在左侧轮播，右侧列出最近三条公开动态。桌面作者卡沿用原组件，只同步封面配色；首页手机视图隐藏名片。主题在构建时读取本地封面的主色，首屏直接使用第一张封面的配色。外站封面可在文章的 `[extra]` 或自定义链接的 `[post.today_recommend]` 中填写 `cover_color = "#8c5734"`。无法读取封面且未指定颜色时沿用主题色。关闭动态时保留原横幅及 `extra.top.banner_left.category_groups` 分类入口。文章推荐读取 `data.toml` 的 `post.recommend_posts`，今日推荐读取 `post.today_recommend`。可以在语言配置和 `data.<语言>.toml` 中覆盖相应设置。
 
 `extra.top.banner_right.recommend_post.max_posts` 控制推荐文章数，最多显示 6 篇。设为 `0` 可关闭文章推荐列表，今日推荐仍由 `extra.top.banner_right.today_recommend.enable` 单独控制。
 
@@ -138,7 +138,7 @@ path = "articles/welcome/index.md"
 
 页脚的「订阅」优先打开当前语言的订阅页，缺少订阅页时直接打开该语言已生成的订阅。Demo 的订阅页使用 `{{ subscribe_list() }}`，列出当前语言已启用的综合、文章和动态订阅。动态中的文章引用会附上标题和链接，退出收录的站内文章也会从订阅中的引用卡片省略。
 
-各语言有独立地址，例如 `/zh-CN/articles.xml`。显式设置的 `feed_filenames` 决定生成哪些文件；语言表可以覆盖 `generate_feeds` 和 `feed_filenames`。合集详情（`collection-detail`）默认随当前语言的 `rss.xml` 启用。显式启用合集订阅时，详情页会列出可供阅读器发现的格式；仅配置 Atom 时，页面订阅按钮直接打开合集 Atom。单个合集可在其 `_index.md` 顶层设置 `generate_feeds = false` 关闭。启用订阅的标签和分类只收录属于该词条的内容；阅读器可从词条页及其分页发现对应订阅。
+各语言有独立地址，例如 `/zh-CN/articles.xml`。RSS 和 Atom 在 XML 中用 `hreflang` 链接同一订阅已生成的其他语言版本。合集使用对应译本的网址，标签和分类使用当前语言的显示名称。显式设置的 `feed_filenames` 决定生成哪些文件；语言表可以覆盖 `generate_feeds` 和 `feed_filenames`。合集详情（`collection-detail`）默认随当前语言的 `rss.xml` 启用。显式启用合集订阅时，详情页会列出可供阅读器发现的格式；仅配置 Atom 时，页面订阅按钮直接打开合集 Atom。单个合集可在其 `_index.md` 顶层设置 `generate_feeds = false` 关闭。启用订阅的标签和分类只收录属于该词条的内容；阅读器可从词条页及其分页发现对应订阅。
 
 Studio 的合集属性提供「生成合集订阅」，可选择跟随主题默认设置、启用或停用。文章、普通页面和合集章节在「内容属性」、动态在「更多选项」中提供「加入 RSS 订阅」，默认开启。普通页面可以在同一处填写或清空发布时间，只有带日期的公开页面会进入 Atom。手工编辑时，在对应语言文件的 frontmatter 中设置：
 

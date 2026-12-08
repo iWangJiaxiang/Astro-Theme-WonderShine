@@ -212,7 +212,7 @@
 /* -------------------- 页面布局 -------------------- */
 
 .layout {
-    padding: 1rem 1.5rem;
+    padding: 1rem var(--layout-gutter, 1.5rem);
 }
 
 /* -------------------- 字体图标通用样式 -------------------- */
@@ -307,7 +307,7 @@
     .layout {
         display: flex;
         justify-content: space-between;
-        padding: 1rem 1.5rem;
+        padding: 1rem var(--layout-gutter, 1.5rem);
     }
 
     #page-header #nav #nav-left {

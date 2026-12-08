@@ -147,6 +147,11 @@ test('feed rendering respects locale, XML escaping, limits, authors and full-con
   site.config.extra.feed.full_content_in_feed = true;
   assert.match(renderFeed(site, atom), /&lt;p&gt;Complete body&lt;\/p&gt;/);
   const english = renderFeed(site, feeds(site).find(feed => feed.path === 'en/atom')!);
+  assert.match(english, /hreflang="zh-CN" href="https:\/\/example.test\/atom.xml"/);
+  const rss = () => renderFeed(site, feeds(site).find(feed => feed.path === 'rss')!);
+  assert.match(rss(), /hreflang="en" href="https:\/\/example.test\/en\/rss.xml"/);
+  site.config.languages.en.feed_filenames = ['atom.xml'];
+  assert.doesNotMatch(rss(), /hreflang="en"/);
   assert.match(english, /<title>English<\/title>/);
   assert.match(english, /<subtitle>English summary<\/subtitle>/);
   assert.match(english, /xml:lang="en"/);

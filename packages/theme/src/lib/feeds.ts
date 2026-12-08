@@ -1,14 +1,23 @@
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import type { Document, Site } from './types';
-import { activeMilliseconds, articleReferences, byDate, isPublic, groupTaxonomyDocuments, taxonomyDocuments, taxonomySlug } from './queries';
+import { activeMilliseconds, articleReferences, byDate, isPublic, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
 import { defaultFeedFilenames, feedFilenames, siteFeedFilenames } from './feed-config';
-import { t } from './locale';
+import { localeHome, t } from './locale';
 import { localeConfig } from './content';
 
 export const xml = (value: unknown) => String(value ?? '')
   .replace(/[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, '\uFFFD')
   .replace(/[<>&"']/g, char => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[char]!));
-export interface Feed { path: string; lang: string; kind: string; items: Document[]; titleSuffix?: string; sectionPath?: string; }
+interface FeedLink { lang: string; href: string }
+export interface Feed {
+  path: string;
+  lang: string;
+  kind: string;
+  items: Document[];
+  alternates: FeedLink[];
+  titleSuffix?: string;
+  sectionPath?: string;
+}
 
 export function sectionFeedFilenames(site: Site, section: Document): string[] {
   if (section.kind !== 'section') return [];
@@ -25,7 +34,8 @@ export function sectionFeedFilenames(site: Site, section: Document): string[] {
 
 export function feeds(site: Site): Feed[] {
   const result = new Map<string, Feed>();
-  const addScope = (prefix: string, lang: string, names: string[], items: Document[], metadata: Pick<Feed, 'titleSuffix' | 'sectionPath'> = {}, includeSectionPages = false) => {
+  const translations = new Map<string, Feed[]>();
+  const addScope = (scope: string[], prefix: string, lang: string, names: string[], items: Document[], metadata: Pick<Feed, 'titleSuffix' | 'sectionPath'> = {}, includeSectionPages = false) => {
     const eligible = items.filter(doc => doc.lang === lang && doc.date && doc.extra.in_feed !== false && isPublic(doc, site)).sort(byDate);
     const timeline = eligible.filter(doc => doc.kind === 'article' || doc.kind === 'thread' ||
       (doc.kind === 'page' && doc.relativePath.startsWith('collections/')));
@@ -38,14 +48,19 @@ export function feeds(site: Site): Feed[] {
         : kind === 'threads' ? eligible.filter(doc => doc.kind === 'thread')
         : kind === 'articles' ? timeline.filter(doc => doc.kind !== 'thread')
         : includeSectionPages ? eligible.filter(doc => doc.kind !== 'topic') : timeline;
-      result.set(pathname, { path: pathname, lang, kind, items: entries, ...metadata });
+      const feed: Feed = { path: pathname, lang, kind, items: entries, alternates: [], ...metadata };
+      result.set(pathname, feed);
+      const key = JSON.stringify([...scope, kind]);
+      const group = translations.get(key);
+      if (group) group.push(feed);
+      else translations.set(key, [feed]);
     }
   };
   for (const lang of site.languages) {
     const language = site.config.languages?.[lang] || {};
-    const prefix = lang === site.defaultLanguage ? '' : `${lang}/`;
+    const prefix = localeHome(lang, site).slice(1);
     const names = siteFeedFilenames(site.config, lang);
-    if (names.length) addScope(prefix, lang, names, site.documents);
+    if (names.length) addScope(['site'], prefix, lang, names, site.documents);
     const taxonomies = lang === site.defaultLanguage ? site.config.taxonomies : language.taxonomies;
     for (const taxonomy of taxonomies || []) {
       if (!taxonomy.feed) continue;
@@ -53,21 +68,37 @@ export function feeds(site: Site): Feed[] {
       const groups = groupTaxonomyDocuments(docs, taxonomy.name);
       for (const term of [...groups.keys()].sort()) {
         const termPath = `${prefix}${taxonomy.name}/${taxonomySlug(site, term)}/`;
-        addScope(termPath, lang, feedFilenames(site.config, lang), groups.get(term)!, { titleSuffix: term, sectionPath: `/${termPath}` });
+        addScope(['taxonomy', taxonomy.name, term], termPath, lang, feedFilenames(site.config, lang), groups.get(term)!, {
+          titleSuffix: taxonomyName(site, taxonomy.name, term, lang),
+          sectionPath: `/${termPath}`,
+        });
       }
     }
   }
   for (const section of site.sections) {
     const names = sectionFeedFilenames(site, section);
     if (!names.length) continue;
-    const localeRoot = section.lang === site.defaultLanguage ? '/' : `/${section.lang}/`;
+    const localeRoot = localeHome(section.lang, site);
     if (section.url === localeRoot && siteFeedFilenames(site.config, section.lang).length) continue;
     const docs = site.documents.filter(doc => {
       const position = doc.ancestors.indexOf(section.relativePath);
       return position >= 0 && (section.layout === 'collection-detail' ||
         doc.ancestors.slice(position + 1).every(parent => site.sections.find(item => item.relativePath === parent)?.transparent));
     });
-    addScope(section.url.slice(1), section.lang, names, docs, { titleSuffix: section.title, sectionPath: section.render ? section.url : localeRoot }, true);
+    const source = [section, ...section.translations].map(doc => doc.relativePath).sort()[0];
+    const scope = section.url === localeRoot ? ['site'] : ['section', source];
+    addScope(scope, section.url.slice(1), section.lang, names, docs, {
+      titleSuffix: section.title,
+      sectionPath: section.render ? section.url : localeRoot,
+    }, true);
+  }
+  for (const group of translations.values()) {
+    if (group.length < 2) continue;
+    const links = group.map(feed => ({
+      lang: feed.lang,
+      href: new URL(`/${feed.path}.xml`, site.config.languages?.[feed.lang]?.base_url ?? site.config.base_url).href,
+    }));
+    for (const feed of group) feed.alternates = links.filter(link => link.lang !== feed.lang);
   }
   return [...result.values()];
 }
@@ -105,9 +136,15 @@ export function renderFeed(site: Site, feed: Feed): string {
   const custom = feed.kind === 'threads' || feed.kind === 'timeline';
   const kindTitle = custom || feed.kind === 'articles' ? t(feed.kind, feed.lang, site, 'activity') : '';
   const title = [config.title, feed.titleSuffix, kindTitle].filter(Boolean).join(' - ');
-  const link = absolute(feed.sectionPath || (feed.lang === site.defaultLanguage ? '/' : `/${feed.lang}/`));
+  const link = absolute(feed.sectionPath || localeHome(feed.lang, site));
   const self = absolute(`/${feed.path}.xml`);
-  if (feed.kind === 'atom') {
+  const atom = feed.kind === 'atom';
+  const linkTag = atom ? 'link' : 'atom:link';
+  const feedType = atom ? 'application/atom+xml' : 'application/rss+xml';
+  const alternates = feed.alternates.map(({ lang, href }) =>
+    `<${linkTag} rel="alternate" type="${feedType}" hreflang="${xml(lang)}" href="${xml(href)}"/>`
+  ).join('');
+  if (atom) {
     const follow = config.extra?.feed?.follow;
     const fullContent = config.extra?.feed?.full_content_in_feed;
     const entries = items.map(doc => {
@@ -115,7 +152,7 @@ export function renderFeed(site: Site, feed: Feed): string {
       const summary = intro ?? (doc.description || (fullContent ? '' : shortText(doc.html, 160)));
       return `<entry xml:base="${xml(absolute(doc.url))}"><title>${xml(doc.title || shortText(intro ?? doc.html, 70) || doc.url)}</title><link href="${xml(absolute(doc.url))}" rel="alternate" type="text/html"/><id>${xml(absolute(doc.url))}</id><published>${xml(isoDate(doc.date))}</published><updated>${xml(new Date(activeMilliseconds(doc)).toISOString())}</updated>${author(doc, config).map(name => `<author><name>${xml(name)}</name></author>`).join('')}${summary ? `<summary type="${intro ? 'html' : 'text'}">${xml(summary)}</summary>` : ''}${fullContent ? `<content type="html">${xml(doc.html)}</content>` : ''}</entry>`;
     }).join('');
-    return `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${xml(feed.lang)}"><title>${xml(title)}</title>${config.description ? `<subtitle>${xml(config.description)}</subtitle>` : ''}${config.extra?.site?.logo ? `<icon>${xml(absolute(config.extra.site.logo))}</icon>` : ''}<link href="${xml(self)}" rel="self" type="application/atom+xml"/><link href="${xml(link)}" rel="alternate" type="text/html"/><id>${xml(self)}</id><generator uri="https://astro.build/">Astro</generator><updated>${new Date().toISOString()}</updated>${config.author ? `<author><name>${xml(config.author)}</name></author>` : ''}${follow?.feed_id ? `<follow_challenge><feedId>${xml(follow.feed_id)}</feedId><userId>${xml(follow.user_id)}</userId></follow_challenge>` : ''}${entries}</feed>`;
+    return `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${xml(feed.lang)}"><title>${xml(title)}</title>${config.description ? `<subtitle>${xml(config.description)}</subtitle>` : ''}${config.extra?.site?.logo ? `<icon>${xml(absolute(config.extra.site.logo))}</icon>` : ''}<link href="${xml(self)}" rel="self" type="application/atom+xml"/>${alternates}<link href="${xml(link)}" rel="alternate" type="text/html"/><id>${xml(self)}</id><generator uri="https://astro.build/">Astro</generator><updated>${new Date().toISOString()}</updated>${config.author ? `<author><name>${xml(config.author)}</name></author>` : ''}${follow?.feed_id ? `<follow_challenge><feedId>${xml(follow.feed_id)}</feedId><userId>${xml(follow.user_id)}</userId></follow_challenge>` : ''}${entries}</feed>`;
   }
   const entries = items.map(doc => {
     const references = doc.kind === 'thread' ? articleReferences(site, doc, feed.lang).filter(ref => ref.chosen?.extra.in_feed !== false) : [];
@@ -124,5 +161,5 @@ export function renderFeed(site: Site, feed: Feed): string {
     const description = custom ? doc.html : doc.excerpt ?? (xml(doc.description) || doc.html);
     return `<item><title>${xml(itemTitle)}</title><link>${xml(absolute(doc.url))}</link><guid isPermaLink="true">${xml(absolute(doc.url))}</guid><pubDate>${new Date(isoDate(doc.date)).toUTCString()}</pubDate>${!custom ? `<dc:creator>${xml(author(doc, config)[0])}</dc:creator>` : ''}<description xml:base="${xml(absolute(doc.url))}">${xml(description + links)}</description></item>`;
   });
-  return `<?xml version="1.0" encoding="utf-8"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>${xml(title)}</title><link>${xml(link)}</link><description>${xml(config.description || title)}</description><language>${xml(feed.lang)}</language><generator>Astro</generator><atom:link href="${xml(self)}" rel="self" type="application/rss+xml"/>${entries.join('')}</channel></rss>`;
+  return `<?xml version="1.0" encoding="utf-8"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>${xml(title)}</title><link>${xml(link)}</link><description>${xml(config.description || title)}</description><language>${xml(feed.lang)}</language><generator>Astro</generator><atom:link href="${xml(self)}" rel="self" type="application/rss+xml"/>${alternates}${entries.join('')}</channel></rss>`;
 }
