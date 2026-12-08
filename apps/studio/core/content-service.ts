@@ -9,6 +9,7 @@ import { settingsSchemas, legacyAppearance, documentFields } from '../shared/set
 import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadata, removeTomlFields } from './content.js';
 import { type Repository, type RepositoryWrite, validatePath } from '../shared/repository.js';
 import { StudioError } from './errors.js';
+import { isArticlePath } from '../shared/library.js';
 import { dateParts } from '../shared/form-fields.js';
 import { fillFieldDefaults } from '../shared/form-defaults.js';
 import { prepareThreadTaxonomies, validateThreadTaxonomies, prepareLocalizedTaxonomies, validateLocalizedTaxonomies } from './thread-taxonomies.js';
@@ -159,19 +160,31 @@ export class ContentService {
       delete effectiveChanges.aliases;
       delete effectiveChanges['extra.comment_path'];
     }
-    const defaults = { draft: true, ...(path.startsWith('content/pages/') ? { layout: 'empty', 'extra.type': 'page' } : {}), ...(isSection && path.startsWith('content/collections/') ? { 'extra.cover': '/img/default-cover.svg', 'extra.tags': [] } : {}), ...(isSection ? {} : { date: this.now().toISOString(), ...(isTopic ? {} : threadTaxonomies?.defaults ?? { 'taxonomies.tags': [], 'taxonomies.categories': [] }) }) };
+    const now = this.now().toISOString();
+    const defaults = { draft: true, ...(path.startsWith('content/pages/') ? { layout: 'empty', 'extra.type': 'page' } : {}), ...(isSection && path.startsWith('content/collections/') ? { 'extra.cover': '/img/default-cover.svg', 'extra.tags': [] } : {}), ...(isSection ? {} : { date: now, ...(isTopic ? {} : threadTaxonomies?.defaults ?? { 'taxonomies.tags': [], 'taxonomies.categories': [] }) }) };
     let base = threadTaxonomies?.base ?? current?.text ?? `+++\n${patchToml('', defaults)}+++\n`;
     if (isThread && current) {
       const document = splitDocument(base);
       base = base.slice(0, document.start) + removeTomlFields(document.header, ['aliases', 'extra.comment_path', 'extra.thread_root', 'extra.reply_to']) + base.slice(document.end);
     }
-    const text = updateDocument(base, effectiveChanges, body);
-    const metadata = splitDocument(text).metadata;
+    let text = updateDocument(base, effectiveChanges, body);
+    const { metadata, header, start, end } = splitDocument(text);
+    let articleDate: string | undefined;
+    if (isArticlePath(path)) {
+      if (typeof effectiveChanges.date === 'string' && effectiveChanges.date) {
+        articleDate = effectiveChanges.date;
+      } else if (text !== current?.text || !metadata.date) {
+        // An unchanged branch-save retry must reuse the already saved publication date.
+        articleDate = now;
+        text = text.slice(0, start) + patchToml(header, { date: now }) + text.slice(end);
+        metadata.date = now;
+      }
+    }
     const needsDate = (!isSection && !path.startsWith('content/pages/')) || ['post', 'collection-content'].includes(String(metadata.layout)) || (isSection && !!metadata.updated);
     if (needsDate && !metadata.date && (effectiveChanges.date === '' || (isSection && !!effectiveChanges.updated))) throw new StudioError(400, '这类内容需要发布时间，请选择日期后保存');
     if (!isThread && (!metadata.title || typeof metadata.title !== 'string')) throw new StudioError(400, '请填写标题');
     const sections = await localeSectionWrites(this.repository, path);
-    return saveBatch(this.repository, [{ path, text, expectedRevision: revision || null }, ...sections.entries], async repository => {
+    const saved = await saveBatch(this.repository, [{ path, text, expectedRevision: revision || null }, ...sections.entries], async repository => {
       await sections.guard(repository);
       if (!current && path.startsWith('content/collections/') && !/^content\/collections\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path)) {
         const parent = /\/(?:_?index)(?:\.[A-Za-z0-9-]+)?\.md$/.test(path) ? posix.dirname(posix.dirname(path)) : posix.dirname(path);
@@ -188,6 +201,7 @@ export class ContentService {
       }
       await validateContentRelations(repository, path, text);
     }, saveMode);
+    return articleDate ? { ...saved, articleDate } : saved;
   }
   async documentVersions(path: string, repository = this.repository): Promise<DocumentVersion[]> {
     documentPath(path);

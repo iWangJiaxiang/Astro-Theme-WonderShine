@@ -38,9 +38,12 @@ test('translation rejects extra response fields before writing a draft', async t
 
 test('AI translation creates a new review-required draft and preserves source and protected Markdown', async t => {
   const { repo, content, source, service } = await fixture(t);
+  const started = Date.now();
   const result = await service.create({ path: source.path, revision: source.revision, language: 'en' });
   assert.equal(result.path, 'content/articles/story/index.en.md');
   const translated = await content.document(result.path);
+  const createdAt = Date.parse(String(translated.metadata.date));
+  assert.ok(createdAt >= started && createdAt <= Date.now());
   assert.equal(translated.metadata.draft, true);
   assert.deepEqual(translated.metadata.extra, { custom: 'preserve', ai_translation: true, translation_reviewed: false, translation_source: source.path });
   assert.match(translated.body, /^Hello/);
