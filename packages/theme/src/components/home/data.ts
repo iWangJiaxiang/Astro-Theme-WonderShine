@@ -41,7 +41,7 @@ export function homeRecommendations(site:Site,lang:string) {
   const today=data.post?.today_recommend||{};
   const featured=today.post_path ? featuredDocument(site,today.post_path,lang) : !today.url ? selected[0] : undefined;
   const daily=top.banner_right.today_recommend.enable ? (featured
-    ? {url:featured.url,title:featured.title,cover:cover(featured,site)}
+    ? {url:featured.url,title:featured.title,cover:cover(featured,site),cover_color:featured.extra.cover_color}
     : !today.post_path && today.url ? {...today,url:localizeUrl(today.url,lang,site)} : undefined) : undefined;
   const limit = Math.max(0, Math.min(6, settings.max_posts ?? 6));
   const posts = selected.filter(post => post.url !== daily?.url).slice(0, limit);

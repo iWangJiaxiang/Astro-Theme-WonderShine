@@ -1,4 +1,6 @@
 ---
+import { publicDir } from 'astro:config/server';
+import { coverColor } from './cover-color';
 import ResponsiveImage from '../ResponsiveImage.astro';
 import References from '../References.astro';
 import TopicLinks from '../TopicLinks.astro';
@@ -13,17 +15,28 @@ interface Props {site:Site;lang:string;recommendations?:ReturnType<typeof homeRe
 const {site,lang,recommendations}=Astro.props;
 const config=localizeConfig(site,lang), top=config.extra.top;
 const daily=recommendations?.daily, posts=recommendations?.posts??[];
-const slides:{url:string;title:string;cover?:string}[]=[
-  ...(daily?[daily]:[]),...posts.map(post=>({url:post.url,title:post.title,cover:cover(post,site)})),
+const recommendationsList = [
+  ...(daily ? [daily] : []),
+  ...posts.map(post => ({
+    url: post.url,
+    title: post.title,
+    cover: cover(post, site),
+    cover_color: post.extra.cover_color,
+  })),
 ];
+const slides = await Promise.all(recommendationsList.map(async slide => ({
+  ...slide,
+  color: await coverColor(slide.cover, slide.cover_color, config.base_url, publicDir),
+})));
 const recent=threads(site,lang).slice(0,3);
 const tr=(key:string)=>t(key,lang,site);
 const featured=t('featured',lang,site,'activity');
 const aboveFold=!(top.above?.enable_above??top.above?.enable);
 ---
+{slides.length > 0 && <style is:inline set:html={`#body-wrap { --home-initial-cover: ${slides[0].color}; }`}/>}
 <div class="home-highlights" data-home-highlights>
   {slides.length>0&&<section class="home-carousel" aria-label={featured}>
-    {slides.map((slide,i)=><a class="home-slide" href={slide.url} hidden={i!==0}>
+    {slides.map((slide,i)=><a class="home-slide" href={slide.url} data-cover-color={slide.color} hidden={i!==0}>
       {slide.cover&&<ResponsiveImage site={site} src={slide.cover} alt="" width={960}
         sizes="(max-width: 768px) 100vw, (min-width: 1400px) 950px, 68vw"
         preloadMedia={aboveFold&&i===0?'all':undefined} loading={i===0&&aboveFold?'eager':'lazy'}/>}

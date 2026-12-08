@@ -1,13 +1,5 @@
 export {};
 
-interface CoverSampler {
-  getColor(source:HTMLCanvasElement, options:{algorithm:'dominant'; ignoredColor:number[]}):{hex:string; value:number[]};
-}
-const browser = window as Window & {
-  getScript?:(url:string)=>Promise<unknown>;
-  FastAverageColor?: new () => CoverSampler;
-};
-
 function initHomeHighlights() {
   const panel=document.querySelector<HTMLElement>('[data-home-highlights]');
   if (!panel || panel.dataset.ready) return;
@@ -15,46 +7,10 @@ function initHomeHighlights() {
   const slides=Array.from(panel.querySelectorAll<HTMLAnchorElement>('.home-slide'));
   const controls=panel.querySelector<HTMLElement>('.home-slide-controls');
   const scope=panel.closest<HTMLElement>('#body-wrap');
-  const colors=new WeakMap<HTMLImageElement,string>();
   let current=0;
-  async function syncColor() {
-    const slide=slides[current];
-    const image=slide?.querySelector('img');
-    const apply=(color?:string)=>{
-      if (!scope || !panel?.isConnected || slides[current]!==slide) return;
-      if (color) scope.style.setProperty('--home-cover-color',color);
-      else scope.style.removeProperty('--home-cover-color');
-    };
-    if (!image || colors.has(image)) {
-      apply(image ? colors.get(image) : undefined);
-      return;
-    }
-    try {
-      if (!browser.FastAverageColor) await browser.getScript?.('/libs/fast-average-color/index.browser.min.js');
-      if (!panel?.isConnected || slides[current]!==slide) return;
-      if (!browser.FastAverageColor) return apply();
-      await image.decode();
-      const url = new URL(image.currentSrc || image.src, location.href);
-      let source = image;
-      if (url.origin !== location.origin) {
-        source = new Image();
-        source.crossOrigin = 'anonymous';
-        source.src = url.href;
-        await source.decode();
-      }
-      // The full-image draw also gives viewBox-only SVGs a concrete raster viewport.
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 48;
-      const context = canvas.getContext('2d');
-      if (!context) return apply();
-      context.drawImage(source, 0, 0, canvas.width, canvas.height);
-      const sample = new browser.FastAverageColor().getColor(canvas, {algorithm:'dominant', ignoredColor:[0,0,0,0]});
-      if (!sample.value[3]) return apply();
-      colors.set(image,sample.hex);
-      apply(sample.hex);
-    } catch {
-      apply();
-    }
+  function syncColor() {
+    const color = slides[current]?.dataset.coverColor;
+    if (color) scope?.style.setProperty('--home-cover-color', color);
   }
   syncColor();
   if (controls) {

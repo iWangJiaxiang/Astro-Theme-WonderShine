@@ -253,6 +253,13 @@ figure.gallery-group p {
     }
 }
 
+@media screen and (max-width: 900px) {
+    .activity-layout > #aside-content {
+        display: block;
+        width: 100%;
+    }
+}
+
 /* -------------------- max-width: 1300px -------------------- */
 
 @media screen and (max-width: 1300px) {

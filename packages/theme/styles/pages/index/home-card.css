@@ -321,10 +321,6 @@
         clip-path: inset(0 0 0 0 round 12px)
     }
 
-    .layout > #recent-posts {
-        padding-inline: 1rem;
-    }
-
     #recent-posts .recent-post-item .post_cover {
         border-radius: 0 !important;
         width: 100%;
