@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse } from 'smol-toml';
 import { defaultFeedFilename, siteFeedFilenames } from './feed-config';
@@ -7,10 +7,19 @@ import type { Site, Document } from './types';
 import { isPublic, taxonomySlug } from './queries';
 
 type Dictionary = Record<string, any>;
-const catalogs = new Map<string, {version:string;data:Dictionary}>();
+const tomlFiles = new Map<string, { version: string; data: Dictionary }>();
 function readToml(file: string): Dictionary {
-  if (!existsSync(file)) return {};
-  return parse(readFileSync(file, 'utf8'));
+  const stat = statSync(file, { throwIfNoEntry: false });
+  if (!stat) {
+    tomlFiles.delete(file);
+    return {};
+  }
+  const version = `${stat.ino}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
+  const cached = tomlFiles.get(file);
+  if (cached?.version === version) return cached.data;
+  const data = parse(readFileSync(file, 'utf8'));
+  tomlFiles.set(file, { version, data });
+  return data;
 }
 export function mergeLocale(base: Dictionary, overlay: Dictionary): Dictionary {
   const result = { ...base };
@@ -34,18 +43,19 @@ export function localizeData(site: Site, lang: string): Dictionary {
 }
 export function t(key: string, lang: string, site?: Site, kind = 'theme'): string {
   const config = site?.config || {};
-  const overridePath = kind === 'theme' ? config.extra?.i18n?.catalog_path : config.extra?.i18n?.activity_catalog_path;
-  const file = overridePath ? resolve(site?.root || '.', overridePath) : themePath('locales', kind + '.toml');
-  const stat=existsSync(file)?statSync(file):undefined;
-  const version=stat?`${stat.ino}:${stat.mtimeMs}:${stat.size}`:'missing';
-  if (catalogs.get(file)?.version!==version) catalogs.set(file, {version,data:readToml(file)});
-  const catalog = mergeLocale(readToml(themePath('locales', kind + '.toml')), catalogs.get(file)!.data);
   const translations = lang === (site?.defaultLanguage || 'zh-CN') ? config.translations : config.languages?.[lang]?.translations;
   const override = translations?.[`${kind}_${key}`];
   if (override) return String(override);
   // Framework attribution follows the actual renderer after migration.
   if (key === 'built_with') return lang.startsWith('zh') ? '本站及主题基于 Astro 构建' : 'Built with Astro';
-  return String(catalog[lang]?.[key] ?? catalog[lang.startsWith('zh') ? 'zh' : 'en']?.[key] ?? catalog.en?.[key] ?? key);
+  const overridePath = kind === 'theme' ? config.extra?.i18n?.catalog_path : config.extra?.i18n?.activity_catalog_path;
+  const custom = overridePath ? readToml(resolve(site?.root || '.', overridePath)) : undefined;
+  const bundled = readToml(themePath('locales', kind + '.toml'));
+  for (const locale of [lang, lang.startsWith('zh') ? 'zh' : 'en', 'en']) {
+    const label = custom?.[locale]?.[key] ?? bundled[locale]?.[key];
+    if (label != null) return String(label);
+  }
+  return key;
 }
 export function languageName(code: string, site?: Site): string {
   return site?.config.extra?.i18n?.language_names?.[code] ||

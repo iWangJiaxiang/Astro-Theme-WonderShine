@@ -54,11 +54,19 @@ export function formatDateTime(date?: string, lang = 'zh-CN') {
 
 export function activitySummary(site: Site, lang: string) {
   const recent = threads(site, lang);
+  const publishedArticles = articles(site, lang);
+  const counts = new Map<string, number>();
+  for (const item of [...publishedArticles, ...recent]) {
+    if (!Array.isArray(item.extra.topics)) continue;
+    for (const id of new Set<string>(item.extra.topics)) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
   return {
-    articleCount: articles(site, lang).length,
+    articleCount: publishedArticles.length,
     threadCount: recent.length,
     recent: recent.slice(0, 4),
-    topics: topics(site, lang).map(topic => ({ topic, count: topicItems(site, topic).length })),
+    topics: topics(site, lang).map(topic => ({ topic, count: topic.extra.id ? counts.get(topic.extra.id) ?? 0 : 0 })),
   };
 }
 

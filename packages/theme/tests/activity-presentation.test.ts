@@ -23,7 +23,7 @@ test('seconds use Shanghai time including midnight, without mutating source prec
 test('sidebar counts and topics share the language and publication boundary',()=>{
   const source=site();
   source.sections=[doc({relativePath:'threads/_index.md',draft:true})];
-  source.documents=[doc({extra:{topics:['public']}}),doc({kind:'article',extra:{topics:['public']}}),doc({kind:'topic',extra:{id:'public'}}),
+  source.documents=[doc({extra:{topics:['public','public']}}),doc({kind:'article',extra:{topics:['public']}}),doc({kind:'topic',extra:{id:'public'}}),
     ...[{draft:true},{render:false},{date:'2999-01-01'},{lang:'zh-CN'},{ancestors:['threads/_index.md']}].flatMap(overrides=>[
       doc(overrides),doc({...overrides,kind:'topic',extra:{id:'private'}}),doc({...overrides,kind:'article'}),
     ])];
