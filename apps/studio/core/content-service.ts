@@ -154,22 +154,32 @@ export class ContentService {
     const isTopic = path.startsWith('content/topics/') && !isSection;
     const threadTaxonomies = isThread ? await prepareThreadTaxonomies(this.repository, path, current, changes) : !isTopic ? await prepareLocalizedTaxonomies(this.repository, path, current, changes) : undefined;
     const contentChanges = isTopic ? await topicChanges(this.repository, path, current, changes, this.now()) : threadTaxonomies?.changes ?? changes;
-    const articleDate = isArticlePath(path) ? String(contentChanges.date || this.now().toISOString()) : undefined;
-    const effectiveChanges = translationReviewChanges(current?.text,
-      articleDate ? { ...contentChanges, date: articleDate } : contentChanges, body);
+    const effectiveChanges = translationReviewChanges(current?.text, contentChanges, body);
     if (isThread) {
       Object.assign(effectiveChanges, threadRouteChanges(path, current?.text, contentChanges, await this.languages()));
       delete effectiveChanges.aliases;
       delete effectiveChanges['extra.comment_path'];
     }
-    const defaults = { draft: true, ...(path.startsWith('content/pages/') ? { layout: 'empty', 'extra.type': 'page' } : {}), ...(isSection && path.startsWith('content/collections/') ? { 'extra.cover': '/img/default-cover.svg', 'extra.tags': [] } : {}), ...(isSection ? {} : { date: articleDate ?? this.now().toISOString(), ...(isTopic ? {} : threadTaxonomies?.defaults ?? { 'taxonomies.tags': [], 'taxonomies.categories': [] }) }) };
+    const now = this.now().toISOString();
+    const defaults = { draft: true, ...(path.startsWith('content/pages/') ? { layout: 'empty', 'extra.type': 'page' } : {}), ...(isSection && path.startsWith('content/collections/') ? { 'extra.cover': '/img/default-cover.svg', 'extra.tags': [] } : {}), ...(isSection ? {} : { date: now, ...(isTopic ? {} : threadTaxonomies?.defaults ?? { 'taxonomies.tags': [], 'taxonomies.categories': [] }) }) };
     let base = threadTaxonomies?.base ?? current?.text ?? `+++\n${patchToml('', defaults)}+++\n`;
     if (isThread && current) {
       const document = splitDocument(base);
       base = base.slice(0, document.start) + removeTomlFields(document.header, ['aliases', 'extra.comment_path', 'extra.thread_root', 'extra.reply_to']) + base.slice(document.end);
     }
-    const text = updateDocument(base, effectiveChanges, body);
-    const metadata = splitDocument(text).metadata;
+    let text = updateDocument(base, effectiveChanges, body);
+    const { metadata, header, start, end } = splitDocument(text);
+    let articleDate: string | undefined;
+    if (isArticlePath(path)) {
+      if (typeof effectiveChanges.date === 'string' && effectiveChanges.date) {
+        articleDate = effectiveChanges.date;
+      } else if (text !== current?.text || !metadata.date) {
+        // An unchanged branch-save retry must reuse the already saved publication date.
+        articleDate = now;
+        text = text.slice(0, start) + patchToml(header, { date: now }) + text.slice(end);
+        metadata.date = now;
+      }
+    }
     const needsDate = (!isSection && !path.startsWith('content/pages/')) || ['post', 'collection-content'].includes(String(metadata.layout)) || (isSection && !!metadata.updated);
     if (needsDate && !metadata.date && (effectiveChanges.date === '' || (isSection && !!effectiveChanges.updated))) throw new StudioError(400, '这类内容需要发布时间，请选择日期后保存');
     if (!isThread && (!metadata.title || typeof metadata.title !== 'string')) throw new StudioError(400, '请填写标题');
