@@ -208,10 +208,12 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
   }
   for (const group of byGroup.values()) for (const doc of group) doc.translations = group.filter(other => other !== doc && (options.includeDrafts || !other.draft));
   const now = Date.now();
+  const publicSources = new Set(all.filter(doc => isPublic(doc, { config, sections }, now)).map(doc => doc.relativePath));
   const assets = collectAssets(contentRoot, files.filter(filename => !filename.endsWith('.md')), all,
-    owner => options.includeDrafts === true || isPublic(owner, { config, sections }, now));
+    owner => options.includeDrafts === true || publicSources.has(owner.relativePath));
   const visible = all.filter(doc => options.includeDrafts || !doc.draft);
   const paths = new Map<string, string>();
+  const linkWarnings: string[] = [];
   for (const doc of visible) {
     if (doc.render) {
       for (const pathname of [doc.path, ...doc.aliases]) {
@@ -222,8 +224,21 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
     }
     if (!renderBodies) continue;
     const anchorLinks = doc.frontmatter.insert_anchor_links || [...doc.ancestors].reverse().map(source => bySource.get(source)?.frontmatter.insert_anchor_links).find(Boolean) || 'none';
-    const rendered = renderMarkdown(doc.body, { root, document: doc, config, documentsBySource: bySource, insertAnchorLinks: anchorLinks });
+    const referencedSources = publicSources.has(doc.relativePath) ? new Set<string>() : undefined;
+    const rendered = renderMarkdown(doc.body, {
+      root, document: doc, config, documentsBySource: bySource, insertAnchorLinks: anchorLinks, referencedSources,
+    });
     Object.assign(doc, rendered);
+    for (const target of referencedSources || []) {
+      if (!publicSources.has(target)) {
+        linkWarnings.push(`Unpublished content reference: content/${doc.relativePath} -> content/${target}`);
+      }
+    }
+  }
+  if (linkWarnings.length) {
+    const message = linkWarnings.join('\n');
+    if (config.markdown?.strict_content_links === true) throw new Error(message);
+    console.warn(message);
   }
   return { root, config, data, localizedData, documents: visible.filter(doc => doc.kind !== 'section'), sections,
     languages, defaultLanguage, assets };

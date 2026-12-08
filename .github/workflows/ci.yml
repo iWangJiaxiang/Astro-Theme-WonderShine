@@ -22,6 +22,7 @@ on:
         default: all
         options: [all, content, editor, settings, document, actions]
   push:
+    branches: [main]
     paths-ignore: &theme_ignore
       - 'apps/studio/**'
       - 'docs/**'

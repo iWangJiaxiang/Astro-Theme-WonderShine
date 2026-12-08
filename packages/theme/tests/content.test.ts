@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { loadSite, localeConfig, parseFrontmatter } from '../src/lib/content';
+import { loadSite, loadSiteAssets, localeConfig, parseFrontmatter } from '../src/lib/content';
 import { loadPageSite } from '../src/lib/page-site';
 import { readingAnalytics, renderMarkdown, resolveContentUrl, slugify } from '../src/lib/markdown';
 
@@ -39,6 +39,44 @@ test('source links, bundle paths and external links retain their destinations', 
   assert.match(html, /href="\/articles\/other\/"/);
   assert.match(html, /target="_blank" rel="noopener nofollow"/);
   assert.match(html, /src="\/articles\/example\/cover.png"[^>]*loading="lazy"/);
+});
+
+test('public Markdown references warn once per unpublished target or fail in strict mode', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'wondershine-content-links-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const articles = path.join(root, 'content', 'articles');
+  await mkdir(articles, { recursive: true });
+  const configFile = path.join(root, 'config.toml');
+  await writeFile(configFile, '');
+  const sourceFile = path.join(articles, 'source.md');
+  const links = [
+    '[draft](@/articles/draft.md?q=1#part)', '[again](@/articles/draft.md#other)',
+    '[scheduled](@/articles/future.md)', '[published](@/articles/live.md)',
+  ];
+  await writeFile(sourceFile, '+++\n+++\n' + links.join('\n\n'));
+  await writeFile(path.join(articles, 'draft.md'), '+++\ndraft = true\n+++\n');
+  await writeFile(path.join(articles, 'future.md'), '+++\ndate = 2999-01-01\n+++\n[hidden](@/articles/hidden.md)');
+  await writeFile(path.join(articles, 'hidden.md'), '+++\nrender = false\n+++\n');
+  await writeFile(path.join(articles, 'live.md'), '+++\n+++\n');
+
+  const warnings: string[] = [];
+  t.mock.method(console, 'warn', (message: string) => warnings.push(message));
+  const expected = [
+    'Unpublished content reference: content/articles/source.md -> content/articles/draft.md',
+    'Unpublished content reference: content/articles/source.md -> content/articles/future.md',
+  ].join('\n');
+  const site = await loadSite({ root });
+  assert.deepEqual(warnings, [expected]);
+  const source = site.documents.find(doc => doc.relativePath === 'articles/source.md');
+  assert.ok(source);
+  assert.match(source.html, /href="\/articles\/draft\/\?q=1#part"/);
+
+  await writeFile(configFile, '[markdown]\nstrict_content_links = true\n');
+  await assert.rejects(loadSite({ root }), { message: expected });
+  await loadSiteAssets(root);
+  await writeFile(sourceFile, '+++\n+++\n[published](@/articles/live.md)');
+  await loadSite({ root });
+  assert.deepEqual(warnings, [expected]);
 });
 
 test('external link settings follow the URL origin', () => {

@@ -17,6 +17,7 @@ export interface MarkdownContext {
   config: DataRecord;
   documentsBySource: Map<string, Pick<Document, 'path'>>;
   insertAnchorLinks?: string;
+  referencedSources?: Set<string>;
 }
 
 export function escapeHtml(value: string): string {
@@ -41,6 +42,7 @@ export function resolveContentUrl(value: string, context: MarkdownContext): stri
     const relativePath = source.slice(2).replace(/^content\//, '');
     const document = context.documentsBySource.get(relativePath);
     if (!document) throw new Error(`Unknown content reference ${value} in ${context.document.relativePath}`);
+    context.referencedSources?.add(relativePath);
     return document.path + value.slice(pathname.length);
   }
   const url = new URL(value, `https://content.invalid${context.document.path}`);
