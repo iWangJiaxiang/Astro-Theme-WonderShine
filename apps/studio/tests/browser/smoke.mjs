@@ -230,9 +230,12 @@ try {
  await page.click(feedSwitch);
  await page.screenshot({path:screenshots+'/article-rss-setting.png'});
  await page.$eval('.metadata-card input[type=checkbox]',el=>el.click());
+ const firstSaveStarted = Date.now();
  await click('本地保存');await page.waitForSelector('.notice.success');
  let source=await readFile(base+'/site/content/articles/studio-browser-test/index.md','utf8');assert.match(source,/draft = false/);assert.match(source,/# A new story/);
- assert.equal(Date.parse(String(parse(splitDocument(source).header).date)), Date.parse('2026-10-27T00:30:00+08:00'));
+ const savedDate = String(parse(splitDocument(source).header).date);
+ assert.ok(Date.parse(savedDate) >= firstSaveStarted && Date.parse(savedDate) <= Date.now());
+ assert.equal(await page.$eval('.metadata-card input[name=date]', input => input.value), savedDate.slice(0, 10));
  assert.equal(parse(splitDocument(source).header).extra.in_feed, false);
  assert.deepEqual({ ...parse(splitDocument(source).header).taxonomies }, { tags: ['tech'], categories: ['misc'] });
  await click('正文预览');await page.waitForSelector('.markdown-preview h1');

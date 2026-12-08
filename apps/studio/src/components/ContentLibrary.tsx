@@ -450,7 +450,6 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
         path = articleCollection.value
           ? `content/collections/${articleCollection.value}/${slug.value}/index.md`
           : `content/articles/${slug.value}/index.md`;
-        metadata.date = new Date().toISOString();
         if (articleCollection.value) metadata.layout = "collection-content";
       }
       if (props.kind === "page") {

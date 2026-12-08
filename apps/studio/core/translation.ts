@@ -1,5 +1,6 @@
 import { parse } from 'smol-toml';
 import type { Json } from '../shared/types.js';
+import { isArticlePath } from '../shared/library.js';
 import { translationLocation, type TranslationRequest, type TranslationResult, type TranslationSettings } from '../shared/translation.js';
 import { type Repository, validatePath } from '../shared/repository.js';
 import { getValue, splitDocument, removeTomlFields, updateDocument } from './content.js';
@@ -122,6 +123,7 @@ export class TranslationService {
     const changes: Record<string, Json> = { title: translated.title, description: translated.description, draft: true };
     if (ai) Object.assign(changes, { 'extra.ai_translation': true, 'extra.translation_reviewed': false, 'extra.translation_source': input.path });
     else if (getValue(metadata, 'extra.ai_translation') === true || getValue(metadata, 'extra.translation_source')) Object.assign(changes, { 'extra.translation_reviewed': false, 'extra.translation_source': input.path });
+    if (isArticlePath(target.path)) changes.date = new Date().toISOString();
     if (input.path.startsWith('content/topics/')) changes.updated = new Date().toISOString();
     if (target.path.startsWith('content/threads/') && !/\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(target.path)) {
       Object.assign(changes, threadRouteChanges(target.path, undefined, {}, languages));

@@ -2,6 +2,7 @@ import { ContentGroupSummary, ContentGroupToggle } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
 import { WorkspacePanel } from "../../platform/WorkspacePanel";
 import SaveButton from "./SaveButton";
+import { isArticlePath } from "../../shared/library";
 import { createDraftBackup } from "../draft-backup";
 import { createRichEditorSync } from "../rich-editor-sync";
 import { saveContext } from "../save-preferences";
@@ -262,6 +263,8 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
     const choices = ref<Record<string, Choice[]>>({}),
       choicesLoading = ref(true),
       choicesError = ref<Message>("");
+    const article = isArticlePath(props.path);
+    const dateEdits = ref(0);
     const isThread = props.path.startsWith("content/threads/");
     const emptyThread = computed(() => {
       const refs = values.value["extra.references"];
@@ -441,7 +444,8 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
           ([key, value]) =>
             documentFields.some((field) => field.path === key) &&
             !(isTopic && ["date", "updated"].includes(key)) &&
-            JSON.stringify(value) !== JSON.stringify(baseline.value[key]),
+            ((article && key === "date" && dateEdits.value > 0) ||
+              JSON.stringify(value) !== JSON.stringify(baseline.value[key])),
         ),
       ),
     );
@@ -512,6 +516,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         revision: revision.value,
         baseline: baseline.value,
         originalBody: originalBody.value,
+        dateEdited: dateEdits.value > 0,
         aiChoiceMade: aiChoiceMade.value,
         aiEditPrompt: aiEditPrompt.value,
       });
@@ -557,6 +562,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
       else void loadChoices();
       if (!alive) return;
       try {
+        dateEdits.value = 0;
         if (props.initial) {
           body.value = props.initialBody || "";
           baseline.value = Object.fromEntries(
@@ -564,9 +570,11 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
               .filter((field) => field.path !== "date")
               .map((field) => [field.path, structuredClone(field.default)]),
           );
+          // Show a preview immediately. Only an explicit selection is submitted as the date.
+          if (article && !props.initial.date) baseline.value.date = new Date().toISOString();
           values.value = {
             ...JSON.parse(JSON.stringify(baseline.value)),
-            ...(!isSection && !isTopic && !isThread ? { date: new Date().toISOString() } : {}),
+            ...(!article && !isSection && !isTopic && !isThread ? { date: new Date().toISOString() } : {}),
             ...props.initial,
           };
         } else {
@@ -619,6 +627,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         // Preserve the saved revision: stale recovered drafts must conflict, never overwrite a newer file.
         revision.value = draft.revision;
         baseline.value = draft.baseline;
+        dateEdits.value = draft.dateEdited ? 1 : 0;
         originalBody.value = draft.originalBody;
         recovery.value = false;
         message.value = "已恢复本地草稿；保存时仍会检查仓库版本。";
@@ -858,10 +867,11 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
       message.value = "";
       const submittedBody = body.value,
         submittedValues = JSON.parse(JSON.stringify(values.value));
+      const submittedDateEdits = dateEdits.value;
       const submissionDate = isThread && !submittedValues.date ? new Date().toISOString() : undefined;
       if (submissionDate) submittedValues.date = submissionDate;
       try {
-        const result = await api<SaveResult>("/document", "PUT", {
+        const result = await api<SaveResult & { articleDate?: string }>("/document", "PUT", {
           path: props.path,
           body: submittedBody,
           changes: {
@@ -880,6 +890,13 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         autosavePaused.value = false;
         revision.value = result.revision;
         if (submissionDate && !values.value.date) values.value.date = submissionDate;
+        if (result.articleDate) {
+          submittedValues.date = result.articleDate;
+          if (dateEdits.value === submittedDateEdits) {
+            values.value.date = result.articleDate;
+            dateEdits.value = 0;
+          }
+        }
         baseline.value = submittedValues;
         originalBody.value = submittedBody;
         branchPending.value = result.branchPending === true;
@@ -2065,14 +2082,17 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                                   required:
                                     field.path === "date" &&
                                     !isSection &&
+                                    !article &&
                                     !isPage,
                                   onUpdateModelValue: (($event) => {
+                                    if (article && field.path === "date") dateEdits.value++;
                                     values.value[field.path] = $event;
                                   }) satisfies EventHandler<
                                     typeof FormField,
                                     "onUpdateModelValue"
                                   >,
                                 }),
+                        article && field.path === "date" && <small className="muted">{t("未指定日期时，每次保存都会使用当前时间作为发布时间。")}</small>,
                         field.path === "extra.cover" && !isTopic
                           ? element(
                               "button",
