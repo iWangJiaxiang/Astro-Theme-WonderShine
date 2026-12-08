@@ -41,6 +41,12 @@ test('source links, bundle paths and external links retain their destinations', 
   assert.match(html, /src="\/articles\/example\/cover.png"[^>]*loading="lazy"/);
 });
 
+test('external link settings follow the URL origin', () => {
+  const { html } = renderMarkdown('[Local](//example.com/post) [External](https://example.com.other.test/post)', context);
+  assert.match(html, /href="\/\/example\.com\/post">Local/);
+  assert.match(html, /href="https:\/\/example\.com\.other\.test\/post" target="_blank" rel="noopener nofollow"/);
+});
+
 test('heading anchors remain compatible with existing Chinese URLs and duplicate headings', () => {
   assert.equal(slugify('背景'), 'bei-jing');
   const result = renderMarkdown('# 背景\n\n## 内容\n\n# 背景\n\n# 填坑 {#填坑}', context);
