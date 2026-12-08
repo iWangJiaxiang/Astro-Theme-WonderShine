@@ -19,6 +19,13 @@ test('editing nested TOML fields preserves keys that contain literal dots', () =
   assert.deepEqual(removed.extra, {});
   const inline = 'extra = { label = "keep" }\n';
   assert.equal(removeTomlFields(inline, ['extra.nested.missing']), inline);
+  const categories = '[taxonomies]\n"标签" = ["one"]\ntags = ["two"]\n';
+  assert.deepEqual(parse(removeTomlFields(categories, ['taxonomies.标签'])).taxonomies, { tags: ['two'] });
+});
+test('removing metadata clears dotted fields, named tables and table arrays', () => {
+  const source = 'extra.translation.draft = true\n[extra.translation.info]\nid = 1\n'
+    + '[[extra.translation.sources]]\nid = "en"\n[extra.other]\ntitle = "keep"\n';
+  assert.deepEqual(parse(removeTomlFields(source, ['extra.translation'])), { extra: { other: { title: 'keep' } } });
 });
 test('adds missing fields to the correct table without reparenting existing keys', () => {
   const result = patchToml('title="A"\n[extra]\ncover="x"\n[other]\nx=1\n', { description: 'D', 'extra.enabled': true, 'taxonomies.tags': ['a'] });
