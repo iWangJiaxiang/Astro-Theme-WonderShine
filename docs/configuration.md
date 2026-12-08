@@ -34,6 +34,7 @@ cover = "cover.svg"
 - 动态源码在 `content/threads/<UUID>/index.md`；公开地址为 `/threads/<UUID>/`，由 Studio 维护。
 - 话题是独立内容，标签与分类仍在 `taxonomies` 下。系列是有章节的目录，音乐专辑仍可使用系列组件配置展示。
 - 草稿、`render = false`、未来发布时间及草稿目录下的内容不公开；当前实现没有发布未来内容的配置开关。静态网站到期后仍须重新构建。
+- 目录和分类的 `paginate_by` 接受非负整数。正数指定每页条数，负数或小数会使构建失败，并报告配置位置。
 - `extra.references` 的站内文章引用按内容路径保存，渲染时优先当前语言。
 - `extra.ai_translation`、翻译来源和审核状态仍由 Studio 维护。
 - 内置 `image` 与 `subscribe_list` shortcode 是主题提供的 Markdown 扩展，不运行 Tera。其他自定义 Tera 模板不能自动移植。
@@ -91,6 +92,8 @@ compact_paths = ["/about", "/zh-CN/about"]
 ## 首页推荐
 
 `config.toml` 的 `[extra.top]` 中 `recent_top = true` 显示首页横幅与推荐区。启用动态时，推荐文章在左侧轮播，右侧列出最近三条公开动态。桌面作者卡沿用原组件，只同步封面配色；首页手机视图隐藏名片。缺图或外站封面不允许取色时沿用主题色。关闭动态时保留原横幅及 `extra.top.banner_left.category_groups` 分类入口。文章推荐读取 `data.toml` 的 `post.recommend_posts`，今日推荐读取 `post.today_recommend`。可以在语言配置和 `data.<语言>.toml` 中覆盖相应设置。
+
+`extra.top.banner_right.recommend_post.max_posts` 控制推荐文章数，最多显示 6 篇。设为 `0` 可关闭文章推荐列表，今日推荐仍由 `extra.top.banner_right.today_recommend.enable` 单独控制。
 
 ## 动态与订阅
 

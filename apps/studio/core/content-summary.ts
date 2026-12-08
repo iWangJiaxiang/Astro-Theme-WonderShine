@@ -1,4 +1,4 @@
-import { parse } from 'smol-toml';
+import { splitDocument } from './document-frontmatter.js';
 import type { ArticleReference, ArticleSummary, ContentLanguages, Json } from '../shared/types.js';
 import { stringValues } from '../shared/choices.js';
 import { contentLink } from '../shared/content-links.js';
@@ -30,25 +30,6 @@ export function createContentSummaryContext(config: Record<string, Json> = {}): 
   return { config, languages: threadLanguages(config) };
 }
 
-/**
- * Same candidate-delimiter validation as splitDocument, retaining the successful parse.
- * Never split on the first +++ alone: it can be inside a TOML multiline string.
- * Keep this scanner in parity with splitDocument (covered by summary tests).
- */
-function parsedDocument(source: string) {
-  const opening = /^\uFEFF?\+\+\+[ \t]*\r?\n/.exec(source);
-  if (!opening) throw new Error('文章需要使用 +++ 包裹 TOML 元数据');
-  const delimiters = /^\+\+\+[ \t]*(?:\r?\n|$)/gm;
-  delimiters.lastIndex = opening[0].length;
-  for (let match = delimiters.exec(source); match; match = delimiters.exec(source)) {
-    const header = source.slice(opening[0].length, match.index);
-    let metadata: Record<string, unknown>;
-    try { metadata = parse(header); } catch { continue; }
-    return { metadata, body: source.slice(delimiters.lastIndex) };
-  }
-  throw new Error('文章 TOML 元数据格式不正确');
-}
-
 const date = (value: unknown) => value instanceof Date ? value.toISOString() : typeof value === 'string' ? value : '';
 
 /**
@@ -78,7 +59,7 @@ export function readContentSummaryFacts(file: { path: string; text: string }): C
   const path = file.path;
   const kind = path.startsWith('content/articles/') ? 'article' : path.startsWith('content/pages/') ? 'page' : path.startsWith('content/threads/') ? 'thread' : path.startsWith('content/topics/') ? 'topic' : 'collection';
   try {
-    const { metadata, body } = parsedDocument(file.text);
+    const { metadata, body } = splitDocument(file.text);
     // Legacy link inputs were JSON-normalized (including TOML dates) before resolution.
     const link = JSON.parse(JSON.stringify({ path: metadata.path, slug: metadata.slug })) as Record<string, Json>;
     return { path, kind, fields: {

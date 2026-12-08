@@ -101,7 +101,8 @@ export class TranslationService {
     if (await this.repository.read(target.path)) throw new StudioError(409, '译文已存在，请打开已有版本编辑');
     const source = await this.repository.read(input.path);
     if (!source || source.revision !== input.revision) throw new StudioError(409, '原文已更新，请重新加载后翻译');
-    const doc = splitDocument(source.text), metadata = parse(doc.header);
+    const doc = splitDocument(source.text);
+    const metadata = doc.metadata;
     const fields = { title: String(metadata.title || ''), description: String(metadata.description || ''), body: doc.body };
     let translated = { ...fields };
     if (ai) {
