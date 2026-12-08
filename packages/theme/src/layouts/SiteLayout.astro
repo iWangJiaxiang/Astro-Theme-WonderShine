@@ -65,7 +65,7 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   {doc?.draft&&<meta name="robots" content="noindex,nofollow"/>}
   {pageType==='links'&&<meta name="robots" content="none"/>}
   {languageDestinations(site,lang,doc).filter(item=>item.translated).map(item=><link class="activity-hreflang" rel="alternate" hreflang={item.code} href={new URL(item.url,config.base_url).href}/>)}
-  {feedScopes.map(scope=>discoveryFilenames(scope.names).map(name=><link rel="alternate" type={name==='atom.xml'?'application/atom+xml':'application/rss+xml'} title={['rss.xml','atom.xml'].includes(name)?scope.title:`${scope.title} - ${t(name.slice(0,-4),lang,site,'activity')}`} href={scope.base+name}/>))}
+  {feedScopes.map(scope=>discoveryFilenames(scope.names).map(name=><link rel="alternate" hreflang={lang} type={name==='atom.xml'?'application/atom+xml':'application/rss+xml'} title={['rss.xml','atom.xml'].includes(name)?scope.title:`${scope.title} - ${t(name.slice(0,-4),lang,site,'activity')}`} href={scope.base+name}/>))}
   <link rel="manifest" href="/manifest.json"/><link rel="icon" href={e.site.favicon||e.site.logo}/><link rel="apple-touch-icon" href={e.site.logo}/>
   <link rel="stylesheet" href={splitStyles?'/dist/css/base.css':'/dist/css/global.css'}/><link rel="stylesheet" href="/icon/font.css"/>
   {splitStyles&&styles.map(name=><link rel="stylesheet" href={`/dist/css/${name}.css`}/>)}

@@ -14,7 +14,7 @@ const demo = {
   pages: [
     ['home', '/'], ['article', '/articles/welcome/'],
     ['threads', '/threads/'], ['thread', '/threads/11111111-2222-4333-8444-555555555555/'],
-    ['series', '/collections/field-notes/'], ['category', '/categories/journal/'], ['tags', '/tags/design/'], ['timeline', '/timeline/'], ['topics', '/topics/'],
+    ['series', '/collections/field-notes/'], ['category', '/categories/journal/'], ['tags', '/tags/design/'], ['timeline', '/timeline/'], ['topics', '/topics/'], ['topic', '/topics/t-design/'],
     ['chinese', '/zh-CN/'],
   ],
   navigation: { path: '/articles/', language: 'zh-CN', translatedPath: '/zh-CN/articles/' },
@@ -160,6 +160,18 @@ export async function checkBrowser(options = demo) {
         const coverTone=()=>page.$eval('#body-wrap',el=>el.style.getPropertyValue('--home-cover-color'));
         await page.waitForFunction(()=>document.querySelector('#body-wrap').style.getPropertyValue('--home-cover-color'));
         const initialColor=await coverTone();
+        const coldPage = await browser.newPage();
+        try {
+          await coldPage.setJavaScriptEnabled(false);
+          await coldPage.goto(origin + prefix + '/');
+          const initialPaint = await coldPage.$eval('#body-wrap', scope => ({
+            color: getComputedStyle(scope).getPropertyValue('--home-cover-color'),
+            preset: getComputedStyle(scope).getPropertyValue('--home-initial-cover').trim(),
+          }));
+          assert.equal(initialPaint.preset, initialColor);
+          const channels = initialColor.slice(1).match(/../g).map(channel => parseInt(channel, 16));
+          assert.equal(initialPaint.color.trim(), 'rgb(' + channels.join(', ') + ')');
+        } finally { await coldPage.close(); }
         assert.equal(await page.$eval(slide,a=>a.pathname),prefix+'/articles/welcome/');
         assert.equal(await page.$$eval('.home-carousel link[rel=preload]',links=>links.filter(link=>matchMedia(link.media).matches).length),1);
         assert.ok(await page.$eval('.home-highlights',panel=>panel.querySelector('.home-carousel').getBoundingClientRect().right<=panel.querySelector('.home-threads').getBoundingClientRect().left+1));
@@ -398,7 +410,20 @@ export async function checkBrowser(options = demo) {
           await page.setViewport({width:1440,height:900});
         }
       }
-      if (options === demo && ['thread', 'threads'].includes(name)) {
+      if (options === demo && ['threads', 'thread', 'topics', 'topic', 'timeline'].includes(name)) {
+        await finishLayout();
+        const edges = await page.evaluate(() => {
+          const nav = document.querySelector('#nav-group');
+          const main = document.querySelector('.activity-main').getBoundingClientRect();
+          const sidebar = document.querySelector('#aside-content').getBoundingClientRect();
+          const bounds = nav.getBoundingClientRect();
+          const style = getComputedStyle(nav);
+          return {
+            left: main.left - bounds.left - parseFloat(style.paddingLeft),
+            right: bounds.right - parseFloat(style.paddingRight) - sidebar.right,
+          };
+        });
+        assert.ok(Math.abs(edges.left) <= 1 && Math.abs(edges.right) <= 1, JSON.stringify({ name, edges }));
         assert.equal(await page.$eval('#aside-content .card-recent-post .title', link => link.pathname), '/articles/welcome/');
         assert.ok(await page.$('#aside-content .activity-topic-counts a'));
         await page.setViewport({width:390,height:844});
@@ -431,7 +456,7 @@ export async function checkBrowser(options = demo) {
         }));
       }
       if (options === demo && ['home', 'article', 'thread', 'timeline', 'topics'].includes(name)) {
-        const times = await page.$$eval(':is(#post-meta, .activity-main, .activity-aside, #home_top, #recent-posts) time[datetime]', nodes =>
+        const times = await page.$$eval(':is(#post-meta, .activity-main, .activity-overview, #home_top, #recent-posts) time[datetime]', nodes =>
           nodes.map(node => ({text:node.textContent,date:node.dateTime,title:node.title})));
         assert.ok(times.length, 'Publication times are present');
         for (const time of times.filter(item => item.date)) {
@@ -475,14 +500,14 @@ export async function checkBrowser(options = demo) {
         assert.ok(rail.length > 1 && rail.every(entry => entry.dot !== 'none' && entry.betweenColumns));
         assert.ok(rail.slice(0, -1).every(entry => entry.line !== 'none'));
         assert.equal(rail.at(-1).line, 'none');
-        assert.equal(await page.$eval('.timeline-aside', aside => getComputedStyle(aside).borderTopWidth), '0px');
+        assert.equal(await page.$eval('#aside-content', aside => getComputedStyle(aside).borderTopWidth), '0px');
         assert.deepEqual(await page.$$eval('.activity-subscriptions a', links => links.map(link => link.pathname).sort()), ['/articles.xml', '/threads.xml', '/timeline.xml']);
         assert.equal(await page.$$eval('.activity-counts a', links => links.length), 3);
         assert.ok(await page.$$eval('.activity-recent li', items => items.length <= 4));
         await page.setViewport({width:390,height:844});
         const layout = await page.evaluate(() => {
           const main = document.querySelector('.activity-main').getBoundingClientRect();
-          const aside = document.querySelector('.activity-aside').getBoundingClientRect();
+          const aside = document.querySelector('#aside-content').getBoundingClientRect();
           return {after:aside.top >= main.bottom, visible:aside.height > 0, overflow:document.documentElement.scrollWidth > innerWidth};
         });
         assert.deepEqual(layout,{after:true,visible:true,overflow:false});
