@@ -107,7 +107,7 @@ test('native media uses bounded bodies and the existing image validator', async 
 });
 
 // At 02:30 in Shanghai, the UTC calendar still shows the previous day.
-test('new content records an exact publication instant and retains explicit or existing dates', async t => {
+test('article saves record the current instant and honor an explicitly selected date', async t => {
   const { repository } = await fixture(t);
   const now = new Date('2026-11-01T02:30:00+08:00');
   const service = new ContentService(repository, () => now);
@@ -119,7 +119,7 @@ test('new content records an exact publication instant and retains explicit or e
   await repository.write(legacyPath, '+++\ntitle="Legacy"\ndate=2026-10-01\n+++\nBody', null);
   const legacy = await service.document(legacyPath);
   await service.saveDocument(legacyPath, { title: 'Edited' }, legacy.body, legacy.revision);
-  assert.match((await repository.read(legacyPath))!.text, /date=2026-10-01\n/);
+  assert.equal((await service.document(legacyPath)).metadata.date, now.toISOString());
   const scheduled = '2026-11-02T10:30:00+08:00';
   await service.saveDocument(path, { date: scheduled }, created.body, created.revision);
   assert.equal((await service.document(path)).metadata.date, scheduled);
