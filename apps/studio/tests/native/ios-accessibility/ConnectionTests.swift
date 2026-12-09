@@ -1,20 +1,33 @@
+import UIKit
 import XCTest
 
 final class ConnectionTests: XCTestCase {
+    @MainActor
     func testSystemKeyboardLeavesRepositoryFieldVisible() throws {
         let app = XCUIApplication(bundleIdentifier: "wang.jiaxiang.wondershine-studio")
         app.launch()
-        let field = app.webViews.textFields.firstMatch
+        let webView = app.webViews.firstMatch
+        let field = webView.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 30))
         let main = app.webViews.descendants(matching: .other).matching(identifier: "main").firstMatch
         XCTAssertTrue(main.exists)
-        let safeTop = main.frame.minY
+        // WebKit can report its entire accessibility tree at 1/deviceScale on
+        // the simulator. UIKit keyboard coordinates are always in screen points.
+        func screenFrame(_ element: XCUIElement) -> CGRect {
+            let viewport = webView.frame
+            let screen = app.frame
+            let scale = UIScreen.main.scale
+            guard abs(viewport.width * scale - screen.width) < 1,
+                  abs(viewport.height * scale - screen.height) < 1 else { return element.frame }
+            return element.frame.applying(CGAffineTransform(scaleX: scale, y: scale))
+        }
+        let safeTop = screenFrame(main).minY
         XCTAssertGreaterThan(safeTop, app.frame.minY)
-        let initial = field.frame
+        let initial = screenFrame(field)
         print("Studio app \(app.frame), web view \(app.webViews.firstMatch.frame), field \(initial)")
         let label = app.webViews.staticTexts[field.label].firstMatch
         XCTAssertTrue(label.exists)
-        let metrics = XCTAttachment(string: String(Double(label.frame.height)))
+        let metrics = XCTAttachment(string: String(Double(screenFrame(label).height)))
         metrics.name = "repository-label-height"
         metrics.lifetime = .keepAlways
         add(metrics)
@@ -29,21 +42,28 @@ final class ConnectionTests: XCTestCase {
 
         for _ in 0..<4 where !field.isHittable { app.swipeUp() }
         XCTAssertTrue(field.isHittable)
-        XCTAssertLessThanOrEqual(field.frame.width, app.frame.width)
-        field.tap()
+        XCTAssertLessThanOrEqual(screenFrame(field).width, app.frame.width)
+        let target = screenFrame(field)
+        let offset = CGVector(dx: target.midX - app.frame.minX, dy: target.midY - app.frame.minY)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(offset).tap()
         let keyboard = app.keyboards.firstMatch
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
-        field.typeText("https://fixture.invalid/blog.git")
-        let typed = NSPredicate(format: "value == %@", "https://fixture.invalid/blog.git")
-        let valueUpdated = XCTNSPredicateExpectation(predicate: typed, object: field)
-        XCTAssertEqual(XCTWaiter.wait(for: [valueUpdated], timeout: 5), .completed)
-        let edited = field.frame
+        guard keyboard.waitForExistence(timeout: 15) else {
+            XCTFail("System keyboard did not open for the repository field")
+            return
+        }
+        app.typeText("https://fixture.invalid/blog.git")
+        let typed = NSPredicate { _, _ in
+            webView.textFields.firstMatch.value as? String == "https://fixture.invalid/blog.git"
+        }
+        let valueUpdated = XCTNSPredicateExpectation(predicate: typed, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [valueUpdated], timeout: 10), .completed, "Repository field value: \(String(describing: field.value))")
+        let edited = screenFrame(field)
         let evidence = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         evidence.name = "connection-keyboard"
         evidence.lifetime = .keepAlways
         add(evidence)
         print("Studio field before \(initial), after \(edited), keyboard \(keyboard.frame), app \(app.frame)")
-        XCTAssertGreaterThanOrEqual(main.frame.minY, safeTop - 1)
+        XCTAssertGreaterThanOrEqual(screenFrame(main).minY, safeTop - 1)
         XCTAssertGreaterThanOrEqual(edited.minY, safeTop)
         XCTAssertLessThanOrEqual(edited.maxY, keyboard.frame.minY + 1)
     }

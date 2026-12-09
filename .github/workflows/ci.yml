@@ -140,7 +140,7 @@ jobs:
       - run: npm run build
         env:
           ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
-      - run: npm run build:starter
+      - run: npm run build -w @wondershine/starter
         env:
           ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
       - run: npm run check

@@ -116,6 +116,12 @@ test('article saves use the save time unless a publication date is supplied', as
   await content.saveDocument(path, { title: 'Calendar', updated: '2026-10-25' }, '# Calendar', null);
   let article = await content.document(path);
   assert.equal(article.metadata.date, now.toISOString());
+  const damaged = article.text.replace(now.toISOString(), 'not-a-date');
+  await writeFile(join(root, path), damaged);
+  article = await content.document(path);
+  await content.saveDocument(path, {}, article.body, article.revision);
+  article = await content.document(path);
+  assert.equal(article.metadata.date, now.toISOString());
   const chosen = '2026-10-24T10:20:30.123456+08:00';
   await content.saveDocument(path, { date: chosen }, article.body, article.revision);
   article = await content.document(path);

@@ -30,7 +30,8 @@ await copyFile(join(app, compiledIcon), join(output, 'compiled-app-icon.png'));
 const sourceIcon = bundleDirectory ? join(bundleDirectory, 'app-icon-1024.png')
   : 'apps/studio/src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png';
 await copyFile(sourceIcon, join(output, 'app-icon-1024.png'));
-const listing = JSON.parse(run(['simctl', 'list', 'devices', 'available', '-j']));
+// CoreSimulator can take several minutes to start its service on a fresh runner.
+const listing = JSON.parse(run(['simctl', 'list', 'devices', 'available', '-j'], 240_000));
 const devices = Object.entries(listing.devices).filter(([runtime]) => runtime.includes('iOS'))
   .sort(([left], [right]) => right.localeCompare(left, 'en', { numeric: true }))
   .flatMap(([, list]) => list);
