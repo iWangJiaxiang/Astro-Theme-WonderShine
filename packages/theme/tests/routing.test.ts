@@ -368,7 +368,7 @@ test('explicit zero disables pagination without changing the defaults on article
 test('pagination sizes preserve whole pages and identify invalid content or taxonomy settings', () => {
   assert.equal(paginationSize(undefined, 'articles/_index.md'), 0);
   assert.equal(paginationSize('2', 'articles/_index.md'), 2);
-  for (const value of [-1, 0.5, Infinity, 'many']) {
+  for (const value of [-1, 0.5, Infinity, 'many', '', '  ']) {
     assert.throws(() => paginationSize(value, 'articles/_index.md'), /Invalid paginate_by in articles\/_index\.md/);
   }
   const site = fixture([document('first')]);

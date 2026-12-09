@@ -89,7 +89,7 @@ function pathSegment(value: string, config: DataRecord): string {
 
 export function paginationSize(value: unknown, source: string): number {
   if (value == null) return 0;
-  const size = typeof value === 'string' ? Number(value) : value;
+  const size = typeof value === 'string' && value.trim() ? Number(value) : value;
   if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) {
     throw new Error(`Invalid paginate_by in ${source}: expected a nonnegative integer`);
   }

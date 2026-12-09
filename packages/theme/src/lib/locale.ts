@@ -13,13 +13,17 @@ import { isPublic, taxonomySlug } from './queries';
 type Dictionary = Record<string, any>;
 const tomlFiles = new Map<string, { version: string; data: Dictionary }>();
 function readToml(file: string): Dictionary {
+  const buildId = process.env.WONDERSHINE_BUILD_ID;
+  const cached = tomlFiles.get(file);
+  if (buildId && cached?.version === buildId) return cached.data;
+
   const stat = statSync(file, { throwIfNoEntry: false });
   if (!stat) {
-    tomlFiles.delete(file);
+    if (buildId) tomlFiles.set(file, {version: buildId, data: {}});
+    else tomlFiles.delete(file);
     return {};
   }
-  const version = `${stat.ino}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
-  const cached = tomlFiles.get(file);
+  const version = buildId || `${stat.ino}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}`;
   if (cached?.version === version) return cached.data;
   const data = parse(readFileSync(file, 'utf8'));
   tomlFiles.set(file, { version, data });

@@ -49,6 +49,13 @@ try {
  const html=await readFile(path.join(site,'dist/index.html'),'utf8');
  const localized=await readFile(path.join(site,'dist/zh-CN/index.html'),'utf8');
  for (const [page, prefix] of [[html, ''], [localized, '/zh-CN']]) {
+   const months = [...page.matchAll(/class="card-archive-list-link" href="([^"#]+)#(\d{4}-\d{2})"/g)];
+   assert.ok(months.length, 'the installed theme links from the month list to its archive');
+   for (const [, archive, month] of months) {
+     assert.ok(archive.startsWith(prefix + '/articles/'), archive);
+     const content = await readFile(path.join(site, 'dist', archive, 'index.html'), 'utf8');
+     assert.equal(content.split('id="' + month + '"').length - 1, 1, archive + '#' + month);
+   }
    const link = page.match(/<a class="footer-bar-link" href="([^"]+)">(?:Subscribe|订阅)<\/a>/);
    assert.equal(link?.[1], prefix + '/rss.xml');
    assert.match(await readFile(path.join(site, 'dist', link[1]), 'utf8'), /<rss version="2.0"/);
