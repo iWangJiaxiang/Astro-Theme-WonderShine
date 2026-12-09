@@ -60,7 +60,22 @@ export async function checkBrowser(options = demo) {
     await page.setCacheEnabled(false);
     await page.setViewport({ width: 1440, height: 900 });
     const failures = [], errors = [], requests = [];
-    page.on('request', request => requests.push(request.url()));
+    const pending = new Set();
+    page.on('request', request => {
+      requests.push(request.url());
+      pending.add(request);
+    });
+    page.on('requestfinished', request => pending.delete(request));
+    page.on('requestfailed', request => pending.delete(request));
+    await page.evaluateOnNewDocument(() => {
+      window.__navigationEvents = [];
+      for (const name of ['astro:before-preparation', 'astro:after-preparation', 'astro:before-swap', 'astro:after-swap', 'astro:page-load']) {
+        document.addEventListener(name, event => {
+          window.__navigationEvents.push([name, event.to?.pathname || location.pathname]);
+          if (window.__navigationEvents.length > 12) window.__navigationEvents.shift();
+        });
+      }
+    });
     page.on('pageerror', error => errors.push(error.message));
     page.on('response', response => {
       if (response.url().startsWith(origin) && response.status() >= 400) failures.push(`${response.url()} ${response.status()}`);
@@ -90,7 +105,9 @@ export async function checkBrowser(options = demo) {
         await page.waitForFunction(path => location.pathname === path, {polling: 100}, expected);
       } catch (error) {
         const styles = await page.$$eval('link[rel=preload][as=style]', links => links.map(link => link.getAttribute('href')));
-        throw new Error(JSON.stringify({expected, actual: page.url(), styles, errors, failures, recentRequests: requests.slice(-15)}), {cause: error});
+        const events = await page.evaluate(() => window.__navigationEvents);
+        const waiting = [...pending].map(request => new URL(request.url()).pathname);
+        throw new Error(JSON.stringify({expected, actual: page.url(), events, styles, waiting, errors, failures}), {cause: error});
       }
     }
     const finishLayout = () => page.evaluate(async () => {
@@ -590,7 +607,7 @@ export async function checkBrowser(options = demo) {
       await page.evaluate(() => {window.__commentNavigationProbe = true;});
       for (const [route, expected] of commentRoutes) {
         await page.evaluate(route => window.pjax.loadUrl(route), route);
-        await page.waitForFunction(route => location.pathname === route, {}, route); await settled();
+        await waitForPath(route); await settled();
         assert.equal(await page.evaluate(() => window.__commentNavigationProbe), true);
         await checkCommentJump(route, expected);
       }
@@ -606,7 +623,7 @@ export async function checkBrowser(options = demo) {
       await page.locator(`.home-thread[href="${thread}"]`).click();
       for (const [index, route] of [thread, '/articles/welcome/', thread].entries()) {
         if (index) await page.evaluate(route => window.pjax.loadUrl(route), route);
-        await page.waitForFunction(route => location.pathname === route, {}, route); await settled();
+        await waitForPath(route); await settled();
         assert.equal(await page.evaluate(() => window.__commentNavigationProbe), true);
         await page.evaluate(async envId => {
           const mount = document.createElement('div');
@@ -639,7 +656,7 @@ export async function checkBrowser(options = demo) {
       await page.waitForFunction(() => window.__copiedCode?.includes('const greeting: string'));
       await page.screenshot({path:path.join(screenshots,'blog-code.png')});
       await page.evaluate(() => window.pjax.loadUrl('/'));
-      await page.waitForFunction(() => location.pathname === '/'); await settled();
+      await waitForPath('/'); await settled();
       await page.evaluate(() => window.pjax.loadUrl('/code-check/'));
       await waitForPath('/code-check/'); await settled();
       await page.waitForSelector('[data-code-copy]');
@@ -664,13 +681,13 @@ export async function checkBrowser(options = demo) {
     });
     const navigation = options.navigation;
     await page.locator(`a[href="${navigation.path}"]`).click();
-    await page.waitForFunction(expected => location.pathname === expected, {}, navigation.path);
+    await waitForPath(navigation.path);
     await settled();
     assert.equal(await page.evaluate(() => window.__navigationProbe), 'persistent', 'ClientRouter must preserve document');
     assert.deepEqual(await page.evaluate(() => window.__loadingTiming), {afterSwap:true, atFinished:true}, 'Loading stays visible through DOM replacement and the outgoing snapshot');
     await page.locator('details.nav-language-switch summary').click();
     await page.locator(`.nav-language-option[hreflang="${navigation.language}"]`).click();
-    await page.waitForFunction(expected => location.pathname === expected, {}, navigation.translatedPath);
+    await waitForPath(navigation.translatedPath);
     await settled();
     assert.equal(await page.evaluate(() => window.__navigationProbe), 'persistent', 'Language switch must preserve document');
     for (const [name, width, height] of [['medium', 1165, 773], ['mobile', 390, 844]]) {
