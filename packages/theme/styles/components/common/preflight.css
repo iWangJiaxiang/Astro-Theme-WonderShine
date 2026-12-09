@@ -443,13 +443,6 @@ blockquote footer cite::before {
     display: none;
 }
 
-i.{
-    line-height: 1;
-}
-
-.todolist-item i.{
-    display: var(--fa-display, inline-block);
-}
 
 #page p a:hover {
     text-decoration: none
