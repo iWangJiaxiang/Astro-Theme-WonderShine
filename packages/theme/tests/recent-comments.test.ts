@@ -43,7 +43,7 @@ async function render(items:unknown[],lang='zh-CN') {
     window:{addEventListener:(_event:string,callback:()=>Promise<void>)=>{onLoad=callback;}},
     document:{removeEventListener(){},addEventListener:(_event:string,callback:()=>Promise<void>)=>{onLoad=callback;},querySelector:()=>consoleList,getElementById:()=>sidebar,createElement:(tag:string)=>new Element(tag),createTextNode:(text:string)=>{const node=new Element('#text');node.textContent=text;return node;}},
     DOMParser:class {parseFromString(html:string){const body=new Element('body');body.append(...parseFragment(html).childNodes.map(convert));return {body};}},
-    settings:{site:'https://blog.example.com',system:'twikoo',count:5,lang,empty:lang==='zh-CN'?'暂无评论':'No comments yet',error:'error',labels:lang==='zh-CN'?{image:'[图片]',link:'[链接]',code:'[代码]'}:{image:'[Image]',link:'[Link]',code:'[Code]'},dates:lang==='zh-CN'?{just:'刚刚',minute:'分钟前',hour:'小时前',day:'天前'}:{just:'Just now',minute:' min ago',hour:' hours ago',day:' days ago'}},
+    settings:{site:'https://blog.example.com',timeZone:'Asia/Shanghai',system:'twikoo',count:5,lang,empty:lang==='zh-CN'?'暂无评论':'No comments yet',error:'error',labels:lang==='zh-CN'?{image:'[图片]',link:'[链接]',code:'[代码]'}:{image:'[Image]',link:'[Link]',code:'[Code]'},dates:lang==='zh-CN'?{just:'刚刚',minute:'分钟前',hour:'小时前',day:'天前'}:{just:'Just now',minute:' min ago',hour:' hours ago',day:' days ago'}},
     saveToLocal:{get:()=>JSON.stringify(items)},URL,Date:FixedDate,Intl,AbortController,innerHeight:800,innerWidth:1000,getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),
   });
   await onLoad!();
@@ -61,6 +61,7 @@ test('sidebar attribution stays visible inside .content > .name while console re
   assert.equal(attribution.children[0].textContent,'Visitor / ');
   assert.equal(attribution.children[1].tagName,'time');assert.equal(attribution.children[1].textContent,'3天前');
   assert.equal(attribution.children[1].dateTime,'2026-10-27T04:00:00.000Z');
+  assert.equal(attribution.children[1].title,'2026-10-27 12:00:00');
   assert.equal(consoleList.children[0].children[0].children[1].className,'name');
   assert.equal(consoleList.children[0].children[1].children[1].tagName,'time');
 });

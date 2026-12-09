@@ -120,7 +120,10 @@ test('writing and retiring taxonomy terms respects references, language inherita
   const custom = join(repo.root, 'content/timeline');
   await mkdir(custom);
   await writeFile(join(custom, '_index.md'), '+++\ndraft=true\ntaxonomies.tags=["r"]\n+++\n');
-  await assert.rejects(content.saveSettings('taxonomies', { 'post.tags': [] }, fresh.revision), /content\/timeline\/_index\.md/);
+  await assert.rejects(content.saveSettings('taxonomies', { 'post.tags': [] }, fresh.revision), {
+    status: 409,
+    params: { id: 'r', path: 'content/timeline/_index.md' },
+  });
   await assert.rejects(repo.read('content/timeline/_index.md'), /不允许/);
   await rm(join(custom, '_index.md'));
   await content.saveSettings('taxonomies', { 'post.tags': [] }, fresh.revision);

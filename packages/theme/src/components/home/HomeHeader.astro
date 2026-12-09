@@ -20,8 +20,22 @@ const strings=(above.typed||[]).map((item:any)=>item.realNode?.text||item.text||
   },{once:true});
 </script>}
 {greeting?.enable_greeting&&<script is:inline data-astro-rerun define:vars={{settings:greeting.setting||[],lang,timeZone:site.config.timezone}}>
-  const box=document.getElementById('greetingBox');
-  if(box){const hour=Number(new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone}).format(new Date())),entries=settings.map(item=>item.realNode||item),match=entries.find(item=>hour>=item.start_time&&hour<=item.end_time);const element=document.createElement('div');element.id='greeting';element.textContent=match?.greeting||(lang.startsWith('zh')?'欢迎回来 👋':'Welcome back 👋');box.append(element);setTimeout(()=>element.classList.add('shown'),1000);setTimeout(()=>{element.classList.remove('shown');setTimeout(()=>box.remove(),500)},4000)}
+  const box = document.getElementById('greetingBox');
+  if (box) {
+    const clock = new Intl.DateTimeFormat('en-GB', {hour: '2-digit', hourCycle: 'h23', timeZone});
+    const hour = Number(clock.format(new Date()));
+    const entries = settings.map(item => item.realNode || item);
+    const match = entries.find(item => hour >= item.start_time && hour <= item.end_time);
+    const greeting = document.createElement('div');
+    greeting.id = 'greeting';
+    greeting.textContent = match?.greeting || (lang.startsWith('zh') ? '欢迎回来 👋' : 'Welcome back 👋');
+    box.append(greeting);
+    setTimeout(() => greeting.classList.add('shown'), 1000);
+    setTimeout(() => {
+      greeting.classList.remove('shown');
+      setTimeout(() => box.remove(), 500);
+    }, 4000);
+  }
 </script>}
 <style is:global>
 .pl-img{background-image:var(--home-image)}#page-header.full_page #site-title{color:white}#page-header.full_page #site-subtitle{color:white}
