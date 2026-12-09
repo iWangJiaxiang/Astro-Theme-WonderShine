@@ -1,0 +1,21 @@
+---
+import {t} from '../../lib/locale';
+const {site, lang} = Astro.props;
+const label = (key: string) => t(key, lang, site);
+---
+<link rel="stylesheet" href="/css/commentBarrage.css"/>
+<div class="comment-barrage needEndHide" hidden
+  data-show={label('ui_show_featured_comments')} data-hide={label('hide_featured_comments')}
+  data-author={label('barrage_author')} data-image={label('barrage_image')} data-code={label('barrage_code')}></div>
+<template id="comment-barrage-template">
+  <div class="comment-barrage-item">
+    <div class="barrageHead">
+      <a class="barrageTitle" href="#post-comment">{label('barrage_featured')}</a>
+      <span class="barrageNick"></span>
+      <img class="barrageAvatar" alt="" loading="lazy" hidden/>
+      <button type="button" class="comment-barrage-close" aria-label={label('hide_featured_comments')}><i class="icon-xmark"></i></button>
+    </div>
+    <a class="barrageContent"></a>
+  </div>
+</template>
+<script is:inline data-astro-rerun defer src="/js/commentBarrage.js"></script>

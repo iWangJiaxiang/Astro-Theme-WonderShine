@@ -118,11 +118,12 @@ window.totraveling = function (files, success) {
 // 添加友链按钮
 window.addFriendLink = function (files, success) {
     var input = document.getElementsByClassName(GLOBAL_CONFIG.source.comments.textarea)[0];
+    if (!input) return;
     let evt = document.createEvent('HTMLEvents');
     evt.initEvent('input', true, true);
     input.value = '昵称（请勿包含博客等字样）：\n网站地址（要求博客地址，请勿提交个人主页）：\n头像图片url（请提供尽可能清晰的图片，我会上传到我自己的图床）：\n描述：\n';
     input.dispatchEvent(evt);
-    wjx.scrollTo("#post-comment");
+    wjx.scrollTo("post-comment");
     input.focus();
     input.setSelectionRange(-1, -1);
 }
@@ -804,14 +805,8 @@ window.getTimeState = function() {
             $(".menu-darkmode-text").text("深色模式")) : (activateDarkMode(),
                 saveToLocal.set("theme", "dark", 2),
                 void 0 !== GLOBAL_CONFIG.Snackbar && btf.snackbarShow(GLOBAL_CONFIG.Snackbar.day_to_night, false, 2000),
-                $(".menu-darkmode-text").text("浅色模式")),
-            handleCases()
+                $(".menu-darkmode-text").text("浅色模式"));
         wjx.darkModeStatus();
-    }
-    , handleCases = () => {
-        "function" == typeof utterancesTheme && utterancesTheme(),
-            "object" == typeof FB && window.loadFBComment(),
-            window.DISQUS && document.getElementById("disqus_thread").children.length && setTimeout((() => window.disqusReset()), 200)
     }
     , navFn = {
         switchDarkMode: switchDarkMode

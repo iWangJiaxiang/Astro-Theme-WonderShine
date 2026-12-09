@@ -1,4 +1,5 @@
 ---
+import {commentsEnabled} from '../../lib/comments';
 import ResponsiveImage from '../ResponsiveImage.astro';
 import ProfileCard from '../shell/ProfileCard.astro';
 import {articles,cover,taxonomyName,groupTaxonomyDocuments,taxonomyDocuments,taxonomySlug} from '../../lib/queries';
@@ -41,7 +42,7 @@ const commentLink = commentUrl && (/^https?:\/\//.test(commentUrl) || pageRoutes
       <div id="flip-wrapper"><div id="flip-content"><div class="face" style={{background:`url(${wechat.wechatImgFace}) center center / 100% no-repeat`}}/><div class="back face" style={{background:`url(${wechat.wechatImgBack}) center center / 100% no-repeat`}}/></div></div>
     </a>}
     {widget==='toc'&&config.extra.other.toc_enable&&document&&<div class="card-widget" id="card-toc"><div class="item-headline"><i class="icon-bars"/><span>{tr('toc_title')}</span><span class="toc-percentage"/></div><div class="toc-content"/></div>}
-    {widget==='comments'&&<div class="card-widget card-recent-post">
+    {widget==='comments'&&commentsEnabled(config)&&<div class="card-widget card-recent-post">
       {commentLink&&<a class="card-more-btn" href={commentLink} title={tr('more')} draggable="false"><i class="icon-chevron-right"/></a>}
       <div class="item-headline"><i class="icon-chat--fill" style="font-size:19px"/><span>{tr('latest_comments')}</span></div><div class="aside-list" id="newcomm"/>
     </div>}

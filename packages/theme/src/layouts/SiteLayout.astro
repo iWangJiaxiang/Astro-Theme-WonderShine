@@ -4,7 +4,9 @@ import ResponsiveImage from '../components/ResponsiveImage.astro';
 import Navigation from '../components/shell/Navigation.astro';
 import Footer from '../components/shell/Footer.astro';
 import Chrome from '../components/shell/Chrome.astro';
+import CommentBarrage from '../components/shell/CommentBarrage.astro';
 import RecentComments from '../components/shell/RecentComments.astro';
+import {hasCommentArea} from '../lib/comments';
 import {browserConfig} from '../components/shell/config';
 import {localizeConfig,localeHome,languageDestinations,t} from '../lib/locale';
 import {discoveryFilenames,feedFilenames,siteFeedFilenames} from '../lib/feed-config';
@@ -16,6 +18,8 @@ import type {Site,Document} from '../lib/types';
 interface Props {site:Site;lang:string;title:string;description?:string;canonical?:string;feedBase?:string;document?:Document;pageType?:string;bodyClass?:string;}
 const {site,lang,title,document:doc,pageType='page',bodyClass=''}=Astro.props;
 const config=localizeConfig(site,lang), e=config.extra;
+const showTwikoo = hasCommentArea(pageType, config, doc) && Boolean(e.comments.twikoo?.env_id);
+const showBarrage = showTwikoo && e.comments.barrage?.enable;
 // Route names select components; the theme expects only page/post document classes.
 const htmlType=['post','collection-content','collection-detail'].includes(pageType)?'post':'page';
 // A translated page must not inherit a default-language SEO sentence.
@@ -77,8 +81,6 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   {isPost&&e.tool.rightside?.readmode&&<link rel="stylesheet" media="not all" id="read-mode-styles" href="/css/read-mode.css"/>}
   {hasToc&&<link rel="stylesheet" href="/libs/tocbot/4.18.2/tocbot.css"/>}
   {hasMath&&<link rel="stylesheet" href="/libs/katex/katex.min.css"/>}
-  {e.comments.enable && e.comments.system === 'waline' && !e.comments.waline?.waline_js &&
-    <link rel="stylesheet" href="/dist/css/waline.css"/>}
   {hasCode && <>
     <link rel="stylesheet" href="/libs/prism/prism.min.css"/>
     {e.code.enable_line && <link rel="stylesheet" href="/libs/prism/line-numbers.min.css"/>}
@@ -100,8 +102,8 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
     const scriptRequests=new Map();
     window.getScript=url=>{if(!scriptRequests.has(url))scriptRequests.set(url,new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=url;script.onload=resolve;script.onerror=error=>{scriptRequests.delete(url);reject(error)};document.head.append(script)}));return scriptRequests.get(url)};
     window.getCSS=(url,id)=>new Promise((resolve,reject)=>{const link=document.createElement('link');link.rel='stylesheet';link.href=url;link.dataset.siteVendor='';if(id)link.id=id;link.onload=resolve;link.onerror=reject;document.head.append(link)});
-    window.activateDarkMode=()=>{document.documentElement.dataset.theme='dark';document.documentElement.classList.add('color-scheme-dark');window.artalkItem?.setDarkMode(true);window.wjx?.initThemeColor()};
-    window.activateLightMode=()=>{document.documentElement.dataset.theme='light';document.documentElement.classList.remove('color-scheme-dark');window.artalkItem?.setDarkMode(false);window.wjx?.initThemeColor()};
+    window.activateDarkMode=()=>{document.documentElement.dataset.theme='dark';document.documentElement.classList.add('color-scheme-dark');window.wjx?.initThemeColor()};
+    window.activateLightMode=()=>{document.documentElement.dataset.theme='light';document.documentElement.classList.remove('color-scheme-dark');window.wjx?.initThemeColor()};
     const stored=saveToLocal.get('theme');const media=matchMedia('(prefers-color-scheme:dark)');
     const followsSystem=()=>{try{return localStorage.getItem('site-theme-system')==='true'||!saveToLocal.get('theme')&&colorScheme==='system'}catch{return colorScheme==='system'}};
     const initial=followsSystem()?(media.matches?'dark':'light'):(stored||colorScheme);
@@ -131,7 +133,7 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
     </script>
     {pageType!=='wechat'&&<Footer site={site} lang={lang}/>}
   </div>
-  <Chrome site={site} lang={lang} pageType={pageType} document={doc}/>
+  <Chrome showBarrage={showBarrage} site={site} lang={lang} pageType={pageType} document={doc}/>
   {e.tool.nav_music?.enable&&<div class="needEndHide" id="nav-music"><a id="nav-music-hoverTips" onclick="wjx.musicToggle()">{lang.startsWith('zh')?'播放音乐':'Play music'}</a><div id="console-music-bg"/><meting-js data-lazy transition:persist="nav-music-player" id={e.tool.nav_music.id} server={e.tool.nav_music.server} type="playlist" mutex="true" preload="none" theme="var(--wjx-main)" data-lrctype="0" order="random"/></div>}
   {e.tool.nav_music?.enable&&<script is:inline defer src="/js/nav-music.js"/>}
   {pageType==='music'&&<><script is:inline defer src="/libs/aplayer/APlayer.min.js"/><script is:inline defer src="/libs/aplayer/Meting2.min.js"/></>}
@@ -164,10 +166,8 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
     }, {once: true});
   </script>}
   {e.style.universe&&<><canvas transition:persist="universe" id="universe" width="1312" height="880"/><script is:inline defer src="/libs/canvas/dark.js"/></>}
-  {e.comments.enable&&e.comments.system==='twikoo'&&e.comments.twikoo?.env_id&&<script is:inline data-astro-rerun defer src="/js/comment/twikoo.js"/>}
-  {e.comments.enable&&e.comments.system==='artalk'&&e.comments.artalk?.server&&<script is:inline data-astro-rerun defer src="/js/comment/artalk.js"/>}
-  {e.comments.enable&&e.comments.system==='waline'&&e.comments.waline?.server_url&&<script is:inline data-astro-rerun defer src="/js/comment/waline.js"/>}
-  {e.comments.enable&&e.comments.barrage?.enable&&<><link rel="stylesheet" href="/css/commentBarrage.css"/><script is:inline data-astro-rerun defer src="/js/commentBarrage.js"/></>}
+  {showTwikoo&&<script is:inline data-astro-rerun defer src="/js/comment/twikoo.js"/>}
+  {showBarrage && <CommentBarrage site={site} lang={lang}/>}
   <slot name="scripts"/>
   <RecentComments site={site} lang={lang}/>
   {e.site.analytics?.umami?.enable&&<script is:inline type="module" src="/js/analytics.js" data-umami-src={e.site.analytics.umami.js} data-website-id={e.site.analytics.umami.id} data-host-url={e.site.analytics.umami.remote_url||undefined} data-domains={e.site.analytics.umami.domain||undefined}/>}

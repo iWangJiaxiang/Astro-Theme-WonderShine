@@ -1,4 +1,5 @@
 ---
+import {commentsEnabled} from '../lib/comments';
 import {dateTitle} from '../lib/date-display';
 import ResponsiveImage from './ResponsiveImage.astro';
 import References from './References.astro';
@@ -15,7 +16,7 @@ const tr=(key:string)=>t(key,lang,site,'activity');
 {thread.extra.ai_translation&&<span class="ai-translation-label">{tr('ai_translation')}</span>}
 <div class="thread-body" set:html={thread.html}/>
 <References site={site} document={thread} lang={lang}/><TopicLinks site={site} document={thread} lang={lang}/>
-{!detail&&<footer><a href={thread.url}>{tr('view_details')} →</a>{config.extra.comments.enable&&!thread.extra.disable_comment&&<a href={`${thread.url}#post-comment`}>{tr('join_discussion')}</a>}</footer>}
+{!detail&&<footer><a href={thread.url}>{tr('view_details')} →</a>{commentsEnabled(config,thread)&&<a href={`${thread.url}#post-comment`}>{tr('join_discussion')}</a>}</footer>}
 </article>
 <style is:global>
 /* Taxonomies share the thread component while keeping a compact list presentation. */

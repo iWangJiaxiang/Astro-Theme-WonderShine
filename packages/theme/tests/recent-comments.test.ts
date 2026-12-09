@@ -43,7 +43,7 @@ async function render(items:unknown[],lang='zh-CN') {
     window:{addEventListener:(_event:string,callback:()=>Promise<void>)=>{onLoad=callback;}},
     document:{removeEventListener(){},addEventListener:(_event:string,callback:()=>Promise<void>)=>{onLoad=callback;},querySelector:()=>consoleList,getElementById:()=>sidebar,createElement:(tag:string)=>new Element(tag),createTextNode:(text:string)=>{const node=new Element('#text');node.textContent=text;return node;}},
     DOMParser:class {parseFromString(html:string){const body=new Element('body');body.append(...parseFragment(html).childNodes.map(convert));return {body};}},
-    settings:{site:'https://blog.example.com',timeZone:'Asia/Shanghai',system:'twikoo',count:5,lang,empty:lang==='zh-CN'?'暂无评论':'No comments yet',error:'error',labels:lang==='zh-CN'?{image:'[图片]',link:'[链接]',code:'[代码]'}:{image:'[Image]',link:'[Link]',code:'[Code]'},dates:lang==='zh-CN'?{just:'刚刚',minute:'分钟前',hour:'小时前',day:'天前'}:{just:'Just now',minute:' min ago',hour:' hours ago',day:' days ago'}},
+    settings:{site:'https://blog.example.com',timeZone:'Asia/Shanghai',envId:'test-environment',count:5,lang,empty:lang==='zh-CN'?'暂无评论':'No comments yet',error:'error',labels:lang==='zh-CN'?{image:'[图片]',link:'[链接]',code:'[代码]'}:{image:'[Image]',link:'[Link]',code:'[Code]'},dates:lang==='zh-CN'?{just:'刚刚',minute:'分钟前',hour:'小时前',day:'天前'}:{just:'Just now',minute:' min ago',hour:' hours ago',day:' days ago'}},
     saveToLocal:{get:()=>JSON.stringify(items)},URL,Date:FixedDate,Intl,AbortController,innerHeight:800,innerWidth:1000,getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),
   });
   await onLoad!();
@@ -100,7 +100,7 @@ test('hidden console comments wait for visibility and cancel without requesting 
   runInNewContext(script,{
     window:{addEventListener(){},removeEventListener(){}},
     document:{body:{},addEventListener:(event:string,callback:()=>unknown)=>events.set(event,callback),removeEventListener:(event:string)=>events.delete(event),querySelector:()=>hidden,getElementById:()=>null},
-    settings:{system:'twikoo'},saveToLocal:{get(){cacheReads++;return '[]';}},AbortController,
+    settings:{envId:'test-environment'},saveToLocal:{get(){cacheReads++;return '[]';}},AbortController,
     innerHeight:800,innerWidth:1000,getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),
     IntersectionObserver:class {observe(){} disconnect(){disconnected++;}},MutationObserver:class {observe(){} disconnect(){disconnected++;}},
     requestAnimationFrame:()=>1,cancelAnimationFrame(){},
@@ -113,24 +113,22 @@ test('hidden console comments wait for visibility and cancel without requesting 
   assert.equal(disconnected,2);
 });
 
-test('an in-flight recent-comments request is aborted and cannot update a replacement page', async () => {
+test('an in-flight recent-comments request cannot update a replacement page', async () => {
   const events=new Map<string,()=>unknown>();
   const container=new Element('div');container.textContent='Waiting';
-  let signal:AbortSignal|undefined,respond:((value:unknown)=>void)|undefined,cacheWrites=0;
+  let respond: ((rows: unknown[]) => void) | undefined;
+  let cacheWrites = 0;
   const document={body:{},addEventListener:(event:string,callback:()=>unknown)=>events.set(event,callback),removeEventListener:(event:string)=>events.delete(event),querySelector:()=>container,getElementById:()=>null};
   runInNewContext(script,{
-    window:{},document,settings:{system:'artalk',error:'error'},saveToLocal:{get(){},set(){cacheWrites++;}},
-    GLOBAL_CONFIG:{source:{artalk:{artalkUrl:'https://comments.test',siteName:'test'}}},
-    fetch:(_url:string,options:{signal:AbortSignal})=>{signal=options.signal;return new Promise(resolve=>{respond=resolve;});},
+    window:{twikoo:{}},document,settings:{envId:'test-environment',count:5,error:'error'},saveToLocal:{get(){},set(){cacheWrites++;}},
+    twikoo:{getRecentComments:()=>new Promise<unknown[]>(resolve=>{respond=resolve;})},
     AbortController,URLSearchParams,innerHeight:800,innerWidth:1000,getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),
   });
   const pending=events.get('astro:page-load')!();
   await Promise.resolve();
-  const requestSignal=signal as AbortSignal|undefined;
-  assert.ok(requestSignal);
+  assert.ok(respond);
   events.get('astro:before-swap')!();document.body={};
-  assert.equal(requestSignal.aborted,true);
-  respond!({ok:true,json:async()=>({data:[]})});
+  respond([]);
   await pending;
   assert.equal(container.textContent,'Waiting');
   assert.equal(cacheWrites,0);
@@ -144,7 +142,7 @@ test('an empty comment list loads when its containing card is visible', async ()
   let reads=0;
   runInNewContext(script,{
     window:{},document:{body:{},addEventListener:(event:string,callback:()=>unknown)=>events.set(event,callback),removeEventListener:(event:string)=>events.delete(event),querySelector:()=>container,getElementById:()=>null},
-    settings:{system:'twikoo',empty:'No comments yet'},saveToLocal:{get(){reads++;return '[]';}},AbortController,
+    settings:{envId:'test-environment',empty:'No comments yet'},saveToLocal:{get(){reads++;return '[]';}},AbortController,
     innerHeight:800,innerWidth:1000,getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),
   });
   await events.get('astro:page-load')!();
@@ -159,7 +157,7 @@ test('revealing an initially transparent comment card starts loading once', asyn
   runInNewContext(script,{
     window:{addEventListener(){},removeEventListener(){}},
     document:{body:{},addEventListener:(event:string,callback:()=>unknown)=>events.set(event,callback),removeEventListener:(event:string)=>events.delete(event),querySelector:()=>container,getElementById:()=>null},
-    settings:{system:'twikoo',empty:'No comments yet'},saveToLocal:{get(){reads++;return '[]';}},AbortController,
+    settings:{envId:'test-environment',empty:'No comments yet'},saveToLocal:{get(){reads++;return '[]';}},AbortController,
     innerHeight:800,innerWidth:1000,getComputedStyle:()=>({display:'block',visibility:'visible',opacity:hidden?'0':'1'}),
     IntersectionObserver:class {observe(){} disconnect(){}},MutationObserver:class {constructor(callback:()=>void){changed=callback;}observe(){} disconnect(){}},
     requestAnimationFrame:(callback:()=>void)=>{frame=callback;return 1;},cancelAnimationFrame(){},

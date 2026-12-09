@@ -74,6 +74,23 @@ strict_content_links = true
 
 搜索默认关闭。现有界面支持配置 Meilisearch 或 Algolia；本次没有新增本地搜索服务或自动 Pagefind 索引。评论、音乐和统计同样需配置自己的服务，不继承维护者的生产配置。
 
+## Twikoo 评论
+
+在站点的 `config.toml` 中启用评论，并填写 Twikoo 的环境 ID 或部署地址。
+
+```toml
+[extra.comments]
+enable = true
+lazy_load = true
+
+[extra.comments.twikoo]
+env_id = "https://comments.example.com"
+```
+
+主题通过 npm 提供 Twikoo 客户端。文章沿用原评论路径，动态的不同语言版本共用 `/threads/<ID>/`。在内容的 `[extra]` 下设置 `disable_comment = true` 可关闭单页评论。
+
+旧配置中的 `system = "twikoo"` 仍然有效。曾显式选择 Artalk 或 Waline 的站点会关闭评论。切换时请先把需要保留的评论迁入 Twikoo，再填写 `env_id` 并移除旧的 `system` 设置。主题不会改写评论服务里的数据。
+
 ## 导航配置
 
 导航内容写在站点的 `data.toml`，不是 `config.toml`。以下示例将时间线放入动态的子菜单；请修改已有 `menu.nav_menu` 列表，不要直接追加一份重复菜单：

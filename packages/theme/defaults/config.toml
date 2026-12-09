@@ -293,14 +293,11 @@ content = ""
 [extra.about_reward.reward]
 [extra.comments]
 enable = false
-system = "twikoo"
 lazy_load = true
-use = "none"
-provider = "none"
 
-[extra.comments.artalk]
 [extra.comments.twikoo]
-[extra.comments.waline]
+env_id = ""
+
 [extra.comments.visitor_mail]
 enable = false
 mail = "visitor@xxx.com"

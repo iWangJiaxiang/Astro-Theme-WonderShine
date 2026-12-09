@@ -38,11 +38,11 @@ test('localized settings govern both language routes without requiring SDK crede
     assert.equal(hasCommentArea('threads',localized,document),false,lang);
     assert.equal(hasCommentArea('thread',localized,document),lang==='zh-CN',lang);
   }
-  for(const system of ['twikoo','artalk','waline']) {
-    const lazy={extra:{comments:{enable:true,system,lazy_load:true}}};
-    assert.equal(commentsEnabled(lazy,document),true);
-    assert.equal(hasCommentArea('thread',lazy,document),true,'Do not wait for lazy SDK loading');
-  }
+  const twikoo = {extra:{comments:{enable:true,system:'twikoo',lazy_load:true}}};
+  assert.equal(hasCommentArea('thread',twikoo,document),true);
+  const retired = {extra:{comments:{enable:true,system:'legacy',twikoo:{env_id:'unused'}}}};
+  assert.equal(commentsEnabled(retired, document), false);
+  assert.equal(hasCommentArea('thread', retired, document), false);
 });
 
 test('server-rendered Chrome receives the document and shares the Comments enable predicate',()=>{

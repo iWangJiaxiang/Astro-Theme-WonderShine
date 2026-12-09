@@ -596,22 +596,7 @@ var wjx = {
 
     //控制评论弹幕
     switchCommentBarrage: function () {
-        let commentBarrage = document.querySelector('.comment-barrage');
-        if (commentBarrage) {
-            if ($(".comment-barrage").is(":visible")) {
-                $(".comment-barrage").hide();
-                $(".menu-commentBarrage-text").text("显示热评");
-                document.querySelector("#consoleCommentBarrage").classList.remove("on");
-                localStorage.setItem('commentBarrageSwitch', 'false');
-                btf.snackbarShow("✨ 已关闭评论弹幕", false, 2000)
-            } else if ($(".comment-barrage").is(":hidden")) {
-                $(".comment-barrage").show();
-                $(".menu-commentBarrage-text").text("关闭热评");
-                document.querySelector("#consoleCommentBarrage").classList.add("on");
-                localStorage.removeItem('commentBarrageSwitch');
-                btf.snackbarShow("✨ 已开启评论弹幕", false, 2000)
-            }
-        }
+        document.querySelector('.comment-barrage')?.dispatchEvent(new Event('barrage:toggle'));
         if(GLOBAL_CONFIG.rightMenuEnable){
             rm.hideRightMenu();
         }
@@ -867,7 +852,7 @@ var wjx = {
     },
 
     //匿名评论
-    addRandomCommentInfo: function () {
+    addRandomCommentInfo: function (visitorMail) {
         // 从形容词数组中随机取一个值
         const randomAdjective = adjectives[Math.floor(Math.random() * adjectives.length)];
 
@@ -877,62 +862,16 @@ var wjx = {
         // 将两个值组合成一个字符串
         const name = `${randomAdjective}${randomName}`;
 
-        function dr_js_autofill_commentinfos() {
-            var lauthor = [
-                    "#author",
-                    "input[name='comname']",
-                    "#inpName",
-                    "input[name='author']",
-                    "#ds-dialog-name",
-                    "#name",
-                    "input[name='nick']",
-                    "#comment_author",
-                ],
-                lmail = [
-                    "#mail",
-                    "#email",
-                    "input[name='commail']",
-                    "#inpEmail",
-                    "input[name='email']",
-                    "#ds-dialog-email",
-                    "input[name='mail']",
-                    "#comment_email",
-                ],
-                lurl = [
-                    "#url",
-                    "input[name='comurl']",
-                    "#inpHomePage",
-                    "#ds-dialog-url",
-                    "input[name='url']",
-                    "input[name='website']",
-                    "#website",
-                    "input[name='link']",
-                    "#comment_url",
-                ];
-            for (var i = 0; i < lauthor.length; i++) {
-                var author = document.querySelector(lauthor[i]);
-                if (author != null) {
-                    author.value = name;
-                    author.dispatchEvent(new Event("input"));
-                    author.dispatchEvent(new Event("change"));
-                    break;
-                }
-            }
-            for (var j = 0; j < lmail.length; j++) {
-                var mail = document.querySelector(lmail[j]);
-                if (mail != null) {
-                    mail.value = visitorMail;
-                    mail.dispatchEvent(new Event("input"));
-                    mail.dispatchEvent(new Event("change"));
-                    break;
-                }
-            }
-            return !1;
+        const form = document.querySelector('#twikoo .tk-submit');
+        if (!form) return;
+        for (const [field, value] of [['nick', name], ['mail', visitorMail]]) {
+            const input = form.querySelector('input[name="' + field + '"]');
+            if (!input) continue;
+            input.value = value;
+            input.dispatchEvent(new Event('input', {bubbles: true}));
+            input.dispatchEvent(new Event('change', {bubbles: true}));
         }
-        dr_js_autofill_commentinfos();
-        var input = document.getElementsByClassName(GLOBAL_CONFIG.source.comments.textarea)[0];
-        input.focus();
-        input.setSelectionRange(-1, -1);
+        form.querySelector('textarea')?.focus();
     },
 
     //爱发电赞助

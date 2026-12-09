@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, cp, readFile, writeFile, mkdir, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, cp, readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -11,9 +11,6 @@ try {
  await writeFile('packages/theme/assets/dist/stale-build-probe.css', 'body { color: red; }');
  const [packed]=JSON.parse(run(['pack','./packages/theme','--pack-destination',temporary,'--json']));
  const names=packed.files.map(f=>f.path);
- const waline = await readFile('packages/theme/assets/dist/js/waline.js', 'utf8');
- assert.doesNotMatch(waline, /wl-user-item/, 'The unused Waline UserList widget must stay out of the browser bundle');
- for (const asset of ['css/waline.css', 'js/waline.js', 'js/waline.LICENSE']) assert.ok(names.includes('assets/dist/' + asset), asset);
  assert.ok(!names.some(name=>name.includes('stale-build-probe')), 'prepack must remove stale generated output');
  for(const name of ['integration.mjs','dist/assets.mjs','assets/dist/css/global.css','defaults/config.toml','locales/theme.toml','src/pages/[...path].astro'])assert.ok(names.includes(name),name);
  assert.ok(!names.some(name=>/^(?:examples|apps|tests|content)\//.test(name)));
@@ -26,9 +23,22 @@ try {
  p.dependencies['@wondershine/theme']='file:'+path.join(temporary,packed.filename);
  await writeFile(path.join(site,'package.json'),JSON.stringify(p,null,2));
  run(['install','--no-audit','--no-fund','--fetch-retries=1','--fetch-timeout=30000'],site);
+ await appendFile(path.join(site, 'config.toml'), [
+   '', '[extra.comments]', 'enable = true', '[extra.comments.twikoo]', 'env_id = "https://comments.invalid"',
+   '[extra.comments.barrage]', 'enable = true', '[extra.locale.zh-CN.comments]', 'system = "legacy"', '',
+ ].join('\n'));
  run(['run','build'],site);
+ const threadPath = 'threads/11111111-2222-4333-8444-555555555555/';
+ const thread = await readFile(path.join(site, 'dist', threadPath, 'index.html'), 'utf8');
+ assert.ok(thread.includes('data-comment-path="/' + threadPath + '"'));
+ for (const marker of ['id="twikoo-wrap"', 'id="comment-barrage-template"', 'src="/js/comment/twikoo.js"']) {
+   assert.ok(thread.includes(marker), marker);
+ }
+ const translatedArticle = await readFile(path.join(site, 'dist/zh-CN/articles/welcome/index.html'), 'utf8');
+ assert.doesNotMatch(translatedArticle, /id="(?:post-comment|newcomm|to_comment|comment-barrage-template)"/);
+
  for(const page of ['index.html','zh-CN/index.html','articles/welcome/index.html','zh-CN/articles/welcome/index.html','threads/11111111-2222-4333-8444-555555555555/index.html','collections/field-notes/first/index.html','sitemap.xml'])assert.ok((await readFile(path.join(site,'dist',page))).length,page);
- for (const asset of ['jquery/jquery-3.7.1.min.js', 'katex/fonts/KaTeX_Main-Regular.woff2', 'prism/themes/prism-one-dark.css', 'aplayer/Meting2.min.js']) {
+ for (const asset of ['twikoo/twikoo.all.min.js', 'jquery/jquery-3.7.1.min.js', 'katex/fonts/KaTeX_Main-Regular.woff2', 'prism/themes/prism-one-dark.css', 'aplayer/Meting2.min.js']) {
    assert.ok((await readFile(path.join(site, 'dist/libs', asset))).length, asset);
  }
  const robots = await readFile(path.join(site, 'dist/robots.txt'), 'utf8');

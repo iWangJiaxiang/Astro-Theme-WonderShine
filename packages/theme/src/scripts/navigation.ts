@@ -9,8 +9,6 @@ type LegacyWindow = Window & {
   Pace?: {restart: () => void; stop: () => void};
   tocbot?: {destroy: () => void};
   typed?: {destroy: () => void};
-  artalkItem?: {destroy: () => void};
-  walineInstance?: {destroy: () => void};
   initializationRegistry?: Set<string>;
   globalFn?: {pjax?: Record<string, () => void>};
   refreshFn?: () => void;
@@ -79,11 +77,7 @@ document.addEventListener('astro:before-swap', event => {
   document.dispatchEvent(new Event('pjax:send'));
   host.tocbot?.destroy();
   host.typed?.destroy();
-  host.artalkItem?.destroy();
-  host.walineInstance?.destroy();
   host.typed = undefined;
-  host.artalkItem = undefined;
-  host.walineInstance = undefined;
   host.initializationRegistry?.clear();
   for (const cleanup of Object.values(host.globalFn?.pjax || {})) cleanup();
   if (host.globalFn) host.globalFn.pjax = {};

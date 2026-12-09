@@ -1,10 +1,11 @@
 ---
+import {commentsEnabled} from '../../lib/comments';
 import {localizeConfig,t} from '../../lib/locale';
 const {site,lang}=Astro.props;
 const config=localizeConfig(site,lang);
 const comments=config.extra.comments;
 const configuredCount=Number(config.extra.sidebar.newcomment?.newcommentnumber);
-const settings={enabled:comments.enable,system:comments.system,count:configuredCount>0?Math.floor(configuredCount):5,
+const settings={enabled:commentsEnabled(config),envId:comments.twikoo?.env_id,count:configuredCount>0?Math.floor(configuredCount):5,
   site:config.base_url,lang,timeZone:site.config.timezone,empty:lang.startsWith('zh')?'暂无评论':'No comments yet',error:lang.startsWith('zh')?'暂时无法加载评论':'Comments are temporarily unavailable',
   labels:lang.startsWith('zh')?{image:'[图片]',link:'[链接]',code:'[代码]'}:{image:'[Image]',link:'[Link]',code:'[Code]'},
   dates:{just:t('just',lang,site),minute:t('min_ago',lang,site),hour:t('hour_ago',lang,site),day:t('days_ago',lang,site)}};
@@ -94,24 +95,19 @@ document.addEventListener('astro:page-load',async()=>{
   });
   try{
     if(!await waitForVisible()||!active())return;
-    const key=settings.system+'-newest-comments';const cached=saveToLocal.get(key);if(cached){render(JSON.parse(cached));return}
-    let items=[];
-    if(settings.system==='twikoo'&&GLOBAL_CONFIG.source.twikoo.twikooUrl){
-      if(!window.twikoo)await getScript(GLOBAL_CONFIG.source.twikoo.js);
-      if(!active())return;
-      const rows=await twikoo.getRecentComments({envId:GLOBAL_CONFIG.source.twikoo.twikooUrl,region:'',pageSize:20,includeReply:true});
-      items=rows.map(item=>({content:item.comment,avatar:item.avatar,nick:item.nick,url:item.url+'#'+item.id,date:item.created}));
-    }else if(settings.system==='waline'&&GLOBAL_CONFIG.source.waline.serverURL){
-      if(!window.Waline)await getScript(GLOBAL_CONFIG.source.waline.js);
-      if(!active())return;
-      const result=await Waline.RecentComments({serverURL:GLOBAL_CONFIG.source.waline.serverURL,count:20});
-      items=result.comments.map(item=>({content:item.comment,avatar:item.avatar,nick:item.nick,url:item.url+'#'+item.objectId,date:item.insertedAt}));
-    }else if(settings.system==='artalk'&&GLOBAL_CONFIG.source.artalk.artalkUrl){
-      const source=GLOBAL_CONFIG.source.artalk;
-      const response=await fetch(source.artalkUrl.replace(/\/$/,'')+'/api/v2/stats/latest_comments?'+new URLSearchParams({site_name:source.siteName||'',limit:'20'}),{signal:controller.signal});
-      if(!response.ok)throw new Error('Comments unavailable');
-      const result=await response.json();items=(result.data||[]).map(item=>({content:item.content_marked,avatar:item.avatar||'',nick:item.nick,url:item.page_url+'#atk-comment-'+item.id,date:item.date}));
+    if (!settings.envId) { render([]); return; }
+    const key = 'twikoo-newest-comments:' + settings.envId;
+    const cached = saveToLocal.get(key);
+    if (cached) {
+      try {
+        const items = JSON.parse(cached);
+        if (Array.isArray(items)) { render(items); return; }
+      } catch { /* Refetch an invalid cache entry. */ }
     }
+    if (!window.twikoo) await getScript(GLOBAL_CONFIG.source.twikoo.js);
+    if (!active()) return;
+    const rows = await twikoo.getRecentComments({envId: settings.envId, pageSize: Math.max(6, settings.count), includeReply: true});
+    const items = rows.map(item => ({content: item.comment, avatar: item.avatar, nick: item.nick, url: item.url + '#' + item.id, date: item.created}));
     if(!active())return;
     saveToLocal.set(key,JSON.stringify(items),10/(60*24));render(items);
   }catch{if(active())containers.forEach(container=>{container.textContent=settings.error})}

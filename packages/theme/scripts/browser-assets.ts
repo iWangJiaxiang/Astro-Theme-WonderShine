@@ -13,7 +13,6 @@ interface BrowserPackage {
 const packages: BrowserPackage[] = [
   { name: 'jquery', directory: 'jquery', notice: 'LICENSE.txt', files: { 'dist/jquery.min.js': 'jquery-3.7.1.min.js' } },
   { name: 'aplayer', directory: 'aplayer', files: { 'dist/APlayer.min.js': 'APlayer.min.js', 'dist/APlayer.min.css': 'APlayer.min.css' } },
-  { name: 'artalk', directory: 'artalk', files: { 'dist/Artalk.js': 'Artalk.js', 'dist/Artalk.css': 'Artalk.css' } },
   { name: 'twikoo', directory: 'twikoo', files: {
     'dist/twikoo.all.min.js': 'twikoo.all.min.js',
     'dist/twikoo.all.min.js.LICENSE.txt': 'twikoo.all.min.js.LICENSE.txt',

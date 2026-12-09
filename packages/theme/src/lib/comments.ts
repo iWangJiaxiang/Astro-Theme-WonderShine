@@ -1,7 +1,9 @@
 import type {DataRecord,Document} from './types';
 
 export function commentsEnabled(config:DataRecord,document?:Pick<Document,'extra'>):boolean {
-  return Boolean(config.extra.comments?.enable && !document?.extra.disable_comment);
+  const comments = config.extra.comments;
+  // Older sites may still explicitly select a different service.
+  return Boolean(comments?.enable && (comments.system === undefined || comments.system === 'twikoo') && !document?.extra.disable_comment);
 }
 
 // Keep this aligned with the layouts that include Comments, not the SDK readiness.

@@ -29,12 +29,13 @@ export function browserConfig(site:Site,lang:string,pageType:string,title:string
     source:{
       power:e.sidebar?.power||{},links:{linksUrl:e.friend?.links_url,dataUrl:friends,linksNum:e.footer?.footer_group?.num||3},jQuery:'/libs/jquery/jquery-3.7.1.min.js',
       justifiedGallery:{js:'/libs/justified-gallery/fjGallery.min.js',css:'/libs/justified-gallery/fjGallery.css'},fancybox:{js:'/libs/fancybox/jquery.fancybox.min.js',css:'/dist/css/fancybox.css'},
-      comments:{use:comments.system,maxBarrage:comments.barrage?.max_barrage,barrageTime:comments.barrage?.barrage_time,mailMd5:comments.barrage?.mail_md5,lazyload:comments.lazy_load,textarea:comments.system==='twikoo'?'el-textarea__inner':comments.system==='artalk'?'atk-textarea':'wl-editor'},
+      comments: {
+        maxBarrage: comments.barrage?.max_barrage, barrageTime: comments.barrage?.barrage_time,
+        mailMd5: comments.barrage?.mail_md5, lazyload: comments.lazy_load, textarea: 'el-textarea__inner',
+      },
       post:{dynamicBackground:Boolean(e.post?.dynamicBackground)},tool:{switch:Boolean(e.tool?.snackbar?.switch)},
       postAi:{gptName:e.post?.abstract?.gpt_name,modeName:e.post?.abstract?.mode||'local',switchBtn:e.post?.abstract?.switch_btn,keys:e.post?.abstract?.key,btnLink:e.post?.abstract?.btn_link,Referers:e.post?.abstract?.referers,basicWordCount:e.post?.abstract?.basic_word_count,randomNum:e.post?.abstract?.random_num},
       twikoo:{js:comments.twikoo?.js||comments.twikoo?.js_url||'/libs/twikoo/twikoo.all.min.js',twikooUrl:comments.twikoo?.env_id},
-      artalk:{js:comments.artalk?.artalk_js||'/libs/artalk/Artalk.js',css:comments.artalk?.artalk_css||'/libs/artalk/Artalk.css',artalkUrl:comments.artalk?.server,siteName:comments.artalk?.site_name},
-      waline:{js:comments.waline?.waline_js||'/dist/js/waline.js',serverURL:comments.waline?.server_url,locale:comments.waline?.locale||''},
       footer:{default_enable:Boolean(e.footer?.enable)},about:{rewardList:[],rewardAmount:e.about_reward?.reward_number||0}
     }
   };

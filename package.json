@@ -41,7 +41,6 @@
     "esbuild": "0.28.2",
     "astro": "7.4.14",
     "puppeteer-core": "25.16.0",
-    "smol-toml": "1.9.1",
-    "@waline/client": "3.16.3"
+    "smol-toml": "1.9.1"
   }
 }

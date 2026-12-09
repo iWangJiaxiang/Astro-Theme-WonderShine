@@ -222,7 +222,7 @@ span.post-meta-categories:hover a {
     margin-right: 2px
 }
 
-#twikoo-count, #ArtalkCount {
+#twikoo-count {
     font-weight: 800;
     color: var(--wjx-white);
 }

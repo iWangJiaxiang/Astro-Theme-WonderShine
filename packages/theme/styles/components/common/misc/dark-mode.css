@@ -151,11 +151,3 @@ a.console_switchbutton {
 [data-theme="dark"] #aside-content .aside-list > .aside-list-item:not(:last-child) {
     border-bottom: 1px dashed rgba(255, 255, 255, 0.1);
 }
-
-[data-theme="dark"] #gitalk-container {
-    filter: brightness(0.8);
-}
-
-[data-theme="dark"] #gitalk-container svg {
-    fill: rgba(255, 255, 255, 0.9) !important;
-}

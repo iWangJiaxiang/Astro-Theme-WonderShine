@@ -4,42 +4,6 @@
    包含: article-container, gallery, hide-block 等
    ======================================== */
 
-/* -------------------- 评论相关 -------------------- */
-
-#vcomment,
-#waline {
-    font-size: 1.1em;
-}
-
-#vcomment .vbtn,
-#waline .vbtn {
-    border: none;
-    background: var(--btn-bg);
-    color: var(--btn-color);
-}
-
-#vcomment .vbtn:hover,
-#waline .vbtn:hover {
-    background: var(--btn-hover-color);
-}
-
-#vcomment .vimg,
-#waline .vimg {
-    transition: all 0.3s ease 0s;
-}
-
-#vcomment .vimg:hover,
-#waline .vimg:hover {
-    transform: rotate(360deg);
-}
-
-#vcomment .vcards .vcard .vcontent.expand::after,
-#vcomment .vcards .vcard .vcontent.expand::before,
-#waline .vcards .vcard .vcontent.expand::after,
-#waline .vcards .vcard .vcontent.expand::before {
-    z-index: 22;
-}
-
 /* -------------------- 烟花效果 -------------------- */
 
 .fireworks {
@@ -75,18 +39,6 @@
 .mermaid[data-processed] {
     opacity: 1;
     filter: none;
-}
-
-/* -------------------- 评论框架 -------------------- */
-
-.fb-comments iframe,
-.utterances {
-    width: 100% !important;
-}
-
-#gitalk-container .gt-meta {
-    margin: 0px 0px 0.8em;
-    padding: 0.3rem 0px 0.8em;
 }
 
 /* -------------------- 数学公式 -------------------- */

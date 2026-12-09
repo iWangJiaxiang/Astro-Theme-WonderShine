@@ -38,5 +38,4 @@ const year=Number(calendarDay(new Date(), site.config.timezone).slice(0, 4)), st
   </div></div>}
   {config.extra.tool.snackbar?.switch && <div class="needEndHide" id="cookies-window"><div class="cookies-window-title">{config.extra.tool.snackbar.introduction_title}</div><div class="cookies-window-content"><span class="cookies-tip">{config.extra.tool.snackbar.introduction_tip}</span><a class="cookies-link" href={localizeUrl(config.extra.tool.snackbar.introduction_url,lang,site)} title={config.extra.tool.snackbar.introduction_name}><i class="bber-gotobb icon-circle-arrow-right"/></a></div></div>}
   <div id="quit-box" onclick="typeof RemoveRewardMask === 'function' && RemoveRewardMask()"/>
-  <div class="comment-barrage needEndHide" style="display:none"/>
 </footer>

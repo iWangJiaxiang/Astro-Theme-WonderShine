@@ -1,4 +1,5 @@
 ---
+import {commentsEnabled} from '../../lib/comments';
 import {calendarDay, dateTitle} from '../../lib/date-display';
 import ResponsiveImage from '../ResponsiveImage.astro';
 import Navigation from '../shell/Navigation.astro';
@@ -9,7 +10,7 @@ import type {Site,Document} from '../../lib/types';
 interface Props {site:Site;document:Document;lang:string}
 const {site,document:doc,lang}=Astro.props;
 const config=localizeConfig(site,lang),tr=(key:string)=>t(key,lang,site),url=(path:string)=>localizeUrl(path,lang,site);
-const original=!doc.extra.reprint_url,commentSystem=config.extra.comments.system;
+const original=!doc.extra.reprint_url;
 const taxonomyURL=(kind:string,term:string)=>url(`/${kind}/${taxonomySlug(site,term)}/`);
 ---
 <header class="post-bg" id="page-header">
@@ -29,7 +30,7 @@ const taxonomyURL=(kind:string,term:string)=>url(`/${kind}/${taxonomySlug(site,t
       {config.extra.post.update_time&&doc.updated&&<span class="post-meta-date"><i class="icon-pencil post-meta-icon" title={tr('updated')}></i><time datetime={doc.updated} title={dateTitle(doc.updated, site.config.timezone)}>{calendarDay(doc.updated, site.config.timezone).replaceAll('-','/')}</time></span>}
       {doc.extra.wechat_url?<a class="post-meta-pv" href={doc.extra.wechat_url} title={tr('wechat_article')} target="_blank" rel="noopener noreferrer"><i class="icon-weixin1 post-meta-icon"></i>{tr('wechat_sync')}</a>:<span class="post-meta-wechat" title={tr('blog_first')}><i class="icon-rss post-meta-icon"></i>{tr('blog_exclusive')}</span>}
       <span class="post-meta-pv" title={tr('views')}><i class="icon-fire post-meta-icon"></i><span class="post-meta-label">{tr('views_label')}</span>{doc.frontmatter.visit?<span id="visit">{doc.frontmatter.visit}</span>:<span id="twikoo_visitors"><i class="icon-spinner fa-spin"></i></span>}</span>
-      {config.extra.comments.enable&&!doc.extra.disable_comment&&['twikoo','artalk'].includes(commentSystem)&&<a class="post-meta-commentcount" title={tr('comment_count')} href="#post-comment"><i class="icon-chat--fill post-meta-icon" style="font-size:17px"></i><span class="post-meta-label">{tr('comments_label')}</span><span id={commentSystem==='twikoo'?'twikoo-count':'ArtalkCount'}><i class="icon-spinner fa-spin"></i></span></a>}
+      {commentsEnabled(config,doc)&&config.extra.comments.twikoo?.env_id&&<a class="post-meta-commentcount" title={tr('comment_count')} href="#post-comment"><i class="icon-chat--fill post-meta-icon" style="font-size:17px"></i><span class="post-meta-label">{tr('comments_label')}</span><span id="twikoo-count">—</span></a>}
     </div></div>
   </div>
   <Wave/>

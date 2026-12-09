@@ -8,10 +8,13 @@
         return twikoo.init({
             el: '#twikoo-wrap',
             envId: GLOBAL_CONFIG.source.twikoo.twikooUrl,
-            region: '',
+            lang: document.documentElement.lang,
             path: commentPath,
             onCommentLoaded: function () {
                 if (!page.isConnected) return;
+                const anonymous = page.querySelector('[data-visitor-mail]');
+                if (anonymous) anonymous.disabled = false;
+                page.dispatchEvent(new Event('twikoo:loaded'));
                 typeof hljs === 'object' && hljs.highlightAll()
                 typeof Prism === 'object' && Prism.highlightAllUnder(page)
             }
@@ -21,7 +24,6 @@
     const getCount = () => {
         twikoo.getCommentsCount({
             envId: GLOBAL_CONFIG.source.twikoo.twikooUrl,
-            region: '',
             urls: [commentPath],
             includeReply: true
         }).then(function (res) {
@@ -33,7 +35,10 @@
         });
     }
 
+    let started = false;
     const loadTwikoo = async () => {
+        if (started || !page.isConnected) return;
+        started = true;
         try {
             if (typeof twikoo !== 'object') await getScript(GLOBAL_CONFIG.source.twikoo.js);
             if (!page.isConnected) return;
@@ -47,6 +52,9 @@
         }
     }
 
-    if (GLOBAL_CONFIG.source.comments.lazyload) btf.loadComment(container, loadTwikoo);
+    const barrage = document.querySelector?.('.comment-barrage');
+    if (barrage) page.addEventListener('twikoo:request', loadTwikoo, {once: true});
+    if (barrage && !barrage.hidden) void loadTwikoo();
+    else if (GLOBAL_CONFIG.source.comments.lazyload) btf.loadComment(container, loadTwikoo);
     else void loadTwikoo();
 })();
