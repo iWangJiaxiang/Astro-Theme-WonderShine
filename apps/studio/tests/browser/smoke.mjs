@@ -199,10 +199,12 @@ try {
  await choose('taxonomies.tags', 'tech');
  assert.equal(await page.$('.metadata-card .structured-item input'), null, 'taxonomies must not use free text');
  const categoryField = '[data-field="taxonomies.categories"] > .choice-trigger';
- await page.click(categoryField);
+ await revealField(page, categoryField);
+ await page.locator(categoryField).click();
  const categoryDialog = '.selection-dialog[open]';
+ await page.waitForSelector(categoryDialog + ' input[type=search]', { visible: true });
  await page.type(categoryDialog + ' input[type=search]', 'browser-category');
- await page.click(categoryDialog + ' .selection-create-action');
+ await page.locator(categoryDialog + ' .selection-create-action').click();
  await page.waitForSelector(categoryDialog + ' input[value="browser-category"]:checked');
  await page.click(categoryDialog + ' .selection-footer button');
  assert.doesNotMatch(await readFile(base + '/site/data.toml', 'utf8'), /browser-category/);
