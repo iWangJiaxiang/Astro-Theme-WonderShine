@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { generateKeyPairSync } from 'node:crypto';
+import { appStoreConnectClient } from '../scripts/release/app-store-connect.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -94,6 +96,18 @@ test('iOS signing and TestFlight preflight require only Apple credentials and ne
   assert.throws(() => validateSigningConfiguration('android', upload), /ANDROID_KEYSTORE_BASE64/);
   assert.doesNotThrow(() => validateSigningConfiguration('android', { ANDROID_KEYSTORE_BASE64: 'keystore', ANDROID_STORE_PASSWORD: 'password', ANDROID_KEY_ALIAS: 'alias', ANDROID_KEY_PASSWORD: 'password', STUDIO_UPLOAD_TESTFLIGHT: 'true' }));
   assert.throws(() => validateSigningConfiguration('unknown', env), /platform/);
+});
+
+test('App Store Connect retries a temporary server failure and stops on an authorization error', async t => {
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const get = appStoreConnectClient({ id: 'test', issuer: 'test', pem: privateKey });
+  const responses = [
+    new Response(null, { status: 500 }), Response.json({ data: [] }), new Response(null, { status: 403 }),
+  ];
+  const fetch = t.mock.method(globalThis, 'fetch', () => responses.shift());
+  assert.deepEqual(await get('apps', {}), { data: [] });
+  await assert.rejects(get('apps', {}), /HTTP 403/);
+  assert.equal(fetch.mock.callCount(), 3);
 });
 
 test('TestFlight build numbers are scoped to the iOS version and include pending uploads', async () => {
