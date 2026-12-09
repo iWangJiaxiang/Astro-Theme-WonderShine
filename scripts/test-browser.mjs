@@ -85,6 +85,14 @@ export async function checkBrowser(options = demo) {
       const background = document.querySelector('#loading-box .loading-bg');
       return (!background || getComputedStyle(background).visibility === 'hidden') && !document.documentElement.hasAttribute('data-astro-transition');
     }, {polling:100});
+    async function waitForPath(expected) {
+      try {
+        await page.waitForFunction(path => location.pathname === path, {polling: 100}, expected);
+      } catch (error) {
+        const styles = await page.$$eval('link[rel=preload][as=style]', links => links.map(link => link.getAttribute('href')));
+        throw new Error(JSON.stringify({expected, actual: page.url(), styles, errors, failures, recentRequests: requests.slice(-15)}), {cause: error});
+      }
+    }
     const finishLayout = () => page.evaluate(async () => {
       // Wait for short layout animations without requiring a frame after a viewport change.
       const animations = document.getAnimations().filter(animation =>
@@ -618,7 +626,7 @@ export async function checkBrowser(options = demo) {
       await page.setViewport({width:1440, height:900});
       await page.goto(origin, {waitUntil:'networkidle0'}); await settled();
       await page.evaluate(() => {window.__codeNavigationProbe = true; window.pjax.loadUrl('/code-check/');});
-      await page.waitForFunction(() => location.pathname === '/code-check/');
+      await waitForPath('/code-check/');
       await settled();
       await page.waitForSelector('[data-code-copy]');
       assert.equal(await page.evaluate(() => window.__codeNavigationProbe), true);
@@ -633,7 +641,7 @@ export async function checkBrowser(options = demo) {
       await page.evaluate(() => window.pjax.loadUrl('/'));
       await page.waitForFunction(() => location.pathname === '/'); await settled();
       await page.evaluate(() => window.pjax.loadUrl('/code-check/'));
-      await page.waitForFunction(() => location.pathname === '/code-check/'); await settled();
+      await waitForPath('/code-check/'); await settled();
       await page.waitForSelector('[data-code-copy]');
       assert.equal(await page.$$eval('.ws-code-toolbar', bars => bars.length), 2, 'Code tools reinitialize exactly once per block');
     }
