@@ -113,6 +113,10 @@ test('writing and retiring taxonomy terms respects references, language inherita
   await assert.rejects(content.saveSettings('taxonomies', { 'post.tags': ['same', 'same'] }, fresh.revision), /唯一/);
   const english = await content.settings('taxonomies', 'en');
   await content.saveSettings('taxonomies', { 'post.tags': [{ id: 'new', name: 'English' }] }, english.revision, 'en');
+  await repo.write('content/_index.md', '+++\ntaxonomies.tags=["r"]\n+++\n', null);
+  await assert.rejects(content.saveSettings('taxonomies', { 'post.tags': [] }, fresh.revision), /仍被/);
+  const home = (await repo.read('content/_index.md'))!;
+  await repo.write(home.path, '+++\ntitle="Home"\n+++\n', home.revision);
   await content.saveSettings('taxonomies', { 'post.tags': [] }, fresh.revision);
   assert.deepEqual((await content.settings('taxonomies')).values['post.tags'], []);
   assert.deepEqual((await content.settings('taxonomies', 'en')).values['post.tags'], [{ id: 'new', name: 'English', index: 0 }]);

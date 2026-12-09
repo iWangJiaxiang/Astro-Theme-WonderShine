@@ -159,7 +159,15 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
     for (const kind of ['tags', 'categories']) {
       const rows = localizedData[lang].post?.[kind] ?? [];
       if (!Array.isArray(rows)) throw new Error(`Expected an array for post.${kind} (${lang})`);
-      dictionary[kind] = new Set(rows.map(row => typeof row === 'string' ? row : row?.id));
+      const ids = new Set<string>();
+      for (const row of rows) {
+        const id = typeof row === 'string' ? row : row?.id;
+        if (typeof id !== 'string' || !id.trim() || ids.has(id)) {
+          throw new Error(`Expected a unique, nonempty ID in post.${kind} (${lang}): ${JSON.stringify(id)}`);
+        }
+        ids.add(id);
+      }
+      dictionary[kind] = ids;
     }
     termIds.set(lang, dictionary);
   }
