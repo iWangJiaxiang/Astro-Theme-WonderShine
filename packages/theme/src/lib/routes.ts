@@ -32,12 +32,12 @@ export function routes(site: Site): Route[] {
     const prefix = lang === site.defaultLanguage ? '/' : `/${lang}/`;
     const taxonomyConfig = lang === site.defaultLanguage ? site.config.taxonomies : site.config.languages?.[lang]?.taxonomies;
     for (const taxonomy of taxonomyConfig || []) {
+      const base = `${prefix}${taxonomy.name}/`;
+      const size = paginationSize(taxonomy.paginate_by, base);
       const docs = taxonomyDocuments(site, lang, taxonomy.name);
       // Zola does not create a taxonomy root when that language has no terms.
       if (!docs.length) continue;
-      const base = `${prefix}${taxonomy.name}/`;
       add({ path: base, lang, type: 'taxonomy-list', taxonomy: taxonomy.name, title: taxonomy.display_name || taxonomy.name, items: docs });
-      const size = paginationSize(taxonomy.paginate_by, base);
       const groups = groupTaxonomyDocuments(docs, taxonomy.name);
       for (const term of [...groups.keys()].sort()) {
         const termPath = taxonomySlug(site, term);
@@ -49,16 +49,25 @@ export function routes(site: Site): Route[] {
   return [...result.values()];
 }
 
-export function archiveYearLinks(routes: Route[], lang: string, archivePath: string, articles: Document[]) {
-  const pages = routes.filter(route => route.type === 'archives' && route.lang === lang && !route.redirect);
-  const root = pages.find(route => route.path === archivePath) ?? pages[0];
+export function archiveRoot(routes: Route[], lang: string, preferredPath: string) {
+  let first: Route | undefined;
+  for (const route of routes) {
+    if (route.type !== 'archives' || route.lang !== lang || route.redirect || (route.page ?? 1) !== 1) continue;
+    if (route.path === preferredPath) return route;
+    first ??= route;
+  }
+  return first;
+}
+
+export function archiveYearLinks(routes: Route[], lang: string, archivePath: string, articles: Document[], timeZone?: string) {
+  const root = archiveRoot(routes, lang, archivePath);
   const links = new Map<string, string>();
   if (!root) return links;
-  for (const page of pages) {
-    if (page.document !== root.document) continue;
+  for (const page of routes) {
+    if (page.type !== 'archives' || page.redirect || page.document !== root.document) continue;
     for (const post of page.items ?? articles) {
       if (!post.date) continue;
-      const year = archiveMonth(post.date).split('-')[0];
+      const year = archiveMonth(post.date, timeZone).split('-')[0];
       if (!links.has(year)) links.set(year, page.path + '#' + year);
     }
   }

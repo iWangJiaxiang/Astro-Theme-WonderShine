@@ -121,6 +121,7 @@ export class GitRepository implements Repository {
   async read(path: string): Promise<FileSnapshot | null> { validateRepositoryPath(path); return this.readCheckout.use(value => value.repo.read(path)); }
   async list(): Promise<FileSnapshot[]> { return this.readCheckout.use(value => value.repo.list()); }
   async listForSummary(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]> { return this.readCheckout.use(value => value.repo.listForSummary()); }
+  async listContentForValidation(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]> { return this.readCheckout.use(value => value.repo.listContentForValidation()); }
   async write(path: string, text: string | null, expectedRevision: string | null, guard?: WriteGuard): Promise<SaveResult> {
     return this.writeBatch([{ path, text, expectedRevision }], guard);
   }

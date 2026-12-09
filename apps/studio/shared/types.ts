@@ -16,4 +16,4 @@ export interface SettingsSchema { id: string; title: string; description: string
 export interface Settings extends SettingsSchema { values: Record<string, Json>; revision: string }
 export interface Identity { id: string; name: string; method: 'password' | 'oidc' }
 
-export interface ContentLanguages { defaultLanguage: string; languages: string[] }
+export interface ContentLanguages { defaultLanguage: string; languages: string[]; timezone?: string }

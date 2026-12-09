@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { parse } from 'smol-toml';
@@ -117,6 +117,12 @@ test('writing and retiring taxonomy terms respects references, language inherita
   await assert.rejects(content.saveSettings('taxonomies', { 'post.tags': [] }, fresh.revision), /仍被/);
   const home = (await repo.read('content/_index.md'))!;
   await repo.write(home.path, '+++\ntitle="Home"\n+++\n', home.revision);
+  const custom = join(repo.root, 'content/timeline');
+  await mkdir(custom);
+  await writeFile(join(custom, '_index.md'), '+++\ndraft=true\ntaxonomies.tags=["r"]\n+++\n');
+  await assert.rejects(content.saveSettings('taxonomies', { 'post.tags': [] }, fresh.revision), /content\/timeline\/_index\.md/);
+  await assert.rejects(repo.read('content/timeline/_index.md'), /不允许/);
+  await rm(join(custom, '_index.md'));
   await content.saveSettings('taxonomies', { 'post.tags': [] }, fresh.revision);
   assert.deepEqual((await content.settings('taxonomies')).values['post.tags'], []);
   assert.deepEqual((await content.settings('taxonomies', 'en')).values['post.tags'], [{ id: 'new', name: 'English', index: 0 }]);

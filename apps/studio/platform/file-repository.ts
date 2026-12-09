@@ -26,7 +26,7 @@ export class FileRepository implements Repository {
     return this.root + '/' + path;
   }
   private location(path: string): string {
-    if (path.split('/').some(part => !part || part === '..' || part === '.')) throw new StudioError(400, '不允许访问此文件路径');
+    if (path.includes('\\') || path.split('/').some(part => !part || part === '..' || part === '.')) throw new StudioError(400, '不允许访问此文件路径');
     return this.root + '/' + path;
   }
   private async safe(path: string): Promise<string> {
@@ -54,6 +54,9 @@ export class FileRepository implements Repository {
   }
   private async readText(path: string): Promise<Pick<FileSnapshot, 'path' | 'text'> | null> {
     this.check(path);
+    return this.readDiscoveredText(path);
+  }
+  private async readDiscoveredText(path: string): Promise<Pick<FileSnapshot, 'path' | 'text'> | null> {
     const bytes = await this.bytes(path, 1024 * 1024);
     return bytes ? { path, text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) } : null;
   }
@@ -64,7 +67,7 @@ export class FileRepository implements Repository {
     const file = await this.readText(path);
     return file ? { ...file, revision: this.revisions.revision(this.revisionScope, path, file.text) } : null;
   }
-  private async walk(directory: string, accept: (path: string) => boolean, limit = 20000): Promise<{ paths: string[]; truncated: boolean }> {
+  private async walk(directory: string, accept: (path: string) => boolean, limit = 20000, includeGenerated = false): Promise<{ paths: string[]; truncated: boolean }> {
     const paths: string[] = []; let visited = 0, truncated = false;
     const visit = async (relative: string): Promise<void> => {
       let entries: { name: string; isFile?: boolean; isDirectory?: boolean; isSymbolicLink?: boolean }[];
@@ -78,7 +81,7 @@ export class FileRepository implements Repository {
       for (const entry of entries) {
         const { name } = entry;
         if (++visited > limit) { truncated = true; return; }
-        if (name.startsWith('.') || ['node_modules', 'dist', 'processed_images'].includes(name)) continue;
+        if (name.startsWith('.') || (!includeGenerated && ['node_modules', 'dist', 'processed_images'].includes(name))) continue;
         const path = relative + '/' + name;
         // Directory entry types only guide discovery. Reads and recursion recheck paths.
         if (entry.isSymbolicLink === undefined || (!entry.isFile && !entry.isDirectory && !entry.isSymbolicLink)) {
@@ -99,6 +102,11 @@ export class FileRepository implements Repository {
   async listForSummary(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]> {
     return this.listFiles(path => this.readText(path));
   }
+  async listContentForValidation() {
+    const { paths, truncated } = await this.walk('content', path => path.endsWith('.md'), 20000, true);
+    if (truncated) throw new StudioError(413, '仓库文件过多，请缩小工作区');
+    return this.readFiles(paths, path => this.readDiscoveredText(path));
+  }
   private async listFiles<T>(read: (path: string) => Promise<T | null>): Promise<T[]> {
     const paths: string[] = [];
     for (const kind of ['articles', 'pages', 'collections', 'threads', 'topics']) {
@@ -106,6 +114,9 @@ export class FileRepository implements Repository {
       if (result.truncated) throw new StudioError(413, '仓库文件过多，请缩小工作区');
       paths.push(...result.paths);
     }
+    return this.readFiles(paths, read);
+  }
+  private async readFiles<T>(paths: string[], read: (path: string) => Promise<T | null>): Promise<T[]> {
     const snapshots: T[] = [];
     // Bound native filesystem work while retaining each reader's safety checks.
     // Drain each batch before rejecting so no reads outlive a failed listing.

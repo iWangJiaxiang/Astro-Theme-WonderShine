@@ -1,3 +1,4 @@
+import { publicationDateLabel } from "../../shared/form-fields";
 import { ContentGroupSummary } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
 import { markdownPreview } from "../markdown-preview";
@@ -129,14 +130,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
       return parsed.body.innerHTML;
     });
     function date(value: string | undefined) {
-      if (!value) return "—";
-      const time = new Date(value);
-      return Number.isNaN(time.getTime())
-        ? value
-        : new Intl.DateTimeFormat(locale.value, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          }).format(time);
+      return publicationDateLabel(value, locale.value, languages.value?.timezone);
     }
     async function load(refresh = false) {
       loading.value = true;

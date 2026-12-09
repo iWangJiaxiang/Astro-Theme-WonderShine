@@ -291,6 +291,7 @@ export class GitWorkspaceRepository implements Repository {
   read(path: string) { return this.run(() => this.local.read(path)); }
   list() { return this.run(() => this.local.list()); }
   listForSummary() { return this.run(() => this.local.listForSummary()); }
+  listContentForValidation() { return this.run(() => this.local.listContentForValidation()); }
   listMedia() { return this.run(() => this.local.listMedia()); }
   readMedia(path: string) { return this.run(() => this.local.readMedia(path)); }
   uploadMedia(directory: string, name: string, data: Uint8Array) {

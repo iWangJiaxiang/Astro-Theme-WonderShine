@@ -5,7 +5,7 @@ import ResponsiveImage from '../ResponsiveImage.astro';
 import References from '../References.astro';
 import TopicLinks from '../TopicLinks.astro';
 import {commentsEnabled} from '../../lib/comments';
-import {utcDateTitle} from '../../lib/date-display';
+import {dateTitle} from '../../lib/date-display';
 import {localizeConfig,localizeUrl,t} from '../../lib/locale';
 import {activeMilliseconds,cover,formatDateTime,plain,threads} from '../../lib/queries';
 import type {Site} from '../../lib/types';
@@ -57,7 +57,7 @@ const aboveFold=!(top.above?.enable_above??top.above?.enable);
     {recent.length ? <div class="home-feed-clip"><ol>{recent.map(thread=>{
       const date=activeMilliseconds(thread)>Date.parse(thread.date ?? '')?thread.updated:thread.date;
       return <li data-thread-id={thread.extra.id}>
-        <div class="home-thread-meta"><time datetime={date} title={utcDateTitle(date)}>{formatDateTime(date,lang)}</time>
+        <div class="home-thread-meta"><time datetime={date} title={dateTitle(date, site.config.timezone)}>{formatDateTime(date,lang, site.config.timezone)}</time>
           {commentsEnabled(config,thread)&&<a class="home-thread-comment" href={thread.url+'#post-comment'}><i class="icon-chat--fill" aria-hidden="true"/> {tr('comments')}</a>}</div>
         <a class="home-thread" href={thread.url}>{plain(thread.html)||thread.description||thread.title||t('read_thread',lang,site,'activity')}</a>
         <TopicLinks site={site} document={thread} lang={lang}/>

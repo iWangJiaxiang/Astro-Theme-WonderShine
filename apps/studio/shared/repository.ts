@@ -27,6 +27,8 @@ export interface Repository {
   // Same files, order and complete text as list(), without requiring revision hashes.
   // Summary-only reads must not populate revision caches used by read() or writes.
   listForSummary?(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]>;
+  // Read-only view of every Markdown source, including custom sections and drafts.
+  listContentForValidation?(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]>;
   listMedia(refresh?: boolean): Promise<MediaListing>;
   readMedia(path: string): Promise<MediaFile | null>;
   uploadMedia(directory: string, name: string, data: Uint8Array): Promise<MediaUploadResult>;

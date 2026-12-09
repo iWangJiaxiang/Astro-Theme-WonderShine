@@ -1,4 +1,4 @@
-import { displayTimeZone } from './date-display';
+export { formatDate, formatDateTime } from './date-display';
 import type { Document, Site } from './types';
 import { slugify } from './markdown';
 
@@ -40,23 +40,6 @@ export function cover(doc: Document, site: Site, fallback = true): string {
   const value = doc.extra.cover || doc.extra.global_cover || (fallback ? site.config.extra?.site?.default_cover : '') || '';
   return /^(https?:|\/)/.test(value) ? value : value ? doc.url + value : '';
 }
-export function formatDate(date?: string, lang = 'zh-CN') {
-  if (!date) return '';
-  const value = new Date(date);
-  if (!Number.isFinite(value.getTime())) return '';
-  if (lang === 'zh-CN') return new Intl.DateTimeFormat('zh-CN', {year:'numeric',month:'2-digit',day:'2-digit', timeZone:displayTimeZone}).format(value).replace(/(\d+)\/(\d+)\/(\d+)/,'$1 年 $2 月 $3 日');
-  return new Intl.DateTimeFormat(lang,{year:'numeric',month:'short',day:'numeric',timeZone:displayTimeZone}).format(value);
-}
-export function formatDateTime(date?: string, lang = 'zh-CN') {
-  const day = formatDate(date, lang);
-  if (!day) return '';
-  const time = new Intl.DateTimeFormat('en-GB', {
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-    hourCycle: 'h23', timeZone: displayTimeZone,
-  }).format(new Date(date!));
-  return `${day} ${time}`;
-}
-
 export function topicStatistics(items: Document[]) {
   const stats = new Map<string, { count: number; active: number }>();
   for (const item of items) {
@@ -89,7 +72,9 @@ export function activitySummary(site: Site, lang: string) {
 
 export function taxonomyName(site: Site, kind: string, term: string, lang: string) {
   const data = site.localizedData?.[lang] || site.data;
-  return data.post?.[kind]?.find((item:{id:string}) => item.id === term)?.name || term;
+  const dictionary = data.post?.[kind];
+  if (!Array.isArray(dictionary)) return term;
+  return dictionary.find(item => item?.id === term)?.name || term;
 }
 export function taxonomySlug(site: Site, term: string): string {
   const strategy = site.config.slugify?.taxonomies || 'on';

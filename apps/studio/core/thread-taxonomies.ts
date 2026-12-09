@@ -41,11 +41,23 @@ export async function prepareThreadTaxonomies(repository: Repository, path: stri
   const originalMetadata = current ? threadMetadata(current) : {};
   const taxonomies = candidateTaxonomies(current ? splitDocument(current.text).header : '', changes);
   const removed: string[][] = [];
-  const siblings = !current ? (await listRepositoryText(repository)).filter(file => file.path.startsWith(`content/threads/${location.id}/index`) && file.path !== path) : [];
-  if (taxonomies && typeof taxonomies === 'object') for (const [name, value] of Object.entries(taxonomies)) {
+  let siblings: Pick<FileSnapshot, 'path' | 'text'>[] | undefined;
+  const entries = taxonomies && typeof taxonomies === 'object' ? Object.entries(taxonomies) : [];
+  for (const [name, value] of entries) {
     if (names.has(name)) continue;
-    const inherited = siblings.some(file => isDeepStrictEqual(getValue(threadMetadata(file), ['taxonomies', name]), value));
-    if ((!Array.isArray(value) || value.length > 0) && !inherited) taxonomyError(location.lang, name);
+    if (!Array.isArray(value) || value.length > 0) {
+      if (current) taxonomyError(location.lang, name);
+      if (!siblings) {
+        const bundle = `content/threads/${location.id}/index`;
+        const translations = new Set(languages.languages.map(language => {
+          const suffix = language === languages.defaultLanguage ? '.md' : `.${language}.md`;
+          return bundle + suffix;
+        }));
+        siblings = (await listRepositoryText(repository)).filter(file => file.path !== path && translations.has(file.path));
+      }
+      const inherited = siblings.some(file => isDeepStrictEqual(getValue(threadMetadata(file), ['taxonomies', name]), value));
+      if (!inherited) taxonomyError(location.lang, name);
+    }
     delete filtered[`taxonomies.${name}`];
     if (getValue(originalMetadata, ['taxonomies', name]) !== undefined) removed.push(['taxonomies', name]);
   }

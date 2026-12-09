@@ -1,18 +1,10 @@
 export {};
 
 type CodeOptions = {enable?: boolean; enable_copy?: boolean; enable_expander?: boolean; enable_line?: boolean; enable_title?: boolean; enable_height_limit?: boolean; prism_limit?: number};
-const host = window as Window & {GLOBAL_CONFIG?: {prism?: CodeOptions}};
-
-async function copyText(text: string) {
-  try { await navigator.clipboard.writeText(text); }
-  catch {
-    const input = document.createElement('textarea');
-    input.value = text; input.style.cssText = 'position:fixed;opacity:0';
-    document.body.append(input); input.select();
-    const copied = document.execCommand('copy'); input.remove();
-    if (!copied) throw new Error('Clipboard unavailable');
-  }
-}
+const host = window as Window & {
+  GLOBAL_CONFIG?: {prism?: CodeOptions};
+  btf?: {copyText(text: string): Promise<boolean>};
+};
 
 function syncCodeTheme() {
   const theme = document.documentElement.dataset.theme || 'light';
@@ -44,8 +36,9 @@ function initializeCodeTools() {
     if (options.enable_copy) {
       const label = chinese ? '复制' : 'Copy';
       const copy = button(label, async () => {
-        try { await copyText(source); copy.textContent = chinese ? '已复制' : 'Copied'; }
-        catch { copy.textContent = chinese ? '复制失败' : 'Copy failed'; }
+        const copied = await host.btf?.copyText(source);
+        if (copied) copy.textContent = chinese ? '已复制' : 'Copied';
+        else copy.textContent = chinese ? '复制失败' : 'Copy failed';
         setTimeout(() => {if (copy.isConnected) copy.textContent = label;}, 1600);
       });
       copy.dataset.codeCopy = ''; copy.setAttribute('aria-label', chinese ? '复制代码' : 'Copy code');

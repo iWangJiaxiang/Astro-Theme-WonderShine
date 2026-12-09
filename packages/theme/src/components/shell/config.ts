@@ -11,9 +11,9 @@ export function browserConfig(site:Site,lang:string,pageType:string,title:string
   const isPost=['post','collection-content','collection-detail'].includes(pageType);
   const friends=['public','static'].some(dir=>existsSync(resolve(site.root,dir,`data/friends.${lang}.json`)))?`/data/friends.${lang}.json`:'/data/friends.json';
   return {
-    htmlType:isPost?'post':'page',postTitle:title,language:lang,isPost,isHome:pageType==='index',isMusic:pageType==='music',
-    i18n:Object.fromEntries(['back_top','today','old_browser','close','outdated'].map(key=>[key,tr(key)])),
-    copy:{success:tr('copied')},passageTip:e.post?.passage_tip||{enable:false,day:365},
+    htmlType:isPost?'post':'page',postTitle:title,language:lang,timeZone:site.config.timezone,isPost,isHome:pageType==='index',isMusic:pageType==='music',
+    i18n:Object.fromEntries(['back_top','today','old_browser','close','outdated','download_failed','paste_failed'].map(key=>[key,tr(key)])),
+    copy:{success:tr('copied'),failed:tr('copy_failed')},passageTip:e.post?.passage_tip||{enable:false,day:365},
     copyright:{enable:Boolean(e.post?.copyrights?.copy_info),limitCount:10,languages:{author:tr('copyright_author')+config.author,link:tr('copyright_link'),source:tr('copyright_source')+config.title,info:tr('copyright_info')}},
     lightbox:'fancybox',rightMenuEnable:Boolean(e.tool?.right_menu?.enable),
     lazyload:{enable:Boolean(e.other?.lazyload?.enable),error:e.other?.lazyload?.error_img||'/img/404.svg'},
@@ -34,7 +34,7 @@ export function browserConfig(site:Site,lang:string,pageType:string,title:string
       postAi:{gptName:e.post?.abstract?.gpt_name,modeName:e.post?.abstract?.mode||'local',switchBtn:e.post?.abstract?.switch_btn,keys:e.post?.abstract?.key,btnLink:e.post?.abstract?.btn_link,Referers:e.post?.abstract?.referers,basicWordCount:e.post?.abstract?.basic_word_count,randomNum:e.post?.abstract?.random_num},
       twikoo:{js:comments.twikoo?.js||comments.twikoo?.js_url||'/libs/twikoo/twikoo.all.min.js',twikooUrl:comments.twikoo?.env_id},
       artalk:{js:comments.artalk?.artalk_js||'/libs/artalk/Artalk.js',css:comments.artalk?.artalk_css||'/libs/artalk/Artalk.css',artalkUrl:comments.artalk?.server,siteName:comments.artalk?.site_name},
-      waline:{js:comments.waline?.waline_js||'https://cdn.cbd.int/@waline/client@2.15.7/dist/waline.js',serverURL:comments.waline?.server_url,locale:comments.waline?.locale||''},
+      waline:{js:comments.waline?.waline_js||'/dist/js/waline.js',serverURL:comments.waline?.server_url,locale:comments.waline?.locale||''},
       footer:{default_enable:Boolean(e.footer?.enable)},about:{rewardList:[],rewardAmount:e.about_reward?.reward_number||0}
     }
   };

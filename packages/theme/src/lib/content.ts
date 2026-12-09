@@ -1,5 +1,6 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { lstat, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { siteTimeZone } from './date-display';
 import { isPublic } from './queries';
 import { themePath } from './theme-paths';
 import { parse } from 'smol-toml';
@@ -55,7 +56,7 @@ export function mergeData(base: DataRecord, override: DataRecord): DataRecord {
 
 export function localeConfig(site: Site, lang: string): DataRecord {
   const overrides = site.config.languages?.[lang] || {};
-  return mergeData(mergeData(site.config, overrides), { base_url: site.config.base_url, extra: site.config.extra?.locale?.[lang] || {} });
+  return mergeData(mergeData(site.config, overrides), { base_url: site.config.base_url, timezone: site.config.timezone, extra: site.config.extra?.locale?.[lang] || {} });
 }
 
 function canonicalPath(value: string): string {
@@ -66,8 +67,10 @@ function canonicalPath(value: string): string {
 }
 
 function dateValue(value: unknown): string | undefined {
-  if (value instanceof Date) return value.toISOString();
-  return typeof value === 'string' && value ? value : undefined;
+  const source = value instanceof Date ? value.toISOString() : value;
+  if (typeof source !== 'string' || !source) return;
+  // Older Studio files without an offset use UTC. Keep plain calendar dates intact.
+  return /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/i.test(source) ? source + 'Z' : source;
 }
 
 function filenameInfo(relativePath: string, languages: string[], defaultLanguage: string): { stem: string; lang: string; group: string } {
@@ -142,6 +145,7 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
   const userConfig = await readToml(path.join(root, 'config.toml'));
   const theme = await readToml(themePath('defaults/config.toml'));
   const config = mergeData({ extra: theme.extra || {} }, userConfig);
+  config.timezone = siteTimeZone(userConfig.timezone);
   // Theme demo SEO text is not a site's authored description.
   config.extra.site = { ...config.extra.site, seo: userConfig.extra?.site?.seo ?? '' };
   if (process.env.ASTRO_SITE_URL) config.base_url = new URL(process.env.ASTRO_SITE_URL).href.replace(/\/$/, '');
@@ -172,6 +176,7 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
     termIds.set(lang, dictionary);
   }
   const contentRoot = path.join(root, 'content');
+  if (!(await lstat(contentRoot)).isDirectory()) throw new Error(`Expected a content directory at ${contentRoot}`);
   const files = await walk(contentRoot);
   const markdownFiles = files.filter(filename => filename.endsWith('.md'));
   const all: Document[] = await Promise.all(markdownFiles.map(async filename => {

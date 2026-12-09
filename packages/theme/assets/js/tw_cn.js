@@ -1,5 +1,5 @@
 /* eslint-disable no-undef */
-document.addEventListener('DOMContentLoaded', function() {
+(function() {
     const translate = GLOBAL_CONFIG.translate
     const snackbarData = GLOBAL_CONFIG.Snackbar
     // 網站默認語言，1: 繁體中文, 2: 簡體中文
@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', function() {
     let targetEncoding = saveToLocal.get(targetEncodingCookie) === undefined ? defaultEncoding : Number(saveToLocal.get('translate-chn-cht'))
     let translateButtonObject
     let translateRightMenuButtonObject
+    let initializedBody
     const isSnackbar = GLOBAL_CONFIG.Snackbar !== undefined
 
     function setLang() {
@@ -43,7 +44,7 @@ document.addEventListener('DOMContentLoaded', function() {
             objs = document.body.childNodes
         for (let i = 0; i < objs.length; i++) {
             const obj = objs.item(i)
-            if ('||BR|HR|'.indexOf('|' + obj.tagName + '|') > 0 || obj === translateButtonObject) {
+            if ('||BR|HR|'.indexOf('|' + obj.tagName + '|') > 0 || obj === translateButtonObject || obj === translateRightMenuButtonObject) {
                 continue
             }
             if (obj.title !== '' && obj.title != null) {
@@ -62,22 +63,29 @@ document.addEventListener('DOMContentLoaded', function() {
                 translateBody(obj)
         }
     }
+    function updateLabels() {
+        const traditional = targetEncoding === 1;
+        if (translateButtonObject) {
+            translateButtonObject.textContent = traditional ? msgToSimplifiedChinese : msgToTraditionalChinese;
+        }
+        if (translateRightMenuButtonObject) {
+            translateRightMenuButtonObject.innerHTML = traditional ? rightMenuMsgToSimplifiedChinese : rightMenuMsgToTraditionalChinese;
+        }
+    }
+
     function translatePage() {
         if (targetEncoding === 1) {
             currentEncoding = 1
             targetEncoding = 2
-            translateButtonObject.innerHTML = msgToTraditionalChinese;
-            translateRightMenuButtonObject.innerHTML = rightMenuMsgToTraditionalChinese;
             if (isSnackbar)
                 btf.snackbarShow(snackbarData.cht_to_chs)
         } else if (targetEncoding === 2) {
             currentEncoding = 2
             targetEncoding = 1
-            translateButtonObject.innerHTML = msgToSimplifiedChinese;
-            translateRightMenuButtonObject.innerHTML = rightMenuMsgToSimplifiedChinese;
             if (isSnackbar)
                 btf.snackbarShow(snackbarData.chs_to_cht)
         }
+        updateLabels();
         saveToLocal.set(targetEncodingCookie, targetEncoding, 2)
         setLang();
         translateBody()
@@ -117,24 +125,24 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     function translateInitialization() {
         if (GLOBAL_CONFIG.language && !GLOBAL_CONFIG.language.startsWith('zh')) return;
+        if (initializedBody === document.body) return;
+        initializedBody = document.body;
+        currentEncoding = defaultEncoding;
         translateButtonObject = document.getElementById("translateLink");
-        const translateRightMenuButtonElement = document.getElementById("menu-translate");
-        if (translateRightMenuButtonElement) {
-            translateRightMenuButtonObject = document.getElementById("menu-translate");
+        translateRightMenuButtonObject = document.getElementById("menu-translate");
+        if (!translateButtonObject && !translateRightMenuButtonObject) return;
+        updateLabels();
+        if (currentEncoding !== targetEncoding) {
+            setLang();
+            const body = document.body;
+            setTimeout(() => {
+                if (body === document.body) translateBody(body);
+            }, translateDelay);
         }
-        if (translateButtonObject || translateRightMenuButtonObject) {
-            if (currentEncoding !== targetEncoding) {
-                translateButtonObject.innerHTML = targetEncoding === 1 ? msgToSimplifiedChinese : msgToTraditionalChinese;
-                if (translateRightMenuButtonElement) {
-                    translateRightMenuButtonElement.innerHTML = targetEncoding === 1 ? rightMenuMsgToSimplifiedChinese : rightMenuMsgToTraditionalChinese;
-                }
-                setLang();
-                setTimeout(translateBody, translateDelay);
-            }
-            translateButtonObject.addEventListener("click", translatePage, false);
-            translateRightMenuButtonElement && translateRightMenuButtonElement.addEventListener("click", translatePage, false);
-        }
+        translateButtonObject?.addEventListener("click", translatePage);
+        translateRightMenuButtonObject?.addEventListener("click", translatePage);
     }
-    translateInitialization()
-    document.addEventListener('pjax:complete', translateInitialization)
-})
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', translateInitialization, {once: true});
+    else translateInitialization();
+    document.addEventListener('pjax:complete', translateInitialization);
+})();

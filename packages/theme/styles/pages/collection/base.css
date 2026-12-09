@@ -17,7 +17,7 @@
 .tree-toggle {
     background: none;
     border: none;
-    color: var(--text-color-secondary);
+    color: var(--text-color-secondary, var(--wjx-secondtext));
     cursor: pointer;
     transition: transform 0.3s ease;
 }
@@ -76,25 +76,25 @@
     font-weight: 600;
 }
 .collection-title a {
-    color: var(--text-color);
+    color: var(--text-color, var(--wjx-fontcolor));
     text-decoration: none;
     transition: color 0.3s ease;
 }
 .collection-title a:hover {
-    color: var(--theme-color);
+    color: var(--theme-color, var(--wjx-theme));
 }
 .collection-meta {
     display: flex;
     gap: 1rem;
     margin-bottom: 1rem;
     font-size: 0.9rem;
-    color: var(--text-color-secondary);
+    color: var(--text-color-secondary, var(--wjx-secondtext));
 }
 .collection-meta i {
     margin-right: 0.5rem;
 }
 .collection-description {
-    color: var(--text-color-secondary);
+    color: var(--text-color-secondary, var(--wjx-secondtext));
     line-height: 1.6;
     margin-bottom: 1rem;
 }

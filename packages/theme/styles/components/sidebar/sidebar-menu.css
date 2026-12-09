@@ -104,7 +104,7 @@
     font-size: 12px;
     position: relative;
     padding-left: 0.3rem;
-    color: var(--anzhiyu-fontcolor);
+    color: var(--anzhiyu-fontcolor, var(--wjx-fontcolor));
 }
 
 #sidebar #sidebar-menus .menus_items .site-page span:hover {
@@ -665,10 +665,10 @@ li.card-archive-list-item {
     align-items: center;
     gap: 8px;
     font-weight: 600;
-    color: var(--text-color);
+    color: var(--text-color, var(--wjx-fontcolor));
     margin-bottom: 16px;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color, var(--wjx-card-border));
 }
 
 .card-collection-tree .item-headline i {
@@ -711,7 +711,7 @@ li.card-archive-list-item {
 
 .collection-tree .tree-folder-header .tree-icon {
     transition: transform 0.2s ease;
-    color: var(--text-color-3);
+    color: var(--text-color-3, var(--wjx-secondtext));
 }
 
 .collection-tree .tree-folder-header .tree-icon.expanded {
@@ -734,7 +734,7 @@ li.card-archive-list-item {
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-    color: var(--text-color);
+    color: var(--text-color, var(--wjx-fontcolor));
     text-decoration: none;
     border-radius: 6px;
     transition: all 0.2s ease;
@@ -1029,4 +1029,8 @@ span.post-meta-position {
     #aside-content .card-categories ul.card-category-list > .card-category-list-item a:active {
         transform: scale(0.97);
     }
+}
+
+#card-toc .toc-link:not(.is-active-link)::before {
+    background-color: transparent;
 }

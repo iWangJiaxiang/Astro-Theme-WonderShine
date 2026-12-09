@@ -119,7 +119,6 @@ tag_quantity = 6
 archives_quantity = 0
 tags_switch = true
 archive_switch = false
-widget_list = []
 
 [[extra.sidebar.widgets.indexWidget]]
 widget = "profile"

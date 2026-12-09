@@ -1,7 +1,7 @@
 ---
 import ResponsiveImage from '../ResponsiveImage.astro';
 import {cover} from '../../lib/queries';
-import {localizeConfig,localizeData,localizeUrl,t} from '../../lib/locale';
+import {archiveUrl,localizeConfig,localizeData,localizeUrl,t} from '../../lib/locale';
 import { pageRoutes } from '../../lib/page-site';
 import type {Site} from '../../lib/types';
 import {homeRecommendations} from './data';
@@ -18,9 +18,9 @@ const paths=new Set(pageRoutes(site).filter(route=>route.lang===lang).map(route=
 const groups=configured.filter((group:any)=>!/^\/(tags|categories)\//.test(group.url)||paths.has(url(group.url).split(/[?#]/)[0].replace(/\/?$/,'/')));
 if(configured.length&&!groups.length){
   for(const group of [
-    {title:tr('archive_title'),url:'/archives/',icon:'icon-book'},
+    {title:tr('archive_title'),url:archiveUrl(site,lang),icon:'icon-book'},
     {title:tr('about'),url:'/about/',icon:'icon-user'},
-  ]) if(paths.has(url(group.url))) groups.push(group);
+  ]) if(group.url && paths.has(url(group.url))) groups.push(group);
 }
 const {daily,posts,today}=homeRecommendations(site,lang);
 const aboveFold=!(top.above?.enable_above??top.above?.enable);

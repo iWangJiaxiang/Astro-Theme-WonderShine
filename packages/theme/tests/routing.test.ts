@@ -3,7 +3,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { loadSite, paginationSize } from '../src/lib/content';
-import { subscriptionUrl } from '../src/lib/locale';
+import { archiveUrl, subscriptionUrl } from '../src/lib/locale';
 import { feeds, renderFeed } from '../src/lib/feeds';
 import { activeTimestamp, articles, descendants, events, internalReference, isPublic, threads, taxonomySlug, topicItems, topics } from '../src/lib/queries';
 import { archiveYearLinks, routes } from '../src/lib/routes';
@@ -28,6 +28,10 @@ test('archive links target the first real page for each displayed year', () => {
   const newest = document('newest', { date: '2022-12-31T16:01:00Z' });
   const older = document('older', { date: '2021-05-01' });
   const site = fixture([newest, older], [archive]);
+  assert.equal(archiveUrl(site, 'zh-CN'), '/history/');
+  assert.equal(archiveUrl(site, 'en'), undefined);
+  const canonical = document('canonical', { kind: 'section', layout: 'archives', url: '/archives/' });
+  assert.equal(archiveUrl(fixture([], [archive, canonical]), 'zh-CN'), '/archives/');
   assert.deepEqual([...archiveYearLinks(routes(site), 'zh-CN', archive.url, site.documents)], [
     ['2023', '/history/#2023'], ['2021', '/history/page/2/#2021'],
   ]);
@@ -332,5 +336,7 @@ test('pagination sizes preserve whole pages and identify invalid content or taxo
   }
   const site = fixture([document('first')]);
   site.config.taxonomies[0].paginate_by = 0.25;
+  assert.throws(() => routes(site), /Invalid paginate_by in \/tags\//);
+  site.documents = [];
   assert.throws(() => routes(site), /Invalid paginate_by in \/tags\//);
 });

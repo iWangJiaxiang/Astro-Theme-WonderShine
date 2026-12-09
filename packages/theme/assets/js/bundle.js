@@ -2,17 +2,17 @@
 
 // 定义区
 (function() {
-function getPeriod(date) {
-    var now = Date.now() / 1000;
-    var publish_before = new Date(date).getTime() / 1000;
-    var days = Math.floor((now - publish_before) / 86400);
-    return days;
+function getPeriod(day) {
+    const today = new Intl.DateTimeFormat('sv-SE', {
+        year: 'numeric', month: '2-digit', day: '2-digit', timeZone: GLOBAL_CONFIG.timeZone,
+    }).format(new Date());
+    return Math.round((Date.parse(today) - Date.parse(day)) / 86400000);
 }
 
 function setPostDateList() {
     const dateTag = document.getElementsByClassName("post-meta-date-publish");
     for (var i = 0; i < dateTag.length; i++) {
-        var date = dateTag[i].getAttribute('datetime');
+        var date = dateTag[i].dataset.calendarDate || dateTag[i].getAttribute('datetime');
         var days = getPeriod(date);
         var publish_date = date;
         var date_str = "";
@@ -47,11 +47,12 @@ function setPostDate() {
 }
 
 // 复制按钮交互通知
-function showcopy() {
+function showcopy(event) {
     if (GLOBAL_CONFIG.Snackbar !== undefined) {
         btf.snackbarShow(GLOBAL_CONFIG.copy.success)
     } else {
-        const prevEle = ctx.previousElementSibling
+        const prevEle = event.currentTarget.previousElementSibling
+        if (!prevEle) return
         prevEle.innerText = GLOBAL_CONFIG.copy.success
         prevEle.style.opacity = 1
         setTimeout(() => {
@@ -61,11 +62,8 @@ function showcopy() {
 }
 
 function initializeCopyButtons() {
-    var copybtnlist = document.getElementsByClassName("copybtn")
-    for (var i = 0; i < copybtnlist.length; i++) {
-        document.getElementsByClassName("copybtn")[i].addEventListener("click", function () {
-            showcopy();
-        });
+    for (const button of document.querySelectorAll(".copybtn")) {
+        button.addEventListener("click", showcopy);
     }
     wjx.initThemeColor();
 }
@@ -780,15 +778,12 @@ $("textarea").focusout(function () {
 // 早上好问好
 // 获取时间
 window.getTimeState = function() {
+    const hour = Number(new Intl.DateTimeFormat('en-GB', {hour: '2-digit', hourCycle: 'h23', timeZone: GLOBAL_CONFIG.timeZone}).format(new Date()));
     if (!document.documentElement.lang.startsWith('zh')) {
-        const hour = new Date().getHours();
         return hour < 6 ? 'Rest well' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
     }
     if (GLOBAL_CONFIG.profileStyle == 'default') {
-        // 获取当前时间
-        var timeNow = new Date();
-        // 获取当前小时
-        var hours = timeNow.getHours();
+        const hours = hour;
         // 设置默认文字
         var text = ``;
         // 判断当前时间段
@@ -808,7 +803,7 @@ window.getTimeState = function() {
     }
 
     if (GLOBAL_CONFIG.profileStyle == 'one') {
-        var e = (new Date).getHours()
+        var e = hour
             , t = "";
         return e >= 0 && e <= 5 ? t = "睡个好觉，保证精力充沛" : e > 5 && e <= 10 ? t = "一日之计在于晨" : e > 10 && e <= 14 ? t = "吃饱了才有力气干活" : e > 14 && e <= 18 ? t = "集中精力，攻克难关" : e > 18 && e <= 24 && (t = "不要太劳累了，早睡更健康"),
             t
@@ -843,7 +838,7 @@ $(window).on('keydown', function (ev) {
     if (ev.keyCode == 27) {
         wjx.hideLoading();
         wjx.hideConsole();
-        rm.hideRightMenu();
+        window.rm?.hideRightMenu();
     }
 
     if (wjx_keyboard && ev.shiftKey && !wjx_intype) {
@@ -934,8 +929,7 @@ window.onkeydown = function (e) {
 $(document).unbind('keydown').bind('keydown', function (e) {
     if (GLOBAL_CONFIG.rightMenuEnable) {
         if ((e.ctrlKey || e.metaKey) && (e.keyCode == 67) && (selectTextNow != '')) {
-            btf.snackbarShow('复制成功，复制和转载请标注本文地址');
-            rm.rightmenuCopyText(selectTextNow);
+            rm.rightmenuCopyText(selectTextNow, GLOBAL_CONFIG.copy.success);
             return false;
         }
     }

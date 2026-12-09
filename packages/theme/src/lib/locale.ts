@@ -6,6 +6,7 @@ import { themePath } from './theme-paths';
 import { localeConfig, mergeData } from './content';
 import type { Site, Document } from './types';
 import { pageRoutes } from './page-site';
+import { archiveRoot } from './routes';
 import { isPublic, taxonomySlug } from './queries';
 
 type Dictionary = Record<string, any>;
@@ -25,7 +26,7 @@ function readToml(file: string): Dictionary {
 }
 export function localizeConfig(site: Site, lang: string): Dictionary {
   const defaults = readToml(themePath('defaults/config.toml')).extra || {};
-  const skeleton = {site:{logo:'/img/logo.webp',analytics:{},author:{}},style:{theme_light_skin:'#425AEF',theme_dark_skin:'#f2b94b',color_scheme:'system',translate:{}},nav:{right:{}},tool:{rightside:{},right_menu:{},nav_music:{},snackbar:{}},other:{loading_box:{},lazyload:{}},post:{abstract:{},copyrights:{}},sidebar:{},footer:{},about:{},about_reward:{},comments:{barrage:{}},activity:{},lib:{},code:{},top:{global_background:{}}};
+  const skeleton = {site:{logo:'/img/logo.svg',analytics:{},author:{}},style:{theme_light_skin:'#425AEF',theme_dark_skin:'#f2b94b',color_scheme:'system',translate:{}},nav:{right:{}},tool:{rightside:{},right_menu:{},nav_music:{},snackbar:{}},other:{loading_box:{},lazyload:{}},post:{abstract:{},copyrights:{}},sidebar:{},footer:{},about:{},about_reward:{},comments:{barrage:{}},activity:{},lib:{},code:{},top:{global_background:{}}};
   const extra = mergeData(mergeData(skeleton, defaults), site.config.extra || {});
   return localeConfig({ ...site, config: { ...site.config, extra } }, lang);
 }
@@ -89,6 +90,22 @@ export function localizeUrl(path: string, lang: string, site: Site): string {
   }
   return path;
 }
+const archiveLinks = new WeakMap<Site, Map<string, string | undefined>>();
+
+export function archiveUrl(site: Site, lang: string): string | undefined {
+  let byLanguage = archiveLinks.get(site);
+  if (!byLanguage) {
+    byLanguage = new Map();
+    archiveLinks.set(site, byLanguage);
+  }
+  if (byLanguage.has(lang)) return byLanguage.get(lang);
+  const translated = localizeUrl('/archives/', lang, site);
+  const preferred = translated === '/archives/' ? localeHome(lang, site) + 'archives/' : translated;
+  const archive = archiveRoot(pageRoutes(site), lang, preferred)?.path;
+  byLanguage.set(lang, archive);
+  return archive;
+}
+
 export function subscriptionUrl(site: Site, lang: string): string | undefined {
   const home = localeHome(lang, site);
   const localized = localizeUrl('/subscribe/', lang, site);

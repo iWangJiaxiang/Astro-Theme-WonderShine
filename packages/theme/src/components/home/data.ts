@@ -4,13 +4,15 @@ import {localizeConfig,localizeData,localizeUrl} from '../../lib/locale';
 export function taxonomyTerms(site:Site,lang:string,kind:string,configuredOnly=false) {
   const groups = groupTaxonomyDocuments(taxonomyDocuments(site, lang, kind), kind);
   const data = localizeData(site, lang);
-  const configured = [...(data.post?.[kind] || [])].sort((a, b) => (a.index || 0) - (b.index || 0));
+  const dictionary = data.post?.[kind];
+  const configured = Array.isArray(dictionary) ? [...dictionary].sort((a, b) => (a.index || 0) - (b.index || 0)) : [];
   const ordered = new Set<string>();
   for (const item of configured) {
     const id = typeof item === 'string' ? item : item.id;
     if (groups.has(id)) ordered.add(id);
   }
-  if (!configuredOnly) {
+  const hasDictionary = kind === 'tags' || kind === 'categories' || Array.isArray(dictionary);
+  if (!configuredOnly || !hasDictionary) {
     for (const term of [...groups.keys()].sort()) ordered.add(term);
   }
   return [...ordered].map(term => ({

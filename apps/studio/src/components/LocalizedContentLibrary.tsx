@@ -1,3 +1,4 @@
+import { publicationDateLabel } from "../../shared/form-fields";
 import { NavigationRefresh } from "../navigation-refresh";
 import { followPageChange } from "../choice-focus";
 import { ErrorDetails, ErrorNotice } from "./ErrorNotice";
@@ -129,15 +130,7 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
       }
     }
     function displayDate(value: string) {
-      const date = new Date(value);
-      return !value
-        ? "—"
-        : Number.isNaN(date.getTime())
-          ? value
-          : new Intl.DateTimeFormat(locale.value, {
-              dateStyle: "medium",
-              ...(value.includes("T") ? { timeStyle: "short" as const } : {}),
-            }).format(date);
+      return publicationDateLabel(value, locale.value, languages.value?.timezone);
     }
     function create() {
       if (!languages.value) return;

@@ -1,52 +1,23 @@
 (() => {
-    const page = document.getElementById('post-comment');
     const container = document.getElementById('artalk-wrap');
-    if (!container || !page) return
-    const initArtalk = () => {
-        if (!page.isConnected) return;
+    if (!container) return;
 
-        window.artalkItem = Artalk.init(Object.assign({
-            el: '#artalk-wrap',
-            server: GLOBAL_CONFIG.source.artalk.artalkUrl,
-            site: GLOBAL_CONFIG.source.artalk.siteName,
-            pageKey: location.pathname.replace(/\/page\/\d$/, ""),
-            darkMode: false,
-            countEl: '#ArtalkCount'
-        }, null))
-
-        function versionCheck(ctx){
-            if(ctx.getCommentList != undefined){
-                // Artalk 版本小于于 2.7.3
-                versionOld(ctx);
-            }else{
-                version_2_7_3_WithUpper(ctx);
-            }
+    async function loadArtalk() {
+        const source = GLOBAL_CONFIG.source.artalk;
+        if (!window.Artalk) {
+            await Promise.all([getCSS(source.css), getScript(source.js)]);
         }
-
-        if (GLOBAL_CONFIG.lightbox === 'null') return
-        window.artalkItem.on('list-loaded', () => {
-            versionCheck(window.artalkItem.ctx);
-        })
+        if (!container.isConnected) return;
+        window.artalkItem = window.Artalk.init({
+            el: container,
+            server: source.artalkUrl,
+            site: source.siteName,
+            pageKey: location.pathname.replace(/\/page\/\d+\/?$/, ''),
+            darkMode: document.documentElement.dataset.theme === 'dark',
+            countEl: '#ArtalkCount',
+        });
     }
 
-    const loadArtalk = async () => {
-        if (typeof window.artalkItem === 'object') initArtalk()
-        else {
-            await getCSS(GLOBAL_CONFIG.source.artalk.css)
-            await getScript(GLOBAL_CONFIG.source.artalk.js)
-            initArtalk()
-        }
-    }
-
-    function setDarkMode() {
-        if (typeof window.artalkItem !== 'object') return
-        let isDark = document.documentElement.getAttribute('data-theme') === 'dark'
-        window.artalkItem.setDarkMode(!isDark)
-    }
-    if ('Artalk' === 'Artalk' || !GLOBAL_CONFIG.source.comments.lazyload) {
-        if (GLOBAL_CONFIG.source.comments.lazyload) btf.loadComment(document.getElementById('artalk-wrap'), loadArtalk)
-        else loadArtalk()
-    } else {
-        window.loadOtherComment = loadArtalk
-    }
-})()
+    if (GLOBAL_CONFIG.source.comments.lazyload) btf.loadComment(container, loadArtalk);
+    else void loadArtalk();
+})();

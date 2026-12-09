@@ -9,6 +9,8 @@ function site():Site {return {root:'/',config:{},data:{post:{tags:[{id:'Mixed Ca
 test('taxonomy navigation shares route slugs, metadata ordering and public counts',()=>{
  const source=site();source.documents=[document({taxonomies:{tags:['Mixed Case','first','unlisted']}}),document({draft:true,taxonomies:{tags:['private']}})];
  assert.deepEqual(taxonomyTerms(source,'zh-CN','tags',true).map(term=>term.term),['first','Mixed Case']);
+ source.documents[0].taxonomies.subjects = ['Space'];
+ assert.deepEqual(taxonomyTerms(source,'zh-CN','subjects',true).map(term=>term.term), ['Space']);
  const terms=taxonomyTerms(source,'zh-CN','tags');assert.deepEqual(terms.map(term=>term.term),['first','Mixed Case','unlisted']);assert.equal(terms[1].url,'/tags/mixed-case/');assert.equal(terms[1].name,'Display tag');assert.equal(terms[1].count,1);assert.deepEqual(taxonomyTerms(source,'en','tags'),[]);
 });
 test('featured content resolves a published translation and never exposes an unavailable locale',()=>{

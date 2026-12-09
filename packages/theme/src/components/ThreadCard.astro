@@ -1,5 +1,5 @@
 ---
-import {utcDateTitle} from '../lib/date-display';
+import {dateTitle} from '../lib/date-display';
 import ResponsiveImage from './ResponsiveImage.astro';
 import References from './References.astro';
 import TopicLinks from './TopicLinks.astro';
@@ -10,7 +10,7 @@ const config=localizeConfig(site,lang);
 const tr=(key:string)=>t(key,lang,site,'activity');
 ---
 <article class:list={['thread-card',{'thread-card--listing':listing}]} data-thread-id={thread.extra.id}>
-<header class="thread-author"><ResponsiveImage site={site} src={config.extra.site.author.avatar} alt="" width="36" height="36" sizes="36px" pictureStyle="display:block"/><strong>{config.author}</strong>{listing&&<span class="thread-kind">{tr('thread')}</span>}<time datetime={thread.date} title={utcDateTitle(thread.date)}>{formatDateTime(thread.date,lang)}</time></header>
+<header class="thread-author"><ResponsiveImage site={site} src={config.extra.site.author.avatar} alt="" width="36" height="36" sizes="36px" pictureStyle="display:block"/><strong>{config.author}</strong>{listing&&<span class="thread-kind">{tr('thread')}</span>}<time datetime={thread.date} title={dateTitle(thread.date, site.config.timezone)}>{formatDateTime(thread.date,lang, site.config.timezone)}</time></header>
 {!detail&&thread.title&&<h2 class="thread-title"><a href={thread.url}>{thread.title}</a></h2>}
 {thread.extra.ai_translation&&<span class="ai-translation-label">{tr('ai_translation')}</span>}
 <div class="thread-body" set:html={thread.html}/>

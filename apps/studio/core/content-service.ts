@@ -34,6 +34,10 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
     const valid = field.kind === 'structured' ? Array.isArray(field.default) ? Array.isArray(value) : value !== null && typeof value === 'object' && !Array.isArray(value)
       : field.kind === 'boolean' ? typeof value === 'boolean' : field.kind === 'number' ? typeof value === 'number' && Number.isFinite(value) : typeof value === 'string';
     if (!valid && !(path === 'generate_feeds' && value === null)) throw new StudioError(400, '字段“{path}”的格式不正确', { path });
+    if (path === 'timezone') {
+      try { new Intl.DateTimeFormat('en', { timeZone: String(value) }); }
+      catch { throw new StudioError(400, '请输入有效的站点时区，例如 Asia/Shanghai'); }
+    }
     if (path === 'base_url') {
       let url: URL | undefined;
       try { url = new URL(String(value)); } catch { /* Reject incomplete site addresses below. */ }
@@ -106,7 +110,18 @@ export class ContentService {
   }
   async languages(repository = this.repository) {
     const file = await repository.read('config.toml');
-    return threadLanguages(file ? parse(file.text) : {});
+    const config = file ? parse(file.text) : {};
+    const languages = threadLanguages(config);
+    if (typeof config.timezone === 'string') {
+      try {
+        const timezone = new Intl.DateTimeFormat('en', { timeZone: config.timezone }).resolvedOptions().timeZone;
+        return { ...languages, timezone };
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        // Keep settings accessible so an invalid hand-edited zone can be corrected.
+      }
+    }
+    return languages;
   }
   async list(): Promise<ArticleSummary[]> {
     const [files, configFile] = await Promise.all([

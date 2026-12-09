@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { copyBrowserAssets } from './browser-assets';
 import { loadSiteAssets } from '../src/lib/content';
 import { prepareResponsiveImages, publishImageManifest } from './responsive-images';
 
@@ -23,6 +24,14 @@ export function isSiteInput(filename: string, root: string, ...catalogPaths: (st
   return path.dirname(absolute) === path.resolve(root) && /^(?:config\.toml|data(?:\.[^.]+)?\.toml|_headers|_redirects)$/.test(path.basename(absolute));
 }
 
+async function optionalSourceStat(filename: string) {
+  try {
+    return await fs.lstat(filename);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+}
+
 /** Prepare only static resources; Astro owns all page generation. */
 export async function prepareAssets(root: string, destination: string) {
   root = path.resolve(root);
@@ -37,8 +46,9 @@ export async function prepareAssets(root: string, destination: string) {
   let movedPrevious = false;
   await fs.mkdir(staging, { recursive: true });
   try {
+    await copyBrowserAssets(staging);
     for (const source of sources) {
-      if (await fs.stat(source).then(s => s.isDirectory()).catch(() => false)) {
+      if ((await optionalSourceStat(source))?.isDirectory()) {
         await fs.cp(source, staging, { recursive: true, filter: async file =>
           !path.basename(file).startsWith('.') && !(await fs.lstat(file)).isSymbolicLink() });
       }
@@ -50,9 +60,11 @@ export async function prepareAssets(root: string, destination: string) {
       await fs.copyFile(asset.source, target);
     }
     for (const name of ['_headers', '_redirects']) {
-      await fs.copyFile(path.join(root, name), path.join(staging, name)).catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== 'ENOENT') throw error;
-      });
+      const source = path.join(root, name);
+      const stat = await optionalSourceStat(source);
+      if (!stat || stat.isSymbolicLink()) continue;
+      if (!stat.isFile()) throw new Error(`Expected a regular file at ${source}`);
+      await fs.copyFile(source, path.join(staging, name));
     }
     const images = await prepareResponsiveImages(root, staging, { avif: site.config.extra?.other?.avif_enable !== false });
     await publishImageManifest(root, images, path.join(staging, '_images/manifest.json'));

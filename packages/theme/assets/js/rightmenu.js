@@ -13,7 +13,6 @@ rm.showRightMenu = function (isTrue, x = 0, y = 0) {
     $rightMenu.css('top', x + 'px').css('left', y + 'px');
     if (isTrue) {
         $rightMenu.show();
-        stopMaskScroll()
     } else {
         $rightMenu.hide();
     }
@@ -65,8 +64,8 @@ window.oncontextmenu = function (event) {
         let $rightMenuMusicForward = $('#menu-music-forward');
         let $rightMenuMusicPlaylist = $('#menu-music-playlist');
         let $rightMenuMusicCopyMusicName = $('#menu-music-copyMusicName');
-        let href = event.target.href;
-        let imgsrc = event.target.currentSrc;
+        const href = event.target.closest?.('a[href]')?.href;
+        const imgsrc = event.target.currentSrc;
 
         // 判断模式 扩展模式为有事件
         let pluginMode = false;
@@ -77,8 +76,8 @@ window.oncontextmenu = function (event) {
         if (selectTextNow && window.getSelection()) {
             pluginMode = true;
             $rightMenuCopyText.show();
-            $rightMenuCommentText.show();
-            $rightMenuSearch.show();
+            $rightMenuCommentText.toggle(Boolean(document.getElementsByClassName(GLOBAL_CONFIG.source.comments.textarea)[0]));
+            $rightMenuSearch.toggle(Boolean(document.getElementById('site-search')));
             $rightMenuSearchBaidu.show();
         } else {
             $rightMenuCopyText.hide();
@@ -113,7 +112,6 @@ window.oncontextmenu = function (event) {
 
         // 判断是否为输入框
         if (event.target.tagName.toLowerCase() === 'input' || event.target.tagName.toLowerCase() === 'textarea') {
-            console.log('这是一个输入框')
             pluginMode = true;
             $rightMenuPasteText.show();
         } else {
@@ -165,43 +163,27 @@ window.oncontextmenu = function (event) {
 rm.downloadimging = false;
 
 // 复制图片到剪贴板
-rm.writeClipImg = function (imgsrc) {
-    console.log('按下复制');
+rm.writeClipImg = async function (imgsrc) {
     rm.hideRightMenu();
-    btf.snackbarShow('正在下载中，请稍后', false, 10000)
-    if (rm.downloadimging == false) {
-        rm.downloadimging = true;
-        setTimeout(function () {
-            copyImage(imgsrc);
-            btf.snackbarShow('复制成功！图片已添加盲水印，请遵守版权协议');
-            rm.downloadimging = false;
-        }, "10000")
+    if (rm.downloadimging) return;
+    rm.downloadimging = true;
+    try {
+        await copyImage(imgsrc);
+        btf.snackbarShow(GLOBAL_CONFIG.copy.success);
+    } catch {
+        btf.snackbarShow(GLOBAL_CONFIG.copy.failed);
+    } finally {
+        rm.downloadimging = false;
     }
 }
 
 function imageToBlob(imageURL) {
-    const img = new Image;
-    const c = document.createElement("canvas");
-    const ctx = c.getContext("2d");
-    img.crossOrigin = "";
-    img.src = imageURL;
-    return new Promise(resolve => {
-        img.onload = function () {
-            c.width = this.naturalWidth;
-            c.height = this.naturalHeight;
-            ctx.drawImage(this, 0, 0);
-            c.toBlob((blob) => {
-                // here the image is a blob
-                resolve(blob)
-            }, "image/png", 0.75);
-        };
-    })
+    return btf.imageToBlob(imageURL);
 }
 
 async function copyImage(imageURL) {
-    const blob = await imageToBlob(imageURL)
-    const item = new ClipboardItem({"image/png": blob});
-    navigator.clipboard.write([item]);
+    const item = new ClipboardItem({'image/png': imageToBlob(imageURL)});
+    await navigator.clipboard.write([item]);
 }
 
 rm.switchDarkMode = function () {
@@ -209,38 +191,10 @@ rm.switchDarkMode = function () {
     rm.hideRightMenu();
 }
 
-rm.copyUrl = function (id) {
-    $("body").after("<input id='copyVal'></input>");
-    var text = id;
-    var input = document.getElementById("copyVal");
-    input.value = text;
-    input.select();
-    input.setSelectionRange(0, input.value.length);
-    document.execCommand("copy");
-    $("#copyVal").remove();
-}
-
-function stopMaskScroll() {
-    if (document.getElementById("rightmenu-mask")) {
-        let xscroll = document.getElementById("rightmenu-mask");
-        xscroll.addEventListener("mousewheel", function (e) {
-            //阻止浏览器默认方法
-            rm.hideRightMenu();
-            // e.preventDefault();
-        }, false);
-    }
-    if (document.getElementById("rightMenu")) {
-        let xscroll = document.getElementById("rightMenu");
-        xscroll.addEventListener("mousewheel", function (e) {
-            //阻止浏览器默认方法
-            rm.hideRightMenu();
-            // e.preventDefault();
-        }, false);
-    }
-}
+rm.copyUrl = btf.copyText;
 
 // 复制时加上版权信息
-rm.rightmenuCopyText = function (txt) {
+rm.rightmenuCopyText = async function (txt, successMessage) {
     let result = txt;
     if (GLOBAL_CONFIG.copyright.enable) {
         const copyright = GLOBAL_CONFIG.copyright
@@ -252,26 +206,19 @@ rm.rightmenuCopyText = function (txt) {
             copyright.languages.info
         }
     }
-    if (navigator.clipboard) {
-        navigator.clipboard.writeText(result);
-        //window.clipboardData.setData('text', result)
-    }
+    const copied = await btf.copyText(result);
     rm.hideRightMenu();
+    if (!copied) btf.snackbarShow(GLOBAL_CONFIG.copy.failed);
+    else if (successMessage) btf.snackbarShow(successMessage);
+    return copied;
 }
 
 rm.copyPageUrl = function () {
-    var url = window.location.href;
-    rm.copyUrl(url);
-    btf.snackbarShow('复制本页链接地址成功', false, 2000);
     rm.hideRightMenu();
+    return btf.copyPageUrl();
 }
 
-rm.sharePage = function () {
-    var content = window.location.href;
-    rm.copyUrl(url);
-    btf.snackbarShow('复制本页链接地址成功', false, 2000);
-    rm.hideRightMenu();
-}
+rm.sharePage = rm.copyPageUrl;
 
 // 复制当前选中文本
 var selectTextNow = '';
@@ -293,9 +240,14 @@ function selceText() {
 }
 
 // 读取剪切板
-rm.readClipboard = function () {
-    if (navigator.clipboard) {
-        navigator.clipboard.readText().then(clipText => rm.insertAtCaret(globalEvent.target, clipText));
+rm.readClipboard = async function () {
+    const target = globalEvent?.target;
+    if (!target) return;
+    try {
+        const text = await navigator.clipboard.readText();
+        if (target.isConnected) rm.insertAtCaret(target, text);
+    } catch {
+        btf.snackbarShow(GLOBAL_CONFIG.i18n.paste_failed);
     }
 }
 
@@ -321,24 +273,27 @@ rm.insertAtCaret = function (elemt, value) {
             elemt.focus();
         }
     }
+    elemt.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 //粘贴文本
 rm.pasteText = function () {
-    const result = rm.readClipboard() || '';
     rm.hideRightMenu();
+    return rm.readClipboard();
 }
 
 //引用到评论
 rm.rightMenuCommentText = function (txt) {
     rm.hideRightMenu();
-    var input = document.getElementsByClassName(GLOBAL_CONFIG.source.comments.textarea)[0];
+    const input = document.getElementsByClassName(GLOBAL_CONFIG.source.comments.textarea)[0];
+    const comments = document.getElementById('post-comment');
+    if (!input || !comments) return;
     let evt = document.createEvent('HTMLEvents');
     evt.initEvent('input', true, true);
     let inputValue = replaceAll(txt, '\n', '\n> ')
     input.value = '> ' + inputValue + '\n\n';
     input.dispatchEvent(evt);
-    var domTop = document.querySelector("#post-comment").offsetTop;
+    var domTop = comments.offsetTop;
     window.scrollTo(0, domTop - 80);
     input.focus();
     input.setSelectionRange(-1, -1);
@@ -354,20 +309,18 @@ function replaceAll(string, search, replace) {
 
 // 百度搜索
 rm.searchBaidu = function () {
-    btf.snackbarShow('即将跳转到百度搜索', false, 2000);
-    setTimeout(function () {
-        window.open('https://www.baidu.com/s?wd=' + selectTextNow);
-    }, "2000");
+    window.open('https://www.baidu.com/s?wd=' + encodeURIComponent(selectTextNow), '_blank', 'noopener');
     rm.hideRightMenu();
 }
 
 //分享链接
 rm.copyLink = function () {
-    rm.rightmenuCopyText(domhref);
-    btf.snackbarShow('已复制链接地址');
+    return rm.rightmenuCopyText(domhref, GLOBAL_CONFIG.copy.success);
 }
 
 function addRightMenuClickEvent() {
+    document.getElementById('rightmenu-mask')?.addEventListener('wheel', rm.hideRightMenu);
+    document.getElementById('rightMenu')?.addEventListener('wheel', rm.hideRightMenu);
     // 添加点击事件
     $('#menu-backward').on('click', function () {
         window.history.back();
@@ -404,8 +357,7 @@ function addRightMenuClickEvent() {
     $('#menu-copy').on('click', rm.copyPageUrl);
     $('#menu-pastetext').on('click', rm.pasteText);
     $('#menu-copytext').on('click', function () {
-        rm.rightmenuCopyText(selectTextNow);
-        btf.snackbarShow('复制成功，复制和转载请标注本文地址');
+        rm.rightmenuCopyText(selectTextNow, GLOBAL_CONFIG.copy.success);
     });
     $('#menu-commenttext').on('click', function () {
         rm.rightMenuCommentText(selectTextNow);
@@ -431,7 +383,6 @@ function addRightMenuClickEvent() {
     $('#menu-music-back').on('click', wjx.musicSkipBack);
     $('#menu-music-forward').on('click', wjx.musicSkipForward);
     $('#menu-music-copyMusicName').on('click', function () {
-        rm.rightmenuCopyText(wjx.musicGetName());
-        btf.snackbarShow('复制歌曲名称成功', false, 3000);
+        rm.rightmenuCopyText(wjx.musicGetName(), GLOBAL_CONFIG.copy.success);
     });
 }

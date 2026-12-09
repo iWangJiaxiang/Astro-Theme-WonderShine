@@ -33,9 +33,13 @@ const header = config.extra.equipment || {};
 (() => {
   document.querySelectorAll('[data-copy-equipment]').forEach(button => button.addEventListener('click', async () => {
     const text = button.dataset.copyEquipment || '';
-    if (window.rm?.rightmenuCopyText) window.rm.rightmenuCopyText(text);
-    else if (navigator.clipboard) await navigator.clipboard.writeText(text);
-    window.btf?.snackbarShow(document.documentElement.lang.startsWith('zh') ? '已复制装备名称' : 'Equipment name copied');
+    const message = document.documentElement.lang.startsWith('zh') ? '已复制装备名称' : 'Equipment name copied';
+    if (window.rm?.rightmenuCopyText) {
+      await window.rm.rightmenuCopyText(text, message);
+    } else {
+      const copied = await window.btf.copyText(text);
+      window.btf.snackbarShow(copied ? message : GLOBAL_CONFIG.copy.failed);
+    }
   }));
   document.querySelectorAll('[data-equipment-comment]').forEach(link => link.addEventListener('click', () => window.rm?.rightMenuCommentText(link.dataset.equipmentComment || '')));
 })();

@@ -211,6 +211,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
             "author",
             "base_url",
             "default_language",
+            "timezone",
             "description",
             "extra.site.seo",
           ],

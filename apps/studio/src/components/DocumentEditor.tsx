@@ -1,3 +1,4 @@
+import { defaultSiteTimeZone } from "../../shared/form-fields";
 import { ContentGroupSummary, ContentGroupToggle } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
 import { WorkspacePanel } from "../../platform/WorkspacePanel";
@@ -134,6 +135,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
     const autosaveSeconds = ref(readAutosavePreference()),
       autosavePaused = ref(false),
       autosaveLast = ref("");
+    const siteTimeZone = ref(defaultSiteTimeZone);
     let autosaveTimer: ReturnType<typeof setInterval> | undefined;
     const owner = session.value?.identity.id;
     const saveMode = ref<SaveMode>(saveContext.value.defaultMode);
@@ -210,6 +212,8 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
           autosaveLast.value = new Date().toLocaleTimeString(locale.value, {
             hour: "2-digit",
             minute: "2-digit",
+            hourCycle: "h23",
+            timeZone: siteTimeZone.value,
           });
         else {
           if (!revision.value) values.value.draft = draft;
@@ -413,6 +417,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
           api<ArticleSummary[]>("/content" + (refresh ? "?refresh=1" : "")),
           api<ContentLanguages>("/content-languages"),
         ]);
+        siteTimeZone.value = languages.timezone ?? defaultSiteTimeZone;
         topicItems.value = items;
         documentLanguage.value = translationLocation(
           props.path,

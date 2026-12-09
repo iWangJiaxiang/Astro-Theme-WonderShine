@@ -1,8 +1,8 @@
 ---
-import {utcDateTitle} from '../lib/date-display';
+import {dateTitle} from '../lib/date-display';
 import {activitySummary,formatDateTime,plain} from '../lib/queries';
 import {siteFeedFilenames} from '../lib/feed-config';
-import {localeHome,t} from '../lib/locale';
+import {archiveUrl,localeHome,t} from '../lib/locale';
 const {site,lang,current}=Astro.props;
 const summary=activitySummary(site,lang),home=localeHome(lang,site);
 const recent=summary.recent.filter(thread=>thread.url!==current);
@@ -13,12 +13,12 @@ const tr=(key:string,count?:number)=>t(key,lang,site,'activity',count);
 <section class="activity-overview" aria-label={tr('public_overview')}>
   <h2>{tr('overview')}</h2>
   <div class="activity-counts">
-    <a href={`${home}archives/`}><strong>{summary.articleCount}</strong>{tr('article')}</a>
+    <a href={archiveUrl(site,lang)}><strong>{summary.articleCount}</strong>{tr('article')}</a>
     <a href={`${home}threads/`}><strong>{summary.threadCount}</strong>{tr('threads')}</a>
     <a href={`${home}topics/`}><strong>{summary.topics.length}</strong>{tr('topics')}</a>
   </div>
   {recent.length>0&&<><h3>{tr('recent')}</h3>
-   <ul class="activity-recent">{recent.map(thread=><li><a href={thread.url}>{thread.title||plain(thread.html).slice(0,80)||tr('thread')}</a><time datetime={thread.date} title={utcDateTitle(thread.date)}>{formatDateTime(thread.date,lang)}</time></li>)}</ul></>}
+   <ul class="activity-recent">{recent.map(thread=><li><a href={thread.url}>{thread.title||plain(thread.html).slice(0,80)||tr('thread')}</a><time datetime={thread.date} title={dateTitle(thread.date, site.config.timezone)}>{formatDateTime(thread.date,lang, site.config.timezone)}</time></li>)}</ul></>}
   <h3>{tr('topics')}</h3>
   {summary.topics.length ? <ul class="activity-topic-counts">{summary.topics.map(({topic,count})=><li><a href={topic.url}>#{topic.title}<span>{count} {tr('entries',count)}</span></a></li>)}</ul> : <p>{tr('empty_topics')}</p>}
   {feeds.length>0&&<nav class="activity-subscriptions" aria-label={tr('subscribe')}>{feeds.map(name=>{

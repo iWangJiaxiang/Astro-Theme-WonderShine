@@ -1,5 +1,5 @@
 ---
-import {utcDateTitle} from '../lib/date-display';
+import {calendarDay, dateTitle} from '../lib/date-display';
 import ResponsiveImage from './ResponsiveImage.astro';
 import ThreadCard from './ThreadCard.astro';
 import {cover,taxonomyName,taxonomySlug,plain} from '../lib/queries';
@@ -16,7 +16,7 @@ const coverSizes=`(min-width:1200px) ${coverWidth}px, 100vw`;
 <div class="post_cover left_radius"><a title={post.title} href={post.url}><ResponsiveImage site={site} class="post_bg" src={cover(post,site)} alt={post.title} width={800} sizes={coverSizes}
   preloadMedia={preloadFirstOnMobile && index===0 ? '(width < 1200px)' : undefined}/></a></div>
 <div class="recent-post-info"><div class="recent-post-info-top"><div class="recent-post-info-top-tips">{post.extra.pinned&&<span class="sticky-warp sticky">{t('ui_pinned',lang,site)}</span>}{(post.taxonomies.categories||[]).map(term=><a class="original" href={taxUrl('categories',term)} title={taxonomyName(site,'categories',term,lang)}>{taxonomyName(site,'categories',term,lang)}</a>)}<a class="unvisited-post" href={post.url} title={post.title}>{t('unread',lang,site)}</a></div><a class="article-title" title={post.title} href={post.url}>{post.title}</a><div class="content">{post.description||plain(post.html).slice(0,300)}</div></div>
-<div class="article-meta-wrap">{post.taxonomies.tags?.length>0&&<span class="article-meta tags">{post.taxonomies.tags.map(term=><a class="article-meta__tags" href={taxUrl('tags',term)} title={taxonomyName(site,'tags',term,lang)}><span class="tags-punctuation">{taxonomyName(site,'tags',term,lang)}</span></a>)}</span>}<span class="post-meta-date"><i class="far fa-calendar-alt"/><time style="display:inline" class="post-meta-date-publish" datetime={post.date?.slice(0,10)} title={utcDateTitle(post.date)}>{post.date?.slice(0,10)}</time></span></div></div>
+<div class="article-meta-wrap">{post.taxonomies.tags?.length>0&&<span class="article-meta tags">{post.taxonomies.tags.map(term=><a class="article-meta__tags" href={taxUrl('tags',term)} title={taxonomyName(site,'tags',term,lang)}><span class="tags-punctuation">{taxonomyName(site,'tags',term,lang)}</span></a>)}</span>}<span class="post-meta-date"><i class="far fa-calendar-alt"/><time style="display:inline" class="post-meta-date-publish" datetime={post.date} data-calendar-date={calendarDay(post.date, site.config.timezone)} title={dateTitle(post.date, site.config.timezone)}>{calendarDay(post.date, site.config.timezone)}</time></span></div></div>
 </div>)}
 <script>
   import {navigate} from 'astro:transitions/client';

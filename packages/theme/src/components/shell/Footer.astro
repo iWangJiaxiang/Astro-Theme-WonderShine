@@ -1,11 +1,12 @@
 ---
 import ResponsiveImage from '../ResponsiveImage.astro';
+import {calendarDay} from '../../lib/date-display';
 import { t,localizeConfig,localizeData,subscriptionUrl,localizeUrl,localeHome } from '../../lib/locale';
 const {site,lang} = Astro.props;
 const config = localizeConfig(site,lang), data=localizeData(site,lang), footer=config.extra.footer || {}, social=footer.social_media || {};
 const tr=(key:string)=>t(key,lang,site);
 const subscribe=subscriptionUrl(site,lang);
-const year=new Date().getFullYear(), start=Number(config.extra.site.start_year || year);
+const year=Number(calendarDay(new Date(), site.config.timezone).slice(0, 4)), start=Number(config.extra.site.start_year || year);
 ---
 <footer id="footer">
   {footer.footer_bar?.enable && <div id="wjx-footer-bar"><div class="footer-logo">{config.author}</div><div class="footer-bar-description">{config.description}</div><a class="footer-bar-link" href={localizeUrl('/about/',lang,site)}>{tr('about')}</a></div>}

@@ -23,6 +23,7 @@ export const settingsSchemas: SettingsSchema[] = [
   { id: 'site', title: '站点信息', description: '让读者认识你的站点。修改会写入 config.toml 对应字段。', file: 'config.toml', fields: [
     field('title', '站点名称'), field('description', '站点简介', '', 'textarea'), field('author', '作者'),
     field('base_url', '站点地址', '/', 'text', '正式站点完整地址，例如 https://blog.example.com'),
+    field('timezone', '站点时区', 'Asia/Shanghai', 'text', '所有语言使用同一时区，例如 Asia/Shanghai 或 America/New_York。'),
     field('default_language', '默认语言', 'zh'), field('extra.site.seo', 'SEO 描述', '', 'textarea'),
     field('extra.site.logo', 'Logo 地址'), field('extra.site.favicon', 'Favicon 地址'), field('extra.site.default_cover', '默认封面'),
     field('extra.site.email', '联系邮箱'), field('extra.site.start_year', '建站年份'), field('extra.site.compliance_icp', 'ICP备案号'),

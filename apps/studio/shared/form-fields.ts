@@ -71,6 +71,17 @@ export function dateParts(value: string) {
   if (match[4] && !/^[Zz]$/.test(match[4])) { const [hour, minute] = match[4].slice(1).split(':').map(Number); if (hour > 23 || minute > 59) return null; }
   return { date: match[1], separator: match[2] || 'T', time: match[3] || '', zone: match[4] || '' };
 }
+export const defaultSiteTimeZone = 'Asia/Shanghai';
+
+export function publicationDateLabel(value: string | undefined, locale: string, timeZone = defaultSiteTimeZone) {
+  if (!value) return '—';
+  const parts = dateParts(value);
+  if (!parts) return value;
+  if (!parts.time) return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(parts.date));
+  const instant = new Date(parts.date + 'T' + parts.time + (parts.zone || 'Z'));
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23', timeZone }).format(instant);
+}
+
 export function updateDate(value: string, part: 'date' | 'time', next: string): string {
   const current = dateParts(value);
   if (part === 'date') return next ? next + (current?.time ? current.separator + current.time + current.zone : '') : '';

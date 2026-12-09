@@ -1,32 +1,23 @@
 (() => {
-    const page = document.getElementById('post-comment');
     const container = document.getElementById('waline-wrap');
-    if (!container || !page) return
-    function initWaline() {
-        if (!page.isConnected) return;
-        window.walineInstance = Waline.init(Object.assign({
-            el: '#waline-wrap',
-            serverURL: GLOBAL_CONFIG.source.waline.serverURL,
+    if (!container) return;
+
+    async function loadWaline() {
+        const source = GLOBAL_CONFIG.source.waline;
+        if (!window.Waline) await getScript(source.js);
+        if (!container.isConnected) return;
+        window.walineInstance = window.Waline.init({
+            el: container,
+            serverURL: source.serverURL,
             pageview: false,
             dark: 'html[data-theme="dark"]',
-            path: window.location.pathname.replace(/\/page\/\d$/, ""),
+            path: location.pathname.replace(/\/page\/\d+\/?$/, ''),
             comment: false,
-            locale:GLOBAL_CONFIG.source.waline.locale
-        }, null))
+            lang: GLOBAL_CONFIG.language,
+            locale: source.locale || undefined,
+        });
     }
 
-    const loadWaline = async () => {
-        if (typeof Waline === 'object') initWaline()
-        else {
-            await getScript(GLOBAL_CONFIG.source.waline.js)
-            initWaline()
-        }
-    }
-
-    if ('Waline' === 'Waline' || !GLOBAL_CONFIG.source.comments.lazyload) {
-        if (GLOBAL_CONFIG.source.comments.lazyload) btf.loadComment(document.getElementById('waline-wrap'), loadWaline)
-        else setTimeout(loadWaline, 0)
-    } else {
-        window.loadOtherComment = loadWaline
-    }
-})()
+    if (GLOBAL_CONFIG.source.comments.lazyload) btf.loadComment(container, loadWaline);
+    else void loadWaline();
+})();

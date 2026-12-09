@@ -465,7 +465,8 @@ export async function checkBrowser(options = demo) {
         assert.ok(times.length, 'Publication times are present');
         for (const time of times.filter(item => item.date)) {
           assert.doesNotMatch(time.text, /UTC/);
-          assert.match(time.title, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC$/);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(time.date)) assert.equal(time.title, time.date);
+          else assert.match(time.title, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
         }
       }
       if (options === demo && name === 'series') {

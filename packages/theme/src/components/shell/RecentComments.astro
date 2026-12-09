@@ -5,7 +5,7 @@ const config=localizeConfig(site,lang);
 const comments=config.extra.comments;
 const configuredCount=Number(config.extra.sidebar.newcomment?.newcommentnumber);
 const settings={enabled:comments.enable,system:comments.system,count:configuredCount>0?Math.floor(configuredCount):5,
-  site:config.base_url,lang,empty:lang.startsWith('zh')?'暂无评论':'No comments yet',error:lang.startsWith('zh')?'暂时无法加载评论':'Comments are temporarily unavailable',
+  site:config.base_url,lang,timeZone:site.config.timezone,empty:lang.startsWith('zh')?'暂无评论':'No comments yet',error:lang.startsWith('zh')?'暂时无法加载评论':'Comments are temporarily unavailable',
   labels:lang.startsWith('zh')?{image:'[图片]',link:'[链接]',code:'[代码]'}:{image:'[Image]',link:'[Link]',code:'[Code]'},
   dates:{just:t('just',lang,site),minute:t('min_ago',lang,site),hour:t('hour_ago',lang,site),day:t('days_ago',lang,site)}};
 ---
@@ -61,7 +61,7 @@ document.addEventListener('astro:page-load',async()=>{
   const relativeDate=date=>{
     const elapsed=Math.max(0,Date.now()-date.getTime());
     const days=elapsed/86400000;
-    if(days>=7)return new Intl.DateTimeFormat(settings.lang,days>360?{year:'numeric',month:'numeric',day:'numeric'}:{month:'numeric',day:'numeric'}).format(date);
+    if(days>=7)return new Intl.DateTimeFormat(settings.lang,{year:days>360?'numeric':undefined,month:'numeric',day:'numeric',timeZone:settings.timeZone}).format(date);
     const join=(count,suffix)=>count+(settings.lang.startsWith('zh')?'':' ')+suffix.trim();
     if(days>=1)return join(Math.floor(days),settings.dates.day);
     if(elapsed>=3600000)return join(Math.floor(elapsed/3600000),settings.dates.hour);
@@ -79,7 +79,7 @@ document.addEventListener('astro:page-load',async()=>{
       const avatar=item.avatar&&safeURL(item.avatar);if(avatar){const image=document.createElement('img');image.src=avatar;image.alt=item.nick||'';image.loading='lazy';image.decoding='async';thumb.append(image)}
       const name=document.createElement('div');name.className='name';const nick=document.createElement('span');nick.textContent=(item.nick||'')+(sidebar?' / ':'');name.append(nick);
       const content=document.createElement('div');content.className='content';const link=document.createElement('a');link.href=url;link.className='comment';link.textContent=plain(item.content);link.title=link.textContent;content.append(link);
-      const time=document.createElement('time');const date=new Date(item.date);if(Number.isFinite(date.getTime())){time.dateTime=date.toISOString();time.title=time.dateTime.replace('T',' ').replace(/\.\d{3}Z$/,' UTC');time.textContent=relativeDate(date)}
+      const time=document.createElement('time');const date=new Date(item.date);if(Number.isFinite(date.getTime())){time.dateTime=date.toISOString();time.title=date.toLocaleString('sv-SE', {timeZone:settings.timeZone,hourCycle:'h23'});time.textContent=relativeDate(date)}
       // Sidebar CSS intentionally hides direct content > time for article widgets.
       // Comment attribution therefore belongs inside .content > .name, as in the theme.
       if(sidebar){name.append(time);content.append(name)}else{thumb.append(name);content.append(time)}

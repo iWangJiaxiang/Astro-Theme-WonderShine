@@ -74,7 +74,7 @@
 
 .collection-description {
     font-size: 0.9rem;
-    color: var(--font-color-secondary);
+    color: var(--font-color-secondary, var(--wjx-secondtext));
     margin: 0;
     line-height: 1.5;
     opacity: 0.8;
@@ -86,20 +86,17 @@
 }
 
 /* 暗色模式适配 */
-@media (prefers-color-scheme: dark) {
-    .collection-card {
-        background: linear-gradient(135deg,
-            rgba(255, 255, 255, 0.08) 0%,
-            rgba(255, 255, 255, 0.05) 25%,
-            rgba(255, 255, 255, 0.02) 50%,
-            rgba(0, 0, 0, 0.1) 75%,
-            rgba(0, 0, 0, 0.15) 100%
-        );
-        border-color: rgba(255, 255, 255, 0.1);
-        color: white !important;
-    }
-
-    .collection-card:hover {
-        border-color: rgba(255, 255, 255, 0.2);
-    }
+[data-theme="dark"] .collection-card {
+    background: linear-gradient(135deg,
+        rgba(255, 255, 255, 0.08) 0%,
+        rgba(255, 255, 255, 0.05) 25%,
+        rgba(255, 255, 255, 0.02) 50%,
+        rgba(0, 0, 0, 0.1) 75%,
+        rgba(0, 0, 0, 0.15) 100%
+    );
+    border-color: rgba(255, 255, 255, 0.1);
+    color: white !important;
+}
+[data-theme="dark"] .collection-card:hover {
+    border-color: rgba(255, 255, 255, 0.2);
 }

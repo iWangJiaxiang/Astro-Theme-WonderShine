@@ -2,7 +2,7 @@
 import ResponsiveImage from '../ResponsiveImage.astro';
 import ProfileCard from '../shell/ProfileCard.astro';
 import {articles,cover,taxonomyName,groupTaxonomyDocuments,taxonomyDocuments,taxonomySlug} from '../../lib/queries';
-import {localizeConfig,subscriptionUrl,localizeUrl,t} from '../../lib/locale';
+import {archiveUrl,localizeConfig,subscriptionUrl,localizeUrl,t} from '../../lib/locale';
 import { archiveYearLinks } from '../../lib/routes';
 import { pageRoutes } from '../../lib/page-site';
 import type {Site,Document} from '../../lib/types';
@@ -27,7 +27,8 @@ const tags = ['tags', 'tags-stat', 'stat'].some(hasWidget) ? terms('tags') : [];
 const categories = ['categories', 'stat'].some(hasWidget) ? terms('categories') : [];
 const wechat=sidebar.wechat||{},music=sidebar.music||{};
 const wechatUrl=wechat.url?url(wechat.url):subscriptionUrl(site,lang);
-const years = hasWidget('archives') ? archiveYearLinks(pageRoutes(site), lang, url('/archives/'), posts) : [];
+const archive = hasWidget('archives') ? archiveUrl(site, lang) : undefined;
+const years = archive ? archiveYearLinks(pageRoutes(site), lang, archive, posts, site.config.timezone) : [];
 const custom=(widget:string)=>extra.aside?.[`card_${widget.replace('-','_')}`];
 const commentUrl = hasWidget('comments') && sidebar.newcomment?.newcommentUrl ? url(sidebar.newcomment.newcommentUrl) : '';
 const commentPath=commentUrl.split(/[?#]/)[0].replace(/\/?$/,'/');

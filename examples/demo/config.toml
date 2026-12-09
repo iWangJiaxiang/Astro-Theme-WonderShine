@@ -3,6 +3,7 @@ title = "WonderShine"
 description = "Stories, ideas and everyday moments."
 author = "Alex"
 default_language = "en"
+timezone = "Asia/Shanghai"
 generate_feeds = true
 
 [[taxonomies]]
@@ -37,8 +38,8 @@ package_type = "split"
 [extra.post.post_edit]
 enable = false
 
-[extra.sidebar]
-widget_list = [ "profile", "tags", "recent-posts" ]
+[extra.sidebar.widgets]
+indexWidget = [{ widget = "profile" }, { widget = "tags" }, { widget = "recent-posts" }]
 
 [extra.sidebar.profile]
 profile_desc = "A space for ideas and everyday moments."

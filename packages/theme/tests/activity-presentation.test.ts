@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {activitySummary,formatDateTime,topicStatistics} from '../src/lib/queries';
-import {utcDateTitle} from '../src/lib/date-display';
+import {dateTitle} from '../src/lib/date-display';
 import type {Document,Site} from '../src/lib/types';
 
 const doc=(overrides:Partial<Document>={}):Document=>({id:'source',relativePath:'threads/example/index.md',path:'/threads/example/',url:'/threads/example/',lang:'en',title:'Example',description:'',draft:false,extra:{},taxonomies:{},body:'',html:'',toc:[],aliases:[],translations:[],kind:'thread',slug:'example',weight:0,render:true,transparent:false,paginateBy:0,ancestors:[],frontmatter:{},assets:[],wordCount:0,readingTime:0,...overrides});
@@ -13,9 +13,12 @@ test('seconds use Shanghai time including midnight, without mutating source prec
     assert.match(formatDateTime(original,lang),/2026/);
     assert.match(formatDateTime(original,lang),/00:00:09$/);
   }
-  assert.equal(utcDateTitle(original),'2026-01-01 16:00:09 UTC');
-  assert.equal(utcDateTitle('2026-01-02T00:00:09+08:00'),'2026-01-01 16:00:09 UTC');
-  assert.equal(utcDateTitle('invalid'),undefined);
+  assert.equal(dateTitle(original),'2026-01-02 00:00:09');
+  assert.equal(dateTitle('2026-01-02T00:00:09+08:00'),'2026-01-02 00:00:09');
+  assert.equal(dateTitle(original, 'America/New_York'), '2026-01-01 11:00:09');
+  assert.equal(dateTitle('2026-01-01', 'America/Los_Angeles'), '2026-01-01');
+  for (const lang of ['en', 'zh-CN']) assert.match(formatDateTime('2026-07-01T12:00:00Z', lang, 'America/New_York'), /08:00:00$/);
+  assert.equal(dateTitle('invalid'),undefined);
   assert.equal(formatDateTime('invalid'),'');
   assert.equal(formatDateTime(), '');
 });

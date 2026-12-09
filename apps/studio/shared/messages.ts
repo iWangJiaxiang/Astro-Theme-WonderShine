@@ -1,5 +1,9 @@
 // Application copy only. Site content and stored configuration values are never translated.
 export const english: Record<string, string> = {
+  "站点时区": "Site time zone",
+  "所有语言使用同一时区，例如 Asia/Shanghai 或 America/New_York。": "All languages use this time zone, for example Asia/Shanghai or America/New_York.",
+  "请输入有效的站点时区，例如 Asia/Shanghai": "Enter a valid time zone, for example Asia/Shanghai.",
+  "无法检查全部内容的词条引用，请更新仓库适配器后重试": "The repository adapter must support checking all content before a term can be removed.",
   "保存文章时，选中的新词条会一并写入当前语言的索引。": "New terms you select are added to the index for this language when you save the document.",
   "{path} 的 taxonomies.{kind} 必须是非空词条 ID 的列表": "taxonomies.{kind} in {path} must be a list of nonempty term IDs.",
   "词条索引 {field} 必须是列表": "The term index {field} must be a list.",

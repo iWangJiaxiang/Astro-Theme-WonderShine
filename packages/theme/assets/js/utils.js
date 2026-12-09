@@ -1,4 +1,48 @@
 var btf = {
+    async copyText(text) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {
+            const input = document.createElement('textarea');
+            input.value = text;
+            input.style.cssText = 'position:fixed;opacity:0';
+            const previousFocus = document.activeElement;
+            document.body.append(input);
+            try {
+                input.select();
+                return document.execCommand('copy');
+            } catch {
+                return false;
+            } finally {
+                input.remove();
+                previousFocus?.focus?.({ preventScroll: true });
+            }
+        }
+    },
+
+    async imageToBlob(source) {
+        const image = new Image();
+        image.crossOrigin = 'anonymous';
+        image.src = source;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        canvas.getContext('2d').drawImage(image, 0, 0);
+        return new Promise((resolve, reject) => {
+            canvas.toBlob(blob => {
+                if (blob) resolve(blob);
+                else reject(new Error('Image encoding failed'));
+            }, 'image/png');
+        });
+    },
+
+    async copyPageUrl() {
+        const copied = await btf.copyText(window.location.href);
+        btf.snackbarShow(copied ? GLOBAL_CONFIG.copy.success : GLOBAL_CONFIG.copy.failed);
+    },
+
     // 修改时间显示"最近"
     diffDateExact: function (d, more = false) {
         const dateNow = new Date();
@@ -17,7 +61,7 @@ var btf = {
             const minuteCount = dateDiff / minute;
 
             if (monthCount >= 1) {
-                result = datePost.toLocaleDateString().replace(/\//g, "-");
+                result = datePost.toLocaleDateString(GLOBAL_CONFIG.language, { timeZone: GLOBAL_CONFIG.timeZone }).replace(/\//g, "-");
             } else if (dayCount >= 1) {
                 result = parseInt(dayCount) + " " + GLOBAL_CONFIG.date_suffix.day;
             } else if (hourCount >= 1) {
@@ -142,11 +186,11 @@ var btf = {
             const minuteCount = dateDiff / minute
 
             if (monthCount > 12) {
-                // result = datePost.toLocaleDateString().replace(/\//g, '-')
-                result = datePost.toLocaleDateString()
+
+                result = datePost.toLocaleDateString(GLOBAL_CONFIG.language, { timeZone: GLOBAL_CONFIG.timeZone })
             } else if (dayCount >= 7) {
                 // } else if (monthCount >= 1) {
-                result = datePost.toLocaleDateString().substr(5)
+                result = datePost.toLocaleDateString(GLOBAL_CONFIG.language, { month: 'numeric', day: 'numeric', timeZone: GLOBAL_CONFIG.timeZone })
                 // result = parseInt(monthCount) + ' ' + GLOBAL_CONFIG.date_suffix.month
             } else if (dayCount >= 1) {
                 result = parseInt(dayCount) + '' + GLOBAL_CONFIG.date_suffix.day
@@ -529,35 +573,25 @@ var wjx = {
         ), 500)
     },
 
-    // 下载图片
-    downloadImage: function (imgsrc, name) { //下载图片地址和图片名
-        rm.hideRightMenu();
-        if (rm.downloadimging == false) {
-            rm.downloadimging = true;
-            btf.snackbarShow('正在下载中，请稍后', false, 10000)
-            setTimeout(function () {
-                let image = new Image();
-                // 解决跨域 Canvas 污染问题
-                image.setAttribute("crossOrigin", "anonymous");
-                image.onload = function () {
-                    let canvas = document.createElement("canvas");
-                    canvas.width = image.width;
-                    canvas.height = image.height;
-                    let context = canvas.getContext("2d");
-                    context.drawImage(image, 0, 0, image.width, image.height);
-                    let url = canvas.toDataURL("image/png"); //得到图片的base64编码数据
-                    let a = document.createElement("a"); // 生成一个a元素
-                    let event = new MouseEvent("click"); // 创建一个单击事件
-                    a.download = name || "photo"; // 设置图片名称
-                    a.href = url; // 将生成的URL设置为a.href属性
-                    a.dispatchEvent(event); // 触发a的单击事件
-                };
-                image.src = imgsrc;
-                btf.snackbarShow('图片已添加盲水印，请遵守版权协议');
-                rm.downloadimging = false;
-            }, "10000");
-        } else {
-            btf.snackbarShow('有正在进行中的下载，请稍后再试');
+    async downloadImage(imgsrc, name) {
+        const menu = window.rm;
+        menu?.hideRightMenu();
+        if (menu?.downloadimging) return;
+        if (menu) menu.downloadimging = true;
+        try {
+            const blob = await btf.imageToBlob(imgsrc);
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = name || 'photo';
+            try {
+                link.click();
+            } finally {
+                setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+            }
+        } catch {
+            btf.snackbarShow(GLOBAL_CONFIG.i18n.download_failed);
+        } finally {
+            if (menu) menu.downloadimging = false;
         }
     },
 

@@ -34,6 +34,9 @@ export class LocalRepository implements Repository {
   }
   private async safePath(path: string): Promise<string> {
     validateRepositoryPath(path);
+    return this.checkedLocation(path);
+  }
+  private async checkedLocation(path: string): Promise<string> {
     const root = await realpath(resolve(this.root));
     let current = root;
     for (const part of path.split('/')) {
@@ -45,7 +48,11 @@ export class LocalRepository implements Repository {
     return current;
   }
   private async readText(path: string): Promise<Pick<FileSnapshot, 'path' | 'text'> | null> {
-    const file = await this.safePath(path);
+    validateRepositoryPath(path);
+    return this.readDiscoveredText(path);
+  }
+  private async readDiscoveredText(path: string): Promise<Pick<FileSnapshot, 'path' | 'text'> | null> {
+    const file = await this.checkedLocation(path);
     try {
       const info = await lstat(file);
       if (!info.isFile()) throw new StudioError(400, '请选择文件');
@@ -64,24 +71,23 @@ export class LocalRepository implements Repository {
   }
   async list(): Promise<FileSnapshot[]> { return this.listFiles(path => this.read(path)); }
   async listForSummary(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]> { return this.listFiles(path => this.readText(path)); }
-  private async listFiles<T>(read: (path: string) => Promise<T | null>): Promise<T[]> {
+  async listContentForValidation() {
+    return this.listFiles(path => this.readDiscoveredText(path), ['content']);
+  }
+  private async listFiles<T>(read: (path: string) => Promise<T | null>, directories = ['content/articles', 'content/pages', 'content/collections', 'content/threads', 'content/topics']): Promise<T[]> {
     const files: T[] = [];
     const walk = async (directory: string): Promise<void> => {
       let entries;
-      try { entries = await readdir(join(this.root, directory), { withFileTypes: true }); }
+      try { entries = await readdir(await this.checkedLocation(directory), { withFileTypes: true }); }
       catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error; }
       for (const entry of entries) {
         if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue;
         const path = `${directory}/${entry.name}`;
         if (entry.isDirectory()) await walk(path);
-        else if (entry.name.endsWith('.md')) { const file = await read(path); if (file) files.push(file); }
+        else if (entry.isFile() && entry.name.endsWith('.md')) { const file = await read(path); if (file) files.push(file); }
       }
     };
-    for (const kind of ['articles', 'pages', 'collections', 'threads', 'topics']) {
-      // Check the top directory too, so a symlink cannot be used to list secrets.
-      await this.safePath(`content/${kind}/placeholder.md`);
-      await walk(`content/${kind}`);
-    }
+    for (const directory of directories) await walk(directory);
     return files;
   }
   async listMedia(): Promise<MediaListing> { return listMediaFiles(this.root); }

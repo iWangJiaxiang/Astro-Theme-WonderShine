@@ -1,5 +1,4 @@
-import { vditorRoot } from '../server/vendor.js';
-import { join } from 'node:path';
+import { copyEditorAssets } from '../server/vendor.js';
 import { fileURLToPath } from 'node:url';
 import { build, type Plugin } from 'esbuild';
 import { mkdir, cp, readFile, writeFile, rm } from 'node:fs/promises';
@@ -18,8 +17,7 @@ const excludeInProcessTransport: Plugin = {
 const shared = { bundle: true, platform: 'node' as const, target: 'node20', plugins: [excludeInProcessTransport], format: 'esm' as const,
   banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" } };
 await build({ ...shared, entryPoints: ['server/standalone.ts'], outfile: 'dist/server.mjs' });
-await mkdir('dist/client/vendor/vditor', { recursive: true });
-await cp(join(vditorRoot,'dist'), 'dist/client/vendor/vditor/dist', { recursive: true });
+await copyEditorAssets('dist/client/vendor/vditor');
 await rm('dist/makers', { recursive: true, force: true });
 await mkdir('dist/makers/cloud-functions/api', { recursive: true });
 await cp('dist/client', 'dist/makers', { recursive: true });

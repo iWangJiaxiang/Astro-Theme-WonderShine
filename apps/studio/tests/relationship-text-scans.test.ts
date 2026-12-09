@@ -131,6 +131,8 @@ for (const summaryOnly of [true, false]) {
     assert.deepEqual((await prepare()).changes, {});
     replace([{ path: threadPath, text: document('taxonomies.tags=["Changed"]') }]);
     await assert.rejects(prepare(), /未配置/);
+    replace([{ path: 'content/threads/note/index-backup.md', text: document('taxonomies.tags=["Research"]') }]);
+    await assert.rejects(prepare(), /未配置/);
     replace([{ path: threadPath, text: document('invalid TOML') }]);
     await assert.rejects(prepare(), /TOML/);
   });
@@ -214,6 +216,8 @@ test('operations with no relationship scan retain their early returns', async ()
   await validateContentRelations(repository, threadPath, document('title="No topics"'));
   await topicChanges(repository, topicPath, { path: topicPath, text: topic(), revision: 'current' }, {}, now);
   await prepareThreadTaxonomies(repository, threadPath, { path: threadPath, text: thread(), revision: 'current' }, {});
+  await prepareThreadTaxonomies(repository, threadPath, null, { 'taxonomies.tags': ['Research'] });
+  await prepareThreadTaxonomies(repository, 'content/threads/note/index.en.md', null, { 'taxonomies.tags': [] });
   assert.equal(counts.summary, 0);
   assert.equal(counts.full, 0);
 });

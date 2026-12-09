@@ -25,7 +25,7 @@ const years = new Map<string, Document[]>();
 if (type === 'archives') {
   for (const post of items) {
     if (!post.date) continue;
-    const year = archiveMonth(post.date).split('-')[0];
+    const year = archiveMonth(post.date, site.config.timezone).split('-')[0];
     const group = years.get(year);
     if (group) group.push(post);
     else years.set(year, [post]);
@@ -34,7 +34,7 @@ if (type === 'archives') {
 const terms = taxonomyList ? taxonomyTerms(site, lang, route.taxonomy || 'tags', true) : [];
 ---
 <main class={`layout ${taxonomyList?'hide-aside':config.extra.sidebar.location}`} id="content-inner"><div id={taxonomyList?'page':taxonomy?'category':'archive'}>
-  {taxonomyList?<><h1 class="page-title" style="display:inline">{tr(route.taxonomy||'tags')}</h1><div class="category-lists"><div class="tag-cloud-list is-center">{terms.map(term=><a style="font-size:1em" href={term.url} id={term.term}><span style="font-size:22px" class="tags-punctuation">{term.name}</span><span class="tagsPageCount">{term.count}</span></a>)}</div></div></>:
+  {taxonomyList?<><h1 class="page-title" style="display:inline">{route.title === route.taxonomy ? tr(route.title) : route.title}</h1><div class="category-lists"><div class="tag-cloud-list is-center">{terms.map(term=><a style="font-size:1em" href={term.url} id={term.term}><span style="font-size:22px" class="tags-punctuation">{term.name}</span><span class="tagsPageCount">{term.count}</span></a>)}</div></div></>:
   taxonomy?<><ContentBar site={site} lang={lang} taxonomy={route.taxonomy} current={route.term}/><div class="recent-posts" id="recent-posts"><PostCards site={site} items={items} lang={lang}/><Pagination {...route} site={site}/></div></>:
   <><div class="article-sort-title">{tr('articles')}<sup>{all.length}</sup></div>{siteFeedFilenames(site.config,lang).includes('articles.xml')&&<a href={localeHome(lang,site)+'articles.xml'}>{tr('articles')} RSS ↗</a>}{[...years].map(([year, posts])=><div class="article-sort"><div class="article-sort-item year" id={year}>{year}</div>{posts.map(post=><div class="article-sort-item"><a class="article-sort-item-img" href={post.url} title={post.title}><ResponsiveImage site={site} src={cover(post,site)} alt={post.title} width={320} sizes="160px"/></a><div class="article-sort-item-info"><a class="article-sort-item-title" href={post.url} title={post.title}>{post.title}</a><div class="article-sort-item-tags">{(post.taxonomies.tags||[]).map(term=><a class="article-meta__tags" href={url(`/tags/${taxonomySlug(site,term)}/`)}><span class="tags-punctuation">{taxonomyName(site,'tags',term,lang)}</span></a>)}<span class="article-meta__link">•</span></div></div></div>)}</div>)}{!items.length&&<LocalizedEmpty site={site} lang={lang} document={route.document}/>}<Pagination {...route} site={site}/></>}
 </div>{!taxonomyList&&config.extra.sidebar.location!=='hide-aside'&&<Sidebar site={site} lang={lang} kind={taxonomy?'taxonomyWidget':'indexWidget'}/>}</main>

@@ -15,6 +15,6 @@ const reward=config.extra.about_reward.reward,share=config.extra.post.share_righ
   <div class:list={[{'shareRight':style==='one'}]}>
     {share.mobile_edit&&<div class="copyright-link mobile"><div class="copyright-qrcode"><button type="button" class="copyright-button" aria-label={tr('ui_read_this_article_on_your_phone')}><i class="icon-qrcode"></i></button><div class="copyright-main"><div class="copyright-main-all"><div id="qrcode"></div><div class="reward-dec">{tr('ui_read_this_article_on_your_phone')}</div></div></div></div></div>}
     {share.weibo_edit&&<div class="copyright-link weibo"><a class="copyright-button" rel="noopener external nofollow noreferrer" target="_blank" href={`https://service.weibo.com/share/share.php?title=${encodeURIComponent(doc.title)}&url=${encodeURIComponent(new URL(doc.url,config.base_url).href)}`} title={tr('ui_share_to_weibo')}><i class="icon-weibo" style="font-size:22px"></i></a></div>}
-    {share.copyurl_edit&&<div class="copyright-link copyurl"><button class="copyright-button" id="post-share-url" onclick="rm.copyPageUrl()" title={tr('ui_copy_link')}><i class="icon-link"></i></button></div>}
+    {share.copyurl_edit&&<div class="copyright-link copyurl"><button class="copyright-button" id="post-share-url" onclick="btf.copyPageUrl()" title={tr('ui_copy_link')}><i class="icon-link"></i></button></div>}
   </div>
 </div>

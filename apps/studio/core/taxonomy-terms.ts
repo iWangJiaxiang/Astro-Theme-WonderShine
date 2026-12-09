@@ -5,7 +5,6 @@ import { settingsSchemas } from '../shared/settings.js';
 import { getValue, patchToml, splitDocument } from './content.js';
 import { StudioError } from './errors.js';
 import { settingsSource } from './localized-settings.js';
-import { listRepositoryText } from './repository-text.js';
 import { threadLanguages } from './threads.js';
 
 const kinds = ['tags', 'categories'] as const;
@@ -116,14 +115,10 @@ export async function guardTermRemoval(repository: Repository, data: unknown, ch
       affected.set(locale, [...removals.keys()].filter(kind => getValue(fields, ['post', kind]) === undefined));
     }
   }
-  const documents = await listRepositoryText(repository);
-  // Library listings omit the site's root section and its translations.
-  for (const [locale, fields] of affected) {
-    if (!fields.length) continue;
-    const path = locale === languages.defaultLanguage ? 'content/_index.md' : 'content/_index.' + locale + '.md';
-    const root = await repository.read(path);
-    if (root) documents.push(root);
+  if (!repository.listContentForValidation) {
+    throw new StudioError(409, '无法检查全部内容的词条引用，请更新仓库适配器后重试');
   }
+  const documents = await repository.listContentForValidation();
   for (const file of documents) {
     const fields = affected.get(documentLanguage(file.path, languages));
     if (!fields?.length || !file.path.startsWith('content/') || !file.path.endsWith('.md')) continue;
