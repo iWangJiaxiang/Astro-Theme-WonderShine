@@ -10,7 +10,10 @@ function site(overrides:Partial<Site>={}):Site {
   return {root:'/nonexistent-isolated-site',config:{title:'中文站',default_language:'zh-CN',languages:{en:{title:'English site'}},extra:{site:{author:{name:'作者'}},locale:{en:{site:{author:{name:'Author'}}}}}},data:{menu:{nav_menu:[{name:'默认'}]}},localizedData:{en:{menu:{nav_menu:[{name:'Isolated fixture'}]}}},documents:[],sections:[],languages:['zh-CN','en'],defaultLanguage:'zh-CN',assets:[],...overrides};
 }
 test('language config merges defaults and locale properties without mutating source',()=>{
-  const source=site();const english=localizeConfig(source,'en');
+  const source = site();
+  source.config.languages.en.extra = { site: { logo: '/english.svg', author: { name: 'Language default' } } };
+  const english = localizeConfig(source, 'en');
+  assert.equal(english.extra.site.logo, '/english.svg');
   assert.equal(english.title,'English site');assert.equal(english.extra.site.author.name,'Author');
   assert.ok(english.extra.site.logo);assert.ok(english.extra.post.abstract);
   assert.equal(source.config.extra.site.author.name,'作者');
