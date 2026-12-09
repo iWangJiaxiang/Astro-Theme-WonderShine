@@ -6,7 +6,7 @@ import { loadSite, paginationSize } from '../src/lib/content';
 import { subscriptionUrl } from '../src/lib/locale';
 import { feeds, renderFeed } from '../src/lib/feeds';
 import { activeTimestamp, articles, descendants, events, internalReference, isPublic, threads, taxonomySlug, topicItems, topics } from '../src/lib/queries';
-import { routes } from '../src/lib/routes';
+import { archiveYearLinks, routes } from '../src/lib/routes';
 import type { Document, Site } from '../src/lib/types';
 
 const repository = path.resolve(import.meta.dirname, '../..');
@@ -22,6 +22,16 @@ function fixture(documents: Document[] = [], sections: Document[] = []): Site {
     languages: { en: { title: 'English', description: 'English summary', taxonomies: [{ name: 'tags', feed: true }] } },
     extra: { activity: { enable: true }, feed: { full_content_in_feed: false } } }, data: {}, localizedData: {}, documents, sections, languages: ['zh-CN', 'en'], defaultLanguage: 'zh-CN', assets: [] };
 }
+
+test('archive links target the first real page for each displayed year', () => {
+  const archive = document('archive', { kind: 'section', layout: 'archives', url: '/history/', paginateBy: 1 });
+  const newest = document('newest', { date: '2022-12-31T16:01:00Z' });
+  const older = document('older', { date: '2021-05-01' });
+  const site = fixture([newest, older], [archive]);
+  assert.deepEqual([...archiveYearLinks(routes(site), 'zh-CN', archive.url, site.documents)], [
+    ['2023', '/history/#2023'], ['2021', '/history/page/2/#2021'],
+  ]);
+});
 
 test('one visibility boundary excludes drafts, future dates, hidden pages and private ancestors', () => {
   const parent = document('private', { kind: 'section', relativePath: 'private/_index.md', draft: true });

@@ -171,9 +171,10 @@ export class ContentService {
     const { metadata, header, start, end } = splitDocument(text);
     let articleDate: string | undefined;
     if (isArticlePath(path)) {
+      const storedDate = metadata.date instanceof Date ? metadata.date.toISOString() : metadata.date;
       if (typeof effectiveChanges.date === 'string' && effectiveChanges.date) {
         articleDate = effectiveChanges.date;
-      } else if (text !== current?.text || !metadata.date) {
+      } else if (text !== current?.text || typeof storedDate !== 'string' || !Number.isFinite(Date.parse(storedDate))) {
         // An unchanged branch-save retry must reuse the already saved publication date.
         articleDate = now;
         text = text.slice(0, start) + patchToml(header, { date: now }) + text.slice(end);

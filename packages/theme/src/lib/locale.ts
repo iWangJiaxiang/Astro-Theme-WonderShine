@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { parse } from 'smol-toml';
 import { defaultFeedFilename, siteFeedFilenames } from './feed-config';
 import { themePath } from './theme-paths';
+import { localeConfig, mergeData } from './content';
 import type { Site, Document } from './types';
 import { pageRoutes } from './page-site';
 import { isPublic, taxonomySlug } from './queries';
@@ -22,25 +23,14 @@ function readToml(file: string): Dictionary {
   tomlFiles.set(file, { version, data });
   return data;
 }
-export function mergeLocale(base: Dictionary, overlay: Dictionary): Dictionary {
-  const result = { ...base };
-  for (const [key, value] of Object.entries(overlay)) {
-    result[key] = value && typeof value === 'object' && !Array.isArray(value) &&
-      base[key] && typeof base[key] === 'object' && !Array.isArray(base[key])
-      ? mergeLocale(base[key], value) : value;
-  }
-  return result;
-}
 export function localizeConfig(site: Site, lang: string): Dictionary {
   const defaults = readToml(themePath('defaults/config.toml')).extra || {};
   const skeleton = {site:{logo:'/img/logo.webp',analytics:{},author:{}},style:{theme_light_skin:'#425AEF',theme_dark_skin:'#f2b94b',color_scheme:'system',translate:{}},nav:{right:{}},tool:{rightside:{},right_menu:{},nav_music:{},snackbar:{}},other:{loading_box:{},lazyload:{}},post:{abstract:{},copyrights:{}},sidebar:{},footer:{},about:{},about_reward:{},comments:{barrage:{}},activity:{},lib:{},code:{},top:{global_background:{}}};
-  const config:Dictionary = {...site.config,extra:mergeLocale(mergeLocale(skeleton,defaults),site.config.extra || {})};
-  const language = config.languages?.[lang] || {};
-  return { ...config, ...language,
-    extra: mergeLocale(config.extra || {}, config.extra?.locale?.[lang] || {}) };
+  const extra = mergeData(mergeData(skeleton, defaults), site.config.extra || {});
+  return localeConfig({ ...site, config: { ...site.config, extra } }, lang);
 }
 export function localizeData(site: Site, lang: string): Dictionary {
-  return site.localizedData?.[lang] || mergeLocale(site.data || {}, readToml(resolve(site.root || '.',`data.${lang}.toml`)));
+  return site.localizedData?.[lang] || mergeData(site.data || {}, readToml(resolve(site.root || '.',`data.${lang}.toml`)));
 }
 export function t(key: string, lang: string, site?: Site, kind = 'theme', count?: number): string {
   const config = site?.config || {};

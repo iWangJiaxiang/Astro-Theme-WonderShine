@@ -75,16 +75,29 @@ export function feeds(site: Site): Feed[] {
       }
     }
   }
+  const sectionsBySource = new Map(site.sections.map(section => [section.relativePath, section]));
+  const sectionFeeds = new Map<Document, { names: string[]; docs: Document[] }>();
   for (const section of site.sections) {
     const names = sectionFeedFilenames(site, section);
     if (!names.length) continue;
+    if (section.url === localeHome(section.lang, site) && siteFeedFilenames(site.config, section.lang).length) continue;
+    sectionFeeds.set(section, { names, docs: [] });
+  }
+  if (sectionFeeds.size) {
+    for (const doc of site.documents) {
+      let visibleThroughChildren = true;
+      for (let index = doc.ancestors.length - 1; index >= 0; index--) {
+        const section = sectionsBySource.get(doc.ancestors[index]);
+        if (section) {
+          const feed = sectionFeeds.get(section);
+          if (feed && (visibleThroughChildren || section.layout === 'collection-detail')) feed.docs.push(doc);
+        }
+        if (!section?.transparent) visibleThroughChildren = false;
+      }
+    }
+  }
+  for (const [section, { names, docs }] of sectionFeeds) {
     const localeRoot = localeHome(section.lang, site);
-    if (section.url === localeRoot && siteFeedFilenames(site.config, section.lang).length) continue;
-    const docs = site.documents.filter(doc => {
-      const position = doc.ancestors.indexOf(section.relativePath);
-      return position >= 0 && (section.layout === 'collection-detail' ||
-        doc.ancestors.slice(position + 1).every(parent => site.sections.find(item => item.relativePath === parent)?.transparent));
-    });
     const source = [section, ...section.translations].map(doc => doc.relativePath).sort()[0];
     const scope = section.url === localeRoot ? ['site'] : ['section', source];
     addScope(scope, section.url.slice(1), section.lang, names, docs, {
