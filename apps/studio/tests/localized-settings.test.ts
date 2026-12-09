@@ -92,3 +92,28 @@ test('explicit default-language settings also conflict when language configurati
 test('locale merge replaces arrays and preserves explicit false, zero, empty and null values', () => {
   assert.deepEqual(mergeLocaleData({ a: { x: 1, y: [1], z: true }, title: 'Base' }, { a: { y: [], z: false }, title: '', count: 0, extra: null }), { a: { x: 1, y: [], z: false }, title: '', count: 0, extra: null });
 });
+
+test('writing and retiring taxonomy terms respects references, language inheritance and atomic saves', async t => {
+  const { repo, content } = await fixture(t);
+  const path = 'content/articles/story.md';
+  const changes = { title: 'Story', 'taxonomies.tags': ['r', 'new'], 'taxonomies.categories': ['missing'] };
+  await assert.rejects(content.saveDocument(path, changes, 'Body', null, undefined, { tags: ['new'] }), /不存在的词条/);
+  assert.equal(await repo.read(path), null);
+  assert.doesNotMatch((await repo.read('data.toml'))!.text, /"new"/);
+
+  await content.saveDocument(path, changes, 'Body', null, undefined, { tags: ['new', 'unselected'], categories: ['missing'] });
+  const settings = await content.settings('taxonomies');
+  assert.deepEqual((settings.values['post.tags'] as { id: string }[]).map(row => row.id), ['r', 'new']);
+  await content.saveSettings('taxonomies', { 'post.tags': [{ id: 'r', name: 'Research' }, { id: 'new', name: 'New name' }] }, settings.revision);
+  await repo.write('content/articles/draft.en.md', '+++\ndate=2020-01-01\ndraft=true\ntaxonomies.tags=["new"]\n+++\n', null);
+  const article = await content.document(path);
+  await content.saveDocument(path, { 'taxonomies.tags': [] }, article.body, article.revision);
+  const fresh = await content.settings('taxonomies');
+  await assert.rejects(content.saveSettings('taxonomies', { 'post.tags': [] }, fresh.revision), /仍被/);
+  await assert.rejects(content.saveSettings('taxonomies', { 'post.tags': ['same', 'same'] }, fresh.revision), /唯一/);
+  const english = await content.settings('taxonomies', 'en');
+  await content.saveSettings('taxonomies', { 'post.tags': [{ id: 'new', name: 'English' }] }, english.revision, 'en');
+  await content.saveSettings('taxonomies', { 'post.tags': [] }, fresh.revision);
+  assert.deepEqual((await content.settings('taxonomies')).values['post.tags'], []);
+  assert.deepEqual((await content.settings('taxonomies', 'en')).values['post.tags'], [{ id: 'new', name: 'English', index: 0 }]);
+});

@@ -16,7 +16,7 @@ async function site(t, values = {}) {
   const root = await mkdtemp(join(tmpdir(), 'studio-templates-'));
   t.after(async () => { await rm(root, { recursive: true, force: true }); await rm(root + '.studio-revisions-v1', { recursive: true, force: true }); });
   await writeFile(join(root,'config.toml'), 'base_url="https://example.com"\ndefault_language="zh-CN"\n[languages.en]\ntitle="English"\n');
-  await writeFile(join(root,'data.toml'), '');
+  await writeFile(join(root,'data.toml'), 'post.tags=["design"]\npost.categories=["template-regression"]\n');
   for (const [file, layout, route, body] of [['content/_index.md','index','/',''],['content/articles/_index.md','archives','/articles/',''],['content/pages/wechat.md','wechat','/wechat/',''],['content/pages/subscribe.md','empty','/subscribe/','{{ subscribe_list() }}']]) {
     await mkdir(join(root,file,'..'),{recursive:true});
     await writeFile(join(root,file), '+++\ntitle="Fixture"\nlayout="'+layout+'"\npath="'+route+'"\n+++\n'+body);

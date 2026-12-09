@@ -9,6 +9,7 @@ import { threadLanguages, threadWriteGuard, threadRouteChanges } from './threads
 import { taxonomyNames, validateThreadTaxonomies } from './thread-taxonomies.js';
 import { validateContentRelations } from './content-relations.js';
 import { StudioError } from './errors.js';
+import { prepareDocumentTerms } from './taxonomy-terms.js';
 import { localeSectionWrites } from './content-locales.js';
 
 interface Translatable { title: string; description: string; body: string }
@@ -158,7 +159,10 @@ export class TranslationService {
     }
     const text = updateDocument(`+++\n${header}\n+++\n`, changes, translated.body);
     const sections = await localeSectionWrites(this.repository, target.path);
-    const saved = await this.repository.writeBatch([{ path: target.path, text, expectedRevision: null }, ...sections.entries], async repository => {
+    const documents = [{ path: target.path, text, expectedRevision: null }, ...sections.entries];
+    const terms = await prepareDocumentTerms(this.repository, documents);
+    const saved = await this.repository.writeBatch(documents, async repository => {
+      await terms.guard?.(repository);
       await sections.guard(repository);
       if ((await repository.read(input.path))?.revision !== input.revision) throw new StudioError(409, '原文已更新，请重新加载后翻译');
       const latestConfig = await repository.read('config.toml');

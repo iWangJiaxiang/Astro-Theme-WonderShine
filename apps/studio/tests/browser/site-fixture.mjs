@@ -1,6 +1,7 @@
 import { cp, mkdir, writeFile, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { parse } from 'smol-toml';
 import sharp from 'sharp';
 import { patchToml } from '../../server/content.ts';
 export async function prepareBrowserFixture(site) {
@@ -9,9 +10,11 @@ export async function prepareBrowserFixture(site) {
   const assetRoot=join(site,'public');await mkdir(join(assetRoot,'img'),{recursive:true});
   const image=await sharp(await readFile(new URL('../../../../packages/theme/assets/img/logo.svg',import.meta.url))).webp().toBuffer();
   await writeFile(join(assetRoot,'img/logo.webp'),image);
-  await writeFile(join(site,'data.toml'),patchToml(await readFile(join(site,'data.toml'),'utf8'),{
-    'post.tags':[{id:'tech',name:'技术'},{id:'project',name:'项目'}],
-    'post.categories':[{id:'misc',name:'杂项'}],
+  const source = await readFile(join(site,'data.toml'),'utf8');
+  const { post } = parse(source);
+  await writeFile(join(site,'data.toml'),patchToml(source,{
+    'post.tags':[...post.tags,{id:'tech',name:'技术'},{id:'project',name:'项目'}],
+    'post.categories':[...post.categories,{id:'misc',name:'杂项'}],
     'equipment.groups':[{name:'Work',items:[{name:'Example laptop'}]},{name:'Travel',items:[]}],
     'skill.items':[{name:'Example skill',svg_symbol_id:'javascript'}],
     'menu.nav_menu':[{name:'Explore',menus:[{name:'Home',href:'/',icon:'icon-home'}]}],

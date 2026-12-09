@@ -392,6 +392,19 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
     function selectOptions(path: string): Choice[] {
       return translateOptions(isPage && path === "layout" ? childLayoutChoices : documentChoices[path]);
     }
+    const newTerms = ref<Record<string, string[]>>({});
+    function termCreation(path: string) {
+      if (path !== "taxonomies.tags" && path !== "taxonomies.categories") return {};
+      const kind = path.slice("taxonomies.".length);
+      return {
+        createHint: t("保存文章时，选中的新词条会一并写入当前语言的索引。"),
+        createOption: async (id: string) => {
+          const ids = newTerms.value[kind] ?? [];
+          if (!ids.includes(id)) newTerms.value = { ...newTerms.value, [kind]: [...ids, id] };
+          return { value: id, label: id };
+        },
+      };
+    }
     async function loadChoices(refresh = false) {
       choicesLoading.value = true;
       choicesError.value = "";
@@ -411,13 +424,13 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         );
         const tags = taxonomyChoices(
           settings.values["post.tags"],
-          items.flatMap((item) => item.tags),
+          [],
         );
         choices.value = {
           "taxonomies.tags": tags,
           "taxonomies.categories": taxonomyChoices(
             settings.values["post.categories"],
-            items.flatMap((item) => item.categories),
+            [],
           ),
           // Display tags are literal labels in collection templates, unlike taxonomy IDs.
           "extra.tags": taxonomyChoices(undefined, [
@@ -517,6 +530,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         baseline: baseline.value,
         originalBody: originalBody.value,
         dateEdited: dateEdits.value > 0,
+        newTerms: newTerms.value,
         aiChoiceMade: aiChoiceMade.value,
         aiEditPrompt: aiEditPrompt.value,
       });
@@ -624,6 +638,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         aiEditPrompt.value = draft.aiEditPrompt === true;
         body.value = draft.body;
         values.value = draft.values;
+        newTerms.value = draft.newTerms ?? {};
         // Preserve the saved revision: stale recovered drafts must conflict, never overwrite a newer file.
         revision.value = draft.revision;
         baseline.value = draft.baseline;
@@ -874,6 +889,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         const result = await api<SaveResult & { articleDate?: string }>("/document", "PUT", {
           path: props.path,
           body: submittedBody,
+          newTerms: newTerms.value,
           changes: {
             ...changes.value,
             ...(submissionDate && { date: submissionDate }),
@@ -887,6 +903,15 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
           revision: revision.value,
           saveMode: saveMode.value,
         });
+        for (const [kind, ids] of Object.entries(newTerms.value)) {
+          const path = "taxonomies." + kind;
+          const registered = ids.filter(id => submittedValues[path]?.includes(id));
+          if (!registered.length) continue;
+          const options = choices.value[path] ?? [];
+          const missing = registered.filter(id => !options.some(option => option.value === id));
+          choices.value[path] = [...options, ...missing.map(id => ({ value: id, label: id }))];
+          newTerms.value[kind] = ids.filter(id => !registered.includes(id));
+        }
         autosavePaused.value = false;
         revision.value = result.revision;
         if (submissionDate && !values.value.date) values.value.date = submissionDate;
@@ -1570,6 +1595,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                   element(ChoiceSelect, {
                     compact: true,
                     icon: "tag",
+                    ...termCreation("taxonomies.tags"),
                     modelValue: values.value["taxonomies.tags"] || [],
                     options: choices.value["taxonomies.tags"] || [],
                     disabled: busy.value || choicesLoading.value,
@@ -2018,6 +2044,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                         { key: field.path },
                         field.kind === "structured"
                           ? element(ChoiceSelect, {
+                              ...termCreation(field.path),
                               modelValue:
                                 values.value[field.path] ?? field.default,
                               options: choices.value[field.path] || [],

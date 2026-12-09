@@ -146,6 +146,7 @@ test('section feeds include transparent descendants without pulling in independe
 
 test('feed rendering respects locale, XML escaping, limits, authors and full-content preference', () => {
   const site = fixture([document('A < B', { title: 'A < B', description: 'One & two', html: '<p>Complete body</p>', frontmatter: { authors: ['Writer & Editor'] } }), document('second')]);
+  site.config.languages.en.base_url = 'https://unused.example';
   site.config.feed_limit = 1;
   const atom = feeds(site).find(feed => feed.path === 'atom')!;
   const rendered = renderFeed(site, atom);
@@ -162,6 +163,8 @@ test('feed rendering respects locale, XML escaping, limits, authors and full-con
   assert.match(rss(), /hreflang="en" href="https:\/\/example.test\/en\/rss.xml"/);
   site.config.languages.en.feed_filenames = ['atom.xml'];
   assert.doesNotMatch(rss(), /hreflang="en"/);
+  assert.ok(english.includes('https://example.test/en/atom.xml'));
+  assert.ok(!english.includes('unused.example'));
   assert.match(english, /<title>English<\/title>/);
   assert.match(english, /<subtitle>English summary<\/subtitle>/);
   assert.match(english, /xml:lang="en"/);
@@ -171,6 +174,7 @@ test('feed limits and Atom updates preserve subsecond publication times', () => 
   const newer = document('z', { date: '2020-01-01T00:00:00.200Z' });
   const older = document('a', { date: '2020-01-01T00:00:00.100Z' });
   const site = fixture([older, newer]);
+  site.config.languages.en.base_url = 'https://unused.example';
   site.config.feed_limit = 1;
   for (const feed of feeds(site).filter(feed => ['rss', 'atom'].includes(feed.path))) {
     const source = renderFeed(site, feed);
