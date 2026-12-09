@@ -350,6 +350,7 @@ test('Apple CI selects build and interaction coverage from changed paths', () =>
   assert.deepEqual(appleChecks(['packages/theme/styles/home.css', 'apps/studio/README.md']), none);
   assert.deepEqual(appleChecks(['apps/studio/core/topics.ts']), { ...none, ios: true, mac: true });
   assert.equal(appleChecks(['apps/studio/src/workspace.css']).accessibility, true);
+  assert.deepEqual(appleChecks(['apps/studio/platform/git-engine.ts']), { ...none, mac: true, ios: true, webview: true });
   assert.deepEqual(appleChecks(['apps/studio/tests/native/macos-ui.js']), { ...none, mac: true, webview: true });
   assert.deepEqual(appleChecks(['apps/studio/tests/native/ios-accessibility/run.sh']), { ...none, ios: true, accessibility: true });
   for (const paths of [null, ['package-lock.json'], ['apps/studio/platform/NativeConnection.tsx'], ['.github/workflows/studio.yml']]) {

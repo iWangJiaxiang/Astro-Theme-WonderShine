@@ -37,7 +37,6 @@
     await new Promise(resolve => setTimeout(resolve, 100));
   };
   const configField = async (label, value) => {
-    delete document.querySelector('[data-smoke-input]')?.dataset.smokeInput;
     const node = await wait(() => [...document.querySelectorAll('.native-ai-settings label')].find(node => node.querySelector('span')?.textContent === label)?.querySelector('input'), label);
     node.dataset.smokeInput = 'active'; await input('[data-smoke-input="active"]', value); delete node.dataset.smokeInput;
   };

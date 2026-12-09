@@ -702,6 +702,14 @@ jobs:
           name: studio-ios-screenshots
           path: apps/studio/test-results/ios-simulator/
           retention-days: 7
+      - name: Preserve raw XCTest results for failed acceptance
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: studio-ios-xcresults
+          path: ${{ runner.temp }}/connection-*.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
   testflight:
     needs: [prepare, verify, ios, ios-simulator]
     if: >-

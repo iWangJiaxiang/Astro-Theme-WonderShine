@@ -16,7 +16,7 @@ heights=()
 failed=0
 for size in large accessibility-extra-large; do
   xcrun simctl ui "$udid" content_size "$size"
-  bundle="$results/connection-$size.xcresult"
+  bundle="$RUNNER_TEMP/connection-$size.xcresult"
   result=0
   xcodebuild test-without-building -xctestrun "${plans[0]}" \
     -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
