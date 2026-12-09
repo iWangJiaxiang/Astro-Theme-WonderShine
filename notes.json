@@ -52,9 +52,9 @@
   "checks": [
     {
       "area": "code",
-      "checked_at": "2026-12-08",
-      "result": "Tasks 3/7/2: CSS fix and upgrade guide verified; #66 merged. Commented #64 recommending closure. Fallbacks: reviewed channel tests, image workers/dedup, completed backlog, Windows migration CI and pagination bounds. No independent change warranted.",
-      "follow_up": "Await maintainer closure decisions. No installs/builds/tests run: remote CI required. Monthly summary corrected for merged #66."
+      "checked_at": "2026-12-09",
+      "result": "Tasks 9/5/8: reviewed query races/tests, autosave/media-tree, summary slices and 1000-document budgets; no independent fix verified. Fallbacks 10/7/4: no new backlog; upgrade steps explicit; CI covers builds/tests/package/browser/Windows. Consolidate duplicate #63 summary.",
+      "follow_up": "No open PRs or new issue activity. Await maintainer closure decisions; no installs/builds/tests run (remote CI required)."
     }
   ],
   "completed_actions": [],
