@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -86,17 +86,21 @@ test('persistent server saves content, language sections and referenced media to
   run('add', '.'); run('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'seed');
   await mkdir(join(root, 'public/uploads'), { recursive: true });
   await writeFile(join(root, 'public/uploads/new cover (1).png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNwinr/HwAE+AKLJh4rzQAAAABJRU5ErkJggg==', 'base64'));
+  await copyFile(join(root, 'public/uploads/new cover (1).png'), join(root, 'public/uploads/wide.png'));
   const repository = new GitWorkspaceRepository({directory: root, url:'https://git.example.test/blog.git', branch:'main', username:'test',token:'',name:'Test',email:'test@example.com'});
   const content = new ContentService(repository);
   const path = 'content/articles/example/index.en.md';
   const head = run('rev-parse', 'HEAD');
-  const result = await content.saveDocument(path, {title:'English',draft:true,'extra.cover':'/uploads/new cover (1).png'}, '![Image](</uploads/new cover (1).png>)', null, 'branch');
+  const body = '![Image](</uploads/new cover (1).png>)\n\n<picture><source srcset="/uploads/wide.png 960w"></picture>';
+  const result = await content.saveDocument(path, {title:'English',draft:true,'extra.cover':'/uploads/new cover (1).png'}, body, null, 'branch');
   assert.equal(result.branchPending, undefined);
   assert.ok(result.branch);
   assert.equal(run('rev-parse', 'HEAD'), head);
   assert.match(run('show', `${result.branch}:${path}`), /English/);
-  assert.ok(run('ls-tree', '-r', result.branch!).includes('public/uploads/new cover (1).png'));
-  const unchanged = await content.saveDocument(path, {}, '![Image](</uploads/new cover (1).png>)', result.revision, 'branch');
+  const branchFiles = run('ls-tree', '-r', result.branch!);
+  assert.ok(branchFiles.includes('public/uploads/new cover (1).png'));
+  assert.ok(branchFiles.includes('public/uploads/wide.png'));
+  const unchanged = await content.saveDocument(path, {}, body, result.revision, 'branch');
   assert.equal(unchanged.commit, result.commit);
   const old = (await repository.read(path))!;
   await repository.write(path, old.text + '\nNewer client edit', old.revision);
@@ -120,6 +124,13 @@ test('media references preserve structured filenames, markdown references and HT
   assert.ok(values.includes('/uploads/my cover (1).png'));
   assert.ok(values.includes('/uploads/another image (2).png'));
   assert.ok(values.includes('/uploads/html cover.png'));
+  const html = [
+    '<picture><source srcset="/small.webp\n480w, /wide.webp 960w"><img data-src="/lazy.jpg"></picture>',
+    '<video poster="/cover&amp;art.jpg"></video>',
+    '<!-- <img src="/unused.png"> -->',
+  ].join('\n');
+  assert.deepEqual(saveMediaValues('content/articles/a/index.md', html), ['/small.webp', '/wide.webp', '/lazy.jpg', '/cover&art.jpg']);
+
   assert.deepEqual(saveMediaValues('content/articles/bom.md', '\uFEFF+++\r\n[extra]\r\ncover="/uploads/bom cover.png"\r\n+++\r\nBody'), ['/uploads/bom cover.png']);
   assert.deepEqual(saveMediaValues('data.toml', 'logo="/img/my logo.svg"'), ['/img/my logo.svg']);
 });

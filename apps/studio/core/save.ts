@@ -1,4 +1,3 @@
-import { saveMediaValues } from './save-media.js';
 import { storedMediaPath } from '../shared/media.js';
 import { validateMediaPath } from './media-validation.js';
 import type { Repository, RepositoryWrite, WriteGuard } from '../shared/repository.js';
@@ -39,6 +38,7 @@ export async function saveBatch(repository: Repository, entries: RepositoryWrite
       }
     }
     // Include only media explicitly referenced by this save, never the whole media library.
+    const { saveMediaValues } = await import('./save-media.js');
     for (const entry of entries) {
       for (const reference of saveMediaValues(entry.path, entry.text ?? '')) {
         let value: string;

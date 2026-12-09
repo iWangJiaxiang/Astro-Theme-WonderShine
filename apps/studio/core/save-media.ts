@@ -1,6 +1,25 @@
 import { parse } from 'smol-toml';
 import { lexer, walkTokens } from 'marked';
+import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
+import { parseSrcset } from 'srcset';
 import { splitDocument } from './document-frontmatter.js';
+
+function collectHtmlMedia(node: DefaultTreeAdapterMap['node'], values: Set<string>): void {
+  if ('attrs' in node) {
+    for (const {name, value} of node.attrs) {
+      if (name === 'srcset' || name === 'imagesrcset' || name === 'data-srcset') {
+        const candidates = parseSrcset(value.replace(/[\r\n]/g, ' '));
+        for (const candidate of candidates) values.add(candidate.url);
+      } else if (name === 'poster' || /(?:^|-)(?:src|href)$/.test(name)) {
+        values.add(value);
+      }
+    }
+  }
+  if ('content' in node) collectHtmlMedia(node.content, values);
+  if ('childNodes' in node) {
+    for (const child of node.childNodes) collectHtmlMedia(child, values);
+  }
+}
 
 /** Parse structured values before URLs, preserving spaces and parentheses in file names. */
 export function saveMediaValues(path: string, text: string): string[] {
@@ -21,9 +40,7 @@ export function saveMediaValues(path: string, text: string): string[] {
   } else body = text;
   if (body) walkTokens(lexer(body), token => {
     if (token.type === 'image' || token.type === 'link') values.add(token.href);
-    if (token.type === 'html') {
-      for (const match of token.text.matchAll(/(?:src|href)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi)) values.add(match[1] ?? match[2] ?? match[3]);
-    }
+    if (token.type === 'html') collectHtmlMedia(parseFragment(token.text), values);
   });
   return [...values];
 }
