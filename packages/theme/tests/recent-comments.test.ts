@@ -78,7 +78,9 @@ test('HTML links, images and code become safe localized placeholders',async()=>{
   assert.equal(en.sidebar.children[0].children[1].children[1].children[1].textContent,'3 days ago');
 });
 test('invalid links are omitted and blank avatars do not become site URL requests',async()=>{
-  const {sidebar}=await render([{...item,url:'javascript:alert(1)'},{...item,avatar:''}]);
+  const invalid = {...item, url:'javascript:alert(1)'};
+  assert.equal((await render([invalid])).sidebar.textContent, '暂无评论');
+  const {sidebar}=await render([invalid,{...item,avatar:''}]);
   assert.equal(sidebar.children.length,1);assert.equal(sidebar.children[0].children[0].children.length,0);
 });
 test('sidebar and console obey separate counts and summarize long comments',async()=>{

@@ -1,7 +1,7 @@
 ---
-import {localizeConfig,localizeUrl,t} from '../../lib/locale';
+import {localizeConfig,taxonomyUrl,localizeUrl,t} from '../../lib/locale';
 import {pageRoutes} from '../../lib/page-site';
-import {taxonomyName,taxonomySlug} from '../../lib/queries';
+import {taxonomyName} from '../../lib/queries';
 import {taxonomyTerms} from './data';
 const {site,lang,taxonomy,current}=Astro.props,config=localizeConfig(site,lang),settings=config.extra.layout.navs;
 const mode=taxonomy||settings.nav||'category';
@@ -11,7 +11,7 @@ const url = (path:string) => localizeUrl(path,lang,site);
 const currentTerm = current ? {
   term: current,
   name: taxonomyName(site, kind, current, lang),
-  url: url(`/${kind}/${taxonomySlug(site,current)}/`),
+  url: taxonomyUrl(site,lang,kind,current),
 } : undefined;
 if(mode==='custom-category')terms=terms.filter(item=>(settings.nav_category||[]).includes(item.term));
 if(mode==='custom-tag')terms=terms.filter(item=>(settings.nav_tag||settings.navTag||[]).includes(item.term));

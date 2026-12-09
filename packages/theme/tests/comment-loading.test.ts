@@ -8,7 +8,7 @@ async function load(lang: string, connected = true, installed = false) {
   const page = { isConnected: connected, dataset: { commentPath: '/threads/example/' } };
   const container = { textContent: '', setAttribute() {} };
   runInNewContext(source, {
-    document: { documentElement: { lang }, getElementById: (id: string) => id === 'post-comment' ? page : container },
+    document: { querySelector: () => null, documentElement: { lang }, getElementById: (id: string) => id === 'post-comment' ? page : container },
     location: { pathname: '/threads/example/' },
     GLOBAL_CONFIG: { source: { comments: { lazyload: false }, twikoo: { js: 'https://sdk.invalid/twikoo.js', twikooUrl: 'https://comments.invalid' } } },
     getScript: () => Promise.reject(new Error('Network unavailable')),
@@ -36,7 +36,7 @@ test('an available SDK initializes once and updates the comment count', async ()
   const page = { isConnected: true, dataset: { commentPath: '/threads/example/' } };
   const container = { textContent: '', innerText: '' };
   runInNewContext(source, {
-    document: { documentElement: { lang: 'en' }, getElementById: (id: string) => id === 'post-comment' ? page : container },
+    document: { querySelector: () => null, documentElement: { lang: 'en' }, getElementById: (id: string) => id === 'post-comment' ? page : container },
     location: { pathname: '/threads/example/' },
     GLOBAL_CONFIG: { source: { comments: { lazyload: false }, twikoo: { twikooUrl: 'https://comments.invalid' } } },
     twikoo: {

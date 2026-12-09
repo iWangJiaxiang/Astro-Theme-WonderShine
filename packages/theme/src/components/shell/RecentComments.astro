@@ -71,10 +71,12 @@ document.addEventListener('astro:page-load',async()=>{
   };
   const render=items=>containers.forEach(container=>{
     container.replaceChildren();
-    if(!items.length){container.textContent=settings.empty;return}
     const sidebar=container.id==='newcomm';
-    items.slice(0,sidebar?settings.count:6).forEach(item=>{
-      const url=safeURL(item.url);if(!url)return;
+    const limit = sidebar ? settings.count : 6;
+    let displayed = 0;
+    for (const item of items) {
+      const url = safeURL(item?.url);
+      if (!url) continue;
       const row=document.createElement('div');row.className='aside-list-item';
       const thumb=document.createElement('a');thumb.className='thumbnail';thumb.href=url;
       const avatar=item.avatar&&safeURL(item.avatar);if(avatar){const image=document.createElement('img');image.src=avatar;image.alt=item.nick||'';image.loading='lazy';image.decoding='async';thumb.append(image)}
@@ -91,7 +93,9 @@ document.addEventListener('astro:page-load',async()=>{
       // Comment attribution therefore belongs inside .content > .name, as in the theme.
       if(sidebar){name.append(time);content.append(name)}else{thumb.append(name);content.append(time)}
       row.append(thumb,content);container.append(row);
-    });
+      if (++displayed >= limit) break;
+    }
+    if (!displayed) container.textContent = settings.empty;
   });
   try{
     if(!await waitForVisible()||!active())return;
@@ -107,7 +111,11 @@ document.addEventListener('astro:page-load',async()=>{
     if (!window.twikoo) await getScript(GLOBAL_CONFIG.source.twikoo.js);
     if (!active()) return;
     const rows = await twikoo.getRecentComments({envId: settings.envId, pageSize: Math.max(6, settings.count), includeReply: true});
-    const items = rows.map(item => ({content: item.comment, avatar: item.avatar, nick: item.nick, url: item.url + '#' + item.id, date: item.created}));
+    const items = rows.filter(item => typeof item?.url === 'string' && item.url.trim()).map(item => ({
+      content: item.comment, avatar: item.avatar, nick: item.nick,
+      url: item.id ? item.url + '#' + encodeURIComponent(item.id) : item.url,
+      date: item.created,
+    }));
     if(!active())return;
     saveToLocal.set(key,JSON.stringify(items),10/(60*24));render(items);
   }catch{if(active())containers.forEach(container=>{container.textContent=settings.error})}

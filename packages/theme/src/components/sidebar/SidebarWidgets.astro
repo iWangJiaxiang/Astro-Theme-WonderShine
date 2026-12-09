@@ -2,8 +2,8 @@
 import {commentsEnabled} from '../../lib/comments';
 import ResponsiveImage from '../ResponsiveImage.astro';
 import ProfileCard from '../shell/ProfileCard.astro';
-import {articles,cover,taxonomyName,groupTaxonomyDocuments,taxonomyDocuments,taxonomySlug} from '../../lib/queries';
-import {archiveUrl,localizeConfig,subscriptionUrl,localizeUrl,t} from '../../lib/locale';
+import {articles,cover,taxonomyName,groupTaxonomyDocuments,taxonomyDocuments} from '../../lib/queries';
+import {archiveUrl,taxonomyUrl,localizeConfig,subscriptionUrl,localizeUrl,t} from '../../lib/locale';
 import { archiveYearLinks } from '../../lib/routes';
 import { pageRoutes } from '../../lib/page-site';
 import type {Site,Document} from '../../lib/types';
@@ -17,12 +17,11 @@ const hasWidget = (name: string) => widgets.some((item: { widget: string }) => i
 const posts = ['recent-posts', 'archives', 'stat'].some(hasWidget) ? articles(site, lang) : [];
 const terms = (name: string) => {
   const groups = groupTaxonomyDocuments(taxonomyDocuments(site, lang, name), name);
-  return [...groups.keys()].sort().map(term => ({
-    term,
-    name: taxonomyName(site, name, term, lang),
-    url: url(`/${name}/${taxonomySlug(site, term)}/`),
-    count: groups.get(term)!.length,
-  }));
+  return [...groups.keys()].sort().flatMap(term => {
+    const url = taxonomyUrl(site, lang, name, term);
+    if (!url) return [];
+    return [{term, name: taxonomyName(site, name, term, lang), url, count: groups.get(term)!.length}];
+  });
 };
 const tags = ['tags', 'tags-stat', 'stat'].some(hasWidget) ? terms('tags') : [];
 const categories = ['categories', 'stat'].some(hasWidget) ? terms('categories') : [];

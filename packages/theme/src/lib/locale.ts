@@ -90,6 +90,23 @@ export function localizeUrl(path: string, lang: string, site: Site): string {
   }
   return path;
 }
+const taxonomyPaths = new WeakMap<Site, Set<string>>();
+
+// Resolve only routes that were generated for this site, preferring the current language.
+export function taxonomyUrl(site: Site, lang: string, kind: string, term?: string): string | undefined {
+  let paths = taxonomyPaths.get(site);
+  if (!paths) {
+    paths = new Set(pageRoutes(site)
+      .filter(route => (route.type === 'taxonomy' || route.type === 'taxonomy-list') && !route.redirect && (route.page ?? 1) === 1)
+      .map(route => route.path));
+    taxonomyPaths.set(site, paths);
+  }
+  const suffix = term === undefined ? kind + '/' : kind + '/' + taxonomySlug(site, term) + '/';
+  const path = localeHome(lang, site) + suffix;
+  if (paths.has(path)) return path;
+  if (lang !== site.defaultLanguage && paths.has('/' + suffix)) return '/' + suffix;
+}
+
 const archiveLinks = new WeakMap<Site, Map<string, string | undefined>>();
 
 export function archiveUrl(site: Site, lang: string): string | undefined {

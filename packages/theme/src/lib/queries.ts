@@ -1,4 +1,5 @@
 export { formatDate, formatDateTime } from './date-display';
+import {archiveMonth} from './date-display';
 import type { Document, Site } from './types';
 import { slugify } from './markdown';
 
@@ -16,6 +17,33 @@ export function isPublic(doc: Document, site: Pick<Site, 'config' | 'sections'>,
     if (!Number.isFinite(date) || date > now) return false;
   }
   return !doc.ancestors.some(source => site.sections.find(section => section.relativePath === source)?.draft);
+}
+
+type NavigationCounts = {tags: Map<string, number>; months: Map<string, number>};
+const navigationCountsBySite = new WeakMap<Site, Map<string, NavigationCounts>>();
+
+export function navigationCounts(site: Site, lang: string): NavigationCounts {
+  let languages = navigationCountsBySite.get(site);
+  if (!languages) {
+    languages = new Map();
+    navigationCountsBySite.set(site, languages);
+  }
+  const cached = languages.get(lang);
+  if (cached) return cached;
+
+  const tags = new Map<string, number>();
+  const months = new Map<string, number>();
+  for (const doc of site.documents) {
+    if (doc.lang !== lang || !isPublic(doc, site)) continue;
+    for (const tag of new Set(doc.taxonomies.tags)) tags.set(tag, (tags.get(tag) ?? 0) + 1);
+    if (doc.kind === 'article' && doc.date) {
+      const month = archiveMonth(doc.date, site.config.timezone);
+      months.set(month, (months.get(month) ?? 0) + 1);
+    }
+  }
+  const counts = {tags, months};
+  languages.set(lang, counts);
+  return counts;
 }
 
 export function activeMilliseconds(doc: Document, now = Date.now()): number {

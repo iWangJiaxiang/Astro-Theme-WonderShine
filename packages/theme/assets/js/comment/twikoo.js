@@ -52,7 +52,7 @@
         }
     }
 
-    const barrage = document.querySelector?.('.comment-barrage');
+    const barrage = document.querySelector('.comment-barrage');
     if (barrage) page.addEventListener('twikoo:request', loadTwikoo, {once: true});
     if (barrage && !barrage.hidden) void loadTwikoo();
     else if (GLOBAL_CONFIG.source.comments.lazyload) btf.loadComment(container, loadTwikoo);

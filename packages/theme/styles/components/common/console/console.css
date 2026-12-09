@@ -43,6 +43,8 @@
     height: 100%;
 }
 
+#console .console-card-group-right:only-child { width: 100%; }
+
 #console .console-card-group-right {
     display: flex;
     flex-direction: column;

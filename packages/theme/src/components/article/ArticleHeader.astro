@@ -4,14 +4,13 @@ import {calendarDay, dateTitle} from '../../lib/date-display';
 import ResponsiveImage from '../ResponsiveImage.astro';
 import Navigation from '../shell/Navigation.astro';
 import Wave from '../shell/Wave.astro';
-import {cover,taxonomyName,taxonomySlug} from '../../lib/queries';
-import {t,localizeConfig,localizeUrl} from '../../lib/locale';
+import {cover,taxonomyName} from '../../lib/queries';
+import {t,localizeConfig,taxonomyUrl,localizeUrl} from '../../lib/locale';
 import type {Site,Document} from '../../lib/types';
 interface Props {site:Site;document:Document;lang:string}
 const {site,document:doc,lang}=Astro.props;
 const config=localizeConfig(site,lang),tr=(key:string)=>t(key,lang,site),url=(path:string)=>localizeUrl(path,lang,site);
 const original=!doc.extra.reprint_url;
-const taxonomyURL=(kind:string,term:string)=>url(`/${kind}/${taxonomySlug(site,term)}/`);
 ---
 <header class="post-bg" id="page-header">
   <Navigation site={site} lang={lang} title={doc.title} document={doc}/>
@@ -19,8 +18,8 @@ const taxonomyURL=(kind:string,term:string)=>url(`/${kind}/${taxonomySlug(site,t
   <div id="post-info">
     <div id="post-firstinfo"><div class="meta-firstline">
       {config.extra.post.copyrights.enable&&<a class="post-meta-original" title={tr(original?'original_license':'reprint_license')} href={doc.extra.copyright_url||url('/copyright/')}>{tr(original?'original':'reprint')}</a>}
-      {(doc.taxonomies.categories||[]).map(term=><span class="post-meta-categories"><a href={taxonomyURL('categories',term)} title={taxonomyName(site,'categories',term,lang)}>{taxonomyName(site,'categories',term,lang)}</a></span>)}
-      {!!doc.taxonomies.tags?.length&&<div class="tag_share"><div class="post-meta__tag-list">{doc.taxonomies.tags.map(term=><a class="post-meta__tags" href={taxonomyURL('tags',term)} title={taxonomyName(site,'tags',term,lang)}><span class="tags-name tags-punctuation">{taxonomyName(site,'tags',term,lang)}</span></a>)}</div></div>}
+      {(doc.taxonomies.categories||[]).map(term=><span class="post-meta-categories"><a href={taxonomyUrl(site,lang,'categories',term)} title={taxonomyName(site,'categories',term,lang)}>{taxonomyName(site,'categories',term,lang)}</a></span>)}
+      {!!doc.taxonomies.tags?.length&&<div class="tag_share"><div class="post-meta__tag-list">{doc.taxonomies.tags.map(term=><a class="post-meta__tags" href={taxonomyUrl(site,lang,'tags',term)} title={taxonomyName(site,'tags',term,lang)}><span class="tags-name tags-punctuation">{taxonomyName(site,'tags',term,lang)}</span></a>)}</div></div>}
     </div></div>
     <h1 class="post-title">{doc.title}</h1>{doc.extra.ai_translation&&<span class="ai-translation-label">{t('ai_translation',lang,site,'activity')}</span>}
     <div id="post-meta"><div class="meta-secondline">

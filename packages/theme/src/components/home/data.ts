@@ -1,6 +1,6 @@
 import type {Site,Document} from '../../lib/types';
-import {articles,cover,isPublic,groupTaxonomyDocuments,taxonomyDocuments,taxonomyName,taxonomySlug} from '../../lib/queries';
-import {localizeConfig,localizeData,localizeUrl} from '../../lib/locale';
+import {articles,cover,isPublic,groupTaxonomyDocuments,taxonomyDocuments,taxonomyName} from '../../lib/queries';
+import {localizeConfig,localizeData,localizeUrl,taxonomyUrl} from '../../lib/locale';
 export function taxonomyTerms(site:Site,lang:string,kind:string,configuredOnly=false) {
   const groups = groupTaxonomyDocuments(taxonomyDocuments(site, lang, kind), kind);
   const data = localizeData(site, lang);
@@ -15,12 +15,11 @@ export function taxonomyTerms(site:Site,lang:string,kind:string,configuredOnly=f
   if (!configuredOnly || !hasDictionary) {
     for (const term of [...groups.keys()].sort()) ordered.add(term);
   }
-  return [...ordered].map(term => ({
-    term,
-    name: taxonomyName(site, kind, term, lang),
-    url: localizeUrl(`/${kind}/${taxonomySlug(site, term)}/`, lang, site),
-    count: groups.get(term)!.length,
-  }));
+  return [...ordered].flatMap(term => {
+    const url = taxonomyUrl(site, lang, kind, term);
+    if (!url) return [];
+    return [{term, name: taxonomyName(site, kind, term, lang), url, count: groups.get(term)!.length}];
+  });
 }
 export function featuredDocument(site:Site,source:string|undefined,lang:string):Document|undefined {
   if(!source)return;
