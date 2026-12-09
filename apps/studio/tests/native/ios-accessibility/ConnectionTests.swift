@@ -5,7 +5,9 @@ final class ConnectionTests: XCTestCase {
     @MainActor
     func testSystemKeyboardLeavesRepositoryFieldVisible() throws {
         let app = XCUIApplication(bundleIdentifier: "wang.jiaxiang.wondershine-studio")
-        app.launch()
+        // The launch check leaves Studio running. Activate it without a forced restart.
+        app.activate()
+        defer { app.terminate() }
         let webView = app.webViews.firstMatch
         let field = webView.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 30))
@@ -31,15 +33,6 @@ final class ConnectionTests: XCTestCase {
         metrics.name = "repository-label-height"
         metrics.lifetime = .keepAlways
         add(metrics)
-        let tree = XCTAttachment(string: app.webViews.firstMatch.debugDescription)
-        tree.name = "connection-layout"
-        tree.lifetime = .keepAlways
-        add(tree)
-        let start = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        start.name = "connection-start"
-        start.lifetime = .keepAlways
-        add(start)
-
         for _ in 0..<4 where !field.isHittable { app.swipeUp() }
         XCTAssertTrue(field.isHittable)
         XCTAssertLessThanOrEqual(screenFrame(field).width, app.frame.width)
@@ -47,11 +40,11 @@ final class ConnectionTests: XCTestCase {
         let offset = CGVector(dx: target.midX - app.frame.minX, dy: target.midY - app.frame.minY)
         app.coordinate(withNormalizedOffset: .zero).withOffset(offset).tap()
         let keyboard = app.keyboards.firstMatch
-        guard keyboard.waitForExistence(timeout: 15) else {
-            XCTFail("System keyboard did not open for the repository field")
+        guard keyboard.keys.firstMatch.waitForExistence(timeout: 20) else {
+            XCTFail("System keyboard did not present input keys for the repository field: \(keyboard.debugDescription)")
             return
         }
-        app.typeText("https://fixture.invalid/blog.git")
+        field.typeText("https://fixture.invalid/blog.git")
         let typed = NSPredicate { _, _ in
             webView.textFields.firstMatch.value as? String == "https://fixture.invalid/blog.git"
         }

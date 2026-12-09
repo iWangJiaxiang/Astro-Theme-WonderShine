@@ -1,10 +1,28 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, readdir, writeFile, copyFile } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 
-const run = (args, timeout = 120000) => execFileSync('xcrun', args, { encoding: 'utf8', timeout });
+function run(args, timeout = 120_000) {
+  const started = Date.now();
+  try {
+    return execFileSync('xcrun', args, { encoding: 'utf8', timeout });
+  } finally {
+    console.log(`simctl ${args[1]}: ${Date.now() - started} ms`);
+  }
+}
+
+// Retry only operations that can safely be repeated after a CoreSimulator timeout.
+function runSetup(args, timeout) {
+  try {
+    return run(args, timeout);
+  } catch (error) {
+    if (error.code !== 'ETIMEDOUT') throw error;
+    console.warn(`simctl ${args[1]} timed out; retrying once`);
+    return run(args, timeout);
+  }
+}
 const output = resolve('apps/studio/test-results/ios-simulator');
 await mkdir(output, { recursive: true });
 async function findApp(directory) {
@@ -26,23 +44,25 @@ assert.ok(icons?.length, 'Compiled app must reference icon files');
 const files = await readdir(app);
 const compiledIcon = files.find(file => /AppIcon.*\.png$/.test(file));
 assert.ok(compiledIcon, 'Compiled icon resources must be present');
-await copyFile(join(app, compiledIcon), join(output, 'compiled-app-icon.png'));
-const sourceIcon = bundleDirectory ? join(bundleDirectory, 'app-icon-1024.png')
-  : 'apps/studio/src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png';
-await copyFile(sourceIcon, join(output, 'app-icon-1024.png'));
-// CoreSimulator can take several minutes to start its service on a fresh runner.
-const listing = JSON.parse(run(['simctl', 'list', 'devices', 'available', '-j'], 240_000));
-const devices = Object.entries(listing.devices).filter(([runtime]) => runtime.includes('iOS'))
-  .sort(([left], [right]) => right.localeCompare(left, 'en', { numeric: true }))
-  .flatMap(([, list]) => list);
-const device = devices.find(device => device.name.startsWith('iPhone') && device.isAvailable);
-assert.ok(device, 'An iPhone simulator is required');
-console.log(`Launching ${plist.DTSDKName} build on ${device.name}`);
-let smokeFailed = false;
+const runtime = process.env.STUDIO_IOS_RUNTIME;
+const name = process.env.STUDIO_IOS_DEVICE;
+const extended = process.env.STUDIO_IOS_ACCESSIBILITY === 'true';
+const listing = JSON.parse(runSetup(['simctl', 'list', 'devices', 'available', '-j'], 240_000));
+const device = listing.devices[runtime]?.find(entry => entry.name === name && entry.isAvailable);
+assert.ok(device, `Missing ${name} on ${runtime}; available runtimes: ${Object.keys(listing.devices).join(', ')}`);
+console.log(`Launching ${plist.DTSDKName} build on ${name} (${runtime}, ${device.udid})`);
+await writeFile(join(output, 'device.json'), JSON.stringify({ runtime, name, udid: device.udid }));
 try {
-  if (device.state !== 'Booted') run(['simctl', 'boot', device.udid]);
-  run(['simctl', 'bootstatus', device.udid, '-b'], 240000);
-  run(['simctl', 'status_bar', device.udid, 'override', '--time', '9:41', '--dataNetwork', 'wifi', '--wifiMode', 'active', '--wifiBars', '3', '--batteryState', 'charged', '--batteryLevel', '100']);
+  runSetup(['simctl', 'bootstatus', device.udid, '-b'], 240_000);
+  if (extended) {
+    // Configure first-use keyboard tips before any WebView loads the input service.
+    runSetup(['simctl', 'spawn', device.udid, 'defaults', 'write', 'com.apple.keyboard.preferences', 'DidShowContinuousPathIntroduction', '-bool', 'true']);
+  }
+  try {
+    run(['simctl', 'status_bar', device.udid, 'override', '--time', '9:41', '--dataNetwork', 'wifi', '--wifiMode', 'active', '--wifiBars', '3', '--batteryState', 'charged', '--batteryLevel', '100'], 10_000);
+  } catch (error) {
+    console.warn(`::warning::Using the simulator's original status bar: ${error.message}`);
+  }
   run(['simctl', 'install', device.udid, app]);
   const launchArgs = ['simctl', 'launch', device.udid, plist.CFBundleIdentifier];
   run(['simctl', 'ui', device.udid, 'appearance', 'light']);
@@ -58,7 +78,7 @@ try {
     run(['simctl', 'bootstatus', device.udid, '-b'], 240000);
     launch = run(launchArgs);
   }
-  for (const appearance of ['light', 'dark']) {
+  for (const appearance of extended ? ['light', 'dark'] : ['light']) {
     const dark = appearance === 'dark';
     if (dark) {
       run(['simctl', 'terminate', device.udid, plist.CFBundleIdentifier]);
@@ -98,9 +118,9 @@ try {
     } while (!painted && Date.now() < deadline);
     assert.ok(painted, `The workspace connection screen must appear after a ${appearance} launch`);
   }
-  await writeFile(join(output, 'result.json'), JSON.stringify({ identifier: plist.CFBundleIdentifier, icon: 'AppIcon', device: device.name, udid: device.udid, launch: launch.trim(), checks: ['compiled icon references', 'install', 'light launch', 'dark launch', 'screenshots'], limitation: 'Pinch, keyboard and assistive interactions still require device acceptance.' }, null, 2));
+  console.log(`Verified ${plist.CFBundleIdentifier}, launch: ${launch.trim()}`);
+  if (extended) run(['simctl', 'ui', device.udid, 'appearance', 'light']);
 } catch (error) {
-  smokeFailed = true;
   const predicate = `process == "${plist.CFBundleExecutable}" OR (process == "com.apple.WebKit.WebContent" AND messageType == error) OR eventMessage CONTAINS[c] "${plist.CFBundleIdentifier}"`;
   try {
     const diagnostics = run(['simctl', 'spawn', device.udid, 'log', 'show', '--last', '3m', '--style', 'compact', '--predicate', predicate], 30_000);
@@ -109,11 +129,4 @@ try {
     console.warn('Simulator log collection failed:', diagnosticError.message);
   }
   throw error;
-} finally {
-  try {
-    run(['simctl', 'shutdown', device.udid]);
-  } catch (shutdownError) {
-    if (!smokeFailed) throw shutdownError;
-    console.warn('Simulator shutdown failed:', shutdownError.message);
-  }
 }

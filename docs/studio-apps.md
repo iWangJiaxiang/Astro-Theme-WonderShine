@@ -91,9 +91,11 @@ Provider-specific discovery is separate from the generic Git transport. Other Gi
 
 On mobile, the installed App applies safe-area spacing, touch targets, 16px editing controls, pinch-zoom restrictions and keyboard-aware dialogs. The web edition retains browser zoom. CI checks the generated AppIcon catalog and captures an installed iOS simulator launch; physical-device gesture, keyboard and accessibility acceptance remains separate.
 
+The launch check installs the built app on an iPhone 17 Pro with iOS 26.2 and verifies that the light connection screen paints. Changes to native UI, shared styles, startup, dependencies or CI also verify dark appearance, the software keyboard and two Dynamic Type sizes. Both sizes reuse one test build and the running simulator. Manual and release runs select the full suite. Extended checks upload screenshots and label measurements. Failures also retain the original XCTest result bundles. Theme-only style changes and documentation do not require an Apple runner.
+
 ## Actual macOS WebView acceptance test
 
-This additional acceptance suite needs a remote macOS runner with a graphical session. It is not currently part of the default hosted-runner workflow. Do not run it on the development machine. On a suitable remote runner, build the offline frontend and explicit debug test feature:
+Studio CI runs the existing managed-repository and local-folder WebView suites on the ARM64 Mac for native workspace, permission, platform, dependency and build changes. Both Mac architectures build distribution packages for Studio application changes and releases. The equivalent commands on a remote graphical macOS runner are:
 
 ```sh
 npm run build:app -w @wondershine/studio
