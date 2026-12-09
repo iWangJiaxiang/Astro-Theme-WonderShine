@@ -153,7 +153,7 @@ a.author-info__bottom-group-left:hover {
     transform: scale(.97)
 }
 
-#aside-content>div.card-widget.card-info>div.card-content>div.card-info-data>.card-info-data-item:hover>a>div.headline,#aside-content>div.card-widget.card-info>div.card-content>div.card-info-data>.card-info-data-item:hover>a>div.length-num {
+#aside-content div.card-widget.card-info>div.card-content>div.card-info-data>.card-info-data-item:hover>a>div.headline,#aside-content div.card-widget.card-info>div.card-content>div.card-info-data>.card-info-data-item:hover>a>div.length-num {
     color: var(--wjx-blue)
 }
 
@@ -267,7 +267,7 @@ a.author-info__bottom-group-left:hover {
     color: var(--wjx-white);
 }
 
-#aside-content>.card-widget.card-info::before {
+#aside-content .card-widget.card-info::before {
     background: linear-gradient(-25deg, var(--wjx-main), var(--wjx-main-op-deep), var(--wjx-main), var(--wjx-main-op-deep));
     background-size: 400%;
     position: absolute;

@@ -1,12 +1,12 @@
 /* 作者卡片描述 */
-#aside-content > div.card-widget.card-info > div > div.card-info-avatar.is-center > div.author-info__description {
+#aside-content div.card-widget.card-info > div > div.card-info-avatar.is-center > div.author-info__description {
     line-height: 1.38;
     margin: .3rem 0;
     text-align: justify;
     color: rgba(255, 255, 255, 0.8);
 }
 
-#aside-content > div.card-widget.card-info > div > div.card-info-avatar.is-center > div.author-info__description b {
+#aside-content div.card-widget.card-info > div > div.card-info-avatar.is-center > div.author-info__description b {
     color: var(--wjx-white);
 }
 
@@ -54,22 +54,16 @@
 }
 
 /* 作者卡片背景 */
-#aside-content > .card-widget.card-info {
-    transition: 0.3s;
+#aside-content .card-widget.card-info {
+    position: relative;
+    margin-top: 0;
     border: none;
-    box-shadow: none;
-    background: var(--wjx-main);
-    margin-top: 0px;
-}
-
-
-#aside-content > .card-widget.card-info {
     background: var(--wjx-card-bg);
     box-shadow: var(--wjx-shadow-black);
-    position: relative;
+    transition: 0.3s;
 }
 
-#aside-content > .card-widget.card-info::before {
+#aside-content .card-widget.card-info::before {
     background: linear-gradient(-25deg, var(--wjx-main), var(--wjx-main-op-deep), var(--wjx-main), var(--wjx-main-op-deep));
     background-size: 400%;
     position: absolute;
@@ -127,13 +121,13 @@
     padding: 0 !important;
 }
 
-#aside-content > div.card-widget.card-info > div.card-content {
+#aside-content div.card-widget.card-info > div.card-content {
     padding: 1rem 1.2rem;
     min-height: 330px;
     position: relative;
 }
 
-#aside-content > div.card-widget.card-info > div.card-info-avatarimg {
+#aside-content div.card-widget.card-info > div.card-info-avatarimg {
     overflow: hidden;
     background: var(--wjx-yellow);
     transition: 1.5s;
@@ -142,7 +136,7 @@
     box-shadow: var(--wjx-shadow-yellow);
 }
 
-#aside-content > div.card-widget.card-info > div.card-info-avatarimg:hover img {
+#aside-content div.card-widget.card-info > div.card-info-avatarimg:hover img {
     transform: scale(1.03);
 }
 

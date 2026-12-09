@@ -3,12 +3,6 @@
     background: var(--wjx-maskbg);
 }
 
-/* -------------------- 作者文章列表链接 -------------------- */
-
-#aside-content > div.card-widget.card-info > div > div.card-info-data > div:nth-child() > a > div.headline {
-    font-weight: bold;
-}
-
 /* -------------------- 树形文章导航 -------------------- */
 
 a.tree-list-post-link {

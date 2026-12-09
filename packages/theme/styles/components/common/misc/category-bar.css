@@ -116,10 +116,6 @@ a.categoryButton i {
     }
 }
 
-#categoryList > a:nth-child() > i {
-    padding-right: 8px;
-}
-
 .cate-button-text {
     box-shadow: var(--wjx-shadow-black);
 }

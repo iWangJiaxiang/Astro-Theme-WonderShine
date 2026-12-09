@@ -175,8 +175,8 @@ figure.gallery-group p {
     transform: scale(0.97);
 }
 
-#aside-content > div.card-widget.card-info > div.card-content > div.card-info-data > .card-info-data-item:hover > a > div.headline,
-#aside-content > div.card-widget.card-info > div.card-content > div.card-info-data > .card-info-data-item:hover > a > div.length-num {
+#aside-content div.card-widget.card-info > div.card-content > div.card-info-data > .card-info-data-item:hover > a > div.headline,
+#aside-content div.card-widget.card-info > div.card-content > div.card-info-data > .card-info-data-item:hover > a > div.length-num {
     color: var(--wjx-blue);
 }
 
@@ -297,7 +297,7 @@ figure.gallery-group p {
         top: calc(60px + 0.5rem);
     }
 
-    [data-theme=dark] #aside-content > .card-widget.card-info {
+    [data-theme=dark] #aside-content .card-widget.card-info {
         border: var(--style-border);
     }
 
