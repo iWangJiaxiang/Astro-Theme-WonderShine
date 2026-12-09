@@ -38,11 +38,11 @@ final class ConnectionTests: XCTestCase {
         let offset = CGVector(dx: target.midX - app.frame.minX, dy: target.midY - app.frame.minY)
         app.coordinate(withNormalizedOffset: .zero).withOffset(offset).tap()
         let keyboard = app.keyboards.firstMatch
-        guard keyboard.waitForExistence(timeout: 15) else {
-            XCTFail("System keyboard did not open for the repository field")
+        guard keyboard.keys.firstMatch.waitForExistence(timeout: 20) else {
+            XCTFail("System keyboard did not present input keys for the repository field: \(keyboard.debugDescription)")
             return
         }
-        app.typeText("https://fixture.invalid/blog.git")
+        field.typeText("https://fixture.invalid/blog.git")
         let typed = NSPredicate { _, _ in
             webView.textFields.firstMatch.value as? String == "https://fixture.invalid/blog.git"
         }
