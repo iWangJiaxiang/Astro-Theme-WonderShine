@@ -1,3 +1,4 @@
+import { appleChecks, desktopMatrix } from './apple-checks.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, appendFileSync } from 'node:fs';
 
@@ -9,14 +10,18 @@ export function stableVersion(value) {
   return value;
 }
 
-function studioPushPaths(before, after, forced) {
+function pushPaths(before, after, forced) {
   if (forced && spawnSync('git', ['cat-file', '-e', before + '^{commit}']).status !== 0) {
     console.log('Previous main commit is unavailable after the history rewrite. Skipping automatic TestFlight upload.');
-    return [];
+    return null;
   }
   const args = /^0+$/.test(before) ? ['ls-tree', '-r', '--name-only', '-z', after]
     : ['diff', '--name-only', '--no-renames', '-z', before, after];
-  return execFileSync('git', [...args, '--', 'apps/studio'], { encoding: 'utf8' }).split('\0');
+  return readPaths(args);
+}
+
+function readPaths(args) {
+  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }).split('\0').filter(Boolean);
 }
 
 export function releaseContext(eventName, event, fallback, sha, uploadTestflight = false, changedPaths = []) {
@@ -42,8 +47,17 @@ if (process.argv[1]?.endsWith('/context.mjs')) {
   const pkg = JSON.parse(readFileSync('apps/studio/package.json', 'utf8'));
   const { GITHUB_EVENT_NAME: name, GITHUB_REF: ref, GITHUB_SHA: sha } = process.env;
   const uploadTestflight = process.env.STUDIO_UPLOAD_TESTFLIGHT === 'true';
-  const paths = name === 'push' && ref === 'refs/heads/main' && !event.deleted && uploadTestflight
-    ? studioPushPaths(event.before, sha, event.forced) : [];
-  const context = releaseContext(name, { ...event, ref }, pkg.version, sha, uploadTestflight, paths);
+  let paths = null;
+  if (name === 'push' && !event.deleted) paths = pushPaths(event.before, sha, event.forced);
+  if (name === 'pull_request') {
+    const { base, head } = event.pull_request;
+    paths = readPaths(['diff', '--name-only', '--no-renames', '-z', base.sha + '...' + head.sha]);
+  }
+  const context = releaseContext(name, { ...event, ref }, pkg.version, sha, uploadTestflight, paths ?? []);
+  const checks = appleChecks(paths);
+  context.desktopMatrix = JSON.stringify(desktopMatrix(checks.mac));
+  context.iosChecks = checks.ios || context.iosRelease === 'true';
+  context.webview = checks.webview;
+  context.accessibility = checks.accessibility;
   for (const [key, value] of Object.entries(context)) appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value}\n`);
 }

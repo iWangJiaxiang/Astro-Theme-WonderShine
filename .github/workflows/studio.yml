@@ -175,6 +175,10 @@ jobs:
       signInstallers: ${{ steps.context.outputs.release == 'true' || (github.ref == 'refs/heads/main' && inputs.upgrade_from != '') }}
       sha: ${{ steps.context.outputs.sha }}
       target: ${{ steps.context.outputs.target }}
+      desktopMatrix: ${{ steps.context.outputs.desktopMatrix }}
+      iosChecks: ${{ steps.context.outputs.iosChecks }}
+      webview: ${{ steps.context.outputs.webview }}
+      accessibility: ${{ steps.context.outputs.accessibility }}
       iosRelease: ${{ steps.context.outputs.iosRelease }}
       testflight: ${{ steps.context.outputs.testflight }}
     steps:
@@ -365,14 +369,7 @@ jobs:
     if: needs.prepare.outputs.target == 'all'
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { platform: linux-x64, runner: ubuntu-24.04, target: x86_64-unknown-linux-gnu, bundles: 'deb,rpm,appimage' }
-          - { platform: linux-arm64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, bundles: 'deb,rpm,appimage' }
-          - { platform: macos-x64, runner: macos-15, target: x86_64-apple-darwin, bundles: 'app,dmg' }
-          - { platform: macos-arm64, runner: macos-15, target: aarch64-apple-darwin, bundles: 'app,dmg' }
-          - { platform: windows-x64, runner: windows-2022, target: x86_64-pc-windows-msvc, bundles: nsis }
-          - { platform: windows-arm64, runner: windows-2022, target: aarch64-pc-windows-msvc, bundles: nsis }
+      matrix: ${{ fromJSON(needs.prepare.outputs.desktopMatrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     env:
@@ -412,6 +409,15 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ needs.prepare.outputs.signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ needs.prepare.outputs.signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+      - name: Exercise the native macOS WebView
+        if: matrix.platform == 'macos-arm64' && needs.prepare.outputs.webview == 'true'
+        env:
+          CARGO_INCREMENTAL: '0'
+          CARGO_PROFILE_DEV_DEBUG: '0'
+        run: |
+          cargo build --locked --manifest-path apps/studio/src-tauri/Cargo.toml --features custom-protocol,native-smoke
+          npm run test:native-macos -w @wondershine/studio
+          STUDIO_NATIVE_SMOKE_LOCAL=1 npm run test:native-macos -w @wondershine/studio
       - name: Native permissions regression
         if: matrix.platform == 'macos-arm64'
         run: cargo test --locked --manifest-path apps/studio/src-tauri/Cargo.toml --features custom-protocol --test http_permissions
@@ -558,6 +564,7 @@ jobs:
           script: python3 apps/studio/tests/native/released-upgrade.py
   ios:
     needs: prepare
+    if: needs.prepare.outputs.iosChecks == 'true'
     runs-on: xcode-27
     timeout-minutes: 90
     env:
@@ -615,19 +622,15 @@ jobs:
       - run: node apps/studio/scripts/configure-ios.mjs
       - run: node apps/studio/scripts/release/icons.mjs ios
       - name: Simulator app (no distribution credentials)
-        if: github.event_name == 'push' || needs.prepare.outputs.iosRelease != 'true'
         run: npm exec -w @wondershine/studio -- tauri ios build --ci --debug --target aarch64-sim --no-sign
       - name: Collect the simulator app for launch verification
-        if: github.event_name == 'push' || needs.prepare.outputs.iosRelease != 'true'
         env:
           STUDIO_RELEASE: 'false'
           STUDIO_BUNDLE_DIR: apps/studio/src-tauri/gen/apple/build
         run: |
           node apps/studio/scripts/release/collect.mjs
           mv temp/studio-artifacts temp/studio-simulator
-          cp apps/studio/src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png temp/studio-simulator/app-icon-1024.png
       - uses: actions/upload-artifact@v7.0.2
-        if: github.event_name == 'push' || needs.prepare.outputs.iosRelease != 'true'
         with:
           name: ${{ needs.prepare.outputs.iosRelease == 'true' && 'studio-ios-simulator' || 'studio-app-ios' }}
           path: temp/studio-simulator/
@@ -657,11 +660,13 @@ jobs:
           retention-days: 7
   ios-simulator:
     needs: [prepare, ios]
-    if: github.event_name == 'push' || needs.prepare.outputs.iosRelease != 'true'
     runs-on: macos-15
     timeout-minutes: 35
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      STUDIO_IOS_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-2
+      STUDIO_IOS_DEVICE: iPhone 17 Pro
+      STUDIO_IOS_ACCESSIBILITY: ${{ needs.prepare.outputs.accessibility }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -678,12 +683,19 @@ jobs:
           path: temp/studio-simulator
       - name: Launch the Xcode 27 app on the iOS 26 simulator
         run: |
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           tar -xzf temp/studio-simulator/ios-simulator-*.app.tar.gz -C temp/studio-simulator
           node apps/studio/scripts/release/simulator-smoke.mjs temp/studio-simulator
       - name: Check Studio with the iOS keyboard and accessibility text sizes
+        if: needs.prepare.outputs.accessibility == 'true'
         run: |
           command -v xcodegen || brew install xcodegen
           bash apps/studio/tests/native/ios-accessibility/run.sh
+      - name: Shut down the selected simulator
+        if: always()
+        run: |
+          state=apps/studio/test-results/ios-simulator/device.json
+          if [[ -f "$state" ]]; then xcrun simctl shutdown "$(jq -er .udid "$state")"; fi
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -695,7 +707,7 @@ jobs:
     if: >-
       !cancelled() && needs.prepare.outputs.testflight == 'true' &&
       needs.verify.result == 'success' && needs.ios.result == 'success' &&
-      (needs.ios-simulator.result == 'success' || (github.event_name != 'push' && needs.ios-simulator.result == 'skipped'))
+      needs.ios-simulator.result == 'success'
     runs-on: xcode-27
     timeout-minutes: 35
     env:
@@ -723,11 +735,11 @@ jobs:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
   publish:
-    needs: [prepare, verify, desktop, android, ios, testflight]
+    needs: [prepare, verify, desktop, android, ios, ios-simulator, testflight]
     if: >-
       always() && needs.prepare.outputs.release == 'true' &&
       needs.verify.result == 'success' && needs.desktop.result == 'success' &&
-      needs.android.result == 'success' && needs.ios.result == 'success' &&
+      needs.android.result == 'success' && needs.ios.result == 'success' && needs.ios-simulator.result == 'success' &&
       (needs.testflight.result == 'success' || needs.testflight.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 15

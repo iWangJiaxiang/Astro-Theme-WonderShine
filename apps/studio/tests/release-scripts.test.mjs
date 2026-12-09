@@ -1,3 +1,4 @@
+import { appleChecks, desktopMatrix } from '../scripts/release/apple-checks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -341,4 +342,19 @@ test('TestFlight requires Apple to validate the exact version and build', async 
   };
   await checkTestFlight(metadata, get('VALID'));
   await assert.rejects(checkTestFlight(metadata, get('INVALID')), /Apple processing INVALID/);
+});
+
+test('Apple CI selects build and interaction coverage from changed paths', () => {
+  const none = { mac: false, ios: false, webview: false, accessibility: false };
+  const full = { mac: true, ios: true, webview: true, accessibility: true };
+  assert.deepEqual(appleChecks(['packages/theme/styles/home.css', 'apps/studio/README.md']), none);
+  assert.deepEqual(appleChecks(['apps/studio/core/topics.ts']), { ...none, ios: true, mac: true });
+  assert.equal(appleChecks(['apps/studio/src/workspace.css']).accessibility, true);
+  assert.deepEqual(appleChecks(['apps/studio/tests/native/macos-ui.js']), { ...none, mac: true, webview: true });
+  assert.deepEqual(appleChecks(['apps/studio/tests/native/ios-accessibility/run.sh']), { ...none, ios: true, accessibility: true });
+  for (const paths of [null, ['package-lock.json'], ['apps/studio/platform/NativeConnection.tsx'], ['.github/workflows/studio.yml']]) {
+    assert.deepEqual(appleChecks(paths), full);
+  }
+  assert.equal(desktopMatrix(true).include.length, 6);
+  assert.equal(desktopMatrix(false).include.length, 4);
 });
