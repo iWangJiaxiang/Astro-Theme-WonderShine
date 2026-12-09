@@ -198,6 +198,16 @@ try {
  await page.click('[aria-label="移除标签：技术"]');
  await choose('taxonomies.tags', 'tech');
  assert.equal(await page.$('.metadata-card .structured-item input'), null, 'taxonomies must not use free text');
+ const categoryField = '[data-field="taxonomies.categories"] > .choice-trigger';
+ await revealField(page, categoryField);
+ await page.locator(categoryField).click();
+ const categoryDialog = '.selection-dialog[open]';
+ await page.waitForSelector(categoryDialog + ' input[type=search]', { visible: true });
+ await page.type(categoryDialog + ' input[type=search]', 'browser-category');
+ await page.locator(categoryDialog + ' .selection-create-action').click();
+ await page.waitForSelector(categoryDialog + ' input[value="browser-category"]:checked');
+ await page.click(categoryDialog + ' .selection-footer button');
+ assert.doesNotMatch(await readFile(base + '/site/data.toml', 'utf8'), /browser-category/);
  await fill('.markdown-source','# A new story\n\nThis is a browser integration test.\n');
  await page.click('.ai-action'); await page.waitForSelector('.ai-assistant-dialog[open]');
  await click('生成摘要'); await click('应用摘要');
@@ -237,7 +247,8 @@ try {
  assert.ok(Date.parse(savedDate) >= firstSaveStarted && Date.parse(savedDate) <= Date.now());
  assert.equal(await page.$eval('.metadata-card input[name=date]', input => input.value), savedDate.slice(0, 10));
  assert.equal(parse(splitDocument(source).header).extra.in_feed, false);
- assert.deepEqual({ ...parse(splitDocument(source).header).taxonomies }, { tags: ['tech'], categories: ['misc'] });
+ assert.deepEqual({ ...parse(splitDocument(source).header).taxonomies }, { tags: ['tech'], categories: ['misc', 'browser-category'] });
+ assert.ok(parse(await readFile(base + '/site/data.toml', 'utf8')).post.categories.some(term => term.id === 'browser-category'));
  await click('正文预览');await page.waitForSelector('.markdown-preview h1');
  holdEditorEngine = true;
  await click('可视化编辑');

@@ -119,7 +119,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
         !!props.createOption &&
         !!query.value &&
         !options.value.some((option) =>
-          [option.label, ...(option.searchTerms || [])].some(
+          [option.value, option.label, ...(option.searchTerms || [])].some(
             (term) => normalized(term) === normalized(query.value),
           ),
         ),
@@ -601,8 +601,8 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                               t(
                                 props.createOption
                                   ? query.value
-                                    ? "没有匹配的话题，可以直接创建。"
-                                    : "暂无话题，输入名称即可创建。"
+                                    ? "没有匹配的选项，可以直接创建。"
+                                    : "暂无选项，输入名称即可创建。"
                                   : options.value.length
                                     ? "没有匹配的选项"
                                     : "暂无可选项，请先添加关联内容。",

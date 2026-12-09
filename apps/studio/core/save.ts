@@ -3,7 +3,7 @@ import { storedMediaPath } from '../shared/media.js';
 import { validateMediaPath } from './media-validation.js';
 import type { Repository, RepositoryWrite, WriteGuard } from '../shared/repository.js';
 import type { SaveCapabilities, SaveMode, BranchFile } from '../shared/save.js';
-import type { SaveResult } from '../shared/types.js';
+import type { FileSnapshot, SaveResult } from '../shared/types.js';
 import { StudioError } from './errors.js';
 
 export function saveCapabilities(repository: Repository): SaveCapabilities {
@@ -17,12 +17,13 @@ export function validateSaveMode(repository: Repository, mode?: unknown): SaveMo
 }
 
 /** Local persistence is acknowledged even when the independent branch operation fails. */
-export async function saveBatch(repository: Repository, entries: RepositoryWrite[], guard?: WriteGuard, requested?: unknown): Promise<SaveResult> {
+export async function saveBatch(repository: Repository, entries: RepositoryWrite[], guard?: WriteGuard, requested?: unknown, branchFiles: Pick<FileSnapshot, 'path' | 'text'>[] = []): Promise<SaveResult> {
   const mode = validateSaveMode(repository, requested);
   const result = await repository.writeBatch(entries, guard);
   if (mode !== 'branch') return result;
   try {
     const files: BranchFile[] = entries.map(entry => ({ path: entry.path, data: entry.text === null ? null : new TextEncoder().encode(entry.text) }));
+    for (const file of branchFiles) files.push({ path: file.path, data: new TextEncoder().encode(file.text) });
     // Retain existing locale sections on retries too, when localeSectionWrites is empty.
     const directories = new Set(entries.filter(entry => entry.path.startsWith('content/')).flatMap(entry => {
       const parts = entry.path.split('/'); parts.pop();

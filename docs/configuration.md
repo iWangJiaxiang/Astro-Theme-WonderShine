@@ -15,6 +15,8 @@ default_language = "en"
 title = "我的博客"
 ```
 
+所有语言共用全站的 `base_url`。以上配置中，英文首页为 `https://example.com/`，中文首页为 `https://example.com/zh-CN/`。页面、站点地图和订阅源都使用这个域名。
+
 文章采用 TOML frontmatter：
 
 ```markdown
@@ -40,6 +42,21 @@ cover = "cover.svg"
 - `extra.references` 的站内文章引用按内容路径保存，渲染时优先当前语言。
 - `extra.ai_translation`、翻译来源和审核状态仍由 Studio 维护。
 - 内置 `image` 与 `subscribe_list` shortcode 是主题提供的 Markdown 扩展，不运行 Tera。其他自定义 Tera 模板不能自动移植。
+
+### 标签与分类
+
+文章的 `taxonomies.tags` 和 `taxonomies.categories` 填写词条 ID。例如文章使用 `tags = ["design"]` 时，在站点的 `data.toml` 中登记对应标签：
+
+```toml
+[[post.tags]]
+id = "design"
+name = "设计"
+index = 1
+```
+
+分类同样登记在 `[[post.categories]]`。每种语言分别继承这两份列表；在 `data.<语言>.toml` 中写入其中一份列表，就会整体替换该语言的对应列表。构建会检查所有内容，包括草稿和译文，并报告引用未知 ID 的文件。升级旧站时，请先为已有引用补齐词条。
+
+在 Studio 写文章时，可搜索并选用已有词条，也可输入名称新建。新词条初始使用输入的名称作为 ID 和显示名称，确认选择并保存文章后写入索引。在「标签与分类」中可维护显示名称和顺序；要删除词条或更改 ID，先在引用它的内容中移除或替换旧 ID。
 
 公开页面中的 Markdown 链接可用 `@/articles/welcome.md` 引用 `content/` 下的文件。目标文件存在但本次未公开时，构建默认保留链接，并在日志中列出来源和目标文件。同一页面多次引用同一文件只报告一次。需要让此类引用阻止构建时，在站点的 `config.toml` 中启用严格检查：
 

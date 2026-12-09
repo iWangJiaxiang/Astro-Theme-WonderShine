@@ -33,7 +33,7 @@ export const settingsSchemas: SettingsSchema[] = [
     field('menu.nav_menu', '顶部导航', [], 'structured'), field('menu.nav_left_menu', '左侧折叠菜单', [], 'structured'),
     field('menu.footer_menu', '页脚菜单', [], 'structured'),
   ] },
-  { id: 'taxonomies', title: '标签与分类', description: '管理站点中的标签与分类名称。删除字典条目不会自动改写文章里的已有标签。', file: 'data.toml', fields: [
+  { id: 'taxonomies', title: '标签与分类', description: '管理标签与分类的 ID、显示名称和排序。删除或更改 ID 前，请先替换内容中的引用。', file: 'data.toml', fields: [
     field('post.tags', '标签', [], 'structured'), field('post.categories', '分类', [], 'structured'),
   ] },
   { id: 'activity', title: '动态页面', description: '编辑动态、话题和时间线标题下的说明。留空时使用主题默认文案。', file: 'config.toml', fields: [

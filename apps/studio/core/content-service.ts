@@ -19,6 +19,7 @@ import { threadLanguages, threadWriteGuard, threadRouteChanges } from './threads
 import { pageSettingsSchemas } from '../shared/page-settings.js';
 import { translationLocation } from '../shared/translation.js';
 import { localeSectionWrites } from './content-locales.js';
+import { guardTermRemoval, prepareDocumentTerms } from './taxonomy-terms.js';
 import { settingsSource } from './localized-settings.js';
 import { contentSummarySteps, createContentSummaryContext, readContentSummaryFacts } from './content-summary.js';
 
@@ -95,6 +96,7 @@ export class ContentService {
     }
     const saved = await saveBatch(this.repository, [{ path: source.path, text, expectedRevision: source.file?.revision ?? null }, ...packages], async current => {
       await source.guard?.(current);
+      if (id === 'taxonomies') await guardTermRemoval(current, source.data, changes, language);
       if (selecting || retrying) await checkPackageRevision(current, site);
     }, saveMode);
     const themeBranchRevision = saved.branchPending && site ? await revisionOf(JSON.stringify(
@@ -137,7 +139,7 @@ export class ContentService {
     const doc = splitDocument(file.text);
     return { ...file, body: doc.body, metadata: asJson(formDocumentMetadata(doc.header, doc.metadata)) as Record<string, Json> };
   }
-  async saveDocument(path: string, changes: unknown, body: string, revision: string | null, saveMode?: unknown) {
+  async saveDocument(path: string, changes: unknown, body: string, revision: string | null, saveMode?: unknown, newTerms?: unknown) {
     validateSaveMode(this.repository, saveMode);
     documentPath(path); validateChanges(changes, documentFields);
     if (typeof body !== 'string') throw new StudioError(400, '正文必须是文本');
@@ -185,7 +187,10 @@ export class ContentService {
     if (needsDate && !metadata.date && (effectiveChanges.date === '' || (isSection && !!effectiveChanges.updated))) throw new StudioError(400, '这类内容需要发布时间，请选择日期后保存');
     if (!isThread && (!metadata.title || typeof metadata.title !== 'string')) throw new StudioError(400, '请填写标题');
     const sections = await localeSectionWrites(this.repository, path);
-    const saved = await saveBatch(this.repository, [{ path, text, expectedRevision: revision || null }, ...sections.entries], async repository => {
+    const documents = [{ path, text, expectedRevision: revision || null }, ...sections.entries];
+    const terms = await prepareDocumentTerms(this.repository, documents, newTerms, saveMode === 'branch');
+    const saved = await saveBatch(this.repository, [...documents, ...terms.entries], async repository => {
+      await terms.guard?.(repository);
       await sections.guard(repository);
       if (!current && path.startsWith('content/collections/') && !/^content\/collections\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path)) {
         const parent = /\/(?:_?index)(?:\.[A-Za-z0-9-]+)?\.md$/.test(path) ? posix.dirname(posix.dirname(path)) : posix.dirname(path);
@@ -201,7 +206,7 @@ export class ContentService {
         await threadWriteGuard(path, text)(repository);
       }
       await validateContentRelations(repository, path, text);
-    }, saveMode);
+    }, saveMode, terms.branchFiles);
     return articleDate ? { ...saved, articleDate } : saved;
   }
   async documentVersions(path: string, repository = this.repository): Promise<DocumentVersion[]> {
