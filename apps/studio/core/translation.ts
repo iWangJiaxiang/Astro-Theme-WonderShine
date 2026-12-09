@@ -1,4 +1,5 @@
 import { parse } from 'smol-toml';
+import { Lexer, Tokenizer } from 'marked';
 import type { Json } from '../shared/types.js';
 import { isArticlePath } from '../shared/library.js';
 import { translationLocation, type TranslationRequest, type TranslationResult, type TranslationSettings } from '../shared/translation.js';
@@ -39,24 +40,51 @@ function maskFences(value: string, keep: (text: string) => string): string {
 // Keep code, shortcode syntax, HTML, references and links byte-for-byte intact.
 function protect(fields: Translatable) {
   const prefix = `STUDIO_KEEP_${[...crypto.getRandomValues(new Uint8Array(8))].map(value => value.toString(16).padStart(2, '0')).join('')}_`;
-  const originals: string[] = [];
-  const owners: string[] = [];
-  const pattern = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}|!?\[[^\]\n]*\]\([^\n]*?\)|^ {0,3}\[[^\]\n]+\]:[^\n]*|<!--\s*more\s*-->|<[^>\n]+>|https?:\/\/[^\s<>]+/gm;
-  const masked = Object.fromEntries(Object.entries(fields).map(([key, value]) => {
-    const keep = (text: string) => {
-      const token = `__${prefix}${originals.length}__`; originals.push(text); owners.push(key); return token;
-    };
-    return [key, maskFences(String(value), keep).replace(pattern, keep)];
-  })) as unknown as Translatable;
-  function restore(output: Translatable): Translatable {
-    const combined = Object.values(output).join('\n');
-    for (let i = 0; i < originals.length; i++) {
-      if (combined.split(`__${prefix}${i}__`).length !== 2 || !output[owners[i] as keyof Translatable].includes(`__${prefix}${i}__`)) throw new StudioError(502, '译文未保留代码或链接，请重试');
+  const originals = new Map<string, { field: string; text: string }>();
+  const links = new Tokenizer();
+  links.lexer = new Lexer({ tokenizer: links });
+  const pattern = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}|^ {0,3}\[[^\]\n]+\]:[^\n]*|!?\[|<!--\s*more\s*-->|<[^>\n]+>|https?:\/\/[^\s<>]+/gm;
+  const masked = Object.fromEntries(Object.entries(fields).map(([field, value]) => {
+    function keep(text: string) {
+      const token = `__${prefix}${originals.size}__`;
+      originals.set(token, { field, text });
+      return token;
     }
-    return Object.fromEntries(Object.entries(output).map(([key, value]) => [key, String(value).replace(new RegExp(`__${prefix}(\\d+)__`, 'g'), (_match: string, index: string) => {
-      if (originals[Number(index)] === undefined) throw new StudioError(502, '译文未保留代码或链接，请重试');
-      return originals[Number(index)];
-    })])) as unknown as Translatable;
+    const source = maskFences(value, keep);
+    const lastDestination = source.lastIndexOf('](');
+    let cursor = 0;
+    let result = '';
+    for (let match = pattern.exec(source); match; match = pattern.exec(source)) {
+      let raw = match[0];
+      if (raw === '[' || raw === '![') {
+        if (match.index >= lastDestination) continue;
+        const link = links.link(source.slice(match.index));
+        if (!link) continue;
+        raw = link.raw;
+        pattern.lastIndex = match.index + raw.length;
+      }
+      result += source.slice(cursor, match.index) + keep(raw);
+      cursor = pattern.lastIndex;
+    }
+    return [field, result + source.slice(cursor)];
+  })) as unknown as Translatable;
+
+  function restore(output: Translatable): Translatable {
+    const restored = new Set<string>();
+    const tokens = new RegExp(`__${prefix}\\d+__`, 'g');
+    const fields = Object.entries(output).map(([field, value]) => {
+      const text = String(value).replace(tokens, token => {
+        const original = originals.get(token);
+        if (!original || original.field !== field || restored.has(token)) {
+          throw new StudioError(502, '译文未保留代码或链接，请重试');
+        }
+        restored.add(token);
+        return original.text;
+      });
+      return [field, text];
+    });
+    if (restored.size !== originals.size) throw new StudioError(502, '译文未保留代码或链接，请重试');
+    return Object.fromEntries(fields) as unknown as Translatable;
   }
   return { masked, restore };
 }
