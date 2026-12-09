@@ -748,20 +748,6 @@ var tabsFn = {
 //     document.querySelector("#consoleKeyboard").classList.remove("on");
 // }
 
-//输入状态检测
-$("input").focus(function () {
-    wjx_intype = true;
-});
-$("textarea").focus(function () {
-    wjx_intype = true;
-});
-$("input").focusout(function () {
-    wjx_intype = false;
-});
-$("textarea").focusout(function () {
-    wjx_intype = false;
-});
-
 //当前窗口得到焦点 
 // window.onfocus = function () {
 //     document.querySelector("#keyboard-tips").classList.remove("show");
@@ -841,7 +827,9 @@ $(window).on('keydown', function (ev) {
         window.rm?.hideRightMenu();
     }
 
-    if (wjx_keyboard && ev.shiftKey && !wjx_intype) {
+    const editing = ev.target instanceof HTMLElement &&
+        (ev.target.isContentEditable || ev.target.closest('input, textarea, select'));
+    if (wjx_keyboard && ev.shiftKey && !editing) {
 
         // 显示快捷键面板 shift键
         // if (ev.keyCode == 16) {

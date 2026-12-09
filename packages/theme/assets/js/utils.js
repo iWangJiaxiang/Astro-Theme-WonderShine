@@ -384,7 +384,6 @@ let wjx_cookiesTime = null
 // 音乐播放状态
 ,wjx_musicPlaying = false
 ,wjx_keyboard = false
-,wjx_intype = false
 ,lastSayHello = ""
 ,refreshNum = 1;
 // 私有函数

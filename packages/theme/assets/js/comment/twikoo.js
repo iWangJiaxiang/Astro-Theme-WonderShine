@@ -2,10 +2,10 @@
     const page = document.getElementById('post-comment');
     const container = document.getElementById('twikoo-wrap');
     if (!container || !page) return
-    const commentPath = document.getElementById('post-comment').dataset.commentPath || location.pathname.replace(/\/page\/\d$/, "");
+    const commentPath = page.dataset.commentPath || location.pathname.replace(/\/page\/\d$/, "");
     const init = () => {
         if (!page.isConnected) return;
-        return twikoo.init(Object.assign({
+        return twikoo.init({
             el: '#twikoo-wrap',
             envId: GLOBAL_CONFIG.source.twikoo.twikooUrl,
             region: '',
@@ -14,20 +14,8 @@
                 if (!page.isConnected) return;
                 typeof hljs === 'object' && hljs.highlightAll()
                 typeof Prism === 'object' && Prism.highlightAllUnder(page)
-                $("input").focus(function () {
-                    wjx_intype = true;
-                });
-                $("textarea").focus(function () {
-                    wjx_intype = true;
-                });
-                $("input").focusout(function () {
-                    wjx_intype = false;
-                });
-                $("textarea").focusout(function () {
-                    wjx_intype = false;
-                });
             }
-        }, null))
+        })
     }
 
     const getCount = () => {
@@ -59,14 +47,6 @@
         }
     }
 
-    if ('Twikoo' === 'Twikoo' || !GLOBAL_CONFIG.source.comments.lazyload) {
-        if (GLOBAL_CONFIG.source.comments.lazyload) btf.loadComment(document.getElementById('twikoo-wrap'), loadTwikoo)
-        else loadTwikoo()
-    } else {
-        window.loadOtherComment = () => {
-            loadTwikoo()
-        }
-    }
-
-
-})()
+    if (GLOBAL_CONFIG.source.comments.lazyload) btf.loadComment(container, loadTwikoo);
+    else void loadTwikoo();
+})();
