@@ -5,7 +5,9 @@ final class ConnectionTests: XCTestCase {
     @MainActor
     func testSystemKeyboardLeavesRepositoryFieldVisible() throws {
         let app = XCUIApplication(bundleIdentifier: "wang.jiaxiang.wondershine-studio")
-        app.launch()
+        // The launch check leaves Studio running. Activate it without a forced restart.
+        app.activate()
+        defer { app.terminate() }
         let webView = app.webViews.firstMatch
         let field = webView.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 30))
