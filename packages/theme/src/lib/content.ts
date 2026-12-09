@@ -55,7 +55,7 @@ export function mergeData(base: DataRecord, override: DataRecord): DataRecord {
 
 export function localeConfig(site: Site, lang: string): DataRecord {
   const overrides = site.config.languages?.[lang] || {};
-  return mergeData(mergeData(site.config, overrides), { extra: site.config.extra?.locale?.[lang] || {} });
+  return mergeData(mergeData(site.config, overrides), { base_url: site.config.base_url, extra: site.config.extra?.locale?.[lang] || {} });
 }
 
 function canonicalPath(value: string): string {
@@ -153,6 +153,24 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
   const data = await readToml(path.join(root, 'data.toml'), true);
   const localizedData: Record<string, DataRecord> = {};
   for (const lang of languages) localizedData[lang] = lang === defaultLanguage ? data : mergeData(data, await readToml(path.join(root, `data.${lang}.toml`), true));
+  const termIds = new Map<string, Record<string, Set<string>>>();
+  for (const lang of languages) {
+    const dictionary: Record<string, Set<string>> = {};
+    for (const kind of ['tags', 'categories']) {
+      const rows = localizedData[lang].post?.[kind] ?? [];
+      if (!Array.isArray(rows)) throw new Error(`Expected an array for post.${kind} (${lang})`);
+      const ids = new Set<string>();
+      for (const row of rows) {
+        const id = typeof row === 'string' ? row : row?.id;
+        if (typeof id !== 'string' || !id.trim() || ids.has(id)) {
+          throw new Error(`Expected a unique, nonempty ID in post.${kind} (${lang}): ${JSON.stringify(id)}`);
+        }
+        ids.add(id);
+      }
+      dictionary[kind] = ids;
+    }
+    termIds.set(lang, dictionary);
+  }
   const contentRoot = path.join(root, 'content');
   const files = await walk(contentRoot);
   const markdownFiles = files.filter(filename => filename.endsWith('.md'));
@@ -183,7 +201,17 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
       throw new Error(`Missing or invalid article date in content/${relativePath}: set date in the TOML frontmatter`);
     }
     const taxonomies: Record<string, string[]> = {};
-    for (const [name, values] of Object.entries(frontmatter.taxonomies || {})) taxonomies[name] = Array.isArray(values) ? values.map(String) : [];
+    for (const [name, values] of Object.entries(frontmatter.taxonomies || {})) {
+      if (name === 'tags' || name === 'categories') {
+        if (!Array.isArray(values)) throw new Error(`Expected an array for taxonomies.${name} in content/${relativePath}`);
+        for (const id of values) {
+          if (typeof id !== 'string' || !id.trim() || !termIds.get(info.lang)![name].has(id)) {
+            throw new Error(`Unknown taxonomies.${name} ID ${JSON.stringify(id)} in content/${relativePath} (${info.lang}). Register it in post.${name} in the site's data.toml or language override.`);
+          }
+        }
+      }
+      taxonomies[name] = Array.isArray(values) ? values.map(String) : [];
+    }
     return {
       id: String(frontmatter.extra?.id || info.group), relativePath, path: publicPath, url: publicPath,
       lang: info.lang, title: String(frontmatter.title || ''), description: String(frontmatter.description || '').trim(),

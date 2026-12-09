@@ -26,6 +26,7 @@ taxonomies=[{name="tags"},{name="categories"}]
 enable=true
 `);
   const repository = new LocalRepository(root), service = new ContentService(repository);
+  await repository.write('data.toml', 'post.tags=["tech"]\n', null);
   for (const [directory, layout] of [['', 'index'], ['articles/', 'archives'], ['threads/', 'threads'], ['topics/', 'topics'], ['collections/', 'collection-list']]) {
     await repository.write(`content/${directory}_index.md`, `+++\ntitle="${layout}"\nlayout="${layout}"\n+++\n`, null);
   }

@@ -109,6 +109,7 @@ test('localized paths keep dotted article filenames and detect actual translatab
 test('thread and topic translations preserve identity, dates and configured target taxonomies', async t => {
   const { repo, content, service } = await fixture(t);
   await writeFile(join(repo.root, 'config.toml'), 'default_language="zh-CN"\ntaxonomies=[{name="tags"},{name="categories"}]\n[languages.en]\ntaxonomies=[{name="tags"}]\n');
+  await repo.write('data.toml', 'post.tags=["keep"]\npost.categories=["omit"]\n', null);
   for (const kind of ['thread', 'topic'] as const) {
     const path = `content/${kind === 'thread' ? 'threads' : 'topics'}/example/index.md`;
     await content.saveDocument(path, { title: '你好', date: '2020-01-01T00:00:00Z', 'extra.kind': kind, 'extra.id': 'example', ...(kind === 'topic' ? { layout: 'topic' } : { 'taxonomies.tags': ['keep'], 'taxonomies.categories': ['omit'] }) }, '你好', null);
@@ -128,7 +129,7 @@ test('thread and topic translations preserve identity, dates and configured targ
 
 test('article translations remove taxonomies not configured in target language', async t => {
   const { repo, content, source, service } = await fixture(t);
-  await content.saveDocument(source.path, { 'taxonomies.tags': ['source-only'] }, source.body, source.revision);
+  await content.saveDocument(source.path, { 'taxonomies.tags': ['source-only'] }, source.body, source.revision, undefined, { tags: ['source-only'] });
   const updated = await content.document(source.path);
   const saved = await service.create({ path: source.path, revision: updated.revision, language: 'en' });
   const doc = await content.document(saved.path);
