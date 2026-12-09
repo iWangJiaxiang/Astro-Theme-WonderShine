@@ -2,6 +2,7 @@
 import {t,localizeConfig,localizeData,localizeUrl,localeHome} from '../../lib/locale';
 import MobileNavigation from './MobileNavigation.astro';
 import SearchDialog from '../search/SearchDialog.astro';
+import {archiveMonth} from '../../lib/date-display';
 import {isPublic,taxonomyDocuments,taxonomySlug} from '../../lib/queries';
 import {hasCommentArea} from '../../lib/comments';
 const {site,lang,pageType,document} = Astro.props;
@@ -15,7 +16,7 @@ for (const doc of site.documents) {
     tags.set(tag, (tags.get(tag) ?? 0) + 1);
   }
   if (doc.kind === 'article' && doc.date) {
-    const month = doc.date.slice(0, 7);
+    const month = archiveMonth(doc.date);
     archive.set(month, (archive.get(month) ?? 0) + 1);
   }
 }

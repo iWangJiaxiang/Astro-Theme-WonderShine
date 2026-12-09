@@ -3,6 +3,7 @@ import ResponsiveImage from '../ResponsiveImage.astro';
 import ProfileCard from '../shell/ProfileCard.astro';
 import {articles,cover,taxonomyName,groupTaxonomyDocuments,taxonomyDocuments,taxonomySlug} from '../../lib/queries';
 import {localizeConfig,subscriptionUrl,localizeUrl,t} from '../../lib/locale';
+import { archiveYearLinks } from '../../lib/routes';
 import { pageRoutes } from '../../lib/page-site';
 import type {Site,Document} from '../../lib/types';
 interface Props {site:Site;lang:string;document?:Document;kind?:string;widgets?:Array<{widget:string}>;}
@@ -26,7 +27,7 @@ const tags = ['tags', 'tags-stat', 'stat'].some(hasWidget) ? terms('tags') : [];
 const categories = ['categories', 'stat'].some(hasWidget) ? terms('categories') : [];
 const wechat=sidebar.wechat||{},music=sidebar.music||{};
 const wechatUrl=wechat.url?url(wechat.url):subscriptionUrl(site,lang);
-const years=[...new Set(posts.map(post=>post.date?.slice(0,4)).filter(Boolean))];
+const years = hasWidget('archives') ? archiveYearLinks(pageRoutes(site), lang, url('/archives/'), posts) : [];
 const custom=(widget:string)=>extra.aside?.[`card_${widget.replace('-','_')}`];
 const commentUrl = hasWidget('comments') && sidebar.newcomment?.newcommentUrl ? url(sidebar.newcomment.newcommentUrl) : '';
 const commentPath=commentUrl.split(/[?#]/)[0].replace(/\/?$/,'/');
@@ -52,7 +53,7 @@ const commentLink = commentUrl && (/^https?:\/\//.test(commentUrl) || pageRoutes
     {widget==='tags'&&<div class="card-widget card-tags"><div class="item-headline"><i class="icon-tags"/><span>{tr('tags')}</span></div><div class="item-headline"/><div class="card-tag-cloud">
       {tags.map(term=><a class="tag-item" style="font-size:1em" href={term.url} rel="tag" title={term.name}>{term.name}<sup>{term.count}</sup></a>)}
     </div></div>}
-    {widget==='archives'&&<div class="card-widget card-archives"><div class="item-headline"><i class="icon-archive"/><span>{tr('archive_title')}</span></div><div class="archives-content"><ul>{years.map(year=><li><a href={url(`/archives/#${year}`)}>{year}</a></li>)}</ul></div></div>}
+    {widget==='archives'&&<div class="card-widget card-archives"><div class="item-headline"><i class="icon-archive"/><span>{tr('archive_title')}</span></div><div class="archives-content"><ul>{[...years].map(([year, href])=><li><a href={href}>{year}</a></li>)}</ul></div></div>}
     {widget==='tags-stat'&&<div class="card-widget card-tags-stat"><div class="item-headline"><i class="icon-tags"/><span>{tr('tag_stats')}</span></div><div class="tags-stat-content"><ul>{tags.map(term=><li><a href={term.url}>{term.name} ({term.count})</a></li>)}</ul></div></div>}
     {widget==='stat'&&<div class="card-widget card-stat"><div class="item-headline"><i class="icon-chart-bar"/><span>{tr('stats')}</span></div><div class="stat-content"><p>{tr('articles')}：{posts.length}</p><p>{tr('categories')}：{categories.length}</p><p>{tr('tags')}：{tags.length}</p></div></div>}
     {widget==='music'&&<div class="card-widget card-music"><div class="item-headline"><i class="icon-music"/><span>{tr('music_title')}</span></div><a class="music-content" href={url(music.musicUrl||'/music/')}><div id="flip-wrapper-card"><div id="flip-music"><div class="msimg" style={{'--music-light':`url(${music.lightMsimg})`,'--music-dark':`url(${music.darkMsimg})`}}/><div class="back msimg" style={{'--music-light':`url(${music.lightBackMsimg})`,'--music-dark':`url(${music.darkBackMsimg})`}}/></div></div></a></div>}

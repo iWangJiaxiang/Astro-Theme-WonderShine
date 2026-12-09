@@ -1,3 +1,4 @@
+import { archiveMonth } from './date-display';
 import type { Document, Site } from './types';
 import { normalizeLayout, paginationSize } from './content';
 import { articles, descendants, isPublic, threads, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
@@ -46,4 +47,20 @@ export function routes(site: Site): Route[] {
     }
   }
   return [...result.values()];
+}
+
+export function archiveYearLinks(routes: Route[], lang: string, archivePath: string, articles: Document[]) {
+  const pages = routes.filter(route => route.type === 'archives' && route.lang === lang && !route.redirect);
+  const root = pages.find(route => route.path === archivePath) ?? pages[0];
+  const links = new Map<string, string>();
+  if (!root) return links;
+  for (const page of pages) {
+    if (page.document !== root.document) continue;
+    for (const post of page.items ?? articles) {
+      if (!post.date) continue;
+      const year = archiveMonth(post.date).split('-')[0];
+      if (!links.has(year)) links.set(year, page.path + '#' + year);
+    }
+  }
+  return links;
 }

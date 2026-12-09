@@ -7,6 +7,8 @@ xcodegen generate --spec "$fixture/project.yml" --project "$fixture"
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
 xcrun simctl bootstatus "$udid" -b
 trap 'xcrun simctl ui "$udid" content_size large; xcrun simctl shutdown "$udid"' EXIT
+# The first-use QuickPath tips replace the software keyboard on a clean device.
+xcrun simctl spawn "$udid" defaults write com.apple.keyboard.ContinuousPath DidShowContinuousPathIntroduction -bool true
 heights=()
 failed=0
 for size in large accessibility-extra-large; do
