@@ -69,7 +69,7 @@ export async function prepareResponsiveImages(root: string, publicRoot: string, 
   const manifest: ImageManifest = {}, pending = await files(publicRoot);
   const work = new Map<string, Promise<ImageMetadata | undefined>>();
   const copied = new Set<string>();
-  await Promise.all(Array.from({ length: 4 }, async () => {
+  const workers = Array.from({ length: 4 }, async () => {
     while (pending.length) {
       const file = pending.pop()!;
       const buffer = await fs.readFile(file);
@@ -84,7 +84,15 @@ export async function prepareResponsiveImages(root: string, publicRoot: string, 
         await fs.copyFile(path.join(cache, path.basename(variant.src)), path.join(output, path.basename(variant.src)));
       }
     }
-  }));
+  });
+  try {
+    await Promise.all(workers);
+  } catch (error) {
+    // Stop assigning images and let active writes finish before staging is removed.
+    pending.length = 0;
+    await Promise.allSettled(workers);
+    throw error;
+  }
   return manifest;
 }
 

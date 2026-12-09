@@ -8,7 +8,7 @@
 
 ### 用 Studio 选择主题版本
 
-在 Studio 的「主题维护 → 主题版本」选择「最新」(`latest`)、「预览」(`next`) 或「开发」(`canary`)，然后保存。Studio 查询 npm，将具体版本写入博客 `package.json` 的 `dependencies["@wondershine/theme"]`，并同步已有的 npm v3 锁文件。渠道和固定偏好保存在 `config.toml`。开启「固定版本」时可以填写已发布的版本号，留空则固定到该渠道的当前版本。
+在 Studio 的「主题维护 → 主题版本」选择「最新」(`latest`)、「预览」(`next`) 或「开发」(`canary`)，然后保存。Studio 查询 npm，将具体版本写入博客 `package.json` 的 `dependencies["@wondershine/theme"]`，并同步已有的 npm v3 锁文件。如果目标版本增删了依赖或更改了 Astro 版本要求，Studio 会提示先用 npm 更新锁文件。请在博客根目录按[主题升级说明](upgrading.md)更新依赖并提交清单和锁文件，再回到 Studio 选择渠道。渠道和固定偏好保存在 `config.toml`。开启「固定版本」时可以填写已发布的版本号，留空则固定到该渠道的当前版本。
 
 「检查更新」可以比较仓库版本和 npm 渠道版本。点击「更新到此版本」后，Studio 保存新版本。在线 Git 模式会推送。支持同步的持久工作区会在主题维护页提交修改并同步当前分支，日志显示每一步的结果。推送失败后可以在原页重试同步。本地目录仍需自行提交并推送。普通 `npm ci` 安装仓库锁定的版本。
 

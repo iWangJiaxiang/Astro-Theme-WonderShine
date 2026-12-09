@@ -54,7 +54,11 @@ export async function copyBrowserAssets(staging: string) {
         if (filename.endsWith('.min.css')) files['themes/' + filename] = filename.replace('.min.css', '.css');
       }
     }
-    await Promise.all(Object.entries(files).map(([source, target]) =>
-      cp(path.join(root, source), path.join(destination, target), { recursive: true })));
+    const copies = Object.entries(files).map(([source, target]) =>
+      cp(path.join(root, source), path.join(destination, target), { recursive: true }));
+    // Finish writing before the caller can remove a failed staging directory.
+    for (const result of await Promise.allSettled(copies)) {
+      if (result.status === 'rejected') throw result.reason;
+    }
   }
 }

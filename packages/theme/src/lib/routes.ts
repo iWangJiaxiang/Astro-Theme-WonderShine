@@ -1,4 +1,3 @@
-import { archiveMonth } from './date-display';
 import type { Document, Site } from './types';
 import { normalizeLayout, paginationSize } from './content';
 import { articles, descendants, isPublic, threads, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
@@ -21,10 +20,14 @@ export function routes(site: Site): Route[] {
     const type = normalizeLayout(document.layout) || (document.kind === 'section' ? 'index' : document.kind === 'article' ? 'post' : document.kind);
     const route: Route = { path: document.url, lang: document.lang, type, title: document.title, document };
     const paginatePath = document.frontmatter.paginate_path || 'page';
-    if (type === 'index') paginate(route, articles(site, document.lang), document.paginateBy || 8, paginatePath);
-    else if (type === 'threads') paginate(route, threads(site, document.lang), document.paginateBy || 12, paginatePath);
-    else if (type === 'archives' && document.paginateBy) paginate(route, articles(site, document.lang), document.paginateBy, paginatePath);
-    else if (document.paginateBy) paginate(route, descendants(site, document), document.paginateBy, paginatePath);
+    if (type === 'index' || type === 'threads') {
+      const defaultSize = type === 'index' ? 8 : 12;
+      const size = document.frontmatter.paginate_by === undefined ? document.paginateBy || defaultSize : document.paginateBy;
+      const items = type === 'index' ? articles(site, document.lang) : threads(site, document.lang);
+      paginate(route, items, size, paginatePath);
+    } else if (type === 'archives') {
+      paginate(route, articles(site, document.lang), document.paginateBy, paginatePath);
+    } else if (document.paginateBy) paginate(route, descendants(site, document), document.paginateBy, paginatePath);
     else add(route);
     for (const alias of document.aliases) if (alias !== document.url) add({ ...route, path: alias, redirect: document.url });
   }
@@ -57,19 +60,4 @@ export function archiveRoot(routes: Route[], lang: string, preferredPath: string
     first ??= route;
   }
   return first;
-}
-
-export function archiveYearLinks(routes: Route[], lang: string, archivePath: string, articles: Document[], timeZone?: string) {
-  const root = archiveRoot(routes, lang, archivePath);
-  const links = new Map<string, string>();
-  if (!root) return links;
-  for (const page of routes) {
-    if (page.type !== 'archives' || page.redirect || page.document !== root.document) continue;
-    for (const post of page.items ?? articles) {
-      if (!post.date) continue;
-      const year = archiveMonth(post.date, timeZone).split('-')[0];
-      if (!links.has(year)) links.set(year, page.path + '#' + year);
-    }
-  }
-  return links;
 }

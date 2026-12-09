@@ -3,10 +3,10 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { loadSite, paginationSize } from '../src/lib/content';
-import { archiveUrl, subscriptionUrl } from '../src/lib/locale';
+import { archiveNavigation, archiveUrl, subscriptionUrl } from '../src/lib/locale';
 import { feeds, renderFeed } from '../src/lib/feeds';
 import { activeTimestamp, articles, descendants, events, internalReference, isPublic, threads, taxonomySlug, topicItems, topics } from '../src/lib/queries';
-import { archiveYearLinks, routes } from '../src/lib/routes';
+import { routes } from '../src/lib/routes';
 import type { Document, Site } from '../src/lib/types';
 
 const repository = path.resolve(import.meta.dirname, '../..');
@@ -23,17 +23,24 @@ function fixture(documents: Document[] = [], sections: Document[] = []): Site {
     extra: { activity: { enable: true }, feed: { full_content_in_feed: false } } }, data: {}, localizedData: {}, documents, sections, languages: ['zh-CN', 'en'], defaultLanguage: 'zh-CN', assets: [] };
 }
 
-test('archive links target the first real page for each displayed year', () => {
+test('archive links target the first real page for each displayed year and month', () => {
   const archive = document('archive', { kind: 'section', layout: 'archives', url: '/history/', paginateBy: 1 });
   const newest = document('newest', { date: '2022-12-31T16:01:00Z' });
   const older = document('older', { date: '2021-05-01' });
-  const site = fixture([newest, older], [archive]);
+  const may = document('may', { date: '2021-05-10' });
+  const april = document('april', { date: '2021-04-30' });
+  const site = fixture([newest, may, older, april], [archive]);
   assert.equal(archiveUrl(site, 'zh-CN'), '/history/');
   assert.equal(archiveUrl(site, 'en'), undefined);
   const canonical = document('canonical', { kind: 'section', layout: 'archives', url: '/archives/' });
   assert.equal(archiveUrl(fixture([], [archive, canonical]), 'zh-CN'), '/archives/');
-  assert.deepEqual([...archiveYearLinks(routes(site), 'zh-CN', archive.url, site.documents)], [
+  const navigation = archiveNavigation(site, 'zh-CN');
+  assert.deepEqual([...navigation.years], [
     ['2023', '/history/#2023'], ['2021', '/history/page/2/#2021'],
+  ]);
+  assert.deepEqual([...navigation.months], [
+    ['2023-01', '/history/#2023-01'], ['2021-05', '/history/page/2/#2021-05'],
+    ['2021-04', '/history/page/4/#2021-04'],
   ]);
 });
 
@@ -51,6 +58,23 @@ test('one visibility boundary excludes drafts, future dates, hidden pages and pr
   for (const doc of privateDocuments) assert.equal(internalReference(site, doc.relativePath, 'zh-CN'), undefined);
   const root = document('root', { kind: 'section', relativePath: '_index.md', url: '/', path: '/' });
   assert.deepEqual(descendants(site, root), [publicArticle]);
+});
+
+test('a calendar date becomes public at midnight in the shared site time zone', () => {
+  const site = fixture();
+  const post = document('scheduled', {date: '2024-05-01'});
+  for (const [timezone, midnight] of [
+    ['Asia/Shanghai', '2024-04-30T16:00:00Z'],
+    ['America/Los_Angeles', '2024-05-01T07:00:00Z'],
+  ]) {
+    site.config.timezone = timezone;
+    const boundary = Date.parse(midnight);
+    assert.equal(isPublic(post, site, boundary - 1), false, timezone);
+    assert.equal(isPublic(post, site, boundary), true, timezone);
+    const timed = {...post, date: '2024-05-01T09:00:00+01:00'};
+    assert.equal(isPublic(timed, site, Date.parse(timed.date) - 1), false, timezone);
+    assert.equal(isPublic(timed, site, Date.parse(timed.date)), true, timezone);
+  }
 });
 
 test('activity visibility and topic membership respect language and publication state', () => {
@@ -326,6 +350,19 @@ test('subscription links prefer a public page in the current language and fall b
   site.config.languages.en.generate_feeds = false;
   assert.equal(subscriptionUrl(site, 'en'), undefined);
   assert.equal(subscriptionUrl(site, site.defaultLanguage), '/subscribe/');
+});
+
+test('explicit zero disables pagination without changing the defaults on article and thread lists', () => {
+  for (const [layout, kind, defaultSize] of [['index', 'article', 8], ['threads', 'thread', 12]] as const) {
+    const section = document('listing', {kind: 'section', layout, url: '/list/'});
+    const documents = Array.from({length: defaultSize + 1}, (_, index) => document(String(index), {kind}));
+    const site = fixture(documents, [section]);
+    const pages = () => routes(site).filter(route => route.document === section);
+    assert.equal(pages().find(route => route.page === 1)?.items?.length, defaultSize);
+    assert.equal(pages().find(route => route.page === 2)?.items?.length, 1);
+    section.frontmatter.paginate_by = 0;
+    assert.deepEqual(pages().map(route => [route.path, route.items?.length]), [['/list/', documents.length]]);
+  }
 });
 
 test('pagination sizes preserve whole pages and identify invalid content or taxonomy settings', () => {

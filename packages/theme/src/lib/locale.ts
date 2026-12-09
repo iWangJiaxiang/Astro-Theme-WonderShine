@@ -7,6 +7,7 @@ import { localeConfig, mergeData } from './content';
 import type { Site, Document } from './types';
 import { pageRoutes } from './page-site';
 import { archiveRoot } from './routes';
+import { archiveMonth } from './date-display';
 import { isPublic, taxonomySlug } from './queries';
 
 type Dictionary = Record<string, any>;
@@ -107,20 +108,47 @@ export function taxonomyUrl(site: Site, lang: string, kind: string, term?: strin
   if (lang !== site.defaultLanguage && paths.has('/' + suffix)) return '/' + suffix;
 }
 
-const archiveLinks = new WeakMap<Site, Map<string, string | undefined>>();
+interface ArchiveNavigation {
+  url?: string;
+  years: Map<string, string>;
+  months: Map<string, string>;
+}
+const archiveLinks = new WeakMap<Site, Map<string, ArchiveNavigation>>();
 
-export function archiveUrl(site: Site, lang: string): string | undefined {
+export function archiveNavigation(site: Site, lang: string): ArchiveNavigation {
   let byLanguage = archiveLinks.get(site);
   if (!byLanguage) {
     byLanguage = new Map();
     archiveLinks.set(site, byLanguage);
   }
-  if (byLanguage.has(lang)) return byLanguage.get(lang);
+  const cached = byLanguage.get(lang);
+  if (cached) return cached;
+
   const translated = localizeUrl('/archives/', lang, site);
   const preferred = translated === '/archives/' ? localeHome(lang, site) + 'archives/' : translated;
-  const archive = archiveRoot(pageRoutes(site), lang, preferred)?.path;
-  byLanguage.set(lang, archive);
-  return archive;
+  const routes = pageRoutes(site);
+  const root = archiveRoot(routes, lang, preferred);
+  const years = new Map<string, string>();
+  const months = new Map<string, string>();
+  if (root) {
+    for (const page of routes) {
+      if (page.document !== root.document || page.redirect) continue;
+      for (const post of page.items ?? []) {
+        if (!post.date) continue;
+        const month = archiveMonth(post.date, site.config.timezone);
+        const year = month.split('-')[0];
+        if (!years.has(year)) years.set(year, page.path + '#' + year);
+        if (!months.has(month)) months.set(month, page.path + '#' + month);
+      }
+    }
+  }
+  const navigation = {url: root?.path, years, months};
+  byLanguage.set(lang, navigation);
+  return navigation;
+}
+
+export function archiveUrl(site: Site, lang: string) {
+  return archiveNavigation(site, lang).url;
 }
 
 export function subscriptionUrl(site: Site, lang: string): string | undefined {

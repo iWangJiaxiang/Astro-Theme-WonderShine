@@ -3,8 +3,7 @@ import {commentsEnabled} from '../../lib/comments';
 import ResponsiveImage from '../ResponsiveImage.astro';
 import ProfileCard from '../shell/ProfileCard.astro';
 import {articles,cover,taxonomyName,groupTaxonomyDocuments,taxonomyDocuments} from '../../lib/queries';
-import {archiveUrl,taxonomyUrl,localizeConfig,subscriptionUrl,localizeUrl,t} from '../../lib/locale';
-import { archiveYearLinks } from '../../lib/routes';
+import {archiveNavigation,taxonomyUrl,localizeConfig,subscriptionUrl,localizeUrl,t} from '../../lib/locale';
 import { pageRoutes } from '../../lib/page-site';
 import type {Site,Document} from '../../lib/types';
 interface Props {site:Site;lang:string;document?:Document;kind?:string;widgets?:Array<{widget:string}>;}
@@ -14,7 +13,7 @@ const widgets=Astro.props.widgets||sidebar.widgets[kind]||[];
 const url = (path: string) => localizeUrl(path, lang, site);
 const tr = (key: string) => t(key, lang, site);
 const hasWidget = (name: string) => widgets.some((item: { widget: string }) => item.widget === name);
-const posts = ['recent-posts', 'archives', 'stat'].some(hasWidget) ? articles(site, lang) : [];
+const posts = ['recent-posts', 'stat'].some(hasWidget) ? articles(site, lang) : [];
 const terms = (name: string) => {
   const groups = groupTaxonomyDocuments(taxonomyDocuments(site, lang, name), name);
   return [...groups.keys()].sort().flatMap(term => {
@@ -27,8 +26,7 @@ const tags = ['tags', 'tags-stat', 'stat'].some(hasWidget) ? terms('tags') : [];
 const categories = ['categories', 'stat'].some(hasWidget) ? terms('categories') : [];
 const wechat=sidebar.wechat||{},music=sidebar.music||{};
 const wechatUrl=wechat.url?url(wechat.url):subscriptionUrl(site,lang);
-const archive = hasWidget('archives') ? archiveUrl(site, lang) : undefined;
-const years = archive ? archiveYearLinks(pageRoutes(site), lang, archive, posts, site.config.timezone) : [];
+const years = hasWidget('archives') ? archiveNavigation(site, lang).years : [];
 const custom=(widget:string)=>extra.aside?.[`card_${widget.replace('-','_')}`];
 const commentUrl = hasWidget('comments') && sidebar.newcomment?.newcommentUrl ? url(sidebar.newcomment.newcommentUrl) : '';
 const commentPath=commentUrl.split(/[?#]/)[0].replace(/\/?$/,'/');
