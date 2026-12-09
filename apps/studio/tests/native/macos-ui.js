@@ -22,6 +22,10 @@
   };
   const text = () => document.body.innerText;
   const click = async label => {
+    if (label === '打开工作区') {
+      await wait(() => document.querySelector('.workspace-record button, .connection-form-fields'), 'saved workspace');
+      if (!document.querySelector('.connection-form-fields')) document.querySelector('.workspace-record button').click();
+    }
     const button = await wait(() => [...document.querySelectorAll('button')].find(node => node.textContent.trim().replace(/^✦\s*/, '') === label && !node.disabled), label);
     button.click();
   };
@@ -33,6 +37,7 @@
     await new Promise(resolve => setTimeout(resolve, 100));
   };
   const configField = async (label, value) => {
+    delete document.querySelector('[data-smoke-input]')?.dataset.smokeInput;
     const node = await wait(() => [...document.querySelectorAll('.native-ai-settings label')].find(node => node.querySelector('span')?.textContent === label)?.querySelector('input'), label);
     node.dataset.smokeInput = 'active'; await input('[data-smoke-input="active"]', value); delete node.dataset.smokeInput;
   };
@@ -69,12 +74,12 @@
     await heading('Native translated article'); results.push('native-ai-translation-draft'); await progress();
     await click('工作区同步'); await wait(() => document.querySelector('.workspace-status-grid'), 'workspace status'); await click('本地保存'); await click('确认执行');
     await wait(() => text().includes('版本已保存到工作区，尚未推送到远程仓库。'), 'local commit'); results.push('native-git-commit'); await progress();
-    document.querySelector('[aria-label="退出登录"]').click(); await heading('连接创作工作区');
+    await click('切换工作区'); await heading('连接创作工作区');
     await click('打开工作区'); await heading('今天，写点什么？'); await click('客户端 API 设置');
     await wait(() => text().includes('尚未配置密钥'), 'key cleared after reconnect');
     if (document.querySelector('.native-ai-settings input[type="url"]').value !== config.endpoint) throw new Error('Preferences not restored');
     results.push('offline-reopen-clears-key-retains-settings'); await progress();
-    document.querySelector('[aria-label="退出登录"]').click(); await heading('连接创作工作区');
+    await click('切换工作区'); await heading('连接创作工作区');
   } catch (reason) { error = String(reason); }
   finally {
     const previous = JSON.parse(sessionStorage.getItem(marker));

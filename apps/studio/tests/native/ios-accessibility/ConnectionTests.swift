@@ -31,15 +31,6 @@ final class ConnectionTests: XCTestCase {
         metrics.name = "repository-label-height"
         metrics.lifetime = .keepAlways
         add(metrics)
-        let tree = XCTAttachment(string: app.webViews.firstMatch.debugDescription)
-        tree.name = "connection-layout"
-        tree.lifetime = .keepAlways
-        add(tree)
-        let start = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        start.name = "connection-start"
-        start.lifetime = .keepAlways
-        add(start)
-
         for _ in 0..<4 where !field.isHittable { app.swipeUp() }
         XCTAssertTrue(field.isHittable)
         XCTAssertLessThanOrEqual(screenFrame(field).width, app.frame.width)
