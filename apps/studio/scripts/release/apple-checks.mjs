@@ -11,9 +11,10 @@ export function appleChecks(paths) {
   const nativeTest = relevant.some(path => path.startsWith('apps/studio/tests/native/macos'));
   const iosTest = relevant.some(path => path.startsWith('apps/studio/tests/native/ios-accessibility/'));
   const webview = full || nativeTest || studio.some(path =>
-    path.startsWith('apps/studio/platform/') || /workspace|[Pp]ermission|native/i.test(path));
+    path.startsWith('apps/studio/platform/') || /workspace|permission|native/i.test(path));
   const accessibility = full || iosTest || studio.some(path =>
-    path.startsWith('apps/studio/platform/') || path.endsWith('.css') ||
+    /^apps\/studio\/platform\/(?:NativeConnection\.tsx|NativeShell\.tsx|AccountLogin\.tsx|mobile\.ts|app-platform\.ts)$/.test(path) ||
+    path.endsWith('.css') ||
     /\/(?:App\.tsx|main\.ts|messages\.ts|i18n\.ts)$/.test(path));
   return { mac: full || nativeTest || studio.length > 0, ios: full || iosTest || studio.length > 0, webview, accessibility };
 }
