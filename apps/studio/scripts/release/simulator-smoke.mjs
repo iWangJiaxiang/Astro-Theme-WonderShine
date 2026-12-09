@@ -54,6 +54,10 @@ console.log(`Launching ${plist.DTSDKName} build on ${name} (${runtime}, ${device
 await writeFile(join(output, 'device.json'), JSON.stringify({ runtime, name, udid: device.udid }));
 try {
   runSetup(['simctl', 'bootstatus', device.udid, '-b'], 240_000);
+  if (extended) {
+    // Configure first-use keyboard tips before any WebView loads the input service.
+    runSetup(['simctl', 'spawn', device.udid, 'defaults', 'write', 'com.apple.keyboard.ContinuousPath', 'DidShowContinuousPathIntroduction', '-bool', 'true']);
+  }
   try {
     run(['simctl', 'status_bar', device.udid, 'override', '--time', '9:41', '--dataNetwork', 'wifi', '--wifiMode', 'active', '--wifiBars', '3', '--batteryState', 'charged', '--batteryLevel', '100'], 10_000);
   } catch (error) {

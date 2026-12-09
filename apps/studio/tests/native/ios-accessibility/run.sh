@@ -4,8 +4,6 @@ results="$PWD/apps/studio/test-results/ios-simulator"
 fixture="$PWD/apps/studio/tests/native/ios-accessibility"
 udid=$(jq -er .udid "$results/device.json")
 xcodegen generate --spec "$fixture/project.yml" --project "$fixture"
-# The first-use QuickPath tips replace the software keyboard on a clean device.
-xcrun simctl spawn "$udid" defaults write com.apple.keyboard.ContinuousPath DidShowContinuousPathIntroduction -bool true
 build="$RUNNER_TEMP/studio-ui-build"
 xcodebuild build-for-testing -project "$fixture/StudioAccessibility.xcodeproj" -scheme StudioAccessibility \
   -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$build"
