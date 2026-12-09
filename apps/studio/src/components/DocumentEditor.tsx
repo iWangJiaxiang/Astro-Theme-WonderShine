@@ -882,6 +882,12 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
       message.value = "";
       const submittedBody = body.value,
         submittedValues = JSON.parse(JSON.stringify(values.value));
+      const submittedTerms: Record<string, string[]> = {};
+      for (const [kind, ids] of Object.entries(newTerms.value)) {
+        const selected = stringValues(submittedValues["taxonomies." + kind]);
+        const additions = ids.filter(id => selected.includes(id));
+        if (additions.length) submittedTerms[kind] = additions;
+      }
       const submittedDateEdits = dateEdits.value;
       const submissionDate = isThread && !submittedValues.date ? new Date().toISOString() : undefined;
       if (submissionDate) submittedValues.date = submissionDate;
@@ -889,7 +895,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         const result = await api<SaveResult & { articleDate?: string }>("/document", "PUT", {
           path: props.path,
           body: submittedBody,
-          newTerms: newTerms.value,
+          ...(Object.keys(submittedTerms).length && { newTerms: submittedTerms }),
           changes: {
             ...changes.value,
             ...(submissionDate && { date: submissionDate }),
@@ -903,14 +909,12 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
           revision: revision.value,
           saveMode: saveMode.value,
         });
-        for (const [kind, ids] of Object.entries(newTerms.value)) {
+        for (const [kind, registered] of Object.entries(submittedTerms)) {
           const path = "taxonomies." + kind;
-          const registered = ids.filter(id => submittedValues[path]?.includes(id));
-          if (!registered.length) continue;
           const options = choices.value[path] ?? [];
           const missing = registered.filter(id => !options.some(option => option.value === id));
           choices.value[path] = [...options, ...missing.map(id => ({ value: id, label: id }))];
-          newTerms.value[kind] = ids.filter(id => !registered.includes(id));
+          newTerms.value[kind] = newTerms.value[kind].filter(id => !registered.includes(id));
         }
         autosavePaused.value = false;
         revision.value = result.revision;
