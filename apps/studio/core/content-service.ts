@@ -206,7 +206,7 @@ export class ContentService {
         await threadWriteGuard(path, text)(repository);
       }
       await validateContentRelations(repository, path, text);
-    }, saveMode);
+    }, saveMode, terms.branchFiles);
     return articleDate ? { ...saved, articleDate } : saved;
   }
   async documentVersions(path: string, repository = this.repository): Promise<DocumentVersion[]> {
