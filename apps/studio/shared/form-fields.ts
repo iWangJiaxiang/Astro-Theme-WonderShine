@@ -73,13 +73,26 @@ export function dateParts(value: string) {
 }
 export const defaultSiteTimeZone = 'Asia/Shanghai';
 
-export function publicationDateLabel(value: string | undefined, locale: string, timeZone = defaultSiteTimeZone) {
+export function publicationDateLabel(
+  value: string | undefined,
+  locale: string,
+  timeZone = defaultSiteTimeZone,
+  display: 'date' | 'datetime' = 'datetime',
+) {
   if (!value) return '—';
   const parts = dateParts(value);
   if (!parts) return value;
-  if (!parts.time) return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(parts.date));
+  const options: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeZone };
+  if (!parts.time) {
+    options.timeZone = 'UTC';
+    return new Intl.DateTimeFormat(locale, options).format(new Date(parts.date));
+  }
+  if (display === 'datetime') {
+    options.timeStyle = 'short';
+    options.hourCycle = 'h23';
+  }
   const instant = new Date(parts.date + 'T' + parts.time + (parts.zone || 'Z'));
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23', timeZone }).format(instant);
+  return new Intl.DateTimeFormat(locale, options).format(instant);
 }
 
 export function updateDate(value: string, part: 'date' | 'time', next: string): string {

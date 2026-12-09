@@ -23,7 +23,8 @@ import type {
 import { api, errorMessage, session } from "../api";
 import { initialLibraryState, libraryStateMemory, type LibraryListState } from "../library-state";
 import { saveContext } from "../save-preferences";
-import { t, translateOptions, type Message } from "../i18n";
+import { publicationDateLabel } from "../../shared/form-fields";
+import { locale, t, translateOptions, type Message } from "../i18n";
 import {
   classes,
   component,
@@ -310,8 +311,9 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
         props.kind === "collection"
           ? sectionTrail(item.path, languageItems.value).map(displayTitle)
           : [];
+      const date = item.date ? publicationDateLabel(item.date, locale.value, languages.value?.timezone, "date") : "";
       return (
-        [...ancestors, item.date.slice(0, 10), ...labels]
+        [...ancestors, date, ...labels]
           .filter(Boolean)
           .join(" ") || t("尚未设置日期与分类")
       );

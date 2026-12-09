@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dateParts, updateDate, fieldControl, fieldChoices, newItem, mergeDefaults, localDate } from '../shared/form-fields.js';
+import { dateParts, updateDate, fieldControl, fieldChoices, newItem, mergeDefaults, localDate, publicationDateLabel } from '../shared/form-fields.js';
 import { fillFieldDefaults } from '../shared/form-defaults.js';
 import { formDocumentMetadata } from '../server/content.js';
 
@@ -19,6 +19,12 @@ test('native TOML dates retain their calendar day, timezone, and precision for e
   const data = formDocumentMetadata('title="A"\ndate=2026-10-24T00:30:12.123456+08:00\nupdated=2026-10-25\n[extra]\ndate="untouched"\n');
   assert.equal(data.date, '2026-10-24T00:30:12.123456+08:00');
   assert.equal(data.updated, '2026-10-25');
+  const utc = '2026-10-23T16:30:00Z';
+  for (const lang of ['en', 'zh-CN']) {
+    assert.match(publicationDateLabel(utc, lang), /00:30/);
+    assert.equal(publicationDateLabel(utc, lang, 'Asia/Shanghai', 'date'), publicationDateLabel('2026-10-24', lang));
+    assert.equal(publicationDateLabel('2026-10-24', lang, 'America/New_York'), publicationDateLabel('2026-10-24', lang));
+  }
 });
 test('field semantics distinguish colors from background images and preserve domain IDs', () => {
   assert.equal(fieldControl('extra.about.careers.tags.0.background'), 'color');
