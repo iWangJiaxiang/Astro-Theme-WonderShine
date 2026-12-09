@@ -7,7 +7,8 @@ export function taxonomyTerms(site:Site,lang:string,kind:string,configuredOnly=f
   const configured = [...(data.post?.[kind] || [])].sort((a, b) => (a.index || 0) - (b.index || 0));
   const ordered = new Set<string>();
   for (const item of configured) {
-    if (groups.has(item.id)) ordered.add(item.id);
+    const id = typeof item === 'string' ? item : item.id;
+    if (groups.has(id)) ordered.add(id);
   }
   if (!configuredOnly) {
     for (const term of [...groups.keys()].sort()) ordered.add(term);

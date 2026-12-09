@@ -259,3 +259,19 @@ test('non-default language case is preserved in URLs and translation links', asy
   assert.ok(site.sections.some(doc => doc.url === '/zh-CN/articles/'));
   assert.ok([...site.documents, ...site.sections].every(doc => !doc.url.startsWith('/zh-cn/')));
 });
+
+test('draft translations resolve tag and category IDs against the effective language index', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'wondershine-terms-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const folder = path.join(root, 'content/articles');
+  await mkdir(folder, { recursive: true });
+  await writeFile(path.join(root, 'config.toml'), 'default_language="en"\n[languages.fr]\n');
+  await writeFile(path.join(root, 'data.toml'), 'post.tags=["design"]\npost.categories=[{id="notes",name="Notes"}]\n');
+  await writeFile(path.join(folder, 'story.fr.md'), '+++\ndate=2020-01-01\ndraft=true\n[taxonomies]\ntags=["design"]\ncategories=["notes"]\nseries=["custom"]\n+++\n');
+  await loadSite({ root });
+  for (const [kind, id] of [['tags', 'design'], ['categories', 'notes']]) {
+    await writeFile(path.join(root, 'data.fr.toml'), 'post.' + kind + '=[]\n');
+    await assert.rejects(loadSite({ root }), error => error instanceof Error &&
+      error.message.includes('taxonomies.' + kind) && error.message.includes(id) && error.message.includes('content/articles/story.fr.md'));
+  }
+});

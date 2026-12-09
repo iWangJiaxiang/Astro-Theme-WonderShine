@@ -109,7 +109,7 @@ export function feeds(site: Site): Feed[] {
     if (group.length < 2) continue;
     const links = group.map(feed => ({
       lang: feed.lang,
-      href: new URL(`/${feed.path}.xml`, site.config.languages?.[feed.lang]?.base_url ?? site.config.base_url).href,
+      href: new URL(`/${feed.path}.xml`, site.config.base_url).href,
     }));
     for (const feed of group) feed.alternates = links.filter(link => link.lang !== feed.lang);
   }

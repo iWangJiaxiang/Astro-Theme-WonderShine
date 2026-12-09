@@ -15,6 +15,8 @@ type Props = {
   label: string;
   disabled?: boolean;
   hint?: string;
+  createOption?: (title: string) => Promise<Choice>;
+  createHint?: string;
   compact?: boolean;
   icon?: string;
 };
@@ -33,6 +35,9 @@ const ChoiceSelect: StudioComponent<Props, Events> = component<Props, Events>(
         compact: props.compact,
         icon: props.icon,
         multiple: true,
+        createOption: props.createOption,
+        createLabel: "创建并选中「{title}」",
+        createHint: props.createHint,
         onUpdateModelValue: (($event) => {
           emit("update:modelValue", $event);
         }) satisfies EventHandler<typeof SelectionField, "onUpdateModelValue">,

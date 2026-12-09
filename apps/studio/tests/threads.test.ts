@@ -86,6 +86,7 @@ test('thread translations only write taxonomies configured for the target langua
   const { content, repo } = await fixture(t);
   const config = (await repo.read('config.toml'))!;
   await repo.write('config.toml', 'default_language="zh"\ntaxonomies=[{name="tags"},{name="categories"}]\n[languages.en]\n[languages.fr]\ntaxonomies=[{name="tags"}]\n', config.revision);
+  await repo.write('data.toml', 'post.tags=["Research","Recherche"]\npost.categories=["Work"]\n', null);
   await content.saveDocument('content/threads/tagged/index.md', { ...thread('tagged'), 'taxonomies.tags': ['Research'], 'taxonomies.categories': ['Work'] }, 'Tagged root', null);
   await content.saveDocument('content/threads/tagged/index.en.md', { ...thread('tagged'), 'taxonomies.tags': ['Research'], 'taxonomies.categories': ['Work'] }, 'Translation without inherited taxonomy', null);
   const english = await content.document('content/threads/tagged/index.en.md');
