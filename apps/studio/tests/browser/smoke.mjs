@@ -123,6 +123,7 @@ try {
  const collectDebug = message => { if (message.text().startsWith('[Studio] ')) consoleLogs.push(message.text()); };
  page.on('console', collectDebug);
  await page.click('.login-help summary');
+ await page.click('.debug-advanced > summary');
  await page.click('.debug-settings input');
  await page.waitForFunction(() => localStorage.getItem('studio.debug.enabled') === '1');
  await page.reload({waitUntil:'networkidle0'});
@@ -130,6 +131,7 @@ try {
  assert.ok(consoleLogs.some(entry => entry.includes('studio.api')));
  assert.ok(consoleLogs.every(entry => !/token|password|csrf/i.test(entry)));
  await page.click('.login-help summary');
+ await page.click('.debug-advanced > summary');
  await page.screenshot({path:screenshots+'/debug-log-web.png'});
  await page.click('.debug-settings input');
  await page.waitForFunction(() => !localStorage.getItem('studio.debug.enabled'));

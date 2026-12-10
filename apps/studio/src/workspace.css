@@ -344,3 +344,21 @@ body:has(.media-dialog[open]) .topbar .navigation-refresh { visibility: hidden; 
   .editing-page-settings .page-template-settings { margin-top: 8px; }
   .editing-page-settings .embedded-settings > .page-heading { padding-block: 4px; margin-bottom: 8px; }
 }
+
+@media (max-width: 760px) {
+  .studio-shell .main-content { padding-inline: clamp(16px, 5vw, 24px); }
+  .settings-page:not(.embedded-settings) > .page-heading { margin-bottom: 6px; }
+  .settings-page > .settings-exit, .settings-page > .settings-discard { margin-bottom: 10px; }
+  .settings-save-actions { align-items: center; }
+  .settings-page .structured .collapsible-item {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+  }
+  .collapsible-item > .item-actions { padding-inline: 4px; }
+  .structured.nested { padding-inline-start: 10px; border-inline-start: 2px solid var(--form-rule); }
+  .workspace-confirm[open] { width: min(28rem, calc(100vw - 32px)); padding: 18px; gap: 12px; }
+  .workspace-confirm > details { border-block-start: 1px solid var(--form-rule); }
+  .workspace-confirm > details > summary { font-weight: 600; }
+  .workspace-confirm .publish-actions { gap: 10px; }
+  .workspace-confirm .publish-actions .primary { flex: 1; }
+}

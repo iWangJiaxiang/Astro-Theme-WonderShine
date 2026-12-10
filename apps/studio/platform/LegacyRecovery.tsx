@@ -1,3 +1,4 @@
+import { Toast } from "../src/components/Toast";
 import { ContentGroupSummary } from "../src/components/ContentGroup";
 import { ErrorNotice } from "../src/components/ErrorNotice";
 import { useState } from 'react';
@@ -24,6 +25,6 @@ export function LegacyRecovery() {
       } catch { setMessage('恢复失败。原件保持不变，请检查存储权限并重试。'); }
     }}>{t('复制旧草稿和设置')}</button>
     {message === '恢复失败。原件保持不变，请检查存储权限并重试。' ? <ErrorNotice source="LegacyRecovery" message={message} />
-      : message && <p role="status">{t(message)}</p>}
+      : message && <Toast key={t(message)}>{t(message)}</Toast>}
   </details>;
 }

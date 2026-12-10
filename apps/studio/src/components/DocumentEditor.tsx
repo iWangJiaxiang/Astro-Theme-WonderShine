@@ -1,3 +1,4 @@
+import { Toast } from "./Toast";
 import { defaultSiteTimeZone } from "../../shared/form-fields";
 import { ContentGroupSummary, ContentGroupToggle } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
@@ -1169,8 +1170,8 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                 ? message.value === "浏览器草稿备份不可用，请及时保存或下载。" || message.value === "内容已保存，但时间信息刷新失败。重新打开可查看。"
                   ? element(ErrorNotice, { source: "DocumentEditor", message: message.value })
                   : element(
-                      "p",
-                      { role: "status", className: classes("notice success") },
+                      Toast,
+                      { key: t(message.value) },
                       t(message.value),
                     )
                 : null,

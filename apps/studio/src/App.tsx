@@ -1,3 +1,4 @@
+import { Toast } from "./components/Toast";
 import DebugSettings from './components/DebugSettings';
 import { ContentGroupSummary } from "./components/ContentGroup";
 import { NavigationGitSync, NavigationRefresh, RefreshHost, type GitSyncAction } from "./navigation-refresh";
@@ -1162,7 +1163,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                             <div className="page-heading"><div><h1>{t("外观样式")}</h1><p className="muted">{t("仅应用于此设备上的 Studio。")}</p></div>
                                               <button className="secondary" type="button" disabled={!Object.keys(studioAppearance.value).length} onClick={() => saveStudioAppearance({})}>{t("恢复站点默认外观")}</button>
                                             </div>
-                                            {appearanceError.value && <p className="notice error" role="alert">{t("无法保存设备外观设置。当前会话仍可使用。")}</p>}
+                                            {appearanceError.value && <Toast severity="error">{t("无法保存设备外观设置。当前会话仍可使用。")}</Toast>}
                                             <div className="card settings-card"><div className="settings-form-group"><div className="settings-grid">
                                               {blogStyleFields.map(field => <FormField key={field.path} name={field.path} label={field.label} modelValue={studioStyle.value[field.path]}
                                                 onUpdateModelValue={value => saveStudioAppearance({ ...studioAppearance.value, [field.path]: String(value) })} />)}

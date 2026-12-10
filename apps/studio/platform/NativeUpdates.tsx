@@ -1,3 +1,4 @@
+import { Toast } from "../src/components/Toast";
 import { ErrorNotice } from '../src/components/ErrorNotice';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { getVersion } from '@tauri-apps/api/app';
@@ -156,7 +157,7 @@ export function NativeUpdates({ children }: { children?: (controls: ReactNode) =
     } else await download(release, false);
   }
   const feedback = message === '未发现可用更新' || message === '当前网络可能计费，可手动下载' ?
-    <span role="status">{t(message)}</span> : message ? <ErrorNotice source="NativeUpdates" message={message} /> : null;
+    <Toast key={message} severity="info">{t(message)}</Toast> : message ? <ErrorNotice source="NativeUpdates" message={message} /> : null;
   const controls = <div className="native-update-controls">
     <span>Studio{version && ` ${version}`}</span>
     <button type="button" disabled={busy} onClick={() => void check(true)}>{t(phase === 'checking' ? '正在检查更新' : '检查 Studio 更新')}</button>

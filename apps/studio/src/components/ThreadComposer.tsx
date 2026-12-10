@@ -1,3 +1,4 @@
+import { Toast } from "./Toast";
 import { ContentGroupSummary } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
 import { translationLocation } from "../../shared/translation";
@@ -308,7 +309,7 @@ const ThreadComposer: StudioComponent<Props, Events> = component<Props, Events>(
               : null,
           ),
         ),
-        published.value ? element("p", { role: "status", className: "notice success" }, t("动态已发送到仓库")) : null,
+        published.value ? element(Toast, null, t("动态已发送到仓库")) : null,
         drafts.value.some((item) => item.path !== document.value?.path)
           ? element(
               "details",

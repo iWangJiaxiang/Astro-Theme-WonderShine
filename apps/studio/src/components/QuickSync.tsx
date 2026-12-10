@@ -7,6 +7,7 @@ import type { WorkspaceStatus } from '../../shared/workspace';
 import type { GitSyncAction } from '../navigation-refresh';
 import type { Ref } from '../reactivity';
 import Modal from './Modal';
+import { Toast } from './Toast';
 import { GitFailure } from '../../platform/GitFailure';
 
 type Counts = Pick<WorkspaceStatus, 'ahead' | 'behind'>;
@@ -15,7 +16,7 @@ const check = () => api<Counts>('/workspace/check', 'POST');
 export default function QuickSync({ action, editing, onManage }: { action: Ref<GitSyncAction | null>; editing: () => boolean; onManage: () => void }) {
   useSignals();
   const owner = useRef(0), running = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [completed, setCompleted] = useState(false);
   const [busy, setBusy] = useState(true), [updates, setUpdates] = useState(false);
   const [visible, setVisible] = useState(false);
   const [reconnected, setReconnected] = useState(false);
@@ -29,7 +30,7 @@ export default function QuickSync({ action, editing, onManage }: { action: Ref<G
     }).catch(reason => {
       if (active === owner.current) setHint(errorMessage(reason));
     }).finally(() => { if (active === owner.current) setBusy(false); });
-    return () => { owner.current++; clearTimeout(timer.current); };
+    return () => { owner.current++; };
   }, []);
   useLayoutEffect(() => {
     action.value = { busy, updates, hint, run: sync };
@@ -40,14 +41,18 @@ export default function QuickSync({ action, editing, onManage }: { action: Ref<G
     const active = owner.current;
     retryRefresh.current = afterSync;
     running.current = true;
-    clearTimeout(timer.current);
+    setCompleted(false);
     setBusy(true); setSteps([]); setError(''); setReconnected(false); setHint('同步 Git 并刷新当前内容');
     let attemptedSync = false;
     try {
       const { ahead, behind } = await check();
       if (active !== owner.current) return;
       setUpdates(ahead + behind > 0);
-      if (!ahead && !behind) { setHint('分支已同步'); return; }
+      if (!ahead && !behind) {
+        setHint('分支已同步');
+        setCompleted(true);
+        return;
+      }
       setVisible(true);
       setSteps([{ key: '待拉取 {behind} 个提交，待推送 {ahead} 个提交', params: { ahead, behind } }]);
       const review = await api<WorkspaceStatus>('/workspace/review', 'POST');
@@ -58,8 +63,11 @@ export default function QuickSync({ action, editing, onManage }: { action: Ref<G
       attemptedSync = true;
       await api('/workspace/sync', 'POST', { confirmation: review.confirmation });
       if (active !== owner.current) return;
-      setSteps(current => [...current, ...(behind ? ['已合入远端更新'] : []), ...(ahead ? ['已推送本地提交'] : []), '分支已同步']); setUpdates(false); setHint('分支已同步');
-      timer.current = setTimeout(() => setSteps([]), 1800);
+      setVisible(false);
+      setSteps([]);
+      setUpdates(false);
+      setCompleted(true);
+      setHint('分支已同步');
     } catch (reason) {
       if (active === owner.current) { setError(errorMessage(reason)); setVisible(true); }
     } finally {
@@ -73,6 +81,7 @@ export default function QuickSync({ action, editing, onManage }: { action: Ref<G
     }
   }
   return <>
+    {completed && <Toast>{t('分支已同步')}</Toast>}
     {visible && (steps.length > 0 || error) && <Modal className="quick-sync-progress" label={t('同步 Git')} onCancel={() => setVisible(false)}><h2>{t('同步 Git')}</h2><ol role="status">{steps.map((step, i) => <li key={i}>{t(step)}</li>)}</ol>
       {error && <GitFailure source="QuickSync" message={error} disabled={busy} onAuthorized={() => {
         setError(''); setSteps(['仓库授权已更新']); setReconnected(true); setHint('同步 Git');

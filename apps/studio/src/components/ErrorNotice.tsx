@@ -1,3 +1,4 @@
+import { Toast } from "./Toast";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { version } from '../../package.json';
 import { t, type Message } from '../i18n';
@@ -48,6 +49,7 @@ export function ErrorDetails({ message, source }: DetailsProps) {
   async function copy() {
     const field = reportField.current;
     if (!field) return;
+    setFeedback('');
     try {
       await navigator.clipboard.writeText(report);
       if (!field.isConnected) return;
@@ -69,7 +71,7 @@ export function ErrorDetails({ message, source }: DetailsProps) {
       onClose={event => { event.stopPropagation(); setReport(''); trigger.current?.focus(); }}>
       <h2 id={title}>{t('错误详情')}</h2>
       <textarea ref={reportField} aria-labelledby={title} value={report} readOnly spellCheck={false} />
-      {feedback && <p role="status">{t(feedback)}</p>}
+      {feedback && <Toast key={feedback} severity={feedback === '详情已复制' ? 'success' : 'info'}>{t(feedback)}</Toast>}
       <div className="error-actions">
         <button type="button" className="secondary" onClick={() => dialog.current?.close()}>{t('关闭')}</button>
         <button type="button" className="primary" onClick={() => void copy()}>{t('复制详情')}</button>
@@ -82,7 +84,9 @@ export function ErrorNotice({ message, source, prefix, children, className = 'no
   prefix?: string; children?: ReactNode; className?: string; announce?: boolean;
 }) {
   useSignals();
-  return <div className={className} role={announce ? "alert" : undefined}>
+  const content = <>
     <span className="error-summary">{prefix}{redact(t(message))}</span>{children}{' '}<ErrorDetails message={message} source={source} />
-  </div>;
+  </>;
+  if (className !== 'notice error' || !announce) return <div className={className} role={announce ? 'alert' : undefined}>{content}</div>;
+  return <Toast key={JSON.stringify(message)} severity="error">{content}</Toast>;
 }

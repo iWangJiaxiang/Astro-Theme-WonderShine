@@ -1,4 +1,4 @@
-import { checkPackageRevision, readThemePackage, themePackageWrites } from './theme-package.js';
+import { dependencyResolutionHint, checkPackageRevision, readThemePackage, themePackageWrites } from './theme-package.js';
 import { channelPath, pinPath, versionPath, themePin, themeChannel, resolveThemeVersion } from './theme-channel.js';
 import { saveBatch, validateSaveMode } from './save.js';
 import { translationReviewChanges } from './translation-review.js';
@@ -70,6 +70,7 @@ export class ContentService {
     const mapped = Object.fromEntries(Object.entries(changes).map(([path, value]) => [source.mapPath(path), value]));
     let pinnedThemeVersion: string | null | undefined;
     let packages: RepositoryWrite[] = [];
+    let dependencyHint: string | undefined;
     let original = source.file?.text ?? '';
     const isTheme = id === 'theme' || id === 'appearance';
     const selecting = isTheme && [channelPath, pinPath, versionPath].some(path => Object.hasOwn(changes, path));
@@ -83,7 +84,9 @@ export class ContentService {
       if (site) {
         const channel = themeChannel(changes[channelPath] ?? getValue(source.data, channelPath));
         const target = pinnedThemeVersion ?? await resolveThemeVersion(channel, this.themeFetch);
-        packages = await themePackageWrites(site, target, this.themeFetch);
+        const writes = await themePackageWrites(site, target, this.themeFetch);
+        if (writes === null) dependencyHint = dependencyResolutionHint(site);
+        else packages = writes;
       }
       if (pinnedThemeVersion) mapped[versionPath] = pinnedThemeVersion;
       else {
@@ -106,7 +109,7 @@ export class ContentService {
     const themeBranchRevision = saved.branchPending && site ? await revisionOf(JSON.stringify(
       ['package.json', 'package-lock.json'].map(path => packages.find(entry => entry.path === path)?.text ?? null),
     )) : undefined;
-    return { ...saved, themeBranchRevision, ...(pinnedThemeVersion !== undefined && { pinnedThemeVersion }), revision: await source.revisionAfter(saved.revision) };
+    return { ...saved, dependencyHint, themeBranchRevision, ...(pinnedThemeVersion !== undefined && { pinnedThemeVersion }), revision: await source.revisionAfter(saved.revision) };
   }
   async languages(repository = this.repository) {
     const file = await repository.read('config.toml');

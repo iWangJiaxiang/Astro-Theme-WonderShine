@@ -1,4 +1,4 @@
-import { readThemePackage, themePackageWrites, checkPackageRevision, packageRevision as revisionOfPackage } from './theme-package.js';
+import { dependencyResolutionHint, readThemePackage, themePackageWrites, checkPackageRevision, packageRevision as revisionOfPackage } from './theme-package.js';
 import { parse } from 'smol-toml';
 import type { Repository, RepositoryWrite } from '../shared/repository.js';
 import type { ThemeUpdateCheck, ThemeUpdateResult } from '../shared/theme-update.js';
@@ -32,10 +32,13 @@ async function readTheme(repository: Repository) {
 }
 
 export async function checkThemeUpdate(repository: Repository, request: typeof fetch): Promise<ThemeUpdateCheck> {
-  const { file, channel, pinned, currentVersion, packageRevision } = await readTheme(repository);
+  const { file, site, channel, pinned, currentVersion, packageRevision } = await readTheme(repository);
   const channelVersion = await resolveThemeVersion(channel, request);
   const destination = repository.workspace?.commitTheme ? 'workspace' : repository.mode === 'git' && !repository.workspace ? 'remote' : 'file';
-  return { revision: file?.revision ?? null, packageRevision, channel, pinned, currentVersion, channelVersion, destination };
+  return {
+    revision: file?.revision ?? null, packageRevision, channel, pinned, currentVersion, channelVersion, destination,
+    requiresResolution: !!site?.lockFile && !site.compatibleLock,
+  };
 }
 
 // Git uses the SHA-1 of the typed blob and its byte length for object identity.
@@ -62,10 +65,14 @@ export async function applyThemeUpdate(repository: Repository, request: typeof f
   }
 
   const source = file?.text ?? '';
-  const text = pinned ? patchToml(source, { [versionPath]: input.channelVersion }) : site ? source : themeRebuildComment(source, channel, now);
+  const packages = site ? await themePackageWrites(site, input.channelVersion, request) : [];
+  const dependencyHint = packages === null && site ? dependencyResolutionHint(site) : undefined;
+  let text = pinned ? patchToml(source, { [versionPath]: input.channelVersion }) : source;
+  // A request for the same config must still trigger the site's deployment workflow.
+  if ((!site && !pinned) || (dependencyHint && text === source)) text = themeRebuildComment(source, channel, now);
   const entries: RepositoryWrite[] = [];
   if (text !== source) entries.push({ path: themeConfigPath, expectedRevision: revision, text });
-  if (site) entries.push(...await themePackageWrites(site, input.channelVersion, request));
+  if (packages) entries.push(...packages);
   if (!entries.length) return { revision: revision ?? '', ...(pinned && { pinnedThemeVersion: input.channelVersion }), message: '已是该渠道当前版本' };
 
   const workspace = repository.workspace;
@@ -73,14 +80,16 @@ export async function applyThemeUpdate(repository: Repository, request: typeof f
   if (status && (!status.head || entries.some(entry => status.managedChanges?.includes(entry.path)))) {
     throw new StudioError(409, '请先提交主题文件中已有的修改，再更新主题');
   }
-  const message = site || pinned ? `chore(theme): update ${channel} to ${input.channelVersion}` : `chore(theme): rebuild from ${channel}`;
+  let message = `chore(theme): rebuild from ${channel}`;
+  if (dependencyHint) message = `chore(theme): request ${channel} ${input.channelVersion}`;
+  else if (site || pinned) message = `chore(theme): update ${channel} to ${input.channelVersion}`;
   entries[0].commitMessage = message;
   const snapshots = [file, site?.file, site?.lockFile];
   const saved = await repository.writeBatch(entries, async current => {
     if ((await current.read(themeConfigPath))?.revision !== file?.revision) throw new StudioError(409, '主题设置已变化，请重新检查更新');
     await checkPackageRevision(current, site);
   });
-  const result = { ...saved, revision: entries[0].path === themeConfigPath ? saved.revision : revision ?? '', ...(pinned && { pinnedThemeVersion: input.channelVersion }) };
+  const result = { ...saved, dependencyHint, revision: entries[0].path === themeConfigPath ? saved.revision : revision ?? '', ...(pinned && { pinnedThemeVersion: input.channelVersion }) };
   if (status?.head && workspace?.commitTheme) {
     try {
       const files = await Promise.all(entries.map(async entry => {
@@ -88,10 +97,11 @@ export async function applyThemeUpdate(repository: Repository, request: typeof f
         return { path: entry.path, before: before ? await themeBlobId(before.text) : null, after: await themeBlobId(entry.text!) };
       }));
       const commit = await workspace.commitTheme({ head: status.head, files, message });
-      return { ...result, commit, message: '主题更新已提交到本地 Git，等待同步' };
+      return { ...result, commit, message: dependencyHint ? '主题更新请求已提交到本地 Git，等待同步' : '主题更新已提交到本地 Git，等待同步' };
     } catch {
       return { ...result, localCommitPending: true, message: '主题配置已写入，提交未确认。请到工作区核对。' };
     }
   }
+  if (dependencyHint) return { ...result, message: saved.commit ? '主题更新请求已推送' : '主题更新请求已写入，请提交并推送' };
   return { ...result, message: saved.commit ? '主题更新已推送。请在站点部署平台查看构建结果。' : '主题配置已写入。请提交并推送到部署分支。' };
 }

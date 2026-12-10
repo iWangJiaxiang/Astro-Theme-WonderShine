@@ -1,5 +1,6 @@
 import { NavigationRefresh } from "../navigation-refresh";
 import type { ReactNode } from 'react';
+import { Toast } from "./Toast";
 import { ErrorNotice } from "./ErrorNotice";
 import { GitFailure } from "../../platform/GitFailure";
 import Modal from "./Modal";
@@ -63,6 +64,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
       error = ref<Message>(""), message = ref<Message>("");
     const themeCheck = shallowRef<ThemeUpdateCheck | null>(null);
     const themeOperation = ref<"check" | "apply" | null>(null);
+    const dependencyHint = ref("");
     const themeLog = ref<Message[]>([]), showThemeLog = ref(false), pendingThemeCommit = ref("");
     let requestId = 0, mainPending = false;
     let relationsRequestId = 0, relationsRefreshPending = false,
@@ -87,6 +89,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
       mainPending = false;
       batch(() => {
         if (!owns) retired.value = true;
+        dependencyHint.value = "";
         showThemeLog.value = false;
         pendingThemeCommit.value = "";
         if (abandonedMain) mainNeedsReload.value = true;
@@ -453,11 +456,12 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
       try {
         if (!current()) return;
         operation.initiated = true;
-        const result = await api<SaveResult & { pinnedThemeVersion?: string | null; themeBranchRevision?: string }>(endpoint, "PUT", input);
+        const result = await api<SaveResult & { pinnedThemeVersion?: string | null; themeBranchRevision?: string; dependencyHint?: string }>(endpoint, "PUT", input);
         if (!current()) return;
         batch(() => {
           settings.value = { ...settings.value!, revision: result.revision };
           if (result.pinnedThemeVersion !== undefined) {
+            dependencyHint.value = result.dependencyHint ?? "";
             const key = "extra.theme.version";
             if ([key, "extra.theme.channel", "extra.theme.pinned"].every(path => values.value[path] === submitted[path])) {
               values.value[key] = result.pinnedThemeVersion ?? "";
@@ -501,7 +505,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
         themeOperation.value = apply ? "apply" : "check";
         if (apply) {
           showThemeLog.value = true;
-          themeLog.value = retrySync ? ["已提交到工作区，尚未推送到远端。"] : ["正在应用主题更新…"];
+          themeLog.value = retrySync ? ["已提交到工作区，尚未推送到远端。"] : [];
         }
         error.value = "";
         message.value = "";
@@ -513,7 +517,10 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
           if (!current()) return;
           if ((result.revision ?? "") !== settings.value?.revision) {
             error.value = "主题设置已变化，请重新加载后检查更新";
-          } else themeCheck.value = result;
+          } else {
+            themeCheck.value = result;
+            if (result.currentVersion === result.channelVersion && !result.requiresResolution) dependencyHint.value = "";
+          }
           return;
         }
         if (!retrySync && check) {
@@ -529,10 +536,11 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
               baseline.value[path] = result.pinnedThemeVersion;
             }
             themeCheck.value = null;
-            themeLog.value = [...themeLog.value, result.message];
+            dependencyHint.value = result.dependencyHint ?? "";
+            themeLog.value = [result.message];
             pendingThemeCommit.value = check.destination === "workspace" && !result.localCommitPending && saveContext.value.workspaceCanSync ? result.commit || "" : "";
             if (result.localCommitPending) error.value = result.message;
-            else message.value = result.message;
+            else if (!pendingThemeCommit.value) message.value = result.message;
           });
           if (current() && check.destination === "workspace") notifyWorkspaceChanged();
         }
@@ -552,22 +560,27 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
         if (!current()) return;
         operation.initiated = false;
         pendingThemeCommit.value = "";
-        message.value = "主题更新已推送。请在站点部署平台查看构建结果。";
-        themeLog.value = [...themeLog.value, message.value];
+        message.value = dependencyHint.value ? "主题更新请求已推送" : "主题更新已推送。请在站点部署平台查看构建结果。";
       } catch (reason) {
         if (current()) {
           operation.initiated = false;
           error.value = errorMessage(reason);
+          themeLog.value = pendingThemeCommit.value ? ["已提交到工作区，尚未推送到远端。"] : [];
           themeCheck.value = null;
         }
       } finally {
         reconcileBoundary();
         if (alive && activeSave === operation) {
+          if (!pendingThemeCommit.value || !error.value) showThemeLog.value = false;
           activeSave = null;
           busy.value = false;
           themeOperation.value = null;
         }
       }
+    }
+    function closeThemeLog() {
+      showThemeLog.value = false;
+      if (!busy.value) error.value = "";
     }
     function themeFailure() {
       return <GitFailure source="SettingsView" message={error.value} disabled={busy.value} onAuthorized={() => {
@@ -580,16 +593,17 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
       const check = themeCheck.value;
       const disabled = busy.value || themeDirty.value || branchPending.value || unknownSaveObligation.value;
       const updatesVersion = check?.pinned || !!check?.packageRevision;
-      const sameVersion = updatesVersion && check?.currentVersion === check?.channelVersion;
+      const sameVersion = updatesVersion && !check?.requiresResolution && check?.currentVersion === check?.channelVersion;
       const destinationHint = check?.destination === "workspace"
         ? saveContext.value.workspaceCanSync ? "提交后将同步当前分支，包括已有的待推送提交。" : "确认后将仅提交到本地 Git。"
         : check?.destination === "remote"
           ? updatesVersion ? "确认后将提交并推送版本变更。" : "确认后将提交并推送重建请求。"
           : updatesVersion ? "确认后将写入版本设置。" : "确认后将写入重建注释，供你提交。";
       return <div className="full-width theme-update-controls">
+        {dependencyHint.value && <p className="theme-dependency-hint">{t(dependencyHint.value)}</p>}
         {themeDirty.value ? <p className="muted small">{t("保存版本设置后可检查更新。")}</p> : check && <div role="status" className="theme-version-result">
           {check.pinned && check.currentVersion && <p>{t("已固定版本 {version}", { version: check.currentVersion })}</p>}
-          {!check.pinned && check.packageRevision && <p>{t("仓库主题版本 {version}", { version: check.currentVersion ?? "" })}</p>}
+          {!check.pinned && check.packageRevision && check.currentVersion && <p>{t("仓库主题版本 {version}", { version: check.currentVersion ?? "" })}</p>}
           <p><strong>{t("渠道当前版本 {version}", { version: check.channelVersion })}</strong></p>
           {!updatesVersion && <p className="muted">{t("已部署版本未知。重新构建时会使用渠道当时的版本。")}</p>}
           <p className="muted">{t(sameVersion ? "已是该渠道当前版本" : destinationHint)}</p>
@@ -603,11 +617,15 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
           </button>}
           {pendingThemeCommit.value && <button className="secondary" type="button" disabled={disabled} onClick={() => void updateTheme(true, true)}>{t("重试同步")}</button>}
         </div>
-        {showThemeLog.value && <Modal className="quick-sync-progress theme-progress" label={t("主题维护")} onCancel={() => { showThemeLog.value = false; }}>
-          <h2>{t("主题维护")}</h2><ol role="status">{themeLog.value.map((step, index) => <li key={index}>{t(step)}</li>)}</ol>
+        {showThemeLog.value && <Modal className="quick-sync-progress theme-progress" label={t("主题维护")} onCancel={closeThemeLog}>
+          <h2>{t("主题维护")}</h2>
+          <ol role="status">
+            {!themeLog.value.length && busy.value && <li>{t("正在应用主题更新…")}</li>}
+            {themeLog.value.map((step, index) => <li key={index}>{t(step)}</li>)}
+          </ol>
           {error.value && themeFailure()}
           {pendingThemeCommit.value && !error.value && !busy.value && <button type="button" className="primary" onClick={() => void updateTheme(true, true)}>{t("重试同步")}</button>}
-          <button type="button" className="secondary" onClick={() => { showThemeLog.value = false; }}>{t("关闭")}</button>
+          <button type="button" className="secondary" onClick={closeThemeLog}>{t("关闭")}</button>
         </Modal>}
       </div>;
     }
@@ -680,7 +698,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
               : null,
             !props.singleGroup && exitControl(),
             savedBranch.value ? element("code", { className: "saved-branch" }, savedBranch.value) : null,
-            error.value && pendingThemeCommit.value ? (!showThemeLog.value && themeFailure()) : error.value
+            showThemeLog.value ? null : error.value && pendingThemeCommit.value ? themeFailure() : error.value
               ? element(
                   ErrorNotice,
                   { source: "SettingsView", message: error.value },
@@ -699,8 +717,8 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
               : null,
             message.value
               ? element(
-                  "p",
-                  { role: "status", className: classes("notice success") },
+                  Toast,
+                  { key: t(message.value) },
                   t(message.value),
                 )
               : null,

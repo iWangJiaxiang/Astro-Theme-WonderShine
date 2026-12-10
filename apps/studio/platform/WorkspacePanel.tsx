@@ -1,3 +1,4 @@
+import { Toast } from "../src/components/Toast";
 import { ContentGroupSummary } from "../src/components/ContentGroup";
 import { containModalFocus } from '../src/modal-layer';
 import { ErrorNotice } from "../src/components/ErrorNotice";
@@ -169,6 +170,7 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
     : manualMerge ? '双方都有新提交。请先在 Git 工具中合并，本地内容会保留。'
     : status && status.changes !== status.managedChanges?.length ? '存在托管范围以外的修改，请先在 Git 工具中处理再同步。'
     : (pending === 'sync' && status?.dirty) || (pending === 'publish' && !status?.canPublish) ? '工作区已变化，请刷新并重新确认提交范围' : '';
+  const operationNotice = notice && <Toast key={notice} severity={error ? "info" : "success"}>{t(notice)}</Toast>;
   if (publishPath) {
     return <dialog ref={dialog} className="publish-dialog" aria-labelledby="publish-heading"
       onCancel={event => { if (event.target === event.currentTarget) { event.preventDefault(); if (!busy) onClose?.(pushed); } }}>
@@ -181,7 +183,7 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
           <ContentGroupSummary>{t('查看文件')}</ContentGroupSummary><ul>{status.managedChanges.map(path => <li key={path}>{path}</li>)}</ul>
         </details>}
       </>}
-      {notice && (pushed || pending !== 'sync') && <p role="status">{t(pushed ? '网站部署后即可查看。' : notice)}</p>}
+      {notice && (pushed || pending !== 'sync') && <Toast key={notice}>{t(pushed ? '网站部署后即可查看。' : notice)}</Toast>}
       {failure}
       {blocked && !pushed && <ErrorNotice source="WorkspacePanel" message={blocked} />}
       {credentialField}
@@ -196,7 +198,7 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
   return <section className="settings-page workspace-panel">
     <div className="page-heading"><div><h1>{t('工作区同步')}</h1></div><NavigationRefresh label="刷新状态" busy={busy} blocked={!!pending} onRefresh={() => void action('refresh')} /></div>
     {failure}
-    {notice && <p role="status" className={error ? "notice" : "notice success"}>{t(notice)}</p>}
+    {!pending && operationNotice}
     {busy && (status
       ? <p role="status" className="muted small">{t(stage)}</p>
       : <div className="card"><LoadingState label={stage} compact={false} /></div>)}
@@ -243,6 +245,7 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
           {(pending === 'publish' || pending === 'sync') && status.diverged && status.canMerge && <p>{t(mergeNotice)}</p>}
           {pending !== 'discard' && pending !== 'uncommit' && pending !== 'merge' && <p>{t('请核对以上文件范围与待推送提交。未保存的编辑不会包含在内；失败时本地文件和提交会保留。')}</p>}
           {(pending === 'sync' || pending === 'publish') && blocked && <ErrorNotice source="WorkspacePanel" message={blocked} />}
+          {operationNotice}
           {credentialField}
           <div className="publish-actions"><button className={pending === 'discard' || pending === 'uncommit' ? "primary destructive" : "primary"} disabled={busy || (pending === 'merge' && Object.keys(choices).length !== status.mergeFiles?.length) || (!!blocked && (pending === 'sync' || pending === 'publish'))} onClick={() => void action(pending)}>{busy ? t('处理中…') : t(pending === 'merge' ? '提交本地合并' : '确认执行')}</button>
           <button className="secondary" disabled={busy} onClick={() => setPending(null)}>{t('取消')}</button></div>

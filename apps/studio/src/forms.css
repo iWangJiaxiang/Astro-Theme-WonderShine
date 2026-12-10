@@ -246,5 +246,17 @@
   .field input, .field textarea, .field select, .field.form-switch input::after { transition: none; }
 }
 
-.debug-settings { display: grid; gap: .5rem; min-width: 0; }
-.debug-settings textarea { box-sizing: border-box; width: 100%; font-family: monospace; }
+.debug-advanced { border-top: 1px solid var(--form-rule); }
+.debug-advanced > summary { padding: 10px 14px; }
+.debug-settings { display: grid; gap: 10px; min-width: 0; padding: 4px 14px 16px; }
+.debug-settings .checkbox-field { margin: 0; }
+.debug-settings small, .theme-dependency-hint { color: var(--studio-muted); line-height: 1.5; }
+.debug-settings textarea {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 12rem;
+  padding: 10px;
+  background: var(--form-surface);
+  color: inherit;
+  font: .8125rem/1.5 ui-monospace, monospace;
+}

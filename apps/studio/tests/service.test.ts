@@ -238,11 +238,16 @@ test('channel saves and explicit updates write the npm manifest and matching loc
   const check = await checkThemeUpdate(repo, registry);
   assert.equal(check.currentVersion, '1.0.1-canary.10');
   graphChanged = true;
-  await assert.rejects(applyThemeUpdate(repo, registry, new Date(), check), /锁文件/);
+  const previousLock = await repo.read('package-lock.json');
+  const requested = await applyThemeUpdate(repo, registry, new Date(), check);
+  assert.match(requested.dependencyHint ?? '', /npm/);
+  assert.match((await repo.read('config.toml'))!.text, /theme rebuild: canary/);
+  assert.deepEqual(await repo.read('package-lock.json'), previousLock);
+  await assert.rejects(applyThemeUpdate(repo, registry, new Date(), check), { status: 409 });
   assert.equal((await read('package.json')).dependencies[name], check.currentVersion);
   graphChanged = false;
   const before = await repo.read('config.toml');
-  await applyThemeUpdate(repo, registry, new Date(), check);
+  await applyThemeUpdate(repo, registry, new Date(), await checkThemeUpdate(repo, registry));
   assert.deepEqual(await repo.read('config.toml'), before);
   assert.equal((await read('package.json')).dependencies[name], canary);
   const savedLock = await read('package-lock.json');

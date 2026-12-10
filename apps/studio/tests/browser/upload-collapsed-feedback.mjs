@@ -190,7 +190,15 @@ async function counts(page, value) {
 const batch = (total, uploaded, failed = 0, skipped = 0, paused = false, active = false, validation = false) => ({ total, uploaded, failed, skipped, completed: uploaded + failed, paused, active, validation });
 async function same(page) { need(await page.evaluate(() => window.uploadFeedback.same()), 'identity'); }
 async function visibleFeedback(page, record) {
-  await revealByWheel(page, `${main(record)} .media-upload-feedback`);
+  const selector = `${main(record)} .media-upload-feedback`;
+  const toast = await page.$(selector + ' .studio-toast');
+  if (toast) {
+    const rect = await toast.boundingBox();
+    const viewport = page.viewport();
+    need(rect && rect.height > 0 && Math.abs(rect.x * 2 + rect.width - viewport.width) < 2 && rect.y >= 0 && rect.y < 48, 'geometry');
+    return;
+  }
+  await revealByWheel(page, selector);
   const valid = await page.$eval(`${main(record)} .media-upload-feedback`, node => {
     const r = node.getBoundingClientRect();
     let left = 0, top = 0, right = innerWidth, bottom = innerHeight, shown = !!node.textContent.trim();
