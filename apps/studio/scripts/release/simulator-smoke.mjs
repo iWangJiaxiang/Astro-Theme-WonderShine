@@ -66,9 +66,11 @@ try {
   run(['simctl', 'install', device.udid, app]);
   const launchArgs = ['simctl', 'launch', device.udid, plist.CFBundleIdentifier];
   run(['simctl', 'ui', device.udid, 'appearance', 'light']);
+  // CoreSimulatorBridge can retry a cold launch for 300 seconds after boot.
+  const coldLaunchTimeout = 360_000;
   let launch;
   try {
-    launch = run(launchArgs, 60_000);
+    launch = run(launchArgs, coldLaunchTimeout);
   } catch (error) {
     if (error.code !== 'ETIMEDOUT') throw error;
     // On a new runtime FrontBoard may leave the first open request pending
@@ -76,7 +78,7 @@ try {
     console.log('The simulator did not complete its launch request. Restarting the installed simulator once.');
     run(['simctl', 'shutdown', device.udid]);
     run(['simctl', 'bootstatus', device.udid, '-b'], 240000);
-    launch = run(launchArgs);
+    launch = run(launchArgs, coldLaunchTimeout);
   }
   for (const appearance of extended ? ['light', 'dark'] : ['light']) {
     const dark = appearance === 'dark';
