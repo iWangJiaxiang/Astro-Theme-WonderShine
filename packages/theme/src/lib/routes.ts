@@ -1,8 +1,38 @@
 import type { Document, Site } from './types';
 import { normalizeLayout, paginationSize } from './content';
-import { articles, descendants, isPublic, threads, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
+import { activityIndex, articles, isPublic, threads, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
 
-export interface Route { path:string; lang:string; type:string; title:string; document?:Document; items?:Document[]; page?:number; pages?:number; base?:string; taxonomy?:string; term?:string; feedBase?:string; redirect?:string; }
+export interface ActivityView {
+  kind: 'all' | 'article' | 'thread';
+  base: string;
+  pages: number;
+}
+
+export interface Route {
+  path: string;
+  lang: string;
+  type: string;
+  title: string;
+  document?: Document;
+  items?: Document[];
+  page?: number;
+  pages?: number;
+  base?: string;
+  paginatePath?: string;
+  activityViews?: ActivityView[];
+  taxonomy?: string;
+  term?: string;
+  feedBase?: string;
+  redirect?: string;
+}
+
+function pageCount(length: number, size: number) {
+  return size ? Math.max(1, Math.ceil(length / size)) : 1;
+}
+
+export function pagePath(base: string, page: number, suffix: string) {
+  return page === 1 ? base : `${base}${suffix}/${page}/`;
+}
 
 export function routes(site: Site): Route[] {
   const result = new Map<string, Route>();
@@ -11,8 +41,14 @@ export function routes(site: Site): Route[] {
     result.set(route.path, route);
   };
   const paginate = (route: Route, items: Document[], size: number, paginatePath = 'page') => {
-    const pages = Math.max(1, Math.ceil(items.length / (size || items.length || 1)));
-    for (let page = 1; page <= pages; page++) add({ ...route, path: page === 1 ? route.path : `${route.path}${paginatePath}/${page}/`, base: route.path, page, pages, items: size ? items.slice((page - 1) * size, page * size) : items });
+    const pages = pageCount(items.length, size);
+    for (let page = 1; page <= pages; page++) {
+      const start = (page - 1) * size;
+      add({
+        ...route, path: pagePath(route.path, page, paginatePath), base: route.path,
+        page, pages, paginatePath, items: size ? items.slice(start, start + size) : items,
+      });
+    }
     if (size) add({ ...route, path: `${route.path}${paginatePath}/1/`, redirect: route.path });
   };
   for (const document of [...site.sections, ...site.documents]) {
@@ -20,15 +56,37 @@ export function routes(site: Site): Route[] {
     const type = normalizeLayout(document.layout) || (document.kind === 'section' ? 'index' : document.kind === 'article' ? 'post' : document.kind);
     const route: Route = { path: document.url, lang: document.lang, type, title: document.title, document };
     const paginatePath = document.frontmatter.paginate_path || 'page';
+    const defaultSize = type === 'index' ? 8 : 12;
+    const size = document.frontmatter.paginate_by === undefined ? document.paginateBy || defaultSize : document.paginateBy;
     if (type === 'index' || type === 'threads') {
-      const defaultSize = type === 'index' ? 8 : 12;
-      const size = document.frontmatter.paginate_by === undefined ? document.paginateBy || defaultSize : document.paginateBy;
       const items = type === 'index' ? articles(site, document.lang) : threads(site, document.lang);
       paginate(route, items, size, paginatePath);
+    } else if (type === 'timeline' || type === 'topic' || type === 'topics') {
+      const index = activityIndex(site, document.lang);
+      let items = index.timeline;
+      if (type === 'topics') items = index.rankedTopics;
+      if (type === 'topic') items = index.members.get(document.extra.id) ?? [];
+
+      const groups: {kind: ActivityView['kind']; base: string; items: Document[]}[] = [
+        {kind: 'all', base: route.path, items},
+      ];
+      if (type !== 'topics') {
+        for (const kind of ['article', 'thread'] as const) {
+          const matches = items.filter(item => item.kind === kind);
+          if (matches.length) groups.push({kind, base: `${route.path}filter/${kind}/`, items: matches});
+        }
+      }
+      const activityViews = groups.map(group => ({
+        kind: group.kind, base: group.base, pages: pageCount(group.items.length, size),
+      }));
+      for (const group of groups) {
+        paginate({...route, path: group.base, activityViews}, group.items, size, paginatePath);
+      }
     } else if (type === 'archives') {
       paginate(route, articles(site, document.lang), document.paginateBy, paginatePath);
-    } else if (document.paginateBy) paginate(route, descendants(site, document), document.paginateBy, paginatePath);
-    else add(route);
+    } else {
+      add(route);
+    }
     for (const alias of document.aliases) if (alias !== document.url) add({ ...route, path: alias, redirect: document.url });
   }
   for (const lang of site.languages) {

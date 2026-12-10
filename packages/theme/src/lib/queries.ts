@@ -59,14 +59,20 @@ export function activeMilliseconds(doc: Document, now = Date.now()): number {
 export const activeTimestamp = (doc: Document, now = Date.now()) => Math.floor(activeMilliseconds(doc, now) / 1000);
 
 export const articles = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'article' && isPublic(d, site)).sort(byDate);
-export const threads = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'thread' && isPublic(d, site)).sort((a,b) => activeMilliseconds(b) - activeMilliseconds(a) || byDate(a,b));
+const byActivity = (a: Document, b: Document) => activeMilliseconds(b) - activeMilliseconds(a) || byDate(a, b);
+export const threads = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'thread' && isPublic(d, site)).sort(byActivity);
 export const topics = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'topic' && isPublic(d, site));
 export function events(site: Site, lang: string): Document[] {
   return site.documents.filter(doc =>
     doc.lang === lang && (doc.kind === 'article' || doc.kind === 'thread') && isPublic(doc, site)
   ).sort(byDate);
 }
-export const topicItems = (site: Site, topic: Document) => isPublic(topic, site) && topic.extra.id ? events(site,topic.lang).filter(d => Array.isArray(d.extra.topics) && d.extra.topics.includes(topic.extra.id)) : [];
+export function topicItems(site: Site, topic: Document) {
+  if (!topic.extra.id || !isPublic(topic, site)) return [];
+  return events(site, topic.lang).filter(item =>
+    Array.isArray(item.extra.topics) && item.extra.topics.includes(topic.extra.id)
+  );
+}
 
 export function cover(doc: Document, site: Site, fallback = true): string {
   const value = doc.extra.cover || doc.extra.global_cover || (fallback ? site.config.extra?.site?.default_cover : '') || '';
@@ -90,16 +96,53 @@ export function topicStatistics(items: Document[]) {
   return stats;
 }
 
-export function activitySummary(site: Site, lang: string) {
-  const recent = threads(site, lang);
-  const publishedArticles = site.documents.filter(doc => doc.lang === lang && doc.kind === 'article' && isPublic(doc, site));
-  const stats = topicStatistics([...publishedArticles, ...recent]);
-  return {
-    articleCount: publishedArticles.length,
-    threadCount: recent.length,
-    recent: recent.slice(0, 4),
-    topics: topics(site, lang).map(topic => ({ topic, count: topic.extra.id ? stats.get(topic.extra.id)?.count ?? 0 : 0 })),
+function buildActivityIndex(site: Site, lang: string) {
+  const timeline = events(site, lang);
+  const members = new Map<string, Document[]>();
+  for (const item of timeline) {
+    if (!Array.isArray(item.extra.topics)) continue;
+    for (const id of new Set<string>(item.extra.topics)) {
+      const group = members.get(id);
+      if (group) group.push(item);
+      else members.set(id, [item]);
+    }
+  }
+
+  const stats = topicStatistics(timeline);
+  const publicTopics = topics(site, lang);
+  const rankedTopics = [...publicTopics].sort((left, right) => {
+    const activity = (stats.get(right.extra.id)?.active ?? 0) - (stats.get(left.extra.id)?.active ?? 0);
+    return activity || milliseconds(right.date) - milliseconds(left.date)
+      || String(left.extra.id || left.url).localeCompare(String(right.extra.id || right.url));
+  });
+  const publicThreads = timeline.filter(item => item.kind === 'thread').sort(byActivity);
+  const summary = {
+    articleCount: timeline.length - publicThreads.length,
+    threadCount: publicThreads.length,
+    recent: publicThreads.slice(0, 4),
+    topics: publicTopics.map(topic => ({ topic, count: stats.get(topic.extra.id)?.count ?? 0 })),
   };
+  return {timeline, members, stats, publicTopics, rankedTopics, summary};
+}
+
+// A rendered site snapshot is shared by all of its static routes.
+const activityBySite = new WeakMap<Site, Map<string, ReturnType<typeof buildActivityIndex>>>();
+export function activityIndex(site: Site, lang: string) {
+  let languages = activityBySite.get(site);
+  if (!languages) {
+    languages = new Map();
+    activityBySite.set(site, languages);
+  }
+  let index = languages.get(lang);
+  if (!index) {
+    index = buildActivityIndex(site, lang);
+    languages.set(lang, index);
+  }
+  return index;
+}
+
+export function activitySummary(site: Site, lang: string) {
+  return buildActivityIndex(site, lang).summary;
 }
 
 export function taxonomyName(site: Site, kind: string, term: string, lang: string) {

@@ -27,3 +27,18 @@ export function pageRoutes(site: Site): Route[] {
   routesBySite.set(site, result);
   return result;
 }
+
+// Astro may supply an encoded pathname or omit the trailing slash in dev.
+function routeKey(path: string) {
+  return new URL(path, 'https://site.invalid').pathname.replace(/\/$/, '');
+}
+
+const pathsBySite = new WeakMap<Site, Map<string, Route>>();
+export function pageAt(site: Site, path: string) {
+  let paths = pathsBySite.get(site);
+  if (!paths) {
+    paths = new Map(pageRoutes(site).map(route => [routeKey(route.path), route]));
+    pathsBySite.set(site, paths);
+  }
+  return paths.get(routeKey(path));
+}

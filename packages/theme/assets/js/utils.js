@@ -805,37 +805,6 @@ var wjx = {
         $htmlDom.toggle('hide-aside')
         $htmlDom.contains("hide-aside") ? document.querySelector("#consoleHideAside").classList.add("on") : document.querySelector("#consoleHideAside").classList.remove("on")
     },
-    toPage: function() {
-        var e = document.querySelectorAll(".page-number")
-            , t = parseInt(e[e.length - 1].innerHTML)
-            , o = document.getElementById("toPageText")
-            , n = parseInt(o.value);
-        if (!isNaN(n) && n > 0 && "0" !== ("" + n)[0] && n <= t) {
-            var url = window.location.href;
-
-            var photosIndexOf = url.indexOf("?group") >= 0 ? url.indexOf("?group") : -1;
-            if (photosIndexOf >= 0) {//图库页面
-                var new_url = url.substr(0,photosIndexOf);
-                var group = url.substr(photosIndexOf)
-                var a, l = new_url.replace(/\/page\/\d$/, "");
-                a = 1 === n ? l : l + (l.endsWith("/") ? "" : "/") + "page/" + n,
-                    document.getElementById("toPageButton").href = a + group
-            }else{
-                var a, l = url.replace(/\/page\/\d$/, "");
-
-                if (n == 1){
-                    var baseUrl = paginatorFirstUrl;
-                }else{
-                    var baseUrl = paginatorBaseUrl + n;
-                }
-                document.getElementById("toPageButton").href = baseUrl
-                // a = 1 === n ? l : l + (l.endsWith("/") ? "" : "/") + "page/" + n,
-                //     document.getElementById("toPageButton").href = a
-            }
-            //首页有第一屏就跳转指定位置
-            scrollToPost();
-        }
-    },
     changeSayHelloText: function() {
         const greetings = GLOBAL_CONFIG.helloText.length == 0 ? ["🤖️ 数码科技爱好者", "🔍 分享与热心帮助", "🏠 智能家居小能手", "🔨 设计开发一条龙", "🤝 专修交互与设计", "🏃 脚踏实地行动派", "🧱 团队小组发动机", "💢 壮汉人狠话不多"] : GLOBAL_CONFIG.helloText
             , authorInfoSayHiElement = document.getElementById("author-info__sayhi");

@@ -584,6 +584,22 @@ export async function checkBrowser(options = demo) {
     }
     if (options === demo) {
       const thread = '/threads/11111111-2222-4333-8444-555555555555/';
+      await page.goto(origin + '/timeline/?type=thread&page=999&ref=bookmark#content-inner', {waitUntil: 'domcontentloaded'});
+      await waitForPath('/timeline/filter/thread/');
+      assert.equal(new URL(page.url()).search, '?ref=bookmark');
+      assert.equal(new URL(page.url()).hash, '#content-inner');
+      assert.ok(await page.$('.timeline-event[data-kind="thread"]'));
+      assert.equal(await page.$('.timeline-event[data-kind="article"]'), null);
+      await page.setJavaScriptEnabled(false);
+      await page.goto(origin + '/timeline/', {waitUntil: 'load'});
+      await Promise.all([
+        page.waitForNavigation({waitUntil: 'load'}),
+        page.click('.activity-toolbar a[href="/timeline/filter/article/"]'),
+      ]);
+      assert.equal(new URL(page.url()).pathname, '/timeline/filter/article/');
+      assert.ok(await page.$('.timeline-event[data-kind="article"]'));
+      assert.equal(await page.$('.timeline-event[data-kind="thread"]'), null);
+      await page.setJavaScriptEnabled(true);
       const commentRoutes = [['/threads/', false], [thread, true], ['/zh-CN/threads/', false], ['/zh-CN' + thread, false], ['/articles/welcome/', true], ['/timeline/', false], [thread, true]];
       const checkCommentJump = async (route, expected) => {
         assert.equal(await page.$$eval('#post-comment', nodes => nodes.length), Number(expected), route + ': comment area');

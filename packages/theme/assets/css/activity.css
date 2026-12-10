@@ -38,7 +38,7 @@
   padding-bottom:16px;
   margin-bottom:24px
 }
-.activity-toolbar a,.activity-toolbar button{
+.activity-toolbar a{
   padding:7px 16px;
   border-radius:8px;
   font-size:14px;
@@ -174,20 +174,6 @@
   color:var(--activity-muted);
   line-height:1.8
 }
-.activity-pagination{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:32px;
-  margin:36px 0
-}
-.activity-pagination a,.activity-pagination button{
-  color:var(--wjx-theme,#425aef)
-}
-.activity-pagination span{
-  color:var(--activity-muted);
-  font-size:14px
-}
 .timeline-event{
   display:grid;
   --timeline-date-width:155px;
@@ -301,9 +287,7 @@
 
 /* Public topic metadata is independent from associated content activity. */
 .activity-layout [hidden]{display:none!important}
-.activity-toolbar button,.activity-pagination button{font:inherit;cursor:pointer;border:0;background:none}
-.activity-pagination button:disabled{opacity:.4;cursor:default}
-.activity-toolbar button:focus-visible,.activity-pagination button:focus-visible,.content-topics a:focus-visible{outline:2px solid var(--wjx-theme);outline-offset:3px}
+.activity-toolbar a:focus-visible,.content-topics a:focus-visible{outline:2px solid var(--wjx-theme);outline-offset:3px}
 .content-topics{display:flex;flex-wrap:wrap;gap:8px 16px;margin:18px 0;font-size:13px}
 .content-topics a{color:var(--wjx-theme,#425aef);text-decoration:none}
 .topic-grid{display:grid;gap:20px}

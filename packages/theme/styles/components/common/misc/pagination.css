@@ -309,48 +309,26 @@ a.extend.prev {
     margin: 0 0.3rem;
 }
 
-a#toPageButton {
-    position: absolute;
-    top: 0;
-    right: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+#toPageButton {
+    display: grid;
+    place-items: center;
     width: 40px;
     height: 40px;
-    cursor: text;
+    color: var(--wjx-fontcolor);
     background: var(--wjx-card-bg);
     border: var(--style-border-always);
     border-radius: 8px;
-    pointer-events: none;
-    transition: 0.3s;
-}
-
-.toPageGroup:focus-within a#toPageButton,
-.toPageGroup:hover a#toPageButton {
-    top: 5px;
-    right: 4px;
-    width: 30px;
-    height: 30px;
-    background: var(--wjx-card-bg);
-    border: 1px solid var(--wjx-none);
-    border-radius: 4px;
-    opacity: 0.2;
-}
-
-.toPageGroup:focus-within a#toPageButton.haveValue,
-a#toPageButton.haveValue {
     cursor: pointer;
-    opacity: 1;
 }
 
-a#toPageButton.haveValue {
-    pointer-events: all;
-}
-
-a#toPageButton.haveValue:hover {
+#toPageButton:hover,
+#toPageButton:focus-visible {
     color: var(--wjx-white);
     background: var(--wjx-theme);
+}
+
+.toPageGroup[hidden] {
+    display: none;
 }
 
 @media screen and (max-width: 768px) {
