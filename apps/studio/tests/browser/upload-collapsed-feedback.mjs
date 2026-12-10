@@ -596,6 +596,9 @@ export async function mainRunner() {
     const result = await bounded(() => settled, caps.workerMs);
     const report = JSON.parse((await parentIO('read')).toString('utf8'));
     records = validateReport(report);
+    for (const row of records.filter(record => record.status === 'failed')) {
+      console.error(`Upload case ${row.id} (${row.kind}, ${row.host}, ${row.width}px, ${row.input}): ${row.primary}`);
+    }
     secondary.push(...report.secondary);
     need(!result.failed && report.status === 'passed' && report.primary === null && records.length === designed.length && records.every(row => row.status === 'passed'), codes.has(report.primary) ? report.primary : 'matrix');
     for (const group of ['base', 'additional']) {

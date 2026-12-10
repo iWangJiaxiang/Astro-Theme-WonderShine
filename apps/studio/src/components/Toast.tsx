@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n';
+import Icon from './Icon';
 
 type Props = {
   children: ReactNode;
@@ -47,6 +48,8 @@ export function Toast({ children, severity = 'success', persistent = severity ==
   if (dismissed) return null;
   return <div ref={node} className={`studio-toast notice ${severity}`} role={announce ? (severity === 'error' ? 'alert' : 'status') : undefined}>
     {children}
-    <button type="button" className="toast-dismiss" aria-label={t('关闭提示')} onClick={() => setDismissed(true)}>×</button>
+    <button type="button" className="toast-dismiss" aria-label={t('关闭提示')} onClick={() => setDismissed(true)}>
+      <Icon name="close" size={16} />
+    </button>
   </div>;
 }

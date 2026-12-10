@@ -6,7 +6,7 @@ export async function checkLoading({ browser, origin, screenshots }) {
   let holdInitial = true, failContent = false, failDocument = false;
   const requests = [], responses = [], failures = [], pageErrors = [];
   // The adjacent details action remains available while a retry is pending.
-  const workspaceRetry = '.main-content > .notice.error > button:not([aria-haspopup])';
+  const workspaceRetry = '.main-content > .notice.error > button:not([aria-haspopup]):not(.toast-dismiss)';
   const waitForHeldReads = (language, count) => Promise.all(['/api/bootstrap', '/api/content'].map(path =>
     page.waitForRequest(request => new URL(request.url()).origin === origin
       && new URL(request.url()).pathname === path
@@ -106,11 +106,11 @@ export async function checkLoading({ browser, origin, screenshots }) {
     const optionsError = '.thread-composer .metadata-card > .notice.error';
     await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('选项载入失败：连接已更换，请重试'), {}, optionsError);
     await page.click('.thread-composer .composer-tools > button[aria-expanded="false"]');
-    await page.waitForSelector(optionsError + ' > button:not([aria-haspopup])', { visible: true });
+    await page.waitForSelector(optionsError + ' > button:not([aria-haspopup]):not(.toast-dismiss)', { visible: true });
     const [optionsContent, optionsTaxonomies] = await Promise.all([
       page.waitForResponse(response => response.url() === origin + '/api/content?refresh=1'),
       page.waitForResponse(response => new URL(response.url()).pathname === '/api/settings/taxonomies'),
-      page.click(optionsError + ' > button:not([aria-haspopup])'),
+      page.click(optionsError + ' > button:not([aria-haspopup]):not(.toast-dismiss)'),
     ]);
     assert.equal(optionsContent.status(), 200, 'composer option retry reloads content');
     assert.equal(optionsTaxonomies.status(), 200, 'composer option retry completes taxonomy loading');
@@ -149,12 +149,12 @@ export async function checkLoading({ browser, origin, screenshots }) {
       page.click('aside nav button:nth-child(2)'),
     ]);
     assert.equal(failedLibrary.status(), 502, 'library navigation reaches the injected content failure');
-    await page.waitForSelector('.content-library .notice.error > button:not([aria-haspopup]):not(:disabled)');
+    await page.waitForSelector('.content-library .notice.error > button:not([aria-haspopup]):not(.toast-dismiss):not(:disabled)');
     assert.equal(await page.$('.content-library .empty-state'), null, 'failed library request is not an empty state');
     failContent = false;
     const [recoveredLibrary] = await Promise.all([
       page.waitForResponse(response => response.url() === origin + '/api/content?refresh=1'),
-      page.click('.content-library .notice.error > button:not([aria-haspopup])'),
+      page.click('.content-library .notice.error > button:not([aria-haspopup]):not(.toast-dismiss)'),
     ]);
     assert.equal(recoveredLibrary.status(), 200, 'library retry receives fresh content');
     await page.waitForSelector('.library-row .content-row');

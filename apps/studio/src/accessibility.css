@@ -243,6 +243,7 @@ html:has(.studio-shell[data-swipe-back]) { overscroll-behavior-x: contain; }
 }
 
 .studio-toast.notice {
+  pointer-events: none;
   position: fixed;
   z-index: 90;
   inset-inline: var(--studio-visible-left, 0px) calc(100% - var(--studio-visible-left, 0px) - var(--studio-visible-width, 100%));
@@ -260,6 +261,7 @@ html:has(.studio-shell[data-swipe-back]) { overscroll-behavior-x: contain; }
   overflow-wrap: anywhere;
   text-align: start;
 }
+.studio-toast :is(button, a, dialog) { pointer-events: auto; }
 .studio-toast.info { color: var(--wjx-fontcolor); }
 .studio-toast .toast-dismiss {
   position: absolute;
