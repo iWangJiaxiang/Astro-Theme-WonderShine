@@ -93,6 +93,15 @@ export function localizeUrl(path: string, lang: string, site: Site): string {
       if (paginated) return destination + suffix;
     }
   }
+  // Static list pages have no separate content document for the menu to translate.
+  if (!source && /(?:\/filter\/(?:article|thread)|\/[1-9]\d*)$/.test(key)) {
+    const listing = pageAt(site, route);
+    if (listing?.document && listing.page && !listing.redirect) {
+      const destinations = languageDestinations(site, listing.lang, listing.document, listing.path);
+      const target = destinations.find(item => item.code === lang && item.alternate);
+      if (target) return target.url + suffix;
+    }
+  }
   return path;
 }
 const taxonomyPaths = new WeakMap<Site, Set<string>>();
