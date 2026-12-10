@@ -5,7 +5,7 @@ import test from 'node:test';
 import { loadSite, paginationSize } from '../src/lib/content';
 import { archiveNavigation, archiveUrl, subscriptionUrl } from '../src/lib/locale';
 import { feeds, renderFeed } from '../src/lib/feeds';
-import { activeTimestamp, articles, descendants, events, internalReference, isPublic, threads, taxonomySlug, topicItems, topics } from '../src/lib/queries';
+import { activeTimestamp, articles, descendants, events, internalReference, isPublic, threads, taxonomySlug, topics } from '../src/lib/queries';
 import { routes } from '../src/lib/routes';
 import type { Document, Site } from '../src/lib/types';
 
@@ -83,12 +83,12 @@ test('activity visibility and topic membership respect language and publication 
   const thread = document('thread', { kind: 'thread' });
   const english = document('english', { kind: 'thread', lang: 'en' });
   const site = fixture([topic, article, thread, english, document('future-thread', { kind: 'thread', date: '2999-01-01' })]);
-  assert.deepEqual(topicItems(site, topic).map(doc => doc.id).sort(), ['article', 'thread']);
+  const topicPage = routes(site).find(route => route.path === topic.url);
+  assert.deepEqual(topicPage?.items, [article, thread]);
   assert.deepEqual(topics(site, 'zh-CN'), [topic]);
   site.config.extra.activity.enable = false;
   assert.deepEqual(threads(site, 'zh-CN'), []);
   assert.deepEqual(topics(site, 'zh-CN'), []);
-  assert.deepEqual(topicItems(site, topic), []);
   assert.ok(routes(site).every(route => !route.document || route.document.kind === 'article'));
   assert.ok(feeds(site).every(feed => feed.items.every(doc => doc.kind === 'article')));
 });

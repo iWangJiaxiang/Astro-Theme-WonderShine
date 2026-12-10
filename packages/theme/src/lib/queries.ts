@@ -67,12 +67,6 @@ export function events(site: Site, lang: string): Document[] {
     doc.lang === lang && (doc.kind === 'article' || doc.kind === 'thread') && isPublic(doc, site)
   ).sort(byDate);
 }
-export function topicItems(site: Site, topic: Document) {
-  if (!topic.extra.id || !isPublic(topic, site)) return [];
-  return events(site, topic.lang).filter(item =>
-    Array.isArray(item.extra.topics) && item.extra.topics.includes(topic.extra.id)
-  );
-}
 
 export function cover(doc: Document, site: Site, fallback = true): string {
   const value = doc.extra.cover || doc.extra.global_cover || (fallback ? site.config.extra?.site?.default_cover : '') || '';
@@ -139,10 +133,6 @@ export function activityIndex(site: Site, lang: string) {
     languages.set(lang, index);
   }
   return index;
-}
-
-export function activitySummary(site: Site, lang: string) {
-  return buildActivityIndex(site, lang).summary;
 }
 
 export function taxonomyName(site: Site, kind: string, term: string, lang: string) {

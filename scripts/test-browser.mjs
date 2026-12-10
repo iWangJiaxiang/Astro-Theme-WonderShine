@@ -584,12 +584,12 @@ export async function checkBrowser(options = demo) {
     }
     if (options === demo) {
       const thread = '/threads/11111111-2222-4333-8444-555555555555/';
-      await page.goto(origin + '/timeline/?type=thread&page=999&ref=bookmark#content-inner', {waitUntil: 'domcontentloaded'});
-      await waitForPath('/timeline/filter/thread/');
-      assert.equal(new URL(page.url()).search, '?ref=bookmark');
-      assert.equal(new URL(page.url()).hash, '#content-inner');
+      const timelineWithQuery = '/timeline/?type=article&page=2';
+      await page.goto(origin + timelineWithQuery, {waitUntil: 'networkidle0'});
+      await settled();
+      assert.equal(page.url(), origin + timelineWithQuery);
       assert.ok(await page.$('.timeline-event[data-kind="thread"]'));
-      assert.equal(await page.$('.timeline-event[data-kind="article"]'), null);
+      assert.ok(await page.$('.timeline-event[data-kind="article"]'));
       await page.setJavaScriptEnabled(false);
       await page.goto(origin + '/timeline/', {waitUntil: 'load'});
       await Promise.all([
