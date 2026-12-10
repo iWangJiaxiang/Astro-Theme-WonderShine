@@ -19,6 +19,11 @@ function positionToasts() {
     if (!height) continue;
     const owner = toast.closest('dialog');
     const offset = offsets.get(owner) ?? 0;
+    const header = owner?.matches('.media-dialog') ? owner.querySelector('.card-heading') : null;
+    const headerBox = header?.getBoundingClientRect();
+    const viewportTop = window.visualViewport?.offsetTop ?? 0;
+    const overlapsHeader = headerBox && headerBox.top < viewportTop + 12 + offset + height;
+    toast.style.setProperty('--toast-after-header', (overlapsHeader ? headerBox.bottom + 8 : 0) + 'px');
     toast.style.setProperty('--toast-offset', offset + 'px');
     offsets.set(owner, offset + height + 8);
   }
@@ -33,6 +38,12 @@ export function Toast({ children, severity = 'success', persistent = severity ==
     active.add(toast);
     const observer = new ResizeObserver(positionToasts);
     observer.observe(toast);
+    const picker = toast.closest('dialog.media-dialog');
+    if (picker) {
+      observer.observe(picker);
+      const header = picker.querySelector('.card-heading');
+      if (header) observer.observe(header);
+    }
     positionToasts();
     return () => {
       observer.disconnect();

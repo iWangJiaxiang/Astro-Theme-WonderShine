@@ -198,8 +198,8 @@ async function visibleFeedback(page, record) {
     const header = record.host === 'picker' ? await page.$('.media-dialog .card-heading') : null;
     const headerBox = header && await header.boundingBox();
     need(rect && rect.height > 0 && Math.abs(rect.x * 2 + rect.width - viewport.width) < 2, 'geometry');
-    need(rect.y >= 0 && rect.y < (headerBox ? 100 : 48), 'geometry');
-    if (headerBox && headerBox.y < rect.y) need(rect.y >= headerBox.y + headerBox.height - 1, 'geometry');
+    const expectedTop = headerBox && headerBox.y < 12 + rect.height ? headerBox.y + headerBox.height + 8 : 12;
+    need(Math.abs(rect.y - expectedTop) < 2, 'geometry');
     return;
   }
   await revealByWheel(page, selector);
