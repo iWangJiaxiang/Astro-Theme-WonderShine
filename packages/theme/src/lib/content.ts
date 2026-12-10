@@ -4,10 +4,28 @@ import { siteTimeZone } from './date-display';
 import { isPublic } from './queries';
 import { themePath } from './theme-paths';
 import { parse } from 'smol-toml';
+import { parseTOML, ParseError } from 'toml-eslint-parser';
+import { dateParts } from './date-parts';
 import { renderMarkdown, slugify } from './markdown';
 import type { ContentAsset, DataRecord, Document, Site } from './types';
 
 export interface LoadSiteOptions { root?: string; includeDrafts?: boolean; }
+
+// smol-toml can roll an impossible bare date into the following month. Use the
+// strict TOML grammar for suspicious input so dates in comments and prose remain ordinary text.
+function checkLiteralDates(header: string): void {
+  for (const [day] of header.matchAll(/\d{4}-\d{2}-\d{2}/g)) {
+    if (dateParts(day)) continue;
+    try {
+      parseTOML(header, {tomlVersion: '1.1'});
+    } catch (error) {
+      if (!(error instanceof ParseError)) throw error;
+      const line = header.split('\n')[error.lineNumber - 1];
+      throw new Error(error.message + ': ' + line.trim());
+    }
+    break;
+  }
+}
 
 export function parseFrontmatter(source: string, filename = 'document'): { data: DataRecord; body: string } {
   const normalized = source.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
@@ -19,6 +37,7 @@ export function parseFrontmatter(source: string, filename = 'document'): { data:
   for (const delimiter of normalized.matchAll(delimiters)) {
     const header = normalized.slice(opening[0].length, delimiter.index);
     try {
+      checkLiteralDates(header);
       const data = parse(header);
       return { data, body: normalized.slice(delimiter.index + delimiter[0].length) };
     } catch (error) {
@@ -66,11 +85,13 @@ function canonicalPath(value: string): string {
   return parts.length ? `/${parts.join('/')}/` : '/';
 }
 
-function dateValue(value: unknown): string | undefined {
+function dateValue(value: unknown, field: string, relativePath: string): string | undefined {
+  if (value === undefined || value === '') return;
   const source = value instanceof Date ? value.toISOString() : value;
-  if (typeof source !== 'string' || !source) return;
+  const parts = typeof source === 'string' ? dateParts(source) : null;
+  if (typeof source !== 'string' || !parts) throw new Error(`Invalid ${field} in content/${relativePath}: ${String(source)}`);
   // Older Studio files without an offset use UTC. Keep plain calendar dates intact.
-  return /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/i.test(source) ? source + 'Z' : source;
+  return parts.time && !parts.zone ? source + 'Z' : source;
 }
 
 function filenameInfo(relativePath: string, languages: string[], defaultLanguage: string): { stem: string; lang: string; group: string } {
@@ -201,8 +222,8 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
       publicPath = canonicalPath(normalizedSegments.join('/'));
     }
     const kind = isSection ? 'section' : relativePath.startsWith('articles/') ? 'article' : frontmatter.extra?.kind === 'thread' || relativePath.startsWith('threads/') ? 'thread' : relativePath.startsWith('topics/') ? 'topic' : 'page';
-    const date = dateValue(frontmatter.date);
-    if (kind === 'article' && (!date || !Number.isFinite(Date.parse(date)))) {
+    const date = dateValue(frontmatter.date, 'date', relativePath);
+    if (kind === 'article' && !date) {
       throw new Error(`Missing or invalid article date in content/${relativePath}: set date in the TOML frontmatter`);
     }
     const taxonomies: Record<string, string[]> = {};
@@ -220,7 +241,7 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
     return {
       id: String(frontmatter.extra?.id || info.group), relativePath, path: publicPath, url: publicPath,
       lang: info.lang, title: String(frontmatter.title || ''), description: String(frontmatter.description || '').trim(),
-      date, updated: dateValue(frontmatter.updated), draft: Boolean(frontmatter.draft),
+      date, updated: dateValue(frontmatter.updated, 'updated', relativePath), draft: Boolean(frontmatter.draft),
       extra: frontmatter.extra || {}, taxonomies, body, html: '', toc: [], aliases: (frontmatter.aliases || []).map((alias: string) => {
         // Aliases containing a file extension (e.g. legacy .html URLs) remain file routes.
         const normalized = canonicalPath(String(alias));

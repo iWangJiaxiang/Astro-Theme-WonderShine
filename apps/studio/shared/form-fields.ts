@@ -1,5 +1,8 @@
+import { dateParts } from '../../../packages/theme/src/lib/date-parts.js';
 import type { Choice } from './choices.js';
 import type { Json } from './types.js';
+
+export { dateParts };
 
 const choices = (values: string[], labels = values): Choice[] => values.map((value, i) => ({ value, label: labels[i] }));
 export const aboutWidgets = choices(['about-reward', 'author-career', 'content-idea', 'hobby', 'hello-about', 'like-music', 'personalities-photo', 'statistics-map', 'textarea'], ['赞赏', '职业与技能', '创作方向', '兴趣爱好', '个人介绍', '音乐偏好', '性格与照片', '统计与地图', '文字卡片']);
@@ -60,16 +63,6 @@ function blankItem(value: Json | undefined): Json {
 }
 export function localDate(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
-export function dateParts(value: string) {
-  const match = /^(\d{4}-\d{2}-\d{2})(?:([Tt ])(\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)([Zz]|[+-]\d{2}:\d{2})?)?$/.exec(value);
-  if (!match) return null;
-  const [year, month, day] = match[1].split('-').map(Number);
-  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  if (!year || month < 1 || month > 12 || day < 1 || day > [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]) return null;
-  if (match[3]) { const [hour, minute, second = 0] = match[3].split(':').map(Number); if (hour > 23 || minute > 59 || second >= 60) return null; }
-  if (match[4] && !/^[Zz]$/.test(match[4])) { const [hour, minute] = match[4].slice(1).split(':').map(Number); if (hour > 23 || minute > 59) return null; }
-  return { date: match[1], separator: match[2] || 'T', time: match[3] || '', zone: match[4] || '' };
 }
 export const defaultSiteTimeZone = 'Asia/Shanghai';
 

@@ -49,14 +49,28 @@ test('articles including draft translations need a publication date during a bui
   await writeFile(path.join(root, 'config.toml'), 'default_language = "en"\n[languages.fr]\n');
   await writeFile(path.join(folder, '_index.md'), '+++\ntitle = "Archive"\n+++\n');
   const article = path.join(folder, 'story.fr.md');
-  for (const field of ['', 'date = ""', 'date = "invalid"']) {
+  for (const field of ['', 'date = ""']) {
     await writeFile(article, `+++\ndraft = true\n${field}\n+++\n`);
     await assert.rejects(loadSite({ root }), /article date in content\/articles\/story\.fr\.md/);
   }
-  await writeFile(article, '+++\ndate = 2020-02-29\n+++\n');
+  for (const field of [
+    'date = "invalid"', 'date = "2026-02-30"', 'date = 2026-02-30',
+    'date = "2025-02-29T23:15:00-08:00"', 'date = 2025-02-29T23:15:00-08:00',
+    'date = 2024-02-29\nupdated = "2024-04-31"',
+  ]) {
+    await writeFile(article, '+++\ndraft = true\n' + field + '\n+++\n');
+    await assert.rejects(loadSite({root}), (error: Error) => {
+      assert.match(error.message, /articles\/story\.fr\.md/);
+      assert.ok(error.message.includes(field.split(' = ').at(-1)!.replaceAll('"', '')), error.message);
+      return true;
+    });
+  }
+  await writeFile(article, '+++\ndate = 2020-02-29\nupdated = "2024-02-29T23:15:00-08:00"\ntitle = "Example: 2026-02-30"\n# 2025-02-29\n+++\n');
   const site = await loadSite({ root });
   assert.equal(site.documents.length, 1);
   assert.equal(site.sections.length, 1);
+  assert.equal(site.documents[0].date, '2020-02-29');
+  assert.equal(site.documents[0].updated, '2024-02-29T23:15:00-08:00');
 });
 
 test('public Markdown references warn once per unpublished target or fail in strict mode', async t => {
