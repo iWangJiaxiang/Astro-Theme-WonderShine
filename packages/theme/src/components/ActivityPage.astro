@@ -31,8 +31,7 @@ const topicCount = topicStats?.count ?? 0;
 const topicActivityDate=topicActivity?new Date(topicActivity*1000).toISOString():undefined;
 ---
 <main class:list={['layout', 'activity-layout', config.extra.sidebar.location]} id="content-inner">
-<div class="recent-posts activity-main" data-thread-surface={isThreads?'threads':isTimeline?'timeline':undefined}
-  data-activity-views={views.length ? JSON.stringify(views) : undefined} data-paginate-path={views.length ? route.paginatePath : undefined}>
+<div class="recent-posts activity-main" data-thread-surface={isThreads?'threads':isTimeline?'timeline':undefined}>
 {isDetail ? <>
   <header class="activity-heading"><h1>{title}</h1></header>
   <ThreadCard site={site} document={document} lang={lang} detail/>

@@ -9,7 +9,7 @@ import { ContentService } from '../../server/content-service.ts';
 import { TranslationService } from '../../server/translation.ts';
 import { loadSite } from '../../../../packages/theme/src/lib/content.ts';
 import { localizeConfig, localizeData } from '../../../../packages/theme/src/lib/locale.ts';
-import { internalReference, isPublic, topicItems, cover } from '../../../../packages/theme/src/lib/queries.ts';
+import { internalReference, isPublic, cover } from '../../../../packages/theme/src/lib/queries.ts';
 import { feeds, renderFeed } from '../../../../packages/theme/src/lib/feeds.ts';
 import { routes } from '../../../../packages/theme/src/lib/routes.ts';
 
@@ -95,7 +95,8 @@ test('Studio writes multilingual content that Astro routes, links and filters co
   assert.deepEqual(feeds(site).find(feed => feed.path === 'collections/series/rss').items.map(doc => doc.title), ['Chapter']);
   assert.ok(available.some(route => route.path === '/collections/series/' && route.type === 'collection-detail'));
   const englishTopic = site.documents.find(doc => doc.relativePath === topicTranslation.path.slice(8));
-  assert.ok(topicItems(site, englishTopic).some(doc => doc === englishThread));
+  const topicPage = available.find(route => route.path === englishTopic.url);
+  assert.ok(topicPage?.items?.includes(englishThread));
   assert.equal(site.documents.find(doc => doc.title === 'Chapter')?.layout, 'collection-content');
   // Deleting one language preserves its sibling and reference fallback.
   await service.removeDocument(translated.path, (await service.document(translated.path)).revision);

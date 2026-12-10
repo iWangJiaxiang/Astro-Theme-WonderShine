@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {activitySummary,formatDateTime,topicStatistics} from '../src/lib/queries';
+import {activityIndex,formatDateTime,topicStatistics} from '../src/lib/queries';
 import {dateTitle} from '../src/lib/date-display';
 import type {Document,Site} from '../src/lib/types';
 
@@ -30,16 +30,15 @@ test('sidebar counts and topics share the language and publication boundary',()=
     ...[{draft:true},{render:false},{date:'2999-01-01'},{lang:'zh-CN'},{ancestors:['threads/_index.md']}].flatMap(overrides=>[
       doc(overrides),doc({...overrides,kind:'topic',extra:{id:'private'}}),doc({...overrides,kind:'article'}),
     ])];
-  const summary=activitySummary(source,'en');
+  const {summary} = activityIndex(source, 'en');
   assert.equal(summary.articleCount,1);
   assert.equal(summary.threadCount,1);
   assert.equal(summary.topics.length,1);
   assert.equal(summary.topics[0].count,2);
   assert.equal(summary.recent.length,1);
-  source.documents=Array.from({length:7},(_,i)=>doc({url:`/threads/${i}/`}));
-  assert.equal(activitySummary(source,'en').recent.length,4);
-  source.documents=[];
-  assert.deepEqual(activitySummary(source,'en'),{articleCount:0,threadCount:0,recent:[],topics:[]});
+  const sevenThreads = Array.from({length: 7}, (_, i) => doc({url: `/threads/${i}/`}));
+  assert.equal(activityIndex({...source, documents: sevenThreads}, 'en').summary.recent.length, 4);
+  assert.deepEqual(activityIndex(site(), 'en').summary, {articleCount:0,threadCount:0,recent:[],topics:[]});
 });
 
 test('recent threads use update precision within the same second', () => {
@@ -48,7 +47,7 @@ test('recent threads use update precision within the same second', () => {
     doc({ id: 'older', date: '2025-01-01', updated: '2025-02-01T00:00:00.900Z' }),
     doc({ id: 'newer', date: '2025-01-15', updated: '2025-02-01T00:00:00.100Z' }),
   ];
-  assert.deepEqual(activitySummary(source, 'en').recent.map(item => item.id), ['older', 'newer']);
+  assert.deepEqual(activityIndex(source, 'en').summary.recent.map(item => item.id), ['older', 'newer']);
 });
 
 test('topic cards count an event once and use its latest public activity', () => {
