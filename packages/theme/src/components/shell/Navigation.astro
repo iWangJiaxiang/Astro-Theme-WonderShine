@@ -35,7 +35,7 @@ const secondaryMenus = home ? [] : menus.filter(isSecondary);
     {nav.right?.article && <div class="nav-button" id="randomPost_button"><button class="site-page nav-item" onclick="toRandomPost()" title={tr('random_article')}><i class="nav-icon icon-dice" /></button></div>}
     {nav.right?.dark_mode && <div class="nav-button" id="darkmode_button"><button class="site-page console_switchbutton nav-item" onclick="navFn.switchDarkMode()" title={tr('dark_toggle')}><i class="nav-icon icon-moon-clear-fill" style="font-size:1rem" /></button></div>}
     {nav.right?.search && <div class="nav-button" id="search-button"><button class="site-page social-icon search nav-item" accesskey="s" title={tr('search_icon')}><i class="nav-icon icon-search--line" /></button></div>}
-    {nav.right?.console_enable && <div class="nav-button" id="nav-console"><button class="site-page console_switchbutton nav-item" onclick="wjx.showConsole()" title={tr('console')}><i class="nav-icon icon-dashboard" /></button></div>}
+    {nav.right?.console_enable && <div class="nav-button" id="nav-console"><button class="site-page console_switchbutton nav-item" aria-haspopup="dialog" aria-controls="console" onclick="wjx.showConsole(this)" title={tr('console')}><i class="nav-icon icon-dashboard" /></button></div>}
     <div class="nav-button" id="nav-totop"><button class="totopbtn nav-item" onclick="btf.scrollToDest(0,500)" title={tr('back_top')}><i class="nav-icon icon-arrow-up" /><span id="percent">0</span></button></div>
     <div id="toggle-menu"><button class="site-page nav-item" aria-label={tr('navigation')} aria-haspopup="dialog" aria-controls="sidebar-menus" aria-expanded="false"><i class="nav-icon icon-bars" aria-hidden="true" /></button></div>
   </div>

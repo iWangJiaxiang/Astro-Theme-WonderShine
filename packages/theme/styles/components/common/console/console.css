@@ -1,6 +1,13 @@
 /* 中控台 */
 #console {
-    display: flex;
+    display: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-width: none;
+    max-height: none;
+    background: transparent;
+    color: inherit;
     position: fixed;
     width: 100vw;
     height: 100vh;
@@ -15,7 +22,17 @@
     pointer-events: none;
 }
 
-#console.show {
+#console::backdrop {
+    background: transparent;
+}
+
+#console :is(button, a):focus-visible {
+    outline: 2px solid var(--wjx-theme);
+    outline-offset: -2px;
+}
+
+#console[open] {
+    display: flex;
     opacity: 1;
     pointer-events: all;
 }
@@ -31,7 +48,7 @@
     opacity: 0;
 }
 
-#console.show .console-card-group {
+#console[open] .console-card-group {
     transform: translateY(0px);
     opacity: 1;
     transition-delay: 0.1s;
@@ -86,7 +103,7 @@
     -webkit-transform-style: preserve-3d;
 }
 
-#console.show .console-mask {
+#console[open] .console-mask {
     backdrop-filter: saturate(180%) blur(20px);
 }
 
@@ -302,7 +319,7 @@
     transform: rotate(-30deg);
 }
 
-#console.show .close-btn i {
+#console[open] .close-btn i {
     transform: rotate(0deg);
 }
 

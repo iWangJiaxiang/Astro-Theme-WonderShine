@@ -7,7 +7,7 @@ import SaveButton from "./SaveButton";
 import { isArticlePath } from "../../shared/library";
 import { createDraftBackup } from "../draft-backup";
 import { createRichEditorSync } from "../rich-editor-sync";
-import { saveContext } from "../save-preferences";
+import { nonDraftStatusLabel, saveContext } from "../save-preferences";
 import type { SaveMode } from "../../shared/save";
 import {
   activateEditorLanguage,
@@ -145,9 +145,16 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
     const saveAction = (publish = false) => {
       const direct = publish && isThread && saveMode.value === "local" && saveContext.value.workspaceCanSync;
       const readyToSync = () => direct && revision.value && !dirty.value && values.value.draft === false;
-      const label = direct || (publish && isThread && saveMode.value === "remote") ? "发布动态"
-        : saveMode.value === "branch" ? "分支保存（可发布）"
-        : saveMode.value === "remote" ? "远端保存（可发布）" : isThread ? "保存动态" : "本地保存（可发布）";
+      let label = "本地保存（可发布）";
+      if (direct || (publish && isThread && saveMode.value === "remote")) {
+        label = "发布动态";
+      } else if (saveMode.value === "branch") {
+        label = "分支保存（可发布）";
+      } else if (saveMode.value === "remote") {
+        label = "远端保存（可发布）";
+      } else if (isThread) {
+        label = revision.value && baseline.value.draft === false ? "保存更改" : "设为可发布";
+      }
       return element(SaveButton, {
         mode: saveMode.value,
         showModes: !isThread || threadAdvanced.value,
@@ -895,6 +902,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         if (additions.length) submittedTerms[kind] = additions;
       }
       const submittedDateEdits = dateEdits.value;
+      const submittedSaveMode = saveMode.value;
       const submissionDate = isThread && !submittedValues.date ? new Date().toISOString() : undefined;
       if (submissionDate) submittedValues.date = submissionDate;
       try {
@@ -913,7 +921,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
               : {}),
           },
           revision: revision.value,
-          saveMode: saveMode.value,
+          saveMode: submittedSaveMode,
         });
         for (const [kind, registered] of Object.entries(submittedTerms)) {
           const path = "taxonomies." + kind;
@@ -937,8 +945,9 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         branchPending.value = result.branchPending === true;
         savedBranch.value = result.branch || "";
         message.value = result.message;
-        if (isThread && saveMode.value === "local" && !result.branchPending)
-          message.value = submittedValues.draft ? "草稿已保存" : "动态已保存在工作区。";
+        if (isThread && submittedSaveMode === "local" && !result.branchPending) {
+          message.value = submittedValues.draft ? "草稿已保存" : "已保存到本地工作区，站点构建并部署后可见。";
+        }
         if (result.branchPending) {
           message.value = "";
           error.value = result.message;
@@ -1713,7 +1722,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                                 draft: values.value.draft,
                               }),
                             },
-                            t(values.value.draft ? "草稿" : "已发布"),
+                            t(values.value.draft ? "草稿" : nonDraftStatusLabel(isThread)),
                           ),
                           isThread && !props.embedded
                             ? <ContentGroupToggle className="text-button thread-advanced" expanded={threadAdvanced.value}
@@ -1754,7 +1763,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                                 }),
                               },
                               element("i", { "aria-hidden": "true" }),
-                              t(values.value.draft ? "草稿" : "已发布"),
+                              t(values.value.draft ? "草稿" : nonDraftStatusLabel(isThread)),
                             ),
                           ),
                           element(

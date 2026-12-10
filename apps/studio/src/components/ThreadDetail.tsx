@@ -34,6 +34,7 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref } from "../reactivity";
 import DeleteContentDialog from "./DeleteContentDialog";
 import Icon from "./Icon";
+import { nonDraftStatusLabel } from "../save-preferences";
 import LoadingState from "./LoadingState";
 
 type Props = { path: string; siteUrl?: string };
@@ -326,7 +327,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                               draft: summary.value?.draft,
                             }),
                           },
-                          t(summary.value?.draft ? "草稿" : "已发布"),
+                          t(summary.value?.draft ? "草稿" : nonDraftStatusLabel(true)),
                         ),
                       ),
                       hasShortcode.value

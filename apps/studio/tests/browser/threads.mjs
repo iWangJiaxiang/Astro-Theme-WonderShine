@@ -96,7 +96,8 @@ try {
   assert.equal(thread.draft, true); assert.equal(thread.extra.kind, 'thread');
   assert.deepEqual(thread.extra.topics, [initialTopic.extra.id]);
   assert.equal(thread.extra.thread_root, undefined); assert.equal(thread.extra.reply_to, undefined);
-  await click('保存动态'); await saved(); assert.equal((await metadata(threadPath)).draft, false);
+  await click('设为可发布'); await saved(); assert.equal((await metadata(threadPath)).draft, false);
+  assert.match(await page.$eval('.notice.success', node => node.textContent), /已保存到本地工作区，站点构建并部署后可见/);
   if (!await page.$('.language-versions')) await page.click('.thread-advanced[aria-expanded=false]');
   await createEnglishTranslation();
   assert.equal(await page.$eval('.markdown-source', input => input.value), '记录一个独立的想法。');

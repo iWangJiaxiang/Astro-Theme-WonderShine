@@ -9,7 +9,7 @@ const pipes = ['M1 77H234.226L307.006 24H790','M0 140H233.035L329.72 71H1028','M
 ---
 {reward.enable && <div class="author-content"><div class="author-content-item single reward" id="about-reward">
   <div class="author-content-item-tips">{t('ui_acknowledgments',lang,site)}</div><span class="author-content-item-title">{reward.title}</span><div class="author-content-item-description">{reward.content}</div>
-  {reward.reward?.enable && <div class="about-reward"><div id="con"></div><button type="button" id="TA-con" onclick="window.wjx?.rewardShowConsole()"><div id="text-con"><div id="linght"></div><div id="TA">{reward.reward.name}</div></div></button><div id="tube-con">
+  {reward.reward?.enable && <div class="about-reward"><div id="con"></div><button type="button" id="TA-con" aria-haspopup="dialog" aria-controls="console" onclick="window.wjx?.rewardShowConsole(this)"><div id="text-con"><div id="linght"></div><div id="TA">{reward.reward.name}</div></div></button><div id="tube-con">
     {['#e5e9ef','#f25d8e','#ffd52b'].map((color,index)=><div id={index===1?'mask':index===2?'orange-mask':undefined}><svg viewBox="0 0 1028 385" fill="none" xmlns="http://www.w3.org/2000/svg">{pipes.map(d=><path d={d} stroke={color} stroke-width="20"/>)}<rect y="186" width="236" height="24" fill={color}/><ellipse cx="790" cy="25.5" rx="25" ry="25.5" fill={color}/><circle r="14" transform="matrix(1 0 0 -1 790 25)" fill="white"/><ellipse cx="790" cy="307.5" rx="25" ry="25.5" fill={color}/><circle r="14" transform="matrix(1 0 0 -1 790 308)" fill="white"/></svg></div>)}
     {sponsors.length>0&&<p id="people">{t('ui_total',lang,site)}<b>{sponsors.length}</b>{t('ui_people',lang,site)}</p>}
   </div></div>}

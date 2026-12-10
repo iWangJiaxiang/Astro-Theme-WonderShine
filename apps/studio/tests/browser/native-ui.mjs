@@ -532,7 +532,19 @@ try {
   await click('打开工作区'); await heading('今天，写点什么？');
   assert.ok(runtimeChunks.some(name => loadedScripts.has(name)), 'Opening a workspace loads the deferred native runtime');
   await click('动态'); await page.waitForSelector('.thread-composer textarea');
-  assert.equal(await page.$eval('.thread-composer .save-button-main', e => e.textContent), '保存动态', 'folder without an HTTPS remote offers a file save');
+  const localThread = '本地发布状态验收';
+  await page.type('.thread-composer textarea', localThread);
+  await click('保存草稿');
+  const expectThreadStatus = async status => {
+    await page.waitForFunction((text, expected) => [...document.querySelectorAll('.content-row')].some(row =>
+      row.textContent.includes(text) && row.querySelector('.badge')?.textContent === expected), {}, localThread, status);
+  };
+  await expectThreadStatus('草稿');
+  await click('设为可发布');
+  await expectThreadStatus('可发布');
+  assert.match(await page.$eval('.thread-composer .notice.success', node => node.textContent), /已保存到本地工作区，站点构建并部署后可见/);
+  assert.equal(await page.$eval('.thread-composer .save-button-main', button => button.textContent), '保存更改');
+  console.log('PASS: local thread draft, ready-to-publish badge and deployment notice.');
   await click('工作区同步'); await page.waitForSelector('.workspace-status-grid');
   assert.equal(await page.$$eval('button', buttons => buttons.find(b => b.textContent.trim() === '同步 Git').disabled), true, 'local repository without a remote disables sync');
   await click('切换工作区'); await heading('连接创作工作区');
