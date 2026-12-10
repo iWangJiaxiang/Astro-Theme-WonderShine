@@ -1,4 +1,3 @@
-import {wrapDialogTab} from './dialog-focus';
 import {createProvider, searchMatches, SearchSession, type SearchConfig, type SearchPage} from '../components/search/provider';
 
 type SearchWindow = Window & {
@@ -110,7 +109,6 @@ function initSearch(dialog: HTMLDialogElement) {
   retry.addEventListener('click', () => { input.focus(); void search(page); });
   previous.addEventListener('click', () => { input.focus(); void search(page - 1); });
   next.addEventListener('click', () => { input.focus(); void search(page + 1); });
-  dialog.addEventListener('keydown', wrapDialogTab);
   dialog.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); dialog.close(); return; }
     if (event.isComposing || !['ArrowDown','ArrowUp'].includes(event.key)) return;

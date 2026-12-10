@@ -1,3 +1,4 @@
+import {wrapDialogTab} from './dialog-focus';
 import {navigate} from 'astro:transitions/client';
 import type {TransitionBeforePreparationEvent, TransitionBeforeSwapEvent} from 'astro:transitions/client';
 
@@ -40,6 +41,7 @@ function finishLoading(signal: AbortSignal) {
 }
 
 document.addEventListener('astro:before-preparation', event => {
+  document.querySelector<HTMLDialogElement>('#console[open]')?.close();
   const navigation = event as TransitionBeforePreparationEvent;
   loadingNavigation = navigation.signal;
   host.preloader?.initLoading();
@@ -112,6 +114,9 @@ document.addEventListener('astro:page-load', () => {
   // A superseded navigation can finish its scripts after the new page is ready.
   if (initializedBody === document.body) return;
   initializedBody = document.body;
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>('#console, #site-search')) {
+    dialog.addEventListener('keydown', wrapDialogTab);
+  }
   document.getElementById('loading-box')?.setAttribute('aria-label', document.documentElement.lang.startsWith('zh') ? '页面加载中' : 'Loading page');
   host.$rightside = document.getElementById('rightside');
   previousScroll = scrollY;
