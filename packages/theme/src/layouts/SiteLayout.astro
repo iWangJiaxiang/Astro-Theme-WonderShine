@@ -68,7 +68,7 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   {doc?.date&&<meta property="article:published_time" content={String(doc.date)}/>}{doc?.updated&&<meta property="article:modified_time" content={String(doc.updated)}/>}
   {doc?.draft&&<meta name="robots" content="noindex,nofollow"/>}
   {pageType==='links'&&<meta name="robots" content="none"/>}
-  {languageDestinations(site,lang,doc).filter(item=>item.translated).map(item=><link class="activity-hreflang" rel="alternate" hreflang={item.code} href={new URL(item.url,config.base_url).href}/>)}
+  {languageDestinations(site,lang,doc,Astro.url.pathname).filter(item=>item.alternate).map(item=><link class="activity-hreflang" rel="alternate" hreflang={item.code} href={new URL(item.url,config.base_url).href}/>)}
   {feedScopes.map(scope=>discoveryFilenames(scope.names).map(name=><link rel="alternate" hreflang={lang} type={name==='atom.xml'?'application/atom+xml':'application/rss+xml'} title={['rss.xml','atom.xml'].includes(name)?scope.title:`${scope.title} - ${t(name.slice(0,-4),lang,site,'activity')}`} href={scope.base+name}/>))}
   <link rel="manifest" href="/manifest.json"/><link rel="icon" href={e.site.favicon||e.site.logo}/><link rel="apple-touch-icon" href={e.site.logo}/>
   <link rel="stylesheet" href={splitStyles?'/dist/css/base.css':'/dist/css/global.css'}/><link rel="stylesheet" href="/icon/font.css"/>
@@ -147,7 +147,7 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   <script is:inline defer src="/js/bundle.js"/>
   {e.style.translate?.enable&&<script is:inline defer src="/js/tw_cn.js"/>}
   <script is:inline defer src="/js/i18n.js"/>
-  {e.activity?.enable&&activityList&&<script is:inline type="module" src="/js/activity.js"/>}
+  {activityList&&<script is:inline type="module" src="/js/activity.js"/>}
   {hasMath&&<script is:inline data-astro-rerun>
     document.addEventListener('astro:page-load', async () => {
       const sections = document.querySelectorAll('#article-container, .post-content, .thread-body');

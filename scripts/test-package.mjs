@@ -27,7 +27,36 @@ try {
    '', '[extra.comments]', 'enable = true', '[extra.comments.twikoo]', 'env_id = "https://comments.invalid"',
    '[extra.comments.barrage]', 'enable = true', '[extra.locale.zh-CN.comments]', 'system = "legacy"', '',
  ].join('\n'));
+ // Exercise the installed theme with a custom page segment and asymmetric language sizes.
+ for (const [file, settings] of [
+   ['timeline/_index.md', 'paginate_by = 1\npaginate_path = "p"'],
+   ['timeline/_index.zh-CN.md', 'paginate_by = 1'],
+   ['topics/t_design/index.md', 'paginate_by = 1'],
+   ['collections/field-notes/_index.md', 'paginate_by = 1'],
+ ]) {
+   const source = path.join(site, 'content', file);
+   const content = await readFile(source, 'utf8');
+   await writeFile(source, content.replace('+++\n', '+++\n' + settings + '\n'));
+ }
+ await writeFile(path.join(site, 'content/articles/older.md'), [
+   '+++', 'title = "Earlier article"', 'date = "2020-01-01"', '[extra]', 'topics = ["t_design"]', '+++', 'Older text.',
+ ].join('\n'));
  run(['run','build'],site);
+ const builtPage = route => readFile(path.join(site, 'dist', route, 'index.html'), 'utf8');
+ const filtered = await builtPage('timeline/filter/article/p/2/');
+ assert.match(filtered, /class="timeline-title"[^>]*>\s*<a href="\/articles\/older\/"/);
+ assert.equal((filtered.match(/class="timeline-event"/g) || []).length, 1);
+ assert.match(filtered, /rel="canonical" href="[^"]*\/timeline\/filter\/article\/p\/2\/"/);
+ assert.match(filtered, /href="\/timeline\/filter\/article\/" rel="prev"/);
+ assert.doesNotMatch(filtered, /rel="alternate" hreflang="zh-CN"/);
+ const timelinePage = await builtPage('timeline/p/2/');
+ assert.match(timelinePage, /hreflang="zh-CN" href="[^"]*\/zh-CN\/timeline\/page\/2\/"/);
+ const topicPage = await builtPage('topics/t-design/filter/article/');
+ assert.match(topicPage, /2 entries/);
+ assert.match(topicPage, /data-kind="article"/);
+ assert.doesNotMatch(topicPage, /class="timeline-event" data-kind="thread"/);
+ assert.match(await builtPage('timeline/filter/article/p/1/'), /content="0;url=\/timeline\/filter\/article\/"/);
+ await assert.rejects(builtPage('collections/field-notes/page/1/'), {code: 'ENOENT'});
  const threadPath = 'threads/11111111-2222-4333-8444-555555555555/';
  const thread = await readFile(path.join(site, 'dist', threadPath, 'index.html'), 'utf8');
  assert.ok(thread.includes('data-comment-path="/' + threadPath + '"'));

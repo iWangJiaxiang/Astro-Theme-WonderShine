@@ -377,3 +377,35 @@ test('pagination sizes preserve whole pages and identify invalid content or taxo
   site.documents = [];
   assert.throws(() => routes(site), /Invalid paginate_by in \/tags\//);
 });
+
+test('activity routes paginate visible members of each filter and rank topics across all pages', () => {
+  const timeline = document('timeline', {kind: 'section', layout: 'timeline', url: '/news/'});
+  const topics = document('topics', {kind: 'section', layout: 'topics', url: '/topics/', paginateBy: 1});
+  const topic = document('topic', {kind: 'topic', url: '/topics/design/', extra: {id: 'topic'}, paginateBy: 1});
+  const empty = document('empty', {kind: 'topic', extra: {id: 'empty'}, date: '2024-01-01'});
+  const collection = document('books', {kind: 'section', layout: 'collection-detail', url: '/books/', paginateBy: 1});
+  const articles = Array.from({length: 13}, (_, i) => document(`post-${String(i).padStart(2, '0')}`));
+  const newest = document('thread', {kind: 'thread', date: '2023-03-01', extra: {topics: ['topic', 'topic']}});
+  const hidden = document('private', {draft: true});
+  const foreign = document('translation', {lang: 'en'});
+  const site = fixture([topic, empty, newest, hidden, foreign, ...articles], [timeline, topics, collection]);
+  timeline.frontmatter.paginate_path = 'p';
+
+  const paths = new Map(routes(site).map(route => [route.path, route]));
+  assert.deepEqual(paths.get('/news/')?.items, [newest, ...articles.slice(0, 11)]);
+  assert.deepEqual(paths.get('/news/filter/article/p/2/')?.items, articles.slice(12));
+  assert.equal(paths.get('/news/filter/article/p/1/')?.redirect, '/news/filter/article/');
+  assert.deepEqual(paths.get('/topics/')?.items, [topic]);
+  assert.deepEqual(paths.get('/topics/page/2/')?.items, [empty]);
+  assert.deepEqual(paths.get('/topics/design/filter/article/page/2/')?.items, [articles[1]]);
+  assert.deepEqual(paths.get('/topics/design/filter/thread/')?.items, [newest]);
+  assert.deepEqual(paths.get(empty.url)?.items, []);
+  assert.ok(!paths.has(empty.url + 'filter/article/'));
+  assert.ok(!paths.has('/books/page/1/'));
+
+  topic.paginateBy = 0;
+  topic.frontmatter.paginate_by = 0;
+  const unpaged = routes(site).filter(route => route.document === topic);
+  assert.deepEqual(unpaged.map(route => route.path), [topic.url, topic.url + 'filter/article/', topic.url + 'filter/thread/']);
+  assert.deepEqual(unpaged[1].items, articles);
+});

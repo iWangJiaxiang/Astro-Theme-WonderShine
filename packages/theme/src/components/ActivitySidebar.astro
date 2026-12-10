@@ -1,10 +1,11 @@
 ---
 import {dateTitle} from '../lib/date-display';
-import {activitySummary,formatDateTime,plain} from '../lib/queries';
+import {activityIndex,formatDateTime,plain} from '../lib/queries';
 import {siteFeedFilenames} from '../lib/feed-config';
 import {archiveUrl,localeHome,t} from '../lib/locale';
 const {site,lang,current}=Astro.props;
-const summary=activitySummary(site,lang),home=localeHome(lang,site);
+const {summary} = activityIndex(site, lang);
+const home = localeHome(lang, site);
 const recent=summary.recent.filter(thread=>thread.url!==current);
 const names=siteFeedFilenames(site.config,lang);
 const feeds=names.filter(name=>['articles.xml','threads.xml','timeline.xml'].includes(name) || (name==='rss.xml'&&!names.includes('timeline.xml')));

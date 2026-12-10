@@ -80,25 +80,6 @@ function getCookie(name) {
         return null;
 }
 
-// 翻页
-function listenToPageInputPress() {
-    var e = document.getElementById("toPageText")
-        , t = document.getElementById("toPageButton");
-    if (e?.closest('[data-page-jump]')) return;
-    e && (e.addEventListener("keydown", (e => {
-        13 === e.keyCode && (wjx.toPage(),
-            pjax.loadUrl(t.href))
-    }
-    )),
-        e.addEventListener("input", (function () {
-            "" === e.value || "0" === e.value ? t.classList.remove("haveValue") : t.classList.add("haveValue");
-            var o = document.querySelectorAll(".page-number")
-                , n = +o[o.length - 1].innerHTML;
-            +document.getElementById("toPageText").value > n && (e.value = n)
-        }
-        )))
-}
-
 // 页面百分比
 function percent() {
     let e = document.documentElement.scrollTop || window.pageYOffset
@@ -250,7 +231,6 @@ const initializeBlogOnce = runOnce('initBlog')(() => {
         wjx.initThemeColor(),
         GLOBAL_CONFIG.rightMenuEnable && addRightMenuClickEvent(),
         percent(),
-        listenToPageInputPress(),
         wjx.sayhi(),
         wjx.stopImgRightDrag(),
         //右下角 snackbar 弹窗

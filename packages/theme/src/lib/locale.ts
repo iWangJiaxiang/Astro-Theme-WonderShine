@@ -5,8 +5,8 @@ import { defaultFeedFilename, siteFeedFilenames } from './feed-config';
 import { themePath } from './theme-paths';
 import { localeConfig, mergeData } from './content';
 import type { Site, Document } from './types';
-import { pageRoutes } from './page-site';
-import { archiveRoot } from './routes';
+import { pageAt, pageRoutes } from './page-site';
+import { archiveRoot, pagePath } from './routes';
 import { archiveMonth } from './date-display';
 import { isPublic, taxonomySlug } from './queries';
 
@@ -165,10 +165,22 @@ export function subscriptionUrl(site: Site, lang: string): string | undefined {
   return filename && home + filename;
 }
 
-export function languageDestinations(site: Site, lang: string, doc?: Document) {
+export function languageDestinations(site: Site, lang: string, doc?: Document, path = doc?.url) {
+  const current = doc && path && path !== doc.url ? pageAt(site, path) : undefined;
+  const view = current?.activityViews?.find(item => item.base === current.base);
   return site.languages.map(code => {
     const version = code === doc?.lang && isPublic(doc, site) ? doc : doc?.translations?.find(item => item.lang === code && isPublic(item, site));
-    return { code, name: languageName(code, site), current: code === lang,
-      url: version?.url || localeHome(code, site), translated: Boolean(version) };
+    let url = version?.url || localeHome(code, site);
+    let alternate = Boolean(version);
+    if (version && current?.page) {
+      const listing = pageAt(site, version.url);
+      const targetView = listing?.activityViews?.find(item => item.kind === view?.kind);
+      const base = view ? targetView?.base : listing?.base;
+      const pages = targetView?.pages ?? listing?.pages ?? 0;
+      alternate = Boolean(base && current.page <= pages);
+      if (alternate && base) url = pagePath(base, current.page, listing?.paginatePath ?? 'page');
+      else if (targetView) url = targetView.base;
+    }
+    return {code, name: languageName(code, site), current: code === lang, url, translated: Boolean(version), alternate};
   });
 }
