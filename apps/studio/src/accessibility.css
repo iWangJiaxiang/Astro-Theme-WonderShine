@@ -261,6 +261,14 @@ html:has(.studio-shell[data-swipe-back]) { overscroll-behavior-x: contain; }
   overflow-wrap: anywhere;
   text-align: start;
 }
+@media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
+  .studio-toast.notice {
+    /* The tab bar sits in the layout viewport. The keyboard can shrink the visible viewport. */
+    --toast-visible-bottom-inset: calc(100% - var(--native-visible-top, 0px) - var(--native-visible-height, 100dvh) + env(safe-area-inset-bottom, 0px));
+    top: auto;
+    bottom: calc(max(var(--tabbar-height, 0px), var(--toast-visible-bottom-inset)) + 12px + var(--toast-offset, 0px));
+  }
+}
 .studio-toast :is(button, a, dialog) { pointer-events: auto; }
 .studio-toast.info { color: var(--wjx-fontcolor); }
 .studio-toast .toast-dismiss {
