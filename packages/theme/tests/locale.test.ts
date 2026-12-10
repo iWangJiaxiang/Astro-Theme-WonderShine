@@ -108,3 +108,22 @@ test('bundled Chinese and English catalogs expose the same keys and interpolatio
     assert.deepEqual(entries('en'), entries(catalog['zh-CN'] ? 'zh-CN' : 'zh'), file);
   }
 });
+
+test('configured menu links translate generated filters and page segments only when the target exists', () => {
+  const timeline = document({kind: 'section', layout: 'timeline', url: '/news/', paginateBy: 1});
+  const translated = document({
+    kind: 'section', lang: 'en', layout: 'timeline', url: '/en/updates/', paginateBy: 1,
+    frontmatter: {paginate_path: 'part'},
+  });
+  timeline.translations = [translated];
+  const documents = [
+    document({url: '/first/'}), document({url: '/second/'}), document({url: '/third/'}),
+    document({lang: 'en', url: '/en/first/'}), document({lang: 'en', url: '/en/second/'}),
+  ];
+  const source = site({documents, sections: [timeline, translated]});
+  assert.equal(localizeUrl('/news/filter/article', 'en', source), '/en/updates/filter/article/');
+  assert.equal(localizeUrl('/news/filter/article/page/2/?ref=menu#content-inner', 'en', source),
+    '/en/updates/filter/article/part/2/?ref=menu#content-inner');
+  assert.equal(localizeUrl('/news/page/2/', 'en', source), '/en/updates/part/2/');
+  assert.equal(localizeUrl('/news/filter/article/page/3/', 'en', source), '/news/filter/article/page/3/');
+});
