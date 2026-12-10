@@ -1,6 +1,7 @@
 import { ContentGroupSummary } from "./ContentGroup";
 import { NavigationRefresh } from "../navigation-refresh";
 import { followPageChange } from "../choice-focus";
+import { Toast } from "./Toast";
 import { ErrorDetails, ErrorNotice } from "./ErrorNotice";
 import {
   formatBytes,
@@ -186,48 +187,31 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
     }
     function uploadStatus() {
       const feedback = uploadFeedback.value;
-      return element(
-        "div",
-        {
-          role: "status",
-          "aria-atomic": true,
-          className: classes("media-upload-feedback"),
-        },
-        feedback?.validation
-          ? element("p", null, t(feedback.validation))
-          : null,
-        feedback && feedback.total > 0
-          ? element(
-              "p",
-              null,
-              feedback.validation ? t("上次上传") + " " : "",
-              element(
-                "strong",
-                null,
-                feedback.active
-                  ? t("正在处理上传")
-                  : feedback.paused
-                    ? t("上传已暂停")
-                    : t("上传处理结束"),
-              ),
-              " ",
-              t("已处理 {completed}/{total}，已上传 {uploaded}，失败 {failed}，未尝试 {skipped}", {
-                completed: feedback.completed,
-                total: feedback.total,
-                uploaded: feedback.uploaded,
-                failed: feedback.failed,
-                skipped: feedback.skipped,
-              }),
-            )
-          : null,
-        feedback && feedback.uploaded > 0
-          ? element(
-              "p",
-              { className: classes("muted") },
-              t(props.mode === "library" ? "已上传的图片已保存到仓库。" : "已上传的图片已保存到仓库，选用后仍需保存表单。"),
-            )
-          : null,
-      );
+      let stateLabel = "上传处理结束";
+      if (feedback?.active) stateLabel = "正在处理上传";
+      else if (feedback?.paused) stateLabel = "上传已暂停";
+      const summary = <>
+        {feedback?.validation && <p>{t(feedback.validation)}</p>}
+        {feedback && feedback.total > 0 && <p>
+          {feedback.validation && t("上次上传") + " "}
+          <strong>{t(stateLabel)}</strong>{" "}
+          {t("已处理 {completed}/{total}，已上传 {uploaded}，失败 {failed}，未尝试 {skipped}", {
+            completed: feedback.completed,
+            total: feedback.total,
+            uploaded: feedback.uploaded,
+            failed: feedback.failed,
+            skipped: feedback.skipped,
+          })}
+        </p>}
+        {feedback && feedback.uploaded > 0 && <p className="muted">
+          {t(props.mode === "library" ? "已上传的图片已保存到仓库。" : "已上传的图片已保存到仓库，选用后仍需保存表单。")}
+        </p>}
+      </>;
+      const finished = feedback && !feedback.active && (feedback.validation || feedback.total > 0);
+      return <div className="media-upload-feedback" role="status" aria-atomic="true">
+        {finished ? <Toast key={JSON.stringify(feedback)} severity={feedback.validation || feedback.failed ? "error" : "success"}
+          persistent announce={false}>{summary}</Toast> : summary}
+      </div>;
     }
     function choose(item: MediaItem, trigger: HTMLButtonElement) {
       const value = mediaValue(item, props.mode, props.documentPath);

@@ -190,7 +190,19 @@ async function counts(page, value) {
 const batch = (total, uploaded, failed = 0, skipped = 0, paused = false, active = false, validation = false) => ({ total, uploaded, failed, skipped, completed: uploaded + failed, paused, active, validation });
 async function same(page) { need(await page.evaluate(() => window.uploadFeedback.same()), 'identity'); }
 async function visibleFeedback(page, record) {
-  await revealByWheel(page, `${main(record)} .media-upload-feedback`);
+  const selector = `${main(record)} .media-upload-feedback`;
+  const toast = await page.$(selector + ' .studio-toast');
+  if (toast) {
+    const rect = await toast.boundingBox();
+    const viewport = page.viewport();
+    const header = record.host === 'picker' ? await page.$('.media-dialog .card-heading') : null;
+    const headerBox = header && await header.boundingBox();
+    need(rect && rect.height > 0 && Math.abs(rect.x * 2 + rect.width - viewport.width) < 2, 'geometry');
+    const expectedTop = headerBox && headerBox.y < 12 + rect.height ? headerBox.y + headerBox.height + 8 : 12;
+    need(Math.abs(rect.y - expectedTop) < 2, 'geometry');
+    return;
+  }
+  await revealByWheel(page, selector);
   const valid = await page.$eval(`${main(record)} .media-upload-feedback`, node => {
     const r = node.getBoundingClientRect();
     let left = 0, top = 0, right = innerWidth, bottom = innerHeight, shown = !!node.textContent.trim();
@@ -588,6 +600,9 @@ export async function mainRunner() {
     const result = await bounded(() => settled, caps.workerMs);
     const report = JSON.parse((await parentIO('read')).toString('utf8'));
     records = validateReport(report);
+    for (const row of records.filter(record => record.status === 'failed')) {
+      console.error(`Upload case ${row.id} (${row.kind}, ${row.host}, ${row.width}px, ${row.input}): ${row.primary}`);
+    }
     secondary.push(...report.secondary);
     need(!result.failed && report.status === 'passed' && report.primary === null && records.length === designed.length && records.every(row => row.status === 'passed'), codes.has(report.primary) ? report.primary : 'matrix');
     for (const group of ['base', 'additional']) {

@@ -461,11 +461,13 @@ try {
   const debugPath = join(appData, 'studio-debug.log');
   const toggleDebug = '.debug-settings input[type=checkbox]';
   await page.click('.connection-about > summary');
+  await page.click('.debug-advanced > summary');
   await page.click(toggleDebug);
   await page.waitForSelector(toggleDebug + ':checked:not(:disabled)');
   await page.reload({ waitUntil: 'networkidle0' });
   await heading('连接创作工作区');
   await page.click('.connection-about > summary');
+  await page.click('.debug-advanced > summary');
   await page.waitForSelector(toggleDebug + ':checked');
   await click('查看日志');
   await page.waitForFunction(() => document.querySelector('.debug-settings textarea')?.value.includes('studio.start'));
@@ -1013,7 +1015,7 @@ try {
   execFileSync('git', ['-C', phoneRepo, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.org', 'commit', '-m', 'Quick sync fixture']);
   assert.equal(await page.$$eval('.topbar .navigation-refresh', buttons => buttons.length), 1);
   await page.locator('.topbar .navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]').click();
-  await page.waitForFunction(() => document.querySelector('.quick-sync-progress')?.textContent.includes('分支已同步'));
+  await page.waitForFunction(() => [...document.querySelectorAll('.studio-toast')].some(toast => toast.textContent.includes('分支已同步')));
   assert.equal(execFileSync('git', [...remoteArgs, 'log', '-1', '--format=%s', 'release/blog']).toString().trim(), 'Quick sync fixture');
   await page.waitForSelector('.quick-sync-progress', { hidden: true });
   await page.waitForFunction(() => document.querySelector('.home-grid')?.textContent.includes('Navigation sync article'));
@@ -1127,7 +1129,7 @@ try {
     await finishReauthorization();
     assert.notEqual(remoteHead(), 'CNB quick sync after reauthorization', 'Signing in alone does not push');
     await click('重试同步');
-    await page.waitForFunction(() => document.querySelector('.quick-sync-progress')?.textContent.includes('分支已同步'));
+    await page.waitForFunction(() => [...document.querySelectorAll('.studio-toast')].some(toast => toast.textContent.includes('分支已同步')));
     assert.equal(remoteHead(), 'CNB quick sync after reauthorization');
     const authLog = await fs.readFile(debugPath, 'utf8');
     const authEvents = authLog.trim().split('\n').map(line => JSON.parse(line));
@@ -1184,7 +1186,7 @@ try {
     await finishReauthorization();
     assert.equal(remoteHead(), beforeThemeSync);
     await page.click('.theme-progress .primary');
-    await page.waitForFunction(() => document.querySelector('.theme-progress ol')?.textContent.includes('主题更新已推送'));
+    await page.waitForFunction(() => document.querySelector('.settings-page .studio-toast')?.textContent.includes('主题更新已推送'));
     assert.equal(execFileSync('git', [...remoteArgs, 'rev-parse', cnb.branch]).toString().trim(), rebuildTip, 'Retry pushes the existing theme commit');
     assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), registryKey), records, 'Reauthorization keeps the saved workspace and branch');
     assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('oauth-fixture-token')), false);

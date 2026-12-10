@@ -108,7 +108,7 @@ root.render(<App />);
       name: 'isolate-unrelated-app-children',
       setup(builder) {
         builder.onResolve({ filter: /(?:components\/|platform\/(?:LegacyRecovery|NativeAiSettings|WorkspacePanel))/ }, args => {
-          if (['./components/ContentGroup', './components/Icon', './components/LoadingState', './components/ViewTransition', './components/ErrorNotice'].includes(args.path)) return;
+          if (['./components/ContentGroup', './components/Icon', './components/LoadingState', './components/ViewTransition', './components/ErrorNotice', './components/Toast'].includes(args.path)) return;
           if (args.importer.endsWith('/src/App.tsx')) return { path: args.path, namespace: 'app-locale-child' };
         });
         builder.onLoad({ filter: /.*/, namespace: 'app-locale-child' }, args => ({

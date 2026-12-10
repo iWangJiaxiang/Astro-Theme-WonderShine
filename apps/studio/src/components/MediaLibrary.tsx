@@ -1,3 +1,4 @@
+import { Toast } from "./Toast";
 import { ErrorNotice } from "./ErrorNotice";
 import { formatBytes, type MediaItem } from "../../shared/media";
 import { t } from "../i18n";
@@ -46,6 +47,7 @@ const MediaLibrary: StudioComponent<{}, {}> = component<{}, {}>("MediaLibrary", 
 
   async function copy(value: string) {
     const item = selected.value;
+    copied.value = "";
     let failure = false;
     try { await navigator.clipboard.writeText(value); }
     catch { failure = true; }
@@ -94,7 +96,7 @@ const MediaLibrary: StudioComponent<{}, {}> = component<{}, {}>("MediaLibrary", 
               {!publicPath && <button type="button" className="secondary" onClick={() => void copy(item.name)}>{t("复制文件名")}</button>}
             </div>
             {copied.value && <>
-              <p role="status" className="muted small">{t(copyFailed.value ? "可选中下方路径手动复制" : "路径已复制")}</p>
+              <Toast severity={copyFailed.value ? "error" : "success"}>{t(copyFailed.value ? "可选中下方路径手动复制" : "路径已复制")}</Toast>
               <input aria-label={t("已复制的图片路径")} value={copied.value} readOnly onFocus={event => event.currentTarget.select()} />
             </>}
           </div>

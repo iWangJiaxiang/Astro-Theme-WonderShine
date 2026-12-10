@@ -53,7 +53,7 @@
 .media-upload-disclosure .media-upload { margin: 0; border: 0; border-top: 1px solid var(--studio-line); border-radius: 0 0 8px 8px; padding: 14px; }
 .media-upload-disclosure .upload-note { font-size: 10px; }
 .media-upload-feedback { min-width: 0; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
-.media-upload-feedback:not(:empty) { margin: -6px 0 18px; }
+.media-upload-feedback:has(> p) { margin: -6px 0 18px; }
 .media-upload-feedback > p { margin: 0; }
 .media-upload-feedback > p + p { margin-top: 4px; }
 .upload-directory-control, .media-filter-control { display: grid; gap: 6px; min-width: 0; }

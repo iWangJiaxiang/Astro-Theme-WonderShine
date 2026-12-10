@@ -241,3 +241,33 @@ html:has(.studio-shell[data-swipe-back]) { overscroll-behavior-x: contain; }
   button:is([aria-current], [aria-selected=true], [aria-pressed=true], [aria-checked=true]):focus-visible,
   .radio-options > .choice-tile:has(> input:focus-visible) { outline-color: CanvasText; }
 }
+
+.studio-toast.notice {
+  pointer-events: none;
+  position: fixed;
+  z-index: 90;
+  inset-inline: var(--studio-visible-left, 0px) calc(100% - var(--studio-visible-left, 0px) - var(--studio-visible-width, 100%));
+  top: calc(max(var(--toast-after-header, 0px), var(--native-visible-top, 0px) + max(12px, env(safe-area-inset-top))) + var(--toast-offset, 0px));
+  width: fit-content;
+  max-width: min(34rem, calc(var(--studio-visible-width, 100vw) - 32px));
+  margin: 0 auto;
+  padding: 12px 44px 12px 16px;
+  border: 1px solid var(--studio-line);
+  border-inline-start: 3px solid currentColor;
+  border-radius: 12px;
+  background: var(--studio-card);
+  box-shadow: 0 6px 24px #10162a24;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.studio-toast :is(button, a, dialog) { pointer-events: auto; }
+.studio-toast.info { color: var(--wjx-fontcolor); }
+.studio-toast .toast-dismiss {
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: 44px;
+  min-height: 44px;
+  color: var(--studio-muted);
+  font-size: 20px;
+}
