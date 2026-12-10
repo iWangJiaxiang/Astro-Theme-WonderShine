@@ -247,7 +247,7 @@ html:has(.studio-shell[data-swipe-back]) { overscroll-behavior-x: contain; }
   position: fixed;
   z-index: 90;
   inset-inline: var(--studio-visible-left, 0px) calc(100% - var(--studio-visible-left, 0px) - var(--studio-visible-width, 100%));
-  top: calc(var(--native-visible-top, 0px) + max(12px, env(safe-area-inset-top)) + var(--toast-offset, 0px));
+  top: calc(var(--native-visible-top, 0px) + max(12px, env(safe-area-inset-top)) + var(--toast-header-gap, 0px) + var(--toast-offset, 0px));
   width: fit-content;
   max-width: min(34rem, calc(var(--studio-visible-width, 100vw) - 32px));
   margin: 0 auto;
@@ -270,4 +270,9 @@ html:has(.studio-shell[data-swipe-back]) { overscroll-behavior-x: contain; }
   min-height: 44px;
   color: var(--studio-muted);
   font-size: 20px;
+}
+
+@media (max-width: 760px) {
+  /* Keep the narrow picker's close and refresh buttons visible and reachable. */
+  .media-dialog .studio-toast { --toast-header-gap: calc(var(--studio-touch-target, 44px) + 24px); }
 }
