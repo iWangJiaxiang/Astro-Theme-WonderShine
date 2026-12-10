@@ -20,6 +20,7 @@ try {
  const site=path.join(temporary,'site');
  await cp('examples/starter',site,{recursive:true,filter:file=>!/(?:^|\/)(?:node_modules|dist|\.astro|\.astro-assets)(?:\/|$)/.test(file)});
  const p=JSON.parse(await readFile(path.join(site,'package.json'),'utf8'));
+ p.overrides = {'@astrojs/vite-plugin-astro': '0.1.4'};
  p.dependencies['@wondershine/theme']='file:'+path.join(temporary,packed.filename);
  await writeFile(path.join(site,'package.json'),JSON.stringify(p,null,2));
  run(['install','--no-audit','--no-fund','--fetch-retries=1','--fetch-timeout=30000'],site);
