@@ -1110,6 +1110,11 @@ try {
   assert.equal(await page.$$eval('.topbar .navigation-refresh', buttons => buttons.length), 1);
   await page.locator('.topbar .navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]').click();
   await page.waitForFunction(() => [...document.querySelectorAll('.studio-toast')].some(toast => toast.textContent.includes('分支已同步')));
+  const gapAboveTabs = await page.$eval('.mobile-tabbar:not([hidden])', tabs => {
+    const toasts = [...document.querySelectorAll('.studio-toast')].map(toast => toast.getBoundingClientRect());
+    return tabs.getBoundingClientRect().top - Math.max(...toasts.filter(rect => rect.height > 0).map(rect => rect.bottom));
+  });
+  assert.ok(Math.abs(gapAboveTabs - 12) < 2, 'Mobile notifications clear the bottom navigation by 12px');
   assert.equal(execFileSync('git', [...remoteArgs, 'log', '-1', '--format=%s', 'release/blog']).toString().trim(), 'Quick sync fixture');
   await page.waitForSelector('.quick-sync-progress', { hidden: true });
   await page.waitForFunction(() => document.querySelector('.home-grid')?.textContent.includes('Navigation sync article'));
