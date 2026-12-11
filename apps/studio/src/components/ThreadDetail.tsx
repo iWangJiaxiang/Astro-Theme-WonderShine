@@ -12,7 +12,7 @@ import type {
 } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import { topicOptions } from "../content-model";
-import { locale, t, type Message } from "../i18n";
+import { languageName, locale, t, type Message } from "../i18n";
 import {
   isPublishedContent,
   metadataValue,
@@ -263,7 +263,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                               emit("open", version.path);
                           }),
                         },
-                        version.lang,
+                        languageName(version.lang),
                         version.draft
                           ? element("span", {
                               title: t("草稿"),
@@ -391,7 +391,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                                             Fragment,
                                             null,
                                             " ",
-                                            reference.language,
+                                            languageName(reference.language),
                                           )
                                         : null,
                                       reference.draft
@@ -491,7 +491,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                                             "span",
                                             null,
                                             " ",
-                                            topic.lang,
+                                            languageName(topic.lang),
                                           )
                                         : null,
                                     ),
@@ -515,7 +515,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                             "div",
                             null,
                             element("dt", null, t("内容语言")),
-                            element("dd", null, language.value),
+                            element("dd", null, languageName(language.value)),
                           ),
                           element(
                             "div",

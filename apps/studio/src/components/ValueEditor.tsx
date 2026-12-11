@@ -60,7 +60,7 @@ const ValueEditor: StudioComponent<Props, Events> = component<Props, Events>(
           "id",
           "url",
         ]) {
-          if (typeof item[key] === "string" && item[key]) {
+          if (typeof item[key] === "string" && item[key] && !isImageField(`${props.name}.${index}.${key}`)) {
             const choice = fieldChoices(`${props.name}.${index}.${key}`)?.find(
               (option) => option.value === item[key],
             );

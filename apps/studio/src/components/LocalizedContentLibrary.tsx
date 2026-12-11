@@ -12,7 +12,7 @@ import {
   type ContentLanguages,
   type LocalizedKind,
 } from "../content-model";
-import { locale, t, type Message } from "../i18n";
+import { languageName, locale, t, type Message } from "../i18n";
 import "../thread-detail.css";
 import {
   classes,
@@ -28,11 +28,10 @@ import {
 import { batch, computed, onMounted, ref, useId, watch } from "../reactivity";
 import DeleteContentDialog from "./DeleteContentDialog";
 import Icon from "./Icon";
-import LibraryFilterToggle, { ClearLibraryFilters } from "./LibraryFilterToggle";
+import LibraryFilters, { ClearLibraryFilters } from "./LibraryFilters";
 import { nonDraftStatusLabel } from "../save-preferences";
 import LoadingState from "./LoadingState";
 import ThreadComposer from "./ThreadComposer";
-import SelectionField from "./SelectionField";
 
 type Props = { kind: LocalizedKind };
 type Events = {
@@ -296,41 +295,9 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
                 }),
               }),
             ),
-            <LibraryFilterToggle language={language.value} status={status.value} nonDraftLabel={nonDraftStatusLabel(props.kind === "thread")} />,
-            languages.value
-              ? element(SelectionField, {
-                  modelValue: language.value,
-                  allowCustomValues: false,
-                  name: "thread-language",
-                  label: t("内容语言"),
-                  options: languages.value.languages.map((value) => ({
-                    value,
-                    label: value,
-                  })),
-                  onUpdateModelValue: (($event) => {
-                    language.value = String($event);
-                  }) satisfies EventHandler<
-                    typeof SelectionField,
-                    "onUpdateModelValue"
-                  >,
-                })
-              : null,
-            element(SelectionField, {
-              modelValue: status.value,
-              name: "thread-status",
-              label: t("筛选状态"),
-              options: [
-                { value: "all", label: t("全部状态") },
-                { value: "draft", label: t("草稿") },
-                { value: "published", label: t(nonDraftStatusLabel(props.kind === "thread")) },
-              ],
-              onUpdateModelValue: (($event) => {
-                status.value = String($event);
-              }) satisfies EventHandler<
-                typeof SelectionField,
-                "onUpdateModelValue"
-              >,
-            }),
+            <LibraryFilters languages={languages.value?.languages} language={language.value} status={status.value}
+              languageField="thread-language" statusField="thread-status" nonDraftLabel={nonDraftStatusLabel(props.kind === "thread")}
+              onLanguage={value => { language.value = value; }} onStatus={value => { status.value = value; }} />,
           ),
           loading.value
             ? element(LoadingState, { label: "正在读取内容…" })
@@ -395,14 +362,14 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
                         " ",
                         displayDate(item.updated || item.date),
                         " ",
-                        item.lang,
+                        languageName(item.lang),
                       )
                     : element(
                         "small",
                         null,
                         displayDate(item.date),
                         " ",
-                        item.lang,
+                        languageName(item.lang),
                       ),
                   item.description && item.description !== item.title
                     ? element(

@@ -4,7 +4,7 @@ import type { Article, ContentLanguages, DocumentVersion } from "../../shared/ty
 import { api, ApiError, errorMessage, session } from "../api";
 import { contentLabel } from "../content-model";
 import { forgetDeletedContent } from "../deleted-content";
-import { t, type Message } from "../i18n";
+import { languageName, t, type Message } from "../i18n";
 import { createBusinessModal } from "../modal-layer";
 import {
   classes,
@@ -235,8 +235,8 @@ const DeleteContentDialog: StudioComponent<Props, Events> = component<
               element(
                 "dl",
                 { className: classes("delete-content-details") },
-                (allLanguages.value ? versions.value : [{ language: language.value || t("正在读取…"), path }]).map(version =>
-                  <Fragment key={version.path}><dt>{version.language}</dt><dd className="delete-content-path">{version.path}</dd></Fragment>
+                (allLanguages.value ? versions.value : [{ language: language.value, path }]).map(version =>
+                  <Fragment key={version.path}><dt>{languageName(version.language) || t("正在读取…")}</dt><dd className="delete-content-path">{version.path}</dd></Fragment>
                 ),
               ),
               props.unsaved

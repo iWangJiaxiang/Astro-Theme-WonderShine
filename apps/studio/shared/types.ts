@@ -7,7 +7,7 @@ export interface ArticleSummary {
   tags: string[]; categories: string[]; displayTags?: string[]; layout?: string; error?: string;
   id?: string; topics?: string[]; updated?: string; lang?: string; availableLanguages?: string[];
   translationKey?: string; references?: ArticleReference[];
-  publicPath?: string; linkWarning?: string; description?: string; render?: boolean; weight?: number;
+  cover?: string; publicPath?: string; linkWarning?: string; description?: string; render?: boolean; weight?: number;
 }
 export interface DocumentVersion { path: string; language: string; revision: string }
 export interface Article extends FileSnapshot { body: string; metadata: Record<string, Json> }

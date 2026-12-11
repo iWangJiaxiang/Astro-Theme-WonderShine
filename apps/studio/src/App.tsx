@@ -476,6 +476,10 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       const parent = parentPage.value;
       return parent && { label: pageName(parent), onClick: () => requestPageReturn(parent) };
     });
+    const headerBackAction = computed(() => {
+      if (!localBack.value && !document.value && tabs.some(tab => tab.id === view.value)) return null;
+      return backAction.value;
+    });
     function restoreParent(destination: Destination) {
       viewportPosition.remember(positionKey());
       const last = previous.value.at(-1);
@@ -516,7 +520,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
         <p className="nav-label">{t("站点管理")}</p>
         {loadingSite.value && !data.value && <LoadingState label="正在加载站点…" compact />}
         <nav aria-label={t("站点设置")}>{siteGroups().map(group => destination(group.id, group.title, icons[group.id] || "file"))}</nav>
-        <details className="studio-preferences" open={more || undefined}><ContentGroupSummary>{t("界面设置")}</ContentGroupSummary>
+        <div className="preference-group"><details className="studio-preferences" open={more || undefined}><ContentGroupSummary>{t("界面设置")}</ContentGroupSummary>
           <div className="preference-controls"><LanguageSwitcher />
           <button type="button" className="appearance-link" aria-current={view.value === "appearance" ? "page" : undefined} onClick={() => navigate("appearance")}><Icon size={18} name="palette" />{t("外观样式")}</button>
           <button type="button" className="theme-switch" aria-pressed={dark.value} onClick={() => {
@@ -524,9 +528,10 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
           }}><Icon name={dark.value ? "sun" : "moon"} size={18} />{t("切换明暗模式")}</button>
           {props.workspaceSwitcher && <button type="button" disabled={pendingMutations.value > 0} onClick={() => void logout()}><Icon size={18} name="switchWorkspace" />{t("切换工作区")}</button>}
           </div>
-          <DebugSettings />
-          {props.updateControls}
+          {!more && <><DebugSettings />{props.updateControls}</>}
         </details>
+          {more && <><DebugSettings />{props.updateControls}</>}
+        </div>
       </div>;
     }
     function accountControls() {
@@ -694,26 +699,13 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                   { className: classes("main-shell") },
                   element(
                     "header",
-                    { className: classes("topbar", { "has-page-back": !!backAction.value }) },
-                    element(
-                      "div",
-                      { className: classes("row") },
-                      backAction.value ? <PageBackButton {...backAction.value} /> : element(
-                        "span",
-                        { className: classes("muted") },
-                        t("创作中心"),
-                      ),
-                      element(
-                        "span",
-                        { className: classes("breadcrumb") },
-                        "/",
-                      ),
-                      element(
-                        "span",
-                        null,
-                        pageName({ view: view.value, doc: document.value, folderTitle: !document.value && view.value === "collection" ? libraryView.value?.folderTitle?.() : undefined }),
-                      ),
-                    ),
+                    { className: classes("topbar", { "has-page-back": !!headerBackAction.value }) },
+                    <div className="topbar-back">{headerBackAction.value && <PageBackButton {...headerBackAction.value} />}</div>,
+                    <span className="topbar-title">{pageName({
+                      view: view.value,
+                      doc: document.value,
+                      folderTitle: !document.value && view.value === "collection" ? libraryView.value?.folderTitle?.() : undefined,
+                    })}</span>,
                     element(
                       "div",
                       { className: classes("row topbar-actions") },

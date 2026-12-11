@@ -83,7 +83,7 @@ async function checkWorkspaceLayout(page, screenshots) {
         const card = rect('.stat-card');
         const modesVisible = !!document.querySelector('.composer-mode-tabs')?.getClientRects().length;
         const bar = rect('.mobile-tabbar');
-        const overflow = [...document.querySelectorAll('.topbar :is(button, select, a), .composer-publish :is(button, select)')]
+        const overflow = [...document.querySelectorAll('.topbar :is(button, select, a), .composer-tools :is(button, select)')]
           .filter(node => node.getClientRects().length)
           .some(node => node.getBoundingClientRect().right > innerWidth + 1 || node.getBoundingClientRect().left < 0);
         return {
@@ -91,7 +91,7 @@ async function checkWorkspaceLayout(page, screenshots) {
           docked: Math.abs(bar.bottom - innerHeight) < 1 && bar.width === innerWidth,
           barHeight: bar.height,
           headerHeight: topbar.height,
-          primaryAboveNavigation: rect('.composer-publish .save-button-main').bottom <= bar.top,
+          primaryAboveNavigation: rect('.composer-send').bottom <= bar.top,
           modesVisible,
           cardWidth: card.width,
         };
@@ -151,6 +151,7 @@ async function checkTouchNavigation(page, screenshots) {
     const tabY = await phone.$eval(tab('article'), node => node.getBoundingClientRect().top + 20);
     await swipe(220, 100, tabY);
     await active('thread');
+    assert.equal(await phone.$('.topbar .page-back'), null, 'Switching primary tabs keeps the left header slot empty');
     await swipe(8, 135, 200);
     await active('article');
     const row = '.content-library .content-row[data-path^="content/articles/"]';
@@ -175,7 +176,9 @@ async function checkTouchNavigation(page, screenshots) {
     await active('article');
     await phone.tap(tab('media'));
     await active('media');
-    await phone.waitForSelector('.media-card');
+    // Navigation restores focus and scroll after the asynchronous gallery loads.
+    await phone.waitForSelector('.media-library h1:focus');
+    await phone.waitForSelector('.media-browser[aria-busy=false] .media-card');
     await phone.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     assert.ok(await phone.evaluate(() => document.querySelector('.studio-footer').getBoundingClientRect().bottom <=
       document.querySelector('.mobile-tabbar').getBoundingClientRect().top + 1), 'The final page content clears the bar');

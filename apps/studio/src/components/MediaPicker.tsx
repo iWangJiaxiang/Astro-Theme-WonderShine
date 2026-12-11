@@ -143,7 +143,7 @@ const MediaPicker: StudioComponent<Props, Events> = component<Props, Events>(
                   "small",
                   { className: classes("muted media-pending") },
                   visibleChoice.value
-                    ? t("将填写：{p0}", { p0: visibleChoice.value.value })
+                    ? t("已选：{label}", { label: visibleChoice.value.item.name })
                     : props.selected
                       ? t("尚未更改；选择图片后确认")
                       : t("选中图片后确认，取消不会修改表单"),

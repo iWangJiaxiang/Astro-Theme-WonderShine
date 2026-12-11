@@ -1,4 +1,4 @@
-import { locale, setLocale, t } from "../i18n";
+import { languageName, locale, setLocale, t } from "../i18n";
 import {
   classes,
   component,
@@ -20,7 +20,7 @@ const LanguageSwitcher: StudioComponent<Props, Events> = component<
         "label",
         { className: classes("language-switcher") },
         element("span", { className: classes("sr-only") }, t("界面语言")),
-        element("span", { className: classes("language-short"), "aria-hidden": true }, locale.value === "en" ? "EN" : "中"),
+        element("span", { className: classes("language-short"), "aria-hidden": true }, languageName(locale.value)),
         element(
           "select",
           {
@@ -30,7 +30,7 @@ const LanguageSwitcher: StudioComponent<Props, Events> = component<
               setLocale(($event.target as HTMLSelectElement).value);
             }),
           },
-          element("option", { value: "en" }, "English"),
+          element("option", { value: "en" }, languageName("en")),
           element("option", { value: "zh-CN" }, "简体中文"),
         ),
       );

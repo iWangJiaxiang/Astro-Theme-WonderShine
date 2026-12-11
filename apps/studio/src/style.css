@@ -61,7 +61,6 @@
 .compact-object > .advanced-field { flex: 0 0 100%; }
 .settings-card .image-field { display: grid; grid-template-columns: minmax(0,1fr) 80px; align-content: start; column-gap: 12px; }
 .settings-card .image-field > label { grid-column: 1 / -1; }
-.settings-card .image-field > input { grid-column: 1; grid-row: 2; min-width: 0; }
 .settings-card .image-field > .row { grid-column: 1; grid-row: 3; }
 .settings-card .image-field > small { grid-column: 1 / -1; }
 .settings-card .image-field-preview { grid-column: 2; grid-row: 2 / 4; height: 80px; padding: 4px; }
@@ -187,12 +186,10 @@
 .modal .field { margin-bottom: 14px; }
 .image-field { display: grid; grid-template-columns: minmax(72px,104px) minmax(0,1fr); align-items: center; gap: 8px 12px; }
 .image-field > label { grid-column: 1; grid-row: 1; }
-.image-field > input { grid-column: 2; grid-row: 1; min-width: 0; }
 .image-field > .row, .image-field > small, .image-field > .image-field-preview { grid-column: 2; }
 .image-field .image-field-preview { grid-row: auto; width: 80px; height: 64px; }
 .settings-card .image-field { grid-template-columns: minmax(72px,104px) minmax(0,1fr); }
 .settings-card .image-field > label { grid-column: 1; grid-row: 1; }
-.settings-card .image-field > input { grid-column: 2; grid-row: 1; }
 .settings-card .image-field > .row, .settings-card .image-field > small { grid-column: 2; grid-row: auto; }
 .settings-card .image-field-preview { grid-column: 2; grid-row: auto; height: 64px; }
 .choice-tile { padding: 7px 9px; }

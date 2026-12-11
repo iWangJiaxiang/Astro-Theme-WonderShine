@@ -703,10 +703,10 @@ try {
   await click('可视化编辑'); await page.waitForSelector('.vditor-ir [contenteditable="true"]', { timeout: 20000 });
   await page.waitForSelector('#vditor-icon-bold');
   await screenshot('rich-editor-desktop');
-  await click('Markdown 源码');
+  await click('markdown');
   await click('可视化编辑'); await page.waitForSelector('.vditor-ir [contenteditable="true"]', { timeout: 20000 });
   assert.equal(await page.$$eval('#vditor-icon-bold', elements => elements.length), 1, 'reopening rich editor retains one icon sprite');
-  await click('Markdown 源码');
+  await click('markdown');
   const firstTile = '.media-card[data-media-path="public/uploads/example.png"]';
   const mediaThumbnail = firstTile + ' img';
   const waitForThumbnail = () => page.waitForFunction(selector => {
@@ -856,7 +856,7 @@ try {
   assert.equal(await page.$('.connection-modes'), null, 'Mobile omits the single repository mode');
   await page.waitForSelector('.connection-url input', { visible: true });
   await click('连接自建创作中心'); await page.waitForSelector('input[placeholder="https://studio.example.com"]');
-  await page.click('.connection-brand .page-back'); await page.waitForSelector('.connection-url input');
+  await page.click('.connection-titlebar .page-back'); await page.waitForSelector('.connection-url input');
   assert.equal(await page.$('.folder-picker'), null, 'Returning from remote service uses the mobile repository URL mode');
 
   await page.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1');
@@ -926,7 +926,7 @@ try {
     allowOAuthHttp = false;
     const previousRepository = await page.$eval('.connection-url input', input => input.value);
     await click('连接自建创作中心');
-    await page.click('.connection-brand .page-back');
+    await page.click('.connection-titlebar .page-back');
     assert.equal(await page.$eval('.connection-url input', input => input.value), previousRepository);
     // The first-launch and clone scenarios start with a fresh connection form.
     await restartNativeFixture();
@@ -1070,7 +1070,7 @@ try {
     };
     requestAnimationFrame(tick);
   });
-  await click('发布动态');
+  await page.locator('.thread-composer .composer-send').click();
   await page.waitForSelector('dialog.publish-dialog[open] ul li');
   const frames = await page.evaluate(() => { const result = window.gitFrames; delete window.gitFrames; return result; });
   assert.ok(gitInspections > inspectionsBeforeReview, 'The mobile review runs in the linked libgit2 engine');
@@ -1088,7 +1088,7 @@ try {
   assert.equal(await page.$('dialog.publish-dialog[open]'), null);
   assert.equal(await page.$eval('.thread-composer textarea', input => input.value), 'Phone publication fixture');
   const scansBeforePublish = worktreeScans;
-  await click('发布动态');
+  await page.locator('.thread-composer .composer-send').click();
   await page.waitForFunction(() => document.querySelector('.publish-actions .primary')?.textContent === '确认发布');
   const remoteArgs = ['--git-dir=' + join(base, 'remote.git')];
   assert.equal(execFileSync('git', [...remoteArgs, 'log', '-1', '--format=%s', 'release/blog']).toString().trim(), 'initial');
@@ -1239,7 +1239,7 @@ try {
     await page.waitForSelector('.thread-composer textarea');
     await page.type('.thread-composer textarea', 'CNB publication after reauthorization');
     await page.click('.composer-tools > button[aria-expanded=false]');
-    await click('发布动态');
+    await page.locator('.thread-composer .composer-send').click();
     await click('确认发布');
     await page.waitForSelector('.publish-dialog .account-reauthorize button');
     await screenshot('cnb-publish-expired', false);

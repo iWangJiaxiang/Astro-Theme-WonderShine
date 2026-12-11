@@ -8,7 +8,7 @@ import {
 import type { ArticleSummary, Json } from "../../shared/types";
 import { api, errorMessage, session } from "../api";
 import { type ContentLanguages } from "../content-model";
-import { locale, t, type Message } from "../i18n";
+import { languageName, locale, t, type Message } from "../i18n";
 import {
   classes,
   component,
@@ -33,6 +33,7 @@ type Props = {
   revision: string | null;
   dirty: boolean;
   busy: boolean;
+  switchMenu?: boolean;
 };
 type Events = {
   working: [value: boolean];
@@ -332,6 +333,15 @@ const LocalizedContentContext: StudioComponent<Props, Events> = component<
               "div",
               { className: classes("language-version-bar") },
               element("span", { className: classes("sr-only") }, t("语言版本")),
+              props.switchMenu && language.value ? <label className="language-select">
+                <span className="sr-only">{t("切换语言")}</span>
+                <select value={language.value} disabled={blocked.value}
+                  onChange={event => { void translate(event.currentTarget.value); }}>
+                  {languages.value?.languages.filter(code => code === language.value || exists(code)).map(code =>
+                    <option key={code} value={code}>{languageName(code)}</option>)}
+                </select>
+                <small>{t(props.dirty || !props.revision ? "未保存" : "已保存")}</small>
+              </label> : null,
               element(
                 "div",
                 {
@@ -374,7 +384,7 @@ const LocalizedContentContext: StudioComponent<Props, Events> = component<
                         target !== language.value && translate(target);
                       }),
                     },
-                    target,
+                    languageName(target),
                     target === language.value && props.dirty
                       ? ` ${t("未保存")}`
                       : null,
@@ -436,7 +446,7 @@ const LocalizedContentContext: StudioComponent<Props, Events> = component<
                       }),
                     },
                     renderList(missingLanguages.value).map((target) =>
-                      element("option", { key: target, value: target }, target),
+                      element("option", { key: target, value: target }, languageName(target)),
                     ),
                   ),
                 ),

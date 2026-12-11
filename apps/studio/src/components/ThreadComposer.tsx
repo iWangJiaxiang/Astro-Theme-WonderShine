@@ -5,7 +5,7 @@ import { translationLocation } from "../../shared/translation";
 import type { ContentLanguages, Json } from "../../shared/types";
 import { api, errorMessage, session } from "../api";
 import { contentLabel, newThread } from "../content-model";
-import { t, type Message } from "../i18n";
+import { languageName, t, type Message } from "../i18n";
 import {
   retainThreadDraft,
   retargetThreadDraft,
@@ -288,7 +288,7 @@ const ThreadComposer: StudioComponent<Props, Events> = component<Props, Events>(
                       element(
                         "option",
                         { key: language, value: language },
-                        language === "zh-CN" ? "简体中文" : language === "en" ? "English" : language,
+                        languageName(language),
                       ),
                     ),
                   ),

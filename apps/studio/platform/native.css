@@ -145,3 +145,13 @@ section.native-ai-settings { max-width: 960px; }
 .merge-file { display: grid; gap: 6px; margin-block: 14px; }
 .merge-file code { overflow-wrap: anywhere; }
 .merge-file select { width: 100%; min-height: var(--studio-touch-target, 44px); }
+
+.connection-titlebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(52%) minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.connection-titlebar h1 { grid-area: 1 / 2; margin: 0; text-align: center; color: var(--wjx-fontcolor); }
+.connection-titlebar .page-back { grid-area: 1 / 1; min-width: 0; max-width: 100%; justify-self: start; }
+.connection-utilities { margin-block: 12px; }
