@@ -1114,8 +1114,20 @@ try {
   await page.waitForSelector('.quick-sync-progress', { hidden: true });
   await page.waitForFunction(() => document.querySelector('.home-grid')?.textContent.includes('Navigation sync article'));
   await fs.writeFile(join(phoneRepo, syncArticle), syncBody.replace('Navigation sync article', 'Local refresh without a commit'));
+  await page.evaluate(() => {
+    window.refreshProbe = [];
+    window.addEventListener('click', event => window.refreshProbe.push(event.target.closest('button')?.className || event.target.tagName), {capture:true});
+  });
+  console.log('Local refresh before click', await page.$eval('.topbar .navigation-refresh', button => {
+    const box = button.getBoundingClientRect();
+    return { hint: button.title, disabled: button.getAttribute('aria-disabled'), hit: document.elementFromPoint(box.x + box.width/2, box.y + box.height/2)?.closest('button')?.className };
+  }));
+  try {
   await page.locator('.topbar .navigation-refresh[aria-disabled=false]').click();
   await page.waitForFunction(() => document.querySelector('.home-grid')?.textContent.includes('Local refresh without a commit'));
+  } finally {
+    console.log('Local refresh observed', await page.evaluate(() => ({ clicks:window.refreshProbe, hint:document.querySelector('.topbar .navigation-refresh')?.title, pending:!!document.querySelector('.header-publish') })));
+  }
   assert.equal(phoneGit('log', '-1', '--format=%s'), 'Quick sync fixture');
   await fs.writeFile(join(phoneRepo, syncArticle), syncBody);
   await click('切换工作区'); await heading('连接创作工作区');

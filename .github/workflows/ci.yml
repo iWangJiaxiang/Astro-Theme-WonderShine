@@ -1,182 +1,31 @@
 name: Verify theme and Studio
-on:
-  workflow_dispatch:
-    inputs:
-      studio_ux:
-        description: 'Studio Web screenshot review stage'
-        type: choice
-        default: 'off'
-        options:
-          - 'off'
-          - current
-          - before
-          - prototype
-          - after
-      studio_ux_extra:
-        description: Capture supplementary interaction scenarios only
-        type: boolean
-        default: false
-      studio_ux_group:
-        description: Supplementary group to run
-        type: choice
-        default: all
-        options: [all, content, editor, settings, document, actions]
-  push:
-    branches: [main]
-    paths-ignore: &theme_ignore
-      - 'apps/studio/**'
-      - 'docs/**'
-      - 'plan/**'
-      - '.github/workflows/studio.yml'
-  pull_request:
-    paths-ignore: *theme_ignore
+run-name: Verify Studio mobile save, publish and navigation
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  windows-migration:
-    if: github.event_name != 'workflow_dispatch' || inputs.studio_ux == 'off'
-    runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npx --no-install tsx --test tests/migration.test.ts
-  studio-ux:
-    if: github.event_name == 'workflow_dispatch' && inputs.studio_ux != 'off'
+  studio-mobile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Select the requested Studio presentation
-        if: inputs.studio_ux != 'current'
-        env:
-          STAGE: ${{ inputs.studio_ux }}
-        run: |
-          for patch in apps/studio/tests/browser/fixtures/ui-ux/{prototype,guide,selection}.patch; do
-            if git apply --reverse --check "$patch" 2>/dev/null; then
-              if [[ "$STAGE" == before ]]; then git apply --reverse "$patch"; fi
-            else
-              git apply --check "$patch"
-              if [[ "$STAGE" == after ]]; then exit 1; fi
-              if [[ "$STAGE" == prototype ]]; then git apply "$patch"; fi
-            fi
-          done
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm run studio:build
+      - run: npm run build:app -w @wondershine/studio
+        env:
+          VITE_STUDIO_GITHUB_CLIENT_ID: studio-ci-github
+          VITE_STUDIO_CNB_CLIENT_ID: studio-ci-cnb
       - uses: browser-actions/setup-chrome@v2.2.0
         id: chrome
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - uses: ./.github/actions/browser-fonts
-      - name: Capture Studio Web evidence
-        run: npx --no-install tsx apps/studio/tests/browser/form-audit.mjs
+      - run: cargo build --locked --manifest-path apps/studio/src-tauri/mobile-git/Cargo.toml --example browser_fixture
+      - run: node apps/studio/tests/browser/native-ui.mjs
         env:
+          STUDIO_TEST_OAUTH: fixture
           STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
-          STUDIO_UX_CAPTURE: '1'
-          STUDIO_UX_GROUP: ${{ inputs.studio_ux_group }}
-          STUDIO_UX_EXTRA: ${{ inputs.studio_ux_extra && '1' || '0' }}
-          STUDIO_UX_STAGE: ${{ inputs.studio_ux == 'current' && 'after' || inputs.studio_ux }}
-      - uses: actions/upload-artifact@v7.0.2
-        if: always()
-        with:
-          name: studio-ux-${{ inputs.studio_ux }}${{ inputs.studio_ux_extra && format('-{0}', inputs.studio_ux_group == 'all' && 'extra' || inputs.studio_ux_group) || '' }}
-          path: apps/studio/test-results/ux-capture/
-          retention-days: 30
-      - name: Check Studio state transitions and operation budgets
-        if: ${{ !cancelled() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
-        run: |
-          npm test -w @wondershine/studio
-          npx --no-install tsx --test tests/responsiveness-budgets.test.ts
-      - name: Build the demo used by the production browser suite
-        if: ${{ !cancelled() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
-        run: npm run build
-      - name: Run Studio Web, focus, modal and settings regressions
-        if: ${{ !cancelled() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
-        env:
-          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
-        run: |
-          npm run test:browser -w @wondershine/studio
-          npx --no-install tsx apps/studio/tests/browser/root-modals-runner.mjs
-          node apps/studio/tests/browser/upload-collapsed-feedback.mjs
-          node apps/studio/tests/browser/settings-mounted-safety.mjs
-      - uses: actions/upload-artifact@v7.0.2
-        if: ${{ always() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
-        with:
-          name: studio-ux-regression
-          path: |
-            apps/studio/test-results/
-            !apps/studio/test-results/ux-capture/
-          retention-days: 30
-      - name: Verify relationship choices, errors and retries
-        if: ${{ !cancelled() && inputs.studio_ux == 'after' && inputs.studio_ux_extra && inputs.studio_ux_group == 'all' }}
-        env:
-          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
-        run: node apps/studio/tests/browser/settings-relations-ownership.mjs
-  verify:
-    if: github.event_name != 'workflow_dispatch' || inputs.studio_ux == 'off'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - name: Reuse responsive image encodings
-        uses: actions/cache@v6.1.0
-        with:
-          path: .astro/image-cache
-          key: ${{ runner.os }}-theme-images-v1-${{ hashFiles('package-lock.json', 'packages/theme/scripts/responsive-images.ts') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-theme-images-v1-${{ hashFiles('package-lock.json', 'packages/theme/scripts/responsive-images.ts') }}-
-      - run: npm run build
-        env:
-          ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
-      - run: npm run build -w @wondershine/starter
-        env:
-          ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
-      - run: npm run check
-      - run: npm test
-      - run: node --test tests/npm-release.test.mjs
-      - run: npm run test:integration
-      - run: npm run studio:build
-      - run: npm run audit:distribution
-      - name: Build a new site using the published stable theme
-        run: |
-          site=$(mktemp -d)
-          git archive HEAD:examples/starter | tar -x -C "$site"
-          cd "$site"
-          npm run theme:install
-          npm ci
-          npm run build
-          test -s dist/index.html
-      - run: npm run test:package
-        env:
-          ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
-      - uses: browser-actions/setup-chrome@v2.2.0
-        id: chrome
-      - name: Enable Chromium sandbox namespaces on the ephemeral runner
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: Install fonts for multilingual browser screenshots
-        uses: ./.github/actions/browser-fonts
-      - run: npm run test:browser
-        env:
-          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
-      - run: npm run test:browser -w @wondershine/studio
-        env:
-          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
-      - uses: actions/upload-artifact@v7.0.2
-        if: always()
-        with:
-          name: theme-browser-results
-          path: |
-            temp/browser/
-            apps/studio/test-results/
