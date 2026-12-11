@@ -18,3 +18,7 @@ export function mediaDirectoryTree(items: MediaItem[]): MediaDirectory[] {
 export function inMediaDirectory(item: MediaItem, directory: string): boolean {
   return !directory || item.directory === directory || item.directory.startsWith(directory + '/');
 }
+
+export function mediaFolderLabel(directory: string): string {
+  return directory.split('/').join(' › ');
+}

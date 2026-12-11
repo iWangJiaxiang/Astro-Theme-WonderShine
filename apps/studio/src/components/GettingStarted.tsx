@@ -285,7 +285,7 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
                       "p",
                       null,
                       t(
-                        "「本地图标」用于预览和选择图片；「备用图标地址」只保留地址，后台不会自动拉取。",
+                        "本地图标支持预览。备用图标仅在站点需要时使用。",
                       ),
                     ),
                   ),

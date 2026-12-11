@@ -25,7 +25,7 @@ export const settingsSchemas: SettingsSchema[] = [
     field('base_url', '站点地址', '/', 'text', '正式站点完整地址，例如 https://blog.example.com'),
     field('timezone', '站点时区', 'Asia/Shanghai', 'text', '所有语言使用同一时区，例如 Asia/Shanghai 或 America/New_York。'),
     field('default_language', '默认语言', 'zh'), field('extra.site.seo', 'SEO 描述', '', 'textarea'),
-    field('extra.site.logo', 'Logo 地址'), field('extra.site.favicon', 'Favicon 地址'), field('extra.site.default_cover', '默认封面'),
+    field('extra.site.logo', '站点标志'), field('extra.site.favicon', '浏览器图标'), field('extra.site.default_cover', '默认封面'),
     field('extra.site.email', '联系邮箱'), field('extra.site.start_year', '建站年份'), field('extra.site.compliance_icp', 'ICP备案号'),
     field('extra.site.compliance_security', '公安备案号'), field('extra.site.compliance_security_link', '公安备案链接'),
     field('extra.site.author.avatar', '作者头像'), field('extra.site.author.about_image', '关于页横幅'),

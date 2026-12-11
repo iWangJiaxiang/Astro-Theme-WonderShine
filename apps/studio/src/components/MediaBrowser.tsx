@@ -23,7 +23,7 @@ import {
   mediaUploading,
   mediaVersion,
 } from "../media-store";
-import { inMediaDirectory, mediaDirectoryTree } from "../media-tree";
+import { inMediaDirectory, mediaDirectoryTree, mediaFolderLabel } from "../media-tree";
 import {
   classes,
   component,
@@ -113,7 +113,7 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
       { value: "", label: t("全部文件夹") },
       ...[...new Set(sourceItems.value.map((item) => item.directory))]
         .sort()
-        .map((value) => ({ value, label: `${t("文件位置")}：${value}` })),
+        .map((value) => ({ value, label: mediaFolderLabel(value) })),
     ]);
     const filtered = computed(() =>
       sourceItems.value.filter(
@@ -339,7 +339,7 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                   value: search.value ?? "",
                   type: "search",
                   "aria-label": t("搜索仓库图片"),
-                  placeholder: t("搜索文件名或路径…"),
+                  placeholder: t("搜索文件名…"),
                   onInput: domEvent(($event: Event) => {
                     search.value = ($event.target as HTMLInputElement).value;
                   }),
@@ -375,7 +375,7 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                       "span",
                       null,
                       element("strong", null, t("文件夹"), "："),
-                      folder.value || t("全部文件夹"),
+                      mediaFolderLabel(folder.value) || t("全部文件夹"),
                     ),
                   ),
                   element(
@@ -502,7 +502,7 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                         "data-media-path": item.path,
                         "aria-label":
                           t(props.current === item.path && props.selected !== item.path
-                            ? "当前图片。选择图片：{p0}" : "选择图片：{p0}", { p0: item.path }),
+                            ? "当前图片。选择图片：{p0}" : "选择图片：{p0}", { p0: item.name }),
                         "aria-pressed": props.selected === item.path,
                         "aria-haspopup": props.mode === "library" ? "dialog" : undefined,
                         disabled:
@@ -541,13 +541,6 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                             t("当前图片"),
                           )
                         : null,
-                      element(
-                        "span",
-                        { className: classes("media-path") },
-                        t("文件位置"),
-                        "：",
-                        item.directory,
-                      ),
                       element(
                         "span",
                         { className: classes("media-size") },

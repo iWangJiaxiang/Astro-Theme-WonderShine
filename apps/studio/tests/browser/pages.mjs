@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { openImagePicker } from './image-picker.mjs';
 import { parse } from 'smol-toml';
 
 export async function checkPageManagement({ page, base, screenshots, click, heading, fill, delayNextDocumentSave }) {
@@ -103,9 +104,11 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   await click('＋ 添加清单');
   await fill('[name="friend.groups.0.items.0.display_name"]', 'Example');
   await fill('[name="friend.groups.0.items.0.url"]', 'https://example.com');
-  await fill('[name="friend.groups.0.items.0.logo"]', '/img/logo.webp');
+  await openImagePicker(page, 'friend.groups.0.items.0.logo');
+  await page.locator('dialog.media-dialog[open] .media-card:not(:disabled)').click();
+  await click('使用这张图片');
   assert.equal(await page.$('[data-image-field="friend.groups.0.items.0.logo"] .image-field-preview'), null, 'TOML backup icons must not render previews');
-  assert.equal(await page.$eval('[data-image-field="friend.groups.0.items.0.logo"] label', el => el.textContent), '备用图标地址');
+  assert.equal(await page.$eval('[data-image-field="friend.groups.0.items.0.logo"] label', el => el.textContent), '备用图标');
   await saveSettings(); assert.equal((await data()).friend.groups[0].items[0].display_name, 'Example');
 
   await click('文章'); await heading('文章'); await page.waitForSelector('.content-row');

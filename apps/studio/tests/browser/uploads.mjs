@@ -383,7 +383,7 @@ export async function checkUploads({ page, base, theme, screenshots, click, head
     await revealField(page, folderTrigger);
     await disclosureState(filterDisclosure, true);
     const defaultDestination = await page.$eval(`${picker} .upload-destination`, el => el.textContent);
-    assert.match(defaultDestination, /public\/uploads$/, 'public picker keeps the default upload destination');
+    assert.match(defaultDestination, /Public images \(default\)$/, 'public picker keeps the default upload destination');
     const pending = await page.$eval(`${picker} .media-pending`, el => el.textContent);
     const assertParentSelection = async () => {
       assert.equal(await page.$eval(picker, dialog => dialog.open && dialog.matches(':modal')), true, 'nested chooser leaves the parent media dialog open and modal');
@@ -417,7 +417,7 @@ export async function checkUploads({ page, base, theme, screenshots, click, head
     await page.waitForFunction(() => !document.querySelector('.selection-dialog[open]'));
     assert.equal(await page.$eval(folderTrigger, el => document.activeElement === el), true, 'folder confirm restores trigger focus');
     assert.ok(await page.$$eval(`${picker} .media-card`, nodes => nodes.length > 0 && nodes.every(node => node.dataset.mediaPath.slice(0, node.dataset.mediaPath.lastIndexOf('/')) === 'public/uploads')), 'picker folder filter still matches the exact directory, not its subtree');
-    assert.match(await page.$eval(`${filterDisclosure} > summary`, node => node.textContent), /Folder.*public\/uploads/, 'filter summary shows the active full directory path');
+    assert.match(await page.$eval(`${filterDisclosure} > summary`, node => node.textContent), /Folder.*public › uploads/, 'filter summary shows the active folder hierarchy');
     await assertParentSelection();
     await page.locator(folderTrigger).click();
     await page.waitForSelector(chooser, { visible: true });
@@ -466,7 +466,7 @@ export async function checkUploads({ page, base, theme, screenshots, click, head
   await openImagePicker(page, 'extra.cover');
   await revealUpload();
   await page.waitForSelector('.upload-destination', { visible: true });
-  assert.equal(await page.$eval('.upload-destination', el => el.textContent), '文件位置：content/articles/studio-browser-test');
+  assert.equal(await page.$eval('.upload-destination', el => el.textContent), '当前文稿目录');
   await upload(['cover-upload.png']); await finished();
   assert.equal(await selected(), 'content/articles/studio-browser-test/cover-upload.png');
   await click('使用这张图片');
@@ -510,7 +510,7 @@ export async function checkUploads({ page, base, theme, screenshots, click, head
   await refreshPicker();
   await page.waitForSelector('dialog.media-dialog[open] .media-pagination button:not(:disabled)');
   await chooser(page)('media-folder', 'public/img');
-  assert.match(await page.$eval('dialog.media-dialog[open] .upload-destination', node => node.textContent), /content\/articles\/studio-browser-test$/);
+  assert.match(await page.$eval('dialog.media-dialog[open] .upload-destination', node => node.textContent), /当前文稿目录$/);
   await upload(['上传 配图.webp']); await finished();
   const uploadedPath = 'content/articles/studio-browser-test/上传 配图.webp';
   assert.equal(await selected(), uploadedPath);
@@ -541,7 +541,10 @@ export async function checkUploads({ page, base, theme, screenshots, click, head
   await page.focus(coverField + ' button.text-button');
   await page.keyboard.press('Enter');
   await page.waitForSelector(coverField + ' button[aria-haspopup=dialog]:focus');
-  await fill('[name="extra.cover"]', 'cover-upload.png');
+  await openImagePicker(page, 'extra.cover');
+  await fill('dialog.media-dialog[open] [aria-label="搜索仓库图片"]', 'cover-upload.png');
+  await page.locator('dialog.media-dialog[open] [data-media-path="content/articles/studio-browser-test/cover-upload.png"]').click();
+  await click('使用这张图片');
   // A cloud capability response must lower the client limit without changing the local server.
   await click('媒体库'); await heading('媒体库');
   await page.evaluate(() => {

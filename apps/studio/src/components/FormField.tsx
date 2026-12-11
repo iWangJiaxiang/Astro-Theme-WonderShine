@@ -45,12 +45,12 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
     const context = inject(formContext, undefined);
     const backupImage = computed(() => isBackupImageField(props.name));
     const label = computed(() =>
-      t(backupImage.value ? "备用图标地址" : props.label),
+      t(backupImage.value ? "备用图标" : props.label),
     );
     const hint = computed(() =>
       backupImage.value
         ? t(
-            "仅保留备用地址，后台不会自动加载或预览。展示图片请使用「本地图标」。",
+            "展示图片请使用「本地图标」。",
           )
         : t(props.hint),
     );

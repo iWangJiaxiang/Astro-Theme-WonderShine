@@ -96,19 +96,6 @@ const ImageField: StudioComponent<Props, Events> = component<Props, Events>(
                   ),
             )
           : null,
-        element("input", {
-          id: `image-${props.name}`,
-          name: props.name,
-          value: props.modelValue,
-          disabled: props.disabled,
-          placeholder: t("选择、上传图片，或填写图片地址"),
-          onInput: domEvent(($event: Event) => {
-            emit(
-              "update:modelValue",
-              ($event.target as HTMLInputElement).value,
-            );
-          }),
-        }),
         element(
           "div",
           { className: classes("row") },
@@ -117,6 +104,9 @@ const ImageField: StudioComponent<Props, Events> = component<Props, Events>(
             {
               type: "button",
               disabled: props.disabled,
+              id: `image-${props.name}`,
+              name: props.name,
+              value: props.modelValue,
               ref: domRef(pickerTrigger),
               "aria-haspopup": "dialog",
               "aria-expanded": opened.value,
@@ -128,6 +118,9 @@ const ImageField: StudioComponent<Props, Events> = component<Props, Events>(
             },
             t("选择或上传"),
           ),
+          !props.preview && props.modelValue
+            ? element("span", { className: "muted small" }, t("已选择图片"))
+            : null,
           props.modelValue
             ? element(
                 "button",

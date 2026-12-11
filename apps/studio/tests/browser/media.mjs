@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir, cp, readFile, unlink, writeFile } from 'node:fs/promises';
-import { parse } from 'smol-toml';
+import { parse, stringify } from 'smol-toml';
 import { splitDocument } from '../../server/content.ts';
 import { chooser } from './controls.mjs';
 import { openImagePicker } from './image-picker.mjs';
@@ -64,10 +64,20 @@ export async function checkMedia({ page, base, theme, screenshots, click, headin
   await page.locator('.topbar .navigation-refresh[aria-label="刷新仓库"][aria-disabled=false]').click(); await fill('[aria-label="搜索仓库图片"]', 'new-from-git');
   await page.waitForSelector('[data-media-path="public/img/new-from-git.webp"]');
 
+  // Load a legacy repository-relative value through the real settings API.
+  const configFile = base + '/site/config.toml';
+  const legacyConfig = parse(await readFile(configFile, 'utf8'));
+  legacyConfig.extra.site.logo = shared;
+  await writeFile(configFile, stringify(legacyConfig));
   await click('站点信息'); await heading('站点信息');
   await page.waitForSelector('[name="extra.site.logo"]');
   const originalLogo = await page.$eval('[name="extra.site.logo"]', el => el.value);
+  assert.equal(originalLogo, shared);
+  assert.equal(await page.$('[data-image-field="extra.site.logo"] input'), null);
   await chooseImage('extra.site.logo', shared, false);
+  assert.equal(await page.$eval('dialog.media-dialog .media-pending', el => el.textContent), '已选：媒体 配图.webp');
+  assert.equal(await page.$eval('dialog.media-dialog[open]', el => el.innerText.includes('/img/')), false);
+  assert.equal(await page.$eval('[name="extra.site.logo"]', el => el.value), shared, 'staging preserves the legacy value');
   await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog.media-dialog[open]'));
   assert.equal(await page.$eval('[name="extra.site.logo"]', el => el.value), originalLogo, 'cancel must preserve field value');
   assert.equal(await page.$eval('.page-heading .primary', el => el.disabled), true);
@@ -88,12 +98,10 @@ export async function checkMedia({ page, base, theme, screenshots, click, headin
   await click('友链管理'); await heading('友链管理');
   await page.$eval('[name="groups.0.links.0.logo"]', el => el.scrollIntoView());
   await page.waitForFunction(() => document.querySelector('[data-image-field="groups.0.links.0.local_logo"] img')?.naturalWidth > 0);
-  assert.equal(await page.$eval('[data-image-field="groups.0.links.0.logo"] label', el => el.textContent), '备用图标地址');
+  assert.equal(await page.$eval('[data-image-field="groups.0.links.0.logo"] label', el => el.textContent), '备用图标');
   assert.equal(await page.$('[data-image-field="groups.0.links.0.logo"] .image-field-preview'), null);
-  await fill('[name="groups.0.links.0.logo"]', 'https://backup-icon.invalid/edited.png');
-  await click('本地保存'); await page.waitForSelector('.notice.success');
-  assert.equal(JSON.parse(await readFile(friendsFile, 'utf8')).groups[0].links[0].logo, 'https://backup-icon.invalid/edited.png');
-  assert.deepEqual(backupRequests, [], 'backup URLs must not be requested on load or edit');
+  assert.equal(await page.$eval('[data-image-field="groups.0.links.0.logo"]', el => el.innerText.includes('backup-icon.invalid')), false);
+  assert.deepEqual(backupRequests, [], 'backup URLs must not be requested for preview');
   page.off('request', trackBackup);
   await chooseImage('groups.0.links.0.logo', shared);
   assert.equal(await page.$('[data-image-field="groups.0.links.0.logo"] .image-field-preview'), null);
@@ -135,7 +143,7 @@ export async function checkMedia({ page, base, theme, screenshots, click, headin
     await page.waitForSelector(`${currentCard} img`);
     await page.waitForFunction(selector => document.querySelector(selector)?.disabled === false, {}, currentCard);
     assert.equal(await page.$eval(currentCard, el => el.getAttribute('aria-pressed')), 'false');
-    assert.equal(await page.$eval(currentCard, el => el.getAttribute('aria-label')), `${english ? 'Current image. Choose image: ' : '当前图片。选择图片：'}${shared}`);
+    assert.equal(await page.$eval(currentCard, el => el.getAttribute('aria-label')), `${english ? 'Current image. Choose image: ' : '当前图片。选择图片：'}媒体 配图.webp`);
     assert.equal(await page.$eval(currentCard, el => el.classList.contains('selected')), false);
     assert.ok((await page.$eval(currentCard, el => el.textContent)).includes(english ? 'Current image' : '当前图片'));
     assert.equal(await page.$(`${picker} .media-card.selected`), null);
@@ -186,7 +194,7 @@ export async function checkMedia({ page, base, theme, screenshots, click, headin
     await contrast.detach();
   }
   assert.equal(await page.$$eval(`${currentCard} .media-path`, nodes => nodes.filter(node => node.textContent === '当前图片').length), 0);
-  assert.equal(await page.$eval(`${picker} .media-pending`, el => el.textContent), '将填写：/img/媒体 配图.webp');
+  assert.equal(await page.$eval(`${picker} .media-pending`, el => el.textContent), '已选：媒体 配图.webp');
   assert.equal(await page.$eval('[name="extra.site.logo"]', el => el.value), savedLogo, 'clicking current only stages the image');
   assert.equal(await page.$eval('.page-heading .primary', el => el.disabled), true);
   await page.click(`${picker} .card-heading > button.text-button`);
@@ -200,18 +208,7 @@ export async function checkMedia({ page, base, theme, screenshots, click, headin
   assert.equal(await page.$eval('[name="extra.site.logo"]', el => el.value), savedLogo);
   await page.select('.language-switcher select', 'zh-CN'); await heading('站点信息');
 
-  // An unsaved noncanonical value exercises preservation without bypassing revision checks.
-  await fill('[name="extra.site.logo"]', shared);
-  await assertCurrentOnly();
-  assert.equal(await page.$eval('[name="extra.site.logo"]', el => el.value), shared, 'opening must not normalize the original value');
-  await page.click(currentCard);
-  await page.waitForFunction(selector => document.querySelector(selector)?.disabled === false, {}, `${picker} .selection-footer .primary`);
-  assert.equal(await page.$eval('[name="extra.site.logo"]', el => el.value), shared, 'staging must not normalize the original value');
-  await page.keyboard.press('Escape');
-  await page.waitForFunction(() => !document.querySelector('dialog.media-dialog[open]'));
-  assert.equal(await page.$eval('[name="extra.site.logo"]', el => el.value), shared, 'cancel must preserve the exact noncanonical value');
-  await fill('[name="extra.site.logo"]', savedLogo);
-  assert.equal(parse(await readFile(base + '/site/config.toml', 'utf8')).extra.site.logo, savedLogo, 'picker staging must not save settings');
+  assert.equal(parse(await readFile(configFile, 'utf8')).extra.site.logo, savedLogo, 'picker staging must not save settings');
   await page.setViewport({ width: 1440, height: 1000 });
   console.log('PASS: media library previews, authenticated SVG, refresh, clipboard fallback, nested image forms, colocated/global paths, Markdown insertion, mobile current/pending selection, English labels and noncanonical value preservation.');
 }
