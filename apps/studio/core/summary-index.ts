@@ -74,7 +74,7 @@ export function createSummaryIndexBuilder(repository: Repository, yieldToUI: () 
 
 /** Persist a display projection and, for private checkouts, the facts needed to rebuild it. */
 export type SummaryPreviewRow = Pick<ArticleSummary, 'path' | 'title' | 'date' | 'draft' | 'kind' | 'tags' | 'categories'>;
-export const SUMMARY_INDEX_CACHE_RECIPE = 'summary-preview-v1';
+export const SUMMARY_INDEX_CACHE_RECIPE = 'summary-preview-v2';
 export interface SummaryIndexCacheRecord {
   version: 1;
   recipe: typeof SUMMARY_INDEX_CACHE_RECIPE;
@@ -125,7 +125,7 @@ function validFact(fact: ContentSummaryFacts): boolean {
   const fields = fact.fields;
   if (fields === undefined) return true;
   return !!fields && [fields.threadTitle, fields.date, fields.updated, fields.id, fields.description].every(value => typeof value === 'string')
-    && [fields.title, fields.layout, fields.link?.path, fields.link?.slug].every(value => value === undefined || typeof value === 'string')
+    && [fields.title, fields.layout, fields.cover, fields.link?.path, fields.link?.slug].every(value => value === undefined || typeof value === 'string')
     && !!fields.link && typeof fields.link === 'object' && typeof fields.draft === 'boolean' && typeof fields.render === 'boolean'
     && Number.isFinite(fields.weight) && Array.isArray(fields.references)
     && [fields.topics, fields.tags, fields.categories, fields.displayTags].every(value =>

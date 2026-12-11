@@ -4,6 +4,7 @@ import type { Json } from "../../shared/types";
 import { errorMessage } from "../api";
 import { t, type Message } from "../i18n";
 import { followChoiceChange } from "../choice-focus";
+import { overlayPosition } from "../overlay-position";
 import { createBusinessModal } from "../modal-layer";
 import {
   classes,
@@ -39,6 +40,7 @@ type Props = {
   hint?: string;
   preview?: string;
   compact?: boolean;
+  anchored?: boolean;
   icon?: string;
   createOption?: (title: string) => Promise<Choice>;
   createLabel?: string;
@@ -148,7 +150,39 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
       if (!props.disabled)
         emit("update:modelValue", props.multiple ? values : (values[0] ?? ""));
     }
-    const modal = createBusinessModal(() => dialog.value, () => opened.value && !props.disabled);
+    let releasePosition = () => {};
+    function positionMenu(menu: HTMLDialogElement) {
+      const anchor = trigger.value;
+      if (!props.anchored || !anchor) return;
+      const viewport = window.visualViewport;
+      function place() {
+        const bounds = anchor!.getBoundingClientRect();
+        const width = viewport?.width ?? window.innerWidth;
+        const height = viewport?.height ?? window.innerHeight;
+        menu.style.width = Math.min(bounds.width, width - 16) + "px";
+        menu.style.maxHeight = Math.max(1, height - 16) + "px";
+        const position = overlayPosition(bounds, menu.getBoundingClientRect(), {
+          left: viewport?.offsetLeft ?? 0, top: viewport?.offsetTop ?? 0, width, height,
+        });
+        menu.style.top = position.top + "px";
+        menu.style.left = position.left + "px";
+      }
+      place();
+      const observer = new ResizeObserver(place);
+      observer.observe(menu);
+      observer.observe(anchor);
+      window.addEventListener("scroll", place, true);
+      viewport?.addEventListener("resize", place);
+      viewport?.addEventListener("scroll", place);
+      releasePosition = () => {
+        observer.disconnect();
+        window.removeEventListener("scroll", place, true);
+        viewport?.removeEventListener("resize", place);
+        viewport?.removeEventListener("scroll", place);
+      };
+      menu.querySelector<HTMLInputElement>('input[type="search"]')?.focus({ preventScroll: true });
+    }
+    const modal = createBusinessModal(() => dialog.value, () => opened.value && !props.disabled, positionMenu);
     function open() {
       if (props.disabled || creating.value) return;
       pending.value = [...selected.value];
@@ -158,7 +192,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
       opened.value = true;
       modal.open();
     }
-    const isInline = computed(() => !props.compact && !props.createOption && options.value.length <= 5);
+    const isInline = computed(() => !props.anchored && !props.compact && !props.createOption && options.value.length <= 5);
     function fieldTarget(confirmed?: string, index = 0) {
       let target: HTMLElement | null | undefined = trigger.value;
       if (!target && inline.value && !inline.value.disabled) {
@@ -192,6 +226,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
     });
     function close(confirmed?: string) {
       if (creating.value && !props.disabled) return;
+      releasePosition();
       modal.close();
       opened.value = false;
       let target = fieldTarget(confirmed);
@@ -262,6 +297,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
     );
     onBeforeUnmount(() => {
       alive = false;
+      releasePosition();
       modal.dispose();
     });
     return () =>
@@ -457,6 +493,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                     "aria-busy": creating.value,
                     className: classes("selection-dialog", {
                       "selection-visual": props.preview,
+                      "anchored-choice-menu": props.anchored,
                       "selection-creatable": props.createOption,
                     }),
                     onCancel: domEvent(($event: Event) => {

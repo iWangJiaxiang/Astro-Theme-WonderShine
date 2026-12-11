@@ -702,10 +702,10 @@ try {
   await click('可视化编辑'); await page.waitForSelector('.vditor-ir [contenteditable="true"]', { timeout: 20000 });
   await page.waitForSelector('#vditor-icon-bold');
   await screenshot('rich-editor-desktop');
-  await click('Markdown 源码');
+  await click('markdown');
   await click('可视化编辑'); await page.waitForSelector('.vditor-ir [contenteditable="true"]', { timeout: 20000 });
   assert.equal(await page.$$eval('#vditor-icon-bold', elements => elements.length), 1, 'reopening rich editor retains one icon sprite');
-  await click('Markdown 源码');
+  await click('markdown');
   const firstTile = '.media-card[data-media-path="public/uploads/example.png"]';
   const mediaThumbnail = firstTile + ' img';
   const waitForThumbnail = () => page.waitForFunction(selector => {

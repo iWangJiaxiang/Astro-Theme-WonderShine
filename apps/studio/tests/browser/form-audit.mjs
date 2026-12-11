@@ -285,13 +285,13 @@ try {
  await click('话题管理');await page.waitForFunction(() => document.querySelector('.page-heading h1')?.textContent === '话题管理');await capture('topics');await click('新建话题');await page.waitForSelector('.editor-page');await capture('topic-editor',{expand:true});
  await click('文章');await page.waitForSelector('.content-row[data-path="content/articles/welcome/index.md"]');await page.click('.content-row[data-path="content/articles/welcome/index.md"]');await page.waitForSelector('.markdown-source');await capture('article-editor',{expand:true});
  const originalMarkdown = await page.$eval('.markdown-source', field => field.value);
- await click('正文预览');
+ await click('预览');
  await page.waitForSelector('.markdown-preview');
  await capture('article-preview');
  await click('可视化编辑');
  await page.waitForSelector('.vditor-ir [contenteditable=true]');
  await capture('article-rich-editor');
- await click('Markdown 源码');
+ await click('markdown');
  await page.waitForSelector('.markdown-source');
  if (await page.$eval('.markdown-source', field => field.value) !== originalMarkdown) {
    throw new Error('Opening the rich editor changed the source Markdown');
