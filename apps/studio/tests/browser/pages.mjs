@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { parse } from 'smol-toml';
+import { openImagePicker } from './image-picker.mjs';
+import { revealField } from './controls.mjs';
 
 export async function checkPageManagement({ page, base, screenshots, click, heading, fill, delayNextDocumentSave }) {
   const openPage = async path => {
@@ -28,11 +30,27 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   await saveSettings(); assert.equal((await config()).extra.equipment.big_title, 'Studio gear banner');
   await click('设备清单'); await page.waitForSelector('[name="equipment.groups.0.items.0.name"]');
   await fill('[name="equipment.groups.0.items.0.name"]', 'Studio laptop');
+  const field = 'equipment.groups.0.items.0.img';
+  const source = 'src/assets/equipments/logo.webp';
+  await openImagePicker(page, field);
+  await page.waitForSelector('[data-media-path="src/assets/equipments/keyboard.webp"]');
+  assert.equal(await page.$('.media-dialog [data-media-path^="public/"]'), null);
+  await revealField(page, '.media-upload .upload-actions button');
+  const [files] = await Promise.all([
+    page.waitForFileChooser(),
+    page.locator('.media-upload .upload-actions button').click(),
+  ]);
+  await files.accept([base + '/site/public/img/logo.webp']);
+  await page.waitForSelector(`.media-card.selected[data-media-path="${source}"]`);
+  await click('使用这张图片');
+  await page.waitForFunction(field => document.querySelector(`[data-image-field="${field}"] img`)?.naturalWidth > 0, {}, field);
   await click('＋ 添加设备分组');
   await page.waitForSelector('[name="equipment.groups.2.name"]');
   assert.equal(await page.$('[name="equipment.groups.2.display_name"]'), null, 'equipment groups must use equipment schema');
   await fill('[name="equipment.groups.2.name"]', 'Extra devices');
   await saveSettings(); assert.equal((await data()).equipment.groups[0].items[0].name, 'Studio laptop');
+  assert.equal((await data()).equipment.groups[0].items[0].img, source);
+  assert.deepEqual(await readFile(base + '/site/' + source), await readFile(base + '/site/public/img/logo.webp'));
   await page.screenshot({ path: screenshots + '/page-equipment-settings.png', fullPage: true });
 
   await openPage('content/pages/about.md');

@@ -1,6 +1,7 @@
 ---
 import {commentsEnabled} from '../../lib/comments';
 import ResponsiveImage from '../ResponsiveImage.astro';
+import EquipmentImage from './EquipmentImage.astro';
 import Comments from '../Comments.astro';
 import type { EquipmentGroup } from './types';
 import { localizeUrl, t } from '../../lib/locale';
@@ -19,7 +20,7 @@ const header = config.extra.equipment || {};
   <div id="equipment">{groups.map(group => <div class="equipment-item">
     <h2 class="equipment-item-title">{group.name}</h2><div class="equipment-item-description">{group.description}</div>
     <div class="equipment-item-content">{(group.items || []).map(item => <div class="equipment-item-content-item">
-      <div class="equipment-item-content-item-cover"><ResponsiveImage site={site} pictureClass="equipment-item-content-item-image progressive-picture" pictureStyle="" class="progressive-content loaded" src={item.img||''} alt={item.name || ''} loading="lazy" decoding="async"  sizes="800px"/></div>
+      <div class="equipment-item-content-item-cover">{item.img && <EquipmentImage src={item.img} alt={item.name || ''} />}</div>
       <div class="equipment-item-content-item-info"><button type="button" class="equipment-item-content-item-name" data-copy-equipment={item.name}>{item.name}</button><div class="equipment-item-content-item-specification">{item.model}</div><div class="equipment-item-content-item-description">{item.description}</div>
         <div class="equipment-item-content-item-toolbar">
           {commentsEnabled(config,doc) && <a class="bber-reply" href="#post-comment" aria-label={t('comments',lang,site)} data-equipment-comment={`${item.name || ''} ${item.model || ''} ${item.description || ''}`}><i class="icon-chat--fill" style="font-size:22px"></i></a>}

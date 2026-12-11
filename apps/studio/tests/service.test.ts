@@ -86,7 +86,12 @@ test('layout settings update the intended TOML file, preserve neighbors and reje
   assert.ok(raw.startsWith('# keep header')); assert.ok(raw.includes('custom="keep me"')); assert.ok(raw.includes('id="old-playlist"'));
   await assert.rejects(() => content.saveSettings(music.id, { 'extra.tool.nav_music.id': 'new' }, music.revision), /文件已更新/);
   const data = await content.settings('page-equipment-items');
-  await content.saveSettings(data.id, { 'equipment.groups': [{ name: 'Devices', description: '', items: [{ name: 'Laptop', img: '/laptop.png', model: 'M', description: 'Daily' }] }] }, data.revision);
+  for (const img of ['/img/equipments/laptop.webp', 'https://example.com/laptop.png', 'src/assets/equipments/../laptop.png']) {
+    await assert.rejects(content.saveSettings(data.id, {
+      'equipment.groups': [{ name: 'Devices', items: [{ name: 'Laptop', img }] }],
+    }, data.revision), /src\/assets\/equipments/);
+  }
+  await content.saveSettings(data.id, { 'equipment.groups': [{ name: 'Devices', description: '', items: [{ name: 'Laptop', img: 'src/assets/equipments/laptop.png', model: 'M', description: 'Daily' }] }] }, data.revision);
   const savedData = await readFile(join(root, 'data.toml'), 'utf8');
   assert.ok(savedData.startsWith('# keep data')); assert.ok(savedData.includes('Laptop'));
   assert.equal(await readFile(join(root, 'config.toml'), 'utf8'), raw);

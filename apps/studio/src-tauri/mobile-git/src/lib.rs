@@ -105,12 +105,16 @@ fn managed(path: &str) -> bool {
         && ((path.encode_utf16().count() <= 500 && TEXT.is_match(path))
             || (path.encode_utf16().count() <= 1000
                 && !path.contains(['?', '#'])
-                && (path.starts_with("content/") || path.starts_with("public/"))
                 && path.rsplit_once('.').is_some_and(|(_, ext)| {
-                    matches!(
-                        ext.to_ascii_lowercase().as_str(),
-                        "jpg" | "jpeg" | "png" | "webp" | "avif" | "gif" | "svg" | "ico" | "bmp"
-                    )
+                    let extension = ext.to_ascii_lowercase();
+                    if path.starts_with("src/assets/equipments/") {
+                        return matches!(extension.as_str(), "jpg" | "jpeg" | "png" | "webp" | "avif");
+                    }
+                    (path.starts_with("content/") || path.starts_with("public/"))
+                        && matches!(
+                            extension.as_str(),
+                            "jpg" | "jpeg" | "png" | "webp" | "avif" | "gif" | "svg" | "ico" | "bmp"
+                        )
                 })))
 }
 fn checked_file(root: &Path, path: &str) -> Result<PathBuf> {

@@ -41,7 +41,7 @@ const ImageField: StudioComponent<Props, Events> = component<Props, Events>(
         ? ""
         : path.value
           ? mediaURL(path.value, mediaVersion.value)
-          : /^https?:\/\//i.test(props.modelValue)
+          : props.mode !== "equipment" && /^https?:\/\//i.test(props.modelValue)
             ? props.modelValue
             : "",
     );
@@ -101,7 +101,7 @@ const ImageField: StudioComponent<Props, Events> = component<Props, Events>(
           name: props.name,
           value: props.modelValue,
           disabled: props.disabled,
-          placeholder: t("选择、上传图片，或填写图片地址"),
+          placeholder: props.mode === "equipment" ? "src/assets/equipments/…" : t("选择、上传图片，或填写图片地址"),
           onInput: domEvent(($event: Event) => {
             emit(
               "update:modelValue",

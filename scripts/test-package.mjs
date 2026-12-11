@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import { appendFile, mkdtemp, cp, readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -41,8 +42,28 @@ try {
  await writeFile(path.join(site, 'content/articles/older.md'), [
    '+++', 'title = "Earlier article"', 'date = "2020-01-01"', '[extra]', 'topics = ["t_design"]', '+++', 'Older text.',
  ].join('\n'));
+ const sourcePath = 'src/assets/equipments/keyboard.webp';
+ await mkdir(path.dirname(path.join(site, sourcePath)), { recursive: true });
+ await cp(path.join('examples/demo', sourcePath), path.join(site, sourcePath));
+ await cp('examples/demo/content/pages/equipment.md', path.join(site, 'content/pages/equipment.md'));
+ await appendFile(path.join(site, 'data.toml'), [
+   '', '[[equipment.groups]]', 'name = "Devices"',
+   '[[equipment.groups.items]]', 'name = "Keyboard"', `img = "${sourcePath}"`, '',
+ ].join('\n'));
  run(['run','build'],site);
  const builtPage = route => readFile(path.join(site, 'dist', route, 'index.html'), 'utf8');
+ const equipment = await builtPage('equipment');
+ const [keyboard] = equipment.match(/<picture\b[^>]*equipment-item-content-item-image[^>]*>[\s\S]*?<\/picture>/g) || [];
+ const avif = keyboard?.match(/<source\b(?=[^>]*type="image\/avif")[^>]*srcset="([^"]+)"/)?.[1];
+ const webp = keyboard?.match(/<img\b[^>]*src="([^"]+)"/)?.[1];
+ assert.match(avif ?? '', /^\/_astro\/.+\.avif$/);
+ assert.match(webp ?? '', /^\/_astro\/.+\.webp$/);
+ assert.match(keyboard, /<source[^>]+><img[^>]*alt="Keyboard"/);
+ assert.match(keyboard, /loading="lazy"/);
+ assert.match(keyboard, /decoding="async"/);
+ for (const [url, format] of [[avif, 'heif'], [webp, 'webp']]) {
+   assert.equal((await sharp(path.join(site, 'dist', url)).metadata()).format, format, url);
+ }
  const filtered = await builtPage('timeline/filter/article/p/2/');
  assert.match(filtered, /class="timeline-title"[^>]*>\s*<a href="\/articles\/older\/"/);
  assert.equal((filtered.match(/class="timeline-event"/g) || []).length, 1);
@@ -94,6 +115,16 @@ try {
  assert.match(html,/id="home-threads-title"[^>]*>.*?Recent threads<\/h2>/);
  assert.match(localized,/id="home-threads-title"[^>]*>.*?最近动态<\/h2>/);
  assert.doesNotMatch(html,/blog\.jiaxiang\.wang|89889813571729408/);
+ const dataFile = path.join(site, 'data.toml');
+ const equipmentData = await readFile(dataFile, 'utf8');
+ for (const invalidPath of ['src/assets/equipments/missing.webp', '/img/equipments/keyboard.webp']) {
+   await writeFile(dataFile, equipmentData.replace(sourcePath, invalidPath));
+   const build = spawnSync('npm', ['run', 'build'], { cwd: site, encoding: 'utf8', timeout: 240000 });
+   assert.ifError(build.error);
+   assert.equal(build.status, 1);
+   assert.ok((build.stdout + build.stderr).includes(`Equipment image "${invalidPath}" not found`));
+ }
+
  await mkdir('temp',{recursive:true});await cp(path.join(temporary,packed.filename),path.join('temp',packed.filename));
  console.log(JSON.stringify({package:packed.filename,files:names.length,bytes:packed.size,installedBuild:'passed',languages:['en','zh-CN']},null,2));
 } finally { await rm(temporary,{recursive:true,force:true}); }

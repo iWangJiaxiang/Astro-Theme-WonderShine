@@ -1,0 +1,25 @@
+---
+import { Picture } from 'astro:assets';
+import images from 'virtual:wondershine/equipment-images';
+
+interface Props {
+  src: string;
+  alt: string;
+}
+
+const { src, alt } = Astro.props;
+const loadImage = images['./' + src];
+if (!loadImage) {
+  throw new Error(`Equipment image "${src}" not found. Use a site-relative path to a JPEG, PNG, WebP or AVIF in src/assets/equipments/.`);
+}
+---
+<Picture
+  src={await loadImage()}
+  formats={['avif']}
+  fallbackFormat="webp"
+  pictureAttributes={{ class: 'equipment-item-content-item-image progressive-picture' }}
+  class="progressive-content loaded"
+  alt={alt}
+  loading="lazy"
+  decoding="async"
+/>

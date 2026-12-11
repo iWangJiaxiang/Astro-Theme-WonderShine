@@ -26,7 +26,8 @@
         "enable": true,
         "scope": [
           "$APPDATA/workspaces/*/repo/public/**",
-          "$APPDATA/workspaces/*/repo/content/**"
+          "$APPDATA/workspaces/*/repo/content/**",
+          "$APPDATA/workspaces/*/repo/src/assets/equipments/**"
         ]
       }
     }

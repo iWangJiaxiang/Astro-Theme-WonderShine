@@ -1,6 +1,8 @@
 import { ErrorNotice } from "./ErrorNotice";
 import {
   documentDirectory,
+  equipmentImageDirectory,
+  equipmentImageExtensions,
   imageExtension,
   imageMime,
   MAX_UPLOAD_SIZE,
@@ -103,6 +105,8 @@ const MediaUpload: StudioComponent<Props, Events> = component<Props, Events>(
         : "",
     );
     const destinations = computed(() => {
+      if (props.mode === "equipment")
+        return [{ value: equipmentImageDirectory, label: equipmentImageDirectory }];
       const choices =
         props.mode === "colocated"
           ? []
@@ -141,10 +145,7 @@ const MediaUpload: StudioComponent<Props, Events> = component<Props, Events>(
     watch(
       [() => props.mode, () => props.documentPath],
       () => {
-        directory.value =
-          bundle.value && ["document", "colocated"].includes(props.mode)
-            ? bundle.value
-            : "public/uploads";
+        directory.value = destinations.value[0]?.value || "";
       },
       { immediate: true },
     );
@@ -171,7 +172,7 @@ const MediaUpload: StudioComponent<Props, Events> = component<Props, Events>(
     const accept = computed(() =>
       props.svgOnly
         ? ".svg"
-        : Object.keys(mediaTypes)
+        : (directory.value === equipmentImageDirectory ? equipmentImageExtensions : Object.keys(mediaTypes))
             .map((type) => "." + type)
             .join(","),
     );

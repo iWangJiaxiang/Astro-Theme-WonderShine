@@ -1,6 +1,6 @@
 import type { Repository, RepositoryWrite, WriteGuard } from '../shared/repository';
 import type { FileSnapshot, SaveResult } from '../shared/types';
-import { imageMime, MAX_UPLOAD_SIZE, type MediaFile, type MediaListing, type MediaUploadResult } from '../shared/media';
+import { mediaDirectories, imageMime, MAX_UPLOAD_SIZE, type MediaFile, type MediaListing, type MediaUploadResult } from '../shared/media';
 import { isRepositoryPath } from '../shared/repository-path';
 import { StudioError } from '../core/errors';
 import { validateUpload, validateMediaPath } from '../core/media-validation';
@@ -131,7 +131,7 @@ export class FileRepository implements Repository {
   }
   async listMedia(_refresh?: boolean, onFile?: (path: string, info: FileInfo) => void): Promise<MediaListing> {
     const result: MediaListing = { items: [], truncated: false, maxFileSize: MAX_UPLOAD_SIZE };
-    for (const directory of ['public', 'content']) {
+    for (const directory of mediaDirectories) {
       const listing = await this.walk(directory, path => { try { validateMediaPath(path); return !!imageMime(path); } catch { return false; } });
       result.truncated ||= listing.truncated;
       const paths = listing.paths.slice(0, 5000 - result.items.length);

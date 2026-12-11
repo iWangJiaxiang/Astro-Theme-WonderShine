@@ -5,6 +5,22 @@ import { createHash, randomUUID } from 'node:crypto';
 import { parse } from 'smol-toml';
 import { assetSourceDirectories, isSiteInput, prepareAssets, siteConfigurationFiles } from './dist/assets.mjs';
 
+// Anchor the glob at the authored site, including when the integration lives in node_modules.
+function equipmentImageImports(siteRoot) {
+  const moduleId = path.join(siteRoot, 'config.toml').split(path.sep).join('/') + '?wondershine-equipment-images.mjs';
+  return {
+    name: 'wondershine-equipment-images',
+    resolveId(id) {
+      if (id === 'virtual:wondershine/equipment-images') return moduleId;
+    },
+    load(id) {
+      if (id === moduleId) return `export default import.meta.glob('./src/assets/equipments/**/*.{jpg,jpeg,png,webp,avif}', {
+        import: 'default', caseSensitive: false
+      });`;
+    },
+  };
+}
+
 /** Theme assets and routes are package-owned; authored files always remain in siteRoot. */
 export default function wondershine(options = {}) {
   let root, files, user, publicDir, timer, closed = false, refresh = Promise.resolve();
@@ -21,7 +37,7 @@ export default function wondershine(options = {}) {
       files = siteConfigurationFiles(root, user.extra?.i18n?.catalog_path, user.extra?.i18n?.activity_catalog_path);
       updateConfig({ site: process.env.ASTRO_SITE_URL || user.base_url, output: 'static', trailingSlash: 'ignore',
         publicDir: pathToFileURL(publicDir + path.sep), outDir: pathToFileURL(output + path.sep),
-        devToolbar: { enabled: false }, vite: { server: { fs: { allow: [root, fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(config.root)] },
+        devToolbar: { enabled: false }, vite: { plugins: [equipmentImageImports(root)], server: { fs: { allow: [root, fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(config.root)] },
           watch: { ignored: ['**/.astro-assets/**'] } } } });
       for (const file of files) addWatchFile(file);
       for (const [pattern, component] of [['/[...path]', '[...path].astro'], ['/[...feed].xml', '[...feed].xml.ts'],
@@ -32,7 +48,7 @@ export default function wondershine(options = {}) {
     },
     'astro:server:setup': ({ server, logger }) => {
       closed = false;
-      server.watcher.add([path.join(root, 'content'), ...assetSourceDirectories(root), ...files,
+      server.watcher.add([path.join(root, 'src/assets/equipments'), path.join(root, 'content'), ...assetSourceDirectories(root), ...files,
         ...['data.toml', '_headers', '_redirects', ...Object.keys(user.languages || {}).map(lang => 'data.' + lang + '.toml')].map(file => path.join(root, file))]);
       server.watcher.on('all', (event, file) => {
         if (closed || files.includes(path.resolve(file)) || !['add','change','unlink','addDir','unlinkDir'].includes(event) || !isSiteInput(file, root, user.extra?.i18n?.catalog_path, user.extra?.i18n?.activity_catalog_path)) return;

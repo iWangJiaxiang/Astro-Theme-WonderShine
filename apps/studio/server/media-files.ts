@@ -1,7 +1,7 @@
 import { lstat, open, readdir, realpath } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { imageMime, type MediaFile, type MediaListing } from '../shared/media.js';
+import { mediaDirectories, imageMime, type MediaFile, type MediaListing } from '../shared/media.js';
 import { StudioError } from './errors.js';
 
 export const MAX_MEDIA_SIZE = 20 * 1024 * 1024;
@@ -39,7 +39,7 @@ export async function listMediaFiles(root: string): Promise<MediaListing> {
       }
     }
   };
-  await walk('public'); await walk('content');
+  for (const directory of mediaDirectories) await walk(directory);
   return result;
 }
 export async function readMediaFile(root: string, path: string): Promise<MediaFile | null> {

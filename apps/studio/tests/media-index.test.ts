@@ -39,7 +39,8 @@ test('managed media lists survive reopening, keep uncommitted uploads and invali
   assert.equal((await reopened.repository.listMedia()).items.length, 1);
   assert.deepEqual(reopened.thumbnailSource('public/img/first.png'), firstSource);
   assert.equal(scans, 1);
-  const saved = await reopened.repository.uploadMedia('public/img', 'new.png', png);
+  const saved = await reopened.repository.uploadMedia('src/assets/equipments', 'new.png', png);
+  assert.deepEqual(Buffer.from((await reopened.repository.readMedia(saved.item.path))!.data), png);
   reopened.dispose();
 
   const afterUpload = open();
