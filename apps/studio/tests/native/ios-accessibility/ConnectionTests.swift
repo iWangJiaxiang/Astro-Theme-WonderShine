@@ -5,8 +5,8 @@ final class ConnectionTests: XCTestCase {
     @MainActor
     func testSystemKeyboardLeavesRepositoryFieldVisible() throws {
         let app = XCUIApplication(bundleIdentifier: "wang.jiaxiang.wondershine-studio")
-        // The launch check leaves Studio running. Activate it without a forced restart.
-        app.activate()
+        // Launch under XCTest after the simulator has applied the selected text size.
+        app.launch()
         defer { app.terminate() }
         let webView = app.webViews.firstMatch
         let field = webView.textFields.firstMatch

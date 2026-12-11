@@ -119,7 +119,10 @@ try {
     assert.ok(painted, `The workspace connection screen must appear after a ${appearance} launch`);
   }
   console.log(`Verified ${plist.CFBundleIdentifier}, launch: ${launch.trim()}`);
-  if (extended) run(['simctl', 'ui', device.udid, 'appearance', 'light']);
+  if (extended) {
+    run(['simctl', 'terminate', device.udid, plist.CFBundleIdentifier]);
+    run(['simctl', 'ui', device.udid, 'appearance', 'light']);
+  }
 } catch (error) {
   const predicate = `process == "${plist.CFBundleExecutable}" OR (process == "com.apple.WebKit.WebContent" AND messageType == error) OR eventMessage CONTAINS[c] "${plist.CFBundleIdentifier}"`;
   try {
