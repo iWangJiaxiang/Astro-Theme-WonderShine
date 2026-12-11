@@ -1,3 +1,4 @@
+import SaveBar from "./SaveBar";
 import { ErrorNotice } from "./ErrorNotice";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -8,8 +9,8 @@ import { useSignals } from '../reactivity';
 import { tabStops } from '../modal-layer';
 import { overlayPosition } from '../overlay-position';
 
-type Props = { mode: SaveMode; onModeChange(mode: SaveMode): void; onSave(): void; disabled?: boolean; busy?: boolean; label?: string; showModes?: boolean; canInteract?(): boolean };
-export default function SaveButton({ mode, onModeChange, onSave, disabled, busy, label, showModes = true, canInteract }: Props) {
+type Props = { mode: SaveMode; onModeChange(mode: SaveMode): void; onSave(): void; disabled?: boolean; busy?: boolean; label?: string; showModes?: boolean; dirty?: boolean; canInteract?(): boolean };
+export default function SaveButton({ mode, onModeChange, onSave, disabled, busy, dirty, label, showModes = true, canInteract }: Props) {
   useSignals();
   const alive = useRef(true);
   useLayoutEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -69,11 +70,11 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
     };
   }, [open]);
   useEffect(() => { if (busy || !showModes) setOpen(false); }, [busy, showModes]);
-  return <div className="save-button">
+  return <SaveBar active={!!(dirty || busy)} busy={busy}><div className="save-button">
     <button type="button" className="primary save-button-main" disabled={disabled || busy} onClick={() => { if (allowed()) onSave(); }}>
       {busy ? t('正在保存…') : label || t(saveModeLabel[mode])}
     </button>
-    {showModes && <button type="button" className="primary save-button-toggle" ref={trigger} disabled={busy} aria-label={t('选择保存方式')} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => { if (!allowed()) return; setError(false); setOpen(!open); }}>⌄</button>}
+    {showModes && <button type="button" className="primary save-button-toggle" ref={trigger} disabled={busy} aria-label={t('选择保存方式')} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => { if (!allowed()) return; setError(false); setOpen(!open); }}>{!dirty && !busy && <span className="save-mode-label">{t('保存方式')}</span>}⌄</button>}
     {open && showModes && !busy && createPortal(<div id={id} className="save-mode-menu" role="dialog" aria-label={t('保存方式')} ref={panel} style={{ top: position.top, left: position.left }}
       onKeyDown={event => {
         if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented || !allowed() || !trigger.current) return;
@@ -103,5 +104,5 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
       <button type="button" className="save-mode-default" disabled={mode === context.defaultMode} onClick={() => { if (!allowed()) return; const remembered = rememberPreference(); if (!allowed()) return; if (remembered) { setOpen(false); trigger.current?.focus(); } else setError(true); }}>{t('将当前方式设为默认')}</button>
       {error && <ErrorNotice source="SaveButton" message="无法记住偏好，请检查本地存储权限" />}
     </div>, document.body)}
-  </div>;
+  </div></SaveBar>;
 }

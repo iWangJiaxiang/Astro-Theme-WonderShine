@@ -23,7 +23,7 @@ document.addEventListener('astro:page-load',async()=>{
   const waitForVisible=()=>new Promise(resolve=>{
     let intersection,mutations,frame;
     const visible=container=>{
-      if(!container.isConnected||container.closest?.('#console:not(.show)'))return false;
+      if(!container.isConnected||container.closest?.('#console:not([open])'))return false;
       const rect=container.getBoundingClientRect();
       if(!rect.width||!rect.height||rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth)return false;
       for(let node=container;node&&node!==document;node=node.parentElement){const style=getComputedStyle(node);if(style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)return false;}

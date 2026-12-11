@@ -14,12 +14,13 @@ const active = new Set<HTMLDivElement>();
 function positionToasts() {
   // Native dialogs have their own top layer. Keep their notices inside the focus boundary.
   const offsets = new Map<HTMLDialogElement | null, number>();
+  const appHeader = document.querySelector('.studio-shell .topbar');
   for (const toast of active) {
     const height = toast.getBoundingClientRect().height;
     if (!height) continue;
     const owner = toast.closest('dialog');
     const offset = offsets.get(owner) ?? 0;
-    const header = owner?.matches('.media-dialog') ? owner.querySelector('.card-heading') : null;
+    const header = owner ? owner.querySelector(':scope.media-dialog .card-heading') : appHeader;
     const headerBox = header?.getBoundingClientRect();
     const viewportTop = window.visualViewport?.offsetTop ?? 0;
     const overlapsHeader = headerBox && headerBox.top < viewportTop + 12 + offset + height;

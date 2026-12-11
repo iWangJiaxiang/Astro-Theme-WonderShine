@@ -15,4 +15,9 @@ export function rememberSaveMode(mode: SaveMode): boolean {
   saveContext.value = { ...saveContext.value, defaultMode: mode };
   return true;
 }
+export function nonDraftStatusLabel(isThread: boolean): string {
+  const { modes, workspaceCanSync } = saveContext.value;
+  return isThread && modes.includes('local') && !workspaceCanSync ? '可发布' : '已发布';
+}
+
 export const saveModeLabel: Record<SaveMode, string> = { local: '本地保存', branch: 'Git 分支保存', remote: '远端保存' };

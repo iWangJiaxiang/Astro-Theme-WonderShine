@@ -111,13 +111,6 @@ function initSearch(dialog: HTMLDialogElement) {
   next.addEventListener('click', () => { input.focus(); void search(page + 1); });
   dialog.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); dialog.close(); return; }
-    if (event.key === 'Tab') {
-      const controls = [...dialog.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)')].filter(element => element.getClientRects().length > 0);
-      const first = controls[0], last = controls.at(-1);
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-      return;
-    }
     if (event.isComposing || !['ArrowDown','ArrowUp'].includes(event.key)) return;
     const selector = dialog.dataset.state === 'results' ? '.search-result' : '';
     if (!selector) return;

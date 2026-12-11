@@ -1,3 +1,4 @@
+import SaveBar from "../src/components/SaveBar";
 import { Toast } from "../src/components/Toast";
 import { NavigationRefresh } from "../src/navigation-refresh";
 import { ErrorNotice } from "../src/components/ErrorNotice";
@@ -18,7 +19,8 @@ export function NativeAiSettings({ onDirty }: { onDirty?: (dirty: boolean) => vo
   useEffect(() => { onDirty?.(dirty || busy); }, [dirty, busy, onDirty]);
   function update(field: keyof NativeAiConfiguration, value: string) { setSettings(current => current && { ...current, [field]: value }); setDirty(true); setNotice(''); }
   async function save(event: React.FormEvent) {
-    event.preventDefault(); if (!settings) return;
+    event.preventDefault();
+    if (!settings || !dirty || busy) return;
     setBusy(true); setError(''); setNotice('');
     try { setSettings(await api('/native-ai', 'PUT', { ...settings, apiKey: key })); setKey(''); setDirty(false); setNotice('已保存本机配置。API Key 仅在本次连接中有效。'); }
     catch (reason) { setError(errorMessage(reason)); }
@@ -47,7 +49,15 @@ export function NativeAiSettings({ onDirty }: { onDirty?: (dirty: boolean) => vo
           <label className="field"><span>{t('图片模型（可选）')}</span><input value={settings.imageModel} placeholder={t('留空关闭图片生成')} maxLength={200} onChange={event => update('imageModel', event.target.value)} /></label>
           {settings.imageModel && <label className="field native-image-size"><span>{t('生成图片尺寸')}</span><select value={settings.imageSize} onChange={event => update('imageSize', event.target.value)}>{imageSizes.map(size => <option key={size} value={size}>{size}</option>)}</select></label>}
         </div>
-        <div className="row native-ai-actions"><span role="status" className={settings.hasKey ? 'badge' : 'muted small'}>{settings.hasKey ? t('当前连接已配置密钥') : t('尚未配置密钥')}</span><button type="button" className="text-button" disabled={!settings.hasKey} onClick={() => void clearKey()}>{t('清除密钥')}</button><button type="submit" className="primary">{busy ? t('处理中…') : t('保存 API 配置')}</button></div>
+        <div className="row native-ai-actions">
+          <span role="status" className={settings.hasKey ? 'badge' : 'muted small'}>
+            {settings.hasKey ? t('当前连接已配置密钥') : t('尚未配置密钥')}
+          </span>
+          <button type="button" className="text-button" disabled={!settings.hasKey} onClick={() => void clearKey()}>{t('清除密钥')}</button>
+          <SaveBar active={dirty} busy={busy}>
+            <button type="submit" className="primary save-button-main" disabled={!dirty || busy}>{busy ? t('正在保存…') : t('保存 API 配置')}</button>
+          </SaveBar>
+        </div>
       </fieldset>
       <p className="muted small native-ai-disclosure">{t('生成时，文章内容会发送到此接口。')}</p>
     </form>}

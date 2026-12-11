@@ -121,7 +121,7 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   await page.waitForSelector('.content-row[data-path="content/collections/docs/user/01 intro.md"]');
   await page.screenshot({ path: screenshots + '/collection-library.png', fullPage: true });
   await page.click('.content-row[data-path="content/collections/docs/user/01 intro.md"]');
-  await page.waitForSelector('.markdown-source'); await click('← 返回内容库');
+  await page.waitForSelector('.markdown-source'); await page.click('.topbar .page-back');
   await page.waitForSelector('.content-row[data-path="content/collections/docs/user/01 intro.md"]');
   await fill('[aria-label="搜索内容"]', 'Browser chapter');
   await page.waitForSelector('.content-row[data-path="content/collections/studio-column/studio-collection/chapter/index.md"]');

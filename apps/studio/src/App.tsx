@@ -2,6 +2,7 @@ import { Toast } from "./components/Toast";
 import DebugSettings from './components/DebugSettings';
 import { ContentGroupSummary } from "./components/ContentGroup";
 import { NavigationGitSync, NavigationRefresh, RefreshHost, type GitSyncAction } from "./navigation-refresh";
+import HeaderPublish from "./components/HeaderPublish";
 import QuickSync from "./components/QuickSync";
 import { ErrorDetails, ErrorNotice } from "./components/ErrorNotice";
 import { LegacyRecovery } from "../platform/LegacyRecovery";
@@ -28,10 +29,10 @@ import { navigationPosition } from "./navigation-position";
 import { mediaUploading } from "./media-store";
 import { subscribeWorkspaceChanged } from "./workspace-events";
 import { locale, t, type Message } from "./i18n";
-import { ref, shallowRef, watch, onMounted, onBeforeUnmount, computed } from "./reactivity";
+import { provide, ref, shallowRef, watch, onMounted, onBeforeUnmount, computed } from "./reactivity";
 import type { Json, ArticleSummary } from "../shared/types";
 import { blogStyleFields } from "../shared/settings";
-import { api, session, reauthentication, errorMessage, pendingMutations } from "./api";
+import { api, session, reauthentication, errorMessage, pendingMutations, apiTransportGeneration, identityEpoch } from "./api";
 import LoginView from "./components/LoginView";
 import Modal from "./components/Modal";
 import SettingsView from "./components/SettingsView";
@@ -43,6 +44,7 @@ import ThreadDetail from "./components/ThreadDetail";
 import DocumentEditor from "./components/DocumentEditor";
 import LocalizedContentLibrary from "./components/LocalizedContentLibrary";
 import Icon from "./components/Icon";
+import PageBackButton, { pageBackOverride, type PageBackAction } from "./components/PageBackButton";
 import MediaLibrary from "./components/MediaLibrary";
 import LanguageSwitcher from "./components/LanguageSwitcher";
 import GettingStarted from "./components/GettingStarted";
@@ -89,6 +91,9 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
     const editorView = ref<{
       flush: () => void;
       isBusy?: () => boolean;
+      save?: () => Promise<boolean>;
+      hasUnsavedSettings?: () => boolean;
+      forget?: () => void;
       refresh?: () => void;
       refreshing?: () => boolean;
     } | null>(null);
@@ -152,6 +157,12 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
         mode: "detail" | "edit";
       } | null>(null);
     const libraryBusy = ref(false);
+    const libraryView = shallowRef<{
+      folderTitle: () => string | undefined;
+      parentFolder: () => PageBackAction | null;
+    } | null>(null);
+    const localBack = shallowRef<PageBackAction | null>(null);
+    provide(pageBackOverride, localBack);
     const collectionFolder = ref(collectionRoot);
     const loadingArticles = ref(false),
       articlesReady = ref(false),
@@ -393,7 +404,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       }
     }
     onMounted(checkSession);
-    function leave() {
+    function canLeaveNow() {
       if (pendingMutations.value || libraryBusy.value || editorView.value?.isBusy?.()) {
         alert(t("正在保存或生成译文，请稍候。"));
         return false;
@@ -402,6 +413,10 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
         alert(t("图片正在上传，请完成后再离开。"));
         return false;
       }
+      return true;
+    }
+    function leave() {
+      if (!canLeaveNow()) return false;
       editorView.value?.flush();
       return (
         !dirty.value ||
@@ -413,10 +428,10 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       );
     }
     const viewportPosition = navigationPosition();
-    type Destination = { view: string; doc: { path: string; mode: "detail" | "edit" } | null };
+    type Destination = { view: string; folderTitle?: string; doc: { path: string; mode: "detail" | "edit" } | null };
     const previous = ref<Destination[]>([]);
     watch(session, () => { viewportPosition.clear(); previous.value = []; });
-    const canSwipeBack = () => previous.value.length > 0;
+    const canSwipeBack = () => !!backAction.value;
     function rememberDestination(nextKey: string) {
       const key = positionKey();
       viewportPosition.remember(key);
@@ -431,13 +446,40 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       if (doc?.initial) return;
       previous.value = [...previous.value.slice(-31), {
         view: view.value, doc: doc && { path: doc.path, mode: doc.mode },
+        folderTitle: !doc && view.value === "collection" ? libraryView.value?.folderTitle?.() : undefined,
       }];
     }
-    function swipeBack() {
-      const destination = previous.value.at(-1);
-      if (!destination || !leave()) return;
+    function pageName(destination: Destination) {
+      if (destination.doc) {
+        if (destination.doc.mode === "detail") return t("动态详情");
+        return t(destination.doc.path.startsWith("content/threads/") ? "编辑动态" : "编辑内容");
+      }
+      if (destination.folderTitle) return destination.folderTitle;
+      const section = destination.view;
+      const name = navigation.find(item => item.id === section)?.label
+        ?? tabs.find(item => item.id === section)?.label
+        ?? (section === "appearance" ? "外观样式" : data.value?.groups.find(group => group.id === section)?.title);
+      return t(name);
+    }
+    const parentPage = computed<Destination | null>(() => {
+      const last = previous.value.at(-1);
+      if (last) return last;
+      if (document.value) return { view: view.value, doc: null };
+      return view.value === "home" ? null : { view: "home", doc: null };
+    });
+    const backAction = computed<PageBackAction | null>(() => {
+      if (localBack.value) return localBack.value;
+      if (!document.value && view.value === "collection") {
+        const folder = libraryView.value?.parentFolder?.();
+        if (folder) return { label: folder.label, onClick: () => { if (canLeaveNow()) folder.onClick(); } };
+      }
+      const parent = parentPage.value;
+      return parent && { label: pageName(parent), onClick: () => requestPageReturn(parent) };
+    });
+    function restoreParent(destination: Destination) {
       viewportPosition.remember(positionKey());
-      previous.value.pop();
+      const last = previous.value.at(-1);
+      if (last && positionKey(last.view, last.doc) === positionKey(destination.view, destination.doc)) previous.value.pop();
       document.value = destination.doc;
       view.value = destination.view;
       dirty.value = false;
@@ -450,7 +492,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
         () => !!session.value && !reauthentication.value && mobileNavigation.value,
         canSwipeBack,
         action => {
-          if (action === "back") { swipeBack(); return; }
+          if (action === "back") { backAction.value?.onClick(); return; }
           const index = tabs.findIndex(item => item.id === view.value);
           const next = tabs[index + (action === "next" ? 1 : -1)];
           if (index >= 0 && next) navigate(next.id);
@@ -546,19 +588,34 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
     function removed(paths: string[]) {
       previous.value = previous.value.filter(entry => !entry.doc || !paths.includes(entry.doc.path));
       if (document.value && paths.includes(document.value.path)) {
-        document.value = null;
-        dirty.value = false;
+        restoreParent(parentPage.value ?? { view: view.value, doc: null });
       }
       void loadArticles();
     }
-    function editorBack() {
-      if (
-        document.value?.path.startsWith("content/threads/") &&
-        !document.value.initial
-      )
-        open(document.value.path);
-      else navigate(view.value);
+    const returnDialogParent = shallowRef<Destination | null>(null);
+    function requestPageReturn(parent: Destination) {
+      if (!canLeaveNow()) return;
+      const editor = editorView.value;
+      editor?.flush();
+      if (dirty.value && document.value?.mode === "edit" && editor?.save && !editor.hasUnsavedSettings?.()) {
+        returnDialogParent.value = parent;
+        return;
+      }
+      if (leave()) restoreParent(parent);
     }
+    async function finishEditorReturn(discard: boolean) {
+      const editor = editorView.value;
+      const parent = returnDialogParent.value;
+      if (!editor || !parent || !canLeaveNow()) return;
+      const currentSession = session.value;
+      returnDialogParent.value = null;
+      if (discard) editor.forget?.();
+      else if (!await editor.save?.()) return;
+      if (editorView.value !== editor || session.value !== currentSession) return;
+      editor.flush();
+      if (!dirty.value && canLeaveNow()) restoreParent(parent);
+    }
+    watch([session, () => document.value?.path, () => document.value?.mode], () => { returnDialogParent.value = null; });
     async function logout() {
       if (!leave()) return;
       const previousSession = session.value;
@@ -637,11 +694,11 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                   { className: classes("main-shell") },
                   element(
                     "header",
-                    { className: classes("topbar") },
+                    { className: classes("topbar", { "has-page-back": !!backAction.value }) },
                     element(
                       "div",
                       { className: classes("row") },
-                      element(
+                      backAction.value ? <PageBackButton {...backAction.value} /> : element(
                         "span",
                         { className: classes("muted") },
                         t("创作中心"),
@@ -654,26 +711,15 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                       element(
                         "span",
                         null,
-                        document.value
-                          ? t(
-                              document.value.mode === "detail"
-                                ? "动态详情"
-                                : "编辑内容",
-                            )
-                          : view.value === "home"
-                            ? t("工作台")
-                            : t(
-                                tabs.find((n) => n.id === view.value)?.label ||
-                                navigation.find((n) => n.id === view.value)?.label ||
-                                  (view.value === "appearance" ? "外观样式" : data.value?.groups.find(
-                                    (g) => g.id === view.value,
-                                  )?.title),
-                              ),
+                        pageName({ view: view.value, doc: document.value, folderTitle: !document.value && view.value === "collection" ? libraryView.value?.folderTitle?.() : undefined }),
                       ),
                     ),
                     element(
                       "div",
                       { className: classes("row topbar-actions") },
+                      data.value?.workspace && data.value.workspaceCanSync !== false && !reauthentication.value
+                        ? <HeaderPublish key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.value.saveScope])}
+                            disabled={pendingMutations.value > 0 || mediaUploading.value} /> : null,
                       <span className="nav-refresh-slot" ref={domRef(refreshHost)}>
                         {document.value && editorView.value?.refresh &&
                           <NavigationRefresh label="刷新内容"
@@ -769,12 +815,6 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                           key: `detail:${document.value.path}`,
                           path: document.value.path,
                           siteUrl: siteUrl.value || undefined,
-                          onBack: (() => {
-                            navigate("thread");
-                          }) satisfies EventHandler<
-                            typeof ThreadDetail,
-                            "onBack"
-                          >,
                           onEdit: edit satisfies EventHandler<
                             typeof ThreadDetail,
                             "onEdit"
@@ -792,12 +832,6 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                         ? element(DocumentEditor, {
                             ref: domRef(editorView),
                             key: `edit:${document.value.path}`,
-                            backLabel:
-                              document.value.path.startsWith(
-                                "content/threads/",
-                              ) && !document.value.initial
-                                ? "← 返回动态详情"
-                                : undefined,
                             path: document.value.path,
                             initial: document.value.initial,
                             initialBody: document.value.initialBody,
@@ -820,10 +854,6 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                               "onDeleted"
                             >,
                             onExit: (() => navigate("home")) satisfies EventHandler<typeof DocumentEditor, "onExit">,
-                            onBack: editorBack satisfies EventHandler<
-                              typeof DocumentEditor,
-                              "onBack"
-                            >,
                           })
                         : view.value === "more"
                           ? <section className="more-page">
@@ -1108,6 +1138,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                               })
                             : contentKind.value
                               ? element(ContentLibrary, {
+                                  ref: domRef(libraryView),
                                   key: view.value,
                                   kind: contentKind.value,
                                   folder: collectionFolder.value,
@@ -1197,6 +1228,19 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                   ),
                 ),
               )}</NavigationGitSync.Provider>,
+        returnDialogParent.value && session.value
+          ? <Modal className="creation-modal" labelledBy="editor-return-title" initialFocus=".continue-editing"
+              onCancel={() => { returnDialogParent.value = null; }}>
+              <div className="card modal">
+                <h2 id="editor-return-title">{t("有未保存的更改")}</h2>
+                <p>{t("返回「{page}」前，要保存这次修改吗？", { page: pageName(returnDialogParent.value) })}</p>
+                <div className="row">
+                  <button type="button" className="primary" onClick={() => void finishEditorReturn(false)}>{t("保存并返回")}</button>
+                  <button type="button" className="secondary continue-editing" onClick={() => { returnDialogParent.value = null; }}>{t("继续编辑")}</button>
+                  <button type="button" className="text-button danger" onClick={() => void finishEditorReturn(true)}>{t("放弃修改并返回")}</button>
+                </div>
+              </div>
+            </Modal> : null,
         reauthentication.value && session.value
           ? element(
               Modal,

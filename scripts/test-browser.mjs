@@ -139,6 +139,30 @@ export async function checkBrowser(options = demo) {
         else assert.equal(await page.$('[data-thread-surface] [data-thread-id]'), null);
         assert.equal(await page.$('[data-kind="article"][data-thread-id], aside [data-thread-surface]'), null);
       }
+      if (options === demo && name === 'article') {
+        const trigger = '#nav-console button';
+        const dialog = 'dialog#console';
+        const closeButton = dialog + ' .close-btn';
+        assert.equal(await page.$eval('#twikoo_visitors', element => element.textContent), '—');
+        assert.equal(await page.$('#twikoo_visitors .fa-spin'), null);
+        await page.focus(trigger);
+        await page.keyboard.press('Enter');
+        await page.waitForSelector(dialog + ':modal');
+        assert.ok(await page.$(closeButton + ':focus'), 'Focus enters the dashboard on open');
+        await page.keyboard.down('Shift');
+        await page.keyboard.press('Tab');
+        await page.keyboard.up('Shift');
+        assert.ok(await page.$(dialog + ' .button-group button:focus'), 'Reverse Tab reaches the last visible dashboard action');
+        await page.keyboard.press('Tab');
+        assert.ok(await page.$(closeButton + ':focus'), 'Tab wraps to the close button');
+        await page.keyboard.press('Escape');
+        assert.equal(await page.$(dialog + '[open]'), null);
+        assert.ok(await page.$(trigger + ':focus'), 'Escape returns focus to the dashboard trigger');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Enter');
+        assert.ok(await page.$(trigger + ':focus'), 'The close button also returns focus');
+        console.log('PASS: keyboard dashboard entry, focus wrap and return; missing article views render a static placeholder.');
+      }
       if (options === demo && ['home', 'chinese'].includes(name)) {
         const prefix = name === 'chinese' ? '/zh-CN' : '';
         const subscribe = await page.$eval('#footer-bar a[href$="/subscribe/"]', a => a.pathname);

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
-import { configureGestureEmulation, inspectGestureEnvironment, exerciseScroll, exercisePinch } from './ui-audit-gestures.mjs';
+import { configureGestureEmulation, inspectGestureEnvironment, dragFinger, exerciseScroll, exercisePinch, exerciseLockedPinch, pinchWithTwoFingers } from './ui-audit-gestures.mjs';
 import { auditViewports } from './audit-viewports.mjs';
 import { mobileGitFixture } from './mobile-git-fixture.mjs';
 
@@ -397,7 +397,10 @@ try {
         // Independent exercises preserve pinch coverage even if scroll setup/input fails.
         for (const [phase, exercise] of [
           ['scroll', () => exerciseScroll(page, gestureClient, { touch:true })],
-          ['pinch', () => exercisePinch(page, gestureClient)],
+          ['pinch', async () => {
+            const mobileDevice = await page.evaluate(() => /Android|iPhone|iPad|iPod/.test(navigator.userAgent));
+            return mobileDevice ? exerciseLockedPinch(page, gestureClient) : exercisePinch(page, gestureClient);
+          }],
         ]) {
           try {
             record[phase] = await exercise();
@@ -532,7 +535,57 @@ try {
   await click('打开工作区'); await heading('今天，写点什么？');
   assert.ok(runtimeChunks.some(name => loadedScripts.has(name)), 'Opening a workspace loads the deferred native runtime');
   await click('动态'); await page.waitForSelector('.thread-composer textarea');
-  assert.equal(await page.$eval('.thread-composer .save-button-main', e => e.textContent), '保存动态', 'folder without an HTTPS remote offers a file save');
+  const localThread = '本地发布状态验收';
+  await page.type('.thread-composer textarea', localThread);
+  await page.click('.thread-composer .studio-save-bar[data-active] .save-button-main');
+  await page.click('.composer-tools > button[aria-expanded=false]');
+  const expectThreadStatus = async status => {
+    await page.waitForFunction((text, expected) => [...document.querySelectorAll('.content-row')].some(row =>
+      row.textContent.includes(text) && row.querySelector('.badge')?.textContent === expected), {}, localThread, status);
+  };
+  await expectThreadStatus('草稿');
+  await click('设为可发布');
+  await expectThreadStatus('可发布');
+  assert.match(await page.$eval('.thread-composer .notice.success', node => node.textContent), /已保存到本地工作区，站点构建并部署后可见/);
+  assert.equal(await page.$eval('.thread-composer .save-button-main', button => button.textContent), '保存更改');
+  console.log('PASS: local thread draft, ready-to-publish badge and deployment notice.');
+  await page.$$eval('.content-row', (rows, text) => rows.find(row => row.textContent.includes(text)).click(), localThread);
+  await click('编辑动态');
+  const source = '.thread-editor .markdown-source';
+  await page.waitForSelector(source);
+  assert.equal(await page.$eval('.topbar .page-back', node => node.textContent.trim()), '动态详情');
+  const references = '.editor-aside .article-references';
+  await page.waitForSelector(references, {visible: true});
+  await page.click('.thread-drawer-toggle[aria-expanded=true]');
+  await page.waitForSelector(references, {hidden: true});
+  await page.click('.thread-drawer-toggle[aria-expanded=false]');
+  await page.waitForSelector(references, {visible: true});
+  await setViewport({width:390,height:844});
+  await page.waitForSelector(references, {hidden: true});
+  await page.click('.thread-tabs button:last-child');
+  await page.waitForSelector(references, {visible: true});
+  await page.waitForSelector(source, {hidden: true});
+  await page.click('.thread-tabs button:first-child');
+  await page.waitForSelector(source, {visible: true});
+  await setViewport({width:1440,height:1000});
+  await page.click('.topbar .page-back');
+  await click('编辑动态');
+  await page.waitForSelector(source);
+  await page.type(source, '待保存');
+  await page.click('.topbar .page-back');
+  await click('继续编辑');
+  assert.ok(await page.$eval(source, input => input.value.includes('待保存')));
+  await page.click('.topbar .page-back');
+  await click('保存并返回');
+  await page.waitForFunction(() => document.querySelector('.thread-reading-body')?.textContent.includes('待保存'));
+  await click('编辑动态');
+  await page.waitForSelector(source);
+  await page.type(source, '应放弃');
+  await page.click('.topbar .page-back');
+  await click('放弃修改并返回');
+  await page.waitForSelector('.thread-reading-body');
+  assert.ok(!await page.$eval('.thread-reading-body', node => node.textContent.includes('应放弃')));
+  console.log('PASS: thread return, continue editing, save and return, discard and return.');
   await click('工作区同步'); await page.waitForSelector('.workspace-status-grid');
   assert.equal(await page.$$eval('button', buttons => buttons.find(b => b.textContent.trim() === '同步 Git').disabled), true, 'local repository without a remote disables sync');
   await click('切换工作区'); await heading('连接创作工作区');
@@ -643,7 +696,7 @@ try {
   await screenshot('connection-reload-restored');
   await restartNativeFixture(); await heading('连接创作工作区'); await click('打开工作区'); await heading('今天，写点什么？');
   await page.waitForSelector('.thread-composer .save-button-main');
-  assert.equal(await page.$eval('.thread-composer .save-button-main', e => e.textContent), '分支保存（可发布）', 'default persists across app restart');
+  assert.equal(await page.$eval('.thread-composer .save-button-main', e => e.textContent), 'Git 分支保存', 'default persists across app restart');
   await page.evaluate(() => [...document.querySelectorAll('.content-row')].find(node => node.textContent.includes('离线文章示例')).click());
   await page.waitForSelector('.markdown-source');
   await click('可视化编辑'); await page.waitForSelector('.vditor-ir [contenteditable="true"]', { timeout: 20000 });
@@ -785,18 +838,35 @@ try {
   await page.setUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36');
   await setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   await page.reload({waitUntil:'networkidle0'});await heading('连接创作工作区');
+  // A fixed scale is meaningful only if the same contacts zoom an ordinary page.
+  const webControl = await browser.newPage();
+  try {
+    await webControl.setViewport(page.viewport());
+    const webInput = await webControl.createCDPSession();
+    await configureGestureEmulation(webControl, webInput, { ...page.viewport(), mobile: true });
+    await webControl.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><main style="height:150vh">Studio</main>');
+    await pinchWithTwoFingers(webInput, { x: 195, y: 422 }, 25, 100);
+    await webControl.waitForFunction(() => visualViewport.scale > 1.1);
+  } finally {
+    await webControl.close();
+    await page.bringToFront();
+  }
+  assert.deepEqual((await exerciseLockedPinch(page, gestureClient)).failures, [], 'Android app keeps a fixed page scale');
   assert.equal(await page.$('.connection-modes'), null, 'Mobile omits the single repository mode');
   await page.waitForSelector('.connection-url input', { visible: true });
   await click('连接自建创作中心'); await page.waitForSelector('input[placeholder="https://studio.example.com"]');
-  await click('返回仓库连接'); await page.waitForSelector('.connection-url input');
+  await page.click('.connection-brand .page-back'); await page.waitForSelector('.connection-url input');
   assert.equal(await page.$('.folder-picker'), null, 'Returning from remote service uses the mobile repository URL mode');
 
   await page.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1');
   await restartNativeFixture(); await heading('连接创作工作区');
   assert.equal(await page.$eval('html', node => node.dataset.nativeMobile), 'true');
-  assert.doesNotMatch(await page.$eval('meta[name=viewport]', node => node.content), /maximum-scale=1|user-scalable=no/);
-  assert.equal(await page.evaluate(() => {const event = new Event('gesturestart', {cancelable:true}); document.dispatchEvent(event); return event.defaultPrevented;}), false, 'Intentional magnification is not cancelled');
+  assert.match(await page.$eval('meta[name=viewport]', node => node.content), /maximum-scale=1/);
+  assert.equal(await page.evaluate(() => {const event = new Event('gesturestart', {cancelable:true}); document.dispatchEvent(event); return event.defaultPrevented;}), true, 'iOS app cancels WebKit page magnification');
+  assert.deepEqual((await exerciseLockedPinch(page, gestureClient)).failures, [], 'iOS app shell keeps a fixed page scale');
   assert.ok(await page.$eval('.connection-url input', node => parseFloat(getComputedStyle(node).fontSize) >= 16), 'iOS inputs avoid focus zoom');
+  await page.focus('.connection-url input');
+  assert.equal(await page.evaluate(() => visualViewport.scale), 1, 'Focusing the repository field keeps the page scale');
   if (process.env.STUDIO_TEST_OAUTH === 'fixture') {
     assert.ok(await page.$eval('.account-login button', node => node.getBoundingClientRect().height >= 44));
 
@@ -853,8 +923,12 @@ try {
       assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('oauth-fixture-token')), false);
     }
     allowOAuthHttp = false;
+    const previousRepository = await page.$eval('.connection-url input', input => input.value);
     await click('连接自建创作中心');
-    await click('返回仓库连接');
+    await page.click('.connection-brand .page-back');
+    assert.equal(await page.$eval('.connection-url input', input => input.value), previousRepository);
+    // The first-launch and clone scenarios start with a fresh connection form.
+    await restartNativeFixture();
   }
   await page.waitForSelector('.connection-url input');
   const submoduleOption = '.connection-form-fields input[type=checkbox]';
@@ -956,12 +1030,32 @@ try {
   await page.waitForFunction(() => !!document.querySelector('.topbar button.navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]'));
   await Promise.race([openedSite, new Promise((_, reject) => { const deadline = setTimeout(() => reject(new Error('Native URL handler did not receive the site URL')), 5000); deadline.unref(); })]);
   await screenshot('phone-composer', false);
+  await page.focus('.thread-composer textarea');
+  assert.deepEqual((await exerciseLockedPinch(page, gestureClient)).failures, [], 'Pinching in the focused editor keeps the app at 1×');
+  await page.keyboard.sendCharacter('滚动正文\n'.repeat(30));
+  const bodyField = await page.$('.thread-composer textarea');
+  const from = await bodyField.evaluate(field => {
+    field.scrollIntoView({ block: 'center' });
+    field.setSelectionRange(0, 0);
+    field.scrollTop = 0;
+    const rect = field.getBoundingClientRect();
+    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.bottom - 10) };
+  });
+  await dragFinger(gestureClient, from, -55);
+  await page.waitForFunction(field => field.scrollTop > 0 && visualViewport.scale === 1, {}, bodyField);
+  await bodyField.focus();
+  await bodyField.evaluate(field => field.select());
+  await page.keyboard.press('Backspace');
+  const editorScroll = await exerciseScroll(page, gestureClient, { touch: true });
+  assert.deepEqual(editorScroll.failures, [], 'The editor page still scrolls by touch');
+  assert.ok(editorScroll.results.some(result => result.status === 'passed'), 'Measured actual page scrolling');
   assert.ok(await page.$eval('.composer-tools .choice-compact .choice-trigger', button => {
     const icon = button.querySelector('svg').getBoundingClientRect();
     const label = button.querySelector('span[id]').getBoundingClientRect();
     return icon.right <= label.left + 1 && Math.abs(icon.top + icon.height / 2 - label.top - label.height / 2) < 2;
   }), 'The mobile tag label is aligned to the right of its icon');
   await page.type('.thread-composer textarea', 'Phone publication fixture');
+  await page.click('.composer-tools > button[aria-expanded=false]');
   const inspectionsBeforeReview = gitInspections;
   await page.evaluate(() => {
     window.gitFrames = { count: 0, longest: 0 };
@@ -981,7 +1075,7 @@ try {
   assert.ok(gitInspections > inspectionsBeforeReview, 'The mobile review runs in the linked libgit2 engine');
   assert.ok(frames.count >= 2 && frames.longest < 1000, 'The WebView must keep drawing frames during Git review: ' + JSON.stringify(frames));
   console.log('Mobile Git review with 128 tracked assets:', JSON.stringify(frames));
-  assert.equal(await page.$('.thread-composer .language-versions'), null, 'Language tools stay in More options after saving');
+  assert.ok(await page.$('.composer-tools > button[aria-expanded=true]'), 'Review preserves the open properties');
   assert.equal(await page.$('.thread-composer .notice.success'), null, 'The review is the active save feedback');
   await page.$eval('.publish-dialog > details', node => { node.open = true; });
   await page.$eval('.publish-credential', node => { node.open = true; });
@@ -1143,6 +1237,7 @@ try {
     await reopenWithExpiredGrant();
     await page.waitForSelector('.thread-composer textarea');
     await page.type('.thread-composer textarea', 'CNB publication after reauthorization');
+    await page.click('.composer-tools > button[aria-expanded=false]');
     await click('发布动态');
     await click('确认发布');
     await page.waitForSelector('.publish-dialog .account-reauthorize button');

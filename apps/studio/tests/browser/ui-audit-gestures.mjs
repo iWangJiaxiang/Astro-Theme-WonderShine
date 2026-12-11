@@ -69,6 +69,18 @@ async function waitForScroll(page) {
   }));
 }
 
+export async function dragFinger(client, point, deltaY) {
+  const contact = offset => [{ x: point.x, y: Math.round(point.y + offset), id: 1 }];
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: contact(0) });
+  try {
+    for (let step = 1; step <= 8; step++) {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: contact(deltaY * step / 8) });
+    }
+  } finally {
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+}
+
 export async function exerciseScroll(page, client, { touch, onDown, onUp }) {
   const viewport = page.viewport();
   if (viewport) await configureGestureEmulation(page, client, { ...viewport, mobile:touch, hasTouch:touch });
@@ -135,10 +147,7 @@ export async function exerciseScroll(page, client, { touch, onDown, onUp }) {
         if (method === 'wheel') {
           await page.mouse.move(target.point.x,target.point.y);
           await page.mouse.wheel({ deltaY:direction*distance });
-        } else await client.send('Input.synthesizeScrollGesture', {
-          x:target.point.x, y:target.point.y, yDistance:-direction*distance,
-          gestureSourceType:'touch', speed:700, preventFling:true,
-        });
+        } else await dragFinger(client, target.point, -direction * distance);
         await waitForScroll(page);
       };
       const observation = { method, target:target.name, point:target.point, applicable:target.max > 3, before, diagnostic };
@@ -222,4 +231,38 @@ export async function exercisePinch(page, client, onZoomed, onRestored) {
   }
   result.status = result.failures.length ? 'failed' : 'passed';
   return result;
+}
+
+export async function pinchWithTwoFingers(client, center, startRadius, endRadius) {
+  const contacts = radius => [
+    { id: 1, x: center.x - radius, y: center.y },
+    { id: 2, x: center.x + radius, y: center.y },
+  ];
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: contacts(startRadius) });
+  try {
+    for (let step = 1; step <= 10; step++) {
+      const radius = startRadius + (endRadius - startRadius) * step / 10;
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: contacts(radius) });
+    }
+  } finally {
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+}
+
+export async function exerciseLockedPinch(page, client) {
+  const center = await gestureCenter(page);
+  const read = () => page.evaluate(() => ({ scale: visualViewport.scale, width: visualViewport.width }));
+  const before = await read();
+  const samples = [];
+  const failures = [];
+  for (const [start, end] of [[25, 100], [100, 25]]) {
+    await pinchWithTwoFingers(client, center, start, end);
+    await settleLayout(page);
+    const sample = await read();
+    samples.push(sample);
+    if (Math.abs(sample.scale - 1) > 0.01 || Math.abs(sample.width - before.width) > 1) {
+      failures.push({ type: 'native-page-scaled', start, end, before, sample });
+    }
+  }
+  return { before, samples, failures, status: failures.length ? 'failed' : 'passed' };
 }

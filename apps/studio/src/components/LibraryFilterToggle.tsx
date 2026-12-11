@@ -3,10 +3,16 @@ import { t } from "../i18n";
 import { useSignals } from "../reactivity";
 import { ContentGroupToggle } from "./ContentGroup";
 
-export default function LibraryFilterToggle({ language, status }: { language: string; status: string }) {
+interface FilterLabels {
+  language: string;
+  status: string;
+  nonDraftLabel?: string;
+}
+
+export default function LibraryFilterToggle({ language, status, nonDraftLabel = "已发布" }: FilterLabels) {
   useSignals();
   const [expanded, setExpanded] = useState(false);
-  const label = t(status === "draft" ? "草稿" : status === "published" ? "已发布" : "全部状态");
+  const label = t(status === "draft" ? "草稿" : status === "published" ? nonDraftLabel : "全部状态");
   return <ContentGroupToggle className="library-filter-toggle" expanded={expanded}
     onClick={() => setExpanded(!expanded)}>
     <strong>{t("筛选")}</strong>

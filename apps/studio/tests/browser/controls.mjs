@@ -347,7 +347,7 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   const automatic = parse(splitDocument(await readFile(dateFile, 'utf8')).header).date;
   assert.ok(Date.parse(automatic) >= beforeSave && Date.parse(automatic) <= Date.now());
   assert.equal(await page.$eval('input[name="date"]', el => el.value), automatic.slice(0, 10));
-  await click('← 返回内容库');
+  await page.click('.topbar .page-back');
 
 
   await click('页面'); await heading('页面');

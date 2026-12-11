@@ -740,27 +740,25 @@ var wjx = {
     },
 
 
-    // 显示打赏中控台
-    rewardShowConsole: function () {
-        $('.console-card-group-reward').attr('style', 'display: flex');
-        $('.console-card-group').attr('style', 'display: none');
-        document.querySelector("#console").classList.add("show");
-        wjx.initConsoleState()
-
+    rewardShowConsole: function (trigger) {
+        wjx.showConsole(trigger, true);
+        wjx.initConsoleState();
     },
 
-    //显示中控台
-    showConsole: function () {
-        $('.console-card-group-reward').attr('style', 'display: none');
-        $('.console-card-group').attr('style', 'display: flex');
-        document.querySelector("#console").classList.add("show");
-
-
+    showConsole: function (trigger, reward = false) {
+        const dialog = document.getElementById("console");
+        if (!dialog) return;
+        $(dialog).find(".console-card-group-reward").css("display", reward ? "flex" : "none");
+        $(dialog).find(".console-card-group").css("display", reward ? "none" : "flex");
+        if (!dialog.open) {
+            // Let the dialog restore focus to its trigger even after a pointer click.
+            trigger?.focus({ preventScroll: true });
+            dialog.showModal();
+        }
     },
 
-    //隐藏中控台
     hideConsole: function () {
-        document.querySelector("#console").classList.remove("show");
+        document.getElementById("console")?.close();
     },
 
     //快捷键功能开关

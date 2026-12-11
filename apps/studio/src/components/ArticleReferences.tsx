@@ -156,6 +156,7 @@ const ArticleReferences: StudioComponent<Props, Events> = component<
         element(
           "div",
           { className: classes("reference-heading") },
+          !props.compact && <strong>{t("引用文章")}</strong>,
           element(
             "button",
             {
@@ -168,12 +169,8 @@ const ArticleReferences: StudioComponent<Props, Events> = component<
                 open();
               }),
             },
-            props.compact ? element(Icon, { name: "link", size: 16 }) : null,
-            t(props.compact ? "引用" : "引用文章"),
-            " ",
-            !props.compact
-              ? element("span", { "aria-hidden": "true" }, "＋")
-              : null,
+            element(Icon, { name: props.compact ? "link" : "plus", size: 16 }),
+            t(props.compact ? "引用" : "添加引用"),
           ),
           references.value.length
             ? element(

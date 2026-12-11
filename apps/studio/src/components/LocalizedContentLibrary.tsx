@@ -29,6 +29,7 @@ import { batch, computed, onMounted, ref, useId, watch } from "../reactivity";
 import DeleteContentDialog from "./DeleteContentDialog";
 import Icon from "./Icon";
 import LibraryFilterToggle, { ClearLibraryFilters } from "./LibraryFilterToggle";
+import { nonDraftStatusLabel } from "../save-preferences";
 import LoadingState from "./LoadingState";
 import ThreadComposer from "./ThreadComposer";
 import SelectionField from "./SelectionField";
@@ -295,7 +296,7 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
                 }),
               }),
             ),
-            <LibraryFilterToggle language={language.value} status={status.value} />,
+            <LibraryFilterToggle language={language.value} status={status.value} nonDraftLabel={nonDraftStatusLabel(props.kind === "thread")} />,
             languages.value
               ? element(SelectionField, {
                   modelValue: language.value,
@@ -321,7 +322,7 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
               options: [
                 { value: "all", label: t("全部状态") },
                 { value: "draft", label: t("草稿") },
-                { value: "published", label: t("已发布") },
+                { value: "published", label: t(nonDraftStatusLabel(props.kind === "thread")) },
               ],
               onUpdateModelValue: (($event) => {
                 status.value = String($event);
@@ -423,7 +424,7 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
                     ? t("需要检查")
                     : item.draft
                       ? t("草稿")
-                      : t("已发布"),
+                      : t(nonDraftStatusLabel(props.kind === "thread")),
                 ),
                 element(Icon, { name: "arrow" }),
               ),

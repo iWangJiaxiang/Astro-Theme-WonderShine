@@ -1,6 +1,6 @@
 import { appPlatform } from './app-platform';
 
-/** Track the visible viewport for shared overlays without blocking user zoom. */
+/** Track the visible viewport for overlays and keyboard-aware layouts. */
 export function installMobileShell(native = true): () => void {
   const platform = appPlatform();
   const mobile = platform !== 'desktop';
@@ -44,7 +44,15 @@ export function installMobileShell(native = true): () => void {
   document.addEventListener('focusin', onFocus, true);
   const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
   const previous = viewport?.content;
-  if (native && mobile && viewport) viewport.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
+  const nativeMobile = native && mobile;
+  const preventGestureZoom = (event: Event) => event.preventDefault();
+  if (nativeMobile && viewport) {
+    viewport.content = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+  }
+  // WebKit can allow pinch gestures even when the viewport requests a fixed scale.
+  if (nativeMobile && platform === 'ios') {
+    document.addEventListener('gesturestart', preventGestureZoom, { capture: true, passive: false });
+  }
   const update = () => {
     const view = window.visualViewport;
     if (root.dataset.nativePlatform === 'ios') {
@@ -72,6 +80,7 @@ export function installMobileShell(native = true): () => void {
     delete root.dataset.nativePlatform;
     root.removeAttribute('data-compact-viewport');
     if (viewport && previous !== undefined) viewport.content = previous;
+    document.removeEventListener('gesturestart', preventGestureZoom, true);
     window.visualViewport?.removeEventListener('resize', update);
     window.visualViewport?.removeEventListener('scroll', update);
     window.removeEventListener('resize', update);

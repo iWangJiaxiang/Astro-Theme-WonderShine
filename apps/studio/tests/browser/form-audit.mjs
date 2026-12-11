@@ -254,7 +254,8 @@ try {
  const saveThread = '.thread-composer .save-button-main';
  assert.equal(await page.$eval(saveThread, button => button.disabled), true);
  await page.click('.thread-composer button[name="extra.topics"]');await page.waitForSelector('dialog[open]');await capture('select-topics');await page.type('dialog[open] input[type=search]', '新话题');assert.equal(await page.$eval('.selection-dialog[open] .selection-footer button', button => button.disabled), true);await capture('create-topic-inline');await closeDialog();
- await click('引用');await page.waitForSelector('dialog[open]');await capture('reference-internal');await click('外部文章');
+ await page.click('.composer-tools > button[aria-expanded=false]');
+ await click('添加引用');await page.waitForSelector('dialog[open]');await capture('reference-internal');await click('外部文章');
  const addExternal = '.reference-dialog .selection-footer button';
  assert.equal(await page.$eval(addExternal, button => button.disabled), true);
  await capture('reference-external');
@@ -264,7 +265,6 @@ try {
  await page.waitForSelector('.reference-dialog', { hidden: true });
  assert.equal(await page.$eval(saveThread, button => button.disabled), false, 'A reference is sufficient to save a thread');
  await page.click('.thread-composer .reference-chips li button');
- await page.click('.composer-tools > button[aria-expanded]');
  await page.waitForSelector('.thread-properties-heading', {visible:true});await capture('thread-publishing');
  const threadTitle = '.thread-composer .thread-title-field input';
  await page.type(threadTitle, 'Title only');

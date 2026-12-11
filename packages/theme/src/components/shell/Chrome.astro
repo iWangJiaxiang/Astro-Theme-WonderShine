@@ -24,8 +24,8 @@ const menuItems=[
 ];
 ---
 <div id="sidebar"><MobileNavigation site={site} lang={lang} home={pageType==='index'} tags={tagList}/></div>
-<div id="console">
-  <button class="close-btn" onclick="wjx.hideConsole()" aria-label={tr('close')}><i class="icon-circle-xmark"/></button>
+<dialog id="console" aria-label={tr('console')}>
+  <button type="button" class="close-btn" autofocus onclick="wjx.hideConsole()" aria-label={tr('close')}><i class="icon-circle-xmark"/></button>
   <div class="console-card-group">{commentsEnabled(config) && <div class="console-card-group-left"><div class="console-card" id="card-newest-comments"><div class="card-content"><div class="author-content-item-tips">{tr('interaction')}</div><span class="author-content-item-title">{tr('recent_comments')}</span></div><div class="aside-list"><span>{tr('loading')}</span></div></div></div>}
     <div class="console-card-group-right"><div class="console-card tags" onclick="wjx.hideConsole()"><div class="card-content"><div class="author-content-item-tips">{tr('tags')}</div><span class="author-content-item-title">{tr('explore_tags')}</span></div><div class="card-tag-cloud">{tagList.map(tag=><a href={tag.url} rel="tag" style="font-size:1em;color:#d3d3d3">{tag.name}<sup>{tag.count}</sup></a>)}</div></div>
       <div class="console-card history" onclick="wjx.hideConsole()"><div class="item-headline"><i class="fas fa-archive"/><span>{tr('articles')}</span></div><ul class="card-archive-list">{[...months].sort(([a],[b])=>b.localeCompare(a)).map(([month,count])=><li class="card-archive-list-item"><a class="card-archive-list-link" href={archive.months.get(month)}><span class="card-archive-list-date">{month}</span><div class="card-archive-list-count-group"><span class="card-archive-list-count">{count}</span><span class="card-archive-list-count-unit">{tr('entries',count)}</span></div></a></li>)}</ul></div>
@@ -34,7 +34,7 @@ const menuItems=[
   {e.about_reward?.reward?.enable && <div class="console-card-group-reward"><ul class="reward-all console-card">{[['wxPay','wechat'],['alipay','alipay']].map(([key,label])=><li class="reward-item"><a href={e.about_reward.reward[key]} target="_blank" rel="noopener"><img src={e.about_reward.reward[key]} alt={tr(label)} loading="lazy"/></a><div class="post-qr-code-desc">{tr(label)}</div></li>)}</ul></div>}
   <div class="button-group"><div class="console-btn-item"><button class="darkmode_switchbutton" onclick="navFn.switchDarkMode()" title={tr('display_toggle')}><i class="icon-moon-clear-fill"/></button></div><div class="console-btn-item" id="consoleHideAside"><button class="asideSwitch" onclick="wjx.hideAsideBtn()" title={tr('sidebar_toggle')}><i class="icon-arrows-left-right"/></button></div>{showBarrage && <div class="console-btn-item on" id="consoleCommentBarrage"><button class="commentBarrage" onclick="wjx.switchCommentBarrage()" title={tr('barrage_toggle')}><i class="icon-chat--fill"/></button></div>}{e.tool.nav_music?.enable&&<div class="console-btn-item" id="consoleMusic"><button class="music-switch" onclick="wjx.musicToggle()" title={tr('music_toggle')}><i class="icon-disc-fill"/></button></div>}</div>
   <div class="console-mask" onclick="wjx.hideConsole()"/>
-</div>
+</dialog>
 {e.tool.rightside?.enable && <div id="rightside"><div id="rightside-config-hide">
   {pageType==='post'&&e.tool.rightside.readmode&&<button id="readmode" title={tr('ui_reading_mode')}><i class="icon-book-open"/></button>}
   {e.style.translate?.enable&&<button id="translateLink" title={tr('ui_switch_chinese_script')}>{tr('ui_chinese_script')}</button>}

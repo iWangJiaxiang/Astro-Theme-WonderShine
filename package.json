@@ -39,7 +39,7 @@
     "@tailwindcss/cli": "4.3.5",
     "tailwindcss": "4.3.5",
     "esbuild": "0.28.2",
-    "astro": "7.4.14",
+    "astro": "7.5.0",
     "puppeteer-core": "25.16.0",
     "smol-toml": "1.9.1"
   }
