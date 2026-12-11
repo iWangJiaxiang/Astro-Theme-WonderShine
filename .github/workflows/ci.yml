@@ -6,9 +6,45 @@ on:
       simulator_diagnostics:
         type: boolean
         default: false
+      screenshots_run:
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
+  keyboard-screenshot:
+    if: inputs.screenshots_run != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: studio-ios-screenshots
+          run-id: ${{ inputs.screenshots_run }}
+          github-token: ${{ github.token }}
+          path: evidence
+      - run: |
+          python3 - <<'PYTHON'
+          import base64, io, json, pathlib
+          from PIL import Image
+          directory = pathlib.Path('evidence/connection-large')
+          attachments = json.loads((directory/'manifest.json').read_text())[0]['attachments']
+          for item in attachments:
+              title = item['suggestedHumanReadableName']
+              path = directory/item['exportedFileName']
+              if 'hierarchy' in title:
+                  print(path.read_text())
+              if title.startswith('connection-keyboard'):
+                  photo=Image.open(path).convert('RGB')
+                  photo.thumbnail((440,860))
+                  data=io.BytesIO()
+                  photo.save(data,'JPEG',quality=72)
+                  encoded=base64.b64encode(data.getvalue()).decode()
+                  for offset in range(0,len(encoded),1400):
+                      print('KEYFRAME',offset,encoded[offset:offset+1400])
+          PYTHON
   simulator-diagnostics:
     if: inputs.simulator_diagnostics
     runs-on: macos-15
@@ -47,7 +83,7 @@ jobs:
           SWIFT
           swift "$RUNNER_TEMP/sim-frame.swift" evidence/*.mp4
   studio-mobile:
-    if: ${{ !inputs.simulator_diagnostics }}
+    if: ${{ !inputs.simulator_diagnostics && inputs.screenshots_run == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
