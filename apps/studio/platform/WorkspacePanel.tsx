@@ -16,8 +16,9 @@ import { notifyWorkspaceChanged } from '../src/workspace-events';
 
 type Operation = 'commit' | 'sync' | 'publish' | 'discard' | 'uncommit' | 'merge';
 
-export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string; onClose?: (pushed: boolean) => void } = {}) {
+export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose }: { publishPath?: string; publishWorkspace?: boolean; onClose?: (pushed: boolean) => void } = {}) {
   useSignals();
+  const publishing = publishWorkspace || !!publishPath;
   const [status, setStatus] = useState<WorkspaceStatus | null>(null);
   const [message, setMessage] = useState('docs(content): update content');
   const [stage, setStage] = useState('正在检查工作区…');
@@ -33,7 +34,7 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
   const [pushed, setPushed] = useState(false);
   const requestSequence = useRef(0);
   useEffect(() => {
-    if (publishPath) {
+    if (publishing) {
       const node = dialog.current!;
       node.showModal();
       const releaseFocus = containModalFocus(node);
@@ -47,10 +48,10 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
     }).catch(reason => { if (active && sequence === requestSequence.current) setError(errorMessage(reason)); })
       .finally(() => { if (active && sequence === requestSequence.current) setStage(''); });
     return () => { active = false; };
-  }, [publishPath]);
+  }, [publishPath, publishing]);
   const [pending, setPending] = useState<Operation | null>(null);
   useEffect(() => {
-    if (publishPath || !pending) return;
+    if (publishing || !pending) return;
     const node = dialog.current!;
     node.showModal();
     const releaseFocus = containModalFocus(node);
@@ -60,9 +61,9 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
       node.close();
       reviewTrigger.current?.focus();
     };
-  }, [pending, publishPath]);
+  }, [pending, publishing]);
   async function review(kind: Operation) {
-    if (!publishPath && document.activeElement instanceof HTMLElement) reviewTrigger.current = document.activeElement;
+    if (!publishing && document.activeElement instanceof HTMLElement) reviewTrigger.current = document.activeElement;
     const sequence = ++requestSequence.current;
     setStage('正在检查工作区…'); setError(''); setNotice('');
     try {
@@ -85,7 +86,7 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
   }
   async function action(kind: 'refresh' | Operation) {
     requestSequence.current++;
-    setStage(kind === 'uncommit' ? '正在清空待推送记录…' : kind === 'merge' ? '正在合并冲突文件…' : kind === 'discard' ? '正在还原工作区…' : kind === 'publish' ? (publishPath ? '正在发布…' : '正在同步仓库…') : kind === 'sync' ? '正在同步仓库…' : kind === 'refresh' ? '正在检查工作区…' : '正在保存版本…'); setError(''); setNotice('');
+    setStage(kind === 'uncommit' ? '正在清空待推送记录…' : kind === 'merge' ? '正在合并冲突文件…' : kind === 'discard' ? '正在还原工作区…' : kind === 'publish' ? (publishing ? '正在发布…' : '正在同步仓库…') : kind === 'sync' ? '正在同步仓库…' : kind === 'refresh' ? '正在检查工作区…' : '正在保存版本…'); setError(''); setNotice('');
     let syncing = false;
     try {
       let current = status;
@@ -117,7 +118,7 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
           if (kind === 'publish') {
             await api('/workspace/publish', 'POST', { message, confirmation: current.confirmation });
             current = null;
-            if (!publishPath) {
+            if (!publishing) {
               try { current = await api<WorkspaceStatus>('/workspace'); }
               catch (reason) { setError(errorMessage(reason)); }
             }
@@ -153,8 +154,8 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
   const mergeNotice = '同步时会合并远端更新。如有冲突，双方提交都会保留。';
   const credential = nativeGitCredential.current?.id === session.value?.identity.id ? nativeGitCredential.current : undefined;
   const failure = error && <GitFailure source="WorkspacePanel" message={error} disabled={busy}
-    onToken={() => void review(publishPath ? 'publish' : retryOperation.current)}
-    onAuthorized={() => { setAuthFailed(false); void review(publishPath ? 'publish' : retryOperation.current); }} />;
+    onToken={() => void review(publishing ? 'publish' : retryOperation.current)}
+    onAuthorized={() => { setAuthFailed(false); void review(publishing ? 'publish' : retryOperation.current); }} />;
   const credentialField = credential && (pending === 'sync' || pending === 'publish') &&
     <details className="publish-credential" open={authFailed || !credential.hasToken()}>
       <ContentGroupSummary>{t('仓库登录')}</ContentGroupSummary>
@@ -167,17 +168,19 @@ export function WorkspacePanel({ publishPath, onClose }: { publishPath?: string;
       <label className="field">{t('访问令牌')}<input ref={tokenInput} type="password" disabled={busy} autoComplete="off" placeholder={t('保存到系统凭据存储')} /></label>
     </details>;
   const blocked = status?.canSync === false ? 'App 同步需要 HTTPS 远端；本地保存和提交仍可使用'
+    : publishing && pending === 'sync' && status?.ahead === 0 ? '没有待发布的更改'
     : manualMerge ? '双方都有新提交。请先在 Git 工具中合并，本地内容会保留。'
     : status && status.changes !== status.managedChanges?.length ? '存在托管范围以外的修改，请先在 Git 工具中处理再同步。'
     : (pending === 'sync' && status?.dirty) || (pending === 'publish' && !status?.canPublish) ? '工作区已变化，请刷新并重新确认提交范围' : '';
   const operationNotice = notice && <Toast key={notice} severity={error ? "info" : "success"}>{t(notice)}</Toast>;
-  if (publishPath) {
+  if (publishing) {
     return <dialog ref={dialog} className="publish-dialog" aria-labelledby="publish-heading"
       onCancel={event => { if (event.target === event.currentTarget) { event.preventDefault(); if (!busy) onClose?.(pushed); } }}>
-      <h2 id="publish-heading">{t(pushed ? '动态已发送到仓库' : '发布动态')}</h2>
+      <h2 id="publish-heading">{t(publishWorkspace ? (pushed ? '更改已发送到仓库' : '发布更改') : (pushed ? '动态已发送到仓库' : '发布动态'))}</h2>
       {status && pending && !pushed && <>
         {pending === 'publish' ? <p>{t('将 {count} 个文件发布到 {branch}。', { count: status.changes, branch: status.branch })}
           {status.ahead > 0 && ' ' + t('同时发送此前保存的 {count} 个版本。', { count: status.ahead })}</p> : <p>{t('将 {count} 个已保存版本发送到 {branch}。', { count: status.ahead, branch: status.branch })}</p>}
+        {publishWorkspace && <p className="muted small">{t('只发布已保存的更改。草稿会保留草稿状态。')}</p>}
         {status.diverged && status.canMerge && <p>{t(mergeNotice)}</p>}
         {!!status.managedChanges?.length && <details open={status.managedChanges.some(path => path !== publishPath)}>
           <ContentGroupSummary>{t('查看文件')}</ContentGroupSummary><ul>{status.managedChanges.map(path => <li key={path}>{path}</li>)}</ul>

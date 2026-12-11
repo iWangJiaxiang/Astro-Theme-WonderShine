@@ -75,7 +75,7 @@ try {
   const editedTopic = await metadata(topicPath);
   assert.equal(String(editedTopic.date), String(initialTopic.date));
   assert.notEqual(String(editedTopic.updated), String(initialTopic.updated));
-  await click('本地保存（可发布）'); await saved(); assert.equal((await metadata(topicPath)).draft, false);
+  await click('设为可发布'); await saved(); assert.equal((await metadata(topicPath)).draft, false);
   await page.screenshot({ path: join(screenshots, 'topic-editor-desktop.png'), fullPage: true });
   await createEnglishTranslation();
   assert.equal(await page.$eval('.markdown-source', input => input.value), '更新介绍，创建时间保持不变。');

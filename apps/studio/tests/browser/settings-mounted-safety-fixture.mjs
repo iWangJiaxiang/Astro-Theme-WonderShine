@@ -169,8 +169,8 @@ function observeSaveButton(source) {
     ts.forEachChild(node, visit);
   };
   visit(tree); need(found.size === 4);
-  return exact(insertions(source, edits), '  return <div className="save-button">',
-    '  globalThis.__mountedTrace.saveState(() => ({ open, error }));\n  return <div className="save-button">');
+  return exact(insertions(source, edits), '  return <SaveBar active={!!(dirty || busy)} busy={busy}><div className="save-button">',
+    '  globalThis.__mountedTrace.saveState(() => ({ open, error }));\n  return <SaveBar active={!!(dirty || busy)} busy={busy}><div className="save-button">');
 }
 
 const isolatedApp = new Set(['./components/LoginView', './components/ContentLibrary', './components/ThreadComposer',

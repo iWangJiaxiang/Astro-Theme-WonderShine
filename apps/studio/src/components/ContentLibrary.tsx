@@ -276,6 +276,14 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
       });
       emit("browse", path);
     }
+    expose({
+      folderTitle: () => !atRoot.value && currentSection.value ? displayTitle(currentSection.value) : undefined,
+      parentFolder: () => {
+        if (atRoot.value || !listReady.value) return null;
+        const parent = trail.value.at(-2);
+        return { label: parent ? displayTitle(parent) : t("合集管理"), onClick: () => browse(parent?.path ?? root.value) };
+      },
+    });
     function openItem(item: ArticleSummary) {
       if (props.kind === "collection" && isSection(item)) browse(item.path);
       else emit("open", item.path);

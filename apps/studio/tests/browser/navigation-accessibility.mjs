@@ -161,13 +161,13 @@ async function checkTouchNavigation(page, screenshots) {
     await phone.type(body, 'Keep this article edit');
     await phone.$eval(body, node => node.blur());
     const draft = await phone.$eval(body, node => node.value);
-    let declined = false;
-    phone.once('dialog', async dialog => { declined = true; await dialog.dismiss(); });
     await swipe(8, 135, 200);
-    assert.ok(declined, 'Edge back asks before leaving a dirty article');
+    await phone.waitForSelector('dialog[open] .continue-editing', {visible: true});
+    await phone.tap('dialog[open] .continue-editing');
     assert.equal(await phone.$eval(body, node => node.value), draft);
-    phone.once('dialog', dialog => dialog.accept());
     await swipe(8, 135, 200);
+    await phone.waitForSelector('dialog[open] button.danger', {visible: true});
+    await phone.tap('dialog[open] button.danger');
     await phone.waitForSelector(row);
     await phone.tap('.mobile-menu');
     await openMore(phone);

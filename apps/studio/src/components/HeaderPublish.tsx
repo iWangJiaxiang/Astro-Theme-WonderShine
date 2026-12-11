@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from 'react';
+import { WorkspacePanel } from '../../platform/WorkspacePanel';
+import type { WorkspaceStatus } from '../../shared/workspace';
+import { api, workspaceWrite } from '../api';
+import { t } from '../i18n';
+import { useSignals, watch } from '../reactivity';
+import { subscribeWorkspaceChanged } from '../workspace-events';
+
+export default function HeaderPublish({ disabled }: { disabled: boolean }) {
+  useSignals();
+  const [pending, setPending] = useState(false);
+  const [open, setOpen] = useState(false);
+  const checkStatus = useRef<() => void>(() => {});
+  useEffect(() => {
+    let sequence = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    function refresh() {
+      const current = ++sequence;
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        try {
+          const status = await api<WorkspaceStatus>('/workspace');
+          if (sequence === current) setPending(status.canSync !== false && (status.ahead > 0 || !!status.managedChanges?.length));
+        } catch {
+          if (sequence === current) setPending(false);
+        }
+      }, 0);
+    }
+    // The publish review owns the exact file snapshot until its dialog closes.
+    function refreshOutsideReview() {
+      if (!document.querySelector('.publish-dialog[open]')) refresh();
+    }
+    checkStatus.current = refresh;
+    const stopWrites = watch(workspaceWrite, write => {
+      if (write?.path === '/workspace/publish' || write?.path === '/workspace/sync') {
+        ++sequence;
+        clearTimeout(timer);
+        setPending(false);
+      } else if (write?.path.startsWith('/workspace/')) {
+        refresh();
+      } else {
+        refreshOutsideReview();
+      }
+    });
+    const stopSync = subscribeWorkspaceChanged(refreshOutsideReview);
+    window.addEventListener('focus', refreshOutsideReview);
+    refresh();
+    return () => {
+      ++sequence;
+      clearTimeout(timer);
+      stopWrites();
+      stopSync();
+      window.removeEventListener('focus', refreshOutsideReview);
+    };
+  }, []);
+  return <>
+    {(pending || open) && <button type="button" className="primary header-publish" disabled={disabled}
+      aria-haspopup="dialog" onClick={() => setOpen(true)}>{t('发布')}</button>}
+    {open && <WorkspacePanel publishWorkspace onClose={() => { setOpen(false); checkStatus.current(); }} />}
+  </>;
+}

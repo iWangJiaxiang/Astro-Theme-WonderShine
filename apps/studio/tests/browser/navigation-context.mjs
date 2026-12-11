@@ -121,7 +121,7 @@ async function holdContent(page, origin) {
 async function returnContext(page, origin, context, userInput = false) {
   const gate = await holdContent(page, origin);
   try {
-    await clickText(page, '.editor-page .page-heading button', '← 返回内容库');
+    await clickText(page, '.topbar .page-back', '文章');
     await gate.loading();
     // A loading heading alone must not consume the saved position.
     await frames(page);
@@ -162,7 +162,7 @@ async function focusOnlyReturnContext(page, origin, context) {
   const gate = await holdContent(page, origin);
   let probe, failed = false;
   try {
-    await clickText(page, '.editor-page .page-heading button', '← 返回内容库');
+    await clickText(page, '.topbar .page-back', '文章');
     await gate.loading();
     await frames(page);
     assert.ok(await page.$(`${library} .loading-panel`), 'Focus-only intent occurs during a genuinely delayed return');
@@ -252,7 +252,7 @@ async function focusOnlyReturnContext(page, origin, context) {
   }
 }
 
-async function cancelledDraftNavigation(page, acceptDialog) {
+async function cancelledDraftNavigation(page) {
   await page.select('.editor-page select[aria-label="自动保存间隔"]', '0');
   await page.click(source);
   await page.keyboard.down('Control');
@@ -278,34 +278,19 @@ async function cancelledDraftNavigation(page, acceptDialog) {
   await frames(page);
   const textarea = await page.$(source);
   const before = await textarea.evaluate(node => ({ value: node.value, top: node.scrollTop, start: node.selectionStart, end: node.selectionEnd, y: scrollY }));
-  let confirm;
-  page.off('dialog', acceptDialog);
-  const dismiss = async dialog => { confirm = { type: dialog.type(), message: dialog.message() }; await dialog.dismiss(); };
-  page.on('dialog', dismiss);
   try {
-    // Keyboard activation permits cancelling from a deep viewport without
-    // Puppeteer's click auto-scroll moving the page to the Back button first.
-    const buttons = await page.$$('.editor-page .page-heading button');
-    try {
-      const back = [];
-      for (const button of buttons) if (await button.evaluate(node => node.textContent.trim() === '← 返回内容库')) back.push(button);
-      assert.equal(back.length, 1);
-      await back[0].evaluate(node => node.focus({ preventScroll: true }));
-      await page.keyboard.press('Enter');
-    } finally { await Promise.all(buttons.map(button => button.dispose())); }
-    // waitForFunction also bounds a missing confirmation without fixed sleeps.
-    await page.waitForFunction(selector => document.activeElement?.matches(`${selector} .page-heading button`), {}, '.editor-page');
+    await page.$eval('.topbar .page-back', node => node.focus({ preventScroll: true }));
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('dialog[open] .continue-editing', {visible: true});
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.activeElement?.matches('.topbar .page-back'));
     await frames(page);
-    assert.equal(confirm?.type, 'confirm', 'Dirty navigation must ask before leaving');
-    assert.match(confirm.message, /未保存/);
     const after = await textarea.evaluate(node => ({ connected: node.isConnected, same: node === document.querySelector('.editor-page .markdown-source'), value: node.value, top: node.scrollTop, start: node.selectionStart, end: node.selectionEnd, y: scrollY }));
     assert.equal(after.connected && after.same, true, 'Cancelled navigation retains the exact mounted textarea');
     assert.deepEqual({ value: after.value, top: after.top, start: after.start, end: after.end }, { value: before.value, top: before.top, start: before.start, end: before.end }, 'Cancelled navigation retains draft text, textarea scroll and selection');
     assert.ok(Math.abs(after.y - before.y) <= 2, 'Cancelled navigation cannot reset document scroll');
     assert.equal(await page.$(library), null, 'Cancelled navigation does not mount the destination library');
   } finally {
-    page.off('dialog', dismiss);
-    page.on('dialog', acceptDialog);
     await textarea.dispose();
   }
 }
@@ -334,10 +319,8 @@ async function mediaContext(page, width, screenshots) {
 /** Remote-only regression, after checkRootModals on its disposable authenticated
  * fixture. Requires 48 Navigation context articles and navigation-context.png.
  * Owns request interception only while deliberately gating a library reload.
- * acceptDialog is the runner's existing handler, temporarily swapped only for
- * the explicit dirty-navigation cancellation (Puppeteer has no listeners API).
  */
-export async function checkNavigationContext({ page, origin, screenshots, acceptDialog }) {
+export async function checkNavigationContext({ page, origin, screenshots }) {
   // The modal suite deliberately leaves a dirty Example editor mounted. A full
   // app load starts independent navigation memory; its fixture draft is retained.
   await page.goto(origin, { waitUntil: 'networkidle0' });
@@ -374,7 +357,7 @@ export async function checkNavigationContext({ page, origin, screenshots, accept
   if (screenshots) await page.screenshot({ path: `${screenshots}/navigation-context-interrupted-restore.png` });
   await scrollLibrary(page);
   await openVisibleArticle(page);
-  await cancelledDraftNavigation(page, acceptDialog);
+  await cancelledDraftNavigation(page);
   if (screenshots) await page.screenshot({ path: `${screenshots}/navigation-context-cancelled-draft.png` });
 
   // The runner's default accept handler explicitly approves leaving this draft.

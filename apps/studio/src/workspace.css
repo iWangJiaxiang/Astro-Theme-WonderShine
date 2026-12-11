@@ -42,8 +42,8 @@ details[open] > .content-group-summary > .content-group-action > .when-open { di
    block size must follow both rows, including tablet widths above the drawer. */
 .topbar { height: auto; min-height: 64px; row-gap: 12px; }
 .topbar { min-height: 64px; padding-inline: max(32px, calc((100% - 1510px) / 2 + 32px)); }
-.thread-editor-topbar { position: sticky; top: 0; z-index: 11; }
-.thread-return {
+.has-page-back { position: sticky; top: 0; z-index: 11; }
+.page-back {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -55,7 +55,10 @@ details[open] > .content-group-summary > .content-group-action > .when-open { di
   font-weight: 600;
   white-space: nowrap;
 }
-.thread-return:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.page-back { min-width: 0; max-width: 14rem; }
+.page-back > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar .page-back { flex-shrink: 1; }
+.page-back:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
 .language-short, .visit-site > svg { display: none; }
 .main-content { padding: 28px 32px; }
 .page-heading { margin-bottom: 20px; }
@@ -375,4 +378,79 @@ body:has(.media-dialog[open]) .topbar .navigation-refresh { visibility: hidden; 
   .workspace-confirm > details > summary { font-weight: 600; }
   .workspace-confirm .publish-actions { gap: 10px; }
   .workspace-confirm .publish-actions .primary { flex: 1; }
+}
+
+/* Keep the primary save action within reach as the form scrolls. */
+.studio-save-bar[data-active] {
+  position: fixed;
+  z-index: 13;
+  inset-inline: var(--save-sidebar, 236px) 0;
+  bottom: calc(var(--tabbar-height, env(safe-area-inset-bottom, 0px)) + 12px);
+  margin-inline: auto;
+  width: max-content;
+  max-width: calc(100vw - var(--save-sidebar, 236px) - 20px);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid #ffffff32;
+  border-radius: 14px;
+  background: #292c32;
+  color: #fff;
+  box-shadow: 0 5px 22px #16182035;
+}
+.save-bar-status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.35; text-align: start; }
+.save-bar-status i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #ffb66b; }
+.studio-save-bar[data-active] .primary { background: #285dd3; color: white; min-height: 40px; }
+.studio-save-bar .save-button-main:only-child { border-radius: 8px; }
+.studio-save-bar:not([data-active]) .save-button-main:disabled { display: none; }
+.studio-save-bar:not([data-active]) .save-button-toggle {
+  background: transparent; color: var(--studio-muted); border: 0; box-shadow: none; border-radius: 8px;
+}
+.save-mode-label { margin-inline-end: 4px; }
+html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabbar-height, 0px) + 80px); }
+.main-content:has(.studio-save-bar[data-active]) { padding-bottom: 85px; }
+.thread-editor .page-heading:has(.thread-title-state) h1 { display: inline; margin-inline-end: 10px; }
+.thread-title-state { vertical-align: middle; white-space: nowrap; }
+.thread-view-controls { display: flex; justify-content: flex-end; margin-block: 0 10px; }
+.thread-drawer-toggle, .thread-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding-inline: 12px; border-radius: 8px; }
+.thread-drawer-toggle { border: 1px solid var(--studio-line); background: var(--studio-card); }
+.thread-tabs { display: none; }
+.thread-status-actions { flex-wrap: wrap; grid-column: 1 / -1; }
+.metadata-card .article-references { grid-column: 1 / -1; min-width: 0; padding-block: 10px; border-block-start: 1px solid var(--studio-line); }
+.article-references .reference-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.reference-heading strong { margin-inline-end: auto; }
+.reference-heading .text-button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-height: 36px; border-radius: 7px; }
+.metadata-card .reference-chips { display: grid; grid-template-columns: minmax(0,1fr); max-height: 16rem; padding: 3px; gap: 4px; }
+.metadata-card .reference-chips li { min-width: 0; padding: 0 0 0 8px; background: var(--form-surface); }
+.metadata-card .reference-chips li > span:nth-child(2) { flex: 1; white-space: normal; overflow-wrap: anywhere; }
+.metadata-card .reference-chips li > button { min-width: 44px; min-height: 44px; font-size: 18px; color: var(--studio-muted); }
+.topbar .header-publish { min-height: 40px; padding-inline: 14px; border-radius: 9px; }
+@media (max-width: 1180px) { .main-shell { --save-sidebar: 210px; } }
+@media (min-width: 901px) {
+  .editor-layout[data-thread-tab] { display: grid; grid-template-columns: minmax(0,1fr) minmax(260px, 32%); align-items: start; }
+  .editor-layout[data-thread-tab] .metadata-card { display: flex; flex-direction: column; }
+  .editor-layout[data-properties-closed] { grid-template-columns: minmax(0,1fr); }
+  .editor-layout[data-properties-closed] > .editor-aside { display: none; }
+}
+@media (max-width: 900px) {
+  .thread-view-controls { justify-content: stretch; }
+  .thread-tabs { flex: 1; display: flex; background: var(--form-surface); border: 1px solid var(--studio-line); border-radius: 10px; padding: 3px; }
+  .thread-tabs button { flex: 1; }
+  .thread-tabs [aria-pressed=true] { font-weight: 650; color: var(--studio-choice-ink); background: var(--studio-card); box-shadow: 0 1px 3px #1111; }
+  .thread-drawer-toggle, [data-thread-tab=body] > .editor-aside, [data-thread-tab=properties] > .writing-card { display: none; }
+  [data-thread-tab] .metadata-card { display: flex; flex-direction: column; }
+}
+@media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
+  .main-shell { --save-sidebar: 0px; }
+  .studio-save-bar[data-active] { gap: 8px; }
+  .studio-save-bar[data-active] .primary, .topbar .header-publish { min-height: 44px; }
+  .has-page-back .page-back { max-width: min(38vw, 9rem); }
+}
+
+@media (max-width: 760px), (any-pointer: coarse) {
+  /* Overlay keyboards shrink the visual viewport while fixed elements still use the layout viewport. */
+  .studio-shell:has(.main-content :is(input, textarea, [contenteditable=true]):focus) .studio-save-bar[data-active] {
+    bottom: max(calc(var(--tabbar-height, 0px) + 8px), calc(100dvh - var(--native-visible-height, 100dvh) - var(--native-visible-top, 0px) + 8px));
+  }
 }

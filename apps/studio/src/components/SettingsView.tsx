@@ -6,6 +6,7 @@ import { GitFailure } from "../../platform/GitFailure";
 import Modal from "./Modal";
 import type { WorkspaceStatus } from "../../shared/workspace";
 import SaveButton from "./SaveButton";
+import PageBackButton, { pageBackOverride } from "./PageBackButton";
 import { saveContext } from "../save-preferences";
 import type { SaveMode } from "../../shared/save";
 import type { Choice } from "../../shared/choices";
@@ -33,6 +34,7 @@ import {
   batch,
   computed,
   onBeforeUnmount,
+  inject,
   provide,
   ref,
   shallowRef,
@@ -629,10 +631,15 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
         </Modal>}
       </div>;
     }
-    const exitControl = () => element("button", {
-      className: classes("text-button settings-exit"),
-      onClick: domEvent(exit),
-    }, t("返回工作台"));
+    const headerBack = inject(pageBackOverride);
+    // A retired form can only exit to the dashboard, even if its previous route belongs to the old workspace.
+    watch([retired, locale], () => {
+      if (retired.value && headerBack) headerBack.value = { label: t("工作台"), className: "settings-exit", onClick: exit };
+    }, { immediate: true });
+    onBeforeUnmount(() => {
+      if (headerBack?.value?.onClick === exit) headerBack.value = null;
+    });
+    const exitControl = () => !headerBack && <PageBackButton label={t("工作台")} className="settings-exit" onClick={exit} />;
     return () => <>
       {!props.embedded && ownsInstance() && <NavigationRefresh label="刷新页面"
         busy={busy.value || (!settings.value && !error.value && !mainNeedsReload.value)}
@@ -684,6 +691,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                   label: props.embedded ? t(saveMode.value === "branch" ? "分支保存设置" : saveMode.value === "remote" ? "远端保存设置" : "本地保存设置") : undefined,
                   onModeChange: (value: SaveMode) => { if (canInteract()) saveMode.value = value; },
                   canInteract,
+                  dirty: dirty.value || branchPending.value,
                   busy: busy.value,
                   disabled: unknownSaveObligation.value || (!dirty.value && !branchPending.value && saveMode.value !== "branch"),
                   onSave: () => { void save(); },

@@ -1,4 +1,5 @@
 import { appPlatform } from './app-platform';
+import PageBackButton from '../src/components/PageBackButton';
 import DebugSettings from '../src/components/DebugSettings';
 import { ContentGroupSummary } from "../src/components/ContentGroup";
 import { ErrorNotice } from "../src/components/ErrorNotice";
@@ -66,7 +67,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   }, [focusAfterChoice]);
   function selectWorkspace(item: SavedWorkspace) {
     setToken(''); setError(''); setShowForm(true); setIncludeSubmodules(false);
-    if (item.source === 'service') { setService(item); setAddress(item.address); setConnection('remote'); }
+    if (item.source === 'service') { rememberConnection(); setService(item); setAddress(item.address); setConnection('remote'); }
     else { setService(null); setProfile(item); setConnection(item.source === 'local' ? 'local' : 'clone'); }
   }
   function renameWorkspace(item: SavedWorkspace) {
@@ -96,6 +97,17 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   }
   const [profile, setProfile] = useState<WorkspaceProfile>(() => (folderAvailable ? profiles[0] : profiles.find(item => item.source !== 'local')) || blank());
   const [connection, setConnection] = useState<Connection>(() => folderAvailable && (profiles[0]?.source === 'local' || !profiles.length) ? 'local' : 'clone');
+  const parentConnection = useRef({ mode: connection, form: showForm });
+  function rememberConnection() {
+    if (connection !== 'remote') parentConnection.current = { mode: connection, form: showForm };
+  }
+  function returnToConnection() {
+    setConnection(parentConnection.current.mode);
+    setShowForm(parentConnection.current.form);
+    setToken('');
+    setError('');
+    setFocusAfterChoice('heading');
+  }
   const [includeSubmodules, setIncludeSubmodules] = useState(false);
   const [address, setAddress] = useState('');
   const [token, updateToken] = useState('');
@@ -117,8 +129,9 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   function switchConnection(value: Connection) {
     if (value === 'local' && !folderAvailable) value = 'clone';
     if (value === connection && showForm) return;
+    if (value === 'remote') rememberConnection();
     setConnection(value); setError(''); setToken(''); setService(null); setAddress(''); setShowForm(true); setIncludeSubmodules(false);
-    setProfile(profiles.find(item => value === 'local' ? item.source === 'local' : item.source !== 'local') || blank());
+    if (value !== 'remote') setProfile(profiles.find(item => value === 'local' ? item.source === 'local' : item.source !== 'local') || blank());
   }
   async function chooseFolder() {
     setBusy(true); setError(''); setToken('');
@@ -204,15 +217,18 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       </div>
     </div>;
   }
-  const serviceSwitch = <div className="connection-footer">
+  const serviceSwitch = connection !== 'remote' && <div className="connection-footer">
     <button className="secondary connection-service" disabled={busy} onClick={() => {
       setFocusAfterChoice('heading');
-      switchConnection(connection === 'remote' ? 'local' : 'remote');
-    }}>{t(connection === 'remote' ? '返回仓库连接' : '连接自建创作中心')}<Icon name="arrow" size={16} /></button>
+      switchConnection('remote');
+    }}>{t('连接自建创作中心')}<Icon name="arrow" size={16} /></button>
   </div>;
   if (resuming) return <main className="native-connect"><LoadingState label="正在打开工作区…" compact /></main>;
   return <main className="native-connect"><section className="card connection-card">
-    <div className="connection-brand"><details className="connection-about"><ContentGroupSummary>WonderShine Studio</ContentGroupSummary>{updateControls}<DebugSettings /></details><LanguageSwitcher /></div><h1 ref={connectionHeading} tabIndex={-1}>{t('连接创作工作区')}</h1>
+    <div className="connection-brand">
+      {connection === 'remote' && <PageBackButton disabled={busy} onClick={returnToConnection}
+        label={t(parentConnection.current.form ? (parentConnection.current.mode === 'local' ? '本地文件夹' : '远程仓库') : '工作区')} />}
+      <details className="connection-about"><ContentGroupSummary>WonderShine Studio</ContentGroupSummary>{updateControls}<DebugSettings /></details><LanguageSwitcher /></div><h1 ref={connectionHeading} tabIndex={-1}>{t('连接创作工作区')}</h1>
     {folderAvailable && <div className="connection-modes" role="group" aria-label={t('连接方式')}>
       <button disabled={busy} aria-pressed={local} onClick={() => switchConnection('local')}><Icon name="folder" size={19} />{t('本地文件夹')}</button>
       <button disabled={busy} aria-pressed={connection === 'clone'} onClick={() => switchConnection('clone')}><Icon name="link" size={19} />{t('远程仓库')}</button>

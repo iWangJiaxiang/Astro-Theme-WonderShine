@@ -537,7 +537,8 @@ try {
   await click('动态'); await page.waitForSelector('.thread-composer textarea');
   const localThread = '本地发布状态验收';
   await page.type('.thread-composer textarea', localThread);
-  await click('保存草稿');
+  await page.click('.thread-composer .studio-save-bar[data-active] .save-button-main');
+  await page.click('.composer-tools > button[aria-expanded=false]');
   const expectThreadStatus = async status => {
     await page.waitForFunction((text, expected) => [...document.querySelectorAll('.content-row')].some(row =>
       row.textContent.includes(text) && row.querySelector('.badge')?.textContent === expected), {}, localThread, status);
@@ -552,20 +553,35 @@ try {
   await click('编辑动态');
   const source = '.thread-editor .markdown-source';
   await page.waitForSelector(source);
-  await page.click('.topbar .thread-return');
+  assert.equal(await page.$eval('.topbar .page-back', node => node.textContent.trim()), '动态详情');
+  const references = '.editor-aside .article-references';
+  await page.waitForSelector(references, {visible: true});
+  await page.click('.thread-drawer-toggle[aria-expanded=true]');
+  await page.waitForSelector(references, {hidden: true});
+  await page.click('.thread-drawer-toggle[aria-expanded=false]');
+  await page.waitForSelector(references, {visible: true});
+  await setViewport({width:390,height:844});
+  await page.waitForSelector(references, {hidden: true});
+  await page.click('.thread-tabs button:last-child');
+  await page.waitForSelector(references, {visible: true});
+  await page.waitForSelector(source, {hidden: true});
+  await page.click('.thread-tabs button:first-child');
+  await page.waitForSelector(source, {visible: true});
+  await setViewport({width:1440,height:1000});
+  await page.click('.topbar .page-back');
   await click('编辑动态');
   await page.waitForSelector(source);
   await page.type(source, '待保存');
-  await page.click('.topbar .thread-return');
+  await page.click('.topbar .page-back');
   await click('继续编辑');
   assert.ok(await page.$eval(source, input => input.value.includes('待保存')));
-  await page.click('.topbar .thread-return');
+  await page.click('.topbar .page-back');
   await click('保存并返回');
   await page.waitForFunction(() => document.querySelector('.thread-reading-body')?.textContent.includes('待保存'));
   await click('编辑动态');
   await page.waitForSelector(source);
   await page.type(source, '应放弃');
-  await page.click('.topbar .thread-return');
+  await page.click('.topbar .page-back');
   await click('放弃修改并返回');
   await page.waitForSelector('.thread-reading-body');
   assert.ok(!await page.$eval('.thread-reading-body', node => node.textContent.includes('应放弃')));
@@ -680,7 +696,7 @@ try {
   await screenshot('connection-reload-restored');
   await restartNativeFixture(); await heading('连接创作工作区'); await click('打开工作区'); await heading('今天，写点什么？');
   await page.waitForSelector('.thread-composer .save-button-main');
-  assert.equal(await page.$eval('.thread-composer .save-button-main', e => e.textContent), '分支保存（可发布）', 'default persists across app restart');
+  assert.equal(await page.$eval('.thread-composer .save-button-main', e => e.textContent), 'Git 分支保存', 'default persists across app restart');
   await page.evaluate(() => [...document.querySelectorAll('.content-row')].find(node => node.textContent.includes('离线文章示例')).click());
   await page.waitForSelector('.markdown-source');
   await click('可视化编辑'); await page.waitForSelector('.vditor-ir [contenteditable="true"]', { timeout: 20000 });
@@ -839,7 +855,7 @@ try {
   assert.equal(await page.$('.connection-modes'), null, 'Mobile omits the single repository mode');
   await page.waitForSelector('.connection-url input', { visible: true });
   await click('连接自建创作中心'); await page.waitForSelector('input[placeholder="https://studio.example.com"]');
-  await click('返回仓库连接'); await page.waitForSelector('.connection-url input');
+  await page.click('.connection-brand .page-back'); await page.waitForSelector('.connection-url input');
   assert.equal(await page.$('.folder-picker'), null, 'Returning from remote service uses the mobile repository URL mode');
 
   await page.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1');
@@ -908,7 +924,7 @@ try {
     }
     allowOAuthHttp = false;
     await click('连接自建创作中心');
-    await click('返回仓库连接');
+    await page.click('.connection-brand .page-back');
   }
   await page.waitForSelector('.connection-url input');
   const submoduleOption = '.connection-form-fields input[type=checkbox]';
@@ -1035,6 +1051,7 @@ try {
     return icon.right <= label.left + 1 && Math.abs(icon.top + icon.height / 2 - label.top - label.height / 2) < 2;
   }), 'The mobile tag label is aligned to the right of its icon');
   await page.type('.thread-composer textarea', 'Phone publication fixture');
+  await page.click('.composer-tools > button[aria-expanded=false]');
   const inspectionsBeforeReview = gitInspections;
   await page.evaluate(() => {
     window.gitFrames = { count: 0, longest: 0 };
@@ -1054,7 +1071,7 @@ try {
   assert.ok(gitInspections > inspectionsBeforeReview, 'The mobile review runs in the linked libgit2 engine');
   assert.ok(frames.count >= 2 && frames.longest < 1000, 'The WebView must keep drawing frames during Git review: ' + JSON.stringify(frames));
   console.log('Mobile Git review with 128 tracked assets:', JSON.stringify(frames));
-  assert.equal(await page.$('.thread-composer .language-versions'), null, 'Language tools stay in More options after saving');
+  assert.ok(await page.$('.composer-tools > button[aria-expanded=true]'), 'Review preserves the open properties');
   assert.equal(await page.$('.thread-composer .notice.success'), null, 'The review is the active save feedback');
   await page.$eval('.publish-dialog > details', node => { node.open = true; });
   await page.$eval('.publish-credential', node => { node.open = true; });
@@ -1216,6 +1233,7 @@ try {
     await reopenWithExpiredGrant();
     await page.waitForSelector('.thread-composer textarea');
     await page.type('.thread-composer textarea', 'CNB publication after reauthorization');
+    await page.click('.composer-tools > button[aria-expanded=false]');
     await click('发布动态');
     await click('确认发布');
     await page.waitForSelector('.publish-dialog .account-reauthorize button');

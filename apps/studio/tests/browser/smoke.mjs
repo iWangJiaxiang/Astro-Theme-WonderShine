@@ -297,7 +297,7 @@ try {
     await fill('.markdown-source', '# ' + item.title + '\n\nBrowser test content.\n');
     await page.$eval('.metadata-card input[type=checkbox]', el => el.click());
     await click('本地保存'); await page.waitForSelector('.notice.success');
-    await click('← 返回内容库'); await heading('合集管理');
+    await page.click('.topbar .page-back'); await heading('合集管理');
   }
 
   // The article flow can select an existing collection without typing a directory.

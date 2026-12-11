@@ -37,7 +37,8 @@ async function checkComposer(page, capture, bare) {
   await clickButton(page,'.sidebar nav button','工作台');
   const composer = '.thread-composer';
   await page.waitForSelector(composer+' .markdown-source');
-  await clickButton(page, composer+' button','引用');
+  await page.locator(composer+' .composer-tools > button[aria-expanded=false]').click();
+  await clickButton(page, composer+' .metadata-card button','添加引用');
   await clickButton(page,'.reference-dialog button','外部文章');
   const url = '.reference-dialog input[type=url]';
   const add = '.reference-dialog .selection-footer button';
@@ -56,7 +57,10 @@ async function checkComposer(page, capture, bare) {
   await page.waitForSelector(composer+' .reference-chips li');
   const start = git(bare,'rev-parse','main');
   await page.type(composer+' .markdown-source','本周的出版记录。');
-  await page.locator(composer+' .save-button-main').click();
+  assert.equal(await page.$('.topbar .header-publish'), null);
+  await page.locator(composer+' .studio-save-bar[data-active] .save-button-main').click();
+  await page.waitForSelector(composer+' .studio-save-bar[data-active]', { hidden: true });
+  await page.locator('.topbar .header-publish').click();
   const modal = '.publish-dialog:modal';
   const ready = () => page.waitForFunction(label => document.querySelector('.publish-dialog:modal .publish-actions .primary:not(:disabled)')?.textContent === label,
     {},translate('确认发布','zh-CN'));
@@ -65,19 +69,24 @@ async function checkComposer(page, capture, bare) {
   await page.locator(modal+' .publish-actions .secondary').click();
   await page.waitForSelector(modal,{hidden:true});
   assert.equal(git(bare,'rev-parse','main'),start,'Deferring must preserve the remote branch');
-  await page.locator(composer+' .save-button-main').click();
+  await page.locator('.topbar .header-publish').click();
   await ready();
   await page.locator(modal+' .publish-actions .primary').click();
   await page.waitForFunction(label => document.querySelector('.publish-dialog:modal h2')?.textContent === label,
-    {},translate('动态已发送到仓库','zh-CN'));
+    {},translate('更改已发送到仓库','zh-CN'));
   assert.notEqual(git(bare,'rev-parse','main'),start);
   const paths = git(bare,'diff','--name-only',start,'main').split('\n');
   const created = paths.find(path => /^content\/threads\/[\da-f-]+\/index(?:\.[\w-]+)?\.md$/.test(path));
   assert.ok(created,'Confirmed publication must write a new thread to the test bare repository');
-  assert.match(git(bare,'show','main:'+created),/本周的出版记录/);
+  const published = git(bare,'show','main:'+created);
+  assert.match(published,/本周的出版记录/);
+  assert.match(published,/https:\/\/example\.test\/weekly-note/);
+  assert.match(published,/draft\s*=\s*true/);
   await capture('thread-publish-confirmed',{page});
   await page.locator(modal+' .publish-actions .primary').click();
   await page.waitForSelector(modal,{hidden:true});
+  await page.waitForSelector('.header-publish', {hidden:true});
+  assert.equal(await page.$eval(composer+' .markdown-source', node => node.value), '本周的出版记录。');
 }
 
 async function captureGuide(page, capture, name) {

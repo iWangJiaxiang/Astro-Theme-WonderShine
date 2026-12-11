@@ -1,7 +1,7 @@
 import { debugLog } from './debug-log';
 import { StudioError } from '../core/errors';
 import { batch, signal } from '@preact/signals-react';
-import { ref, watch, type Ref } from './reactivity';
+import { ref, shallowRef, watch, type Ref } from './reactivity';
 import { InflightQuery } from './inflight-query';
 import { createSessionBoundary } from './session-boundary';
 import { locale, type Message } from './i18n';
@@ -47,6 +47,8 @@ export function setApiTransport(next?: ApiTransport) {
     }
   });
 }
+// A successful write can change the publish action on any Studio page.
+export const workspaceWrite = shallowRef<{ path: string } | null>(null);
 export const pendingMutations = ref(0);
 let loggingOut = false;
 let mutationsIdle = Promise.resolve();
@@ -93,7 +95,13 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
         throw error;
       }
     }
-    return await request<T>(path, method, body);
+    const result = await request<T>(path, method, body);
+    const route = path.split('?')[0];
+    if (mutation && (/^\/(document|settings|media|translation|theme-update)(?:\/|$)/.test(route)
+      || /^\/workspace\/(publish|sync|discard|uncommit|merge|commit)$/.test(route))) {
+      workspaceWrite.value = { path: route };
+    }
+    return result;
   } catch (error) {
     if (error instanceof Error) {
       // Only keep the API operation. Paths below a resource, query strings and bodies may contain user data.

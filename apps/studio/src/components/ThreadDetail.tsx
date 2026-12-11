@@ -39,7 +39,6 @@ import LoadingState from "./LoadingState";
 
 type Props = { path: string; siteUrl?: string };
 type Events = {
-  back: [];
   edit: [path: string];
   open: [path: string];
   deleted: [paths: string[]];
@@ -182,18 +181,6 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
           element(
             "div",
             null,
-            element(
-              "button",
-              {
-                disabled: busy.value,
-                className: classes("text-button detail-back"),
-                onClick: domEvent(($event: Event) => {
-                  emit("back");
-                }),
-              },
-              t("← 返回动态列表"),
-            ),
-
             element("h1", null, String(meta("title") || "").trim() || t("动态")),
           ),
           document.value && !loading.value && !error.value
