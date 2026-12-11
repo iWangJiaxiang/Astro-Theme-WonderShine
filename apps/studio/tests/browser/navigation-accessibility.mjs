@@ -83,7 +83,7 @@ async function checkWorkspaceLayout(page, screenshots) {
         const card = rect('.stat-card');
         const modesVisible = !!document.querySelector('.composer-mode-tabs')?.getClientRects().length;
         const bar = rect('.mobile-tabbar');
-        const overflow = [...document.querySelectorAll('.topbar :is(button, select, a), .composer-publish :is(button, select)')]
+        const overflow = [...document.querySelectorAll('.topbar :is(button, select, a), .composer-tools :is(button, select)')]
           .filter(node => node.getClientRects().length)
           .some(node => node.getBoundingClientRect().right > innerWidth + 1 || node.getBoundingClientRect().left < 0);
         return {
@@ -91,7 +91,7 @@ async function checkWorkspaceLayout(page, screenshots) {
           docked: Math.abs(bar.bottom - innerHeight) < 1 && bar.width === innerWidth,
           barHeight: bar.height,
           headerHeight: topbar.height,
-          primaryAboveNavigation: rect('.composer-publish .save-button-main').bottom <= bar.top,
+          primaryAboveNavigation: rect('.composer-send').bottom <= bar.top,
           modesVisible,
           cardWidth: card.width,
         };
