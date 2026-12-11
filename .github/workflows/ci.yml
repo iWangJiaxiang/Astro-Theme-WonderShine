@@ -11,19 +11,38 @@ permissions:
 jobs:
   simulator-diagnostics:
     if: inputs.simulator_diagnostics
-    runs-on: ubuntu-24.04
+    runs-on: macos-15
     permissions:
       actions: read
       contents: read
     steps:
       - uses: actions/download-artifact@v8.0.2
         with:
-          artifact-ids: '16486756779'
+          artifact-ids: '16487460522'
           run-id: '48710923820'
           github-token: ${{ github.token }}
           path: simulator-report
-      - name: Read simulator launch events
-        run: find simulator-report -name launch-diagnostics.log -exec tail -n 50 {} \;
+      - name: Inspect failed keyboard acceptance attachments
+        run: |
+          bundle=$(find simulator-report -name connection-large.xcresult -type d | head -1)
+          xcrun xcresulttool export attachments --path "$bundle" --output-path evidence
+          ls -lh evidence
+          jq -r '.[].attachments[] | [.suggestedHumanReadableName, .exportedFileName] | @tsv' evidence/manifest.json
+          for tree in evidence/*.txt; do
+            [[ -f "$tree" ]] || continue
+            head -c 1200 "$tree"
+          done
+          python3 - <<'PYTHON'
+          import base64, pathlib, shutil, subprocess
+          for item in pathlib.Path('evidence').iterdir():
+              if item.suffix in {'.png', '.jpeg', '.jpg', '.heic'}:
+                  subprocess.run(['sips','-Z','480','-s','format','jpeg',str(item),'--out','frame.jpg'], check=True)
+              elif item.suffix in {'.mp4','.mov'} and shutil.which('ffmpeg'):
+                  subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-sseof','-2','-i',str(item),'-frames:v','1','-vf','scale=400:-2','frame.jpg'], check=True)
+              else:
+                  continue
+              print('FRAME '+item.name+' '+base64.b64encode(pathlib.Path('frame.jpg').read_bytes()).decode())
+          PYTHON
   studio-mobile:
     if: ${{ !inputs.simulator_diagnostics }}
     runs-on: ubuntu-24.04
