@@ -176,7 +176,9 @@ async function checkTouchNavigation(page, screenshots) {
     await active('article');
     await phone.tap(tab('media'));
     await active('media');
-    await phone.waitForSelector('.media-card');
+    // Navigation restores focus and scroll after the asynchronous gallery loads.
+    await phone.waitForSelector('.media-library h1:focus');
+    await phone.waitForSelector('.media-browser[aria-busy=false] .media-card');
     await phone.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     assert.ok(await phone.evaluate(() => document.querySelector('.studio-footer').getBoundingClientRect().bottom <=
       document.querySelector('.mobile-tabbar').getBoundingClientRect().top + 1), 'The final page content clears the bar');
