@@ -26,7 +26,8 @@ jobs:
           github-token: ${{ github.token }}
           path: evidence
       - run: |
-          python3 - <<'PYTHON'
+          python3 -m pip install --quiet --target /tmp/ios-evidence pillow
+          PYTHONPATH=/tmp/ios-evidence python3 - <<'PYTHON'
           import base64, io, json, pathlib
           from PIL import Image
           directory = pathlib.Path('evidence/connection-large')
