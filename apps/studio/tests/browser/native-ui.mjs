@@ -923,8 +923,12 @@ try {
       assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('oauth-fixture-token')), false);
     }
     allowOAuthHttp = false;
+    const previousRepository = await page.$eval('.connection-url input', input => input.value);
     await click('连接自建创作中心');
     await page.click('.connection-brand .page-back');
+    assert.equal(await page.$eval('.connection-url input', input => input.value), previousRepository);
+    // The first-launch and clone scenarios start with a fresh connection form.
+    await restartNativeFixture();
   }
   await page.waitForSelector('.connection-url input');
   const submoduleOption = '.connection-form-fields input[type=checkbox]';
