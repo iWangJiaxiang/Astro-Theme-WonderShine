@@ -61,8 +61,10 @@ test('APK metadata must belong to the selected tag and identify one complete APK
     return Response.json(body);
   }, new AbortController().signal);
   assert.equal((await load(data)).size, 300);
+  const apkName = 'WonderShine-Studio-android-0.2.0.apk';
+  assert.equal((await load({ ...data, assets: [{ ...file, name: apkName }] })).name, apkName);
   for (const invalid of [{ ...data, version: '0.3.0' }, { ...data, assets: [file, file] },
-    ...[{ name: '../../app.apk' }, { sha256: 'bad' }, { size: 0 }].map(value => ({ ...data, assets: [{ ...file, ...value }] }))]) {
+    ...[{ name: '../../app.apk' }, { name: 'WonderShine-Studio-android-0.3.0.apk' }, { sha256: 'bad' }, { size: 0 }].map(value => ({ ...data, assets: [{ ...file, ...value }] }))]) {
     await assert.rejects(load(invalid), /manifest/);
   }
 });

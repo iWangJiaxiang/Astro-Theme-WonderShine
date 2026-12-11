@@ -196,7 +196,7 @@ test('collector refuses empty outputs and debug Android artifacts for a release'
     collect();
     const manifest = JSON.parse(await readFile(join(root, 'temp/studio-artifacts/android.json')));
     assert.equal(manifest.files.length, 1);
-    assert.match(manifest.files[0].name, /\.apk$/);
+    assert.equal(manifest.files[0].name, 'WonderShine-Studio-android-0.2.0.apk');
     assert.match(manifest.files[0].sha256, /^[0-9a-f]{64}$/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
@@ -243,11 +243,14 @@ else if (args[1] === 'upload') {
     await mkdir(join(root, 'apps/studio/src-tauri'), { recursive: true });
     await writeFile(join(root, 'apps/studio/src-tauri/tauri.conf.json'), JSON.stringify({ plugins: { updater: { pubkey: '' } } }));
     const platforms = ['linux-x64', 'linux-arm64', 'macos-x64', 'macos-arm64', 'windows-x64', 'windows-arm64', 'android', 'ios'];
+    const expectedInstallers = [];
     for (const platform of platforms) {
       await rm(join(root, 'bundle'), { recursive: true });
       await mkdir(join(root, 'bundle'));
       const files = platform === 'android' ? ['app-release.apk'] : platform === 'ios' ? ['app.ipa'] : platform.startsWith('linux') ? ['app.deb', 'app.rpm', 'app.AppImage'] : platform.startsWith('macos') ? ['app.dmg', 'app.app.tar.gz'] : ['app.exe'];
       for (const file of files) {
+        const extension = file.slice(file.indexOf('.'));
+        expectedInstallers.push(`WonderShine-Studio-${platform}-0.2.0${extension}`);
         const bundle = platform.startsWith('linux') ? file.split('.').pop().toLowerCase() : '';
         const directory = join(root, 'bundle', bundle);
         await mkdir(directory, { recursive: true });
@@ -269,13 +272,18 @@ else if (args[1] === 'upload') {
     assert.equal(state.release.draft, false);
     const updater = JSON.parse(await readFile(join(root, 'temp/studio-artifacts/studio-updater.json')));
     assert.equal(Object.keys(updater.platforms).length, 10);
-    assert.match(updater.platforms['linux-aarch64-rpm'].url, /studio-v0\.2\.0\/linux-arm64-app\.rpm$/);
+    assert.match(updater.platforms['linux-aarch64-rpm'].url, /studio-v0\.2\.0\/WonderShine-Studio-linux-arm64-0\.2\.0\.rpm$/);
     assert.equal(updater.platforms['darwin-x86_64-app'].signature, 'fixture signature');
     assert.equal(state.release.assets.some(a => a.name === 'studio-release.json'), false);
     run('preflight');
     run('publish');
     state = JSON.parse(await readFile(stateFile));
-    assert.equal(state.release.assets.some(a => a.name === 'studio-release.json'), true);
+    const expectedAssets = [...expectedInstallers, 'studio-updater.json', 'studio-release.json', 'SHA256SUMS'];
+    assert.deepEqual(state.release.assets.map(asset => asset.name).sort(), expectedAssets.sort());
+    const published = JSON.parse(await readFile(join(root, 'temp/studio-artifacts/studio-release.json')));
+    assert.deepEqual(published.assets.map(asset => asset.name).sort(), expectedInstallers.sort());
+    const checksums = await readFile(join(root, 'temp/studio-artifacts/SHA256SUMS'), 'utf8');
+    assert.deepEqual(checksums.trim().split('\n').map(line => line.split('  ')[1]).sort(), expectedInstallers);
     assert.throws(() => run('preflight'), /already complete/);
     assert.throws(() => run('publish'), /complete and immutable/);
     state.sha = 'another-source';

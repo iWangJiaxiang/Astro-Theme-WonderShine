@@ -20,7 +20,7 @@ for (const platform of expected) {
     if (!/^[a-zA-Z0-9._-]+$/.test(file.name) || !entries.includes(file.name)) throw new Error('Unsafe or missing asset');
     const digest = createHash('sha256').update(await readFile(join(root, file.name))).digest('hex');
     if (digest !== file.sha256) throw new Error(`Checksum mismatch: ${file.name}`);
-    assets.push({ ...file, platform });
+    if (!file.name.endsWith('.sig')) assets.push({ ...file, platform });
   }
   if (platform.includes('-')) Object.assign(platforms, await updaterPlatforms(manifest.files, root, platform, `https://github.com/${repository}/releases/download/${tag}/`));
   if (platform === 'android' && manifest.files.filter(file => /\.apk$/.test(file.name) && file.size > 0).length !== 1) throw new Error('Expected one universal Android APK');
