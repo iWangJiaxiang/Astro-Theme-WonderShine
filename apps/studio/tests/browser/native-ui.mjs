@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
-import { configureGestureEmulation, inspectGestureEnvironment, dragFinger, exerciseScroll, exercisePinch, exerciseLockedPinch } from './ui-audit-gestures.mjs';
+import { configureGestureEmulation, inspectGestureEnvironment, dragFinger, exerciseScroll, exercisePinch, exerciseLockedPinch, pinchWithTwoFingers } from './ui-audit-gestures.mjs';
 import { auditViewports } from './audit-viewports.mjs';
 import { mobileGitFixture } from './mobile-git-fixture.mjs';
 
@@ -822,6 +822,19 @@ try {
   await page.setUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36');
   await setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   await page.reload({waitUntil:'networkidle0'});await heading('连接创作工作区');
+  // A fixed scale is meaningful only if the same contacts zoom an ordinary page.
+  const webControl = await browser.newPage();
+  try {
+    await webControl.setViewport(page.viewport());
+    const webInput = await webControl.createCDPSession();
+    await configureGestureEmulation(webControl, webInput, { ...page.viewport(), mobile: true });
+    await webControl.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><main style="height:150vh">Studio</main>');
+    await pinchWithTwoFingers(webInput, { x: 195, y: 422 }, 25, 100);
+    await webControl.waitForFunction(() => visualViewport.scale > 1.1);
+  } finally {
+    await webControl.close();
+    await page.bringToFront();
+  }
   assert.deepEqual((await exerciseLockedPinch(page, gestureClient)).failures, [], 'Android app keeps a fixed page scale');
   assert.equal(await page.$('.connection-modes'), null, 'Mobile omits the single repository mode');
   await page.waitForSelector('.connection-url input', { visible: true });

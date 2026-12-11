@@ -233,21 +233,35 @@ export async function exercisePinch(page, client, onZoomed, onRestored) {
   return result;
 }
 
+export async function pinchWithTwoFingers(client, center, startRadius, endRadius) {
+  const contacts = radius => [
+    { id: 1, x: center.x - radius, y: center.y },
+    { id: 2, x: center.x + radius, y: center.y },
+  ];
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: contacts(startRadius) });
+  try {
+    for (let step = 1; step <= 10; step++) {
+      const radius = startRadius + (endRadius - startRadius) * step / 10;
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: contacts(radius) });
+    }
+  } finally {
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+}
+
 export async function exerciseLockedPinch(page, client) {
   const center = await gestureCenter(page);
   const read = () => page.evaluate(() => ({ scale: visualViewport.scale, width: visualViewport.width }));
   const before = await read();
   const samples = [];
   const failures = [];
-  for (const scaleFactor of [1.7, 0.65]) {
-    await client.send('Input.synthesizePinchGesture', {
-      ...center, scaleFactor, relativeSpeed: 800, gestureSourceType: 'touch',
-    });
+  for (const [start, end] of [[25, 100], [100, 25]]) {
+    await pinchWithTwoFingers(client, center, start, end);
     await settleLayout(page);
     const sample = await read();
     samples.push(sample);
     if (Math.abs(sample.scale - 1) > 0.01 || Math.abs(sample.width - before.width) > 1) {
-      failures.push({ type: 'native-page-scaled', scaleFactor, before, sample });
+      failures.push({ type: 'native-page-scaled', start, end, before, sample });
     }
   }
   return { before, samples, failures, status: failures.length ? 'failed' : 'passed' };
