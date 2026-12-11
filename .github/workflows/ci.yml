@@ -26,23 +26,26 @@ jobs:
         run: |
           bundle=$(find simulator-report -name connection-large.xcresult -type d | head -1)
           xcrun xcresulttool export attachments --path "$bundle" --output-path evidence
-          ls -lh evidence
-          jq -r '.[].attachments[] | [.suggestedHumanReadableName, .exportedFileName] | @tsv' evidence/manifest.json
-          for tree in evidence/*.txt; do
-            [[ -f "$tree" ]] || continue
-            head -c 1200 "$tree"
-          done
-          python3 - <<'PYTHON'
-          import base64, pathlib, shutil, subprocess
-          for item in pathlib.Path('evidence').iterdir():
-              if item.suffix in {'.png', '.jpeg', '.jpg', '.heic'}:
-                  subprocess.run(['sips','-Z','480','-s','format','jpeg',str(item),'--out','frame.jpg'], check=True)
-              elif item.suffix in {'.mp4','.mov'} and shutil.which('ffmpeg'):
-                  subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-sseof','-2','-i',str(item),'-frames:v','1','-vf','scale=400:-2','frame.jpg'], check=True)
-              else:
-                  continue
-              print('FRAME '+item.name+' '+base64.b64encode(pathlib.Path('frame.jpg').read_bytes()).decode())
-          PYTHON
+          tree=$(jq -r '.[].attachments[] | select(.suggestedHumanReadableName | startswith("App UI hierarchy")) | .exportedFileName' evidence/manifest.json | head -1)
+          cat "evidence/$tree"
+          cat > "$RUNNER_TEMP/sim-frame.swift" <<'SWIFT'
+          import AppKit
+          import AVFoundation
+          let asset = AVURLAsset(url: URL(fileURLWithPath: CommandLine.arguments[1]))
+          let generator = AVAssetImageGenerator(asset: asset)
+          generator.appliesPreferredTrackTransform = true
+          generator.maximumSize = CGSize(width: 330, height: 720)
+          for second in [5, 15] {
+              let frame = try generator.copyCGImage(at: CMTime(value: Int64(second), timescale: 1), actualTime: nil)
+              let bitmap = NSBitmapImageRep(cgImage: frame)
+              let jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.5])!
+              let data = jpeg.base64EncodedString()
+              for offset in stride(from: 0, to: data.count, by: 1400) {
+                  print("SIMFRAME", second, offset, String(data.dropFirst(offset).prefix(1400)))
+              }
+          }
+          SWIFT
+          swift "$RUNNER_TEMP/sim-frame.swift" evidence/*.mp4
   studio-mobile:
     if: ${{ !inputs.simulator_diagnostics }}
     runs-on: ubuntu-24.04
