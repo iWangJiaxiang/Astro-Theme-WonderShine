@@ -69,6 +69,18 @@ async function waitForScroll(page) {
   }));
 }
 
+export async function dragFinger(client, point, deltaY) {
+  const contact = offset => [{ x: point.x, y: Math.round(point.y + offset), id: 1 }];
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: contact(0) });
+  try {
+    for (let step = 1; step <= 8; step++) {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: contact(deltaY * step / 8) });
+    }
+  } finally {
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+}
+
 export async function exerciseScroll(page, client, { touch, onDown, onUp }) {
   const viewport = page.viewport();
   if (viewport) await configureGestureEmulation(page, client, { ...viewport, mobile:touch, hasTouch:touch });
@@ -135,10 +147,7 @@ export async function exerciseScroll(page, client, { touch, onDown, onUp }) {
         if (method === 'wheel') {
           await page.mouse.move(target.point.x,target.point.y);
           await page.mouse.wheel({ deltaY:direction*distance });
-        } else await client.send('Input.synthesizeScrollGesture', {
-          x:target.point.x, y:target.point.y, yDistance:-direction*distance,
-          gestureSourceType:'touch', speed:700, preventFling:true,
-        });
+        } else await dragFinger(client, target.point, -direction * distance);
         await waitForScroll(page);
       };
       const observation = { method, target:target.name, point:target.point, applicable:target.max > 3, before, diagnostic };

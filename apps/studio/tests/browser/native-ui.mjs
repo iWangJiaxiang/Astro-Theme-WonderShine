@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
-import { configureGestureEmulation, inspectGestureEnvironment, exerciseScroll, exercisePinch, exerciseLockedPinch } from './ui-audit-gestures.mjs';
+import { configureGestureEmulation, inspectGestureEnvironment, dragFinger, exerciseScroll, exercisePinch, exerciseLockedPinch } from './ui-audit-gestures.mjs';
 import { auditViewports } from './audit-viewports.mjs';
 import { mobileGitFixture } from './mobile-git-fixture.mjs';
 
@@ -999,8 +999,23 @@ try {
   await screenshot('phone-composer', false);
   await page.focus('.thread-composer textarea');
   assert.deepEqual((await exerciseLockedPinch(page, gestureClient)).failures, [], 'Pinching in the focused editor keeps the app at 1×');
+  await page.keyboard.sendCharacter('滚动正文\n'.repeat(30));
+  const bodyField = await page.$('.thread-composer textarea');
+  const from = await bodyField.evaluate(field => {
+    field.scrollIntoView({ block: 'center' });
+    field.setSelectionRange(0, 0);
+    field.scrollTop = 0;
+    const rect = field.getBoundingClientRect();
+    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.bottom - 10) };
+  });
+  await dragFinger(gestureClient, from, -55);
+  await page.waitForFunction(field => field.scrollTop > 0 && visualViewport.scale === 1, {}, bodyField);
+  await bodyField.focus();
+  await bodyField.evaluate(field => field.select());
+  await page.keyboard.press('Backspace');
   const editorScroll = await exerciseScroll(page, gestureClient, { touch: true });
   assert.deepEqual(editorScroll.failures, [], 'The editor page still scrolls by touch');
+  assert.ok(editorScroll.results.some(result => result.status === 'passed'), 'Measured actual page scrolling');
   assert.ok(await page.$eval('.composer-tools .choice-compact .choice-trigger', button => {
     const icon = button.querySelector('svg').getBoundingClientRect();
     const label = button.querySelector('span[id]').getBoundingClientRect();
