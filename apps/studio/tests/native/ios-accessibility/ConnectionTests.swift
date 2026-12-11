@@ -36,6 +36,14 @@ final class ConnectionTests: XCTestCase {
         for _ in 0..<4 where !field.isHittable { app.swipeUp() }
         XCTAssertTrue(field.isHittable)
         XCTAssertLessThanOrEqual(screenFrame(field).width, app.frame.width)
+        let fieldWidth = screenFrame(field).width
+        let labelHeight = screenFrame(label).height
+        for scale: CGFloat in [2.0, 0.5] {
+            webView.pinch(withScale: scale, velocity: scale > 1 ? 1.5 : -1.5)
+            XCTAssertEqual(screenFrame(field).width, fieldWidth, accuracy: 1, "Pinch changed the field width")
+            XCTAssertEqual(screenFrame(label).height, labelHeight, accuracy: 1, "Pinch changed the text size")
+            print("iOS pinch \(scale), field width \(screenFrame(field).width), label height \(screenFrame(label).height)")
+        }
         let target = screenFrame(field)
         let offset = CGVector(dx: target.midX - app.frame.minX, dy: target.midY - app.frame.minY)
         app.coordinate(withNormalizedOffset: .zero).withOffset(offset).tap()

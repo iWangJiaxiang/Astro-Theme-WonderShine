@@ -1,5 +1,5 @@
 name: Verify theme and Studio
-run-name: Confirm iOS startup with the original candidate app
+run-name: Verify Studio pinch and keyboard input in the installed iOS app
 on: workflow_dispatch
 permissions:
   actions: read
@@ -26,7 +26,7 @@ jobs:
         with:
           name: studio-app-ios
           github-token: ${{ github.token }}
-          run-id: 48561104911
+          run-id: 48698861356
           path: temp/studio-simulator
       - name: Launch the Xcode 27 app on the iOS 26 simulator
         run: |
