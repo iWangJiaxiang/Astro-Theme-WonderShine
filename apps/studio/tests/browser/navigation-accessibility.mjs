@@ -151,6 +151,7 @@ async function checkTouchNavigation(page, screenshots) {
     const tabY = await phone.$eval(tab('article'), node => node.getBoundingClientRect().top + 20);
     await swipe(220, 100, tabY);
     await active('thread');
+    assert.equal(await phone.$('.topbar .page-back'), null, 'Switching primary tabs keeps the left header slot empty');
     await swipe(8, 135, 200);
     await active('article');
     const row = '.content-library .content-row[data-path^="content/articles/"]';

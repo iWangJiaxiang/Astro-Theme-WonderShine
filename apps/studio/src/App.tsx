@@ -473,9 +473,12 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
         const folder = libraryView.value?.parentFolder?.();
         if (folder) return { label: folder.label, onClick: () => { if (canLeaveNow()) folder.onClick(); } };
       }
-      if (!document.value && tabs.some(tab => tab.id === view.value)) return null;
       const parent = parentPage.value;
       return parent && { label: pageName(parent), onClick: () => requestPageReturn(parent) };
+    });
+    const headerBackAction = computed(() => {
+      if (!localBack.value && !document.value && tabs.some(tab => tab.id === view.value)) return null;
+      return backAction.value;
     });
     function restoreParent(destination: Destination) {
       viewportPosition.remember(positionKey());
@@ -696,8 +699,8 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                   { className: classes("main-shell") },
                   element(
                     "header",
-                    { className: classes("topbar", { "has-page-back": !!backAction.value }) },
-                    <div className="topbar-back">{backAction.value && <PageBackButton {...backAction.value} />}</div>,
+                    { className: classes("topbar", { "has-page-back": !!headerBackAction.value }) },
+                    <div className="topbar-back">{headerBackAction.value && <PageBackButton {...headerBackAction.value} />}</div>,
                     <span className="topbar-title">{pageName({
                       view: view.value,
                       doc: document.value,
