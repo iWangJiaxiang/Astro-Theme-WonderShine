@@ -343,17 +343,6 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 .navigation-refresh[aria-disabled=true] { opacity: .5; cursor: default; }
 body:has(.media-dialog[open]) .topbar .navigation-refresh { visibility: hidden; }
 
-.library-filter-toggle { display: none; }
-@media (max-width: 480px) {
-  .library-filter-toggle {
-    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px;
-    padding: 6px 10px; border: 0; border-radius: 6px; background: var(--form-surface);
-    color: var(--wjx-fontcolor); text-align: start; font-size: 13px;
-  }
-  .library-filter-toggle .filter-selection { margin-inline-start: 8px; color: var(--studio-muted); }
-  .library-filter-toggle[aria-expanded="false"] ~ .choice-field { display: none; }
-}
-
 @media (max-width: 480px) {
   .editing-page-settings > .page-heading > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
   .editing-page-settings > .page-heading h1 { margin: 0; }

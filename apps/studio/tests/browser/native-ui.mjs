@@ -855,7 +855,7 @@ try {
   assert.equal(await page.$('.connection-modes'), null, 'Mobile omits the single repository mode');
   await page.waitForSelector('.connection-url input', { visible: true });
   await click('连接自建创作中心'); await page.waitForSelector('input[placeholder="https://studio.example.com"]');
-  await page.click('.connection-brand .page-back'); await page.waitForSelector('.connection-url input');
+  await page.click('.connection-titlebar .page-back'); await page.waitForSelector('.connection-url input');
   assert.equal(await page.$('.folder-picker'), null, 'Returning from remote service uses the mobile repository URL mode');
 
   await page.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1');
@@ -925,7 +925,7 @@ try {
     allowOAuthHttp = false;
     const previousRepository = await page.$eval('.connection-url input', input => input.value);
     await click('连接自建创作中心');
-    await page.click('.connection-brand .page-back');
+    await page.click('.connection-titlebar .page-back');
     assert.equal(await page.$eval('.connection-url input', input => input.value), previousRepository);
     // The first-launch and clone scenarios start with a fresh connection form.
     await restartNativeFixture();

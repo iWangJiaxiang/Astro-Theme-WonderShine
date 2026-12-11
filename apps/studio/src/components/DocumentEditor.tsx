@@ -1620,7 +1620,10 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                   <button type="button" className="primary composer-send"
                     disabled={emptyThread.value || busy.value || translating.value || creatingTopic.value || aiWorking.value || saveMode.value === "branch"}
                     title={t(canPublishThread.value ? "发布动态" : "设为可发布")}
-                    onClick={() => { if (canPublishThread.value) void publishThread(); else void saveLocalized(false); }}>
+                    onClick={() => {
+                      if (canPublishThread.value) void publishThread();
+                      else void saveLocalized(false);
+                    }}>
                     {t(canPublishThread.value ? "发布" : "设为可发布")}
                   </button>,
                 ) : null,

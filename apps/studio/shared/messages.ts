@@ -65,6 +65,7 @@ export const english: Record<string, string> = {
   "返回工作台": "Back to dashboard",
   "正文编辑": "Edit body",
   "搜索系列": "Search series",
+  "无法识别语言，请选择已有语言或输入有效的语言标识。": "Select a language or enter a valid language tag.",
   "切换语言": "Switch language",
   "待发布": "Ready to publish",
   "更改已发送到仓库": "Changes sent to the repository",

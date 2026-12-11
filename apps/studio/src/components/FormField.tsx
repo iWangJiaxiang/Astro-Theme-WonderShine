@@ -11,7 +11,7 @@ import {
 import { isBackupImageField, isImageField } from "../../shared/media";
 import type { Json } from "../../shared/types";
 import { formContext } from "../form-context";
-import { t } from "../i18n";
+import { languageName, t } from "../i18n";
 import { emojiChoices, glyphs, iconChoices, symbolChoices } from "../icons";
 import {
   classes,
@@ -63,8 +63,12 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
         : "public",
     );
     const text = computed(() => String(props.modelValue ?? ""));
-    const choiceOptions = computed(() =>
-      isPostReference(props.name)
+    const choiceOptions = computed(() => {
+      if (props.name === "default_language") {
+        const codes = new Set([text.value, "zh-CN", "zh-TW", "en", "ja", "ko", "fr", "de", "es"]);
+        return [...codes].filter(Boolean).map(value => ({ value, label: languageName(value) }));
+      }
+      return isPostReference(props.name)
         ? [
             { value: "", label: t("不指定文章") },
             ...(context?.posts.value || []),
@@ -72,8 +76,8 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
         : fieldChoices(props.name)?.map((option) => ({
             ...option,
             label: t(option.label),
-          })),
-    );
+          }));
+    });
     const parts = computed(() => dateParts(text.value));
     const colorValid = computed(
       () => !text.value || CSS.supports("color", text.value),
@@ -142,6 +146,11 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
               name: props.name,
               label: label.value,
               options: choiceOptions.value,
+              createOption: props.name === "default_language" ? async (value: string) => {
+                try { Intl.getCanonicalLocales(value); }
+                catch { throw new Error(t("无法识别语言，请选择已有语言或输入有效的语言标识。")); }
+                return { value, label: languageName(value) };
+              } : undefined,
               disabled:
                 props.disabled ||
                 (isPostReference(props.name) &&
