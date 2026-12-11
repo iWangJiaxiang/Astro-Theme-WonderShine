@@ -76,7 +76,9 @@ export async function releaseApk(release: AppRelease, repository: string, reques
   if (!response.ok) throw new Error('Invalid release response');
   const data = await response.json();
   if (data.tag !== tag || data.version !== release.version || !Array.isArray(data.assets)) throw new Error('Invalid APK manifest');
-  const apks = data.assets.filter((asset: ApkAsset & { platform: string }) => asset?.platform === 'android' && /^android-[\w.-]+\.apk$/.test(asset.name));
+  const apkName = `WonderShine-Studio-android-${release.version}.apk`;
+  const apks = data.assets.filter((asset: ApkAsset & { platform: string }) =>
+    asset?.platform === 'android' && (asset.name === apkName || /^android-[\w.-]+\.apk$/.test(asset.name)));
   if (apks.length !== 1 || !Number.isSafeInteger(apks[0].size) || apks[0].size < 1 || !/^[0-9a-f]{64}$/.test(apks[0].sha256)) throw new Error('Invalid APK manifest');
   return apks[0];
 }

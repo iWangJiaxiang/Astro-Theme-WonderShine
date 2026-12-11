@@ -89,7 +89,9 @@ with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temporary:
     tag = "studio-v" + baseline
     release = json.loads(run("gh", "api", "repos/" + os.environ["GITHUB_REPOSITORY"] + "/releases/tags/" + tag))
     require(not release["draft"] and not release["prerelease"] and any(a["name"] == "studio-release.json" for a in release["assets"]), "Incomplete baseline release")
-    asset, = [a for a in release["assets"] if a["name"].startswith(platform + "-") and a["name"].endswith(ext)]
+    expected_name = f"WonderShine-Studio-{platform}-{baseline}{ext}"
+    asset, = [a for a in release["assets"] if a["name"] == expected_name or
+              (a["name"].startswith(platform + "-") and a["name"].endswith(ext))]
     run("gh", "release", "download", tag, "--pattern", asset["name"], "--dir", root)
     old = root / asset["name"]
     require("sha256:" + hashlib.sha256(old.read_bytes()).hexdigest() == asset["digest"], "Public installer digest mismatch")

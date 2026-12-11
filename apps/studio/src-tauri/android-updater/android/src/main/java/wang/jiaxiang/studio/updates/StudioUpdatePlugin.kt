@@ -119,7 +119,8 @@ class StudioUpdatePlugin(private val host: Activity) : Plugin(host) {
     fun download(invoke: Invoke) = task(invoke, "DOWNLOAD_FAILED") {
         val args = invoke.parseArgs(DownloadArgs::class.java)
         require(Regex("""(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)""").matches(args.version))
-        require(Regex("""android-[A-Za-z0-9._-]+\.apk""").matches(args.name))
+        val apkName = "WonderShine-Studio-android-${args.version}.apk"
+        require(args.name == apkName || Regex("""android-[A-Za-z0-9._-]+\.apk""").matches(args.name))
         require(Regex("[0-9a-f]{64}").matches(args.sha256) && args.size in 1L..Int.MAX_VALUE.toLong())
         cache.mkdirs()
         val ready = File(cache, args.sha256 + ".apk")
