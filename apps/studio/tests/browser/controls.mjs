@@ -32,6 +32,11 @@ export function chooser(page) {
     if (await page.$(trigger)) {
       await page.locator(trigger).click();
       await page.waitForSelector('.selection-dialog[open]');
+      if (await page.$('.anchored-choice-menu[open]')) {
+        await page.click(`.anchored-choice-menu .series-option[value="${value}"]`);
+        await page.waitForSelector('.anchored-choice-menu', { hidden: true });
+        return;
+      }
       await page.waitForSelector(`.selection-dialog[open] input[value="${value}"]`);
       await page.click(`.selection-dialog[open] input[value="${value}"]`);
       await page.click('.selection-dialog[open] .selection-footer button');

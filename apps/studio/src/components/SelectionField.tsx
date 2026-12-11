@@ -155,8 +155,9 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
       const anchor = trigger.value;
       if (!props.anchored || !anchor) return;
       const viewport = window.visualViewport;
+      const triggerButton = anchor;
       function place() {
-        const bounds = anchor!.getBoundingClientRect();
+        const bounds = triggerButton.getBoundingClientRect();
         const width = viewport?.width ?? window.innerWidth;
         const height = viewport?.height ?? window.innerHeight;
         menu.style.width = Math.min(bounds.width, width - 16) + "px";
@@ -604,7 +605,12 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                           className: classes("selection-result-options", { "radio-options": !props.multiple }),
                         },
                         renderList(filtered.value).map((option) =>
-                          element(
+                          props.anchored ? <button key={option.value} type="button" value={option.value}
+                            className="series-option" aria-pressed={checkedValues.value.has(option.value)}
+                            onClick={() => { publish([option.value]); close(option.value); }}>
+                            <span>{option.label}</span>
+                            {checkedValues.value.has(option.value) && <Icon name="check" size={16} />}
+                          </button> : element(
                             "label",
                             {
                               key: option.value,
@@ -648,7 +654,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                           : null,
                       ),
                     ),
-                    element(
+                    !props.anchored && element(
                       "div",
                       { className: classes("selection-footer") },
                       element(

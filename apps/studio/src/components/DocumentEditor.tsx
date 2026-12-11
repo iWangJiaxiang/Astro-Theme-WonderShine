@@ -2153,28 +2153,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     element(
                       "div",
                       { className: classes("composer-publish") },
-                      element(
-                        "label",
-                        { className: classes("autosave-control"), hidden: !threadAdvanced.value },
-                        element("span", null, t("自动保存")),
-                        element(
-                          "select",
-                          {
-                            value: autosaveSeconds.value ?? "",
-                            "aria-label": t("自动保存间隔"),
-                            onChange: domEvent(($event: Event) => {
-                              autosaveSeconds.value = modelValue(
-                                $event.target as HTMLSelectElement,
-                                autosaveSeconds.value,
-                              );
-                            }),
-                          },
-                          element("option", { value: 0 }, t("已关闭")),
-                          element("option", { value: 30 }, t("每 30 秒")),
-                          element("option", { value: 300 }, t("每 5 分钟")),
-                          element("option", { value: 1800 }, t("每 30 分钟")),
-                        ),
-                      ),
+                      autosaveControl(),
                       saveAction(),
                     ),
                   )

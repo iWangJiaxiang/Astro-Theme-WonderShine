@@ -73,6 +73,14 @@ try {
    const issues=await page.evaluate(()=>{
     const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
     const bad=[];
+    const header = document.querySelector('.topbar');
+    const title = header?.querySelector('.topbar-title');
+    if (title) {
+      const bounds = header.getBoundingClientRect();
+      const text = title.getBoundingClientRect();
+      const offset = (text.left + text.right - bounds.left - bounds.right) / 2;
+      if (Math.abs(offset) > 1) bad.push({ type: 'header-title-off-center', offset });
+    }
     if(document.documentElement.scrollWidth>innerWidth+1)bad.push({type:'page-overflow',width:document.documentElement.scrollWidth});
     for(const e of document.querySelectorAll('input:not([type=hidden]):not([type=file]),select,textarea,dialog[open]')){
      if(!visible(e)||e.closest('[inert]')||document.querySelector('dialog[open]')&&!e.closest('dialog[open]')||getComputedStyle(e).position==='absolute')continue;
@@ -241,6 +249,13 @@ try {
     await page.waitForSelector('.creation-dialog input[aria-invalid=true]');
     assert.equal(await page.$eval('.creation-dialog button.primary', b => b.disabled), true);
     await capture('create-article-invalid');
+  }
+  if (kind === '文章') {
+    await page.click('button[name="article-collection"]');
+    await page.waitForSelector('.anchored-choice-menu[open]');
+    await capture('article-series-menu');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.anchored-choice-menu', { hidden: true });
   }
   if(kind==='页面'){await page.click('button[name="page-template"]');await page.waitForSelector('.selection-dialog[open]');await capture('select-template');await closeDialog();}
   await click('取消');

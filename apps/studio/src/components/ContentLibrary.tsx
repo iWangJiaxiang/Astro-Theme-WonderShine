@@ -617,7 +617,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
                 <Icon name="search" size={18} />
                 <input id={searchId} value={search.value} aria-label={t("搜索内容")}
                   placeholder={t(props.kind === "collection" ? "搜索系列、专辑和章节…" : "搜索标题、标签或分类…")}
-                  onChange={event => {
+                  onInput={event => {
                     const value = event.currentTarget.value;
                     editInitialList({ search: value });
                     search.value = value;
