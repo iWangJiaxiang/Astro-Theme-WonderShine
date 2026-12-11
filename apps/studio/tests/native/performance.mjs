@@ -264,7 +264,7 @@ const firstRun = [
   ['article-list', { action: 'click', target: '#studio-navigation button', targetText: '文章', ready: '.content-library .content-row' }],
   ['article-open', { action: 'click', target: '.content-library .content-row', ready: '.markdown-source' }],
   ['rich-editor', { action: 'click', target: '.editor-tabs button', targetText: '可视化编辑', ready: '.vditor-ir [contenteditable=true]' }],
-  ['source-editor', { action: 'click', target: '.editor-tabs button', targetText: 'Markdown 源码', ready: '.markdown-source' }],
+  ['source-editor', { action: 'click', target: '.editor-tabs button:first-child', ready: '.markdown-source' }],
   ['editor-input', { action: 'type', target: '.markdown-source', ready: 'typed' }],
   ['editor-save', { action: 'click', target: '.editor-save-actions button.save-button-main', ready: '.notice.success' }],
   ['thread-list', { action: 'click', target: '#studio-navigation button', targetText: '动态', ready: 'main .content-row' }],

@@ -1069,7 +1069,7 @@ try {
     };
     requestAnimationFrame(tick);
   });
-  await click('发布动态');
+  await page.locator('.thread-composer .composer-send').click();
   await page.waitForSelector('dialog.publish-dialog[open] ul li');
   const frames = await page.evaluate(() => { const result = window.gitFrames; delete window.gitFrames; return result; });
   assert.ok(gitInspections > inspectionsBeforeReview, 'The mobile review runs in the linked libgit2 engine');
@@ -1087,7 +1087,7 @@ try {
   assert.equal(await page.$('dialog.publish-dialog[open]'), null);
   assert.equal(await page.$eval('.thread-composer textarea', input => input.value), 'Phone publication fixture');
   const scansBeforePublish = worktreeScans;
-  await click('发布动态');
+  await page.locator('.thread-composer .composer-send').click();
   await page.waitForFunction(() => document.querySelector('.publish-actions .primary')?.textContent === '确认发布');
   const remoteArgs = ['--git-dir=' + join(base, 'remote.git')];
   assert.equal(execFileSync('git', [...remoteArgs, 'log', '-1', '--format=%s', 'release/blog']).toString().trim(), 'initial');
@@ -1238,7 +1238,7 @@ try {
     await page.waitForSelector('.thread-composer textarea');
     await page.type('.thread-composer textarea', 'CNB publication after reauthorization');
     await page.click('.composer-tools > button[aria-expanded=false]');
-    await click('发布动态');
+    await page.locator('.thread-composer .composer-send').click();
     await click('确认发布');
     await page.waitForSelector('.publish-dialog .account-reauthorize button');
     await screenshot('cnb-publish-expired', false);
