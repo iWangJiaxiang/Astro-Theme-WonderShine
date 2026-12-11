@@ -717,6 +717,9 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                     element(
                       "div",
                       { className: classes("row topbar-actions") },
+                      data.value?.workspace && data.value.workspaceCanSync !== false && !reauthentication.value
+                        ? <HeaderPublish key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.value.saveScope])}
+                            disabled={pendingMutations.value > 0 || mediaUploading.value} /> : null,
                       <span className="nav-refresh-slot" ref={domRef(refreshHost)}>
                         {document.value && editorView.value?.refresh &&
                           <NavigationRefresh label="刷新内容"
@@ -725,9 +728,6 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                         {!document.value && ["home", "more", "help", "appearance"].includes(view.value) &&
                           <NavigationRefresh label="刷新页面" followsWorkspace busy={loadingSite.value || loadingArticles.value} onRefresh={reloadWorkspace} />}
                       </span>,
-                      data.value?.workspace && data.value.workspaceCanSync !== false && !reauthentication.value
-                        ? <HeaderPublish key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.value.saveScope])}
-                            disabled={pendingMutations.value > 0 || mediaUploading.value} /> : null,
                       data.value?.quickSync && data.value.workspaceCanSync !== false ? <QuickSync
                         key={JSON.stringify([session.value.identity.id, session.value.identity.method, data.value.saveScope])}
                         action={navigationGit} editing={() => dirty.value || mediaUploading.value || pendingMutations.value > 0 || !!editorView.value?.isBusy?.()} onManage={() => navigate("workspace")} /> : null,
