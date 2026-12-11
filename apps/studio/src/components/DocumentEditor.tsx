@@ -97,7 +97,7 @@ type Props = {
   initial?: Record<string, Json>;
   initialBody?: string;
   embedded?: boolean;
-  backLabel?: string;
+  backInTopbar?: boolean;
 };
 type Events = {
   dirty: [value: boolean];
@@ -723,6 +723,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
       refreshing: () => choicesLoading.value || loading.value,
       flush,
       forget,
+      save,
       isBusy: () =>
         busy.value ||
         translating.value ||
@@ -1047,7 +1048,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                 t("重试"),
               ),
               " ",
-              element(
+              !props.backInTopbar && element(
                 "button",
                 {
                   className: classes("text-button"),
@@ -1055,7 +1056,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     emit("back");
                   }),
                 },
-                t(props.backLabel || "← 返回内容库"),
+                t("← 返回内容库"),
               ),
             )
           : element(
@@ -1074,7 +1075,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     element(
                       "div",
                       null,
-                      element(
+                      !props.backInTopbar && element(
                         "button",
                         {
                           className: classes("text-button"),
@@ -1082,7 +1083,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                             emit("back");
                           }),
                         },
-                        t(props.backLabel || "← 返回内容库"),
+                        t("← 返回内容库"),
                       ),
                       element(
                         "h1",

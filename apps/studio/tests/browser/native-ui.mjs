@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
-import { configureGestureEmulation, inspectGestureEnvironment, exerciseScroll, exercisePinch } from './ui-audit-gestures.mjs';
+import { configureGestureEmulation, inspectGestureEnvironment, exerciseScroll, exercisePinch, exerciseLockedPinch } from './ui-audit-gestures.mjs';
 import { auditViewports } from './audit-viewports.mjs';
 import { mobileGitFixture } from './mobile-git-fixture.mjs';
 
@@ -397,7 +397,10 @@ try {
         // Independent exercises preserve pinch coverage even if scroll setup/input fails.
         for (const [phase, exercise] of [
           ['scroll', () => exerciseScroll(page, gestureClient, { touch:true })],
-          ['pinch', () => exercisePinch(page, gestureClient)],
+          ['pinch', async () => {
+            const mobileDevice = await page.evaluate(() => /Android|iPhone|iPad|iPod/.test(navigator.userAgent));
+            return mobileDevice ? exerciseLockedPinch(page, gestureClient) : exercisePinch(page, gestureClient);
+          }],
         ]) {
           try {
             record[phase] = await exercise();
@@ -545,6 +548,28 @@ try {
   assert.match(await page.$eval('.thread-composer .notice.success', node => node.textContent), /已保存到本地工作区，站点构建并部署后可见/);
   assert.equal(await page.$eval('.thread-composer .save-button-main', button => button.textContent), '保存更改');
   console.log('PASS: local thread draft, ready-to-publish badge and deployment notice.');
+  await page.$$eval('.content-row', (rows, text) => rows.find(row => row.textContent.includes(text)).click(), localThread);
+  await click('编辑动态');
+  const source = '.thread-editor .markdown-source';
+  await page.waitForSelector(source);
+  await page.click('.topbar .thread-return');
+  await click('编辑动态');
+  await page.waitForSelector(source);
+  await page.type(source, '待保存');
+  await page.click('.topbar .thread-return');
+  await click('继续编辑');
+  assert.ok(await page.$eval(source, input => input.value.includes('待保存')));
+  await page.click('.topbar .thread-return');
+  await click('保存并返回');
+  await page.waitForFunction(() => document.querySelector('.thread-reading-body')?.textContent.includes('待保存'));
+  await click('编辑动态');
+  await page.waitForSelector(source);
+  await page.type(source, '应放弃');
+  await page.click('.topbar .thread-return');
+  await click('放弃修改并返回');
+  await page.waitForSelector('.thread-reading-body');
+  assert.ok(!await page.$eval('.thread-reading-body', node => node.textContent.includes('应放弃')));
+  console.log('PASS: thread return, continue editing, save and return, discard and return.');
   await click('工作区同步'); await page.waitForSelector('.workspace-status-grid');
   assert.equal(await page.$$eval('button', buttons => buttons.find(b => b.textContent.trim() === '同步 Git').disabled), true, 'local repository without a remote disables sync');
   await click('切换工作区'); await heading('连接创作工作区');
@@ -797,6 +822,7 @@ try {
   await page.setUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36');
   await setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   await page.reload({waitUntil:'networkidle0'});await heading('连接创作工作区');
+  assert.deepEqual((await exerciseLockedPinch(page, gestureClient)).failures, [], 'Android app keeps a fixed page scale');
   assert.equal(await page.$('.connection-modes'), null, 'Mobile omits the single repository mode');
   await page.waitForSelector('.connection-url input', { visible: true });
   await click('连接自建创作中心'); await page.waitForSelector('input[placeholder="https://studio.example.com"]');
@@ -806,9 +832,12 @@ try {
   await page.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1');
   await restartNativeFixture(); await heading('连接创作工作区');
   assert.equal(await page.$eval('html', node => node.dataset.nativeMobile), 'true');
-  assert.doesNotMatch(await page.$eval('meta[name=viewport]', node => node.content), /maximum-scale=1|user-scalable=no/);
-  assert.equal(await page.evaluate(() => {const event = new Event('gesturestart', {cancelable:true}); document.dispatchEvent(event); return event.defaultPrevented;}), false, 'Intentional magnification is not cancelled');
+  assert.match(await page.$eval('meta[name=viewport]', node => node.content), /maximum-scale=1/);
+  assert.equal(await page.evaluate(() => {const event = new Event('gesturestart', {cancelable:true}); document.dispatchEvent(event); return event.defaultPrevented;}), true, 'iOS app cancels WebKit page magnification');
+  assert.deepEqual((await exerciseLockedPinch(page, gestureClient)).failures, [], 'iOS app shell keeps a fixed page scale');
   assert.ok(await page.$eval('.connection-url input', node => parseFloat(getComputedStyle(node).fontSize) >= 16), 'iOS inputs avoid focus zoom');
+  await page.focus('.connection-url input');
+  assert.equal(await page.evaluate(() => visualViewport.scale), 1, 'Focusing the repository field keeps the page scale');
   if (process.env.STUDIO_TEST_OAUTH === 'fixture') {
     assert.ok(await page.$eval('.account-login button', node => node.getBoundingClientRect().height >= 44));
 
@@ -968,6 +997,10 @@ try {
   await page.waitForFunction(() => !!document.querySelector('.topbar button.navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]'));
   await Promise.race([openedSite, new Promise((_, reject) => { const deadline = setTimeout(() => reject(new Error('Native URL handler did not receive the site URL')), 5000); deadline.unref(); })]);
   await screenshot('phone-composer', false);
+  await page.focus('.thread-composer textarea');
+  assert.deepEqual((await exerciseLockedPinch(page, gestureClient)).failures, [], 'Pinching in the focused editor keeps the app at 1×');
+  const editorScroll = await exerciseScroll(page, gestureClient, { touch: true });
+  assert.deepEqual(editorScroll.failures, [], 'The editor page still scrolls by touch');
   assert.ok(await page.$eval('.composer-tools .choice-compact .choice-trigger', button => {
     const icon = button.querySelector('svg').getBoundingClientRect();
     const label = button.querySelector('span[id]').getBoundingClientRect();

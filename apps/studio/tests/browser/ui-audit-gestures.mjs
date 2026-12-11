@@ -223,3 +223,23 @@ export async function exercisePinch(page, client, onZoomed, onRestored) {
   result.status = result.failures.length ? 'failed' : 'passed';
   return result;
 }
+
+export async function exerciseLockedPinch(page, client) {
+  const center = await gestureCenter(page);
+  const read = () => page.evaluate(() => ({ scale: visualViewport.scale, width: visualViewport.width }));
+  const before = await read();
+  const samples = [];
+  const failures = [];
+  for (const scaleFactor of [1.7, 0.65]) {
+    await client.send('Input.synthesizePinchGesture', {
+      ...center, scaleFactor, relativeSpeed: 800, gestureSourceType: 'touch',
+    });
+    await settleLayout(page);
+    const sample = await read();
+    samples.push(sample);
+    if (Math.abs(sample.scale - 1) > 0.01 || Math.abs(sample.width - before.width) > 1) {
+      failures.push({ type: 'native-page-scaled', scaleFactor, before, sample });
+    }
+  }
+  return { before, samples, failures, status: failures.length ? 'failed' : 'passed' };
+}

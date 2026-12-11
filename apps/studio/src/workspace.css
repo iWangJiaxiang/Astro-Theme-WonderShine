@@ -42,6 +42,20 @@ details[open] > .content-group-summary > .content-group-action > .when-open { di
    block size must follow both rows, including tablet widths above the drawer. */
 .topbar { height: auto; min-height: 64px; row-gap: 12px; }
 .topbar { min-height: 64px; padding-inline: max(32px, calc((100% - 1510px) / 2 + 32px)); }
+.thread-editor-topbar { position: sticky; top: 0; z-index: 11; }
+.thread-return {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  background: var(--wjx-background);
+  color: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.thread-return:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
 .language-short, .visit-site > svg { display: none; }
 .main-content { padding: 28px 32px; }
 .page-heading { margin-bottom: 20px; }

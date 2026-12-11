@@ -1,5 +1,5 @@
 /* Scoped to the installed mobile app; browser accessibility remains unchanged. */
-html[data-native-mobile] { touch-action: pan-x pan-y pinch-zoom; -webkit-text-size-adjust: 100%; }
+html[data-native-mobile] { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
 html[data-native-platform=ios] { -webkit-text-size-adjust: var(--native-text-scale, 100%); }
 /* Keep the system-size measurement independent of the text scaling it controls. */
 .native-system-font { -webkit-text-size-adjust: none; position: fixed; visibility: hidden; pointer-events: none; width: 1em; font: -apple-system-body; }

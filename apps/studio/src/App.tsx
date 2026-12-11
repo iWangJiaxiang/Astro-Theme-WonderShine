@@ -89,6 +89,8 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
     const editorView = ref<{
       flush: () => void;
       isBusy?: () => boolean;
+      save?: () => Promise<boolean>;
+      forget?: () => void;
       refresh?: () => void;
       refreshing?: () => boolean;
     } | null>(null);
@@ -393,7 +395,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       }
     }
     onMounted(checkSession);
-    function leave() {
+    function canLeaveNow() {
       if (pendingMutations.value || libraryBusy.value || editorView.value?.isBusy?.()) {
         alert(t("正在保存或生成译文，请稍候。"));
         return false;
@@ -402,6 +404,10 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
         alert(t("图片正在上传，请完成后再离开。"));
         return false;
       }
+      return true;
+    }
+    function leave() {
+      if (!canLeaveNow()) return false;
       editorView.value?.flush();
       return (
         !dirty.value ||
@@ -434,6 +440,10 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       }];
     }
     function swipeBack() {
+      if (editingThread.value) {
+        requestThreadReturn();
+        return;
+      }
       const destination = previous.value.at(-1);
       if (!destination || !leave()) return;
       viewportPosition.remember(positionKey());
@@ -559,6 +569,31 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
         open(document.value.path);
       else navigate(view.value);
     }
+    const editingThread = computed(() => document.value?.mode === "edit" && document.value.path.startsWith("content/threads/"));
+    const returnDialogPath = ref("");
+    function returnFromThread(toList: boolean) {
+      if (toList) navigate("thread");
+      else if (document.value) open(document.value.path);
+    }
+    function requestThreadReturn() {
+      if (!document.value || !canLeaveNow()) return;
+      editorView.value?.flush();
+      if (dirty.value) returnDialogPath.value = document.value.path;
+      else returnFromThread(!!document.value.initial);
+    }
+    async function finishThreadReturn(discard: boolean) {
+      const editor = editorView.value;
+      if (!editor || !document.value || !canLeaveNow()) return;
+      const toList = !!document.value.initial;
+      const currentSession = session.value;
+      returnDialogPath.value = "";
+      if (discard) editor.forget?.();
+      else if (!await editor.save?.()) return;
+      if (editorView.value !== editor || session.value !== currentSession) return;
+      editor.flush();
+      if (!dirty.value) returnFromThread(toList);
+    }
+    watch([session, () => document.value?.path, () => document.value?.mode], () => { returnDialogPath.value = ""; });
     async function logout() {
       if (!leave()) return;
       const previousSession = session.value;
@@ -637,11 +672,15 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                   { className: classes("main-shell") },
                   element(
                     "header",
-                    { className: classes("topbar") },
+                    { className: classes("topbar", { "thread-editor-topbar": editingThread.value }) },
                     element(
                       "div",
                       { className: classes("row") },
-                      element(
+                      editingThread.value ? <button type="button" className="thread-return" onClick={requestThreadReturn}
+                        aria-label={t(document.value?.initial ? "返回动态列表" : "返回动态详情")}>
+                        <Icon name="chevron-left" size={16} />
+                        {t(document.value?.initial ? "动态列表" : mobileNavigation.value ? "详情" : "动态详情")}
+                      </button> : element(
                         "span",
                         { className: classes("muted") },
                         t("创作中心"),
@@ -658,7 +697,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                           ? t(
                               document.value.mode === "detail"
                                 ? "动态详情"
-                                : "编辑内容",
+                                : editingThread.value ? "编辑动态" : "编辑内容",
                             )
                           : view.value === "home"
                             ? t("工作台")
@@ -792,12 +831,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                         ? element(DocumentEditor, {
                             ref: domRef(editorView),
                             key: `edit:${document.value.path}`,
-                            backLabel:
-                              document.value.path.startsWith(
-                                "content/threads/",
-                              ) && !document.value.initial
-                                ? "← 返回动态详情"
-                                : undefined,
+                            backInTopbar: editingThread.value,
                             path: document.value.path,
                             initial: document.value.initial,
                             initialBody: document.value.initialBody,
@@ -1197,6 +1231,19 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                   ),
                 ),
               )}</NavigationGitSync.Provider>,
+        editingThread.value && returnDialogPath.value === document.value?.path && session.value
+          ? <Modal className="creation-modal" labelledBy="thread-return-title" initialFocus=".continue-editing"
+              onCancel={() => { returnDialogPath.value = ""; }}>
+              <div className="card modal">
+                <h2 id="thread-return-title">{t("有未保存的更改")}</h2>
+                <p>{t(document.value?.initial ? "返回动态列表前，是否保存这条动态？" : "返回动态详情前，是否保存这次修改？")}</p>
+                <div className="row">
+                  <button type="button" className="primary" onClick={() => void finishThreadReturn(false)}>{t("保存并返回")}</button>
+                  <button type="button" className="secondary continue-editing" onClick={() => { returnDialogPath.value = ""; }}>{t("继续编辑")}</button>
+                  <button type="button" className="text-button danger" onClick={() => void finishThreadReturn(true)}>{t("放弃修改并返回")}</button>
+                </div>
+              </div>
+            </Modal> : null,
         reauthentication.value && session.value
           ? element(
               Modal,
