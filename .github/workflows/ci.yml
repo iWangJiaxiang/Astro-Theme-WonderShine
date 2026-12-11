@@ -1,5 +1,5 @@
 name: Verify theme and Studio
-run-name: Verify Studio pinch and keyboard input in the installed iOS app
+run-name: Verify Studio keyboard input at both text sizes
 on: workflow_dispatch
 permissions:
   actions: read
@@ -16,6 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          ref: 63f2fc4f5909b693eeec0979ae7963d876fcc939
           persist-credentials: false
       - uses: actions/setup-node@v7.1.0
         with:
@@ -26,7 +27,7 @@ jobs:
         with:
           name: studio-app-ios
           github-token: ${{ github.token }}
-          run-id: 48698861356
+          run-id: 48710923820
           path: temp/studio-simulator
       - name: Launch the Xcode 27 app on the iOS 26 simulator
         run: |
