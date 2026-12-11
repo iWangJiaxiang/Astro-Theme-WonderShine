@@ -8,7 +8,7 @@ import { withSnapshotLocks } from './snapshot-queue';
 import { createNativeSnapshotStore } from './summary-store';
 
 export type MediaSource = [mtime: number, birthtime: number, size: number, inode: number];
-type Snapshot = { version: 1; scope: string; listing: MediaListing; sources?: Record<string, MediaSource> };
+type Snapshot = { version: 2; scope: string; listing: MediaListing; sources?: Record<string, MediaSource> };
 
 export function mediaSource({ mtimeMs, ctimeMs, size, ino }: FileInfo): MediaSource {
   return [mtimeMs, ctimeMs, size, ino];
@@ -16,7 +16,7 @@ export function mediaSource({ mtimeMs, ctimeMs, size, ino }: FileInfo): MediaSou
 
 function readSnapshot(value: unknown, scope: string): Snapshot | undefined {
   const record = value as Partial<Snapshot> | null;
-  if (!record || record.version !== 1 || record.scope !== scope || typeof record.listing?.truncated !== 'boolean'
+  if (!record || record.version !== 2 || record.scope !== scope || typeof record.listing?.truncated !== 'boolean'
     || !Array.isArray(record.listing.items) || record.listing.items.length > 5000) return;
   const seen = new Set<string>();
   const sources: Record<string, MediaSource> = {};
@@ -32,7 +32,7 @@ function readSnapshot(value: unknown, scope: string): Snapshot | undefined {
       mime: imageMime(entry.path)!, size: entry.size,
       ...(entry.size > MAX_UPLOAD_SIZE ? { unavailable: '图片超过 20 MB 预览限制' } : {}) });
   }
-  return { version: 1, scope, listing: { items, truncated: record.listing.truncated, maxFileSize: MAX_UPLOAD_SIZE }, sources };
+  return { version: 2, scope, listing: { items, truncated: record.listing.truncated, maxFileSize: MAX_UPLOAD_SIZE }, sources };
 }
 
 /** The persisted list has no authority to read an image. All worktree mutations
@@ -54,7 +54,7 @@ export function createNativeMediaIndex(repository: Repository & Pick<FileReposit
   async function persist(listing: MediaListing, sources?: Snapshot['sources']) {
     if (closed) return;
     loaded = true;
-    cached = { version: 1, scope, listing, sources };
+    cached = { version: 2, scope, listing, sources };
     if (!persistent) return;
     try { await store.save(cached); }
     catch { persistent = false; }

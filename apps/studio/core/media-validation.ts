@@ -1,11 +1,11 @@
 import { SaxesParser } from 'saxes';
-import { imageExtension, imageMime, MAX_UPLOAD_SIZE } from '../shared/media.js';
+import { isEquipmentImage, isSafeMediaPath, imageExtension, imageMime, MAX_UPLOAD_SIZE } from '../shared/media.js';
 import { StudioError } from './errors.js';
 
 export function validateMediaPath(path: string): void {
-  if (typeof path !== 'string' || path.length > 1000 || !/^(public|content)\//.test(path) || !imageMime(path)
-    || /[\\\x00-\x1f\x7f%?#]/.test(path) || path.split('/').some(part => !part || part.startsWith('.')))
-    throw new StudioError(400, '请选择仓库 public 或 content 目录中的图片');
+  if (typeof path !== 'string' || !isSafeMediaPath(path) || !imageMime(path)
+    || (!/^(public|content)\//.test(path) && !isEquipmentImage(path)))
+    throw new StudioError(400, '请选择仓库 public、content 或 src/assets/equipments 目录中的图片');
 }
 export async function readUploadBody(request: Request, maxSize = MAX_UPLOAD_SIZE): Promise<Uint8Array> {
   const reader = request.body?.getReader();
@@ -84,7 +84,7 @@ function validateSvg(data: Uint8Array) {
 }
 
 export function validateUpload(directory: string, name: string, data: Uint8Array): void {
-  if (typeof directory !== 'string' || !/^(?:public(?:\/[^/]+)*|content\/(?:articles|pages|collections|threads|topics)\/.+)$/.test(directory)
+  if (typeof directory !== 'string' || !/^(?:(?:src\/assets\/equipments|public)(?:\/[^/]+)*|content\/(?:articles|pages|collections|threads|topics)\/.+)$/.test(directory)
     || directory.split('/').some(part => ['node_modules', 'processed_images', 'dist'].includes(part))
     || typeof name !== 'string' || !name.trim() || new TextEncoder().encode(name).byteLength > 200 || /[/\\]/.test(name))
     throw new StudioError(400, '上传目录或文件名无效');

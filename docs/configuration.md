@@ -72,9 +72,27 @@ strict_content_links = true
 
 `extra.locale.<语言>` 覆盖主题设置；`data.<语言>.toml` 覆盖数据。主题界面翻译位于包内 `locales/`，站点可通过 `translations.theme_<key>`、`languages.<语言>.translations.theme_<key>` 覆盖文案，也可设置 `extra.i18n.catalog_path` 指向自有词典。动态页面使用 `activity_<key>` 文案和 `extra.i18n.activity_catalog_path` 词典。
 
-资源优先级为主题内置资源 → 旧格式兼容 `static/` → `public/`，同名资源以站点版本为准。新站点和 Studio 统一写入 `public/`。同目录文章媒体可直接写相对路径。
+资源优先级为主题内置资源 → 旧格式兼容 `static/` → `public/`，同名资源以站点版本为准。公共资源写入 `public/`。同目录文章媒体可直接写相对路径。
 
 搜索默认关闭。现有界面支持配置 Meilisearch 或 Algolia；本次没有新增本地搜索服务或自动 Pagefind 索引。评论、音乐和统计同样需配置自己的服务，不继承维护者的生产配置。
+
+## 装备卡片图片
+
+在博客自己的 `src/assets/equipments/` 中，每件装备放一张 JPEG、PNG、WebP 或 AVIF 源图。使用 `siteRoot` 时，此目录与 `data.toml` 位于同一个站点根目录下。在 `layout = "equipment"` 页面的设备清单中，沿用 `img` 字段，填写相对站点根目录的路径，开头省略 `/`。
+
+```toml
+# data.toml
+[[equipment.groups]]
+name = "随身设备"
+
+[[equipment.groups.items]]
+name = "iPhone 16 Pro Max"
+img = "src/assets/equipments/iphone16pm.webp"
+```
+
+运行 `npm run dev` 或 `npm run build` 时，Astro 为卡片生成 AVIF 和 WebP。浏览器优先加载 AVIF，并可回退到 WebP。多语言站点若在 `data.<语言>.toml` 中覆盖了设备分组，也需更新对应条目。
+
+在 Studio 的「页面 → 装备页 → 页面设置 → 设备清单」选择或上传图片，再保存设置。上传的源图进入博客的 `src/assets/equipments/`，设备清单保存相对于站点根目录的源图路径。
 
 ## Twikoo 评论
 

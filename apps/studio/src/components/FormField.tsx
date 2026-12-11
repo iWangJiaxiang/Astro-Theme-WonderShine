@@ -55,13 +55,12 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
         : t(props.hint),
     );
     const control = computed(() => fieldControl(props.name));
-    const imageMode = computed(() =>
-      props.name === "extra.cover" &&
-      props.documentPath &&
-      !props.documentPath.endsWith("/_index.md")
-        ? "colocated"
-        : "public",
-    );
+    const imageMode = computed(() => {
+      if (/^equipment\.groups\.\d+\.items\.\d+\.img$/.test(props.name)) return "equipment";
+      if (props.name === "extra.cover" && props.documentPath && !props.documentPath.endsWith("/_index.md"))
+        return "colocated";
+      return "public";
+    });
     const text = computed(() => String(props.modelValue ?? ""));
     const choiceOptions = computed(() =>
       isPostReference(props.name)

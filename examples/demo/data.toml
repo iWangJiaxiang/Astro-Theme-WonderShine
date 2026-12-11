@@ -37,3 +37,10 @@ name = "Journal"
 
 [post]
 recommend_posts = ["articles/welcome/index.md", "collections/field-notes/first.md"]
+
+[[equipment.groups]]
+name = "Desk"
+
+[[equipment.groups.items]]
+name = "Keyboard"
+img = "src/assets/equipments/keyboard.webp"

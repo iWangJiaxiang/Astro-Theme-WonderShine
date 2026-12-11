@@ -11,6 +11,7 @@ import { type Repository, type RepositoryWrite, validatePath } from '../shared/r
 import { StudioError } from './errors.js';
 import { isArticlePath } from '../shared/library.js';
 import { dateParts } from '../shared/form-fields.js';
+import { isEquipmentImage } from '../shared/media.js';
 import { fillFieldDefaults } from '../shared/form-defaults.js';
 import { prepareThreadTaxonomies, validateThreadTaxonomies, prepareLocalizedTaxonomies, validateLocalizedTaxonomies } from './thread-taxonomies.js';
 import { validateContentRelations } from './content-relations.js';
@@ -34,6 +35,19 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
     const valid = field.kind === 'structured' ? Array.isArray(field.default) ? Array.isArray(value) : value !== null && typeof value === 'object' && !Array.isArray(value)
       : field.kind === 'boolean' ? typeof value === 'boolean' : field.kind === 'number' ? typeof value === 'number' && Number.isFinite(value) : typeof value === 'string';
     if (!valid && !(path === 'generate_feeds' && value === null)) throw new StudioError(400, '字段“{path}”的格式不正确', { path });
+    if (path === 'equipment.groups') {
+      for (const group of value) {
+        const items = getValue(group, 'items');
+        if (!Array.isArray(items)) continue;
+        for (const item of items) {
+          const image = getValue(item, 'img');
+          if (image === undefined || image === '') continue;
+          if (typeof image !== 'string' || !isEquipmentImage(image)) {
+            throw new StudioError(400, '装备图片“{path}”必须是 src/assets/equipments/ 下的 JPEG、PNG、WebP 或 AVIF', { path: String(image) });
+          }
+        }
+      }
+    }
     if (path === 'timezone') {
       try { new Intl.DateTimeFormat('en', { timeZone: String(value) }); }
       catch { throw new StudioError(400, '请输入有效的站点时区，例如 Asia/Shanghai'); }

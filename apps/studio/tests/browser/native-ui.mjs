@@ -110,7 +110,8 @@ try {
       let path;
       if (url.pathname.startsWith('/__asset/')) {
         path = confined(decodeURIComponent(url.pathname.slice('/__asset/'.length)));
-        if (!path.startsWith(join(root, 'public') + sep) && !path.startsWith(join(root, 'content') + sep)) throw new Error('Asset escaped content roots');
+        const mediaRoots = ['public', 'content', 'src/assets/equipments'];
+        if (!mediaRoots.some(directory => path.startsWith(join(root, directory) + sep))) throw new Error('Asset escaped content roots');
       } else {
         path = resolve(distribution, '.' + decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
         if (path !== distribution && !path.startsWith(distribution + sep)) throw new Error('Invalid resource path');

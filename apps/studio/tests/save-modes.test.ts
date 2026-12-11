@@ -108,6 +108,16 @@ test('persistent server saves content, language sections and referenced media to
   assert.equal(run('rev-parse', result.branch!), result.commit);
   assert.match((await repository.read(path))!.text, /Newer client edit/);
 
+  const source = await repository.uploadMedia('src/assets/equipments', 'laptop.png', await readFile(join(root, 'public/uploads/wide.png')));
+  const equipment = await content.settings('page-equipment-items', 'en');
+  const savedEquipment = await content.saveSettings(equipment.id, {
+    'equipment.groups': [{ name: 'Devices', items: [{ name: 'Laptop', img: source.item.path }] }],
+  }, equipment.revision, 'en', 'branch');
+  assert.ok(savedEquipment.branch);
+  assert.ok(run('show', `${savedEquipment.branch}:data.en.toml`).includes(source.item.path));
+  assert.ok(run('ls-tree', '-r', '--name-only', savedEquipment.branch).split('\n').includes(source.item.path));
+  assert.equal(await readFile(join(root, 'data.toml'), 'utf8'), '');
+
   const settings = await content.settings('site');
   const settingsResult = await content.saveSettings('site', {title:'Updated site'}, settings.revision, undefined, 'branch');
   assert.ok(settingsResult.branch);

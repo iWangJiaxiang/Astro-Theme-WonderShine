@@ -5,7 +5,18 @@ export interface MediaUploadResult { item: MediaItem; message: string; commit?: 
 export const MAX_UPLOAD_SIZE = 20 * 1024 * 1024;
 // Leave room below the platform's 6 MB request/response envelope.
 export const MAKERS_MEDIA_SIZE = 4 * 1024 * 1024;
-export type MediaMode = 'library' | 'public' | 'colocated' | 'document';
+export type MediaMode = 'library' | 'public' | 'colocated' | 'document' | 'equipment';
+export const equipmentImageDirectory = 'src/assets/equipments';
+export const equipmentImageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'avif'];
+export const mediaDirectories = ['public', 'content', equipmentImageDirectory];
+export function isSafeMediaPath(path: string): boolean {
+  return path.length <= 1000 && !/[\\\x00-\x1f\x7f%?#]/.test(path)
+    && path.split('/').every(part => part.length > 0 && !part.startsWith('.'));
+}
+export function isEquipmentImage(path: string): boolean {
+  return path.startsWith(equipmentImageDirectory + '/')
+    && equipmentImageExtensions.includes(imageExtension(path)) && isSafeMediaPath(path);
+}
 export const mediaTypes: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', svg: 'image/svg+xml', ico: 'image/x-icon', bmp: 'image/bmp' };
 export const imageExtension = (path: string) => path.split('.').at(-1)?.toLowerCase() || '';
 export const imageMime = (path: string) => Object.hasOwn(mediaTypes, imageExtension(path)) ? mediaTypes[imageExtension(path)] : undefined;
@@ -13,6 +24,7 @@ export const documentDirectory = (path: string) => path.slice(0, path.lastIndexO
 export const supportsColocatedMedia = (path: string) => /\/(?:_)?index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path);
 export function mediaValue(item: MediaItem, mode: MediaMode, documentPath = ''): string | null {
   if (item.unavailable) return null;
+  if (mode === 'equipment') return isEquipmentImage(item.path) ? item.path : null;
   if (mode === 'library') return item.path.startsWith('public/') ? '/' + item.path.slice(7) : item.path;
   if (item.path.startsWith('public/')) return mode !== 'colocated' ? '/' + item.path.slice(7) : null;
   const directory = documentDirectory(documentPath);
@@ -31,6 +43,7 @@ export function isBackupImageField(path: string): boolean {
 }
 export function storedMediaPath(value: string, mode: MediaMode, documentPath = ''): string | null {
   if (!value || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(value)) return null;
+  if (mode === 'equipment') return isEquipmentImage(value) ? value : null;
   if (mode === 'colocated' && !value.startsWith('/')) return supportsColocatedMedia(documentPath) ? documentDirectory(documentPath) + value : null;
   if (value.startsWith('/')) return 'public/' + value.slice(1);
   if (value.startsWith('public/')) return value;
