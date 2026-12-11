@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, cp, readFile, unlink, writeFile } from 'node:fs/promises';
-import { parse, stringify } from 'smol-toml';
-import { splitDocument } from '../../server/content.ts';
+import { parse } from 'smol-toml';
+import { patchToml, splitDocument } from '../../server/content.ts';
 import { chooser } from './controls.mjs';
 import { openImagePicker } from './image-picker.mjs';
 
@@ -66,9 +66,8 @@ export async function checkMedia({ page, base, theme, screenshots, click, headin
 
   // Load a legacy repository-relative value through the real settings API.
   const configFile = base + '/site/config.toml';
-  const legacyConfig = parse(await readFile(configFile, 'utf8'));
-  legacyConfig.extra.site.logo = shared;
-  await writeFile(configFile, stringify(legacyConfig));
+  const legacyConfig = patchToml(await readFile(configFile, 'utf8'), { 'extra.site.logo': shared });
+  await writeFile(configFile, legacyConfig);
   await click('站点信息'); await heading('站点信息');
   await page.waitForSelector('[name="extra.site.logo"]');
   const originalLogo = await page.$eval('[name="extra.site.logo"]', el => el.value);
