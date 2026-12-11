@@ -31,6 +31,7 @@ import {
   type StudioComponent,
 } from "../react-component";
 import { computed, onBeforeUnmount, ref, watch } from "../reactivity";
+import { mediaFolderLabel } from "../media-tree";
 import SelectionField from "./SelectionField";
 
 export type MediaUploadFeedback = Readonly<{
@@ -106,7 +107,7 @@ const MediaUpload: StudioComponent<Props, Events> = component<Props, Events>(
     );
     const destinations = computed(() => {
       if (props.mode === "equipment")
-        return [{ value: equipmentImageDirectory, label: equipmentImageDirectory }];
+        return [{ value: equipmentImageDirectory, label: t("设备图片") }];
       const choices =
         props.mode === "colocated"
           ? []
@@ -135,7 +136,7 @@ const MediaUpload: StudioComponent<Props, Events> = component<Props, Events>(
                 .sort()
                 .map((value) => ({
                   value,
-                  label: `${t("文件位置")}：${value}`,
+                  label: props.mode === "library" ? value : mediaFolderLabel(value),
                 })),
             ];
       if (bundle.value && ["document", "colocated"].includes(props.mode))
@@ -160,14 +161,14 @@ const MediaUpload: StudioComponent<Props, Events> = component<Props, Events>(
           directory.value = value;
       },
     );
-    const allowed = computed(() =>
-      destinations.value.some((choice) => choice.value === directory.value),
+    const destination = computed(() =>
+      destinations.value.find((choice) => choice.value === directory.value),
     );
     const maxFileSize = computed(
       () => mediaListing.value.maxFileSize || MAX_UPLOAD_SIZE,
     );
     const disabled = computed(
-      () => mediaUploading.value || mediaLoading.value || !allowed.value,
+      () => mediaUploading.value || mediaLoading.value || !destination.value,
     );
     const accept = computed(() =>
       props.svgOnly
@@ -355,7 +356,7 @@ const MediaUpload: StudioComponent<Props, Events> = component<Props, Events>(
                 { className: classes("upload-directory-control") },
                 element("span", { "aria-hidden": "true" }, t("保存位置")),
                 element(SelectionField, {
-                  modelValue: allowed.value ? directory.value : "",
+                  modelValue: destination.value ? directory.value : "",
                   allowCustomValues: false,
                   name: "upload-directory",
                   label: t("保存位置"),
@@ -373,7 +374,9 @@ const MediaUpload: StudioComponent<Props, Events> = component<Props, Events>(
               element(
                 "small",
                 { className: classes("muted upload-destination") },
-                allowed.value ? t("文件位置") + "：" + directory.value : t("请选择保存位置"),
+                destination.value
+                  ? props.mode === "library" ? t("文件位置") + "：" + directory.value : destination.value.label
+                  : t("请选择保存位置"),
               ),
               mediaUploading.value
                 ? element(

@@ -251,7 +251,7 @@ try {
  assert.equal(parse(splitDocument(source).header).extra.in_feed, false);
  assert.deepEqual({ ...parse(splitDocument(source).header).taxonomies }, { tags: ['tech'], categories: ['misc', 'browser-category'] });
  assert.ok(parse(await readFile(base + '/site/data.toml', 'utf8')).post.categories.some(term => term.id === 'browser-category'));
- await click('正文预览');await page.waitForSelector('.markdown-preview h1');
+ await click('预览');await page.waitForSelector('.markdown-preview h1');
  holdEditorEngine = true;
  await click('可视化编辑');
  const richLoading = await page.waitForSelector('.rich-editor-loading .loading-skeleton', { visible: true });
@@ -271,7 +271,7 @@ try {
  assert.match(await page.$eval('.markdown-source', node => node.value), /# A new story/);
  await click('可视化编辑');await page.waitForSelector('.vditor-ir [contenteditable=true]',{timeout:15000});
  await page.screenshot({path:screenshots+'/editor-desktop.png'});
- await click('Markdown 源码');
+ await click('markdown');
  await writeFile(base+'/site/content/articles/studio-browser-test/index.md',source.replace('Browser test story','Changed externally'));
  await fill('.title-field input','My local edit');await click('本地保存');await page.waitForSelector('.notice.error');assert.match(await page.$eval('.notice.error',e=>e.textContent),/文件已更新/);
  assert.match(await readFile(base+'/site/content/articles/studio-browser-test/index.md','utf8'),/Changed externally/);
@@ -335,7 +335,7 @@ try {
  else if(!await page.$eval('.vditor-ir [contenteditable=true]',e=>e.textContent.includes('Recovered writing')))failures.push('recovery did not update visible rich editor');
  await page.click('.vditor-ir [contenteditable=true]');await page.keyboard.press('End');await page.keyboard.type('FAST-INPUT-TAIL');await click('本地保存');await page.waitForSelector('.notice.success');
  if(!(await readFile(base+'/site/'+path,'utf8')).includes('FAST-INPUT-TAIL'))failures.push('immediate save lost rich input');
- await page.click('.vditor-ir [contenteditable=true]');await page.keyboard.type('MODE-SWITCH-TAIL');await click('Markdown 源码');
+ await page.click('.vditor-ir [contenteditable=true]');await page.keyboard.type('MODE-SWITCH-TAIL');await click('markdown');
  if(!await page.$eval('.markdown-source',e=>e.value.includes('MODE-SWITCH-TAIL')))failures.push('mode switch lost rich input');
  await page.$eval('.markdown-source',e=>{e.value+='SOURCE-AFTER-SWITCH';e.dispatchEvent(new Event('input',{bubbles:true}))});
  await new Promise(r=>setTimeout(r,1000));if(!await page.$eval('.markdown-source',e=>e.value.includes('SOURCE-AFTER-SWITCH')))failures.push('old rich callback replaced new source');

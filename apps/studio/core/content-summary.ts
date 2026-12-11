@@ -16,7 +16,7 @@ export interface ContentSummaryFacts {
     references: ArticleReference[]; topics: string[]; draft: boolean;
     tags: string[]; categories: string[]; displayTags: string[]; layout?: string;
     link: { path?: string; slug?: string };
-    description: string; render: boolean; weight: number;
+    cover?: string; description: string; render: boolean; weight: number;
   };
 }
 
@@ -62,7 +62,9 @@ export function readContentSummaryFacts(file: { path: string; text: string }): C
     const { metadata, body } = splitDocument(file.text);
     // Legacy link inputs were JSON-normalized (including TOML dates) before resolution.
     const link = JSON.parse(JSON.stringify({ path: metadata.path, slug: metadata.slug })) as Record<string, Json>;
+    const cover = getValue(metadata, 'extra.cover') || getValue(metadata, 'extra.global_cover');
     return { path, kind, fields: {
+      ...(kind === 'article' && typeof cover === 'string' && cover ? { cover } : {}),
       title: metadata.title ? String(metadata.title) : undefined,
       threadTitle: kind === 'thread' && !metadata.title && !/\/_index(?:\.[^.]+)?\.md$/.test(path) ? body.replace(/[#*`>\[\]]/g, '').trim().slice(0, 80) : '',
       date: date(metadata.date), updated: date(metadata.updated),
@@ -112,6 +114,7 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
       ...(localized ? { id: fields.id } : {}), references: summaryReferences(fields.references),
       updated: fields.updated, topics: [...fields.topics], draft: fields.draft, kind,
       tags: [...fields.tags], categories: [...fields.categories], displayTags: [...fields.displayTags], layout: fields.layout,
+      ...(fields.cover ? { cover: fields.cover } : {}),
       ...contentLink(path, fields.link, config), description: fields.description, render: fields.render, weight: fields.weight };
   } catch {
     let lang: string | undefined;

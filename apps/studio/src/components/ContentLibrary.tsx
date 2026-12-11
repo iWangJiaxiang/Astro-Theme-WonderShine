@@ -1,3 +1,5 @@
+import { mediaURL, storedMediaPath } from "../../shared/media";
+import { mediaVersion } from "../media-store";
 import { NavigationRefresh } from "../navigation-refresh";
 import { followPageChange } from "../choice-focus";
 import { ErrorDetails, ErrorNotice } from "./ErrorNotice";
@@ -24,7 +26,7 @@ import { api, errorMessage, session } from "../api";
 import { initialLibraryState, libraryStateMemory, type LibraryListState } from "../library-state";
 import { saveContext } from "../save-preferences";
 import { publicationDateLabel } from "../../shared/form-fields";
-import { locale, t, translateOptions, type Message } from "../i18n";
+import { languageName, locale, t, translateOptions, type Message } from "../i18n";
 import {
   classes,
   component,
@@ -38,7 +40,7 @@ import {
 import { batch, computed, onBeforeUnmount, onMounted, ref, useId, watch } from "../reactivity";
 import DeleteContentDialog from "./DeleteContentDialog";
 import Icon from "./Icon";
-import LibraryFilterToggle, { ClearLibraryFilters } from "./LibraryFilterToggle";
+import LibraryFilters, { ClearLibraryFilters } from "./LibraryFilters";
 import LoadingState from "./LoadingState";
 import Modal from "./Modal";
 import SelectionField from "./SelectionField";
@@ -497,10 +499,29 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
       createError.value = "";
       emit("create", path, metadata);
     }
+    function articleCover(item: ArticleSummary) {
+      if (!item.cover) return null;
+      const path = storedMediaPath(item.cover, "document", item.path);
+      let url: string;
+      if (path) {
+        try { url = mediaURL(path, mediaVersion.value); }
+        catch { return null; }
+      } else if (/^https?:\/\//i.test(item.cover)) {
+        url = item.cover;
+      } else {
+        return null;
+      }
+      return <img key={url} className="article-cover" src={url} alt="" loading="lazy" decoding="async"
+        referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} />;
+    }
+    function createButton() {
+      return <button type="button" className="primary" disabled={loading.value || !!error.value}
+        onClick={startCreate}><Icon name="plus" size={18} />{t(createLabel.value)}</button>;
+    }
     return () =>
       element(
         "section",
-        { className: classes("content-library") },
+        { className: classes("content-library", { "article-library": props.kind === "article" }) },
         element(
           "div",
           { className: classes("page-heading") },
@@ -515,18 +536,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
             "div",
             { className: classes("row") },
             <NavigationRefresh label="刷新内容" busy={loading.value} onRefresh={() => load(true)} />,
-            element(
-              "button",
-              {
-                disabled: loading.value || !!error.value,
-                className: classes("primary"),
-                onClick: domEvent(($event: Event) => {
-                  startCreate();
-                }),
-              },
-              element(Icon, { name: "plus" }),
-              t(createLabel.value),
-            ),
+            props.kind !== "article" && createButton(),
           ),
         ),
         error.value && !creating.value
@@ -602,62 +612,29 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
           element(
             "div",
             { className: classes("library-toolbar") },
-            element(
-              "div",
-              { className: classes("search-box") },
-              element(Icon, { name: "search" }),
-              element("input", {
-                value: search.value ?? "",
-                id: searchId,
-                "aria-label": t("搜索内容"),
-                placeholder:
-                  props.kind === "collection"
-                    ? t("搜索系列、专辑和章节…")
-                    : t("搜索标题、标签或分类…"),
-                onInput: domEvent(($event: Event) => {
-                  const value = ($event.target as HTMLInputElement).value;
-                  editInitialList({ search: value });
-                  search.value = value;
-                }),
-              }),
-            ),
-            <LibraryFilterToggle language={language.value} status={status.value} />,
-            languages.value
-              ? element(SelectionField, {
-                  modelValue: language.value,
-                  allowCustomValues: false,
-                  name: "library-language",
-                  label: t("内容语言"),
-                  options: languages.value.languages.map((value) => ({
-                    value,
-                    label: value,
-                  })),
-                  onUpdateModelValue: (($event) => {
-                    if (!listReady.value) initialLanguage = String($event);
-                    language.value = String($event);
-                  }) satisfies EventHandler<
-                    typeof SelectionField,
-                    "onUpdateModelValue"
-                  >,
-                })
-              : null,
-            element(SelectionField, {
-              modelValue: status.value,
-              name: "status",
-              label: t("筛选状态"),
-              options: [
-                { value: "all", label: t("全部状态") },
-                { value: "draft", label: t("草稿") },
-                { value: "published", label: t("已发布") },
-              ],
-              onUpdateModelValue: (($event) => {
-                editInitialList({ status: String($event) });
-                status.value = String($event);
-              }) satisfies EventHandler<
-                typeof SelectionField,
-                "onUpdateModelValue"
-              >,
-            }),
+            <div className={props.kind === "article" ? "article-search page-heading" : "library-search"}>
+              <div className="search-box">
+                <Icon name="search" size={18} />
+                <input id={searchId} value={search.value} aria-label={t("搜索内容")}
+                  placeholder={t(props.kind === "collection" ? "搜索系列、专辑和章节…" : "搜索标题、标签或分类…")}
+                  onInput={event => {
+                    const value = event.currentTarget.value;
+                    editInitialList({ search: value });
+                    search.value = value;
+                  }} />
+              </div>
+              {props.kind === "article" && createButton()}
+            </div>,
+            <LibraryFilters languages={languages.value?.languages} language={language.value} status={status.value}
+              languageField="library-language" statusField="status"
+              onLanguage={value => {
+                if (!listReady.value) initialLanguage = value;
+                language.value = value;
+              }}
+              onStatus={value => {
+                editInitialList({ status: value });
+                status.value = value;
+              }} />,
           ),
           loading.value
             ? element(LoadingState, { label: "正在读取内容…" })
@@ -695,7 +672,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
                     openItem(item);
                   }),
                 },
-                element(
+                props.kind === "article" ? articleCover(item) : element(
                   "span",
                   { className: classes("content-icon") },
                   element(Icon, { name: isSection(item) ? "folder" : "file" }),
@@ -718,7 +695,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
                   element(
                     "small",
                     null,
-                    item.lang,
+                    languageName(item.lang),
                     " ",
                     summary(item),
                     (item.availableLanguages?.length || 0) > 1
@@ -726,7 +703,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
                           Fragment,
                           null,
                           " ",
-                          item.availableLanguages?.join(" / "),
+                          item.availableLanguages?.map(languageName).join(" / "),
                         )
                       : null,
                   ),
@@ -939,7 +916,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
                       label: t("内容语言"),
                       options: languages.value.languages.map((value) => ({
                         value,
-                        label: value,
+                        label: languageName(value),
                       })),
                       onUpdateModelValue: (($event) => {
                         createLanguage.value = String($event);
@@ -1002,6 +979,8 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
                   ? element(SelectionField, {
                       modelValue: articleCollection.value,
                       allowCustomValues: false,
+                      anchored: true,
+                      searchPlaceholder: t("搜索系列"),
                       name: "article-collection",
                       label: t("所属系列"),
                       options: [

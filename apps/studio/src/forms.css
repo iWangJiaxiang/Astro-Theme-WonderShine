@@ -99,23 +99,22 @@
 .advanced-field summary { max-width: 100%; font-size: 10px; line-height: 1.7; color: var(--studio-muted); }
 .advanced-field[open] summary { color: var(--wjx-theme); }
 
-/* Image controls keep the filename primary and the preview small. */
+/* Keep image actions beside the field label and preview. */
 .image-field, .settings-card .image-field { grid-template-columns: minmax(76px, 92px) minmax(0, 1fr); gap: 5px 12px; }
 .image-field.has-preview, .settings-card .image-field.has-preview { grid-template-columns: minmax(76px, 92px) minmax(0, 1fr) 48px; }
 .image-field > label, .settings-card .image-field > label { grid-column: 1; grid-row: 1; }
-.image-field > input, .settings-card .image-field > input { grid-column: 2; grid-row: 1; min-width: 0; }
-.image-field > .row, .settings-card .image-field > .row { grid-column: 2; grid-row: 2; gap: 8px; }
-.image-field > small, .settings-card .image-field > small { grid-column: 2 / -1; grid-row: 3; }
+.image-field > .row, .settings-card .image-field > .row { grid-column: 2; grid-row: 1; flex-wrap: wrap; gap: 8px; }
+.image-field > small, .settings-card .image-field > small { grid-column: 2 / -1; grid-row: 2; }
 .image-field.has-preview > .image-field-preview, .settings-card .image-field.has-preview > .image-field-preview {
-  grid-column: 3; grid-row: 1 / 3; width: 48px; height: 48px; align-self: start;
+  grid-column: 3; grid-row: 1; width: 48px; height: 48px; align-self: start;
   padding: 3px; border: 1px solid var(--form-rule); border-radius: 6px; background: var(--form-surface);
 }
 .image-preview-fallback { display: grid; place-items: center; color: var(--studio-muted); width: 100%; height: 100%; }
 .image-field .row > .secondary, .settings-card .image-field .row > .secondary { min-height: 24px; padding: 3px 0; border: 0; background: transparent; color: var(--wjx-theme); font-size: 11px; font-weight: 500; justify-content: flex-start; }
 .image-field .row > .text-button { font-size: 10px; color: var(--studio-muted); padding: 3px; }
 .metadata-card .image-field, .metadata-card .image-field.has-preview { grid-template-columns: minmax(64px, 82px) minmax(0, 1fr); }
-.metadata-card .image-field.has-preview > .image-field-preview { grid-column: 2; grid-row: 3; }
-.metadata-card .image-field > small { grid-row: 4; }
+.metadata-card .image-field.has-preview > .image-field-preview { grid-column: 2; grid-row: 2; }
+.metadata-card .image-field > small { grid-row: auto; }
 
 /* Short choice sets are light chips; long sets retain a bounded dialog. */
 .choice-options { gap: 5px; align-items: center; }
@@ -235,8 +234,8 @@
   .settings-card .field input:not([type=radio]):not([type=checkbox]):not([type=color]), .choice-trigger { min-height: 42px; }
   .field-inline, .settings-card .field-inline { grid-template-columns: minmax(70px, 84px) minmax(0, 1fr); }
   .image-field.has-preview, .settings-card .image-field.has-preview { grid-template-columns: minmax(70px, 84px) minmax(0, 1fr); }
-  .image-field.has-preview > .image-field-preview, .settings-card .image-field.has-preview > .image-field-preview { grid-column: 2; grid-row: 3; }
-  .image-field.has-preview > small, .settings-card .image-field.has-preview > small { grid-row: 4; }
+  .image-field.has-preview > .image-field-preview, .settings-card .image-field.has-preview > .image-field-preview { grid-column: 2; grid-row: 2; }
+  .image-field.has-preview > small, .settings-card .image-field.has-preview > small { grid-row: auto; }
   .structured .compact-item > .item-actions { grid-row: 2; padding: 0; }
   .item-actions .icon-button, .item-actions .text-button.danger { min-height: 40px; }
   .selection-result-options { grid-template-columns: minmax(0, 1fr); }

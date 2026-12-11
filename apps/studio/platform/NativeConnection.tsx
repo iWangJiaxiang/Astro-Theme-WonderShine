@@ -225,10 +225,13 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   </div>;
   if (resuming) return <main className="native-connect"><LoadingState label="正在打开工作区…" compact /></main>;
   return <main className="native-connect"><section className="card connection-card">
-    <div className="connection-brand">
+    <header className="connection-titlebar">
+      <h1 ref={connectionHeading} tabIndex={-1}>{t('连接创作工作区')}</h1>
       {connection === 'remote' && <PageBackButton disabled={busy} onClick={returnToConnection}
         label={t(parentConnection.current.form ? (parentConnection.current.mode === 'local' ? '本地文件夹' : '远程仓库') : '工作区')} />}
-      <details className="connection-about"><ContentGroupSummary>WonderShine Studio</ContentGroupSummary>{updateControls}<DebugSettings /></details><LanguageSwitcher /></div><h1 ref={connectionHeading} tabIndex={-1}>{t('连接创作工作区')}</h1>
+    </header>
+    <div className="connection-brand connection-utilities">
+      <details className="connection-about"><ContentGroupSummary>WonderShine Studio</ContentGroupSummary>{updateControls}<DebugSettings /></details><LanguageSwitcher /></div>
     {folderAvailable && <div className="connection-modes" role="group" aria-label={t('连接方式')}>
       <button disabled={busy} aria-pressed={local} onClick={() => switchConnection('local')}><Icon name="folder" size={19} />{t('本地文件夹')}</button>
       <button disabled={busy} aria-pressed={connection === 'clone'} onClick={() => switchConnection('clone')}><Icon name="link" size={19} />{t('远程仓库')}</button>

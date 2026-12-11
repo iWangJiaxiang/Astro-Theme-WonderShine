@@ -42,6 +42,7 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   ]);
   await files.accept([base + '/site/public/img/logo.webp']);
   await page.waitForSelector(`.media-card.selected[data-media-path="${source}"]`);
+  assert.equal(await page.$eval('.media-dialog .media-pending', node => node.textContent), '已选：logo.webp');
   await click('使用这张图片');
   await page.waitForFunction(field => document.querySelector(`[data-image-field="${field}"] img`)?.naturalWidth > 0, {}, field);
   await click('＋ 添加设备分组');
@@ -121,9 +122,11 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   await click('＋ 添加清单');
   await fill('[name="friend.groups.0.items.0.display_name"]', 'Example');
   await fill('[name="friend.groups.0.items.0.url"]', 'https://example.com');
-  await fill('[name="friend.groups.0.items.0.logo"]', '/img/logo.webp');
+  await openImagePicker(page, 'friend.groups.0.items.0.logo');
+  await page.locator('dialog.media-dialog[open] .media-card:not(:disabled)').click();
+  await click('使用这张图片');
   assert.equal(await page.$('[data-image-field="friend.groups.0.items.0.logo"] .image-field-preview'), null, 'TOML backup icons must not render previews');
-  assert.equal(await page.$eval('[data-image-field="friend.groups.0.items.0.logo"] label', el => el.textContent), '备用图标地址');
+  assert.equal(await page.$eval('[data-image-field="friend.groups.0.items.0.logo"] label', el => el.textContent), '备用图标');
   await saveSettings(); assert.equal((await data()).friend.groups[0].items[0].display_name, 'Example');
 
   await click('文章'); await heading('文章'); await page.waitForSelector('.content-row');

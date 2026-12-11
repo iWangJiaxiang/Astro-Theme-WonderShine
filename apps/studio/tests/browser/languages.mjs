@@ -67,7 +67,7 @@ export async function checkLanguages({ browser, origin, screenshots, base }) {
     }
 
     await click('Posts'); await heading('Posts');
-    await page.click('[data-field="status"] input[value="published"]');
+    await page.select('select[name="status"]', 'published');
     await page.waitForSelector('[data-path="content/articles/language-check/index.md"]'); await page.click('[data-path="content/articles/language-check/index.md"]');
     await page.waitForSelector('.markdown-source');
     assert.equal(await page.$eval('.page-heading h1', el => el.textContent), '标签与分类');
@@ -106,11 +106,11 @@ export async function checkLanguages({ browser, origin, screenshots, base }) {
     assert.equal(await page.$eval('.editor-tabs [aria-pressed="true"]', el => el.textContent), 'Visual editor');
     await page.click('.vditor-ir [contenteditable=true]'); await page.keyboard.type('I18N-RICH-TAIL');
     await language('zh-CN'); await page.waitForSelector('.vditor-ir [contenteditable=true]');
-    await click('Markdown 源码');
+    await click('markdown');
     assert.match(await page.$eval('.markdown-source', el => el.value), /I18N-RICH-TAIL/);
     assert.match(await page.$eval('.markdown-source', el => el.value), /I18N unsaved source/);
     await language('en');
-    await click('Insert image'); await page.waitForSelector('dialog.media-dialog[open]');
+    await click('Image'); await page.waitForSelector('dialog.media-dialog[open]');
     assert.match(await page.$eval('dialog.media-dialog[open] h2', el => el.textContent), /^Choose image$/);
     await page.keyboard.press('Escape');
     assert.deepEqual(errors, []);

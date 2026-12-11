@@ -305,7 +305,7 @@ async function ready(page) {
 }
 async function latestUI(page) {
   await ready(page);
-  assert.equal(await page.$eval(`${section} .language-version-tabs`, node => node.textContent.trim()), 'zh-CN', 'Stale content/language responses cannot add or remove current language tabs');
+  assert.equal(await page.$eval(`${section} .language-version-tabs`, node => node.textContent.trim()), '简体中文', 'Stale content/language responses cannot add or remove current language tabs');
   assert.equal(await page.$(`${section} [role="alert"]`), null, 'Stale errors cannot replace current success');
   if (!await page.$(`${section} .language-version-create`)) await page.click(add);
   assert.equal(await page.$eval(`${section} .language-version-create select`, node => node.value), 'en', 'Current configured target language remains available');
@@ -653,7 +653,7 @@ export async function checkLocalizedContentOwnership(browser) {
         await idle(page);
         assert.equal((await observe(page)).jobs.filter(job => job.kind === 'content').length, 1, 'Prop roundtrip shares one pending content transport');
         await ready(page);
-        assert.deepEqual(await page.$$eval(`${section} [role="tab"]`, nodes => nodes.map(node => node.textContent.trim())), ['zh-CN', 'en'], 'Latest article owner filters mixed article/page rows from the actual shared response');
+        assert.deepEqual(await page.$$eval(`${section} [role="tab"]`, nodes => nodes.map(node => node.textContent.trim())), ['简体中文', '英语'], 'Latest article owner filters mixed article/page rows from the actual shared response');
         assert.equal(await page.$(`${section} [role="alert"]`), null);
         await page.focus(`${section} [role="tab"][aria-selected="true"]`);
         await page.keyboard.press('ArrowRight');

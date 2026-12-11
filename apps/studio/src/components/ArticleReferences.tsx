@@ -1,6 +1,6 @@
 import { ErrorNotice } from "./ErrorNotice";
 import type { ArticleSummary, Json } from "../../shared/types";
-import { t } from "../i18n";
+import { languageName, t } from "../i18n";
 import { followChoiceChange } from "../choice-focus";
 import { createBusinessModal } from "../modal-layer";
 import {
@@ -357,7 +357,7 @@ const ArticleReferences: StudioComponent<Props, Events> = component<
                                       "small",
                                       null,
                                       linkedArticles.value.has(key(item)) ? t("已添加此引用") + " " : "",
-                                      item.lang,
+                                      languageName(item.lang),
                                       " ",
                                       t(item.draft ? "草稿" : "已发布"),
                                       item.lang !== props.language
@@ -366,7 +366,7 @@ const ArticleReferences: StudioComponent<Props, Events> = component<
                                             null,
                                             " ",
                                             t("缺少 {language} 译文", {
-                                              language: props.language,
+                                              language: languageName(props.language),
                                             }),
                                           )
                                         : null,

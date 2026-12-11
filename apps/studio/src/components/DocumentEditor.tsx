@@ -48,7 +48,7 @@ import {
   topicOptions,
   type ContentLanguages,
 } from "../content-model";
-import { locale, t, translateOptions, type Message } from "../i18n";
+import { languageName, locale, t, translateOptions, type Message } from "../i18n";
 import { richEditorBody, unsavedThreadChanged } from "../thread-session";
 import {
   classes,
@@ -150,7 +150,10 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
       label: isThread && saveMode.value === "local" ? t("保存更改") : undefined,
       onSave: () => { void save(); },
     });
+    const canPublishThread = computed(() => saveMode.value === "remote" ||
+      (saveMode.value === "local" && saveContext.value.workspaceCanSync));
     async function publishThread() {
+      if (!canPublishThread.value || busy.value || publishing.value || emptyThread.value) return;
       flush();
       if ((!revision.value || dirty.value || values.value.draft) && !await saveLocalized(false)) return;
       if (!alive || branchPending.value || dirty.value || session.value?.identity.id !== owner) return;
@@ -282,6 +285,8 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
     );
     const isCollection = props.path.startsWith("content/collections/");
     const isSection = /\/_index(?:\.[^.]+)?\.md$/.test(props.path);
+    const articleTabs = !props.embedded && (article || (isCollection && !isSection));
+    const articleTab = ref<"body" | "properties">("body");
     const supportsTopics =
       isThread ||
       props.path.startsWith("content/articles/") ||
@@ -293,9 +298,9 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         value: item.id!,
         label: [
           item.title || item.id,
-          item.lang,
+          languageName(item.lang),
           item.lang !== documentLanguage.value
-            ? t("缺少 {language} 译文", { language: documentLanguage.value })
+            ? t("缺少 {language} 译文", { language: languageName(documentLanguage.value) })
             : "",
           item.draft ? t("草稿") : "",
         ]
@@ -331,7 +336,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
       createLabel: "创建并选中「{title}」",
       createHint: t(
         "新话题以 {language} 保存为草稿，确认选择后关联到当前内容。",
-        { language: documentLanguage.value },
+        { language: languageName(documentLanguage.value) },
       ),
       createdHint: t(
         "话题已选中，请确认关联。已保存的话题草稿不会因取消而删除。",
@@ -1004,6 +1009,41 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
     watch(locale, () => {
       if (mode.value === "rich") void changeMode("rich");
     });
+    function fileActions() {
+      return <details className="editor-file-location" hidden={pageTab.value === "settings" || (isThread && !threadAdvanced.value)}>
+        <ContentGroupSummary>{t("文件操作")}</ContentGroupSummary>
+        <p className="muted path-label">{props.path}</p>
+        <div className="row editor-file-actions">
+          <button type="button" className="text-button" onClick={() => download()}>{t("下载备份")}</button>
+          {revision.value && <button type="button" className="text-button danger"
+            disabled={busy.value || translating.value || settingsDirty.value} onClick={() => remove()}>{t("删除内容")}</button>}
+        </div>
+      </details>;
+    }
+    function autosaveControl() {
+      return element(
+        "label",
+        { className: classes("autosave-control"), hidden: isThread && !threadAdvanced.value },
+        element("span", null, t("自动保存")),
+        element(
+          "select",
+          {
+            value: autosaveSeconds.value ?? "",
+            "aria-label": t("自动保存间隔"),
+            onChange: domEvent(($event: Event) => {
+              autosaveSeconds.value = modelValue(
+                $event.target as HTMLSelectElement,
+                autosaveSeconds.value,
+              );
+            }),
+          },
+          element("option", { value: 0 }, t("已关闭")),
+          element("option", { value: 30 }, t("每 30 秒")),
+          element("option", { value: 300 }, t("每 5 分钟")),
+          element("option", { value: 1800 }, t("每 30 分钟")),
+        ),
+      );
+    }
     const richEditorHeight = props.embedded ? 180 : isThread ? 360 : 560;
     onBeforeUnmount(() => {
       removeBackupListeners();
@@ -1035,8 +1075,10 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
           : element(
               "section",
               {
+                "data-article-tab": articleTabs ? articleTab.value : undefined,
                 className: classes("editor-page", {
                   "thread-editor": isThread,
+                  "article-editor": articleTabs,
                   "editing-page-settings": isPage && pageTab.value === "settings",
                   "embedded-editor": props.embedded,
                 }),
@@ -1060,41 +1102,12 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                       isThread && <span className={classes("badge thread-title-state", { draft: values.value.draft })}>
                         {t(values.value.draft ? "草稿" : "可发布")}
                       </span>,
-                      <details className="editor-file-location" hidden={pageTab.value === "settings" || (isThread && !threadAdvanced.value)}>
-                        <ContentGroupSummary>{t("文件操作")}</ContentGroupSummary>
-                        <p className="muted path-label">{props.path}</p>
-                        <div className="row editor-file-actions">
-                          <button type="button" className="text-button" onClick={() => download()}>{t("下载备份")}</button>
-                          {revision.value && <button type="button" className="text-button danger"
-                            disabled={busy.value || translating.value || settingsDirty.value} onClick={() => remove()}>{t("删除内容")}</button>}
-                        </div>
-                      </details>,
+                      !articleTabs && fileActions(),
                     ),
                     pageTab.value === "content" && element(
                       "div",
                       { className: classes("row editor-save-actions") },
-                      element(
-                        "label",
-                        { className: classes("autosave-control"), hidden: isThread && !threadAdvanced.value },
-                        element("span", null, t("自动保存")),
-                        element(
-                          "select",
-                          {
-                            value: autosaveSeconds.value ?? "",
-                            "aria-label": t("自动保存间隔"),
-                            onChange: domEvent(($event: Event) => {
-                              autosaveSeconds.value = modelValue(
-                                $event.target as HTMLSelectElement,
-                                autosaveSeconds.value,
-                              );
-                            }),
-                          },
-                          element("option", { value: 0 }, t("已关闭")),
-                          element("option", { value: 30 }, t("每 30 秒")),
-                          element("option", { value: 300 }, t("每 5 分钟")),
-                          element("option", { value: 1800 }, t("每 30 分钟")),
-                        ),
-                      ),
+                      !articleTabs && autosaveControl(),
                       saveAction(),
                     ),
                   )
@@ -1164,6 +1177,12 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     ),
                   )
                 : null,
+              articleTabs && <div className="article-editor-tabs" role="group" aria-label={t("编辑内容")}>
+                <button type="button" aria-pressed={articleTab.value === "body"}
+                  onClick={() => { articleTab.value = "body"; }}>{t("正文编辑")}</button>
+                <button type="button" aria-pressed={articleTab.value === "properties"}
+                  onClick={() => { articleTab.value = "properties"; }}>{t("属性")}</button>
+              </div>,
               supportsTranslation && (!props.embedded || revision.value) && (!isThread || threadAdvanced.value || translating.value)
                 ? element(LocalizedContentContext, {
                     kind: isTopic
@@ -1177,6 +1196,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                             : "article",
                     path: props.path,
                     revision: revision.value,
+                    switchMenu: articleTabs,
                     dirty: dirty.value,
                     busy: busy.value,
                     onWorking: (($event) => {
@@ -1417,7 +1437,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                           changeMode("source");
                         }),
                       },
-                      t("Markdown 源码"),
+                      "markdown",
                     ),
                     element(
                       "button",
@@ -1442,7 +1462,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                           changeMode("preview");
                         }),
                       },
-                      t("正文预览"),
+                      t("预览"),
                     ),
                     !props.embedded
                       ? element(
@@ -1457,7 +1477,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                               chooseImage();
                             }),
                           },
-                          t("插入图片"),
+                          t("图片"),
                         )
                       : null,
                     element(
@@ -1593,10 +1613,19 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                       "onUpdateModelValue"
                     >,
                   }),
-                  <ContentGroupToggle className="composer-tool" expanded={threadAdvanced.value}
+                  <ContentGroupToggle className="composer-tool composer-more" expanded={threadAdvanced.value}
                     onClick={() => { threadAdvanced.value = !threadAdvanced.value; }}>
                     {t("更多选项")}
                   </ContentGroupToggle>,
+                  <button type="button" className="primary composer-send"
+                    disabled={emptyThread.value || busy.value || translating.value || creatingTopic.value || aiWorking.value || saveMode.value === "branch"}
+                    title={t(canPublishThread.value ? "发布动态" : "设为可发布")}
+                    onClick={() => {
+                      if (canPublishThread.value) void publishThread();
+                      else void saveLocalized(false);
+                    }}>
+                    {t(canPublishThread.value ? "发布" : "设为可发布")}
+                  </button>,
                 ) : null,
                 element(
                   "aside",
@@ -1622,12 +1651,14 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                       }),
                     },
                     !props.embedded ? element("h2", null, t("内容属性")) : null,
+                    articleTabs && fileActions(),
+                    articleTabs && autosaveControl(),
                     isLocalized && <div className="row thread-status-actions">
                       <button type="button" className="text-button" disabled={busy.value || emptyThread.value}
                         onClick={() => void saveLocalized(values.value.draft === false)}>
                         {t(values.value.draft === false ? "转为草稿" : "设为可发布")}
                       </button>
-                      {isThread && (saveMode.value === "remote" || (saveMode.value === "local" && saveContext.value.workspaceCanSync)) &&
+                      {isThread && !props.embedded && canPublishThread.value &&
                         <button type="button" className="text-button" disabled={busy.value || emptyThread.value}
                           onClick={() => void publishThread()}>{t("发布动态")}</button>}
                     </div>,
@@ -2121,32 +2152,11 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
               props.embedded
                 ? element(
                     "div",
-                    { className: classes("composer-footer") },
+                    { className: classes("composer-footer"), hidden: !threadAdvanced.value && !dirty.value && !busy.value && !branchPending.value },
                     element(
                       "div",
                       { className: classes("composer-publish") },
-                      element(
-                        "label",
-                        { className: classes("autosave-control"), hidden: !threadAdvanced.value },
-                        element("span", null, t("自动保存")),
-                        element(
-                          "select",
-                          {
-                            value: autosaveSeconds.value ?? "",
-                            "aria-label": t("自动保存间隔"),
-                            onChange: domEvent(($event: Event) => {
-                              autosaveSeconds.value = modelValue(
-                                $event.target as HTMLSelectElement,
-                                autosaveSeconds.value,
-                              );
-                            }),
-                          },
-                          element("option", { value: 0 }, t("已关闭")),
-                          element("option", { value: 30 }, t("每 30 秒")),
-                          element("option", { value: 300 }, t("每 5 分钟")),
-                          element("option", { value: 1800 }, t("每 30 分钟")),
-                        ),
-                      ),
+                      autosaveControl(),
                       saveAction(),
                     ),
                   )

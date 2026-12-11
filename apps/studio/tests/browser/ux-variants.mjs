@@ -20,7 +20,15 @@ export async function captureUxVariants({ page, capture, click }) {
   const choose = chooser(page);
   async function openSettings(slug) {
     await click('页面');
-    await page.locator(`.content-row[data-path="content/pages/${slug}.md"]`).click();
+    const row = `.content-row[data-path="content/pages/${slug}.md"]`;
+    await page.waitForSelector(row, { visible: true });
+    await page.waitForFunction(selector => {
+      const button = document.querySelector(selector);
+      button.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const bounds = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
+    }, {}, row);
+    await page.click(row);
     await page.waitForSelector('.page-editor-tabs');
     await click('页面设置');
   }

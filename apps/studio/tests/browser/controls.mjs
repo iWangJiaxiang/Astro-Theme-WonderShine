@@ -24,10 +24,19 @@ export function chooser(page) {
     await page.waitForSelector(root);
     await revealField(page, root);
     await page.waitForFunction(root => { const el = document.querySelector(root); return el && !el.querySelector('fieldset:disabled, button.choice-trigger:disabled'); }, {}, root);
+    if (await page.$(`${root} > select`)) {
+      await page.select(`${root} > select`, value);
+      return;
+    }
     const trigger = `${root} > .choice-trigger`;
     if (await page.$(trigger)) {
       await page.locator(trigger).click();
       await page.waitForSelector('.selection-dialog[open]');
+      if (await page.$('.anchored-choice-menu[open]')) {
+        await page.click(`.anchored-choice-menu .series-option[value="${value}"]`);
+        await page.waitForSelector('.anchored-choice-menu', { hidden: true });
+        return;
+      }
       await page.waitForSelector(`.selection-dialog[open] input[value="${value}"]`);
       await page.click(`.selection-dialog[open] input[value="${value}"]`);
       await page.click('.selection-dialog[open] .selection-footer button');
@@ -295,13 +304,9 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   await page.keyboard.press('Escape');
   await page.waitForSelector('.creation-dialog', { hidden: true });
   await page.setViewport({ width: 320, height: 568 });
-  const filters = '.content-library .library-filter-toggle';
-  await page.waitForSelector(filters, { visible: true });
-  assert.equal(await page.$eval('[data-field="status"]', el => el.getClientRects().length), 0);
-  await page.click(filters);
+  await page.waitForSelector('.library-filters select[name="status"]', { visible: true });
   await choose('status', 'draft');
-  await page.click(filters);
-  assert.match(await page.$eval(filters, el => el.textContent), /草稿/);
+  assert.equal(await page.$eval('.library-filters select[name="status"]', el => el.selectedOptions[0].text), '草稿');
   await page.setViewport({ width: 1440, height: 1000 });
   await choose('status', 'all');
   await choose('library-language', 'zh-CN');
@@ -315,8 +320,8 @@ export async function checkControls({ page, click, heading, fill, base, screensh
     };
   });
   await page.locator('.topbar .navigation-refresh[aria-label="刷新内容"][aria-disabled=false]').click();
-  await page.waitForSelector('[name="library-language"][value="en"]:checked');
-  assert.equal(await page.$('[name="library-language"][value="zh-CN"]'), null);
+  await page.waitForSelector('select[name="library-language"] option[value="en"]:checked');
+  assert.equal(await page.$('select[name="library-language"] option[value="zh-CN"]'), null);
   await page.locator(createButton).click();
   assert.equal(await page.$('.creation-dialog [name="create-language"][value="zh-CN"]'), null);
   await page.waitForSelector('.creation-dialog .primary:disabled');

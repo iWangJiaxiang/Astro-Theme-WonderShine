@@ -230,7 +230,7 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     await page.click(chooser);
     await page.waitForSelector('.selection-dialog[open]');
     await containsFocus(page, '.selection-dialog[open]');
-    await tabBoundary(page, '.selection-dialog[open]', '.card-heading button', '.selection-footer button.primary');
+    await tabBoundary(page, '.selection-dialog[open]', '.card-heading button', '.series-option:last-child');
     // Parent native modality must not make its own key handler steal nested focus.
     await page.$eval(creation, node => node.querySelector('input')?.focus());
     await containsFocus(page, '.selection-dialog[open]');
@@ -241,8 +241,7 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     assert.ok(await page.$(creation), 'Nested Escape must leave the creation dialog open');
     await page.click(chooser);
     await page.waitForSelector('.selection-dialog[open]');
-    await page.click('.selection-dialog input[value="modal-collection-0"]');
-    await clickText(page, '.selection-dialog button', '确认选择');
+    await page.click('.selection-dialog .series-option[value="modal-collection-0"]');
     await page.waitForSelector('.selection-dialog', { hidden: true });
     await page.$eval(creation, node => { window.closedCreationNode = node; });
     await page.keyboard.press('Escape');

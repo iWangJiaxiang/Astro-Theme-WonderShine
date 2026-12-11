@@ -1,6 +1,6 @@
 import type { ContentLanguages } from '../../shared/types';
 import { api, errorMessage } from '../api';
-import { t, type Message } from '../i18n';
+import { languageName, t, type Message } from '../i18n';
 import { component } from '../react-component';
 import { onBeforeUnmount, onMounted, ref } from '../reactivity';
 import { ErrorNotice } from './ErrorNotice';
@@ -33,7 +33,7 @@ export default component<Record<never, never>, Events>('ActivitySettings', (_pro
       {t('语言版本')}
       <select name="activity-language" value={language.value} disabled={dirty.value} style={{ width: 'auto' }}
         onChange={event => { language.value = event.currentTarget.value; }}>
-        {languages.value.languages.map(code => <option key={code} value={code}>{code}</option>)}
+        {languages.value.languages.map(code => <option key={code} value={code}>{languageName(code)}</option>)}
       </select>
     </label>;
     return <SettingsView key={language.value} group="activity" language={language.value} headingControl={languageControl}
