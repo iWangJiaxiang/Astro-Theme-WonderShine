@@ -1623,10 +1623,10 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     },
                     !props.embedded ? element("h2", null, t("内容属性")) : null,
                     isLocalized && <div className="row thread-status-actions">
-                      <button type="button" className="text-button" disabled={busy.value || emptyThread.value || (!dirty.value && !!revision.value && values.value.draft === true)}
-                        onClick={() => void saveLocalized(true)}>{t(values.value.draft === false ? "转为草稿" : "保存草稿")}</button>
-                      {values.value.draft !== false && <button type="button" className="text-button" disabled={busy.value || emptyThread.value}
-                        onClick={() => void saveLocalized(false)}>{t("设为可发布")}</button>}
+                      <button type="button" className="text-button" disabled={busy.value || emptyThread.value}
+                        onClick={() => void saveLocalized(values.value.draft === false)}>
+                        {t(values.value.draft === false ? "转为草稿" : "设为可发布")}
+                      </button>
                       {isThread && (saveMode.value === "remote" || (saveMode.value === "local" && saveContext.value.workspaceCanSync)) &&
                         <button type="button" className="text-button" disabled={busy.value || emptyThread.value}
                           onClick={() => void publishThread()}>{t("发布动态")}</button>}

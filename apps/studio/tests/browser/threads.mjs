@@ -66,12 +66,12 @@ try {
   await click('话题管理'); await click('新建话题'); await page.waitForSelector('.markdown-source');
   const topicPath = await path(); assert.match(topicPath, /^content\/topics\/t_[a-f0-9]{32}\/index\.md$/);
   await fill('.title-field input', '长期写作'); await fill('.markdown-source', '这个话题收集文章与动态。');
-  await click('保存草稿'); await saved();
+  await page.click('.studio-save-bar[data-active] .save-button-main'); await saved();
   const initialTopic = await metadata(topicPath);
   assert.equal(initialTopic.extra.kind, 'topic'); assert.equal(initialTopic.layout, 'topic');
   assert.ok(initialTopic.date); assert.ok(initialTopic.updated); assert.equal(initialTopic.draft, true);
   assert.match(await page.$eval('.topic-timestamps', node => node.textContent), /资料更新时间/);
-  await fill('.markdown-source', '更新介绍，创建时间保持不变。'); await click('保存草稿'); await saved();
+  await fill('.markdown-source', '更新介绍，创建时间保持不变。'); await page.click('.studio-save-bar[data-active] .save-button-main'); await saved();
   const editedTopic = await metadata(topicPath);
   assert.equal(String(editedTopic.date), String(initialTopic.date));
   assert.notEqual(String(editedTopic.updated), String(initialTopic.updated));
@@ -80,7 +80,7 @@ try {
   await createEnglishTranslation();
   assert.equal(await page.$eval('.markdown-source', input => input.value), '更新介绍，创建时间保持不变。');
   await fill('.title-field input', 'Writing over time'); await fill('.markdown-source', 'An introduction to this topic.');
-  await click('保存草稿'); await saved();
+  await page.click('.studio-save-bar[data-active] .save-button-main'); await saved();
   const translatedTopic = await metadata(await path());
   assert.equal(translatedTopic.extra.id, initialTopic.extra.id); assert.equal(String(translatedTopic.date), String(initialTopic.date));
   assert.equal(translatedTopic.draft, true);
@@ -90,7 +90,7 @@ try {
   assert.equal(await page.evaluate(() => document.body.innerText.includes('继续写一条')), false, 'threads have no continuation controls');
   const threadPath = await path(); assert.match(threadPath, /^content\/threads\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\/index\.md$/);
   await fill('.markdown-source', '记录一个独立的想法。'); await choose('extra.topics', initialTopic.extra.id);
-  await click('保存草稿'); await saved();
+  await page.click('.studio-save-bar[data-active] .save-button-main'); await saved();
   const thread = await metadata(threadPath);
   assert.ok(thread.date, 'The first save assigns a publication timestamp');
   assert.equal(thread.draft, true); assert.equal(thread.extra.kind, 'thread');
@@ -101,7 +101,7 @@ try {
   if (!await page.$('.language-versions')) await page.click('.thread-advanced[aria-expanded=false]');
   await createEnglishTranslation();
   assert.equal(await page.$eval('.markdown-source', input => input.value), '记录一个独立的想法。');
-  await fill('.markdown-source', 'An independent thought.'); await click('保存草稿'); await saved();
+  await fill('.markdown-source', 'An independent thought.'); await page.click('.studio-save-bar[data-active] .save-button-main'); await saved();
   const translated = await metadata(await path());
   assert.equal(translated.extra.id, thread.extra.id); assert.equal(String(translated.date), String(thread.date));
   assert.deepEqual(translated.extra.topics, [initialTopic.extra.id]); assert.equal(translated.draft, true);
