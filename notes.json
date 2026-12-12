@@ -52,9 +52,9 @@
   "checks": [
     {
       "area": "code",
-      "checked_at": "2026-12-11",
-      "result": "Reviewed topic guards/tests, summary concurrency and 1000-document budgets, upgrade guide, CSS failures and CI. Issues unchanged; no new fix or backlog.",
-      "follow_up": "Tasks 2,9,5 and fallbacks 1,8,10,7,4 assessed. Static review only; builds/tests reserved for remote CI. No substantive GitHub action; summary unchanged."
+      "checked_at": "2026-12-12",
+      "result": "Issues unchanged; CSS fix exists. Reviewed CI, text helper, summary concurrency tests, 1000-document budgets, image deduplication/four workers and upgrade docs. Tasks 2,3,4 plus fallbacks 1,5,9,8,10,7 assessed; no new fix.",
+      "follow_up": "Static review only; builds/tests reserved for remote CI. No duplicate comments or PRs. Summary #63 appears duplicated; defer cleanup until full body and maintainer edits can be preserved."
     }
   ],
   "completed_actions": [],
