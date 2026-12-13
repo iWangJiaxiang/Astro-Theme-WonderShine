@@ -183,6 +183,16 @@ export class ContentService {
       if (!parents.some(Boolean)) throw new StudioError(400, '请先创建上级专栏或合集');
     }
     const isSection = /\/_index(?:\.[^.]+)?\.md$/.test(path);
+    const isCollectionPage = path.startsWith('content/collections/') && !isSection;
+    if (changes.slug !== undefined) {
+      if (!current || !isCollectionPage) {
+        throw new StudioError(400, '不允许修改字段：{path}', { path: 'slug' });
+      }
+      const slug = String(changes.slug);
+      if (slug !== slug.trim() || slug === '.' || slug === '..' || /[\\/<>:"|?*#%\u0000-\u001f]/.test(slug)) {
+        throw new StudioError(400, '请输入单个有效的网址标识，例如 first-song');
+      }
+    }
     const isThread = path.startsWith('content/threads/') && !isSection;
     const isTopic = path.startsWith('content/topics/') && !isSection;
     const threadTaxonomies = isThread ? await prepareThreadTaxonomies(this.repository, path, current, changes) : !isTopic ? await prepareLocalizedTaxonomies(this.repository, path, current, changes) : undefined;
