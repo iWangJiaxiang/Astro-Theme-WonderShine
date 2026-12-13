@@ -137,7 +137,9 @@ test('feeds include dated collection pages and preserve all taxonomy feed filena
   const thread = document('thread', { kind: 'thread' });
   const site = fixture([article, chapter, thread, document('undated', { date: undefined, taxonomies: {} })]);
   const result = feeds(site);
-  assert.deepEqual(result.find(feed => feed.path === 'atom')!.items.map(doc => doc.id), ['article', 'chapter']);
+  const combined = result.find(feed => feed.path === 'rss')!.items;
+  assert.deepEqual(combined.map(doc => doc.id), ['article', 'chapter', 'thread']);
+  assert.deepEqual(result.find(feed => feed.path === 'atom')!.items, combined);
   assert.deepEqual(result.filter(feed => feed.path.startsWith('tags/book/')).map(feed => feed.kind).sort(), ['articles', 'atom', 'rss', 'threads', 'timeline']);
   assert.deepEqual(result.find(feed => feed.path === 'tags/book/atom')!.items, [chapter]);
   assert.deepEqual(result.find(feed => feed.path === 'tags/book/threads')!.items, []);
@@ -245,7 +247,7 @@ test('untitled feed entries use the excerpt boundary and readable HTML text', ()
   assert.ok(render('atom').includes('<summary type="text">Sunset A &amp; B</summary>'));
   doc.kind = 'thread';
   doc.excerpt = '<img alt="Sun &amp; sky" src="sky.png">';
-  for (const kind of ['rss', 'threads', 'timeline']) assert.ok(render(kind).includes('<title>Sun &amp; sky</title>'));
+  for (const kind of ['rss', 'atom', 'threads', 'timeline']) assert.ok(render(kind).includes('<title>Sun &amp; sky</title>'));
 });
 
 test('feed titles parse quoted attributes and image alternatives in both formats', () => {
@@ -297,11 +299,11 @@ test('default RSS timelines apply opt-outs before limits and keep localized coll
   assert.ok(!feeds(site).some(feed => feed.path === 'custom-series/rss'));
 });
 
-test('a dated standalone page is excluded from article and timeline feeds at every tag', () => {
+test('a dated standalone page is excluded from site and tag feeds in both formats', () => {
   const page = document('about', { kind: 'page', relativePath: 'pages/about.md' });
   const site = fixture([page, document('article')]);
   for (const feed of feeds(site).filter(feed => feed.lang === site.defaultLanguage)) {
-    assert.equal(feed.items.includes(page), feed.kind === 'atom', feed.path);
+    assert.equal(feed.items.includes(page), false, feed.path);
   }
 });
 

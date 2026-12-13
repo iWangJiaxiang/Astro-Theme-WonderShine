@@ -73,7 +73,7 @@ export function mergeData(base: DataRecord, override: DataRecord): DataRecord {
   return result;
 }
 
-export function localeConfig(site: Site, lang: string): DataRecord {
+export function localeConfig(site: Pick<Site, 'config'>, lang: string): DataRecord {
   const overrides = site.config.languages?.[lang] || {};
   return mergeData(mergeData(site.config, overrides), { base_url: site.config.base_url, timezone: site.config.timezone, extra: site.config.extra?.locale?.[lang] || {} });
 }

@@ -2,7 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { copyBrowserAssets } from './browser-assets';
-import { loadSiteAssets } from '../src/lib/content';
+import { loadSiteAssets, localeConfig } from '../src/lib/content';
+import type { Site } from '../src/lib/types';
 import { prepareResponsiveImages, publishImageManifest } from './responsive-images';
 
 import { themePath } from '../src/lib/theme-paths';
@@ -32,6 +33,30 @@ async function optionalSourceStat(filename: string) {
   }
 }
 
+function webManifest(site: Pick<Site, 'config'>) {
+  const language = site.config.default_language || 'en';
+  const config = localeConfig(site, language);
+  const name = config.title || config.author || 'WonderShine';
+  const byline = language.startsWith('zh') ? `作者：${config.author}` : `By ${config.author}`;
+  const description = [config.author && byline, config.description].filter(Boolean).join(' · ');
+  const logo = config.extra.site.logo || '/img/logo.svg';
+  const icon = /\.svg(?:[?#]|$)/i.test(logo)
+    ? { src: logo, sizes: 'any', type: 'image/svg+xml' }
+    : { src: logo };
+
+  return {
+    name,
+    short_name: name,
+    description,
+    lang: language,
+    start_url: '/',
+    display: 'standalone',
+    background_color: '#fff',
+    theme_color: config.extra.style.theme_light_skin,
+    icons: [icon],
+  };
+}
+
 /** Prepare only static resources; Astro owns all page generation. */
 export async function prepareAssets(root: string, destination: string) {
   root = path.resolve(root);
@@ -47,6 +72,8 @@ export async function prepareAssets(root: string, destination: string) {
   await fs.mkdir(staging, { recursive: true });
   try {
     await copyBrowserAssets(staging);
+    // A site can replace the generated default through static/ or public/.
+    await fs.writeFile(path.join(staging, 'manifest.json'), JSON.stringify(webManifest(site), null, 2) + '\n');
     for (const source of sources) {
       if ((await optionalSourceStat(source))?.isDirectory()) {
         await fs.cp(source, staging, { recursive: true, filter: async file =>

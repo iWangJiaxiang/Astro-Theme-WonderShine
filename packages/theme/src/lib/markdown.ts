@@ -79,24 +79,44 @@ function subscriptionMarkup(context: MarkdownContext): string {
   const prefix = context.document.lang === (context.config.default_language || 'en') ? '' : `/${context.document.lang}`;
   const names = siteFeedFilenames(context.config, lang);
   const defaultFeed = defaultFeedFilename(names);
-  const labels: Record<string, string> = {
-    'rss.xml': english ? 'Timeline RSS' : '综合时间线 RSS',
-    'timeline.xml': english ? 'Timeline RSS' : '综合时间线 RSS',
-    'articles.xml': english ? 'Articles RSS' : '文章 RSS',
-    'threads.xml': english ? 'Threads RSS' : '动态 RSS',
-    'atom.xml': 'Atom',
+  const labels: Record<string, { name: string; detail: string }> = {
+    'rss.xml': {
+      name: english ? 'Timeline RSS' : '综合时间线 RSS',
+      detail: english ? 'Articles and threads' : '文章与动态，按时间排列',
+    },
+    'timeline.xml': {
+      name: english ? 'Timeline RSS' : '综合时间线 RSS',
+      detail: english ? 'Full articles and threads' : '文章与动态，推送全文',
+    },
+    'articles.xml': {
+      name: english ? 'Articles RSS' : '文章 RSS',
+      detail: english ? 'Articles and chapters' : '只看文章与合集章节',
+    },
+    'threads.xml': {
+      name: english ? 'Threads RSS' : '动态 RSS',
+      detail: english ? 'Full threads only' : '只看动态，推送全文',
+    },
+    'atom.xml': {
+      name: english ? 'Timeline Atom' : '综合时间线 Atom',
+      detail: english ? 'Articles and threads' : '文章与动态，按时间排列',
+    },
   };
-  const feedCards: { href: string; name: string }[] = [];
-  if (subscriptionLink(config.rss_url)) feedCards.push({href: config.rss_url, name: 'RSS'});
-  else if (defaultFeed) feedCards.push({href: `${prefix}/${defaultFeed}`, name: labels[defaultFeed]});
+  const feedCards: { href: string; name: string; detail: string }[] = [];
+  if (subscriptionLink(config.rss_url)) {
+    feedCards.push({ href: config.rss_url, name: 'RSS', detail: english ? 'Subscribe in a feed reader' : '使用阅读器订阅' });
+  } else if (defaultFeed) {
+    feedCards.push({ href: `${prefix}/${defaultFeed}`, ...labels[defaultFeed] });
+  }
   for (const filename of ['articles.xml', 'threads.xml']) {
     const href = `${prefix}/${filename}`;
-    if (names.includes(filename) && !feedCards.some(card => card.href === href)) feedCards.push({href, name: labels[filename]});
+    if (names.includes(filename) && !feedCards.some(card => card.href === href)) {
+      feedCards.push({ href, ...labels[filename] });
+    }
   }
   const cards = [
     { type: 'wechat', href: config.wechat_url || `${prefix}/wechat/`, name: english ? 'WeChat subscription' : '公众号订阅', detail: english ? 'Selected articles<br>Full text' : '推送精选文章<br>推送全文', recommended: true, icon: 'wechat' },
     { type: 'mail', href: config.follow_url || '', name: english ? 'Follow subscription' : 'Follow 订阅', detail: english ? 'All articles<br>Covers and descriptions' : '推送全部文章<br>推送封面与简介', recommended: true, icon: 'mail' },
-    ...feedCards.map(({href, name}) => ({type: 'rss', href, name, detail: english ? 'Subscribe in a feed reader' : '使用阅读器订阅', recommended: false, icon: 'rss'})),
+    ...feedCards.map(card => ({ ...card, type: 'rss', recommended: false, icon: 'rss' })),
   ];
   return `<div class="rss-plan-list">${cards.filter(card => subscriptionLink(card.href)).map(card => `<a class="rss-plan-item rss-plan-${card.type}" href="${escapeHtml(card.href)}" target="_blank" rel="noopener"><div class="rss-plan-description">${card.detail}</div><div class="rss-plan-info-group"><div class="rss-plan-title">${card.name}</div><div class="rss-plan-info">${english ? (card.recommended ? 'Recommended' : 'Alternative') : (card.recommended ? '推荐的订阅方式' : '备用订阅方式')}</div><img class="rss-plan-icon no-lightbox" src="/img/${card.icon}.svg" alt="" loading="lazy" decoding="async"></div></a>`).join('')}</div>`;
 }

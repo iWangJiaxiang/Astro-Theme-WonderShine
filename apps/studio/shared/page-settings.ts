@@ -1,4 +1,5 @@
 import type { Field, Json, SettingsSchema } from './types.js';
+import { threadFeedFields } from './settings.js';
 
 const field = (path: string, label: string, value: Json = '', kind: Field['kind'] = 'text', hint?: string): Field => ({ path, label, default: value, kind, hint });
 const group = (id: string, title: string, file: string, description: string, fields: Field[]): SettingsSchema => ({ id, title, file, description, fields });
@@ -50,7 +51,9 @@ export const pageSettingsSchemas: SettingsSchema[] = [
   ]),
   group('page-subscribe', '订阅入口', 'config.toml', '用于正文中的 subscribe_list shortcode。修改订阅卡片不会改写正文内自行添加的链接。', [
     field('extra.subscribe.wechat_url', '公众号订阅链接', '/wechat/'), field('extra.subscribe.follow_url', 'Follow 订阅链接', ''),
-    field('extra.subscribe.rss_url', 'RSS 订阅链接', ''), field('extra.feed.full_content_in_feed', 'Atom 输出全文', false, 'boolean'),
+    field('extra.subscribe.rss_url', 'RSS 订阅链接', ''),
+    field('extra.feed.full_content_in_feed', '综合 RSS 和 Atom 输出全文', false, 'boolean'),
+    ...threadFeedFields,
   ]),
 ];
 
