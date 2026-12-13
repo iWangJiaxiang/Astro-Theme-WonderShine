@@ -221,8 +221,16 @@ const ThreadComposer: StudioComponent<Props, Events> = component<Props, Events>(
         if (stored && typeof stored.path === "string" &&
           /^content\/threads\/[a-zA-Z0-9][a-zA-Z0-9_-]*\/index(?:\.[A-Za-z0-9-]+)?\.md$/.test(stored.path)) {
           firstLanguage.value = translationLocation(stored.path, config.defaultLanguage, config).sourceLanguage;
-          // A save may have succeeded without a response. Keep the pointer intact if checking fails.
-          const summaries = await api<{ path: string }[]>("/content");
+          // A save may have succeeded without a response. Prefer the saved version when available.
+          let summaries: { path: string }[];
+          try {
+            summaries = await api<{ path: string }[]>("/content");
+          } catch (error) {
+            // A local draft can still open with a null revision. Saving it cannot overwrite a saved file.
+            if (!stored.initial) throw error;
+            if (alive && !document.value) document.value = stored;
+            return;
+          }
           if (!alive || document.value) return;
           if (summaries.some(item => item.path === stored.path)) document.value = { path: stored.path };
           else if (stored.initial) document.value = stored;
