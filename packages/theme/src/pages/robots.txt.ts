@@ -1,8 +1,9 @@
-import type { APIContext } from 'astro';
+import { loadPageSite, pageRoutes } from '../lib/page-site';
+import { renderRobots } from '../lib/robots';
 
-export function GET({ site }: APIContext) {
-  const sitemap = new URL('/sitemap.xml', site);
-  return new Response(`User-agent: *\nAllow: /\nSitemap: ${sitemap.href}\n`, {
-    headers: { 'Content-Type': 'text/plain' },
+export async function GET() {
+  const site = await loadPageSite();
+  return new Response(renderRobots(site, pageRoutes(site)), {
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
   });
 }

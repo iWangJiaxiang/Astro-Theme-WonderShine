@@ -10,6 +10,8 @@ import PageBackButton, { pageBackOverride } from "./PageBackButton";
 import { saveContext } from "../save-preferences";
 import type { SaveMode } from "../../shared/save";
 import type { Choice } from "../../shared/choices";
+import { threadLengthPath, threadPrefixPath, threadTitleError } from "../../shared/settings";
+import { defaultThreadTitleLength, limitFeedText, threadSummaryLength } from "../../../../packages/theme/src/lib/feed-config";
 import type {
   ArticleSummary,
   Field,
@@ -49,6 +51,7 @@ import { notifyWorkspaceChanged } from "../workspace-events";
 type Props = { group: string; embedded?: boolean; singleGroup?: boolean; groupLabel?: string; language?: string; headingControl?: ReactNode };
 type Events = { dirty: [value: boolean]; saved: []; exit: [] };
 const themeFields = ["extra.theme.channel", "extra.theme.pinned", "extra.theme.version"];
+const threadTitleGroup = { title: "动态订阅标题", paths: [threadPrefixPath, threadLengthPath] };
 const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
   "SettingsView",
   (props, emit, expose) => {
@@ -200,6 +203,47 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
         void loadRelations();
     });
     void loadRelations();
+    function threadTitleControls() {
+      const chinese = initialLanguage?.startsWith("zh");
+      const prefix = String(values.value[threadPrefixPath] ?? "");
+      const length = Number(values.value[threadLengthPath] ?? defaultThreadTitleLength);
+      const presets = [
+        { id: "plain", label: "正文开头", prefix: "", length: defaultThreadTitleLength },
+        { id: "author", label: "作者说", prefix: chinese ? "作者说：" : "Author says: ", length: 30 },
+        { id: "tag", label: "动态标签", prefix: chinese ? "【动态】" : "[Thread] ", length: 40 },
+        { id: "summary", label: "较长摘要", prefix: "", length: threadSummaryLength },
+      ];
+      const selected = presets.find(preset => preset.prefix === prefix && preset.length === length);
+      const example = chinese
+        ? "今天解决了一个bug。现在可以在订阅阅读器里看到每条动态的完整内容了。"
+        : "Fixed a bug today. You can now read the full thread in your feed reader.";
+      const problem = threadTitleError(prefix, length);
+      return <>
+        <label className="field field-inline">
+          <span>{t("预设方案")}</span>
+          <select name="thread-title-preset" value={selected?.id ?? "custom"} onChange={event => {
+            const preset = presets.find(item => item.id === event.currentTarget.value);
+            if (!preset || !canInteract()) return;
+            batch(() => {
+              values.value[threadPrefixPath] = preset.prefix;
+              values.value[threadLengthPath] = preset.length;
+            });
+          }}>
+            <option value="custom" disabled>{t("自定义")}</option>
+            {presets.map(preset => (
+              <option key={preset.id} value={preset.id}>{t(preset.label)} · {preset.length}</option>
+            ))}
+          </select>
+        </label>
+        <div className="field field-stacked">
+          <span>{t("标题预览")}</span>
+          <output aria-live="polite" style={{ overflowWrap: "anywhere" }}>
+            {problem ? t(problem) : limitFeedText(prefix + example, length).trimEnd()}
+          </output>
+        </div>
+      </>;
+    }
+
     // Presentation groups only: schema keys and saved values remain unchanged.
     const groupDefinitions: Record<
       string,
@@ -208,6 +252,33 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
         paths: string[];
       }[]
     > = {
+      robots: [
+        { title: "全站", paths: ["extra.robots.allow"] },
+        {
+          title: "内容与列表",
+          paths: [
+            "extra.robots.articles", "extra.robots.threads",
+            "extra.robots.timeline", "extra.robots.topics",
+            "extra.robots.taxonomies", "extra.robots.collections",
+          ],
+        },
+        {
+          title: "特殊页面",
+          paths: [
+            "extra.robots.friends", "extra.robots.index_friends",
+            "extra.robots.about", "extra.robots.equipment",
+            "extra.robots.music", "extra.robots.wechat",
+          ],
+        },
+      ],
+      activity: [
+        { title: "页面说明", paths: ["extra.activity.threads_intro", "extra.activity.topics_intro", "extra.activity.timeline_intro"] },
+        threadTitleGroup,
+      ],
+      "page-subscribe": [
+        { title: "订阅链接", paths: ["extra.subscribe.wechat_url", "extra.subscribe.follow_url", "extra.subscribe.rss_url", "extra.feed.full_content_in_feed"] },
+        threadTitleGroup,
+      ],
       site: [
         {
           title: "基本信息",
@@ -670,6 +741,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                   null,
                   t(props.groupLabel || settings.value.title),
                 ),
+                initialGroup === "robots" && <p className="muted small">{t(settings.value.description)}</p>,
                 props.singleGroup && <p className="muted small">{t("同语言、同模板的页面共享设置，需单独保存。")}</p>,
                 props.headingControl,
               ),
@@ -786,6 +858,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                     element(
                       "div",
                       { className: classes("settings-grid") },
+                      section.title === threadTitleGroup.title ? threadTitleControls() : null,
                       renderList(section.fields.filter(field => field.path !== "extra.theme.version" || values.value["extra.theme.pinned"])).map((field) =>
                         element(
                           Fragment,
@@ -815,8 +888,12 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                                 label: t(field.label),
                                 kind: field.kind,
                                 hint: t(field.hint),
+                                disabled: initialGroup === "robots" && field.path !== "extra.robots.allow" && (
+                                  values.value["extra.robots.allow"] === false ||
+                                  (field.path === "extra.robots.index_friends" && values.value["extra.robots.friends"] === false)
+                                ),
                                 className: classes({
-                                  "full-width": field.kind === "textarea",
+                                  "full-width": field.kind === "textarea" || field.path === "extra.robots.allow",
                                 }),
                                 onUpdateModelValue: (($event) => {
                                   if (!canInteract()) return;
@@ -832,6 +909,9 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                         ),
                       ),
                       initialGroup === "theme" && section.title === "主题版本" ? themeUpdateControls() : null,
+                      section.title === threadTitleGroup.title
+                        ? <small className="muted full-width">{t("无标题动态会自动生成标题。订阅描述取正文前 70 个字符，不含前缀。")}</small>
+                        : null,
                     ),
                   ),
                 ),
@@ -839,6 +919,9 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
             ),
 
             props.singleGroup && exitControl(),
+            initialGroup === "robots" && <p className="muted small">
+              {t("抓取许可只约束遵守 robots.txt 的爬虫。页面仍可公开访问，订阅内容不受影响。")}
+            </p>,
             settings.value.id === "taxonomies"
               ? element(
                   "p",

@@ -210,6 +210,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
     const siteGroups = () => (data.value?.groups ?? []).filter(group => group.id !== "appearance");
     const icons: Record<string, string> = {
       site: "globe",
+      robots: "search",
       navigation: "menu",
       friends: "link",
       about: "user",

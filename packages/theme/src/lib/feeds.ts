@@ -1,9 +1,13 @@
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import type { Document, Site } from './types';
 import { activeMilliseconds, articleReferences, byDate, isPublic, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
-import { defaultFeedFilenames, feedFilenames, siteFeedFilenames } from './feed-config';
+import {
+  defaultFeedFilenames, defaultThreadTitleLength, feedFilenames,
+  limitFeedText, siteFeedFilenames, threadSummaryLength,
+} from './feed-config';
 import { localeHome, t } from './locale';
 import { localeConfig } from './content';
+import { dateTitle } from './date-display';
 
 export const xml = (value: unknown) => String(value ?? '')
   .replace(/[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, '\uFFFD')
@@ -39,15 +43,15 @@ export function feeds(site: Site): Feed[] {
     const eligible = items.filter(doc => doc.lang === lang && doc.date && doc.extra.in_feed !== false && isPublic(doc, site)).sort(byDate);
     const timeline = eligible.filter(doc => doc.kind === 'article' || doc.kind === 'thread' ||
       (doc.kind === 'page' && doc.relativePath.startsWith('collections/')));
+    const combined = includeSectionPages ? eligible.filter(doc => doc.kind !== 'topic') : timeline;
     for (const filename of names) {
       if (!defaultFeedFilenames.includes(filename)) throw new Error(`Unsupported feed layout: ${filename}`);
       const kind = filename.slice(0, -4);
       const pathname = `${prefix}${kind}`;
       if (result.has(pathname)) throw new Error(`Duplicate feed route: ${pathname}.xml`);
-      const entries = kind === 'atom' ? eligible.filter(doc => doc.kind !== 'thread' && doc.kind !== 'topic')
-        : kind === 'threads' ? eligible.filter(doc => doc.kind === 'thread')
-        : kind === 'articles' ? timeline.filter(doc => doc.kind !== 'thread')
-        : includeSectionPages ? eligible.filter(doc => doc.kind !== 'topic') : timeline;
+      let entries = combined;
+      if (kind === 'threads') entries = timeline.filter(doc => doc.kind === 'thread');
+      if (kind === 'articles') entries = timeline.filter(doc => doc.kind !== 'thread');
       const feed: Feed = { path: pathname, lang, kind, items: entries, alternates: [], ...metadata };
       result.set(pathname, feed);
       const key = JSON.stringify([...scope, kind]);
@@ -121,7 +125,12 @@ function isoDate(date?: string): string {
   return Number.isFinite(milliseconds) ? new Date(milliseconds).toISOString() : '1970-01-01T00:00:00.000Z';
 }
 function author(doc: Document, config: Site['config']): string[] {
-  return Array.isArray(doc.frontmatter.authors) && doc.frontmatter.authors.length ? doc.frontmatter.authors.map(String) : [String(config.author || 'Unknown')];
+  const authors = doc.frontmatter.authors;
+  if (Array.isArray(authors)) {
+    const names = authors.map(name => String(name).trim()).filter(Boolean);
+    if (names.length) return names;
+  }
+  return [String(config.author || 'Unknown')];
 }
 
 function readerText(node: DefaultTreeAdapterMap['node']): string {
@@ -136,9 +145,60 @@ function readerText(node: DefaultTreeAdapterMap['node']): string {
   return 'tagName' in node && /^(?:p|div|h[1-6]|li|blockquote|pre|td|th|tr)$/.test(node.tagName) ? ` ${text} ` : text;
 }
 
-function shortText(html: string, limit: number): string {
-  const text = readerText(parseFragment(html)).replace(/\s+/g, ' ').trim();
-  return Array.from(text).slice(0, limit).join('');
+function visibleText(html: string): string {
+  return readerText(parseFragment(html)).replace(/\s+/g, ' ').trim();
+}
+
+function threadEntry(site: Site, doc: Document, config: Site['config'], fullText: boolean) {
+  const references = articleReferences(site, doc, doc.lang).filter(ref => ref.chosen?.extra.in_feed !== false);
+  const links = references.map(ref => {
+    const href = new URL(ref.url, config.base_url).href;
+    return `<p><a href="${xml(href)}">${xml(ref.title)}</a></p>`;
+  }).join('');
+
+  const content = fullText ? doc.html : doc.excerpt ?? doc.html;
+  const body = visibleText(content);
+  let title = doc.title.trim();
+  if (!title) {
+    const intro = fullText && doc.excerpt !== undefined ? visibleText(doc.excerpt) : body;
+    let text = intro || references[0]?.title;
+    if (!text) {
+      const label = t('thread', doc.lang, site, 'activity');
+      text = [label, dateTitle(doc.date, config.timezone)].filter(Boolean).join(' · ');
+    }
+    const settings = config.extra?.feed;
+    const prefix = typeof settings?.thread_title_prefix === 'string' ? settings.thread_title_prefix : '';
+    const length = settings?.thread_title_length;
+    const titleLimit = Number.isSafeInteger(length) && length > 0 ? length : defaultThreadTitleLength;
+    // A hand-written or inherited prefix may leave no room for the thread itself.
+    const fits = limitFeedText(prefix, titleLimit - 1) === prefix;
+    title = limitFeedText(fits ? prefix + text : text, titleLimit).trimEnd();
+  }
+
+  // Keep rich content and reference links out of the reader's plain-text preview.
+  return {
+    title,
+    summary: limitFeedText(body, threadSummaryLength),
+    htmlSummary: false,
+    content: content + links,
+  };
+}
+
+function articleEntry(doc: Document, kind: string, fullContent: boolean) {
+  const title = doc.title || limitFeedText(visibleText(doc.excerpt ?? doc.html), 70) || doc.url;
+  const hasSummary = doc.excerpt !== undefined || Boolean(doc.description);
+  if (kind === 'timeline' || (kind === 'articles' && !hasSummary)) {
+    return { title, summary: doc.html, htmlSummary: true, content: '' };
+  }
+
+  // An explicit excerpt, including an empty one, takes precedence over the description.
+  const automaticSummary = !hasSummary && !fullContent;
+  return {
+    title,
+    summary: automaticSummary ? limitFeedText(visibleText(doc.html), 160) : doc.excerpt ?? doc.description,
+    htmlSummary: doc.excerpt !== undefined,
+    content: fullContent || automaticSummary ? doc.html : '',
+  };
 }
 
 export function renderFeed(site: Site, feed: Feed): string {
@@ -146,8 +206,8 @@ export function renderFeed(site: Site, feed: Feed): string {
   const absolute = (pathname: string) => new URL(pathname, config.base_url).href;
   const limit = Number.isInteger(config.feed_limit) && config.feed_limit >= 0 ? config.feed_limit : feed.items.length;
   const items = feed.items.slice(0, limit);
-  const custom = feed.kind === 'threads' || feed.kind === 'timeline';
-  const kindTitle = custom || feed.kind === 'articles' ? t(feed.kind, feed.lang, site, 'activity') : '';
+  const fullText = feed.kind === 'threads' || feed.kind === 'timeline';
+  const kindTitle = fullText || feed.kind === 'articles' ? t(feed.kind, feed.lang, site, 'activity') : '';
   const title = [config.title, feed.titleSuffix, kindTitle].filter(Boolean).join(' - ');
   const link = absolute(feed.sectionPath || localeHome(feed.lang, site));
   const self = absolute(`/${feed.path}.xml`);
@@ -157,22 +217,85 @@ export function renderFeed(site: Site, feed: Feed): string {
   const alternates = feed.alternates.map(({ lang, href }) =>
     `<${linkTag} rel="alternate" type="${feedType}" hreflang="${xml(lang)}" href="${xml(href)}"/>`
   ).join('');
+  const includeFullContent = config.extra?.feed?.full_content_in_feed === true;
+  const entries = items.map(doc => {
+    const itemUrl = xml(absolute(doc.url));
+    const authors = author(doc, config);
+    const entry = doc.kind === 'thread'
+      ? threadEntry(site, doc, config, fullText || includeFullContent)
+      : articleEntry(doc, feed.kind, includeFullContent && feed.kind !== 'articles');
+    const { summary, htmlSummary, content } = entry;
+
+    if (atom) {
+      return [
+        `<entry xml:base="${itemUrl}">`,
+        `<title>${xml(entry.title)}</title>`,
+        `<link href="${itemUrl}" rel="alternate" type="text/html"/>`,
+        `<id>${itemUrl}</id>`,
+        `<published>${xml(isoDate(doc.date))}</published>`,
+        `<updated>${xml(new Date(activeMilliseconds(doc)).toISOString())}</updated>`,
+        authors.map(name => `<author><name>${xml(name)}</name></author>`).join(''),
+        summary ? `<summary type="${htmlSummary ? 'html' : 'text'}">${xml(summary)}</summary>` : '',
+        content ? `<content type="html">${xml(content)}</content>` : '',
+        '</entry>',
+      ].join('');
+    }
+
+    // RSS descriptions contain HTML, even when their source is plain text.
+    const description = htmlSummary ? summary : xml(summary);
+    return [
+      '<item>',
+      `<title>${xml(entry.title)}</title>`,
+      `<link>${itemUrl}</link>`,
+      `<guid isPermaLink="true">${itemUrl}</guid>`,
+      `<pubDate>${new Date(isoDate(doc.date)).toUTCString()}</pubDate>`,
+      authors.map(name => `<dc:creator>${xml(name)}</dc:creator>`).join(''),
+      `<description xml:base="${itemUrl}">${xml(description)}</description>`,
+      content ? `<content:encoded xml:base="${itemUrl}">${xml(content)}</content:encoded>` : '',
+      '</item>',
+    ].join('');
+  }).join('');
+
   if (atom) {
     const follow = config.extra?.feed?.follow;
-    const fullContent = config.extra?.feed?.full_content_in_feed;
-    const entries = items.map(doc => {
-      const intro = doc.excerpt;
-      const summary = intro ?? (doc.description || (fullContent ? '' : shortText(doc.html, 160)));
-      return `<entry xml:base="${xml(absolute(doc.url))}"><title>${xml(doc.title || shortText(intro ?? doc.html, 70) || doc.url)}</title><link href="${xml(absolute(doc.url))}" rel="alternate" type="text/html"/><id>${xml(absolute(doc.url))}</id><published>${xml(isoDate(doc.date))}</published><updated>${xml(new Date(activeMilliseconds(doc)).toISOString())}</updated>${author(doc, config).map(name => `<author><name>${xml(name)}</name></author>`).join('')}${summary ? `<summary type="${intro ? 'html' : 'text'}">${xml(summary)}</summary>` : ''}${fullContent ? `<content type="html">${xml(doc.html)}</content>` : ''}</entry>`;
-    }).join('');
-    return `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${xml(feed.lang)}"><title>${xml(title)}</title>${config.description ? `<subtitle>${xml(config.description)}</subtitle>` : ''}${config.extra?.site?.logo ? `<icon>${xml(absolute(config.extra.site.logo))}</icon>` : ''}<link href="${xml(self)}" rel="self" type="application/atom+xml"/>${alternates}<link href="${xml(link)}" rel="alternate" type="text/html"/><id>${xml(self)}</id><generator uri="https://astro.build/">Astro</generator><updated>${new Date().toISOString()}</updated>${config.author ? `<author><name>${xml(config.author)}</name></author>` : ''}${follow?.feed_id ? `<follow_challenge><feedId>${xml(follow.feed_id)}</feedId><userId>${xml(follow.user_id)}</userId></follow_challenge>` : ''}${entries}</feed>`;
+    return [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      `<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${xml(feed.lang)}">`,
+      `<title>${xml(title)}</title>`,
+      config.description ? `<subtitle>${xml(config.description)}</subtitle>` : '',
+      config.extra?.site?.logo ? `<icon>${xml(absolute(config.extra.site.logo))}</icon>` : '',
+      `<link href="${xml(self)}" rel="self" type="application/atom+xml"/>`,
+      alternates,
+      `<link href="${xml(link)}" rel="alternate" type="text/html"/>`,
+      `<id>${xml(self)}</id>`,
+      '<generator uri="https://astro.build/">Astro</generator>',
+      `<updated>${new Date().toISOString()}</updated>`,
+      config.author ? `<author><name>${xml(config.author)}</name></author>` : '',
+      follow?.feed_id ? `<follow_challenge><feedId>${xml(follow.feed_id)}</feedId><userId>${xml(follow.user_id)}</userId></follow_challenge>` : '',
+      entries,
+      '</feed>',
+    ].join('');
   }
-  const entries = items.map(doc => {
-    const references = doc.kind === 'thread' ? articleReferences(site, doc, feed.lang).filter(ref => ref.chosen?.extra.in_feed !== false) : [];
-    const links = references.map(ref => `<p><a href="${xml(absolute(ref.url))}">${xml(ref.title)}</a></p>`).join('');
-    const itemTitle = doc.title || shortText(doc.excerpt ?? doc.html, 70) || references[0]?.title || doc.url;
-    const description = custom ? doc.html : doc.excerpt ?? (xml(doc.description) || doc.html);
-    return `<item><title>${xml(itemTitle)}</title><link>${xml(absolute(doc.url))}</link><guid isPermaLink="true">${xml(absolute(doc.url))}</guid><pubDate>${new Date(isoDate(doc.date)).toUTCString()}</pubDate>${!custom ? `<dc:creator>${xml(author(doc, config)[0])}</dc:creator>` : ''}<description xml:base="${xml(absolute(doc.url))}">${xml(description + links)}</description></item>`;
-  });
-  return `<?xml version="1.0" encoding="utf-8"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>${xml(title)}</title><link>${xml(link)}</link><description>${xml(config.description || title)}</description><language>${xml(feed.lang)}</language><generator>Astro</generator><atom:link href="${xml(self)}" rel="self" type="application/rss+xml"/>${alternates}${entries.join('')}</channel></rss>`;
+  const logo = config.extra?.site?.logo;
+  const imageSource = feed.kind === 'threads' ? config.extra?.site?.author?.avatar || logo : logo;
+  const image = imageSource ? URL.parse(imageSource, config.base_url) : null;
+  const channelImage = image && ['http:', 'https:'].includes(image.protocol)
+    ? `<image><url>${xml(image.href)}</url><title>${xml(title)}</title><link>${xml(link)}</link></image>`
+    : '';
+  return [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/">',
+    '<channel>',
+    `<title>${xml(title)}</title>`,
+    `<link>${xml(link)}</link>`,
+    `<description>${xml(config.description || title)}</description>`,
+    config.author ? `<dc:creator>${xml(config.author)}</dc:creator>` : '',
+    channelImage,
+    `<language>${xml(feed.lang)}</language>`,
+    '<generator>Astro</generator>',
+    `<atom:link href="${xml(self)}" rel="self" type="application/rss+xml"/>`,
+    alternates,
+    entries,
+    '</channel></rss>',
+  ].join('');
 }

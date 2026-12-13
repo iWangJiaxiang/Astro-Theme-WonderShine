@@ -41,7 +41,8 @@ export default function wondershine(options = {}) {
           watch: { ignored: ['**/.astro-assets/**'] } } } });
       for (const file of files) addWatchFile(file);
       for (const [pattern, component] of [['/[...path]', '[...path].astro'], ['/[...feed].xml', '[...feed].xml.ts'],
-        ['/[...alias].html', '[...alias].html.ts'], ['/sitemap.xml', 'sitemap.xml.ts'], ['/robots.txt', 'robots.txt.ts'], ['/404', '404.astro']]) {
+        ['/[...alias].html', '[...alias].html.ts'], ['/sitemap.xml', 'sitemap.xml.ts'],
+        ['/robots.txt', 'robots.txt.ts'], ['/robot.txt', 'robot.txt.ts'], ['/404', '404.astro']]) {
         injectRoute({ pattern, entrypoint: fileURLToPath(new URL('./src/pages/' + component, import.meta.url)), prerender: true });
       }
       if (command === 'dev' || command === 'build') await prepareAssets(root, publicDir);

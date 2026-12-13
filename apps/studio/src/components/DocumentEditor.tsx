@@ -382,8 +382,9 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
             ["date", "taxonomies.tags", "extra.disable_comment", "extra.in_feed"].includes(
               field.path,
             )) &&
+          (isPage || field.path !== "extra.allow_crawling") &&
           (!isPage ||
-            ["path", "layout", "date", "extra.disable_comment", "extra.in_feed"].includes(field.path)) &&
+            ["path", "layout", "date", "extra.disable_comment", "extra.in_feed", "extra.allow_crawling"].includes(field.path)) &&
           (field.path !== "generate_feeds" || (isSection && isCollection)) &&
           (!isSection || field.path !== "extra.in_feed") &&
           (isCollection || field.path !== "extra.tags") &&

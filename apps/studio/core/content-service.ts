@@ -5,7 +5,10 @@ import { translationReviewChanges } from './translation-review.js';
 import { posix, revisionOf } from './portable.js';
 import { parse } from 'smol-toml';
 import type { Article, ArticleSummary, DocumentVersion, Json, Settings, Field } from '../shared/types.js';
-import { settingsSchemas, legacyAppearance, documentFields } from '../shared/settings.js';
+import {
+  settingsSchemas, legacyAppearance, documentFields, threadPrefixPath, threadLengthPath, threadTitleError,
+} from '../shared/settings.js';
+import { defaultThreadTitleLength } from '../../../packages/theme/src/lib/feed-config.js';
 import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadata, removeTomlFields } from './content.js';
 import { type Repository, type RepositoryWrite, validatePath } from '../shared/repository.js';
 import { StudioError } from './errors.js';
@@ -82,6 +85,12 @@ export class ContentService {
     validateChanges(changes, schema.fields);
     const source = await settingsSource(this.repository, schema, language);
     if ((source.revision || null) !== (revision || null)) throw new StudioError(409, '文件已更新，请重新加载并合并修改');
+    if (Object.hasOwn(changes, threadPrefixPath) || Object.hasOwn(changes, threadLengthPath)) {
+      const prefix = changes[threadPrefixPath] ?? getValue(source.data, threadPrefixPath) ?? '';
+      const length = changes[threadLengthPath] ?? getValue(source.data, threadLengthPath) ?? defaultThreadTitleLength;
+      const error = threadTitleError(String(prefix), Number(length));
+      if (error) throw new StudioError(400, error);
+    }
     const mapped = Object.fromEntries(Object.entries(changes).map(([path, value]) => [source.mapPath(path), value]));
     let pinnedThemeVersion: string | null | undefined;
     let packages: RepositoryWrite[] = [];

@@ -1,5 +1,19 @@
 import type { Field, Json, SettingsSchema } from './types.js';
+import { defaultThreadTitleLength, limitFeedText } from '../../../packages/theme/src/lib/feed-config.js';
 const field = (path: string, label: string, value: Json = '', kind: Field['kind'] = 'text', hint?: string): Field => ({ path, label, default: value, kind, hint });
+
+export const threadPrefixPath = 'extra.feed.thread_title_prefix';
+export const threadLengthPath = 'extra.feed.thread_title_length';
+export const threadFeedFields = [
+  field(threadPrefixPath, '标题前缀', '', 'text', '留空时直接以动态正文开头。'),
+  field(threadLengthPath, '标题总长度', defaultThreadTitleLength, 'number', '前缀、空格和标点都计入总长度。'),
+];
+
+export function threadTitleError(prefix: string, length: number) {
+  if (!Number.isSafeInteger(length) || length < 1) return '标题总长度必须是正整数。';
+  if (limitFeedText(prefix, length - 1) !== prefix) return '请缩短前缀或增加总长度，至少为正文留一个字符。';
+  return '';
+}
 
 export const blogStyleFields = [
   field('extra.style.theme_light_skin', '浅色主题色', '#425AEF'), field('extra.style.theme_dark_skin', '深色主题色', '#f2b94b'),
@@ -30,6 +44,21 @@ export const settingsSchemas: SettingsSchema[] = [
     field('extra.site.compliance_security', '公安备案号'), field('extra.site.compliance_security_link', '公安备案链接'),
     field('extra.site.author.avatar', '作者头像'), field('extra.site.author.about_image', '关于页横幅'),
   ] },
+  { id: 'robots', title: '抓取许可', description: '设置所有语言的 robots.txt 规则。重新构建并发布后生效。', file: 'config.toml', fields: [
+    field('extra.robots.allow', '允许爬虫抓取本站', true, 'boolean', '关闭后禁止抓取全站，保留下方各项设置。'),
+    field('extra.robots.articles', '所有文章页', true, 'boolean', '包括文章详情、归档、分页和仅显示文章的筛选页。'),
+    field('extra.robots.threads', '所有动态页', true, 'boolean', '包括动态详情、动态列表、分页和仅显示动态的筛选页。'),
+    field('extra.robots.timeline', '时间线页', true, 'boolean'),
+    field('extra.robots.topics', '话题列表与详情', true, 'boolean'),
+    field('extra.robots.taxonomies', '标签与分类页', true, 'boolean'),
+    field('extra.robots.collections', '合集与章节', true, 'boolean'),
+    field('extra.robots.friends', '友链页', true, 'boolean'),
+    field('extra.robots.index_friends', '允许搜索引擎收录友链页', false, 'boolean', '默认允许抓取友链页，但要求搜索引擎不收录、不跟踪链接。'),
+    field('extra.robots.about', '关于页', true, 'boolean'),
+    field('extra.robots.equipment', '装备页', true, 'boolean'),
+    field('extra.robots.music', '音乐页', true, 'boolean'),
+    field('extra.robots.wechat', '公众号页', true, 'boolean'),
+  ] },
   { id: 'navigation', title: '导航菜单', description: '管理顶部、折叠菜单和页脚链接；可以添加、删除和调整顺序。', file: 'data.toml', fields: [
     field('menu.nav_menu', '顶部导航', [], 'structured'), field('menu.nav_left_menu', '左侧折叠菜单', [], 'structured'),
     field('menu.footer_menu', '页脚菜单', [], 'structured'),
@@ -41,6 +70,7 @@ export const settingsSchemas: SettingsSchema[] = [
     field('extra.activity.threads_intro', '动态说明', '', 'textarea'),
     field('extra.activity.topics_intro', '话题说明', '', 'textarea'),
     field('extra.activity.timeline_intro', '时间线说明', '', 'textarea'),
+    ...threadFeedFields,
   ] },
   { id: 'recommendations', title: '首页推荐', description: '管理主站首页推荐内容与今日推荐卡片。', file: 'data.toml', fields: [
     field('post.recommend_posts', '推荐文章', [], 'structured'), field('post.today_recommend.post_path', '今日推荐文章'),
@@ -77,7 +107,8 @@ export const documentFields: Field[] = [
   field('weight', '排序权重', 0, 'number'), field('layout', '页面模板'),
   field('extra.wechat_url', '微信公众号链接'),
   field('generate_feeds', '生成合集订阅', null, 'boolean'),
-  field('extra.in_feed', '加入 RSS 订阅', true, 'boolean'),
+  field('extra.in_feed', '加入 RSS 和 Atom 订阅', true, 'boolean'),
+  field('extra.allow_crawling', '允许抓取本页', true, 'boolean', '仅在全站和对应页面类型均允许抓取时生效。'),
   field('extra.disable_comment', '关闭本页评论', false, 'boolean'),
   field('child_layout', '合集章节模板'), field('render', '生成合集页面', true, 'boolean'),
   field('insert_anchor_links', '标题锚点位置', 'heading'),

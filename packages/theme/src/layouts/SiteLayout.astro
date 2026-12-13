@@ -13,6 +13,7 @@ import {discoveryFilenames,feedFilenames,siteFeedFilenames} from '../lib/feed-co
 import {sectionFeedFilenames} from '../lib/feeds';
 import {articles} from '../lib/queries';
 import {pageAt} from '../lib/page-site';
+import {canIndex} from '../lib/robots';
 import '../styles/shell.css';
 import '../styles/responsive.css';
 import type {Site,Document} from '../lib/types';
@@ -26,7 +27,10 @@ const htmlType=['post','collection-content','collection-detail'].includes(pageTy
 // A translated page must not inherit a default-language SEO sentence.
 const siteSEO=lang===site.defaultLanguage?e.site.seo:site.config.extra?.locale?.[lang]?.site?.seo;
 const description=Astro.props.description || doc?.description || siteSEO || config.description || '';
-const canonical=new URL(Astro.props.canonical || doc?.url || Astro.url.pathname,config.base_url).href;
+const pathname = Astro.props.canonical || doc?.url || Astro.url.pathname;
+const canonical = new URL(pathname, config.base_url).href;
+const route = pageAt(site, pathname);
+const indexable = route ? canIndex(site, route) : !doc?.draft && pageType !== '404' && site.config.extra?.robots?.allow !== false;
 const pageTitle=pageType==='index'?(e.site.title_index || config.title):`${title} | ${config.title}`;
 const cover=doc?.extra?.cover ? new URL(doc.extra.cover,new URL(doc.url,config.base_url)).href : (doc?.extra?.global_cover || e.site.logo);
 const clientConfig=browserConfig(site,lang,pageType,title);
@@ -76,10 +80,17 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   <meta property="og:type" content={pageType==='post'?'article':'website'}/><meta property="og:title" content={title||config.title}/><meta property="og:description" content={description}/><meta property="og:url" content={canonical}/><meta property="og:image" content={new URL(cover,config.base_url).href}/><meta property="og:site_name" content={config.title}/><meta property="og:locale" content={lang.replace('-','_')}/>
   <meta name="twitter:card" content="summary_large_image"/><meta name="twitter:title" content={title||config.title}/><meta name="twitter:description" content={description}/><meta name="twitter:url" content={canonical}/><meta name="twitter:image" content={new URL(cover,config.base_url).href}/>
   {doc?.date&&<meta property="article:published_time" content={String(doc.date)}/>}{doc?.updated&&<meta property="article:modified_time" content={String(doc.updated)}/>}
-  {doc?.draft&&<meta name="robots" content="noindex,nofollow"/>}
-  {pageType==='links'&&<meta name="robots" content="none"/>}
+  {!indexable && <meta name="robots" content="noindex,nofollow"/>}
   {languageDestinations(site,lang,doc,Astro.url.pathname).filter(item=>item.alternate).map(item=><link class="activity-hreflang" rel="alternate" hreflang={item.code} href={new URL(item.url,config.base_url).href}/>)}
-  {feedScopes.map(scope=>discoveryFilenames(scope.names).map(name=><link rel="alternate" hreflang={lang} type={name==='atom.xml'?'application/atom+xml':'application/rss+xml'} title={['rss.xml','atom.xml'].includes(name)?scope.title:`${scope.title} - ${t(name.slice(0,-4),lang,site,'activity')}`} href={scope.base+name}/>))}
+  {feedScopes.map(scope => discoveryFilenames(scope.names).map(name => (
+    <link
+      rel="alternate"
+      hreflang={lang}
+      type={name === 'atom.xml' ? 'application/atom+xml' : 'application/rss+xml'}
+      title={name === 'rss.xml' ? scope.title : `${scope.title} - ${t(name.slice(0, -4), lang, site, 'activity')}`}
+      href={scope.base + name}
+    />
+  )))}
   <link rel="manifest" href="/manifest.json"/><link rel="icon" href={e.site.favicon||e.site.logo}/><link rel="apple-touch-icon" href={e.site.logo}/>
   <link rel="stylesheet" href={splitStyles?'/dist/css/base.css':'/dist/css/global.css'}/><link rel="stylesheet" href="/icon/font.css"/>
   {splitStyles&&styles.map(name=><link rel="stylesheet" href={`/dist/css/${name}.css`}/>)}
