@@ -115,7 +115,7 @@ export class LocalRepository implements Repository {
     let keepJournal = false;
     const id = randomUUID();
     try {
-      const staged: { file: string; temporary: string; previous: FileSnapshot | null; text: string | null }[] = [];
+      const staged: { path: string; file: string; temporary: string; previous: FileSnapshot | null; text: string | null }[] = [];
       try {
         // All revisions and guards are checked before any content is changed.
         for (const { path, text, expectedRevision } of entries) {
@@ -126,12 +126,12 @@ export class LocalRepository implements Repository {
             const children = await readdir(dirname(file));
             if (children.some(p => !/^_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(p))) throw new StudioError(409, '专栏或合集仍有子内容，不能删除');
           }
-          staged.push({ file, temporary: stagedPath(file, id), previous, text });
+          staged.push({ path, file, temporary: stagedPath(file, id), previous, text });
         }
         if (guard) await guard(this);
         const journal: SaveJournal = {
-          id, files: staged.map(({ previous, text }, i) => ({
-            path: entries[i].path, before: previous?.text ?? null, afterHash: digest(text),
+          id, files: staged.map(({ path, previous, text }) => ({
+            path, before: previous?.text ?? null, afterHash: digest(text),
           })),
         };
         // Publish the complete rollback record before creating any staged file.
@@ -158,6 +158,11 @@ export class LocalRepository implements Repository {
         const applied: typeof staged = [];
         try {
           for (const item of staged) {
+            // External editors do not hold the Studio lock. Guards and staging can take time.
+            const current = await this.readText(item.path);
+            if (current?.text !== item.previous?.text) {
+              throw new StudioError(409, '文件已更新，请重新加载并合并修改');
+            }
             if (item.text === null) await rm(item.file, { force: true });
             else await rename(item.temporary, item.file);
             applied.push(item);
@@ -171,8 +176,14 @@ export class LocalRepository implements Repository {
           let recoveryFailed = false;
           for (const item of applied.reverse()) {
             try {
+              const current = (await this.readText(item.path))?.text ?? null;
+              if (current === (item.previous?.text ?? null)) continue;
+              if (current !== item.text) {
+                recoveryFailed = true;
+                continue;
+              }
               if (item.previous) {
-                await writeFile(item.temporary, item.previous.text, { mode: 0o600 });
+                await writeFile(item.temporary, item.previous.text, { mode: 0o600, flag: 'wx' });
                 await rename(item.temporary, item.file);
               } else await rm(item.file, { force: true });
             } catch { recoveryFailed = true; }

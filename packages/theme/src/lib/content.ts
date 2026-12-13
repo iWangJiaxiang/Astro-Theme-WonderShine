@@ -5,7 +5,7 @@ import { isPublic } from './queries';
 import { themePath } from './theme-paths';
 import { parse } from 'smol-toml';
 import { parseTOML, ParseError } from 'toml-eslint-parser';
-import { dateParts } from './date-parts';
+import { dateParts, normalizedDate } from './date-parts';
 import { renderMarkdown, slugify } from './markdown';
 import type { ContentAsset, DataRecord, Document, Site } from './types';
 
@@ -88,10 +88,9 @@ function canonicalPath(value: string): string {
 function dateValue(value: unknown, field: string, relativePath: string): string | undefined {
   if (value === undefined || value === '') return;
   const source = value instanceof Date ? value.toISOString() : value;
-  const parts = typeof source === 'string' ? dateParts(source) : null;
-  if (typeof source !== 'string' || !parts) throw new Error(`Invalid ${field} in content/${relativePath}: ${String(source)}`);
-  // Older Studio files without an offset use UTC. Keep plain calendar dates intact.
-  return parts.time && !parts.zone ? source + 'Z' : source;
+  const date = typeof source === 'string' ? normalizedDate(source) : undefined;
+  if (!date) throw new Error(`Invalid ${field} in content/${relativePath}: ${String(source)}`);
+  return date;
 }
 
 function filenameInfo(relativePath: string, languages: string[], defaultLanguage: string): { stem: string; lang: string; group: string } {

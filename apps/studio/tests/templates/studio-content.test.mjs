@@ -61,8 +61,8 @@ test('Studio writes multilingual content that Astro routes, links and filters co
   const translatedThread = await translations.createManual({ path: thread, revision: originalThread.revision, language: 'en' });
   const threadEnglish = await service.document(translatedThread.path);
   await service.saveDocument(translatedThread.path, { draft: false, 'extra.in_feed': true }, '', threadEnglish.revision);
-  await service.saveDocument('content/articles/private/index.md', { title: 'Draft article', draft: true }, 'Private', null);
-  await service.saveDocument('content/articles/future/index.md', { title: 'Future article', draft: false, date: '2999-01-01' }, 'Future', null);
+  const draft = await service.saveDocument('content/articles/private/index.md', { title: 'Draft article', draft: true }, 'Private', null);
+  const future = await service.saveDocument('content/articles/future/index.md', { title: 'Future article', draft: false, date: '2999-01-01' }, 'Future', null);
   await service.saveDocument('content/collections/series/_index.md', { title: 'Series', draft: false, layout: 'page/collection-detail.html', child_layout: 'page/collection-content.html' }, 'Series introduction', null);
   await service.saveDocument('content/collections/series/chapter/index.md', { title: 'Chapter', draft: false, date: '2020-01-01' }, 'Chapter body', null);
   let site = await loadSite({ root });
@@ -74,12 +74,14 @@ test('Studio writes multilingual content that Astro routes, links and filters co
   assert.ok(available.some(route => route.path === '/en/'));
   assert.ok(available.some(route => route.path === `/en/threads/${id}/`));
   assert.ok(available.some(route => route.path === '/en/tags/tech/'));
-  assert.ok(!available.some(route => /\/(private|future)\//.test(route.path)));
+  const hiddenPaths = [draft.articlePath, future.articlePath].map(value => '/' + value + '/');
+  assert.ok(!available.some(route => hiddenPaths.includes(route.path)));
   assert.equal(internalReference(site, article.slice(8), 'en')?.title, 'English article');
   const englishArticle = site.documents.find(doc => doc.relativePath === translated.path.slice(8));
-  assert.equal(cover(englishArticle, site), '/en/articles/compatibility/cover.svg');
+  const englishPath = '/' + english.metadata.path + '/';
+  assert.equal(cover(englishArticle, site), englishPath + 'cover.svg');
   assert.ok(site.assets.some(asset => asset.path === cover(englishArticle, site)));
-  assert.match(englishArticle.html, /src="\/en\/articles\/compatibility\/cover.svg"/);
+  assert.ok(englishArticle.html.includes('src="' + englishPath + 'cover.svg"'));
   const englishThread = site.documents.find(doc => doc.relativePath === translatedThread.path.slice(8));
   assert.equal(englishThread.extra.disable_comment, true);
   assert.equal(englishThread.extra.references.length, 2);
@@ -90,7 +92,7 @@ test('Studio writes multilingual content that Astro routes, links and filters co
   const englishFeed = feeds(site).find(feed => feed.path === 'en/threads');
   const rss = renderFeed(site, englishFeed);
   assert.match(rss, /<title>English article<\/title>/);
-  assert.ok(rss.includes('https://example.test/en/articles/compatibility/'));
+  assert.ok(rss.includes('https://example.test' + englishPath));
   assert.ok(rss.includes('https://example.org/article'));
   assert.deepEqual(feeds(site).find(feed => feed.path === 'collections/series/rss').items.map(doc => doc.title), ['Chapter']);
   assert.ok(available.some(route => route.path === '/collections/series/' && route.type === 'collection-detail'));
@@ -102,7 +104,7 @@ test('Studio writes multilingual content that Astro routes, links and filters co
   await service.removeDocument(translated.path, (await service.document(translated.path)).revision);
   site = await loadSite({ root });
   assert.equal(internalReference(site, article.slice(8), 'en')?.title, '中文文章');
-  assert.ok(!routes(site).some(route => route.path === '/en/articles/compatibility/'));
+  assert.ok(!routes(site).some(route => route.path === englishPath));
   await assert.rejects(service.removeDocument(article, source.revision), /引用/);
   await service.removeDocument(translatedThread.path, (await service.document(translatedThread.path)).revision);
   assert.ok(!routes(await loadSite({ root })).some(route => route.path === `/en/threads/${id}/`));

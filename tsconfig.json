@@ -1,7 +1,8 @@
 {
   "extends": "astro/tsconfigs/strict",
   "compilerOptions": {
-    "moduleDetection": "force"
+    "moduleDetection": "force",
+    "types": ["astro/client", "node"]
   },
   "include": [
     "packages/theme/src/**/*",

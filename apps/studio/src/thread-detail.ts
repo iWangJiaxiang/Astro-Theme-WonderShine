@@ -1,4 +1,6 @@
 import type { ArticleSummary, Json } from '../shared/types.js';
+import { normalizedDate } from '../../../packages/theme/src/lib/date-parts.js';
+import { publicationDue } from '../../../packages/theme/src/lib/date-display.js';
 
 export function metadataValue(metadata: Record<string, Json>, path: string): Json | undefined {
   let current: Json | undefined = metadata;
@@ -18,23 +20,23 @@ export function publicContentUrl(path: string | undefined, base: string | undefi
   } catch { return undefined; }
 }
 
-export function isPublishedContent(item: ArticleSummary | undefined, now = Date.now()): boolean {
+export function isPublishedContent(item: ArticleSummary | undefined, now = Date.now(), timeZone?: string): boolean {
   if (!item || item.draft || item.error || item.render === false) return false;
   if (!item.date && (item.kind === 'page' || item.kind === 'collection')) return true;
-  const date = Date.parse(item.date);
-  return !Number.isNaN(date) && date <= now;
+  const date = normalizedDate(item.date);
+  return !!date && publicationDue(date, now, timeZone);
 }
 
-export function previewLink(href: string, items: ArticleSummary[], currentPath: string | undefined, siteUrl: string | undefined): string | undefined {
+export function previewLink(href: string, items: ArticleSummary[], currentPath: string | undefined, siteUrl: string | undefined, timeZone?: string): string | undefined {
   if (href.startsWith('#')) return href;
   if (href.startsWith('@/')) {
-    const hash = href.indexOf('#');
+    const [pathname] = href.split(/[?#]/, 1);
     let sourcePath: string;
-    try { sourcePath = decodeURIComponent(href.slice(2, hash < 0 ? undefined : hash)); } catch { return undefined; }
+    try { sourcePath = decodeURIComponent(pathname.slice(2)).replace(/^content\//, ''); } catch { return undefined; }
     const target = items.find(item => item.path.replace(/^content\//, '') === sourcePath);
-    if (!isPublishedContent(target)) return undefined;
+    if (!isPublishedContent(target, Date.now(), timeZone)) return undefined;
     const url = publicContentUrl(target?.publicPath, siteUrl);
-    return url ? url + (hash < 0 ? '' : href.slice(hash)) : undefined;
+    return url ? url + href.slice(pathname.length) : undefined;
   }
   try {
     const target = new URL(href, publicContentUrl(currentPath, siteUrl));

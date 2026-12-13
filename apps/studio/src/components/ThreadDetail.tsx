@@ -101,7 +101,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
       ),
     );
     const publicUrl = computed(() =>
-      isPublishedContent(summary.value)
+      isPublishedContent(summary.value, Date.now(), languages.value?.timezone)
         ? publicContentUrl(summary.value?.publicPath, props.siteUrl)
         : undefined,
     );
@@ -118,6 +118,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
           items.value,
           summary.value?.publicPath,
           props.siteUrl,
+          languages.value?.timezone,
         );
         if (!target) {
           link.removeAttribute("href");

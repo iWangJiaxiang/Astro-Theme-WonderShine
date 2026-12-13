@@ -12,6 +12,7 @@ import {localizeConfig,localeHome,languageDestinations,t} from '../lib/locale';
 import {discoveryFilenames,feedFilenames,siteFeedFilenames} from '../lib/feed-config';
 import {sectionFeedFilenames} from '../lib/feeds';
 import {articles} from '../lib/queries';
+import {pageAt} from '../lib/page-site';
 import '../styles/shell.css';
 import '../styles/responsive.css';
 import type {Site,Document} from '../lib/types';
@@ -45,8 +46,17 @@ const feedScopes = [
 ];
 const articleURLs=articles(site,lang).map(item=>item.url);
 const isPost=htmlType==='post';
-const hasCode=Boolean(e.code.enable && (/<pre[\s>]/.test(doc?.html || '') || ['threads','taxonomy'].includes(pageType) && site.documents.some(item => item.lang===lang && item.kind==='thread' && /<pre[\s>]/.test(item.html))));
-const hasMath=Boolean(e.lib?.katex && doc && /(?:\$[^$]+\$|\\\(|\\\[|class=["'][^"']*\b(?:math|katex)\b)/.test(doc.body));
+const renderedBodies = doc ? [doc] : [];
+if (pageType === 'threads' || pageType === 'taxonomy') {
+  const listing = pageAt(site, Astro.props.canonical || Astro.url.pathname);
+  for (const item of listing?.items ?? []) {
+    if (item.kind === 'thread') renderedBodies.push(item);
+  }
+}
+const hasCode = e.code.enable && renderedBodies.some(item => /<pre[\s>]/.test(item.html));
+const hasMath = e.lib?.katex && renderedBodies.some(item =>
+  /(?:\$[^$]+\$|\\\(|\\\[|class=["'][^"']*\b(?:math|katex)\b)/.test(item.body)
+);
 const hasToc=Boolean(e.other.toc_enable && isPost && doc?.toc.length);
 const activityList=['timeline','topic','topics'].includes(pageType);
 const needsActivityStyles=!isPost || doc?.extra?.topics?.length || doc?.extra?.ai_translation;

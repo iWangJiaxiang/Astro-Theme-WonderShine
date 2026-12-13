@@ -63,6 +63,7 @@ import {
   type StudioComponent,
 } from "../react-component";
 import {
+  batch,
   computed,
   nextTick,
   onBeforeUnmount,
@@ -91,6 +92,10 @@ function afterEditorPaint() {
 }
 
 const richEditorError = "可视化编辑器加载失败，请重试。";
+
+function isDraftRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
 
 type Props = {
   path: string;
@@ -155,7 +160,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
     async function publishThread() {
       if (!canPublishThread.value || busy.value || publishing.value || emptyThread.value) return;
       flush();
-      if ((!revision.value || dirty.value || values.value.draft) && !await saveLocalized(false)) return;
+      if ((!revision.value || dirty.value || values.value.draft) && !await save({ draft: false })) return;
       if (!alive || branchPending.value || dirty.value || session.value?.identity.id !== owner) return;
       if (saveMode.value === "local") publishing.value = true;
       else if (saveMode.value === "remote") emit("published", props.path);
@@ -198,11 +203,10 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         })
       )
         return;
-      const draft = values.value.draft;
-      if (!revision.value) values.value.draft = true;
       autosaving.value = true;
       try {
-        if (await save() && !branchPending.value)
+        const saved = await save(revision.value ? {} : { draft: true });
+        if (saved && !branchPending.value)
           autosaveLast.value = new Date().toLocaleTimeString(locale.value, {
             hour: "2-digit",
             minute: "2-digit",
@@ -210,7 +214,6 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
             timeZone: siteTimeZone.value,
           });
         else {
-          if (!revision.value) values.value.draft = draft;
           autosavePaused.value = true;
         }
       } finally {
@@ -544,7 +547,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
       { flush: "sync" },
     );
     const backup = createDraftBackup(() => {
-      if (forgotten || !ready.value || !dirty.value) return;
+      if (forgotten || !ready.value || recovery.value || !dirty.value) return;
       try {
         localStorage.setItem(storageKey, snapshot());
       } catch {
@@ -554,7 +557,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
     // Track nested metadata separately: deep watching body serializes the entire
     // document synchronously on every keystroke before scheduling its backup.
     const scheduleBackup = () => {
-      if (!forgotten && ready.value && dirty.value) backup.schedule();
+      if (!forgotten && ready.value && !recovery.value && dirty.value) backup.schedule();
     };
     watch(body, scheduleBackup);
     watch(values, scheduleBackup, { deep: true });
@@ -607,6 +610,9 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                 (field.path === "draft" ? false : field.default),
             ]),
           );
+          if (trackedTranslation.value && get(doc.metadata, "extra.translation_reviewed") === undefined) {
+            values.value["extra.translation_reviewed"] = false;
+          }
           baseline.value = JSON.parse(JSON.stringify(values.value));
         }
         pristineValues.value = JSON.stringify(values.value);
@@ -632,21 +638,39 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
       }
       try {
         const draft = JSON.parse(localStorage.getItem(storageKey) || "null");
-        if (!draft || typeof draft.body !== "string" || !draft.values)
+        const terms = draft?.newTerms ?? {};
+        if (
+          typeof draft?.body !== "string" ||
+          typeof draft.originalBody !== "string" ||
+          !isDraftRecord(draft.values) ||
+          !isDraftRecord(draft.baseline) ||
+          (draft.revision !== null && (typeof draft.revision !== "string" || !draft.revision)) ||
+          !isDraftRecord(terms) ||
+          !Object.values(terms).every(ids => Array.isArray(ids) && ids.every(id => typeof id === "string"))
+        ) {
           throw new Error("本地草稿格式不正确");
+        }
         destroyEditor(false);
         mode.value = "source";
-        aiChoiceMade.value = draft.aiChoiceMade === true;
-        aiEditPrompt.value = draft.aiEditPrompt === true;
-        body.value = draft.body;
-        values.value = draft.values;
-        newTerms.value = draft.newTerms ?? {};
-        // Preserve the saved revision: stale recovered drafts must conflict, never overwrite a newer file.
-        revision.value = draft.revision;
-        baseline.value = draft.baseline;
-        dateEdits.value = draft.dateEdited ? 1 : 0;
-        originalBody.value = draft.originalBody;
-        recovery.value = false;
+        // Restore the whole snapshot before edit watchers resume. Loading a translation is not an edit.
+        ready.value = false;
+        try {
+          batch(() => {
+            aiChoiceMade.value = draft.aiChoiceMade === true;
+            aiEditPrompt.value = draft.aiEditPrompt === true;
+            body.value = draft.body;
+            values.value = draft.values;
+            newTerms.value = draft.newTerms ?? {};
+            // A stale recovered draft must still conflict with a newer file.
+            revision.value = draft.revision;
+            baseline.value = draft.baseline;
+            dateEdits.value = draft.dateEdited ? 1 : 0;
+            originalBody.value = draft.originalBody;
+            recovery.value = false;
+          });
+        } finally {
+          ready.value = true;
+        }
         message.value = "已恢复本地草稿；保存时仍会检查仓库版本。";
       } catch (e) {
         error.value = errorMessage(e);
@@ -833,16 +857,10 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         mode.value = "source";
       }
     }
-    async function saveLocalized(draft: boolean) {
-      if (busy.value || creatingTopic.value) return;
-      const previous = values.value.draft;
-      values.value.draft = draft;
-      const saved = await save();
-      if (!saved) values.value.draft = previous;
-      return saved;
-    }
-    async function save(): Promise<boolean> {
+    async function save(options: { draft?: boolean } = {}): Promise<boolean> {
       if (
+        !alive ||
+        !ready.value ||
         forgotten ||
         busy.value ||
         translating.value ||
@@ -861,7 +879,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
       }
       if (
         trackedTranslation.value &&
-        values.value.draft === false &&
+        (options.draft ?? values.value.draft) === false &&
         values.value["extra.translation_reviewed"] !== true
       ) {
         error.value = "请先审核译文，再发布内容";
@@ -881,11 +899,12 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
           return false;
         }
       }
-      busy.value = true;
       error.value = "";
       message.value = "";
-      const submittedBody = body.value,
-        submittedValues = JSON.parse(JSON.stringify(values.value));
+      const submittedBody = body.value;
+      const submittedValues = JSON.parse(JSON.stringify(values.value));
+      // Keep the previous publication state in recovery backups until the write succeeds.
+      if (options.draft !== undefined) submittedValues.draft = options.draft;
       const submittedTerms: Record<string, string[]> = {};
       for (const [kind, ids] of Object.entries(newTerms.value)) {
         const selected = stringValues(submittedValues["taxonomies." + kind]);
@@ -896,13 +915,15 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
       const submittedSaveMode = saveMode.value;
       const submissionDate = isThread && !submittedValues.date ? new Date().toISOString() : undefined;
       if (submissionDate) submittedValues.date = submissionDate;
+      busy.value = true;
       try {
-        const result = await api<SaveResult & { articleDate?: string }>("/document", "PUT", {
+        const result = await api<SaveResult & { articleDate?: string; articlePath?: string }>("/document", "PUT", {
           path: props.path,
           body: submittedBody,
           ...(Object.keys(submittedTerms).length && { newTerms: submittedTerms }),
           changes: {
             ...changes.value,
+            ...(options.draft !== undefined && { draft: options.draft }),
             ...(submissionDate && { date: submissionDate }),
             ...(trackedTranslation.value
               ? {
@@ -923,7 +944,13 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         }
         autosavePaused.value = false;
         revision.value = result.revision;
+        if (options.draft !== undefined) values.value.draft = options.draft;
         if (submissionDate && !values.value.date) values.value.date = submissionDate;
+        if (result.articlePath) {
+          // Keep any manual path entered while the save was in flight.
+          if (values.value.path === submittedValues.path) values.value.path = result.articlePath;
+          submittedValues.path = result.articlePath;
+        }
         if (result.articleDate) {
           submittedValues.date = result.articleDate;
           if (dateEdits.value === submittedDateEdits) {
@@ -958,7 +985,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
           }
         }
         if (!dirty.value) {
-          discardBackup();
+          if (!recovery.value) discardBackup();
           aiChoiceMade.value = false;
         } else backup.flush();
         if (!result.branchPending) emit("saved", props.path);
@@ -1154,11 +1181,12 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                         "composer-recovery": props.embedded,
                       }),
                     },
-                    element("span", null, t("发现本地草稿备份。")),
+                    element("span", null, t("发现本地草稿备份。"), " ", t("恢复或丢弃备份前，新的修改不会自动备份。")),
                     element(
                       "button",
                       {
                         className: classes("text-button"),
+                        disabled: busy.value,
                         onClick: domEvent(($event: Event) => {
                           restore();
                         }),
@@ -1169,8 +1197,10 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                       "button",
                       {
                         className: classes("text-button"),
+                        disabled: busy.value,
                         onClick: domEvent(($event: Event) => {
                           discardBackup();
+                          scheduleBackup();
                         }),
                       },
                       t("丢弃备份"),
@@ -1622,7 +1652,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     title={t(canPublishThread.value ? "发布动态" : "设为可发布")}
                     onClick={() => {
                       if (canPublishThread.value) void publishThread();
-                      else void saveLocalized(false);
+                      else void save({ draft: false });
                     }}>
                     {t(canPublishThread.value ? "发布" : "设为可发布")}
                   </button>,
@@ -1655,7 +1685,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     articleTabs && autosaveControl(),
                     isLocalized && <div className="row thread-status-actions">
                       <button type="button" className="text-button" disabled={busy.value || emptyThread.value}
-                        onClick={() => void saveLocalized(values.value.draft === false)}>
+                        onClick={() => void save({ draft: values.value.draft === false })}>
                         {t(values.value.draft === false ? "转为草稿" : "设为可发布")}
                       </button>
                       {isThread && !props.embedded && canPublishThread.value &&
@@ -2103,7 +2133,9 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                                       ? t("话题封面")
                                       : t(field.label),
                                   kind: field.kind,
-                                  hint: t(field.hint),
+                                  hint: article && field.path === "path"
+                                    ? t("留空时，保存会自动生成发布日期和 5 个随机小写字母组成的路径，例如 2026-11-12-dysgd。")
+                                    : t(field.hint),
                                   documentPath: props.path,
                                   required:
                                     field.path === "date" &&

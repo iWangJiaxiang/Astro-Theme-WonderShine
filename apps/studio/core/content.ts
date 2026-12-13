@@ -177,8 +177,9 @@ export function removeTomlFields(source: string, paths: (string | string[])[]): 
 export function updateDocument(source: string, changes: Record<string, unknown>, body: string): string {
   const doc = splitDocument(source);
   const delimiterEnd = source.length - doc.body.length;
+  // Clearing the editor's path override restores the generated URL. An explicit "/" still selects home.
   const cleared = Object.keys(changes).filter(key =>
-    (['date', 'updated'].includes(key) && changes[key] === '') || (key === 'generate_feeds' && changes[key] === null));
+    (['date', 'updated', 'path'].includes(key) && changes[key] === '') || (key === 'generate_feeds' && changes[key] === null));
   const header = removeTomlFields(doc.header, cleared);
   const edits = Object.fromEntries(Object.entries(changes).filter(([key]) => !cleared.includes(key)));
   return source.slice(0, doc.start) + patchToml(header, edits) + source.slice(doc.end, delimiterEnd) + body;

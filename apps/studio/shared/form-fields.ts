@@ -1,8 +1,9 @@
-import { dateParts } from '../../../packages/theme/src/lib/date-parts.js';
+import { dateParts, normalizedDate } from '../../../packages/theme/src/lib/date-parts.js';
+import { defaultTimeZone as defaultSiteTimeZone } from '../../../packages/theme/src/lib/date-display.js';
 import type { Choice } from './choices.js';
 import type { Json } from './types.js';
 
-export { dateParts };
+export { dateParts, defaultSiteTimeZone };
 
 const choices = (values: string[], labels = values): Choice[] => values.map((value, i) => ({ value, label: labels[i] }));
 export const aboutWidgets = choices(['about-reward', 'author-career', 'content-idea', 'hobby', 'hello-about', 'like-music', 'personalities-photo', 'statistics-map', 'textarea'], ['赞赏', '职业与技能', '创作方向', '兴趣爱好', '个人介绍', '音乐偏好', '性格与照片', '统计与地图', '文字卡片']);
@@ -64,7 +65,11 @@ function blankItem(value: Json | undefined): Json {
 export function localDate(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
-export const defaultSiteTimeZone = 'Asia/Shanghai';
+export function isActivityTimestamp(value: string): boolean {
+  const parts = dateParts(value);
+  if (!parts || parts.separator !== 'T' || parts.time.length < 8) return false;
+  return parts.zone === 'Z' || parts.zone.startsWith('+') || parts.zone.startsWith('-');
+}
 
 export function publicationDateLabel(
   value: string | undefined,
@@ -73,19 +78,16 @@ export function publicationDateLabel(
   display: 'date' | 'datetime' = 'datetime',
 ) {
   if (!value) return '—';
-  const parts = dateParts(value);
-  if (!parts) return value;
+  const date = normalizedDate(value);
+  if (!date) return value;
   const options: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeZone };
-  if (!parts.time) {
+  if (date.length === 10) {
     options.timeZone = 'UTC';
-    return new Intl.DateTimeFormat(locale, options).format(new Date(parts.date));
-  }
-  if (display === 'datetime') {
+  } else if (display === 'datetime') {
     options.timeStyle = 'short';
     options.hourCycle = 'h23';
   }
-  const instant = new Date(parts.date + 'T' + parts.time + (parts.zone || 'Z'));
-  return new Intl.DateTimeFormat(locale, options).format(instant);
+  return new Intl.DateTimeFormat(locale, options).format(new Date(date));
 }
 
 export function updateDate(value: string, part: 'date' | 'time', next: string): string {
