@@ -655,6 +655,34 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       window.removeEventListener("beforeunload", protectWork);
       window.removeEventListener("studio:before-install", protectWork);
     });
+    function publishAction() {
+      return data.value?.workspace && data.value.workspaceCanSync !== false && !reauthentication.value
+        ? <HeaderPublish key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.value.saveScope])}
+            disabled={pendingMutations.value > 0 || mediaUploading.value} /> : null;
+    }
+    function visitSite() {
+      return siteUrl.value
+        ? element(
+            "a",
+            {
+              href: siteUrl.value,
+              "aria-label": t("访问主站 ↗"),
+              onClick: domEvent((event: Event) => {
+                if (!("__TAURI_INTERNALS__" in window) || !siteUrl.value) return;
+                event.preventDefault();
+                const url = siteUrl.value;
+                void import("@tauri-apps/plugin-opener").then(opener => opener.openUrl(url)).catch(() => { error.value = "无法打开主站，请检查系统浏览器。"; });
+              }),
+              target: "_blank",
+              rel: "noopener noreferrer",
+              className: classes("visit-site"),
+              title: t("访问主站 ↗"),
+            },
+            element(Icon, { name: "external" }),
+            element("span", null, t("访问主站 ↗")),
+          )
+        : null;
+    }
     return () =>
       element(
         Fragment,
@@ -710,9 +738,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                     element(
                       "div",
                       { className: classes("row topbar-actions") },
-                      data.value?.workspace && data.value.workspaceCanSync !== false && !reauthentication.value
-                        ? <HeaderPublish key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.value.saveScope])}
-                            disabled={pendingMutations.value > 0 || mediaUploading.value} /> : null,
+                      mobileNavigation.value ? visitSite() : publishAction(),
                       <span className="nav-refresh-slot" ref={domRef(refreshHost)}>
                         {document.value && editorView.value?.refresh &&
                           <NavigationRefresh label="刷新内容"
@@ -736,27 +762,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                               : t("本地站点"),
                           )
                         : null,
-                      siteUrl.value
-                        ? element(
-                            "a",
-                            {
-                              href: siteUrl.value,
-                              "aria-label": t("访问主站 ↗"),
-                              onClick: domEvent((event: Event) => {
-                                if (!("__TAURI_INTERNALS__" in window) || !siteUrl.value) return;
-                                event.preventDefault();
-                                const url = siteUrl.value;
-                                void import("@tauri-apps/plugin-opener").then(opener => opener.openUrl(url)).catch(() => { error.value = "无法打开主站，请检查系统浏览器。"; });
-                              }),
-                              target: "_blank",
-                              rel: "noopener noreferrer",
-                              className: classes("visit-site"),
-                              title: t("访问主站 ↗"),
-                            },
-                            element(Icon, { name: "external" }),
-                            element("span", null, t("访问主站 ↗")),
-                          )
-                        : null,
+                      mobileNavigation.value ? publishAction() : visitSite(),
                     ),
                   ),
                   element(

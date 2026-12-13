@@ -604,3 +604,11 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
   .language-select { display: inline-flex; }
   .language-select + .language-version-tabs { display: none; }
 }
+
+@media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
+  .topbar:has(.header-publish) {
+    grid-template-columns: fit-content(24%) minmax(0, 1fr) auto;
+  }
+  .topbar .header-publish { flex: none; min-width: 44px; }
+  .topbar:has(.header-publish) .connection { display: none; }
+}
