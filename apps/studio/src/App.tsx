@@ -30,13 +30,13 @@ import { mediaUploading } from "./media-store";
 import { subscribeWorkspaceChanged } from "./workspace-events";
 import { locale, t, type Message } from "./i18n";
 import { provide, ref, shallowRef, watch, onMounted, onBeforeUnmount, computed } from "./reactivity";
-import type { Json, ArticleSummary } from "../shared/types";
-import { blogStyleFields } from "../shared/settings";
+import type { Json, ArticleSummary, ContentLanguages } from "../shared/types";
+import { blogStyleFields, supportsLanguageSettings } from "../shared/settings";
 import { api, session, reauthentication, errorMessage, pendingMutations, apiTransportGeneration, identityEpoch } from "./api";
 import LoginView from "./components/LoginView";
 import Modal from "./components/Modal";
 import SettingsView from "./components/SettingsView";
-import ActivitySettings from "./components/ActivitySettings";
+import LocalizedSettings from "./components/LocalizedSettings";
 import FormField from "./components/FormField";
 import ContentLibrary from "./components/ContentLibrary";
 import ThreadComposer from "./components/ThreadComposer";
@@ -76,6 +76,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
   (props) => {
     type Bootstrap = {
       site: Record<string, Json>;
+      contentLanguages?: ContentLanguages;
       appearance: Record<string, Json>;
       mode: string;
       workspace?: boolean;
@@ -655,6 +656,47 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       window.removeEventListener("beforeunload", protectWork);
       window.removeEventListener("studio:before-install", protectWork);
     });
+    const mobilePublish = computed(() =>
+      mobileNavigation.value && data.value?.workspace && data.value.workspaceCanSync !== false,
+    );
+    function refreshAction() {
+      return <span className="nav-refresh-slot" ref={domRef(refreshHost)}>
+        {document.value && editorView.value?.refresh &&
+          <NavigationRefresh label="刷新内容"
+            busy={editorView.value.refreshing?.()} blocked={editorView.value.isBusy?.()}
+            onRefresh={() => editorView.value?.refresh?.()} />}
+        {!document.value && ["home", "more", "help", "appearance"].includes(view.value) &&
+          <NavigationRefresh label="刷新页面" followsWorkspace busy={loadingSite.value || loadingArticles.value} onRefresh={reloadWorkspace} />}
+      </span>;
+    }
+    function publishAction() {
+      return data.value?.workspace && data.value.workspaceCanSync !== false && !reauthentication.value
+        ? <HeaderPublish key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.value.saveScope])}
+            disabled={pendingMutations.value > 0 || mediaUploading.value} /> : null;
+    }
+    function visitSite() {
+      return siteUrl.value
+        ? element(
+            "a",
+            {
+              href: siteUrl.value,
+              "aria-label": t("访问主站 ↗"),
+              onClick: domEvent((event: Event) => {
+                if (!("__TAURI_INTERNALS__" in window) || !siteUrl.value) return;
+                event.preventDefault();
+                const url = siteUrl.value;
+                void import("@tauri-apps/plugin-opener").then(opener => opener.openUrl(url)).catch(() => { error.value = "无法打开主站，请检查系统浏览器。"; });
+              }),
+              target: "_blank",
+              rel: "noopener noreferrer",
+              className: classes("visit-site"),
+              title: t("访问主站 ↗"),
+            },
+            element(Icon, { name: "external" }),
+            element("span", null, t("访问主站 ↗")),
+          )
+        : null;
+    }
     return () =>
       element(
         Fragment,
@@ -701,7 +743,11 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                   element(
                     "header",
                     { className: classes("topbar", { "has-page-back": !!headerBackAction.value }) },
-                    <div className="topbar-back">{headerBackAction.value && <PageBackButton {...headerBackAction.value} />}</div>,
+                    <div className="topbar-back">
+                      {headerBackAction.value && <PageBackButton {...headerBackAction.value} />}
+                      {mobilePublish.value && visitSite()}
+                      {mobilePublish.value && refreshAction()}
+                    </div>,
                     <span className="topbar-title">{pageName({
                       view: view.value,
                       doc: document.value,
@@ -710,17 +756,8 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                     element(
                       "div",
                       { className: classes("row topbar-actions") },
-                      data.value?.workspace && data.value.workspaceCanSync !== false && !reauthentication.value
-                        ? <HeaderPublish key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.value.saveScope])}
-                            disabled={pendingMutations.value > 0 || mediaUploading.value} /> : null,
-                      <span className="nav-refresh-slot" ref={domRef(refreshHost)}>
-                        {document.value && editorView.value?.refresh &&
-                          <NavigationRefresh label="刷新内容"
-                            busy={editorView.value.refreshing?.()} blocked={editorView.value.isBusy?.()}
-                            onRefresh={() => editorView.value?.refresh?.()} />}
-                        {!document.value && ["home", "more", "help", "appearance"].includes(view.value) &&
-                          <NavigationRefresh label="刷新页面" followsWorkspace busy={loadingSite.value || loadingArticles.value} onRefresh={reloadWorkspace} />}
-                      </span>,
+                      mobilePublish.value ? null : publishAction(),
+                      mobilePublish.value ? null : refreshAction(),
                       data.value?.quickSync && data.value.workspaceCanSync !== false ? <QuickSync
                         key={JSON.stringify([session.value.identity.id, session.value.identity.method, data.value.saveScope])}
                         action={navigationGit} editing={() => dirty.value || mediaUploading.value || pendingMutations.value > 0 || !!editorView.value?.isBusy?.()} onManage={() => navigate("workspace")} /> : null,
@@ -736,27 +773,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                               : t("本地站点"),
                           )
                         : null,
-                      siteUrl.value
-                        ? element(
-                            "a",
-                            {
-                              href: siteUrl.value,
-                              "aria-label": t("访问主站 ↗"),
-                              onClick: domEvent((event: Event) => {
-                                if (!("__TAURI_INTERNALS__" in window) || !siteUrl.value) return;
-                                event.preventDefault();
-                                const url = siteUrl.value;
-                                void import("@tauri-apps/plugin-opener").then(opener => opener.openUrl(url)).catch(() => { error.value = "无法打开主站，请检查系统浏览器。"; });
-                              }),
-                              target: "_blank",
-                              rel: "noopener noreferrer",
-                              className: classes("visit-site"),
-                              title: t("访问主站 ↗"),
-                            },
-                            element(Icon, { name: "external" }),
-                            element("span", null, t("访问主站 ↗")),
-                          )
-                        : null,
+                      mobilePublish.value ? publishAction() : visitSite(),
                     ),
                   ),
                   element(
@@ -1193,8 +1210,10 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                                 onUpdateModelValue={value => saveStudioAppearance({ ...studioAppearance.value, [field.path]: String(value) })} />)}
                                             </div></div></div>
                                           </section>
-                                      : view.value === "activity"
-                                        ? <ActivitySettings onDirty={value => { dirty.value = value; }} onSaved={bootstrap} />
+                                      : supportsLanguageSettings(view.value)
+                                        ? <LocalizedSettings key={view.value} initialLanguages={data.value?.contentLanguages}
+                                            group={view.value} onExit={() => navigate("home")}
+                                            onDirty={value => { dirty.value = value; }} onSaved={bootstrap} />
                                         : element(SettingsView, {
                                           key: view.value,
                                           group: view.value,

@@ -75,19 +75,43 @@ export class ContentService {
     const schema = allSettingsSchemas.find(s => s.id === id);
     if (!schema) throw new StudioError(404, '未找到配置分组');
     const source = await settingsSource(this.repository, schema, language);
-    const values = Object.fromEntries(schema.fields.map(field => [field.path, fillFieldDefaults(field.path, asJson(getValue(source.data, field.path) ?? field.default), field.default)]));
-    return { ...schema, file: source.path, values, revision: source.revision };
+    function valuesFrom(data: Record<string, unknown>) {
+      return Object.fromEntries(source.fields.map(field => {
+        const value = asJson(getValue(data, field.path) ?? field.default);
+        return [field.path, fillFieldDefaults(field.path, value, field.default)];
+      }));
+    }
+    const localization = source.localization;
+    return {
+      ...schema, fields: source.fields, file: source.path, values: valuesFrom(source.data), revision: source.revision,
+      contentLanguages: id === 'site' && !language ? contentLanguages(source.data) : undefined,
+      localization: localization && {
+        defaultLanguage: localization.defaultLanguage,
+        inherited: valuesFrom(localization.baseData),
+        overrides: localization.overrides,
+      },
+    };
   }
-  async saveSettings(id: string, changes: unknown, revision: string | null, language?: string, saveMode?: unknown, retryPackage?: unknown) {
+  async saveSettings(id: string, changes: unknown, revision: string | null, language?: string,
+    saveMode?: unknown, retryPackage?: unknown, resetFields: unknown = []) {
     validateSaveMode(this.repository, saveMode);
     const schema = allSettingsSchemas.find(s => s.id === id);
     if (!schema) throw new StudioError(404, '未找到配置分组');
-    validateChanges(changes, schema.fields);
     const source = await settingsSource(this.repository, schema, language);
+    validateChanges(changes, source.fields);
+    if (!Array.isArray(resetFields) || resetFields.some(path =>
+      typeof path !== 'string' || !source.localization?.overrides.includes(path) || Object.hasOwn(changes, path))) {
+      throw new StudioError(400, '只能恢复当前语言已独立配置且未同时修改的字段');
+    }
     if ((source.revision || null) !== (revision || null)) throw new StudioError(409, '文件已更新，请重新加载并合并修改');
-    if (Object.hasOwn(changes, threadPrefixPath) || Object.hasOwn(changes, threadLengthPath)) {
-      const prefix = changes[threadPrefixPath] ?? getValue(source.data, threadPrefixPath) ?? '';
-      const length = changes[threadLengthPath] ?? getValue(source.data, threadLengthPath) ?? defaultThreadTitleLength;
+    const effectiveChanges = { ...changes };
+    for (const path of resetFields) {
+      const field = source.fields.find(field => field.path === path)!;
+      effectiveChanges[path] = asJson(getValue(source.localization!.baseData, path) ?? field.default);
+    }
+    if (Object.hasOwn(effectiveChanges, threadPrefixPath) || Object.hasOwn(effectiveChanges, threadLengthPath)) {
+      const prefix = effectiveChanges[threadPrefixPath] ?? getValue(source.data, threadPrefixPath) ?? '';
+      const length = effectiveChanges[threadLengthPath] ?? getValue(source.data, threadLengthPath) ?? defaultThreadTitleLength;
       const error = threadTitleError(String(prefix), Number(length));
       if (error) throw new StudioError(400, error);
     }
@@ -118,8 +142,19 @@ export class ContentService {
         original = removeTomlFields(original, [versionPath]);
       }
     }
-    const text = source.path.endsWith('.json') ? JSON.stringify({ ...(source.file ? JSON.parse(source.file.text) : {}), ...mapped }, null, 2) + '\n'
-      : patchToml(original, mapped);
+    let text: string | null;
+    if (source.path.endsWith('.json')) {
+      const friends = original ? JSON.parse(original) : {};
+      if (resetFields.length && Object.keys(friends).some(key => key !== 'groups')) {
+        throw new StudioError(400, '此语言的友链文件还包含自定义字段，无法安全移除文件来恢复继承。');
+      }
+      // The theme selects the language file by existence, even when its groups are empty.
+      const removeLocale = source.localization && (resetFields.length || (!source.file && !Object.keys(mapped).length));
+      text = removeLocale ? null : JSON.stringify({ ...friends, ...mapped }, null, 2) + '\n';
+    } else {
+      const withoutOverrides = removeTomlFields(original, resetFields.map(source.mapPath));
+      text = patchToml(withoutOverrides, mapped);
+    }
     if (site && saveMode === 'branch') {
       for (const file of [site.file, site.lockFile]) {
         if (file && !packages.some(entry => entry.path === file.path)) packages.push({ path: file.path, text: file.text, expectedRevision: file.revision });
@@ -127,7 +162,7 @@ export class ContentService {
     }
     const saved = await saveBatch(this.repository, [{ path: source.path, text, expectedRevision: source.file?.revision ?? null }, ...packages], async current => {
       await source.guard?.(current);
-      if (id === 'taxonomies') await guardTermRemoval(current, source.data, changes, language);
+      if (id === 'taxonomies') await guardTermRemoval(current, source.data, effectiveChanges, language);
       if (selecting || retrying) await checkPackageRevision(current, site);
     }, saveMode);
     const themeBranchRevision = saved.branchPending && site ? await revisionOf(JSON.stringify(

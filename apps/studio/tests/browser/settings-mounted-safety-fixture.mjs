@@ -112,7 +112,7 @@ function observeSettings(source) {
       const original = node.getText(tree);
       edits.push([node.getStart(tree), node.end, `(globalThis.__mountedTrace.notification(__mountedOwner, !alive, ${node.arguments.map(arg => arg.getText(tree)).join(', ')}), ${original})`]);
     }
-    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'watch' && node.arguments[0]?.getText(tree) === '[values, baseline, () => settings.value?.revision]') {
+    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'watch' && node.arguments[0]?.getText(tree) === '[values, baseline, overrideModes, () => settings.value?.revision]') {
       need(ts.isArrowFunction(node.arguments[1])); capture(node.arguments[1], 'persist');
     }
     if (ts.isCallExpression(node) && node.expression.getText(tree) === 'element' && ['FormField', 'ValueEditor'].includes(node.arguments[0]?.getText(tree))) {
@@ -129,7 +129,9 @@ function observeSettings(source) {
     }
     ts.forEachChild(node, visit);
   };
-  visit(tree); need(Object.values(counts).every(n => n === 1) && emits.size === 3 && emits.get('"dirty"') === 2 && emits.get('"saved"') === 1 && emits.get('"exit"') === 1);
+  visit(tree); need(Object.values(counts).every(n => n === 1) && emits.size === 5 &&
+    emits.get('"dirty"') === 2 && emits.get('"saved"') === 1 && emits.get('"exit"') === 1 &&
+    emits.get('"changeLanguage"') === 2 && emits.get('"defaultLanguageChanged"') === 1);
   return insertions(source, edits);
 }
 
@@ -265,7 +267,7 @@ const path = 'content/pages/mounted-safety/index.md';
 const documentKey = 'studio-draft:password:mounted-safety:' + path;
 const keyFor = (group = 'site', language = 'default') => 'studio-settings:password:mounted-safety:' + group + ':' + language;
 const preferenceKey = 'studio.save-default.v1:mounted-safety';
-const keys = new Set([keyFor(), keyFor('page-music', 'zh-CN'), documentKey, preferenceKey]);
+const keys = new Set([keyFor(), keyFor('site', 'zh-CN'), keyFor('page-music', 'zh-CN'), documentKey, preferenceKey]);
 const tokens = [], owners = [], children = [], contexts = [], jobs = [], storage = [], notifications = [], portals = [], packs = [];
 let caseID = 0, root, unmounted = false, cleanup = false, unhandled = 0, unexpected = 0, capabilityCalls = 0;
 let stickyGuardCalls = 0, saveButtonGuardCalls = 0, saveActions = 0, saveRead;
@@ -337,7 +339,7 @@ function row(marker, index) { return { path: 'content/articles/' + marker + inde
   date: '2026-01-01', draft: false, kind: 'article', tags: [], categories: [], publicPath: '/' + marker + index }; }
 function dataFor(job, obsolete = false) {
   if (job.kind === 'auth') return identity();
-  if (job.kind === 'bootstrap') return { site: {}, appearance: {}, mode: 'local', saveScope: 'mounted-safety', saveCapabilities: { modes: ['local', 'branch'], defaultMode: 'local' }, groups: [{ id: 'site', title: '站点信息' }] };
+  if (job.kind === 'bootstrap') return { site: {}, contentLanguages: { defaultLanguage: 'zh-CN', languages: ['zh-CN', 'en'] }, appearance: {}, mode: 'local', saveScope: 'mounted-safety', saveCapabilities: { modes: ['local', 'branch'], defaultMode: 'local' }, groups: [{ id: 'site', title: '站点信息' }] };
   if (job.kind === 'preview') return null;
   if (job.kind === 'content') return mode === 'app' ? [{ path, title: 'Synthetic page', date: '2026-12-01', draft: false, kind: 'article', tags: [], categories: [], lang: 'zh-CN' }, ...Array.from({ length: 6 }, (_, i) => row(obsolete ? 'obsolete' : 'current', i))] : Array.from({ length: 6 }, (_, i) => row(obsolete ? 'obsolete' : 'current', i));
   if (job.kind === 'languages') return { defaultLanguage: 'zh-CN', languages: ['zh-CN', 'en'] };
@@ -358,7 +360,7 @@ function classify(endpoint, method) {
   if (endpoint === '/content-languages' && method === 'GET') return 'languages';
   if (endpoint === '/document?path=' + encodeURIComponent(path) && method === 'GET') return 'document';
   if (endpoint === '/settings/taxonomies?language=zh-CN' && method === 'GET') return 'taxonomy';
-  if (['/settings/site', '/settings/page-music?language=zh-CN'].includes(endpoint)) return method === 'PUT' ? 'put' : method === 'GET' ? 'main' : 'unexpected';
+  if ([caseID === 16 ? '/settings/site?language=zh-CN' : '/settings/site', '/settings/page-music?language=zh-CN'].includes(endpoint)) return method === 'PUT' ? 'put' : method === 'GET' ? 'main' : 'unexpected';
   return 'unexpected';
 }
 function release(id, options = {}) {
@@ -394,7 +396,11 @@ const transport = (endpoint, init) => {
 function note(kind, value) { push(notifications, { kind, value }, caps.notifications); if (kind === 'dirty') dirty = value; }
 const latest = () => { need(owners.length === 1 && owners[0].read, 'observer'); return owners[0]; };
 const model = () => copy(latest().read());
-const storageKey = () => [17, 18].includes(caseID) ? keyFor('page-music', 'zh-CN') : keyFor();
+function storageKey() {
+  if (caseID === 16) return keyFor('site', 'zh-CN');
+  if ([17, 18].includes(caseID)) return keyFor('page-music', 'zh-CN');
+  return keyFor();
+}
 const draft = () => sessionStorage.getItem(storageKey());
 function validateDraft(title = 'Synthetic site dirty', advanced = false) {
   const expectedBaseline = advanced ? { ...initial, title: 'Synthetic site dirty' } : initial;

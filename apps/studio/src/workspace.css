@@ -604,3 +604,80 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
   .language-select { display: inline-flex; }
   .language-select + .language-version-tabs { display: none; }
 }
+
+@media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
+  .topbar:has(.header-publish) {
+    grid-template-columns: minmax(0, 1fr) fit-content(24%) minmax(0, 1fr);
+  }
+  .topbar-back:has(.nav-refresh-slot) {
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .topbar-back:has(.nav-refresh-slot) .page-back {
+    justify-content: center;
+    min-width: 44px;
+  }
+  .topbar-back:has(.nav-refresh-slot) .page-back span { display: none; }
+  .topbar .header-publish { flex: none; min-width: 44px; }
+  .topbar:has(.header-publish) .connection { display: none; }
+}
+
+.settings-languages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  max-width: 100%;
+}
+.settings-languages button {
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: .8125rem;
+  color: var(--studio-muted);
+  overflow-wrap: anywhere;
+}
+.settings-languages button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--studio-choice-ink) 10%, var(--studio-card));
+  color: var(--studio-choice-ink);
+  font-weight: 600;
+}
+.settings-languages select {
+  width: auto;
+  max-width: 100%;
+}
+.settings-switch-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.settings-language-hint {
+  margin: 16px 24px 0;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.settings-localized-field {
+  min-width: 0;
+}
+.settings-inheritance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 4px;
+  color: var(--studio-muted);
+}
+@media (max-width: 760px) {
+  .settings-page:has(.settings-languages) > .page-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .settings-languages > * {
+    flex: 1;
+    min-height: 44px;
+  }
+  .settings-languages button { padding-inline: 6px; }
+  .settings-inheritance button { min-height: 44px; }
+  .settings-language-hint { margin-inline: 16px; }
+  .settings-save-actions { flex-wrap: wrap; }
+}

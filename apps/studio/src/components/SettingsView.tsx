@@ -7,13 +7,15 @@ import Modal from "./Modal";
 import type { WorkspaceStatus } from "../../shared/workspace";
 import SaveButton from "./SaveButton";
 import PageBackButton, { pageBackOverride } from "./PageBackButton";
-import { saveContext } from "../save-preferences";
+import { saveContext, saveModeLabel } from "../save-preferences";
 import type { SaveMode } from "../../shared/save";
-import type { Choice } from "../../shared/choices";
+import { stringValues, type Choice } from "../../shared/choices";
+import { isPublishedContent } from "../thread-detail";
 import { threadLengthPath, threadPrefixPath, threadTitleError } from "../../shared/settings";
 import { defaultThreadTitleLength, limitFeedText, threadSummaryLength } from "../../../../packages/theme/src/lib/feed-config";
 import type {
   ArticleSummary,
+  ContentLanguages,
   Field,
   Json,
   SaveResult,
@@ -21,7 +23,7 @@ import type {
 } from "../../shared/types";
 import { api, apiTransportGeneration, authenticationEpoch, errorMessage, identityEpoch, session } from "../api";
 import { formContext } from "../form-context";
-import { locale, t, type Message } from "../i18n";
+import { languageName, locale, t, type Message } from "../i18n";
 import {
   classes,
   component,
@@ -48,8 +50,14 @@ import ValueEditor from "./ValueEditor";
 import type { ThemeUpdateCheck, ThemeUpdateResult } from "../../shared/theme-update";
 import { notifyWorkspaceChanged } from "../workspace-events";
 
-type Props = { group: string; embedded?: boolean; singleGroup?: boolean; groupLabel?: string; language?: string; headingControl?: ReactNode };
-type Events = { dirty: [value: boolean]; saved: []; exit: [] };
+type Props = { group: string; embedded?: boolean; singleGroup?: boolean; groupLabel?: string; language?: string; initialMode?: SaveMode; languages?: ContentLanguages; headingControl?: ReactNode };
+type Events = {
+  dirty: [value: boolean];
+  saved: [];
+  exit: [];
+  changeLanguage: [language: string, mode: SaveMode];
+  defaultLanguageChanged: [];
+};
 const themeFields = ["extra.theme.channel", "extra.theme.pinned", "extra.theme.version"];
 const threadTitleGroup = { title: "动态订阅标题", paths: [threadPrefixPath, threadLengthPath] };
 const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
@@ -75,7 +83,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
     let relationsRequestId = 0, relationsRefreshPending = false,
       relationsAuthenticationEpoch = observedAuthenticationEpoch;
     let activeSave: { authentication: number; initiated: boolean } | null = null;
-    const saveMode = ref<SaveMode>(saveContext.value.defaultMode), branchPending = ref(false), savedBranch = ref("");
+    const saveMode = ref<SaveMode>(props.initialMode ?? saveContext.value.defaultMode), branchPending = ref(false), savedBranch = ref("");
     function ownsInstance() {
       return alive && !retired.value && initialIdentity !== null && session.value !== null &&
         identityEpoch.value === initialIdentityEpoch &&
@@ -122,12 +130,44 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
       ),
     );
     const postItems = ref<ArticleSummary[]>([]);
+    const recommendationLanguage = initialGroup === "recommendations"
+      ? initialLanguage || props.languages?.defaultLanguage : undefined;
+    const candidates = computed(() => postItems.value.filter(item =>
+      !recommendationLanguage || !item.lang || item.lang === recommendationLanguage,
+    ));
     const posts = computed<Choice[]>(() =>
-      postItems.value.map((item) => ({
+      candidates.value.map((item) => ({
         value: item.path.replace(/^content\//, ""),
         label: `${item.title} (${t("文件位置")}：${item.path.replace(/^content\//, "")})`,
       })),
     );
+    function recommendationNotes() {
+      if (!recommendationLanguage || relationsLoading.value || relationsError.value) return null;
+      const recommended = stringValues(values.value["post.recommend_posts"]);
+      const today = String(values.value["post.today_recommend.post_path"] || "");
+      const notes: string[] = [];
+      for (const path of new Set([...recommended, today])) {
+        if (!path) continue;
+        const source = postItems.value.find(item => item.path === "content/" + path);
+        if (!source) {
+          notes.push(t("找不到推荐内容 · {path}", { path }));
+          continue;
+        }
+        const target = !source.lang || source.lang === recommendationLanguage ? source
+          : candidates.value.find(item => item.translationKey && item.translationKey === source.translationKey);
+        if (!target) {
+          notes.push(t("缺少当前语言的译文 · {path}", { path }));
+        } else if (!isPublishedContent(target, Date.now(), props.languages?.timezone)) {
+          notes.push(t("当前语言版本尚未发布 · {path}", { path }));
+        } else if (source !== target) {
+          notes.push(t("{path} 将显示为「{title}」", { path, title: target.title }));
+        }
+      }
+      return <div className="settings-language-hint muted small" role="status">
+        {t("推荐列表为空或主题使用最新文章模式时，首页会展示当前语言的最新文章。")}
+        {notes.map(note => <div key={note}>{note}</div>)}
+      </div>;
+    }
     const links = ref<Choice[]>([]),
       relationsLoading = ref(false),
       relationsError = ref<Message>("");
@@ -397,15 +437,41 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
       if (remaining.length) groups.push({ title: "", fields: remaining });
       return groups;
     });
+    const overrideModes = ref<Record<string, boolean>>({});
+    const localization = computed(() => settings.value?.localization);
+    function isOverridden(path: string) {
+      const localized = localization.value;
+      if (!localized) return false;
+      const mode = overrideModes.value[path];
+      if (mode === true) return true;
+      if (mode === undefined && localized.overrides.includes(path)) return true;
+      return JSON.stringify(values.value[path]) !== JSON.stringify(localized.inherited[path]);
+    }
+    function toggleOverride(path: string) {
+      if (!canInteract() || !localization.value || busy.value) return;
+      const restore = isOverridden(path);
+      batch(() => {
+        if (restore) values.value[path] = structuredClone(localization.value!.inherited[path]);
+        overrideModes.value[path] = !restore;
+      });
+    }
+    const resetFields = computed(() =>
+      localization.value?.overrides.filter(path => !isOverridden(path)) ?? [],
+    );
     const changes = computed(() =>
       Object.fromEntries(
         Object.entries(values.value).filter(
-          ([key, value]) =>
-            JSON.stringify(value) !== JSON.stringify(baseline.value[key]),
+          ([key, value]) => {
+            if (localization.value) {
+              if (!isOverridden(key)) return false;
+              if (!localization.value.overrides.includes(key)) return true;
+            }
+            return JSON.stringify(value) !== JSON.stringify(baseline.value[key]);
+          },
         ),
       ),
     );
-    const dirty = computed(() => Object.keys(changes.value).length > 0);
+    const dirty = computed(() => resetFields.value.length > 0 || Object.keys(changes.value).length > 0);
     const themeDirty = computed(() => themeFields.some(path => Object.hasOwn(changes.value, path)));
     watch(() => dirty.value || branchPending.value || unknownSaveObligation.value, () => {
       reconcileBoundary();
@@ -413,13 +479,14 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
       if (alive && (ownsInstance() || obligation)) emit("dirty", obligation);
     }, { flush: "sync" });
     watch(
-      [values, baseline, () => settings.value?.revision],
+      [values, baseline, overrideModes, () => settings.value?.revision],
       () => {
         if (!canInteract() || !ready.value || !settings.value) return;
         try {
           const draft = dirty.value ? JSON.stringify({
             values: values.value,
             baseline: baseline.value,
+            ...(localization.value && { overrideModes: overrideModes.value }),
             revision: settings.value.revision,
           }) : null;
           if (!ownsInstance()) return;
@@ -448,11 +515,13 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
         if (!current()) return;
         const result = await api<Settings>(endpoint);
         if (!current()) return;
+        let nextModes: Record<string, boolean> = {};
         let nextValues = structuredClone(result.values), nextBaseline = structuredClone(result.values),
           nextRevision = result.revision, restored = false;
         try {
           const draft = JSON.parse(sessionStorage.getItem(storageKey) || "null");
           if (draft?.values && draft?.baseline && typeof draft.revision === "string") {
+            nextModes = draft.overrideModes ?? {};
             nextValues = draft.values;
             nextBaseline = draft.baseline;
             nextRevision = draft.revision;
@@ -465,6 +534,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
         mainPending = false;
         batch(() => {
           settings.value = { ...result, revision: nextRevision };
+          overrideModes.value = nextModes;
           values.value = nextValues;
           baseline.value = nextBaseline;
           message.value = restored ? "已恢复当前标签页中的配置草稿；保存时仍会检查仓库版本。" : "";
@@ -512,9 +582,12 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
       if (!canInteract() || !ready.value || !settings.value || busy.value || unknownSaveObligation.value) return;
       const operation = { authentication: authenticationEpoch.value, initiated: false };
       const submitted = JSON.parse(JSON.stringify(values.value));
+      const defaultChanged = initialGroup === "site" && Object.hasOwn(changes.value, "default_language");
+      const submittedOverrides = localization.value && Object.keys(submitted).filter(isOverridden);
       const input = {
         revision: settings.value.revision,
         changes: JSON.parse(JSON.stringify(changes.value)),
+        ...(resetFields.value.length && { resetFields: [...resetFields.value] }),
         saveMode: saveMode.value,
         retryPackage: branchPending.value ? themeBranchRevision : undefined,
       };
@@ -541,6 +614,13 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
             }
             submitted[key] = result.pinnedThemeVersion ?? "";
           }
+          if (submittedOverrides && localization.value) {
+            settings.value = {
+              ...settings.value!,
+              localization: { ...localization.value, overrides: submittedOverrides },
+            };
+            overrideModes.value = {};
+          }
           baseline.value = submitted;
           themeBranchRevision = result.themeBranchRevision;
           branchPending.value = result.branchPending === true;
@@ -549,7 +629,11 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
           if (result.branchPending) error.value = result.message;
           operation.initiated = false;
         });
-        if (current() && !result.branchPending) emit("saved");
+        if (current() && !result.branchPending) {
+          emit("saved");
+          if (defaultChanged && !dirty.value) emit("defaultLanguageChanged");
+          return true;
+        }
       } catch (e) {
         const notice = errorMessage(e);
         if (current()) {
@@ -710,6 +794,85 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
     onBeforeUnmount(() => {
       if (headerBack?.value?.onClick === exit) headerBack.value = null;
     });
+    const pendingLanguage = ref("");
+    function languageLabel(code: string) {
+      if (code.startsWith("zh")) return languageName(code);
+      try {
+        return new Intl.DisplayNames([code], { type: "language" }).of(code) || code;
+      } catch {
+        return code;
+      }
+    }
+
+    function languageControls() {
+      const options = props.languages?.languages;
+      if (!options || options.length < 2) return null;
+      const blocked = busy.value || unknownSaveObligation.value || branchPending.value;
+      function choose(code: string) {
+        if (blocked || !canInteract() || code === initialLanguage) return;
+        if (dirty.value) pendingLanguage.value = code;
+        else emit("changeLanguage", code, saveMode.value);
+      }
+      return <div className="settings-languages" role="group" aria-label={t("语言版本")}>
+        {options.length <= 3 ? options.map(code =>
+          <button type="button" key={code} disabled={blocked} aria-pressed={code === initialLanguage}
+            data-language={code} onClick={() => choose(code)}>{languageLabel(code)}</button>
+        ) : <select aria-label={t("语言版本")} name={initialGroup + "-language"} disabled={blocked}
+          value={initialLanguage} onChange={event => choose(event.currentTarget.value)}>
+          {options.map(code => <option key={code} value={code}>{languageLabel(code)}</option>)}
+        </select>}
+      </div>;
+    }
+
+    async function finishSwitch(saveFirst: boolean) {
+      const target = pendingLanguage.value;
+      if (!target || !canInteract() || busy.value || branchPending.value || unknownSaveObligation.value) return;
+      pendingLanguage.value = "";
+      if (saveFirst) {
+        if (!await save() || dirty.value) return;
+      } else {
+        try {
+          sessionStorage.removeItem(storageKey);
+        } catch {
+          // A disabled storage backend has no restorable draft.
+        }
+      }
+      if (canInteract()) emit("changeLanguage", target, saveMode.value);
+    }
+
+    function switchDialog() {
+      if (!pendingLanguage.value) return null;
+      const cancel = () => { pendingLanguage.value = ""; };
+      return <Modal className="creation-modal" label={t("切换语言")} onCancel={cancel}>
+        <div className="modal">
+          <h2>{t("切换语言")}</h2>
+          <p>{t("切换到 {target} 前，是否保存 {current} 的修改？", {
+            target: languageLabel(pendingLanguage.value), current: languageLabel(initialLanguage!),
+          })}</p>
+          <div className="row settings-switch-actions">
+            <button className="secondary" type="button" onClick={cancel}>{t("取消")}</button>
+            <button className="secondary" type="button" onClick={() => finishSwitch(false)}>{t("放弃并切换")}</button>
+            <button className="primary" type="button" onClick={() => finishSwitch(true)}>
+              {t("{mode}并切换", { mode: t(saveModeLabel[saveMode.value]) })}
+            </button>
+          </div>
+        </div>
+      </Modal>;
+    }
+
+    function inheritanceControl(field: Field) {
+      if (!localization.value) return null;
+      const overridden = isOverridden(field.path);
+      const action = overridden ? t("恢复继承") : t("设为独立配置");
+      return <div className="settings-inheritance small">
+        <span>{overridden ? t("独立配置") : t("继承自 {language}", {
+          language: languageLabel(localization.value.defaultLanguage),
+        })}</span>
+        <button type="button" className="text-button" aria-label={t(field.label) + " · " + action}
+          onClick={() => toggleOverride(field.path)}>{action}</button>
+      </div>;
+    }
+
     const exitControl = () => !headerBack && <PageBackButton label={t("工作台")} className="settings-exit" onClick={exit} />;
     return () => <>
       {!props.embedded && ownsInstance() && <NavigationRefresh label="刷新页面"
@@ -744,6 +907,8 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                 initialGroup === "robots" && <p className="muted small">{t(settings.value.description)}</p>,
                 props.singleGroup && <p className="muted small">{t("同语言、同模板的页面共享设置，需单独保存。")}</p>,
                 props.headingControl,
+                languageControls(),
+                switchDialog(),
               ),
               element(
                 "div",
@@ -756,6 +921,8 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                       pending: dirty.value || branchPending.value || unknownSaveObligation.value,
                     }),
                   },
+                  initialLanguage && props.languages && props.languages.languages.length > 1
+                    ? languageLabel(initialLanguage) + " · " : null,
                   dirty.value || branchPending.value || unknownSaveObligation.value ? t("有未保存的更改") : t("已保存"),
                 ),
                 element(SaveButton, {
@@ -816,7 +983,11 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
               : null,
             element(
               "div",
-              { className: classes("card settings-card") },
+              { className: classes("card settings-card"), inert: !!localization.value && busy.value },
+              recommendationNotes(),
+              initialGroup === "site" && localization.value && <p className="settings-language-hint muted small">
+                {t("站点地址、时区等全站设置请在默认语言中编辑。")}
+              </p>,
 
               relationsError.value || relationsNeedsRetry.value
                 ? element(
@@ -861,8 +1032,14 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                       section.title === threadTitleGroup.title ? threadTitleControls() : null,
                       renderList(section.fields.filter(field => field.path !== "extra.theme.version" || values.value["extra.theme.pinned"])).map((field) =>
                         element(
-                          Fragment,
-                          { key: field.path },
+                          localization.value ? "div" : Fragment,
+                          localization.value ? {
+                            key: field.path,
+                            className: classes("settings-localized-field", {
+                              "full-width": field.kind === "structured" || field.kind === "textarea",
+                            }),
+                          } : { key: field.path },
+                          inheritanceControl(field),
                           field.kind === "structured"
                             ? element(
                                 "div",

@@ -21,6 +21,7 @@ type Props = {
   initialFocus?: string;
   returnFocus?: HTMLElement | null;
   blocking?: boolean;
+  preventCancel?: boolean;
 };
 type Events = { cancel: [] };
 
@@ -94,7 +95,7 @@ const Modal: StudioComponent<Props, Events> = component<Props, Events>(
           // Escape never bypasses owner state; backdrop clicks never dismiss.
           event.preventDefault();
           event.stopPropagation();
-          if (!props.blocking) {
+          if (!props.blocking && !props.preventCancel) {
             wantsOpen = false;
             businessModal?.close();
             emit("cancel");
