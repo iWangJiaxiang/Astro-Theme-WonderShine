@@ -44,6 +44,16 @@ export function calendarDay(date: DateInput, timeZone = defaultTimeZone): string
   return displayParts(date, 'sv-SE', timeZone, 'calendar');
 }
 
+/** A normalized calendar date becomes public at midnight in the site's time zone. */
+export function publicationDue(date: string, now: number, timeZone = defaultTimeZone): boolean {
+  const instant = Date.parse(date);
+  // Only dates within a day of UTC midnight need the more expensive time zone conversion.
+  if (date.length === 10 && Math.abs(instant - now) < 86_400_000) {
+    return date <= calendarDay(new Date(now), timeZone);
+  }
+  return instant <= now;
+}
+
 export function archiveMonth(date: string, timeZone = defaultTimeZone): string {
   return calendarDay(date, timeZone).slice(0, 7);
 }

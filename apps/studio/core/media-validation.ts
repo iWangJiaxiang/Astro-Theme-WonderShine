@@ -1,10 +1,9 @@
 import { SaxesParser } from 'saxes';
-import { isEquipmentImage, isSafeMediaPath, imageExtension, imageMime, MAX_UPLOAD_SIZE } from '../shared/media.js';
+import { isMediaPath, imageExtension, MAX_UPLOAD_SIZE } from '../shared/media.js';
 import { StudioError } from './errors.js';
 
 export function validateMediaPath(path: string): void {
-  if (typeof path !== 'string' || !isSafeMediaPath(path) || !imageMime(path)
-    || (!/^(public|content)\//.test(path) && !isEquipmentImage(path)))
+  if (!isMediaPath(path))
     throw new StudioError(400, '请选择仓库 public、content 或 src/assets/equipments 目录中的图片');
 }
 export async function readUploadBody(request: Request, maxSize = MAX_UPLOAD_SIZE): Promise<Uint8Array> {

@@ -10,6 +10,7 @@ import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadat
 import { type Repository, type RepositoryWrite, validatePath } from '../shared/repository.js';
 import { StudioError } from './errors.js';
 import { isArticlePath } from '../shared/library.js';
+import { generateArticlePath } from './article-path.js';
 import { dateParts } from '../shared/form-fields.js';
 import { isEquipmentImage } from '../shared/media.js';
 import { fillFieldDefaults } from '../shared/form-defaults.js';
@@ -19,7 +20,7 @@ import { topicChanges } from './topics.js';
 import { threadLanguages, threadWriteGuard, threadRouteChanges } from './threads.js';
 import { pageSettingsSchemas } from '../shared/page-settings.js';
 import { translationLocation } from '../shared/translation.js';
-import { localeSectionWrites } from './content-locales.js';
+import { contentLanguages, localeSectionWrites } from './content-locales.js';
 import { guardTermRemoval, prepareDocumentTerms } from './taxonomy-terms.js';
 import { settingsSource } from './localized-settings.js';
 import { contentSummarySteps, createContentSummaryContext, readContentSummaryFacts } from './content-summary.js';
@@ -127,18 +128,7 @@ export class ContentService {
   }
   async languages(repository = this.repository) {
     const file = await repository.read('config.toml');
-    const config = file ? parse(file.text) : {};
-    const languages = threadLanguages(config);
-    if (typeof config.timezone === 'string') {
-      try {
-        const timezone = new Intl.DateTimeFormat('en', { timeZone: config.timezone }).resolvedOptions().timeZone;
-        return { ...languages, timezone };
-      } catch (error) {
-        if (!(error instanceof RangeError)) throw error;
-        // Keep settings accessible so an invalid hand-edited zone can be corrected.
-      }
-    }
-    return languages;
+    return contentLanguages(file ? parse(file.text) : {});
   }
   async list(): Promise<ArticleSummary[]> {
     const [files, configFile] = await Promise.all([
@@ -203,21 +193,31 @@ export class ContentService {
     }
     let text = updateDocument(base, effectiveChanges, body);
     const { metadata, header, start, end } = splitDocument(text);
+    if (!isThread && (!metadata.title || typeof metadata.title !== 'string')) throw new StudioError(400, '请填写标题');
     let articleDate: string | undefined;
+    let articlePath: string | undefined;
     if (isArticlePath(path)) {
+      const updates: Record<string, string> = {};
       const storedDate = metadata.date instanceof Date ? metadata.date.toISOString() : metadata.date;
       if (typeof effectiveChanges.date === 'string' && effectiveChanges.date) {
         articleDate = effectiveChanges.date;
-      } else if (text !== current?.text || typeof storedDate !== 'string' || !Number.isFinite(Date.parse(storedDate))) {
+      } else if (text !== current?.text || typeof storedDate !== 'string' || !dateParts(storedDate)) {
         // An unchanged branch-save retry must reuse the already saved publication date.
         articleDate = now;
-        text = text.slice(0, start) + patchToml(header, { date: now }) + text.slice(end);
+        updates.date = now;
         metadata.date = now;
+      }
+      if (metadata.path === undefined || (typeof metadata.path === 'string' && !metadata.path.trim())) {
+        const { timezone } = await this.languages();
+        articlePath = await generateArticlePath(this.repository, articleDate ?? String(storedDate), timezone);
+        updates.path = articlePath;
+      }
+      if (Object.keys(updates).length) {
+        text = text.slice(0, start) + patchToml(header, updates) + text.slice(end);
       }
     }
     const needsDate = (!isSection && !path.startsWith('content/pages/')) || ['post', 'collection-content'].includes(String(metadata.layout)) || (isSection && !!metadata.updated);
     if (needsDate && !metadata.date && (effectiveChanges.date === '' || (isSection && !!effectiveChanges.updated))) throw new StudioError(400, '这类内容需要发布时间，请选择日期后保存');
-    if (!isThread && (!metadata.title || typeof metadata.title !== 'string')) throw new StudioError(400, '请填写标题');
     const sections = await localeSectionWrites(this.repository, path);
     const documents = [{ path, text, expectedRevision: revision || null }, ...sections.entries];
     const terms = await prepareDocumentTerms(this.repository, documents, newTerms, saveMode === 'branch');
@@ -239,7 +239,7 @@ export class ContentService {
       }
       await validateContentRelations(repository, path, text);
     }, saveMode, terms.branchFiles);
-    return articleDate ? { ...saved, articleDate } : saved;
+    return { ...saved, ...(articleDate && { articleDate }), ...(articlePath && { articlePath }) };
   }
   async documentVersions(path: string, repository = this.repository): Promise<DocumentVersion[]> {
     documentPath(path);

@@ -1,5 +1,4 @@
-import { isEquipmentImage, storedMediaPath } from '../shared/media.js';
-import { validateMediaPath } from './media-validation.js';
+import { storedMediaPath } from '../shared/media.js';
 import type { Repository, RepositoryWrite, WriteGuard } from '../shared/repository.js';
 import type { SaveCapabilities, SaveMode, BranchFile } from '../shared/save.js';
 import type { FileSnapshot, SaveResult } from '../shared/types.js';
@@ -42,11 +41,9 @@ export async function saveBatch(repository: Repository, entries: RepositoryWrite
     for (const entry of entries) {
       const isSiteData = /^data(?:\.[A-Za-z0-9-]+)?\.toml$/.test(entry.path);
       for (const reference of saveMediaValues(entry.path, entry.text ?? '')) {
-        let value: string;
-        try { value = decodeURIComponent(reference.split(/[?#]/)[0]); } catch { continue; }
-        const path = isSiteData && isEquipmentImage(value) ? value : storedMediaPath(value, 'document', entry.path);
+        const equipment = isSiteData ? storedMediaPath(reference, 'equipment') : null;
+        const path = equipment ?? storedMediaPath(reference, 'document', entry.path);
         if (!path || files.some(file => file.path === path)) continue;
-        try { validateMediaPath(path); } catch { continue; }
         const media = await repository.readMedia(path);
         if (media) files.push({ path, data: media.data });
       }

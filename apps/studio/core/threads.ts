@@ -5,7 +5,7 @@ import { getValue, splitDocument, formDocumentMetadata } from './content.js';
 import type { ContentLanguages } from '../shared/types.js';
 import { StudioError } from './errors.js';
 import { listRepositoryText } from './repository-text.js';
-import { dateParts } from '../shared/form-fields.js';
+import { isActivityTimestamp } from '../shared/form-fields.js';
 import { canonicalNativeThreadRoute } from '../shared/thread-routes.js';
 
 export function threadLanguages(config: Record<string, unknown>): ContentLanguages {
@@ -52,7 +52,7 @@ export function validateThread(file: Pick<FileSnapshot, 'path' | 'text'>, langua
   const value = (key: string) => String(getValue(metadata, `extra.${key}`) ?? '');
   if (value('kind') !== 'thread' || value('id') !== location.id) throw new StudioError(400, '动态需要有效的 kind 和 id，id 必须与目录一致');
   const date = String(metadata.date ?? '');
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(date) || !dateParts(date)) {
+  if (!isActivityTimestamp(date)) {
     throw new StudioError(400, '动态发布时间必须包含完整时间和时区');
   }
   const references = getValue(metadata, 'extra.references');

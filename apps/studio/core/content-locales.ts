@@ -7,6 +7,19 @@ import { removeTomlFields, splitDocument } from './content.js';
 import { taxonomyNames } from './thread-taxonomies.js';
 import { StudioError } from './errors.js';
 
+export function contentLanguages(config: Record<string, unknown>) {
+  const languages = threadLanguages(config);
+  if (typeof config.timezone !== 'string') return languages;
+  try {
+    const timezone = new Intl.DateTimeFormat('en', { timeZone: config.timezone }).resolvedOptions().timeZone;
+    return { ...languages, timezone };
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    // Keep Studio usable while an invalid hand-edited time zone is being corrected.
+    return languages;
+  }
+}
+
 // Translated ancestor sections retain the same structural options in the content model.
 // These scaffolds intentionally have no body; their inherited titles can be edited later.
 export async function localeSectionWrites(repository: Repository, path: string): Promise<{ entries: RepositoryWrite[]; guard: WriteGuard }> {

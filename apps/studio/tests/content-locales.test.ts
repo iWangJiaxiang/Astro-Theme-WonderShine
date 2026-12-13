@@ -34,14 +34,15 @@ test('manual translations preserve full source metadata and create translated an
   assert.equal(translated.metadata.draft, true);
   assert.deepEqual(translated.metadata.extra, { custom: { nested: [1, 2] } });
   assert.deepEqual(translated.metadata.taxonomies, { tags: ['keep'] });
-  for (const key of ['path', 'aliases', 'updated']) assert.equal(translated.metadata[key], undefined);
+  assert.match(String(translated.metadata.path), /^\d{4}-\d{2}-\d{2}-[a-z]{5}$/);
+  for (const key of ['aliases', 'updated']) assert.equal(translated.metadata[key], undefined);
   assert.match((await repo.read('content/articles/_index.en.md'))!.text, /paginate_by=12/);
   assert.doesNotMatch((await repo.read('content/articles/_index.en.md'))!.text, /Original section/);
   assert.ok(await repo.read('content/_index.en.md'));
   const items = (await content.list()).filter(item => item.path.includes('my.story'));
   assert.deepEqual(items.map(item => item.lang).sort(), ['en', 'zh']);
   assert.ok(items.every(item => item.translationKey === path && item.availableLanguages?.join(',') === 'en,zh'));
-  assert.equal(items.find(item => item.lang === 'en')?.publicPath, '/en/articles/my.story/');
+  assert.equal(items.find(item => item.lang === 'en')?.publicPath, '/' + translated.metadata.path + '/');
   await assert.rejects(translations.createManual({ path, revision: source.revision, language: 'en' }), /译文已存在/);
 });
 

@@ -19,3 +19,11 @@ export function dateParts(value: string) {
   }
   return {date, separator, time, zone};
 }
+
+/** Keep calendar dates intact. Older Studio timestamps without an offset use UTC. */
+export function normalizedDate(value: string): string | undefined {
+  const parts = dateParts(value);
+  if (!parts) return;
+  if (!parts.time) return parts.date;
+  return parts.date + 'T' + parts.time + (parts.zone.toUpperCase() || 'Z');
+}

@@ -20,6 +20,10 @@ export function isEquipmentImage(path: string): boolean {
 export const mediaTypes: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', svg: 'image/svg+xml', ico: 'image/x-icon', bmp: 'image/bmp' };
 export const imageExtension = (path: string) => path.split('.').at(-1)?.toLowerCase() || '';
 export const imageMime = (path: string) => Object.hasOwn(mediaTypes, imageExtension(path)) ? mediaTypes[imageExtension(path)] : undefined;
+export function isMediaPath(path: string): boolean {
+  return typeof path === 'string' && isSafeMediaPath(path) && !!imageMime(path)
+    && (/^(public|content)\//.test(path) || isEquipmentImage(path));
+}
 export const documentDirectory = (path: string) => path.slice(0, path.lastIndexOf('/') + 1);
 export const supportsColocatedMedia = (path: string) => /\/(?:_)?index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path);
 export function mediaValue(item: MediaItem, mode: MediaMode, documentPath = ''): string | null {
@@ -42,13 +46,26 @@ export function isBackupImageField(path: string): boolean {
   return /^(?:groups\.\d+\.links|friend\.groups\.\d+\.items)\.\d+\.logo$/.test(path);
 }
 export function storedMediaPath(value: string, mode: MediaMode, documentPath = ''): string | null {
-  if (!value || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(value)) return null;
-  if (mode === 'equipment') return isEquipmentImage(value) ? value : null;
-  if (mode === 'colocated' && !value.startsWith('/')) return supportsColocatedMedia(documentPath) ? documentDirectory(documentPath) + value : null;
-  if (value.startsWith('/')) return 'public/' + value.slice(1);
-  if (value.startsWith('public/')) return value;
-  if (mode === 'document' && supportsColocatedMedia(documentPath)) return documentDirectory(documentPath) + value;
-  return null;
+  if (typeof value !== 'string' || !value || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(value)) return null;
+  // Query strings and fragments belong to the URL, not the repository filename.
+  let filename: string;
+  try {
+    filename = decodeURIComponent(value.split(/[?#]/, 1)[0]).replace(/^(?:\.\/)+/, '');
+  } catch {
+    return null;
+  }
+  if (mode === 'equipment') return isEquipmentImage(filename) ? filename : null;
+  let path: string;
+  if (filename.startsWith('/')) {
+    path = 'public/' + filename.slice(1);
+  } else if (mode !== 'colocated' && filename.startsWith('public/')) {
+    path = filename;
+  } else if ((mode === 'document' || mode === 'colocated') && supportsColocatedMedia(documentPath)) {
+    path = documentDirectory(documentPath) + filename;
+  } else {
+    return null;
+  }
+  return isMediaPath(path) ? path : null;
 }
 let mediaResolver: ((path: string, version: number) => string) | undefined;
 export function setMediaResolver(resolver?: (path: string, version: number) => string): void { mediaResolver = resolver; }

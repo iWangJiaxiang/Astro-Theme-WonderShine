@@ -187,11 +187,14 @@ export class FileRepository implements Repository {
   // Caller holds every affected snapshot path, as well as the workspace lock.
   private async rollbackUnlocked(entries: JournalEntry[], journal: string): Promise<void> {
     // Preflight every file before rollback: external edits after a crash must survive.
+    const pending: JournalEntry[] = [];
     for (const entry of entries) {
       const current = (await this.readText(entry.path))?.text ?? null;
-      if (current !== entry.previous && current !== entry.next) throw new StudioError(409, '恢复时发现新的本地修改，请先备份并检查工作区；现有文件未被覆盖');
+      if (current === entry.previous) continue;
+      if (current !== entry.next) throw new StudioError(409, '恢复时发现新的本地修改，请先备份并检查工作区；现有文件未被覆盖');
+      pending.push(entry);
     }
-    for (const entry of entries) {
+    for (const entry of pending) {
       const file = await this.safe(entry.path);
       if (entry.previous === null) { try { await this.files.unlink(file); } catch (error) { if (!missingFile(error)) throw error; } }
       else { await ensureDirectory(this.files, parentPath(file)); await this.files.writeFile(file, entry.previous); }

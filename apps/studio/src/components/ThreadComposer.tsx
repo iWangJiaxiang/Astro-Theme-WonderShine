@@ -24,7 +24,7 @@ import {
   type EventHandler,
   type StudioComponent,
 } from "../react-component";
-import { nextTick, onMounted, ref } from "../reactivity";
+import { nextTick, onBeforeUnmount, onMounted, ref } from "../reactivity";
 import DocumentEditor from "./DocumentEditor";
 import Icon from "./Icon";
 import LoadingState from "./LoadingState";
@@ -108,6 +108,7 @@ const ThreadComposer: StudioComponent<Props, Events> = component<Props, Events>(
       initialBody?: string,
     ) {
       if (!canLeave()) return;
+      error.value = "";
       published.value = false;
       keepUnsaved();
       if (languages.value)
@@ -185,41 +186,46 @@ const ThreadComposer: StudioComponent<Props, Events> = component<Props, Events>(
       for (const path of paths) forget(path);
       emit("saved", "");
     }
+    let alive = true;
+    onBeforeUnmount(() => {
+      alive = false;
+    });
     async function load() {
       error.value = "";
       try {
-        languages.value = await api<ContentLanguages>("/content-languages");
-        firstLanguage.value = languages.value.defaultLanguage;
+        const config = await api<ContentLanguages>("/content-languages");
+        if (!alive) return;
+        languages.value = config;
+        if (document.value) {
+          firstLanguage.value = translationLocation(document.value.path, config.defaultLanguage, config).sourceLanguage;
+          return;
+        }
+        firstLanguage.value = config.defaultLanguage;
         try {
           const pending = JSON.parse(localStorage.getItem(draftsKey) || "[]");
           if (Array.isArray(pending))
             drafts.value = pending.filter(
               (item) => item?.initial && typeof item.path === "string",
             );
-          const stored = JSON.parse(
+        } catch {
+          // An unreadable list should not hide the active draft.
+        }
+        let stored: Draft | null = null;
+        try {
+          stored = JSON.parse(
             localStorage.getItem(storageKey) || "null",
-          ) as Draft | null;
-          if (
-            stored &&
-            /^content\/threads\/[a-zA-Z0-9][a-zA-Z0-9_-]*\/index(?:\.[A-Za-z0-9-]+)?\.md$/.test(
-              stored.path,
-            )
-          ) {
-            firstLanguage.value = translationLocation(
-              stored.path,
-              languages.value.defaultLanguage,
-              languages.value,
-            ).sourceLanguage;
-            // A previous successful save may have happened before the browser recorded its response.
-            const summaries = await api<{ path: string }[]>("/content");
-            document.value = summaries.some((item) => item.path === stored.path)
-              ? { path: stored.path }
-              : stored.initial
-                ? stored
-                : undefined;
-          }
+          );
         } catch {
           /* Start a new session if a stored pointer is unavailable. */
+        }
+        if (stored && typeof stored.path === "string" &&
+          /^content\/threads\/[a-zA-Z0-9][a-zA-Z0-9_-]*\/index(?:\.[A-Za-z0-9-]+)?\.md$/.test(stored.path)) {
+          firstLanguage.value = translationLocation(stored.path, config.defaultLanguage, config).sourceLanguage;
+          // A save may have succeeded without a response. Keep the pointer intact if checking fails.
+          const summaries = await api<{ path: string }[]>("/content");
+          if (!alive || document.value) return;
+          if (summaries.some(item => item.path === stored.path)) document.value = { path: stored.path };
+          else if (stored.initial) document.value = stored;
         }
         if (!document.value)
           document.value = newThread(
@@ -228,7 +234,7 @@ const ThreadComposer: StudioComponent<Props, Events> = component<Props, Events>(
           );
         remember();
       } catch (e) {
-        error.value = errorMessage(e);
+        if (alive && !document.value) error.value = errorMessage(e);
       }
     }
     onMounted(load);

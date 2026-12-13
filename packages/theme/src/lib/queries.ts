@@ -1,5 +1,5 @@
 export { formatDate, formatDateTime } from './date-display';
-import {archiveMonth, calendarDay} from './date-display';
+import {archiveMonth, publicationDue} from './date-display';
 import type { Document, Site } from './types';
 import { slugify } from './markdown';
 
@@ -12,14 +12,7 @@ export const byDate = (a: Document, b: Document) => milliseconds(b.date) - milli
 export function isPublic(doc: Document, site: Pick<Site, 'config' | 'sections'>, now = Date.now()): boolean {
   if (doc.draft || doc.render === false) return false;
   if (['thread', 'topic'].includes(doc.kind) && !site.config.extra?.activity?.enable) return false;
-  if (doc.date) {
-    const date = Date.parse(doc.date);
-    if (!Number.isFinite(date)) return false;
-    // The site and UTC can disagree on a calendar date only within a day of midnight UTC.
-    if (/^\d{4}-\d{2}-\d{2}$/.test(doc.date) && Math.abs(date - now) < 86_400_000) {
-      if (calendarDay(doc.date) > calendarDay(new Date(now), site.config.timezone)) return false;
-    } else if (date > now) return false;
-  }
+  if (doc.date && !publicationDue(doc.date, now, site.config.timezone)) return false;
   return !doc.ancestors.some(source => site.sections.find(section => section.relativePath === source)?.draft);
 }
 

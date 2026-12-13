@@ -2,15 +2,16 @@ import { parse } from 'smol-toml';
 import { Lexer, Tokenizer } from 'marked';
 import type { Json } from '../shared/types.js';
 import { isArticlePath } from '../shared/library.js';
+import { generateArticlePath } from './article-path.js';
 import { translationLocation, type TranslationRequest, type TranslationResult, type TranslationSettings } from '../shared/translation.js';
 import { type Repository, validatePath } from '../shared/repository.js';
 import { getValue, splitDocument, removeTomlFields, updateDocument } from './content.js';
-import { threadLanguages, threadWriteGuard, threadRouteChanges } from './threads.js';
+import { threadWriteGuard, threadRouteChanges } from './threads.js';
 import { taxonomyNames, validateThreadTaxonomies } from './thread-taxonomies.js';
 import { validateContentRelations } from './content-relations.js';
 import { StudioError } from './errors.js';
 import { prepareDocumentTerms } from './taxonomy-terms.js';
-import { localeSectionWrites } from './content-locales.js';
+import { contentLanguages, localeSectionWrites } from './content-locales.js';
 
 interface Translatable { title: string; description: string; body: string }
 const maxInputBytes = 80_000;
@@ -123,7 +124,7 @@ export class TranslationService {
     validatePath(input.path);
     const configFile = await this.repository.read('config.toml');
     const config = configFile ? parse(configFile.text) : {};
-    const languages = threadLanguages(config);
+    const languages = contentLanguages(config);
     let target: ReturnType<typeof translationLocation>;
     try { target = translationLocation(input.path, input.language, languages); } catch (e) { throw new StudioError(400, (e as Error).message); }
     if (target.sourceLanguage === input.language) throw new StudioError(400, '请选择不同的目标语言');
@@ -152,7 +153,10 @@ export class TranslationService {
     const changes: Record<string, Json> = { title: translated.title, description: translated.description, draft: true };
     if (ai) Object.assign(changes, { 'extra.ai_translation': true, 'extra.translation_reviewed': false, 'extra.translation_source': input.path });
     else if (getValue(metadata, 'extra.ai_translation') === true || getValue(metadata, 'extra.translation_source')) Object.assign(changes, { 'extra.translation_reviewed': false, 'extra.translation_source': input.path });
-    if (isArticlePath(target.path)) changes.date = new Date().toISOString();
+    if (isArticlePath(target.path)) {
+      changes.date = new Date().toISOString();
+      changes.path = await generateArticlePath(this.repository, changes.date, languages.timezone);
+    }
     if (input.path.startsWith('content/topics/')) changes.updated = new Date().toISOString();
     if (target.path.startsWith('content/threads/') && !/\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(target.path)) {
       Object.assign(changes, threadRouteChanges(target.path, undefined, {}, languages));

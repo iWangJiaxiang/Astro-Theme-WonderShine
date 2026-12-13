@@ -246,6 +246,8 @@ try {
  await click('本地保存');await page.waitForSelector('.notice.success');
  let source=await readFile(base+'/site/content/articles/studio-browser-test/index.md','utf8');assert.match(source,/draft = false/);assert.match(source,/# A new story/);
  const savedDate = String(parse(splitDocument(source).header).date);
+ const articlePath = splitDocument(source).metadata.path;
+ assert.match(articlePath, /^\d{4}-\d{2}-\d{2}-[a-z]{5}$/);
  assert.ok(Date.parse(savedDate) >= firstSaveStarted && Date.parse(savedDate) <= Date.now());
  assert.equal(await page.$eval('.metadata-card input[name=date]', input => input.value), savedDate.slice(0, 10));
  assert.equal(parse(splitDocument(source).header).extra.in_feed, false);
@@ -357,7 +359,7 @@ try {
     const html = async path => readFile(base + '/site/dist/' + path + '/index.html', 'utf8');
     assert.match(await html('timeline'), /Timeline notes in English/);
     assert.match(await html('zh-CN/timeline'), /按时间浏览最新记录。/);
-    const articleHTML = await html('articles/studio-browser-test');
+    const articleHTML = await html(articlePath);
     const insertedImage = await page.evaluate(html => {
       const image = new DOMParser().parseFromString(html, 'text/html').querySelector('img[alt="媒体 配图.webp"]');
       return { src: image?.getAttribute('src'), original: image?.getAttribute('data-original') };
@@ -367,8 +369,9 @@ try {
     assert.ok((await readFile(join(base, 'site/dist', decodeURI(insertedImage.src)))).length > 0, 'rendered image variant must exist');
     assert.ok((await readFile(base + '/site/dist/img/媒体 配图.webp')).length > 0);
     assert.deepEqual(await readFile(base + '/site/dist/uploads/上传 配图.webp'), await readFile(base + '/site/public/uploads/上传 配图.webp'));
-    assert.deepEqual(await readFile(base + '/site/dist/articles/studio-browser-test/cover-upload.png'), await readFile(base + '/site/content/articles/studio-browser-test/cover-upload.png'));
-    assert.ok((await readFile(base + '/site/dist/articles/studio-browser-test/封面 配图.webp')).length > 0);
+    const articleDirectory = join(base, 'site/dist', articlePath);
+    assert.deepEqual(await readFile(join(articleDirectory, 'cover-upload.png')), await readFile(base + '/site/content/articles/studio-browser-test/cover-upload.png'));
+    assert.ok((await readFile(join(articleDirectory, '封面 配图.webp'))).length > 0);
     assert.match(await html('equipment'), /Studio gear banner/);
     assert.match(await html('equipment'), /Studio laptop/);
     assert.match(await html('about'), /Studio skill/);
