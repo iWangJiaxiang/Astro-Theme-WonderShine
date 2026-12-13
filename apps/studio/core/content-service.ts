@@ -112,7 +112,8 @@ export class ContentService {
     if (Object.hasOwn(effectiveChanges, threadPrefixPath) || Object.hasOwn(effectiveChanges, threadLengthPath)) {
       const prefix = effectiveChanges[threadPrefixPath] ?? getValue(source.data, threadPrefixPath) ?? '';
       const length = effectiveChanges[threadLengthPath] ?? getValue(source.data, threadLengthPath) ?? defaultThreadTitleLength;
-      const error = threadTitleError(String(prefix), Number(length));
+      const titleLanguage = language || threadLanguages(source.data).defaultLanguage;
+      const error = threadTitleError(String(prefix), Number(length), titleLanguage);
       if (error) throw new StudioError(400, error);
     }
     const mapped = Object.fromEntries(Object.entries(changes).map(([path, value]) => [source.mapPath(path), value]));
