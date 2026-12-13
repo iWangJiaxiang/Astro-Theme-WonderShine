@@ -7,6 +7,7 @@ import { parse } from 'smol-toml';
 import { parseTOML, ParseError } from 'toml-eslint-parser';
 import { dateParts, normalizedDate } from './date-parts';
 import { renderMarkdown, slugify } from './markdown';
+import { collectionDirectorySegments, type CollectionSections } from './collection-paths';
 import type { ContentAsset, DataRecord, Document, Site } from './types';
 
 export interface LoadSiteOptions { root?: string; includeDrafts?: boolean; }
@@ -141,6 +142,10 @@ function collectAssets(contentRoot: string, assetFiles: string[], documents: Doc
       if (!visible(owner)) continue;
       const suffix = path.posix.relative(directory, relative);
       const asset = { source: filename, path: `${owner.path}${suffix}` };
+      // Older albums use the source directory's absolute URL for their own cover.
+      if (owner.kind === 'section' && relative.startsWith('collections/') && owner.extra.cover === '/' + relative) {
+        owner.extra = { ...owner.extra, cover: asset.path };
+      }
       owner.assets.push(asset);
       const existing = allAssets.get(asset.path);
       if (existing && existing.source !== asset.source) throw new Error(`Content asset collision at ${asset.path}`);
@@ -199,10 +204,17 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
   if (!(await lstat(contentRoot)).isDirectory()) throw new Error(`Expected a content directory at ${contentRoot}`);
   const files = await walk(contentRoot);
   const markdownFiles = files.filter(filename => filename.endsWith('.md'));
-  const all: Document[] = await Promise.all(markdownFiles.map(async filename => {
+  const collectionSections: CollectionSections = new Map();
+  const sources = await Promise.all(markdownFiles.map(async filename => {
     const relativePath = path.relative(contentRoot, filename).split(path.sep).join('/');
     const { data: frontmatter, body } = parseFrontmatter(await readFile(filename, 'utf8'), relativePath);
     const info = filenameInfo(relativePath, languages, defaultLanguage);
+    if (info.stem.startsWith('collections/') && info.stem.endsWith('/_index')) {
+      collectionSections.set(relativePath, frontmatter);
+    }
+    return { relativePath, frontmatter, body, info };
+  }));
+  const all: Document[] = sources.map(({ relativePath, frontmatter, body, info }) => {
     const basename = path.posix.basename(info.stem);
     const isSection = basename === '_index';
     const isBundle = basename === 'index';
@@ -215,7 +227,11 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
     if (typeof frontmatter.path === 'string') publicPath = canonicalPath(frontmatter.path);
     else {
       const parentDirectory = isBundle ? path.posix.dirname(directory) : directory;
-      const segments = isSection ? directory === '.' ? [] : directory.split('/') : [...(parentDirectory === '.' ? [] : parentDirectory.split('/')), slug];
+      const directories = parentDirectory === '.' ? [] : parentDirectory.split('/');
+      const segments = directories[0] === 'collections'
+        ? collectionDirectorySegments(directories, collectionSections, info.lang, defaultLanguage)
+        : directories;
+      if (!isSection) segments.push(slug);
       const normalizedSegments = segments.map(segment => pathSegment(segment, config));
       if (info.lang !== defaultLanguage) normalizedSegments.unshift(info.lang);
       publicPath = canonicalPath(normalizedSegments.join('/'));
@@ -249,7 +265,7 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
       render: frontmatter.render !== false, transparent: Boolean(frontmatter.transparent), paginateBy: paginationSize(frontmatter.paginate_by, relativePath),
       childLayout: normalizeLayout(frontmatter.child_layout || frontmatter.page_template), parent: undefined, ancestors: [], frontmatter, assets: [], wordCount: 0, readingTime: 0,
     } satisfies Document;
-  }));
+  });
   const sections = all.filter(doc => doc.kind === 'section');
   const bySource = new Map(all.map(doc => [doc.relativePath, doc]));
   const byGroup = new Map<string, Document[]>();

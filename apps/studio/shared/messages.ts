@@ -1483,6 +1483,7 @@ export const english: Record<string, string> = {
   "留空时，保存会自动生成发布日期和 5 个随机小写字母组成的路径，例如 2026-11-12-dysgd。": "Leave blank to generate a path on save using the publication date and 5 random lowercase letters, for example 2026-11-12-dysgd.",
   "未能生成可用的文章路径，请重试或手动填写路径": "Could not generate an available article path. Try again or enter one manually.",
   "网址标识（slug）": "URL slug",
+  "只填写这一层的网址标识，例如 music。留空使用目录名。下级自动生成的网址也会变化，手动设置的 path 优先。": "Enter a slug for this level, such as music. Leave blank to use the directory name. Generated URLs below it also change. Explicit paths take precedence.",
   "只填写网址的最后一段，例如 first-song。留空时使用文件名或目录名。公开 URL 路径（path）优先。": "Enter only the last URL segment, such as first-song. Leave blank to use the file or folder name. The public URL path takes precedence.",
   "请输入单个有效的网址标识，例如 first-song": "Enter a single valid URL segment, such as first-song.",
   "发布时间": "Publication date",

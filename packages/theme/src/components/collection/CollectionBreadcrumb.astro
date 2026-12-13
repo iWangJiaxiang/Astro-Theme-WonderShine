@@ -1,7 +1,13 @@
 ---
 import {collectionAncestors} from './data';
 import {localizeUrl,t} from '../../lib/locale';
+import {isPublic} from '../../lib/queries';
+import type {Document, Site} from '../../lib/types';
+interface Props { site: Site; document: Document; lang: string }
 const {site,document:doc,lang}=Astro.props;
 const ancestors=collectionAncestors(site,doc);
+const rootSource = doc.ancestors.find(source => /^collections\/_index(?:\.[^/]+)?\.md$/.test(source));
+const root = site.sections.find(section => section.relativePath === rootSource);
+const rootUrl = root && isPublic(root, site) ? root.url : localizeUrl('/collections/', lang, site);
 ---
-<div class="collection-breadcrumb"><a href={localizeUrl('/collections/',lang,site)}>{t('collections',lang,site)}</a>{ancestors.map(section=><><span class="separator">/</span><a href={section.url}>{section.title}</a></>)}</div>
+<div class="collection-breadcrumb"><a href={rootUrl}>{t('collections',lang,site)}</a>{ancestors.map(section=><><span class="separator">/</span><a href={section.url}>{section.title}</a></>)}</div>
