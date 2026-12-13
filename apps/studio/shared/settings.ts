@@ -100,6 +100,7 @@ export const documentFields: Field[] = [
   field('extra.topics', '关联话题', [], 'structured'),
   field('extra.references', '引用文章', [], 'structured'),
   field('title', '标题'), field('description', '摘要', '', 'textarea'), field('path', '公开 URL 路径'),
+  field('slug', '网址标识（slug）', '', 'text', '只填写网址的最后一段，例如 first-song。留空时使用文件名或目录名。公开 URL 路径（path）优先。'),
   field('date', '发布时间'), field('updated', '更新时间'), field('draft', '草稿', true, 'boolean'),
   field('taxonomies.tags', '标签', [], 'structured'), field('taxonomies.categories', '分类', [], 'structured'),
   field('extra.tags', '合集展示标签', [], 'structured'),
