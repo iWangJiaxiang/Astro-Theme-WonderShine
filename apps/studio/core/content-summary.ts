@@ -2,6 +2,8 @@ import { splitDocument } from './document-frontmatter.js';
 import type { ArticleReference, ArticleSummary, ContentLanguages, Json } from '../shared/types.js';
 import { stringValues } from '../shared/choices.js';
 import { contentLink } from '../shared/content-links.js';
+import type { CollectionSections } from '../../../packages/theme/src/lib/collection-paths.js';
+import { isSection } from '../shared/library.js';
 import { translationLocation } from '../shared/translation.js';
 import { getValue } from './content.js';
 import { threadLanguages, threadPath } from './threads.js';
@@ -131,9 +133,15 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
 export function* contentSummarySteps(facts: Iterable<ContentSummaryFacts>, context: ContentSummaryContext): Generator<void, ArticleSummary[]> {
   const summaries: ArticleSummary[] = [];
   const languageGroups = new Map<string, string[]>();
+  const collectionSections: CollectionSections = new Map();
+  const collectionLinks = new Map<ArticleSummary, { slug?: string; path?: string }>();
   for (const fact of facts) {
     const item = projectContentSummary(fact, context);
     summaries.push(item);
+    if (item.path.startsWith('content/collections/') && fact.fields && !item.error) {
+      collectionLinks.set(item, fact.fields.link);
+      if (isSection(item)) collectionSections.set(item.path.slice('content/'.length), fact.fields.link);
+    }
     if (item.translationKey && item.lang) {
       let group = languageGroups.get(item.translationKey);
       if (!group) languageGroups.set(item.translationKey, group = []);
@@ -146,6 +154,13 @@ export function* contentSummarySteps(facts: Iterable<ContentSummaryFacts>, conte
     yield;
   }
   for (const item of summaries) {
+    // Parent sections may appear after their children in a repository listing.
+    const link = collectionLinks.get(item);
+    if (link && collectionSections.size && link.path === undefined) {
+      delete item.linkWarning;
+      delete item.publicPath;
+      Object.assign(item, contentLink(item.path, link, context.config, collectionSections));
+    }
     // Keep independent arrays and duplicate languages, as in the previous API.
     item.availableLanguages = item.translationKey ? [...(languageGroups.get(item.translationKey) ?? [])] : [];
     yield;

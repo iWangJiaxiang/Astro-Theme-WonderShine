@@ -183,7 +183,7 @@ export class ContentService {
       if (!parents.some(Boolean)) throw new StudioError(400, '请先创建上级专栏或合集');
     }
     const isSection = /\/_index(?:\.[^.]+)?\.md$/.test(path);
-    const isCollectionPage = path.startsWith('content/collections/') && !isSection;
+    const isCollectionPage = path.startsWith('content/collections/');
     if (changes.slug !== undefined) {
       if (!current || !isCollectionPage) {
         throw new StudioError(400, '不允许修改字段：{path}', { path: 'slug' });
