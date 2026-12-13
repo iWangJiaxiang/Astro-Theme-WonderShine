@@ -34,18 +34,20 @@ if (dependency?.startsWith('file:') || !themeManifest.includes(sep + 'node_modul
   if (process.argv.includes('--write-lock')) {
     const lockPath = 'package-lock.json';
     const lockedVersion = (name = theme) => readJson(lockPath).packages?.['node_modules/' + name]?.version;
-    const updateCli = usesCli && (dependencies[cli] !== version || lockedVersion(cli) !== version);
+    const installedTheme = readJson(themeManifest);
+    const supportsCli = installedTheme.version !== version || installedTheme.exports?.['./site'];
+    const updateCli = usesCli && supportsCli && (dependencies[cli] !== version || lockedVersion(cli) !== version);
     if (dependency !== version || lockedVersion() !== version || updateCli) {
       const targets = [theme + '@' + version];
-      if (updateCli) {
-        const exports = npm(['view', theme + '@' + version, 'exports', '--json', '--prefer-online'], ['ignore', 'pipe', 'inherit']);
-        if (exports.trim() && JSON.parse(exports)['./site']) targets.push(cli + '@' + version);
-      }
-      // Released themes declare their compatible Astro peer. Keep exact site pins in step.
-      if (patterns.latest.test(dependencies.astro ?? '')) {
-        const peer = npm(['view', theme + '@' + version, 'peerDependencies', '--json', '--prefer-online'], ['ignore', 'pipe', 'inherit']);
-        const astro = peer.trim() && JSON.parse(peer).astro;
-        if (typeof astro === 'string' && patterns.latest.test(astro) && astro !== dependencies.astro) targets.push('astro@' + astro);
+      // Read metadata once for the selected version, including when Studio updated the theme pin.
+      const pinAstro = patterns.latest.test(dependencies.astro ?? '');
+      if (updateCli || pinAstro) {
+        const release = installedTheme.version === version ? installedTheme : JSON.parse(npm(
+          ['view', theme + '@' + version, '--json', '--prefer-online'], ['ignore', 'pipe', 'inherit']
+        ));
+        if (updateCli && release.exports?.['./site']) targets.push(cli + '@' + version);
+        const astro = release.peerDependencies?.astro;
+        if (pinAstro && patterns.latest.test(astro ?? '') && astro !== dependencies.astro) targets.push('astro@' + astro);
       }
       npm(['install', '--package-lock-only', '--save-exact', '--ignore-scripts', '--no-audit', '--no-fund', '--workspaces=false', ...targets], 'inherit');
       if (readJson('package.json').dependencies[theme] !== version || lockedVersion() !== version) throw new Error('Theme lock does not match ' + version);

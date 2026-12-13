@@ -6,6 +6,27 @@
 
 在独立站点目录运行 `npm ci && npm run build`，部署 `dist/`。可用任意静态托管，不依赖 Zola 或运行中的 Node.js 网站服务器。Demo 的 CI 只构建和验证，不会自动发布到个人站点。
 
+### 发布前检查
+
+装有 `@wondershine/cli` 的 Starter 可在 GitHub Actions、CNB 或其他流水线中使用同一组命令。先提交站点的 `package.json` 和 `package-lock.json`，再在博客根目录运行以下命令。
+
+```sh
+npm ci
+npm run verify
+```
+
+`verify` 用站点安装的 Astro 构建，再用站点安装的主题读取配置与内容。命令成功后即可部署 `dist/`。如果流水线已有构建步骤，在它后面加 `npm run check:site` 即可，无需重复构建。原先的 `npm run check` 仍执行 Astro 源码检查。
+
+| CLI 命令 | 用途 |
+| --- | --- |
+| `wondershine build` | 只构建 |
+| `wondershine check` | 检查已有产物 |
+| `wondershine verify` | 先构建再检查，任一步失败均返回非零退出码 |
+
+从其他目录调用时可以加 `--root ./my-blog`。自定义输出目录可用 `--out-dir ./public-build` 或环境变量 `ASTRO_OUT_DIR` 指定，相对路径以站点根目录为准。输出目录应专用于构建，避免包含源文件。
+
+检查范围包括各语言的实际页面、分页和重定向、标题与规范网址、站内链接和锚点、图片及附件、已启用的订阅和站点地图。某种语言没有动态时，不要求存在动态详情页。若导航或正文仍链接已删除的内容，错误输出会给出来源页面和目标地址。外部服务、历史网址清单和站点自定义兼容规则由站点自行检查。需要程序化调用时参阅 [CLI 的 Node.js API](../packages/cli/README.md)。
+
 ### 用 Studio 选择主题版本
 
 在 Studio 的「主题维护 → 主题版本」选择「最新」(`latest`)、「预览」(`next`) 或「开发」(`canary`)，然后保存。Studio 查询 npm，将具体版本写入博客 `package.json` 的 `dependencies["@wondershine/theme"]`，并同步已有的 npm v3 锁文件。如果目标版本增删了依赖、更改了 Astro 版本要求，或现有锁文件格式不支持直接更新，Studio 会保留原有依赖文件并保存更新请求。可以继续本地编辑和同步。部署流水线可按下文运行 `npm run theme:update` 解析依赖。手动管理的站点请按[主题升级说明](upgrading.md)安装目标版本，并提交清单和锁文件。渠道和固定偏好保存在 `config.toml`。开启「固定版本」时可以填写已发布的版本号，留空则固定到该渠道的当前版本。

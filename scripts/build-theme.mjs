@@ -8,6 +8,8 @@ await rm('packages/theme/dist', {recursive:true, force:true});
 await rm('packages/theme/assets/dist', {recursive:true, force:true});
 await mkdir('packages/theme/dist', {recursive:true});
 await build({
+  // npm pack starts in packages/theme. Resolve entries from the repository root.
+  absWorkingDir: process.cwd(),
   entryPoints: {
     assets: 'packages/theme/scripts/astro-assets.ts',
     site: 'packages/theme/scripts/site-output.ts',

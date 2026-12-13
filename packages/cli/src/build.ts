@@ -12,12 +12,26 @@ export interface SiteOptions {
 export function sitePaths(options: SiteOptions) {
   const root = path.resolve(options.root ?? process.cwd());
   const outDir = path.resolve(root, options.outDir ?? (process.env.ASTRO_OUT_DIR || 'dist'));
+  const contentRoot = path.resolve(root, process.env.ASTRO_SITE_ROOT || '.');
   const requireSite = createRequire(path.join(root, 'package.json'));
-  return { root, outDir, requireSite };
+  return { root, contentRoot, outDir, requireSite };
 }
 
 export async function build(options: SiteOptions = {}): Promise<void> {
-  const { root, outDir, requireSite } = sitePaths(options);
+  const { root, contentRoot, outDir, requireSite } = sitePaths(options);
+  for (const source of [root, contentRoot]) {
+    const relative = path.relative(outDir, source);
+    const outside = path.isAbsolute(relative) || relative === '..' || relative.startsWith('..' + path.sep);
+    if (!outside) {
+      throw new Error(`Build output must not contain the site root: ${outDir}`);
+    }
+  }
+  for (const directory of ['content', 'public', 'static', 'src']) {
+    const source = path.join(contentRoot, directory);
+    if (outDir === source || outDir.startsWith(source + path.sep)) {
+      throw new Error(`Build output overlaps source files: ${source}`);
+    }
+  }
   const astroPackage = requireSite.resolve('astro/package.json');
   const executable = path.join(path.dirname(astroPackage), 'bin/astro.mjs');
 

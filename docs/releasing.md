@@ -10,7 +10,7 @@
 2. `npm run build`
 3. `npm run check && npm test && npm run test:integration`
 4. `npm run audit:distribution && npm run test:package`
-5. 查看 `npm pack ./packages/theme --dry-run`，确认只有主题 runtime、组件、资源、默认值与翻译。
+5. 分别查看 `npm pack ./packages/theme --dry-run` 和 `npm pack ./packages/cli --dry-run`，核对主题资源、站点检查入口、CLI 可执行文件与类型声明。
 
 主题的 `prepack` 会从源码重建资源，不依赖已存在的 ignored 输出。打包白名单不包含个人内容、examples、Studio、测试、缓存或服务端状态。测试从实际 `.tgz` 安装到新目录，避免工作区链接掩盖缺文件问题。
 

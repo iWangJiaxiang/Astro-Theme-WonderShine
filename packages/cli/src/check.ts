@@ -18,10 +18,10 @@ export interface CheckResult {
 }
 
 export async function check(options: SiteOptions = {}): Promise<CheckResult> {
-  const { root, outDir, requireSite } = sitePaths(options);
+  const { contentRoot, outDir, requireSite } = sitePaths(options);
   const entry = requireSite.resolve('@wondershine/theme/site');
   const theme = await import(pathToFileURL(entry).href);
-  const site: SiteOutput = await theme.siteOutput(root);
+  const site: SiteOutput = await theme.siteOutput(contentRoot);
   const base = new URL(site.baseUrl);
   const output = outputFiles(outDir, base);
   const errors: string[] = [];
@@ -48,6 +48,10 @@ export async function check(options: SiteOptions = {}): Promise<CheckResult> {
     }
   }
 
+  for (const pathname of ['/404.html', '/robots.txt']) {
+    if (!await output.locate(pathname)) errors.push(`${pathname}: missing static output`);
+  }
+
   for (const asset of site.assets) {
     if (!await output.locate(asset)) errors.push(`${asset}: missing content asset`);
   }
@@ -68,7 +72,7 @@ export async function check(options: SiteOptions = {}): Promise<CheckResult> {
   } else {
     const locations = new Set(Array.from(sitemap.matchAll(/<loc>(.*?)<\/loc>/g), match => match[1]));
     for (const route of site.pages) {
-      const location = new URL(route.path, base).href.replaceAll('&', '&amp;');
+      const location = new URL(route.path, base).href.replaceAll('&', '&amp;').replaceAll("'", '&apos;');
       if (route.indexable !== locations.has(location)) {
         errors.push(`/sitemap.xml: ${route.indexable ? 'missing' : 'unexpected'} ${route.path}`);
       }

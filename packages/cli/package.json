@@ -25,7 +25,7 @@
   "files": ["bin", "dist", "LICENSE", "NOTICE.md", "README.md"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "prepack": "npm run build"
+    "prepack": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "parse5": "^8.1.1"

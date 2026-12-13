@@ -4,6 +4,20 @@ import { parse, type DefaultTreeAdapterMap } from 'parse5';
 
 type HtmlNode = DefaultTreeAdapterMap['node'];
 
+// A data URL can contain commas. Parse each URL before skipping its descriptor.
+function* srcsetUrls(value: string) {
+  let remaining = value.trim();
+  while (remaining) {
+    const space = remaining.search(/\s/);
+    const url = space < 0 ? remaining : remaining.slice(0, space);
+    yield url.replace(/,+$/, '');
+    if (space < 0) break;
+    const separator = url.endsWith(',') ? space : remaining.indexOf(',', space);
+    if (separator < 0) break;
+    remaining = remaining.slice(separator + 1).trimStart();
+  }
+}
+
 function inspect(html: string) {
   const ids = new Set<string>();
   const links = new Set<string>();
@@ -26,9 +40,8 @@ function inspect(html: string) {
       if (['img', 'source', 'script', 'video', 'audio', 'track', 'iframe'].includes(node.tagName)) {
         if (attributes.src) links.add(attributes.src);
         if (attributes.poster) links.add(attributes.poster);
-        // A data URL can contain commas. Read the URL before its width or density.
-        for (const candidate of attributes.srcset?.matchAll(/(?:^|,\s*)(\S+?)(?:\s+[^,]*)?(?=,(\s|$)|$)/g) ?? []) {
-          links.add(candidate[1]);
+        if (attributes.srcset) {
+          for (const candidate of srcsetUrls(attributes.srcset)) links.add(candidate);
         }
       }
     }
@@ -54,7 +67,13 @@ export function outputFiles(directory: string, base: URL) {
   }
 
   async function locate(pathname: string) {
-    const decoded = decodeURIComponent(pathname);
+    // Authored filenames may contain a literal percent sign.
+    let decoded = pathname;
+    try {
+      decoded = decodeURIComponent(pathname);
+    } catch (error) {
+      if (!(error instanceof URIError)) throw error;
+    }
     if (decoded.includes('\\') || decoded.includes('\0') || decoded.split('/').includes('..')) return;
     const file = path.join(directory, decoded);
     if (!pathname.endsWith('/') && await exists(file)) return file;
