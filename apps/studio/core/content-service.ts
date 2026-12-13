@@ -84,6 +84,7 @@ export class ContentService {
     const localization = source.localization;
     return {
       ...schema, fields: source.fields, file: source.path, values: valuesFrom(source.data), revision: source.revision,
+      contentLanguages: id === 'site' && !language ? contentLanguages(source.data) : undefined,
       localization: localization && {
         defaultLanguage: localization.defaultLanguage,
         inherited: valuesFrom(localization.baseData),

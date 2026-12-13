@@ -129,7 +129,7 @@ export function createContentTransport(repository: Repository, options: ContentT
       if (path === '/api/auth/logout' && method === 'POST') { options.ai?.dispose(); await options.onLogout?.(); runtime.dispose(); connected = false; return json({ ok: true }); }
       if (path === '/api/bootstrap' && method === 'GET') {
         const [site, appearance] = await Promise.all([content.settings('site'), content.settings('appearance')]);
-        return json({ site: site.values, appearance: appearance.values, saveScope: session.identity.id, saveCapabilities: saveCapabilities(repository), mode: repository.mode, ...workspaceCapabilities(repository.workspace), nativeAi: !!options.ai,
+        return json({ site: site.values, contentLanguages: site.contentLanguages, appearance: appearance.values, saveScope: session.identity.id, saveCapabilities: saveCapabilities(repository), mode: repository.mode, ...workspaceCapabilities(repository.workspace), nativeAi: !!options.ai,
           groups: settingsSchemas.map(({ id, title, description }) => ({ id, title, description })) });
       }
       if (path === '/api/workspace' || path.startsWith('/api/workspace/')) {

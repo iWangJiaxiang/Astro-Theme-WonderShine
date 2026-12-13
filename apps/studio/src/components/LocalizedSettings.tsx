@@ -9,7 +9,7 @@ import { ErrorNotice } from './ErrorNotice';
 import LoadingState from './LoadingState';
 import SettingsView from './SettingsView';
 
-type Props = { group: string };
+type Props = { group: string; initialLanguages?: ContentLanguages };
 type Events = { dirty: [value: boolean]; saved: []; exit: [] };
 
 export default component<Props, Events>('LocalizedSettings', (props, emit) => {
@@ -20,10 +20,10 @@ export default component<Props, Events>('LocalizedSettings', (props, emit) => {
   const error = ref<Message>('');
   let alive = true;
 
-  async function loadLanguages() {
+  async function loadLanguages(initial?: ContentLanguages) {
     error.value = '';
     try {
-      const result = await api<ContentLanguages>('/content-languages');
+      const result = initial ?? await api<ContentLanguages>('/content-languages');
       if (!alive) return;
       let preferred = selected.value;
       try {
@@ -49,13 +49,13 @@ export default component<Props, Events>('LocalizedSettings', (props, emit) => {
     }
   }
 
-  onMounted(() => { void loadLanguages(); });
+  onMounted(() => { void loadLanguages(props.initialLanguages); });
   onBeforeUnmount(() => { alive = false; });
 
   return () => {
     if (error.value) return <>
       <ErrorNotice message={error.value} source="LocalizedSettings" />
-      <button type="button" className="secondary" onClick={loadLanguages}>{t('重试')}</button>
+      <button type="button" className="secondary" onClick={() => loadLanguages()}>{t('重试')}</button>
     </>;
     if (!languages.value) return <LoadingState label="正在加载站点…" compact />;
 

@@ -30,7 +30,7 @@ import { mediaUploading } from "./media-store";
 import { subscribeWorkspaceChanged } from "./workspace-events";
 import { locale, t, type Message } from "./i18n";
 import { provide, ref, shallowRef, watch, onMounted, onBeforeUnmount, computed } from "./reactivity";
-import type { Json, ArticleSummary } from "../shared/types";
+import type { Json, ArticleSummary, ContentLanguages } from "../shared/types";
 import { blogStyleFields, supportsLanguageSettings } from "../shared/settings";
 import { api, session, reauthentication, errorMessage, pendingMutations, apiTransportGeneration, identityEpoch } from "./api";
 import LoginView from "./components/LoginView";
@@ -76,6 +76,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
   (props) => {
     type Bootstrap = {
       site: Record<string, Json>;
+      contentLanguages?: ContentLanguages;
       appearance: Record<string, Json>;
       mode: string;
       workspace?: boolean;
@@ -655,6 +656,19 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       window.removeEventListener("beforeunload", protectWork);
       window.removeEventListener("studio:before-install", protectWork);
     });
+    const mobilePublish = computed(() =>
+      mobileNavigation.value && data.value?.workspace && data.value.workspaceCanSync !== false,
+    );
+    function refreshAction() {
+      return <span className="nav-refresh-slot" ref={domRef(refreshHost)}>
+        {document.value && editorView.value?.refresh &&
+          <NavigationRefresh label="刷新内容"
+            busy={editorView.value.refreshing?.()} blocked={editorView.value.isBusy?.()}
+            onRefresh={() => editorView.value?.refresh?.()} />}
+        {!document.value && ["home", "more", "help", "appearance"].includes(view.value) &&
+          <NavigationRefresh label="刷新页面" followsWorkspace busy={loadingSite.value || loadingArticles.value} onRefresh={reloadWorkspace} />}
+      </span>;
+    }
     function publishAction() {
       return data.value?.workspace && data.value.workspaceCanSync !== false && !reauthentication.value
         ? <HeaderPublish key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.value.saveScope])}
@@ -729,7 +743,11 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                   element(
                     "header",
                     { className: classes("topbar", { "has-page-back": !!headerBackAction.value }) },
-                    <div className="topbar-back">{headerBackAction.value && <PageBackButton {...headerBackAction.value} />}</div>,
+                    <div className="topbar-back">
+                      {headerBackAction.value && <PageBackButton {...headerBackAction.value} />}
+                      {mobilePublish.value && visitSite()}
+                      {mobilePublish.value && refreshAction()}
+                    </div>,
                     <span className="topbar-title">{pageName({
                       view: view.value,
                       doc: document.value,
@@ -738,15 +756,8 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                     element(
                       "div",
                       { className: classes("row topbar-actions") },
-                      mobileNavigation.value ? visitSite() : publishAction(),
-                      <span className="nav-refresh-slot" ref={domRef(refreshHost)}>
-                        {document.value && editorView.value?.refresh &&
-                          <NavigationRefresh label="刷新内容"
-                            busy={editorView.value.refreshing?.()} blocked={editorView.value.isBusy?.()}
-                            onRefresh={() => editorView.value?.refresh?.()} />}
-                        {!document.value && ["home", "more", "help", "appearance"].includes(view.value) &&
-                          <NavigationRefresh label="刷新页面" followsWorkspace busy={loadingSite.value || loadingArticles.value} onRefresh={reloadWorkspace} />}
-                      </span>,
+                      mobilePublish.value ? null : publishAction(),
+                      mobilePublish.value ? null : refreshAction(),
                       data.value?.quickSync && data.value.workspaceCanSync !== false ? <QuickSync
                         key={JSON.stringify([session.value.identity.id, session.value.identity.method, data.value.saveScope])}
                         action={navigationGit} editing={() => dirty.value || mediaUploading.value || pendingMutations.value > 0 || !!editorView.value?.isBusy?.()} onManage={() => navigate("workspace")} /> : null,
@@ -762,7 +773,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                               : t("本地站点"),
                           )
                         : null,
-                      mobileNavigation.value ? publishAction() : visitSite(),
+                      mobilePublish.value ? publishAction() : visitSite(),
                     ),
                   ),
                   element(
@@ -1200,7 +1211,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                             </div></div></div>
                                           </section>
                                       : supportsLanguageSettings(view.value)
-                                        ? <LocalizedSettings key={JSON.stringify([view.value, identityEpoch.value, apiTransportGeneration.value, data.value?.saveScope])}
+                                        ? <LocalizedSettings key={view.value} initialLanguages={data.value?.contentLanguages}
                                             group={view.value} onExit={() => navigate("home")}
                                             onDirty={value => { dirty.value = value; }} onSaved={bootstrap} />
                                         : element(SettingsView, {

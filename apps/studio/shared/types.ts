@@ -16,6 +16,7 @@ export interface SettingsSchema { id: string; title: string; description: string
 export interface Settings extends SettingsSchema {
   values: Record<string, Json>;
   revision: string;
+  contentLanguages?: ContentLanguages;
   localization?: {
     defaultLanguage: string;
     inherited: Record<string, Json>;

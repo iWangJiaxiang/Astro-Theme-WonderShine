@@ -106,7 +106,7 @@ export function createApp(options: AppOptions) {
   app.get('/api/bootstrap', async c => {
     if (c.req.query('refresh') === '1') runtime.invalidate();
     const [site, appearance] = await Promise.all([content.settings('site'), content.settings('appearance')]);
-    return c.json({ site: site.values, appearance: appearance.values, saveScope: await scopeHash(options.repository.saveScope ?? options.config.origin), saveCapabilities: saveCapabilities(options.repository), mode: options.repository.mode, ...workspaceCapabilities(options.repository.workspace),
+    return c.json({ site: site.values, contentLanguages: site.contentLanguages, appearance: appearance.values, saveScope: await scopeHash(options.repository.saveScope ?? options.config.origin), saveCapabilities: saveCapabilities(options.repository), mode: options.repository.mode, ...workspaceCapabilities(options.repository.workspace),
       groups: settingsSchemas.map(({ id, title, description }) => ({ id, title, description })) });
   });
   const workspace = () => {
