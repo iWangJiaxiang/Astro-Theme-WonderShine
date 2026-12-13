@@ -32,6 +32,8 @@ import {
   type StudioComponent,
 } from "../react-component";
 import { computed, onBeforeUnmount, onMounted, ref } from "../reactivity";
+import LocalizedContentContext from "./LocalizedContentContext";
+import Modal from "./Modal";
 import DeleteContentDialog from "./DeleteContentDialog";
 import Icon from "./Icon";
 import { nonDraftStatusLabel } from "../save-preferences";
@@ -51,6 +53,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
       languages = ref<ContentLanguages>();
     const loading = ref(true),
       error = ref<Message>(""),
+      managingLanguages = ref(false),
       deleting = ref(false),
       busy = ref(false);
     const tagLabels = ref(new Map<string, string>());
@@ -273,16 +276,14 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                           : null,
                       ),
                     ),
-                    languages.value &&
-                      versions.value.length < languages.value.languages.length
+                    languages.value
                       ? element(
                           "button",
                           {
                             disabled: busy.value,
                             className: classes("text-button"),
-                            onClick: domEvent(($event: Event) => {
-                              emit("edit", props.path);
-                            }),
+                            "aria-haspopup": "dialog",
+                            onClick: () => { managingLanguages.value = true; },
                           },
                           t("管理语言版本"),
                           element(Icon, { name: "plus", size: 14 }),
@@ -589,6 +590,26 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                   ),
                 )
               : null,
+        managingLanguages.value && document.value && (
+          <Modal className="creation-modal thread-languages" label={t("管理语言版本")}
+            preventCancel={busy.value} onCancel={() => { managingLanguages.value = false; }}>
+            <header className="row">
+              <h2>{t("管理语言版本")}</h2>
+              <button type="button" aria-label={t("关闭")} disabled={busy.value}
+                onClick={() => { managingLanguages.value = false; }}>
+                <Icon name="close" size={20} />
+              </button>
+            </header>
+            <LocalizedContentContext kind="thread" path={props.path} revision={document.value.revision}
+              dirty={false} busy={busy.value} manageVersions
+              onWorking={working => { busy.value = working; }}
+              onOpen={path => {
+                managingLanguages.value = false;
+                if (versions.value.some(version => version.path === path)) emit("open", path);
+                else emit("edit", path);
+              }} />
+          </Modal>
+        ),
         deleting.value && document.value
           ? element(DeleteContentDialog, {
               path: props.path,

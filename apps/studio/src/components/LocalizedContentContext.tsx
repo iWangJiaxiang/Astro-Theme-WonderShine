@@ -34,6 +34,7 @@ type Props = {
   dirty: boolean;
   busy: boolean;
   switchMenu?: boolean;
+  manageVersions?: boolean;
 };
 type Events = {
   working: [value: boolean];
@@ -186,7 +187,10 @@ const LocalizedContentContext: StudioComponent<Props, Events> = component<
         const [content, config, ai] = await Promise.all([
           api<ArticleSummary[]>("/content" + (pendingRefresh ? "?refresh=1" : "")),
           api<ContentLanguages>("/content-languages"),
-          api<TranslationCapabilities>("/translation/config"),
+          api<TranslationCapabilities>("/translation/config").catch(error => {
+            if (props.manageVersions) return { enabled: false };
+            throw error;
+          }),
         ]);
         if (!isCurrent()) return;
         items.value = content.filter((item) => item.kind === owner.kind);
@@ -391,7 +395,7 @@ const LocalizedContentContext: StudioComponent<Props, Events> = component<
                   ),
                 ),
               ),
-              hasMissingVersion.value
+              !props.manageVersions && hasMissingVersion.value
                 ? <ContentGroupToggle className="language-add-toggle" disabled={blocked.value} expanded={adding.value}
                     onClick={() => { adding.value = !adding.value; }}>
                     {t("添加语言")}
@@ -422,7 +426,7 @@ const LocalizedContentContext: StudioComponent<Props, Events> = component<
               ),
             )
           : null,
-        adding.value && hasMissingVersion.value
+        (props.manageVersions || adding.value) && hasMissingVersion.value
           ? element(
               "div",
               { className: classes("language-version-create") },
