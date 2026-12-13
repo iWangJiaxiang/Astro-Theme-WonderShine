@@ -8,7 +8,10 @@ const theme = '@wondershine/theme';
 const requireSite = createRequire(join(process.cwd(), 'package.json'));
 const themeManifest = requireSite.resolve(theme + '/package.json');
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
-const dependencies = readJson('package.json').dependencies ?? {};
+const manifest = readJson('package.json');
+const dependencies = manifest.dependencies ?? {};
+const cli = '@wondershine/cli';
+const usesCli = Boolean(dependencies[cli]) || manifest.scripts?.verify === 'wondershine verify';
 const dependency = dependencies[theme];
 if (dependency?.startsWith('file:') || !themeManifest.includes(sep + 'node_modules' + sep)) {
   console.log('Using the local WonderShine theme dependency.');
@@ -30,9 +33,14 @@ if (dependency?.startsWith('file:') || !themeManifest.includes(sep + 'node_modul
   if (typeof version !== 'string' || !(settings.pinned ? /^\d+\.\d+\.\d+(?:-(?:beta|rc|canary)\.\d+)?$/ : patterns[channel]).test(version)) throw new Error('Missing or invalid theme version for ' + channel);
   if (process.argv.includes('--write-lock')) {
     const lockPath = 'package-lock.json';
-    const lockedVersion = () => readJson(lockPath).packages?.['node_modules/' + theme]?.version;
-    if (dependency !== version || lockedVersion() !== version) {
+    const lockedVersion = (name = theme) => readJson(lockPath).packages?.['node_modules/' + name]?.version;
+    const updateCli = usesCli && (dependencies[cli] !== version || lockedVersion(cli) !== version);
+    if (dependency !== version || lockedVersion() !== version || updateCli) {
       const targets = [theme + '@' + version];
+      if (updateCli) {
+        const exports = npm(['view', theme + '@' + version, 'exports', '--json', '--prefer-online'], ['ignore', 'pipe', 'inherit']);
+        if (exports.trim() && JSON.parse(exports)['./site']) targets.push(cli + '@' + version);
+      }
       // Released themes declare their compatible Astro peer. Keep exact site pins in step.
       if (patterns.latest.test(dependencies.astro ?? '')) {
         const peer = npm(['view', theme + '@' + version, 'peerDependencies', '--json', '--prefer-online'], ['ignore', 'pipe', 'inherit']);

@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - 'packages/theme/**'
+      - 'packages/cli/**'
+      - '!packages/cli/**/*.md'
       - '!packages/theme/tests/**'
       - '!packages/theme/**/*.md'
       - 'scripts/build-theme.mjs'
@@ -52,7 +54,7 @@ jobs:
             # Studio dependency updates may also touch the shared lockfile.
             mapfile -t changed < <(git diff --name-only "$BEFORE" HEAD)
             if printf '%s\n' "${changed[@]}" | grep -q '^apps/studio/' &&
-               ! printf '%s\n' "${changed[@]}" | grep -Eq '^(packages/theme/|scripts/build-theme\.mjs$|package\.json$)'; then exit 0; fi
+               ! printf '%s\n' "${changed[@]}" | grep -Eq '^(packages/(theme|cli)/|scripts/build-theme\.mjs$|package\.json$)'; then exit 0; fi
           fi
           expected=$(node --input-type=module -e 'import { nextCanary } from "./scripts/theme-version.mjs"; console.log(nextCanary(process.argv[1], process.env.GITHUB_RUN_ID))' "$current")
           git config user.name 'github-actions[bot]'
@@ -72,7 +74,7 @@ jobs:
               break
             fi
             version=$(node scripts/theme-version.mjs --canary)
-            git add packages/theme/package.json examples/{demo,starter}/package.json package-lock.json
+            git add packages/{theme,cli}/package.json examples/{demo,starter}/package.json package-lock.json
             git commit -m "chore(theme): prepare $version"
             if git push origin HEAD:main; then break; fi
             if [[ "$attempt" == 3 ]]; then exit 1; fi
@@ -122,7 +124,7 @@ jobs:
       - run: npm run build
         env:
           ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
-      - run: npm run build -w @wondershine/starter
+      - run: npm run verify -w @wondershine/starter
         env:
           ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
       - run: npm run check
@@ -139,9 +141,12 @@ jobs:
         env:
           THEME_VERSION: ${{ steps.context.outputs.version }}
       - name: Validate publication without uploading
-        run: npm publish "$PACKAGE_ARCHIVE" --dry-run --ignore-scripts --access public --tag "$DIST_TAG"
+        run: |
+          npm publish "$CLI_ARCHIVE" --dry-run --ignore-scripts --access public --tag "$DIST_TAG"
+          npm publish "$THEME_ARCHIVE" --dry-run --ignore-scripts --access public --tag "$DIST_TAG"
         env:
-          PACKAGE_ARCHIVE: ${{ steps.artifact.outputs.archive }}
+          CLI_ARCHIVE: ${{ steps.artifact.outputs.cli }}
+          THEME_ARCHIVE: ${{ steps.artifact.outputs.theme }}
           DIST_TAG: ${{ steps.context.outputs.distTag }}
       - uses: browser-actions/setup-chrome@v2.2.0
         id: chrome
@@ -197,18 +202,24 @@ jobs:
           THEME_VERSION: ${{ needs.verify.outputs.version }}
       - name: Publish with npm trusted publishing
         run: |
-          tags=$(npm view @wondershine/theme dist-tags --json)
-          current=$(jq -r --arg tag "$DIST_TAG" '.[$tag] // empty' <<<"$tags")
-          if [[ "$current" == "$THEME_VERSION" ]]; then
-            integrity=$(npm view "@wondershine/theme@$THEME_VERSION" dist.integrity)
-            test "$integrity" = "sha512-$(openssl dgst -sha512 -binary "$PACKAGE_ARCHIVE" | openssl base64 -A)"
-            exit 0
-          fi
-          if [[ -n "$current" ]]; then
-            printf '%s\n' "$current" "$THEME_VERSION" | LC_ALL=C sort -V -C
-          fi
-          npm publish "$PACKAGE_ARCHIVE" --ignore-scripts --access public --tag "$DIST_TAG"
+          publish_package() {
+            local package_name="$1" archive="$2"
+            tags=$(npm view "$package_name" dist-tags --json)
+            current=$(jq -r --arg tag "$DIST_TAG" '.[$tag] // empty' <<<"$tags")
+            if [[ "$current" == "$THEME_VERSION" ]]; then
+              integrity=$(npm view "$package_name@$THEME_VERSION" dist.integrity)
+              test "$integrity" = "sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
+              return 0
+            fi
+            if [[ -n "$current" ]]; then
+              printf '%s\n' "$current" "$THEME_VERSION" | LC_ALL=C sort -V -C
+            fi
+            npm publish "$archive" --ignore-scripts --access public --tag "$DIST_TAG"
+          }
+          publish_package @wondershine/cli "$CLI_ARCHIVE"
+          publish_package @wondershine/theme "$THEME_ARCHIVE"
         env:
-          PACKAGE_ARCHIVE: ${{ steps.artifact.outputs.archive }}
+          CLI_ARCHIVE: ${{ steps.artifact.outputs.cli }}
+          THEME_ARCHIVE: ${{ steps.artifact.outputs.theme }}
           DIST_TAG: ${{ needs.verify.outputs.dist-tag }}
           THEME_VERSION: ${{ needs.verify.outputs.version }}

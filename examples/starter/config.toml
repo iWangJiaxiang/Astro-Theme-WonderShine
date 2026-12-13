@@ -28,6 +28,13 @@ enable = true
 [extra.style]
 package_type = "split"
 
+# The minimal site has no /copyright/ page.
+[extra.footer]
+copyright = false
+
+[extra.post.copyrights]
+enable = false
+
 [extra.post.post_edit]
 enable = false
 

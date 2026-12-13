@@ -22,9 +22,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const lock = read('package-lock.json');
   pkg.version = lock.packages[theme].version = version;
   write(theme + '/package.json', pkg);
+  const cli = read('packages/cli/package.json');
+  cli.version = lock.packages['packages/cli'].version = version;
+  write('packages/cli/package.json', cli);
   for (const dir of ['examples/demo', 'examples/starter']) {
     const example = read(dir + '/package.json');
     example.dependencies[pkg.name] = lock.packages[dir].dependencies[pkg.name] = version;
+    if (dir === 'examples/starter') {
+      example.dependencies[cli.name] = lock.packages[dir].dependencies[cli.name] = version;
+    }
     write(dir + '/package.json', example);
   }
   write('package-lock.json', lock);
