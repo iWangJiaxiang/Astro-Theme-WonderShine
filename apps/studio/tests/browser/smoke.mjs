@@ -287,6 +287,11 @@ try {
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile settings overflow');
  await page.waitForFunction(() => document.querySelector('.sidebar').getBoundingClientRect().right <= 0);await page.screenshot({path:screenshots+'/friends-mobile.png',fullPage:true});
 
+  // Settings retain the language chosen on the activity page. The following
+  // controls edit the English fixture's navigation and recommendations.
+  await page.waitForSelector('.settings-languages [data-language="zh-CN"][aria-pressed=true]');
+  await page.click('.settings-languages [data-language="en"]');
+  await page.waitForSelector('.settings-languages [data-language="en"][aria-pressed=true]');
   await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await click('合集管理'); await heading('合集管理');
   for (const item of [{ type: 'column', title: 'Browser column', slug: 'studio-column', parent: '' }, { type: 'collection', title: 'Browser collection', slug: 'studio-collection', parent: 'studio-column' }, { type: 'chapter', title: 'Browser chapter', slug: 'chapter', parent: 'studio-column/studio-collection' }]) {
