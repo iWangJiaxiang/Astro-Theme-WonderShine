@@ -2,6 +2,10 @@ import type { Field, Json, SettingsSchema } from './types.js';
 import { defaultThreadTitleLength, limitFeedText } from '../../../packages/theme/src/lib/feed-config.js';
 const field = (path: string, label: string, value: Json = '', kind: Field['kind'] = 'text', hint?: string): Field => ({ path, label, default: value, kind, hint });
 
+export function supportsLanguageSettings(group: string) {
+  return ['site', 'about', 'friends', 'taxonomies', 'navigation', 'recommendations', 'activity'].includes(group);
+}
+
 export const threadPrefixPath = 'extra.feed.thread_title_prefix';
 export const threadLengthPath = 'extra.feed.thread_title_length';
 export const threadFeedFields = [

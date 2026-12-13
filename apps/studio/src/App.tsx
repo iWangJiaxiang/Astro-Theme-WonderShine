@@ -31,12 +31,12 @@ import { subscribeWorkspaceChanged } from "./workspace-events";
 import { locale, t, type Message } from "./i18n";
 import { provide, ref, shallowRef, watch, onMounted, onBeforeUnmount, computed } from "./reactivity";
 import type { Json, ArticleSummary } from "../shared/types";
-import { blogStyleFields } from "../shared/settings";
+import { blogStyleFields, supportsLanguageSettings } from "../shared/settings";
 import { api, session, reauthentication, errorMessage, pendingMutations, apiTransportGeneration, identityEpoch } from "./api";
 import LoginView from "./components/LoginView";
 import Modal from "./components/Modal";
 import SettingsView from "./components/SettingsView";
-import ActivitySettings from "./components/ActivitySettings";
+import LocalizedSettings from "./components/LocalizedSettings";
 import FormField from "./components/FormField";
 import ContentLibrary from "./components/ContentLibrary";
 import ThreadComposer from "./components/ThreadComposer";
@@ -1199,8 +1199,10 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                                 onUpdateModelValue={value => saveStudioAppearance({ ...studioAppearance.value, [field.path]: String(value) })} />)}
                                             </div></div></div>
                                           </section>
-                                      : view.value === "activity"
-                                        ? <ActivitySettings onDirty={value => { dirty.value = value; }} onSaved={bootstrap} />
+                                      : supportsLanguageSettings(view.value)
+                                        ? <LocalizedSettings key={JSON.stringify([view.value, identityEpoch.value, apiTransportGeneration.value, data.value?.saveScope])}
+                                            group={view.value} onExit={() => navigate("home")}
+                                            onDirty={value => { dirty.value = value; }} onSaved={bootstrap} />
                                         : element(SettingsView, {
                                           key: view.value,
                                           group: view.value,
