@@ -1,5 +1,5 @@
 import type { Field, Json, SettingsSchema } from './types.js';
-import { defaultThreadTitleLength, limitFeedText } from '../../../packages/theme/src/lib/feed-config.js';
+import { defaultThreadTitleLength, threadTitleBodyLimit, usesEnglishWords } from '../../../packages/theme/src/lib/feed-config.js';
 const field = (path: string, label: string, value: Json = '', kind: Field['kind'] = 'text', hint?: string): Field => ({ path, label, default: value, kind, hint });
 
 export function supportsLanguageSettings(group: string) {
@@ -10,12 +10,16 @@ export const threadPrefixPath = 'extra.feed.thread_title_prefix';
 export const threadLengthPath = 'extra.feed.thread_title_length';
 export const threadFeedFields = [
   field(threadPrefixPath, '标题前缀', '', 'text', '留空时直接以动态正文开头。'),
-  field(threadLengthPath, '标题总长度', defaultThreadTitleLength, 'number', '前缀、空格和标点都计入总长度。'),
+  field(threadLengthPath, '标题总长度', defaultThreadTitleLength, 'number'),
 ];
 
-export function threadTitleError(prefix: string, length: number) {
+export function threadTitleError(prefix: string, length: number, language: string) {
   if (!Number.isSafeInteger(length) || length < 1) return '标题总长度必须是正整数。';
-  if (limitFeedText(prefix, length - 1) !== prefix) return '请缩短前缀或增加总长度，至少为正文留一个字符。';
+  if (threadTitleBodyLimit(prefix, length, language) === 0) {
+    return usesEnglishWords(language)
+      ? '请缩短前缀或增加总长度，至少为正文留一个单词。'
+      : '请缩短前缀或增加总长度，至少为正文留一个字符。';
+  }
   return '';
 }
 

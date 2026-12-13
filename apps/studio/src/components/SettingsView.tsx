@@ -12,7 +12,9 @@ import type { SaveMode } from "../../shared/save";
 import { stringValues, type Choice } from "../../shared/choices";
 import { isPublishedContent } from "../thread-detail";
 import { threadLengthPath, threadPrefixPath, threadTitleError } from "../../shared/settings";
-import { defaultThreadTitleLength, limitFeedText, threadSummaryLength } from "../../../../packages/theme/src/lib/feed-config";
+import {
+  automaticThreadTitle, defaultThreadTitleLength, limitThreadText, threadSummaryLength, usesEnglishWords,
+} from "../../../../packages/theme/src/lib/feed-config";
 import type {
   ArticleSummary,
   ContentLanguages,
@@ -243,8 +245,14 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
         void loadRelations();
     });
     void loadRelations();
+    const threadLanguage = initialLanguage || props.languages?.defaultLanguage || "en";
+    const byWord = usesEnglishWords(threadLanguage);
+    const threadLengthHint = byWord
+      ? "按单词计数，包含前缀中的单词。空格和标点不计。"
+      : "按字符计数，包含前缀、空格和标点。";
+
     function threadTitleControls() {
-      const chinese = initialLanguage?.startsWith("zh");
+      const chinese = /^zh(?:-|$)/i.test(threadLanguage);
       const prefix = String(values.value[threadPrefixPath] ?? "");
       const length = Number(values.value[threadLengthPath] ?? defaultThreadTitleLength);
       const presets = [
@@ -255,9 +263,12 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
       ];
       const selected = presets.find(preset => preset.prefix === prefix && preset.length === length);
       const example = chinese
-        ? "今天解决了一个bug。现在可以在订阅阅读器里看到每条动态的完整内容了。"
-        : "Fixed a bug today. You can now read the full thread in your feed reader.";
-      const problem = threadTitleError(prefix, length);
+        ? "今天修好了订阅里的图片链接。以前在阅读器里看到照片时，总得点回博客才能看清细节。现在打开一条动态，就能看到原图和说明，连上周发的那组日落照片也可以直接看了。"
+        : "I fixed the image links in my feed today. Until now, I had to open the blog in a browser to see the photos that went with each post. " +
+          "Now I can read the caption and see the picture right there in my feed reader. I tried it with the pictures I took at sunset last week, " +
+          "and even the small details in the clouds came through on my phone when I opened the feed this morning.";
+      const problem = threadTitleError(prefix, length, threadLanguage);
+      const lengthLabel = (count: number) => t(byWord ? "{count} 个单词" : "{count} 个字符", { count });
       return <>
         <label className="field field-inline">
           <span>{t("预设方案")}</span>
@@ -271,16 +282,20 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
           }}>
             <option value="custom" disabled>{t("自定义")}</option>
             {presets.map(preset => (
-              <option key={preset.id} value={preset.id}>{t(preset.label)} · {preset.length}</option>
+              <option key={preset.id} value={preset.id}>{t(preset.label)} · {lengthLabel(preset.length)}</option>
             ))}
           </select>
         </label>
         <div className="field field-stacked">
           <span>{t("标题预览")}</span>
           <output aria-live="polite" style={{ overflowWrap: "anywhere" }}>
-            {problem ? t(problem) : limitFeedText(prefix + example, length).trimEnd()}
+            {problem ? t(problem) : automaticThreadTitle(example, prefix, length, threadLanguage)}
           </output>
         </div>
+        <details className="full-width">
+          <summary>{t("摘要预览")} · {lengthLabel(threadSummaryLength)}</summary>
+          <p className="small">{limitThreadText(example, threadSummaryLength, threadLanguage)}</p>
+        </details>
       </>;
     }
 
@@ -1064,7 +1079,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                                 name: field.path,
                                 label: t(field.label),
                                 kind: field.kind,
-                                hint: t(field.hint),
+                                hint: t(field.path === threadLengthPath ? threadLengthHint : field.hint),
                                 disabled: initialGroup === "robots" && field.path !== "extra.robots.allow" && (
                                   values.value["extra.robots.allow"] === false ||
                                   (field.path === "extra.robots.index_friends" && values.value["extra.robots.friends"] === false)
@@ -1087,7 +1102,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                       ),
                       initialGroup === "theme" && section.title === "主题版本" ? themeUpdateControls() : null,
                       section.title === threadTitleGroup.title
-                        ? <small className="muted full-width">{t("无标题动态会自动生成标题。订阅描述取正文前 70 个字符，不含前缀。")}</small>
+                        ? <small className="muted full-width">{t("仅为无标题动态生成标题。摘要不含前缀，标题和摘要截断时会在末尾追加省略号。")}</small>
                         : null,
                     ),
                   ),

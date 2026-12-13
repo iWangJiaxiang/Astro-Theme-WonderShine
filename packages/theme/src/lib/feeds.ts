@@ -2,8 +2,8 @@ import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import type { Document, Site } from './types';
 import { activeMilliseconds, articleReferences, byDate, isPublic, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
 import {
-  defaultFeedFilenames, defaultThreadTitleLength, feedFilenames,
-  limitFeedText, siteFeedFilenames, threadSummaryLength,
+  automaticThreadTitle, defaultFeedFilenames, defaultThreadTitleLength, feedFilenames,
+  limitFeedText, limitThreadText, siteFeedFilenames, threadSummaryLength,
 } from './feed-config';
 import { localeHome, t } from './locale';
 import { localeConfig } from './content';
@@ -170,15 +170,13 @@ function threadEntry(site: Site, doc: Document, config: Site['config'], fullText
     const prefix = typeof settings?.thread_title_prefix === 'string' ? settings.thread_title_prefix : '';
     const length = settings?.thread_title_length;
     const titleLimit = Number.isSafeInteger(length) && length > 0 ? length : defaultThreadTitleLength;
-    // A hand-written or inherited prefix may leave no room for the thread itself.
-    const fits = limitFeedText(prefix, titleLimit - 1) === prefix;
-    title = limitFeedText(fits ? prefix + text : text, titleLimit).trimEnd();
+    title = automaticThreadTitle(text, prefix, titleLimit, doc.lang);
   }
 
   // Keep rich content and reference links out of the reader's plain-text preview.
   return {
     title,
-    summary: limitFeedText(body, threadSummaryLength),
+    summary: limitThreadText(body, threadSummaryLength, doc.lang),
     htmlSummary: false,
     content: content + links,
   };
@@ -241,8 +239,14 @@ export function renderFeed(site: Site, feed: Feed): string {
       ].join('');
     }
 
-    // RSS descriptions contain HTML, even when their source is plain text.
-    const description = htmlSummary ? summary : xml(summary);
+    // RSS 2.0 has no native summary. Keep thread previews in the Atom namespace.
+    let preview = '';
+    if (doc.kind === 'thread') {
+      if (summary) preview = `<atom:summary type="text">${xml(summary)}</atom:summary>`;
+    } else {
+      const description = htmlSummary ? summary : xml(summary);
+      preview = `<description xml:base="${itemUrl}">${xml(description)}</description>`;
+    }
     return [
       '<item>',
       `<title>${xml(entry.title)}</title>`,
@@ -250,7 +254,7 @@ export function renderFeed(site: Site, feed: Feed): string {
       `<guid isPermaLink="true">${itemUrl}</guid>`,
       `<pubDate>${new Date(isoDate(doc.date)).toUTCString()}</pubDate>`,
       authors.map(name => `<dc:creator>${xml(name)}</dc:creator>`).join(''),
-      `<description xml:base="${itemUrl}">${xml(description)}</description>`,
+      preview,
       content ? `<content:encoded xml:base="${itemUrl}">${xml(content)}</content:encoded>` : '',
       '</item>',
     ].join('');
