@@ -210,7 +210,11 @@ export class ContentService {
       const document = splitDocument(base);
       base = base.slice(0, document.start) + removeTomlFields(document.header, ['aliases', 'extra.comment_path', 'extra.thread_root', 'extra.reply_to']) + base.slice(document.end);
     }
-    let text = updateDocument(base, effectiveChanges, body);
+    // Only the collection editor uses an empty slug to remove the override.
+    const documentChanges = isCollectionPage && effectiveChanges.slug === ''
+      ? { ...effectiveChanges, slug: null }
+      : effectiveChanges;
+    let text = updateDocument(base, documentChanges, body);
     const { metadata, header, start, end } = splitDocument(text);
     if (!isThread && (!metadata.title || typeof metadata.title !== 'string')) throw new StudioError(400, '请填写标题');
     let articleDate: string | undefined;
