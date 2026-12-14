@@ -59,7 +59,7 @@ export function Dashboard({ identity, recent, counts, loading, ready, cached, mo
       </Button>
     </header>
 
-    <section className="home-grid" aria-label={t('继续创作')}>
+    <section className="home-grid" aria-busy={loading} aria-label={t('继续创作')}>
       <div className={styles.heading}>
         <h2>{t('继续创作')}</h2>
         <Button data-open-library type="button" color="gray" variant="ghost" onClick={() => onNavigate('article')}>
@@ -69,7 +69,7 @@ export function Dashboard({ identity, recent, counts, loading, ready, cached, mo
       {cached && <p role="status" className="notice" data-dashboard-preview>
         {t(loading ? '正在检查远程内容是否有更新' : '显示上次缓存的摘要，可能已过期；最新内容读取失败，请重试。')}
       </p>}
-      {loading && !cached && <LoadingState label="正在读取内容…" />}
+      {loading && !ready && !cached && <LoadingState label="正在读取内容…" />}
       {ready && !recent.length && <p className="empty-state muted">{t('创建第一篇文章，开始记录。')}</p>}
       {recent.map(item => <div key={item.path} className={styles.entry}>
         <button className="content-row" type="button" onClick={() => onOpen(item.path)}>

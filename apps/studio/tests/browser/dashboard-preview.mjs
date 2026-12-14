@@ -121,6 +121,19 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     await page.waitForFunction(() => document.querySelector('.home-grid')?.textContent.includes('Fresh first'));
     assert.equal(await page.$('[data-dashboard-preview]'), null);
 
+    // Returning to a loaded home must not move the quick composer under a tap.
+    const quickTop = () => page.$eval('[data-quick-thread]', node => node.getBoundingClientRect().top);
+    const topBeforeRefresh = await quickTop();
+    await page.evaluate(() => window.fixture.changed());
+    await pending('/bootstrap?refresh=1');
+    await resolve('/bootstrap?refresh=1');
+    await pending('/content?refresh=1');
+    await page.waitForSelector('.home-grid[aria-busy=true]');
+    assert.equal(await page.$('.home-grid .loading-panel'), null);
+    assert.equal(await quickTop(), topBeforeRefresh);
+    await resolve('/content?refresh=1', 'Fresh first');
+    await page.waitForSelector('.home-grid[aria-busy=false]');
+
     // Sync refresh keeps a dirty active editor mounted and passes no preview baseline.
     await page.click('.home-grid .content-row');
     await page.waitForSelector('#test-editor');
