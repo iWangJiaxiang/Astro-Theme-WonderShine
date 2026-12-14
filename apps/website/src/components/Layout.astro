@@ -1,0 +1,81 @@
+---
+import mark from '../../../../assets/readme/logo.svg?url';
+import { docsRoot, repository } from '../../../public-sites.mjs';
+import Icon from './Icon.astro';
+import '../styles/site.css';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const home = import.meta.env.BASE_URL;
+const links = [
+  { label: '博客主题', href: home },
+  { label: 'Studio', href: home + 'studio/' },
+  { label: '文档', href: docsRoot },
+];
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#070916" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href={mark} type="image/svg+xml" />
+    {Astro.site && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
+  </head>
+  <body>
+    <a class="skip" href="#content">跳到正文</a>
+    <header class="frame flex items-center justify-between">
+      <a class="brand flex items-center gap-2.5" href={home}>
+        <img src={mark} alt="" width="34" height="34" />
+        WonderShine
+      </a>
+      <nav class="flex items-center" aria-label="主导航">
+        {links.map(link => (
+          <a href={link.href} aria-current={link.href === Astro.url.pathname ? 'page' : undefined}>{link.label}</a>
+        ))}
+      </nav>
+      <div class="flex items-center gap-6">
+        <a class="github" href={repository}>GitHub <Icon name="external" /></a>
+        <a class="get" href={home + 'download/'}><Icon name="download" /> 下载 Studio</a>
+      </div>
+    </header>
+    <main id="content"><slot /></main>
+    <footer class="frame flex flex-wrap items-center gap-6">
+      <a class="mr-auto" href={home}>WonderShine</a>
+      <a href={docsRoot}>作者指南</a>
+      <a href={repository}>GitHub</a>
+      <a href={repository + '/blob/main/LICENSE'}>AGPL-3.0</a>
+    </footer>
+  </body>
+</html>
+<style>
+  header { position: relative; z-index: 1; height: 84px; font-size: .92rem; }
+  .brand { font-size: 1.32rem; font-weight: 720; letter-spacing: -.04em; }
+  nav { gap: clamp(18px, 3vw, 42px); color: #bfc4db; }
+  nav a:hover, nav a[aria-current], footer a:hover { color: white; }
+  .github, .get { display: flex; align-items: center; gap: 6px; }
+  .github { color: #d3d9ed; }
+  .get { padding: 9px 17px; background: #ffffff0d; border: 1px solid #ffffff36; border-radius: 24px; }
+  .get:hover { background: #ffffff24; }
+  footer { margin-top: 96px; border-top: 1px solid #ffffff26; padding: 34px 0 54px; color: #adb3ce; font-size: .9rem; }
+  .skip { position: absolute; top: -100px; z-index: 2; }
+  .skip:focus { left: 1rem; top: 1rem; background: #10142c; }
+  @media (max-width: 880px) {
+    .github { display: none; }
+  }
+  @media (max-width: 680px) {
+    header { flex-wrap: wrap; padding-top: 16px; height: auto; }
+    header .brand { font-size: 1.1rem; }
+    .brand img { width: 29px; }
+    .get { font-size: .82rem; padding: 7px 12px; }
+    nav { width: 100%; order: 3; justify-content: center; padding: 18px 0 8px; gap: 32px; }
+    footer { margin-top: 60px; gap: 16px; }
+    footer a:first-child { width: 100%; }
+  }
+</style>

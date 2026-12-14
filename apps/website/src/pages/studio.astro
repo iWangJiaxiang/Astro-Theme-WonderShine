@@ -1,0 +1,49 @@
+---
+import Layout from '../components/Layout.astro';
+import Icon from '../components/Icon.astro';
+import writer from '../../../../assets/readme/studio-dashboard.png?url';
+import { docsRoot } from '../../../public-sites.mjs';
+---
+<Layout title="WonderShine Studio · 创作中心" description="从一条动态到一篇长文，在浏览器、电脑和手机上编辑自己的博客。">
+  <div class="frame">
+    <section class="hero">
+      <span class="eyebrow">WONDERSHINE STUDIO</span>
+      <h1>打开工作台，<span class="shine">接着写。</span></h1>
+      <p>在浏览器、桌面和手机上编辑文章、动态和译文。<br />写作时用可视化编辑器，微调格式时切换到 Markdown。</p>
+      <div class="actions">
+        <a class="pill primary" href={import.meta.env.BASE_URL + 'download/'}><Icon name="download" /> 下载 Studio</a>
+        <a class="pill" href={docsRoot + 'studio-first-article/'}>第一篇草稿 <Icon name="arrow" /></a>
+      </div>
+    </section>
+    <a class="screenshot" href={writer}>
+      <img src={writer} width="1440" height="1000" alt="放大查看 WonderShine Studio 工作台示例截图" />
+    </a>
+    <section class="section">
+      <p class="eyebrow">WORKSPACES</p>
+      <h2 class="heading">你的博客，放在哪里？</h2>
+      <div class="grid gap-5 md:grid-cols-3">
+        <div class="panel">
+          <h3>电脑里的文件夹</h3>
+          <p>用本地服务直接编辑站点文件。已有 Git 仓库也能用桌面 App 打开，在原目录继续写作。</p>
+          <a class="inline-link" href={docsRoot + 'getting-started/#5-连接创作中心'}>连接本地博客 <Icon name="arrow" /></a>
+        </div>
+        <div class="panel">
+          <h3>远端 Git 仓库</h3>
+          <p>在桌面或移动端下载自己的仓库。离线保存到设备，联网后再提交和同步。</p>
+          <a class="inline-link" href={docsRoot + 'studio-workspaces/'}>了解保存方式 <Icon name="arrow" /></a>
+        </div>
+        <div class="panel">
+          <h3>自建创作中心</h3>
+          <p>把 Studio 部署到自己的服务器，用浏览器或 App 登录。在线 Git 模式会把保存结果推送到远端。</p>
+          <a class="inline-link" href={docsRoot + 'deployment/#creator-studio'}>部署 Studio <Icon name="arrow" /></a>
+        </div>
+      </div>
+      <p class="copy mt-8">草稿会保留在工作区。文章设为可发布后，仍需构建并部署博客，读者才能看到更新。</p>
+    </section>
+  </div>
+</Layout>
+<style>
+  .hero { background: radial-gradient(ellipse at top, #31389b57, transparent 68%); }
+  .screenshot { max-width: 1000px; margin-inline: auto; }
+  .panel { padding: 28px; }
+</style>

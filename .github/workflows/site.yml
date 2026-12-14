@@ -21,8 +21,6 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
-    env:
-      WEBSITE_URL: https://preview.example.invalid/
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -38,4 +36,32 @@ jobs:
           name: docs-preview
           path: apps/docs/dist/
           if-no-files-found: error
+          retention-days: 14
+      - run: npm run build:website
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: website-preview
+          path: apps/website/dist/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: browser-actions/setup-chrome@v2.2.0
+        id: chrome
+      - uses: ./.github/actions/browser-fonts
+      - name: Review both static builds in Chrome
+        env:
+          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          mkdir -p temp
+          cp -R apps/website/dist temp/public
+          cp -R apps/docs/dist temp/public/docs
+          python3 -m http.server 4178 --bind 127.0.0.1 --directory temp/public &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node scripts/capture-public-site.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: site-browser-screenshots
+          path: temp/site-browser/
           retention-days: 14

@@ -1,0 +1,81 @@
+---
+import { repository, docsRoot } from '../../../public-sites.mjs';
+import Layout from '../components/Layout.astro';
+import Icon from '../components/Icon.astro';
+
+// Studio 1.0.0 shipped before the current artifact naming scheme.
+const tag = 'studio-v1.0.0';
+const release = repository + '/releases/tag/' + tag;
+const downloads = repository + '/releases/download/' + tag + '/';
+const platforms = [
+  {
+    name: 'macOS',
+    files: [
+      ['Apple Silicon · DMG', 'macos-arm64-WonderShine-Studio_1.0.0_aarch64.dmg'],
+      ['Intel · DMG', 'macos-x64-WonderShine-Studio_1.0.0_x64.dmg'],
+    ],
+  },
+  {
+    name: 'Windows',
+    files: [
+      ['x64 · EXE', 'windows-x64-WonderShine-Studio_1.0.0_x64-setup.exe'],
+      ['ARM64 · EXE', 'windows-arm64-WonderShine-Studio_1.0.0_arm64-setup.exe'],
+    ],
+  },
+  {
+    name: 'Linux',
+    files: [
+      ['x64 · AppImage', 'linux-x64-WonderShine-Studio_1.0.0_amd64.AppImage'],
+      ['ARM64 · AppImage', 'linux-arm64-WonderShine-Studio_1.0.0_aarch64.AppImage'],
+    ],
+  },
+  {
+    name: 'Android',
+    files: [['通用安装包 · APK', 'android-app-universal-release.apk']],
+  },
+];
+---
+<Layout title="下载 WonderShine Studio" description="获取 WonderShine Studio 桌面端与 Android 安装包，或启动浏览器版。">
+  <div class="frame">
+    <div class="hero">
+      <a class="eyebrow" href={release}>STUDIO 1.0.0 · 发行说明 ↗</a>
+      <h1>下载 <span class="shine">WonderShine Studio</span></h1>
+      <p>选择设备和处理器架构，直接从 GitHub 下载。</p>
+    </div>
+    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {platforms.map(platform => (
+        <section class="panel">
+          <Icon name={platform.name === 'Android' ? 'phone' : 'screen'} />
+          <h2>{platform.name}</h2>
+          {platform.files.map(([label, file]) => (
+            <a class="inline-link" href={downloads + file}>{label} <Icon name="download" /></a>
+          ))}
+        </section>
+      ))}
+      <section class="panel">
+        <Icon name="phone" />
+        <h2>iOS</h2>
+        <p>发布页的 IPA 用于 App Store 分发，无法直接安装。请留意后续发行公告。</p>
+        <a class="inline-link" href={repository + '/releases'}>查看发行动态 <Icon name="external" /></a>
+      </section>
+      <section class="panel">
+        <Icon name="code" />
+        <h2>浏览器</h2>
+        <p>在自己的电脑上启动 Studio，通过浏览器编辑博客。</p>
+        <a class="inline-link" href={docsRoot + 'getting-started/#5-连接创作中心'}>启动本地服务 <Icon name="arrow" /></a>
+      </section>
+    </div>
+    <p class="copy mt-10">Windows 和 macOS 安装包未配置系统代码签名，macOS 也未公证。安装前请核对
+      <a class="underline" href={downloads + 'SHA256SUMS'}>SHA-256 校验值</a>。
+      Linux 的 DEB、RPM 和其他发行文件可在 <a class="underline" href={release}>GitHub Releases</a> 获取。
+    </p>
+  </div>
+</Layout>
+<style>
+  .hero { background: radial-gradient(ellipse at top, #414bc349, transparent 68%); }
+  .hero h1 { font-size: clamp(2.1rem, 5vw, 4.8rem); line-height: 1.12; }
+  .panel { padding: 30px; display: flex; flex-direction: column; align-items: start; }
+  .panel > svg { color: var(--accent); width: 26px; height: 26px; }
+  .panel h2 { margin-top: 15px; font-size: 1.55rem; font-weight: 650; }
+  .copy { font-size: .95rem; }
+</style>

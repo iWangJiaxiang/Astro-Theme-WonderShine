@@ -1,0 +1,105 @@
+---
+import Layout from '../components/Layout.astro';
+import Icon from '../components/Icon.astro';
+import Notebook from '../components/Notebook.astro';
+import Sky from '../components/Sky.astro';
+import reader from '../../../../assets/readme/theme-home.png?url';
+import writer from '../../../../assets/readme/studio-dashboard.png?url';
+import { docsRoot, repository } from '../../../public-sites.mjs';
+
+const home = import.meta.env.BASE_URL;
+const demo = process.env.SITE_DEMO_URL;
+if (demo && new URL(demo).protocol !== 'https:') throw new Error('SITE_DEMO_URL must use HTTPS');
+---
+<Layout title="WonderShine · 让每一次记录，都有光" description="用 Astro 搭建自己的静态博客，用 WonderShine Studio 写文章、发动态。Markdown 原稿保存在你的仓库里。">
+  <Sky />
+  <div class="frame hero">
+    <a class="announcement" href={home + 'studio/'}>
+      <span></span> WonderShine Studio 1.0 <Icon name="arrow" />
+    </a>
+    <h1>让每一次记录，<span class="shine">都有光。</span></h1>
+    <p>用 Astro 搭建自己的博客，用 Studio 写下长文与日常。<br class="hidden md:block" />每一篇原稿，都在你自己的仓库里。</p>
+    <div class="actions">
+      <a class="pill primary" href={docsRoot + 'getting-started/'}>开始搭建 <Icon name="arrow" /></a>
+      <a class="pill" id="try-writing" href="#playground"><Icon name="play" /> 试写一篇</a>
+    </div>
+  </div>
+  <Notebook />
+  <div class="frame">
+    <section class="split section">
+      <div>
+        <span class="eyebrow">WONDERSHINE THEME</span>
+        <h2 class="heading">长文与日常，<br />在同一条时间线上。</h2>
+        <p class="copy">用动态留住路上的一句话，回家后再把沿途所见写成文章。话题串起相关记录，合集把它们编成系列。</p>
+        <a class="inline-link" href={demo || repository + '/tree/main/examples/demo'}>
+          {demo ? '打开在线示例' : '查看示例站源码'} <Icon name="external" />
+        </a>
+      </div>
+      <a class="screenshot" href={reader} aria-label="放大查看示例博客首页">
+        <img src={reader} width="1440" height="900" loading="lazy" alt="WonderShine 主题示例站的首页截图" />
+      </a>
+    </section>
+    <div class="features grid gap-5 md:grid-cols-3">
+      <a class="panel" href={docsRoot + 'configuration/#动态与订阅'}>
+        <Icon name="layers" />
+        <h3>订阅你关心的内容</h3>
+        <p>用 RSS 或 Atom 追更，也可以单独订阅文章或动态。</p>
+      </a>
+      <a class="panel" href={docsRoot + 'getting-started/#如果希望中文是默认语言'}>
+        <Icon name="read" />
+        <h3>一种想法，多种语言</h3>
+        <p>给同一篇文章添加译文，让读者切换到熟悉的语言。</p>
+      </a>
+      <a class="panel" href={docsRoot + 'deployment/'}>
+        <Icon name="code" />
+        <h3>带着原稿去任何地方</h3>
+        <p>Markdown 写作，TOML 配置。静态页面可以部署到自己的服务器。</p>
+      </a>
+    </div>
+    <section class="split studio section">
+      <a class="screenshot" href={writer} aria-label="放大查看 Studio 工作台">
+        <img src={writer} width="1440" height="1000" loading="lazy" alt="Studio 工作台中的快速动态编辑器和最近文章" />
+      </a>
+      <div>
+        <span class="eyebrow">WONDERSHINE STUDIO</span>
+        <h2 class="heading">从手机上的灵感，<br />到桌面上的长文。</h2>
+        <p class="copy">用 Studio 管理图片、文章和译文。离线写下草稿，等网络恢复后再提交、同步。</p>
+        <a class="inline-link" href={home + 'studio/'}>探索创作中心 <Icon name="arrow" /></a>
+      </div>
+    </section>
+    <section class="section text-center closing">
+      <h2 class="heading">下一篇，写在自己的博客。</h2>
+      <div class="actions">
+        <a class="pill primary" href={docsRoot + 'getting-started/'}>从零搭建 <Icon name="arrow" /></a>
+        <a class="pill" href={docsRoot + 'migration/'}>从 Zola 迁移</a>
+      </div>
+    </section>
+  </div>
+</Layout>
+<style>
+  .announcement {
+    display: inline-flex;
+    align-items: center;
+    gap: .65rem;
+    font-size: .86rem;
+    color: #d3d9ff;
+    border: 1px solid #94a7ff4d;
+    border-radius: 22px;
+    background: #5368f21a;
+    padding: 6px 13px;
+  }
+  .announcement span { width: 7px; height: 7px; border-radius: 50%; background: #9bb6ff; box-shadow: 0 0 12px 2px #678bff; }
+  .split { display: grid; grid-template-columns: 1fr 1.52fr; align-items: center; gap: 6%; }
+  .studio { grid-template-columns: 1.52fr 1fr; }
+  .split h2 { font-size: clamp(2rem, 3.2vw, 3rem); }
+  .features { margin-top: 60px; }
+  .features .panel { padding: 30px; }
+  .features .panel:hover { border-color: #8699fd; }
+  .features svg { width: 30px; height: 30px; color: #92abff; margin-bottom: 36px; }
+  .closing { padding-block: 65px; background: radial-gradient(ellipse at 50% 50%, #3439ad40, transparent 70%); }
+  @media (max-width: 880px) {
+    .split { grid-template-columns: 1fr; gap: 32px; }
+    .studio .screenshot { order: 1; }
+    .features .panel { padding: 22px; }
+  }
+</style>

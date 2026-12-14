@@ -1,0 +1,73 @@
+---
+// Layered ridges, with progressively sharper edges towards the reader.
+function ridge(points: number[], detail: number) {
+  const vertices = [];
+  for (let position = 0; position < 1200; position += 3) {
+    const progress = position / 1200 * (points.length - 1);
+    const segment = Math.floor(progress);
+    const height = points[segment] + (points[segment + 1] - points[segment]) * (progress - segment);
+    const texture = Math.sin(position * 0.31) + Math.cos(position * 0.09) * 2 + Math.sin(position * 1.21);
+    vertices.push(position + ',' + Math.round(height + texture * detail));
+  }
+  return 'M0 460 L' + vertices.join(' ') + ' L1200 460 Z';
+}
+const mountains = [
+  { color: '#9974c1', heights: [132, 121, 85, 144, 129, 199, 127, 165, 189, 176, 191, 140, 160, 121, 80] },
+  { color: '#655bcc', heights: [126, 139, 174, 158, 182, 153, 180, 234, 202, 213, 215, 195, 122, 153, 92] },
+  { color: '#404abe', heights: [136, 165, 166, 222, 205, 257, 223, 241, 242, 224, 238, 218, 188, 191, 154] },
+  { color: '#293899', heights: [141, 204, 195, 232, 222, 263, 290, 285, 272, 249, 256, 234, 196, 179] },
+];
+---
+<svg viewBox="0 0 1200 450" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="dusk" x2="0" y2="1">
+      <stop stop-color="#3429a1" />
+      <stop offset=".22" stop-color="#9a77ff" />
+      <stop offset=".45" stop-color="#ff9e9f" />
+      <stop offset=".67" stop-color="#ffd2a2" />
+    </linearGradient>
+    <linearGradient id="river" x2="0" y2="1">
+      <stop stop-color="#ffbdaf" />
+      <stop offset=".6" stop-color="#b885fa" />
+      <stop offset="1" stop-color="#465dff" />
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#fff6bb" />
+      <stop offset=".35" stop-color="#ffb680" stop-opacity=".85" />
+      <stop offset="1" stop-color="#ffa4ac" stop-opacity="0" />
+    </radialGradient>
+    <path id="pine" d="M0 0l-5 16 3-1-8 14 5-1-9 16 12-2v8h4v-8l12 2-9-16 5 1-8-14 3 1Z" />
+  </defs>
+  <path fill="url(#dusk)" d="M0 0h1200v450H0z" />
+  <ellipse cx="833" cy="157" rx="353" ry="199" fill="url(#light)" />
+  <g fill="#fff">
+    {Array.from({ length: 65 }, (_, index) => (
+      <circle cx={index * 103 % 1200} cy={(index * 37) % 135} r={index % 3 ? 0.8 : 1.5} opacity=".7" />
+    ))}
+  </g>
+  <g fill="#ffd3de" opacity=".52">
+    <path d="M519 126l157-8 125 6-147 1zM798 77l120-6 159 3-154 2zM914 104l70-4 99 5z" />
+    <path d="M550 73l158-29-103 25zM292 101l64-8 136 7z" />
+  </g>
+  <circle cx="833" cy="156" r="50" fill="#fff4ca" />
+  {mountains.map((mountain, index) => (
+    <path fill={mountain.color} d={ridge(mountain.heights, 1.8 - index * .3)} />
+  ))}
+  <ellipse cx="824" cy="231" rx="290" ry="130" fill="url(#light)" opacity=".43" />
+  <path fill="url(#river)" d="M762 266q190 6 45 24t-25 26q255 11 56 54t136 86H630q-68-37 95-74t0-45q-144-20 44-49t-7-22" />
+  <path fill="#142475" d={ridge([176,241,226,280,298,303,364,411,438,380,365,288,273,205],1.2)} />
+  <path fill="#0c1547" d={ridge([285,288,324,341,352,397,439,465,441,387,362,341,332],1.2)} />
+  <g fill="#0c1547">
+    {Array.from({ length: 96 }, (_, index) => {
+      const left = index * 13;
+      const height = 298 + Math.sin(left / 410) * 138;
+      const size = 0.42 + (index * 17 % 21) / 11;
+      return <use href="#pine" transform={`translate(${left} ${height - size * 40}) scale(${size})`} />;
+    })}
+  </g>
+  <path fill="#0c1547" d="M0 293Q500 497 963 388L1200 300V450H0Z" />
+  <path stroke="#312975" fill="none" stroke-width="2" d="M930 116q6-4 10 1 4-8 12-8M953 126q7-4 12 2 4-7 10-6M962 94q4-3 7 1 4-5 8-5" />
+</svg>
+<style>
+  svg { width: 100%; height: 100%; display: block; }
+</style>
