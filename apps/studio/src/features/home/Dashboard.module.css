@@ -11,7 +11,7 @@
 .dashboard h2 { font-size: 1rem; }
 .heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .dashboard :global(.home-grid) { display: block; margin: 0; }
-.entry { border-bottom: 1px solid var(--studio-line); }
+.entry > button > :first-child { min-width: 0; flex: 1; }
 .entry > button {
   min-width: 0;
   padding: 12px 0;
@@ -22,8 +22,8 @@
   text-align: start;
 }
 .entry > button:hover, .counts button:hover { background: var(--studio-soft); }
-.entry strong { font-size: .875rem; font-weight: 500; overflow-wrap: anywhere; }
-.entry small { display: block; color: var(--studio-muted); font-size: .8125rem; }
+.entry strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .875rem; font-weight: 500; overflow-wrap: anywhere; }
+.entry small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--studio-muted); font-size: .8125rem; }
 .composer { min-width: 0; scroll-margin-top: 76px; }
 .composer > button, .dashboard .heading button, .management button { margin: 0; min-height: 44px; }
 .composer > div[data-state='closed'] { display: none; }
