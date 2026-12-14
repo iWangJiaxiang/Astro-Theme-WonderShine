@@ -355,7 +355,7 @@ export default function ArticleReferences(props: Props) {
                         : t('本站引用自动匹配内容语言；缺少公开译文时显示原文。')}
                     </small>
                   ) : null}
-                  <Action tone="primary"
+                  <Action type="submit" tone="primary"
                     disabled={unavailable || (mode === 'internal' ? !visibleChoice : !url.trim())}
                     className="primary"
                   >

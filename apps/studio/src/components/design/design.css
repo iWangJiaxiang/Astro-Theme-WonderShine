@@ -18,6 +18,10 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.ws-action.rt-Button:focus-visible {
+  outline: 3px solid var(--wjx-theme);
+  outline-offset: 3px;
+}
 @media (min-width: 761px) and (pointer: fine) {
   .ws-action.rt-Button { min-height: 32px; }
 }

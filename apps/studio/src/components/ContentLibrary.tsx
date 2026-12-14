@@ -469,7 +469,7 @@ export default function ContentLibrary(props: Props) {
               <input
                 value={slug ?? ''}
                 required
-                pattern="[a-z0-9][a-z0-9\\-]*"
+                pattern={'[a-z0-9][a-z0-9\\-]*'}
                 aria-invalid={slug && !validSlug ? true : undefined}
                 aria-describedby={slugHintId}
                 placeholder="my-first-story"
@@ -536,7 +536,7 @@ export default function ContentLibrary(props: Props) {
                 }}
               />
             ) : null}
-            <Action tone="primary" disabled={!canCreate} className="primary wide">
+            <Action type="submit" tone="primary" disabled={!canCreate} className="primary wide">
               {t('进入编辑器')}
               <Icon name="arrow" />
             </Action>
