@@ -495,7 +495,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       return <div className={more ? "more-groups" : "sidebar-navigation"}>
         <StudioMenu
           current={view.value}
-          groups={studioMenuGroups(data.value, more)}
+          groups={studioMenuGroups(data.value)}
           more={more}
           onNavigate={navigate}
         />

@@ -1,3 +1,4 @@
+import { appChildImport } from './app-child-import.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { existsSync } from 'node:fs';
@@ -73,10 +74,9 @@ createRoot(document.getElementById('root')).render(<App />);
           './components/MediaLibrary', './components/GettingStarted',
           '../platform/LegacyRecovery', '../platform/NativeAiSettings', '../platform/WorkspacePanel',
         ]);
-        builder.onResolve({ filter: /(?:components\/|platform\/)/ }, args => {
-          if (args.importer.endsWith('/src/App.tsx') && isolated.has(args.path)) {
-            return { path: args.path, namespace: 'locale-editor-app-child' };
-          }
+        builder.onResolve({ filter: /^\.\.?\// }, args => {
+          const child = appChildImport(args);
+          if (isolated.has(child)) return { path: child, namespace: 'locale-editor-app-child' };
         });
         builder.onLoad({ filter: /.*/, namespace: 'locale-editor-app-child' }, () => ({
           loader: 'tsx', resolveDir: studio,

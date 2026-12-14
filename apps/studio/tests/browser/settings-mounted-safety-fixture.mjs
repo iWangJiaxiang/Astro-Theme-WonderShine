@@ -1,3 +1,4 @@
+import { appChildImport } from './app-child-import.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -204,8 +205,9 @@ export async function bundleMountedSafety() {
             hits.set('SaveButton.tsx', 1);
             return { contents: observeSaveButton(await readFile(args.path, 'utf8')), loader: 'tsx' };
           });
-          builder.onResolve({ filter: /(?:components\/|platform\/)/ }, args => {
-            if (args.importer === join(studio, 'src/App.tsx') && isolatedApp.has(args.path)) return { path: args.path, namespace: 'mounted-unused' };
+          builder.onResolve({ filter: /^\.\.?\// }, args => {
+            const child = appChildImport(args);
+            if (isolatedApp.has(child)) return { path: child, namespace: 'mounted-unused' };
           });
           builder.onResolve({ filter: /^\.\/LocalizedContentContext$/ }, args => {
             if (args.importer === join(studio, 'src/components/DocumentEditor.tsx')) return { path: args.path, namespace: 'mounted-unused' };

@@ -23,8 +23,8 @@
   --hero-image: url('./assets/hills.svg');
 }
 :root[data-theme='dark'] {
-  --wjx-theme: #f2b94b;
-  --wjx-background: var(--slate-1);
+  --wjx-theme: #ffc848;
+  --wjx-background: #18171d;
   --studio-card: var(--slate-2);
   --studio-soft: var(--slate-3);
   --studio-line: var(--slate-4);

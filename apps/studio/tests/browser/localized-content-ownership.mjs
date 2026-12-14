@@ -1,3 +1,4 @@
+import { appChildImport } from './app-child-import.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { existsSync } from 'node:fs';
@@ -202,8 +203,9 @@ window.ownership = {
           './components/MediaLibrary', './components/GettingStarted',
           '../platform/LegacyRecovery', '../platform/NativeAiSettings', '../platform/WorkspacePanel',
         ]);
-        builder.onResolve({ filter: /(?:components\/|platform\/)/ }, args => {
-          if (args.importer.endsWith('/src/App.tsx') && isolated.has(args.path)) return { path: args.path, namespace: 'ownership-unrelated-child' };
+        builder.onResolve({ filter: /^\.\.?\// }, args => {
+          const child = appChildImport(args);
+          if (isolated.has(child)) return { path: child, namespace: 'ownership-unrelated-child' };
         });
         builder.onLoad({ filter: /.*/, namespace: 'ownership-unrelated-child' }, () => ({
           loader: 'tsx', resolveDir: studio, contents: `import React from 'react'; const Child = React.forwardRef(() => null); export default Child; export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspacePanel };`,

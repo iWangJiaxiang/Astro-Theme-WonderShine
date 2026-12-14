@@ -39,9 +39,8 @@ interface MenuOptions {
   nativeAi?: boolean;
 }
 
-export function studioMenuGroups(options: MenuOptions | null, more = false): MenuGroup[] {
+export function studioMenuGroups(options: MenuOptions | null): MenuGroup[] {
   const available = navigation.filter(item => {
-    if (more && primaryNavigation.includes(item)) return false;
     if (item.id === 'workspace') return options?.workspace;
     if (item.id === 'native-ai') return options?.nativeAi;
     return true;

@@ -3,7 +3,7 @@ import { t } from '../../i18n';
 import { useSignals } from '../../reactivity';
 import Icon from '../Icon';
 import { SearchField } from './Controls';
-import type { MenuGroup } from './navigation';
+import { primaryNavigation, type MenuGroup } from './navigation';
 
 interface MenuProps<Id extends string> {
   current: Id;
@@ -18,9 +18,11 @@ export function StudioMenu<Id extends string>({ current, groups, more, onNavigat
   const search = query.trim().toLocaleLowerCase();
   const visible = groups.map(group => ({
     ...group,
-    items: group.items.filter(item =>
-      (t(group.label) + ' ' + t(item.label)).toLocaleLowerCase().includes(search),
-    ),
+    items: group.items.filter(item => {
+      // Mobile tabs remain searchable even when they are omitted from More.
+      if (!search) return !more || !primaryNavigation.some(tab => tab.id === item.id);
+      return (t(group.label) + ' ' + t(item.label)).toLocaleLowerCase().includes(search);
+    }),
   })).filter(group => group.items.length > 0);
 
   return (
