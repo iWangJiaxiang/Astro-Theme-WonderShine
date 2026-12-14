@@ -19,11 +19,9 @@ const config=localizeConfig(site,lang),tr=(key:string)=>t(key,lang,site);
 const listing=['collection-list','collection-category'].includes(type),category=type==='collection-category',content=type==='collection-content';
 const children=childSections(site,doc,true),collection=ownerCollection(site,doc),comments=config.extra.comments;
 const CollectionHeading = collection.render ? 'a' : 'div';
-const canonical=new URL(doc.url,config.base_url).href;
-const schema={'@context':'https://schema.org','@type':content?'Article':'CollectionPage',headline:doc.title,description:doc.description||doc.title,url:canonical,author:{'@type':'Person',name:config.author},image:cover(doc,site),datePublished:doc.date,dateModified:doc.updated};
 ---
-{!listing&&<><script is:inline type="application/ld+json" set:html={JSON.stringify(schema).replace(/</g,'\\u003c')}/></>}
 {listing ? <main class="layout hide-aside" id="content-inner"><div id="page">
+  {category && <h1 class="visually-hidden">{doc.title}</h1>}
   {!category&&<CollectionListHeader title={doc.title} description={doc.description}/>}
   <div class="page-content">
     {doc.html&&<article class="post-content" id="article-container" set:html={doc.html}/>}

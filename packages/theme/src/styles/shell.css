@@ -7,6 +7,16 @@
   ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration:0s; }
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 #body-wrap #page-header.not-top-img { margin-bottom:0; }
 .menus_item:focus-within > .menus_item_child,.recursion_menus_item:focus-within > .menus_item_child { display:flex; opacity:1; visibility:visible; }
 .back-home-button:focus-within .back-menu-list-groups { display:flex; opacity:1; visibility:visible; }

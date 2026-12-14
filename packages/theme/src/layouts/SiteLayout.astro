@@ -8,12 +8,14 @@ import CommentBarrage from '../components/shell/CommentBarrage.astro';
 import RecentComments from '../components/shell/RecentComments.astro';
 import {hasCommentArea} from '../lib/comments';
 import {browserConfig} from '../components/shell/config';
-import {localizeConfig,localeHome,languageDestinations,t} from '../lib/locale';
+import {localizeConfig,localeHome,t} from '../lib/locale';
 import {discoveryFilenames,feedFilenames,siteFeedFilenames} from '../lib/feed-config';
 import {sectionFeedFilenames} from '../lib/feeds';
 import {articles} from '../lib/queries';
 import {pageAt} from '../lib/page-site';
 import {canIndex} from '../lib/robots';
+import {pageMetadata, searchAlternates, structuredDataForPage} from '../lib/seo';
+import type {Route} from '../lib/routes';
 import '../styles/shell.css';
 import '../styles/responsive.css';
 import type {Site,Document} from '../lib/types';
@@ -24,15 +26,13 @@ const showTwikoo = hasCommentArea(pageType, config, doc) && Boolean(e.comments.t
 const showBarrage = showTwikoo && e.comments.barrage?.enable;
 // Route names select components; the theme expects only page/post document classes.
 const htmlType=['post','collection-content','collection-detail'].includes(pageType)?'post':'page';
-// A translated page must not inherit a default-language SEO sentence.
-const siteSEO=lang===site.defaultLanguage?e.site.seo:site.config.extra?.locale?.[lang]?.site?.seo;
-const description=Astro.props.description || doc?.description || siteSEO || config.description || '';
 const pathname = Astro.props.canonical || doc?.url || Astro.url.pathname;
-const canonical = new URL(pathname, config.base_url).href;
-const route = pageAt(site, pathname);
-const indexable = route ? canIndex(site, route) : !doc?.draft && pageType !== '404' && site.config.extra?.robots?.allow !== false;
-const pageTitle=pageType==='index'?(e.site.title_index || config.title):`${title} | ${config.title}`;
-const cover=doc?.extra?.cover ? new URL(doc.extra.cover,new URL(doc.url,config.base_url)).href : (doc?.extra?.global_cover || e.site.logo);
+const route: Route = pageAt(site, pathname) ?? {path: pathname, lang, type: pageType, title, document: doc};
+const metadata = pageMetadata(site, route, config, Astro.props.description);
+const {pageTitle, heading, canonical, description, image, authors, isPosting, tags, categories} = metadata;
+const indexable = pageType !== '404' && canIndex(site, route);
+const structuredData = indexable ? structuredDataForPage(site, route, config, metadata) : undefined;
+const alternates = indexable ? searchAlternates(site, route) : [];
 const clientConfig=browserConfig(site,lang,pageType,title);
 const safeJSON=(value:unknown)=>JSON.stringify(value).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
 const themeColors=`[data-theme=light]{--wjx-theme:${e.style.theme_light_skin};--wjx-theme-op:${e.style.theme_light_skin}23;--wjx-theme-op-deep:${e.style.theme_light_skin}dd;--wjx-theme-none:${e.style.theme_light_skin}00}[data-theme=dark]{--wjx-theme:${e.style.theme_dark_skin};--wjx-theme-op:${e.style.theme_dark_skin}23;--wjx-theme-op-deep:${e.style.theme_dark_skin}dd;--wjx-theme-none:${e.style.theme_dark_skin}00}:root{--wjx-main:var(--wjx-theme)!important;--wjx-main-op:var(--wjx-theme-op)!important;--wjx-main-op-deep:var(--wjx-theme-op-deep)!important;--wjx-main-none:var(--wjx-theme-none)!important}`;
@@ -52,8 +52,7 @@ const articleURLs=articles(site,lang).map(item=>item.url);
 const isPost=htmlType==='post';
 const renderedBodies = doc ? [doc] : [];
 if (pageType === 'threads' || pageType === 'taxonomy') {
-  const listing = pageAt(site, Astro.props.canonical || Astro.url.pathname);
-  for (const item of listing?.items ?? []) {
+  for (const item of route.items ?? []) {
     if (item.kind === 'thread') renderedBodies.push(item);
   }
 }
@@ -75,13 +74,34 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   <ClientRouter fallback="swap"/>
   <script>import '../scripts/navigation'; import '../scripts/code-tools';</script>
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="format-detection" content="telephone=no"/>
-  <meta name="generator" content="Astro"/><title>{pageTitle}</title><meta name="description" content={description}/><meta name="author" content={config.author}/>
-  <meta name="theme-color" content={e.style.theme_light_skin}/><link rel="canonical" href={canonical}/>
-  <meta property="og:type" content={pageType==='post'?'article':'website'}/><meta property="og:title" content={title||config.title}/><meta property="og:description" content={description}/><meta property="og:url" content={canonical}/><meta property="og:image" content={new URL(cover,config.base_url).href}/><meta property="og:site_name" content={config.title}/><meta property="og:locale" content={lang.replace('-','_')}/>
-  <meta name="twitter:card" content="summary_large_image"/><meta name="twitter:title" content={title||config.title}/><meta name="twitter:description" content={description}/><meta name="twitter:url" content={canonical}/><meta name="twitter:image" content={new URL(cover,config.base_url).href}/>
-  {doc?.date&&<meta property="article:published_time" content={String(doc.date)}/>}{doc?.updated&&<meta property="article:modified_time" content={String(doc.updated)}/>}
-  {!indexable && <meta name="robots" content="noindex,nofollow"/>}
-  {languageDestinations(site,lang,doc,Astro.url.pathname).filter(item=>item.alternate).map(item=><link class="activity-hreflang" rel="alternate" hreflang={item.code} href={new URL(item.url,config.base_url).href}/>)}
+  <meta name="generator" content="Astro"/>
+  <title>{pageTitle}</title>
+  <meta name="description" content={description}/>
+  {authors.map(name => <meta name="author" content={name}/>)}
+  <meta name="theme-color" content={e.style.theme_light_skin}/>
+  <link rel="canonical" href={canonical}/>
+  <meta property="og:type" content={isPosting ? 'article' : 'website'}/>
+  <meta property="og:title" content={heading}/>
+  <meta property="og:description" content={description}/>
+  <meta property="og:url" content={canonical}/>
+  <meta property="og:image" content={image}/>
+  <meta property="og:site_name" content={config.title}/>
+  <meta property="og:locale" content={lang.replace('-', '_')}/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content={heading}/>
+  <meta name="twitter:description" content={description}/>
+  <meta name="twitter:url" content={canonical}/>
+  <meta name="twitter:image" content={image}/>
+  {isPosting && <>
+    {doc?.date && <meta property="article:published_time" content={doc.date}/>}
+    {doc?.updated && <meta property="article:modified_time" content={doc.updated}/>}
+    {categories.length > 0 && <meta property="article:section" content={categories[0]}/>}
+    {tags.map(tag => <meta property="article:tag" content={tag}/>)}
+  </>}
+  {structuredData
+    ? <script is:inline type="application/ld+json" set:html={safeJSON(structuredData)}/>
+    : <meta name="robots" content="noindex,nofollow"/>}
+  {alternates.map(link => <link class="activity-hreflang" rel="alternate" hreflang={link.code} href={link.href}/>)}
   {feedScopes.map(scope => discoveryFilenames(scope.names).map(name => (
     <link
       rel="alternate"

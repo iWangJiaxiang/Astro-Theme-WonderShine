@@ -1,4 +1,5 @@
 [zh]
+page_number = "第 {number} 页"
 empty_language_content = "当前语言暂无已发布内容。"
 view_original_content = "查看原文内容"
 home = "返回博客主页"
@@ -256,6 +257,7 @@ page_translation = "查看此页译文"
 language_home_fallback = "暂无译文，前往该语言首页"
 
 [en]
+page_number = "Page {number}"
 empty_language_content = "No published content in this language yet."
 view_original_content = "Browse original content"
 home = "Back to home"

@@ -6,7 +6,7 @@ export async function GET() {
   const site = await loadPageSite();
   const urls = pageRoutes(site).filter(route => canIndex(site, route)).map(route => {
     const location = new URL(route.path, site.config.base_url).href;
-    const updated = route.document?.updated;
+    const updated = route.document?.updated ?? (route.items ? undefined : route.document?.date);
     const lastModified = updated ? `<lastmod>${xml(updated)}</lastmod>` : '';
     return `<url><loc>${xml(location)}</loc>${lastModified}</url>`;
   });
