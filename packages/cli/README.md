@@ -12,6 +12,19 @@ npx wondershine verify
 
 Checks cover generated pages, canonical links, navigation, main content, local links, fragments, media, content assets, feed envelopes and sitemap URLs. External sites are never fetched by the checker. There are no required posts, thread IDs, languages or tag names. Historical URL lists and link exceptions belong to individual sites.
 
+## Blog CI
+
+```sh
+npx wondershine ci init --platform github
+npx wondershine ci init --platform cnb --print
+```
+
+Choose `github`, `gitlab`, `cnb`, `forgejo` or `jenkins`. Run in the blog repository root or select it with `--root DIR`. The command creates one platform configuration and preserves existing files. Use `--print` to preview the template or adapt steps for an existing pipeline.
+
+Commit the generated file with your blog's `package.json` and `package-lock.json`. Each template uses Node.js 24 and runs `npm ci` followed by `npx --no-install wondershine verify` without publishing or updating dependencies. For Forgejo, match the Docker runner label to your instance. For Jenkins, configure a Pipeline from SCM with Docker Pipeline support.
+
+## Node.js API
+
 ```js
 import { verify } from '@wondershine/cli';
 

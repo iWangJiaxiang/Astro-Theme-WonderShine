@@ -29,6 +29,7 @@
   "files": [
     "bin",
     "dist",
+    "templates/ci",
     "LICENSE",
     "NOTICE.md",
     "README.md"

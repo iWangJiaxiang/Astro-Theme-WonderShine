@@ -1,0 +1,13 @@
+name: Verify WonderShine blog
+on: [push, pull_request]
+
+jobs:
+  verify:
+    runs-on: docker
+    container: node:24-bookworm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npx --no-install wondershine verify

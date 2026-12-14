@@ -27,6 +27,25 @@ try {
  p.dependencies['@wondershine/theme']='file:'+path.join(temporary,packed.filename);
  await writeFile(path.join(site,'package.json'),JSON.stringify(p,null,2));
  run(['install','--no-audit','--no-fund','--fetch-retries=1','--fetch-timeout=30000'],site);
+ // Use the installed binary so a template omitted from the npm archive fails here.
+ const initCi = ['exec', '--offline', '--', 'wondershine', 'ci', 'init', '--platform'];
+ for (const [platform, target] of [
+   ['github', '.github/workflows/wondershine.yml'],
+   ['gitlab', '.gitlab-ci.yml'],
+   ['cnb', '.cnb.yml'],
+   ['forgejo', '.forgejo/workflows/wondershine.yml'],
+   ['jenkins', 'Jenkinsfile'],
+ ]) {
+   const preview = run([...initCi, platform, '--print'], site);
+   assert.match(preview, /npm ci[\s\S]+npx --no-install wondershine verify/);
+   run([...initCi, platform], site);
+   assert.equal(await readFile(path.join(site, target), 'utf8'), preview);
+ }
+ const customConfig = path.join(site, '.cnb.yml');
+ await writeFile(customConfig, '# custom pipeline\n');
+ assert.throws(() => run([...initCi, 'cnb'], site), /Refusing to overwrite/);
+ assert.equal(await readFile(customConfig, 'utf8'), '# custom pipeline\n');
+
  // Validate the published CLI against the installed theme, with no example threads.
  const threadPath = 'threads/11111111-2222-4333-8444-555555555555/';
  const threads = path.join(site, 'content', threadPath);
