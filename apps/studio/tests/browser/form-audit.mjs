@@ -117,7 +117,19 @@ try {
      if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)bad.push({type:'label-control-overlap',name:label.textContent.trim()});
     }return bad;
    });
-   const titleWidth=await page.$eval('.editor-page > .page-heading > div:first-child',e=>e.getBoundingClientRect().width).catch(()=>null);if(width===1024&&titleWidth!==null&&titleWidth<240)issues.push({type:'editor-title-squeezed',width:titleWidth});
+   if (width === 1024) {
+     const titleWidth = await page.evaluate(() => {
+       const heading = document.querySelector('.editor-page > .page-heading > div:first-child');
+       if (!heading) return null;
+       // The compact save bar places the title and status on separate lines.
+       // Its display: contents wrapper has no layout box of its own.
+       const title = getComputedStyle(heading).display === 'contents' ? heading.querySelector('h1') : heading;
+       return title?.getBoundingClientRect().width ?? 0;
+     });
+     if (titleWidth !== null && titleWidth < 240) {
+       issues.push({ type: 'editor-title-squeezed', width: titleWidth });
+     }
+   }
    const sidebar=await page.$eval('.sidebar', e=>e.getBoundingClientRect().right).catch(()=>0);if(width===390&&sidebar>1)issues.push({type:'sidebar-obscures-content',right:sidebar});
    if (uxCapture) {
      if (beforeEvidence) await beforeEvidence();
