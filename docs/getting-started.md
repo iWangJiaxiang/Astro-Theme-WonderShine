@@ -193,7 +193,7 @@ npm run preview -- --host 127.0.0.1 --port 4325
 
 确认后，将整个站点源码、`package.json`、`package-lock.json` 纳入自己的 Git 仓库。不要把 `.env`、状态目录或构建缓存纳入版本控制。后续其他设备和 CI 用 `npm ci` 安装锁定依赖，然后构建并部署 `dist/`。
 
-如需自动构建和检查，可在支持该命令的 CLI 版本中运行 `npx wondershine ci init --platform github`。其他平台和已有流水线的接入方式见[初始化博客 CI](deployment.md#初始化博客-ci)。
+如需自动构建和检查，可在支持该命令的 CLI 版本中运行 `npx wondershine ci init --platform github`。其他平台和已有流水线的接入方式见[为博客配置多平台 CI](blog-ci.md)。
 
 保存内容、同步 Git、部署网站是三个步骤。只有托管平台执行了新构建并发布产物，访客才会看到更新。评论、搜索、音乐和 AI 的外部服务需要另行配置；安装主题不会自动创建这些服务。
 

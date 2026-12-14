@@ -8,29 +8,7 @@
 
 ### 初始化博客 CI
 
-在独立博客的仓库根目录运行以下命令。先确认博客已安装包含 `ci init` 的 `@wondershine/cli` 和匹配的[主题版本](npm-releases.md#选择安装渠道)，可用 `npx --no-install wondershine --help` 查看命令。
-
-```sh
-npx wondershine ci init --platform github
-```
-
-将 `github` 换成所用平台。每次只写一个文件，和博客的 `package.json`、`package-lock.json` 一起提交即可。Starter 不预置任何平台的流水线。
-
-| 平台 | `--platform` | 生成文件 | 运行条件 |
-| --- | --- | --- | --- |
-| GitHub Actions | `github` | `.github/workflows/wondershine.yml` | 启用 Actions |
-| GitLab CI/CD | `gitlab` | `.gitlab-ci.yml` | Runner 支持容器镜像 |
-| CNB | `cnb` | `.cnb.yml` | 启用云原生构建 |
-| Forgejo Actions | `forgejo` | `.forgejo/workflows/wondershine.yml` | 按实例调整 `runs-on: docker`，Runner 需能运行容器 |
-| Jenkins | `jenkins` | `Jenkinsfile` | 配置从 SCM 读取流水线及触发条件，安装 Docker Pipeline 插件并提供 Docker 节点 |
-
-模板使用 Node.js 24，依次运行 `npm ci` 和 `npx --no-install wondershine verify`。已有博客无需添加 npm 脚本。流水线只负责构建和检查，主题更新、部署和写回仓库由站点自行配置。
-
-用 `--root ./my-blog` 可从其他目录指定博客仓库。重复初始化相同内容不会改动文件。如果目标文件已有其他内容，命令会保留原文件并报错。已有流水线可先预览，再把需要的步骤合入原配置。
-
-```sh
-npx wondershine ci init --platform cnb --print
-```
+如果已安装的 CLI 支持 `ci init`，在博客根目录运行 `npx wondershine ci init --platform github` 即可生成 GitHub Actions 配置。其他平台、运行条件和已有流水线的接入方法见[为博客配置多平台 CI](blog-ci.md)。模板只负责构建和检查，部署步骤由博客自行配置。
 
 ### 发布前检查
 
