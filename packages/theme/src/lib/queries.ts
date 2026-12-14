@@ -61,6 +61,15 @@ export function events(site: Site, lang: string): Document[] {
   ).sort(byDate);
 }
 
+export function documentAuthors(doc: Document, fallback?: string): string[] {
+  const authors = doc.frontmatter.authors;
+  if (Array.isArray(authors)) {
+    const names = authors.map(name => String(name).trim()).filter(Boolean);
+    if (names.length) return names;
+  }
+  return fallback ? [fallback] : [];
+}
+
 export function cover(doc: Document, site: Site, fallback = true): string {
   const value = doc.extra.cover || doc.extra.global_cover || (fallback ? site.config.extra?.site?.default_cover : '') || '';
   return /^(https?:|\/)/.test(value) ? value : value ? doc.url + value : '';

@@ -13,6 +13,7 @@ import type {Route} from '../lib/routes';
 interface Props {site:Site;route:Route;}
 const {site,route}=Astro.props;
 const {lang}=route,config=localizeConfig(site,lang);
+const hasHero = config.extra.top.above.enable_above ?? config.extra.top.above.enable;
 const first=(route.page||1)===1;
 const activity=first && config.extra.activity?.enable;
 const highlights=activity&&config.extra.top.recent_top ? homeRecommendations(site,lang) : undefined;
@@ -21,5 +22,7 @@ const hasCarousel=Boolean(highlights?.daily||highlights?.posts.length);
 <div id="home_top" data-thread-surface="home">
   {activity ? <HomeHighlights site={site} lang={lang} recommendations={highlights}/> : first&&config.extra.top.recent_top&&<RecentTop site={site} lang={lang}/>}
 </div>
-<main class={`layout ${config.extra.sidebar.location}`} id="content-inner"><div class="recent-posts" id="recent-posts" data-thread-surface="home"><ContentBar site={site} lang={lang}/>
-{route.items?.length?<PostCards site={site} items={route.items} lang={lang} preloadFirstOnMobile={first && !hasCarousel && !(config.extra.top.above?.enable_above??config.extra.top.above?.enable)}/>:<LocalizedEmpty site={site} lang={lang} document={route.document}/>}<Pagination {...route} site={site}/></div>{config.extra.sidebar.location!=='hide-aside'&&<Sidebar site={site} lang={lang}/>}</main>
+<main class={`layout ${config.extra.sidebar.location}`} id="content-inner">
+{!hasHero && <h1 class="visually-hidden">{config.title}</h1>}
+<div class="recent-posts" id="recent-posts" data-thread-surface="home"><ContentBar site={site} lang={lang}/>
+{route.items?.length?<PostCards site={site} items={route.items} lang={lang} preloadFirstOnMobile={first && !hasCarousel && !hasHero}/>:<LocalizedEmpty site={site} lang={lang} document={route.document}/>}<Pagination {...route} site={site}/></div>{config.extra.sidebar.location!=='hide-aside'&&<Sidebar site={site} lang={lang}/>}</main>

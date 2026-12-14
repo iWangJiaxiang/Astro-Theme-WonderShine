@@ -1,6 +1,6 @@
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import type { Document, Site } from './types';
-import { activeMilliseconds, articleReferences, byDate, isPublic, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
+import { activeMilliseconds, articleReferences, byDate, documentAuthors, isPublic, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
 import {
   automaticThreadTitle, defaultFeedFilenames, defaultThreadTitleLength, feedFilenames,
   limitFeedText, limitThreadText, siteFeedFilenames, threadSummaryLength,
@@ -124,15 +124,6 @@ function isoDate(date?: string): string {
   const milliseconds = date ? Date.parse(date) : NaN;
   return Number.isFinite(milliseconds) ? new Date(milliseconds).toISOString() : '1970-01-01T00:00:00.000Z';
 }
-function author(doc: Document, config: Site['config']): string[] {
-  const authors = doc.frontmatter.authors;
-  if (Array.isArray(authors)) {
-    const names = authors.map(name => String(name).trim()).filter(Boolean);
-    if (names.length) return names;
-  }
-  return [String(config.author || 'Unknown')];
-}
-
 function readerText(node: DefaultTreeAdapterMap['node']): string {
   if ('value' in node) return node.value;
   if ('tagName' in node) {
@@ -145,7 +136,7 @@ function readerText(node: DefaultTreeAdapterMap['node']): string {
   return 'tagName' in node && /^(?:p|div|h[1-6]|li|blockquote|pre|td|th|tr)$/.test(node.tagName) ? ` ${text} ` : text;
 }
 
-function visibleText(html: string): string {
+export function visibleText(html: string): string {
   return readerText(parseFragment(html)).replace(/\s+/g, ' ').trim();
 }
 
@@ -218,7 +209,7 @@ export function renderFeed(site: Site, feed: Feed): string {
   const includeFullContent = config.extra?.feed?.full_content_in_feed === true;
   const entries = items.map(doc => {
     const itemUrl = xml(absolute(doc.url));
-    const authors = author(doc, config);
+    const authors = documentAuthors(doc, config.author || 'Unknown');
     const entry = doc.kind === 'thread'
       ? threadEntry(site, doc, config, fullText || includeFullContent)
       : articleEntry(doc, feed.kind, includeFullContent && feed.kind !== 'articles');
