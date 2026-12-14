@@ -1,3 +1,4 @@
+import { MarkdownSource } from '../features/editor/MarkdownSource';
 import { ContentStatus, StatusBadge } from './design/StatusBadge';
 import { Action, SwitchField } from './design/Controls';
 import {
@@ -1383,16 +1384,14 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                 <p className="editor-hint">{t('包含 shortcode，使用源码编辑以保留原始结构。')}</p>
               ) : null}
               {mode.value === 'source' ? (
-                <textarea
-                  ref={attachSource}
+                <MarkdownSource
+                  attach={attachSource}
                   value={body.value ?? ''}
-                  aria-label={t(isThread ? '动态正文' : 'Markdown 正文')}
+                  label={t(isThread ? '动态正文' : 'Markdown 正文')}
                   placeholder={t(props.embedded ? '此刻，有什么想分享？' : '从这里开始书写…')}
-                  spellCheck="false"
-                  className="markdown-source"
-                  onInput={($event) => {
-                    body.value = ($event.target as HTMLInputElement).value;
-                  }}
+                  busy={busy.value}
+                  onChange={value => { body.value = value; }}
+                  onImage={chooseImage}
                 />
               ) : mode.value === 'rich' ? (
                 <div>

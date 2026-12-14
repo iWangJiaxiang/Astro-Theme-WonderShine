@@ -142,12 +142,19 @@ async function checkTouchNavigation(page, screenshots) {
     await expandQuickThread(phone);
     await phone.waitForSelector(source);
     await phone.type(source, 'Keep this draft');
+    await phone.$eval(source, field => field.setSelectionRange(5, 9));
+    await phone.tap('[data-format=bold]');
+    assert.deepEqual(await phone.$eval(source, field =>
+      [field.value, field.selectionStart, field.selectionEnd, field === document.activeElement]),
+      ['Keep **this** draft', 7, 11, true]);
+    await phone.tap('[data-dismiss-keyboard]');
+    await phone.waitForSelector('[data-format=bold]', { hidden: true });
     await phone.tap(tab('home'));
-    assert.equal(await phone.$eval(source, node => node.value), 'Keep this draft');
+    assert.equal(await phone.$eval(source, node => node.value), 'Keep **this** draft');
     const cancelled = new Promise(resolve => phone.once('dialog', async dialog => { await dialog.dismiss(); resolve(); }));
     await Promise.all([cancelled, phone.tap(tab('media'))]);
     await active('home');
-    assert.equal(await phone.$eval(source, node => node.value), 'Keep this draft');
+    assert.equal(await phone.$eval(source, node => node.value), 'Keep **this** draft');
     phone.once('dialog', dialog => dialog.accept());
     await phone.tap(tab('article'));
     await active('article');
