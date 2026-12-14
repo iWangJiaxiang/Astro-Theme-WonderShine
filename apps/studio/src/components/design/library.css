@@ -154,6 +154,7 @@
   background-color: color-mix(in srgb, var(--wjx-theme) 4%, var(--studio-card));
 }
 .list-card .library-row .content-row {
+  scroll-margin-block: 88px;
   gap: 16px;
   padding: 19px 0;
   background: transparent;

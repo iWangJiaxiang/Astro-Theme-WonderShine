@@ -23,7 +23,7 @@
   font-weight: 400;
   padding: 9px 12px;
   box-shadow: 0 1px 2px #15255308;
-  transition: border-color .15s ease, box-shadow .15s ease;
+  transition: border-color .15s ease;
 }
 .field input:not([type=checkbox]):not([type=radio]):not([type=color]):hover:not(:disabled),
 .field textarea:hover:not(:disabled), .field select:hover:not(:disabled),

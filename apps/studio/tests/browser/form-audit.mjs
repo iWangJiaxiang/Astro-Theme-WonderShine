@@ -347,7 +347,13 @@ try {
  await page.waitForSelector('.template-intro');
  await capture('page-without-settings');
  for(const layout of ['about','equipment','friends','music','wechat','archives','subscribe']){
-  await click('页面');await page.waitForSelector(`.content-row[data-path="content/pages/${layout}.md"]`);await page.click(`.content-row[data-path="content/pages/${layout}.md"]`);await page.waitForSelector('.page-editor-tabs');await click('页面设置');await page.waitForSelector('.embedded-settings .settings-grid');
+  console.log('Opening page template', layout);
+  await click('页面');
+  const pageRow = page.locator(`.content-row[data-path="content/pages/${layout}.md"]`);
+  await pageRow.click();
+  await page.waitForSelector('.page-editor-tabs');
+  await click('页面设置');
+  await page.waitForSelector('.embedded-settings .settings-grid');
   const groups=pageProfile(layout==='subscribe'?'empty':layout,layout==='subscribe'?'{{ subscribe_list() }}':'').groups;
   assert.equal(await page.$$eval('.settings-group-tabs button', buttons => buttons.length), groups.length > 1 ? groups.length : 0);
   for(const [index,group] of groups.entries()){

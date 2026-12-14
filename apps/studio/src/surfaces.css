@@ -12,7 +12,6 @@
   --studio-input-line: var(--slate-7);
   --studio-soft: var(--slate-2);
   --studio-tint: color-mix(in srgb, var(--wjx-theme) 10%, var(--studio-card));
-  --studio-choice-ink: color-mix(in srgb, var(--wjx-theme) 55%, var(--wjx-fontcolor));
   --studio-shadow: 0 2px 4px #15255305, 0 0 0 1px #1525530a;
   --studio-radius: 16px;
   --control-radius: 9px;

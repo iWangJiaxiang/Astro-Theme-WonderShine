@@ -367,12 +367,7 @@ import { installMobileShell } from './platform/mobile';
 // Shared main.ts imports precede the lazy NativeConnection stylesheet. Preserve
 // real bytes, all @imports and asset loaders; no geometry stylesheet is invented.
 import './platform/mobile.css';
-import './src/style.css';
-import './src/forms.css';
-import './src/composer.css';
-import './src/workspace.css';
-import './src/creation-tools.css';
-import './src/accessibility.css';
+import './src/studio.css';
 import './platform/native.css';
 const need = (value, code) => { if (!value) throw new Error(code); };
 const config = window.nativeActionConfig;
