@@ -14,7 +14,7 @@ import {
 import { ApiError, apiTransportGeneration, errorMessage, identityEpoch, session } from '../api';
 import { useTranslation, type Message } from '../i18n';
 import { uploadMedia, mediaListing, mediaLoading, mediaUploading } from '../media-store';
-import { classes } from '../react-component';
+import { classes } from '../ui';
 import { useSignals } from '../reactivity';
 import { useState, useLayoutEffect, useRef, Fragment } from 'react';
 import { mediaFolderLabel } from '../media-tree';

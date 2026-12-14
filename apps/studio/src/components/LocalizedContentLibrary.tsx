@@ -14,7 +14,7 @@ import {
 } from '../content-model';
 import { locale, useTranslation, type Message } from '../i18n';
 import '../thread-detail.css';
-import { classes, type EditorHandle } from '../react-component';
+import { classes, type EditorHandle } from '../ui';
 import { useId, useState, useImperativeHandle, useRef } from 'react';
 import DeleteContentDialog from './DeleteContentDialog';
 import ThreadComposer from './ThreadComposer';

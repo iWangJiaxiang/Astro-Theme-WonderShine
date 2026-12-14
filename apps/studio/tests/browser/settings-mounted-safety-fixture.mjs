@@ -72,11 +72,9 @@ function completionProbe(source, file, names) {
       const name = node.name.text;
       need(!found.has(name) && node.body && node.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword));
       if (file === 'api.ts') need(ts.isSourceFile(node.parent));
-      else if (file === 'App.tsx') need(ts.isBlock(node.parent) && ts.isFunctionDeclaration(node.parent.parent) && node.parent.parent.name?.text === 'App');
       else {
-        need(ts.isBlock(node.parent) && ts.isArrowFunction(node.parent.parent));
-        const call = node.parent.parent.parent;
-        need(ts.isCallExpression(call) && call.arguments[0]?.text === (file === 'App.tsx' ? 'App' : file === 'components/SettingsView.tsx' ? 'SettingsView' : 'DocumentEditor'));
+        const owner = file === 'App.tsx' ? 'App' : file === 'components/SettingsView.tsx' ? 'SettingsView' : 'DocumentEditor';
+        need(ts.isBlock(node.parent) && ts.isFunctionDeclaration(node.parent.parent) && node.parent.parent.name?.text === owner);
       }
       found.add(name);
       const kind = file === 'api.ts' ? name : file === 'components/SettingsView.tsx' ? 'settings-' + name : file + ':' + name;
@@ -91,16 +89,19 @@ function completionProbe(source, file, names) {
 }
 
 function observeSettings(source) {
-  const setup = '  (props, emit, expose) => {';
-  source = exact(source, setup, setup + '\n    const __mountedOwner = globalThis.__mountedTrace.owner();\n    onBeforeUnmount(() => globalThis.__mountedTrace.retire(__mountedOwner));');
-  // Match the approved setup/render anchors, never wildcard business function
-  // bodies or install a replacement ownership check.
-  source = exact(source, '    return () => (\n', `    globalThis.__mountedTrace.model(__mountedOwner, () => ({ values: values.value, baseline: baseline.value,
-      revision: settings.value?.revision ?? null, dirty: dirty.value, busy: busy.value, error: error.value,
-      message: message.value, branchPending: branchPending.value, savedBranch: savedBranch.value,
-      unknown: unknownSaveObligation.value, saveMode: saveMode.value }),
+  const setup = 'export default function SettingsView(props: Props) {';
+  source = exact(source, setup, setup + `
+    const [__mountedOwner] = useState(() => globalThis.__mountedTrace.owner());
+    useLayoutEffect(() => () => globalThis.__mountedTrace.retire(__mountedOwner), []);`);
+  const heading = '  const Heading = props.singleGroup';
+  source = exact(source, heading, `  useLayoutEffect(() => {
+    globalThis.__mountedTrace.model(__mountedOwner, () => ({ values: live.current.values, baseline: live.current.baseline,
+      revision: live.current.settings?.revision ?? null, dirty: derived.dirty, busy: live.current.busy, error: live.current.error,
+      message: live.current.message, branchPending: live.current.branchPending, savedBranch: live.current.savedBranch,
+      unknown: live.current.unknownSaveObligation, saveMode: live.current.saveMode }),
       { save, reload, load, relations: loadRelations });
-    return () => (\n`);
+  }, []);
+` + heading);
   const tree = ts.createSourceFile('SettingsView.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const edits = [], counts = { persist: 0, text: 0, structured: 0 }, emits = new Map();
   const capture = (node, kind) => {
@@ -109,13 +110,16 @@ function observeSettings(source) {
     edits.push([node.getStart(tree), node.end, `globalThis.__mountedTrace.capture(__mountedOwner, ${JSON.stringify(kind)}, ${original}${kind === 'persist' ? '' : ', field.path'})`]);
   };
   const visit = node => {
-    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'emit') {
-      const kind = JSON.stringify(node.arguments[0]?.text); emits.set(kind, (emits.get(kind) || 0) + 1);
+    if (ts.isCallExpression(node) && /^props\.on(Dirty|Saved|Exit|ChangeLanguage|DefaultLanguageChanged)$/.test(node.expression.getText(tree))) {
+      const handler = node.expression.getText(tree).slice('props.on'.length);
+      const kind = JSON.stringify(handler[0].toLowerCase() + handler.slice(1));
+      emits.set(kind, (emits.get(kind) || 0) + 1);
       const original = node.getText(tree);
-      edits.push([node.getStart(tree), node.end, `(globalThis.__mountedTrace.notification(__mountedOwner, !alive, ${node.arguments.map(arg => arg.getText(tree)).join(', ')}), ${original})`]);
+      const args = [kind, ...node.arguments.map(arg => arg.getText(tree))].join(', ');
+      edits.push([node.getStart(tree), node.end, `(globalThis.__mountedTrace.notification(__mountedOwner, !runtime.alive, ${args}), ${original})`]);
     }
-    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'watch' && node.arguments[0]?.getText(tree) === '[values, baseline, overrideModes, () => settings.value?.revision]') {
-      need(ts.isArrowFunction(node.arguments[1])); capture(node.arguments[1], 'persist');
+    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'useLayoutEffect' && node.arguments[1]?.getText(tree) === '[snapshot.values, snapshot.baseline, snapshot.overrideModes, snapshot.settings?.revision]') {
+      need(ts.isArrowFunction(node.arguments[0])); capture(node.arguments[0], 'persist');
     }
     if (ts.isJsxSelfClosingElement(node) && ['FormField', 'ValueEditor'].includes(node.tagName.getText(tree))) {
       const updates = node.attributes.properties.filter(p => ts.isJsxAttribute(p) && p.name.getText(tree) === 'onChange');
@@ -248,8 +252,7 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { session, authenticationEpoch, identityEpoch, apiTransportGeneration, setApiTransport, pendingMutations, reauthentication } from './src/api';
 import { createElement } from 'react';
-import { component } from './src/react-component';
-import { useSignals, batch, computed, watch } from './src/reactivity';
+import { useSignals, batch } from './src/reactivity';
 import { setLocale, t } from './src/i18n';
 import { configureSaving, saveContext } from './src/save-preferences';
 ${mode === 'direct' ? "import SettingsView from './src/components/SettingsView';\nimport LanguageSwitcher from './src/components/LanguageSwitcher';" : ''}
@@ -462,19 +465,18 @@ function capabilityPack() {
 function render() {
   ${mode === 'direct' ? 'root.render(<><LanguageSwitcher /><SettingsView key="stable-owner" group={group} language={language} embedded={!!language} onDirty={value => note("dirty", value)} onSaved={() => note("saved", true)} /></>);' : mode === 'app' ? 'root.render(<App />);' : 'root.render(<><Compatibility /><Bridge /></>);'}
 }
-let compatNodes, compatSetup = 0, compatCommits = 0, compatStop;
+let compatNodes, compatSetup = 0, compatCommits = 0;
 function Compatibility() {
   useSignals();
   useLayoutEffect(() => { compatCommits++; });
   useLayoutEffect(() => () => { compatUnmounts++; }, []);
   return <output id="compat">{session.value?.identity.name}:{authenticationEpoch.value}:{identityEpoch.value}</output>;
 }
-const Bridge = component('SessionBridge', () => {
-  compatSetup++;
-  const label = computed(() => session.value?.identity.name);
-  compatStop = watch(label, () => {});
-  return () => createElement('output', { id: 'bridge' }, label.value);
-});
+function Bridge() {
+  useSignals();
+  useLayoutEffect(() => { compatSetup++; }, []);
+  return <output id="bridge">{session.value?.identity.name}</output>;
+}
 window.mountedSafety = {
   start(id) {
     need(!root && id >= 1 && id <= 19); caseID = id; setLocale('zh-CN');
@@ -621,7 +623,7 @@ window.mountedSafety = {
   },
   checkCurrentRelations() {
     need(contexts.length === 1, 'observer'); const c = contexts[0];
-    need(!c.loading.value && !c.error.value && c.posts.value.length === 6 && c.posts.value.every(p => p.value.includes('current')), 'relations');
+    need(!c.loading && !c.error && c.posts.length === 6 && c.posts.every(p => p.value.includes('current')), 'relations');
   },
   checkForcedCurrent() { const r = jobs.filter(j => j.kind === 'content').at(-1); need(r.refresh && r.csrf === session.value.csrf && r.generation === apiTransportGeneration.value, 'transport'); },
   checkCounts(expected) {
@@ -682,7 +684,7 @@ window.mountedSafety = {
     need(!exitFault, 'exit-command');
   },
   releaseAll() { for (const job of jobs) { if (!job.released) release(job.id, { status: 502 }); if (job.decode && !job.jsonReleased) job.decode(); } },
-  forget() { for (const [name, fn] of Object.entries(originals)) Storage.prototype[name] = fn; window.removeEventListener('unhandledrejection', onUnhandled); compatStop?.(); },
+  forget() { for (const [name, fn] of Object.entries(originals)) Storage.prototype[name] = fn; window.removeEventListener('unhandledrejection', onUnhandled); },
 };
 `;
 }

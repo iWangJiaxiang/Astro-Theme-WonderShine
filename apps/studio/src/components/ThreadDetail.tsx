@@ -17,7 +17,7 @@ import {
   publicContentUrl,
 } from '../thread-detail';
 import '../thread-detail.css';
-import { classes } from '../react-component';
+import { classes } from '../ui';
 import { useState, useRef, useEffect, useImperativeHandle, Fragment } from 'react';
 import LocalizedContentContext from './LocalizedContentContext';
 import Modal from './Modal';

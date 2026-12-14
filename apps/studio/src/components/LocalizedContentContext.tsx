@@ -9,7 +9,7 @@ import type { ArticleSummary, Json } from '../../shared/types';
 import { api, errorMessage, authenticationEpoch } from '../api';
 import { type ContentLanguages } from '../content-model';
 import { languageName, locale, useTranslation, type Message } from '../i18n';
-import { classes } from '../react-component';
+import { classes } from '../ui';
 import { useState, useRef, useLayoutEffect } from 'react';
 import { useSignals } from '../reactivity';
 import LoadingState from './LoadingState';

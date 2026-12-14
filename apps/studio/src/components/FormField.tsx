@@ -14,8 +14,7 @@ import type { Json } from '../../shared/types';
 import { formContext } from '../form-context';
 import { languageName, useTranslation } from '../i18n';
 import { emojiChoices, glyphs, iconChoices, symbolChoices } from '../icons';
-import { classes } from '../react-component';
-import { useSignals } from '../reactivity';
+import { classes } from '../ui';
 import { useContext, useId } from 'react';
 import ChoicePreview from './ChoicePreview';
 import ImageField from './ImageField';
@@ -35,7 +34,6 @@ type Props = {
   onChange?(value: Json): void;
 };
 export default function FormField(props: Props) {
-  useSignals();
   const t = useTranslation();
   const context = useContext(formContext);
   const backupImage = isBackupImageField(props.name);
@@ -63,7 +61,7 @@ export default function FormField(props: Props) {
             value: '',
             label: t('不指定文章'),
           },
-          ...(context?.posts.value || []),
+          ...(context?.posts || []),
         ]
       : fieldChoices(props.name)?.map((option) => ({
           ...option,
@@ -125,7 +123,7 @@ export default function FormField(props: Props) {
           : undefined
       }
       disabled={
-        props.disabled || (isPostReference(props.name) && (context?.loading.value || !!context?.error.value))
+        props.disabled || (isPostReference(props.name) && (context?.loading || !!context?.error))
       }
       hint={hint}
       onChange={set}
@@ -375,18 +373,18 @@ export default function FormField(props: Props) {
       {isLinkField(props.name) && context ? (
         <SelectionField
           value={text}
-          options={context.links.value}
+          options={context.links}
           name={`${props.name}-site-link`}
           label={t('选择站内页面')}
-          disabled={props.disabled || context.loading.value}
+          disabled={props.disabled || context.loading}
           hint={t('可选择站内页面，也可直接填写外部链接。')}
           onChange={set}
         />
       ) : null}
-      {isLinkField(props.name) && context?.unresolved.value.length ? (
+      {isLinkField(props.name) && context?.unresolved.length ? (
         <details className="advanced-field">
           <ContentGroupSummary>{t('部分内容需要手动填写地址')}</ContentGroupSummary>
-          {context.unresolved.value.map((item) => (
+          {context.unresolved.map((item) => (
             <p key={item}>{item}</p>
           ))}
         </details>

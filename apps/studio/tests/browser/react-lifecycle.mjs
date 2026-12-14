@@ -20,26 +20,39 @@ const fixture = await build({
     resolveDir: studio, loader: 'tsx', sourcefile: 'react-lifecycle-fixture.tsx', contents: `
 import React, { Suspense, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createElement } from 'react';
-import { component, domRef } from './src/react-component';
-import { onBeforeUnmount, onMounted, ref, watch } from './src/reactivity';
-const count = ref(0), events: number[] = [], labels: string[] = [];
+import { useLayoutEffect, useRef, useState, useImperativeHandle, useSyncExternalStore } from 'react';
+let count=0;
+const events: number[] = [], labels: string[] = [];
+const listeners = new Set<()=>void>();
 let setups = 0, cleanups = 0, mounted = 0, aliveCallbacks = 0;
-const Counter = component<{ label: string }>('StrictCounter', props => {
+function increment(){ count++; for (const listener of listeners) listener(); }
+function subscribe(listener:()=>void){
   setups++;
-  let alive = true;
-  watch(count, value => events.push(value));
-  watch(() => props.label, value => labels.push(value));
-  onMounted(() => { mounted++; queueMicrotask(() => { if (alive) aliveCallbacks++; }); });
-  onBeforeUnmount(() => { alive = false; cleanups++; });
-  return () => createElement('button', { id: 'counter', onClick: () => count.value++ }, props.label + ':' + count.value);
-});
-const ChildHandle = component('ChildHandle', (_, emit, expose) => { expose({ ready: true }); return () => createElement('span', null, 'Child'); });
-const RefParent = component('RefParent', () => {
-  const child = ref<{ ready: boolean }>(), clicks = ref(0);
-  if (domRef(child) !== domRef(child)) throw new Error('Ref callbacks must retain identity');
-  return () => createElement('div', null, createElement(ChildHandle, { ref: domRef(child) }), createElement('button', { id: 'ref-parent', onClick: () => clicks.value++ }, String(child.value?.ready) + ':' + clicks.value));
-});
+  const notify = ()=>{ events.push(count); listener(); };
+  listeners.add(notify);
+  return ()=>{listeners.delete(notify);cleanups++;};
+}
+function Counter({label}:{label:string}) {
+  const value = useSyncExternalStore(subscribe,()=>count);
+  const last = useRef(label);
+  useLayoutEffect(()=>{ if(last.current!==label)labels.push(label); last.current=label; },[label]);
+  useLayoutEffect(()=>{
+    let alive=true;
+    mounted++;
+    queueMicrotask(()=>{if(alive)aliveCallbacks++;});
+    return ()=>{alive=false;};
+  },[]);
+  return <button id="counter" onClick={increment}>{label}:{value}</button>;
+}
+function ChildHandle({ref}) {
+  useImperativeHandle(ref,()=>({ready:true}),[]);
+  return <span>Child</span>;
+}
+function RefParent() {
+  const [child,attach] = useState<{ready:boolean}|null>(null);
+  const [clicks,setClicks]=useState(0);
+  return <><ChildHandle ref={attach}/><button id="ref-parent" onClick={()=>setClicks(n=>n+1)}>{String(child?.ready)}:{clicks}</button></>;
+}
 const pending = new Promise<never>(() => {});
 function Suspended() { throw pending; }
 const root = createRoot(document.getElementById('root')!);
@@ -49,7 +62,7 @@ Object.assign(window, {
     suspend() { root.render(<Suspense fallback={<p id="pending">Waiting</p>}><Counter label="Never committed" /><Suspended /></Suspense>); },
     clear() { root.render(null); },
     handles() { root.render(<StrictMode><RefParent /></StrictMode>); },
-    increment() { count.value++; },
+    increment,
     stats() { return { events, labels, setups, cleanups, mounted, aliveCallbacks }; },
   },
 });
@@ -81,7 +94,7 @@ try {
   await page.click('#counter');
   await page.waitForFunction(() => document.querySelector('#counter')?.textContent === 'Count:1');
   let stats = await page.evaluate(() => window.fixture.stats());
-  assert.deepEqual(stats.events, [1], 'StrictMode replay must retain one active watcher');
+  assert.deepEqual(stats.events, [1], 'StrictMode replay must retain one active subscription');
   assert.equal(stats.setups - stats.cleanups, 1);
   assert.ok(stats.aliveCallbacks > 0, 'async guards must be fresh after replay');
 
@@ -102,7 +115,7 @@ try {
   await page.evaluate(() => window.fixture.clear());
   await page.waitForFunction(() => !document.querySelector('#counter'));
   stats = await page.evaluate(() => window.fixture.stats());
-  assert.equal(stats.setups, stats.cleanups, 'unmount must dispose every controller');
+  assert.equal(stats.setups, stats.cleanups, 'unmount must dispose every subscription');
   await page.evaluate(() => window.fixture.increment());
   assert.deepEqual((await page.evaluate(() => window.fixture.stats())).events, [1, 2]);
 

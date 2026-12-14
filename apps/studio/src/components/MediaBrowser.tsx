@@ -24,7 +24,7 @@ import {
   mediaVersion,
 } from '../media-store';
 import { inMediaDirectory, mediaDirectoryTree, mediaFolderLabel } from '../media-tree';
-import { classes, preventSearchSubmit } from '../react-component';
+import { classes, preventSearchSubmit } from '../ui';
 import { useSignals } from '../reactivity';
 import { useState, useLayoutEffect, useRef, Fragment, useEffect } from 'react';
 import Icon from './Icon';

@@ -11,7 +11,7 @@ import { isImageField } from '../../shared/media';
 import { fieldLabels } from '../../shared/settings';
 import type { Json } from '../../shared/types';
 import { useTranslation } from '../i18n';
-import { classes } from '../react-component';
+import { classes } from '../ui';
 import { useState, useId } from 'react';
 import Icon from './Icon';
 import FormField from './FormField';

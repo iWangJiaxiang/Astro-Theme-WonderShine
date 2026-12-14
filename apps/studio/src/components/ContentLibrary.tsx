@@ -21,7 +21,7 @@ import { translationLocation } from '../../shared/translation';
 import type { ArticleSummary, ContentLanguages, Json } from '../../shared/types';
 import { publicationDateLabel } from '../../shared/form-fields';
 import { languageName, locale, useTranslation, translateOptions, type Message } from '../i18n';
-import { classes } from '../react-component';
+import { classes } from '../ui';
 import { useId, useState, useImperativeHandle, useRef, useEffect, Fragment } from 'react';
 import DeleteContentDialog from './DeleteContentDialog';
 import Icon from './Icon';

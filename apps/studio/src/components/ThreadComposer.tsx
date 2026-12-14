@@ -7,7 +7,7 @@ import { api, errorMessage, session } from '../api';
 import { contentLabel, newThread } from '../content-model';
 import { languageName, useTranslation, type Message } from '../i18n';
 import { retainThreadDraft, retargetThreadDraft, type ThreadDraft as Draft } from '../thread-session';
-import type { EditorHandle } from '../react-component';
+import type { EditorHandle } from '../ui';
 import { useState, useEffect, useRef, useImperativeHandle, type Ref } from 'react';
 import DocumentEditor from './DocumentEditor';
 import Icon from './Icon';

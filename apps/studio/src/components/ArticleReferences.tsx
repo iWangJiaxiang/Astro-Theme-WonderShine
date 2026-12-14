@@ -4,7 +4,7 @@ import type { ArticleSummary, Json } from '../../shared/types';
 import { languageName, useTranslation } from '../i18n';
 import { followChoiceChange } from '../choice-focus';
 import { createBusinessModal } from '../modal-layer';
-import { classes, preventSearchSubmit } from '../react-component';
+import { classes, preventSearchSubmit } from '../ui';
 import { useState, useLayoutEffect, useRef, useId, Fragment } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon';

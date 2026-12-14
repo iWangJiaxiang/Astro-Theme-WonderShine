@@ -35,7 +35,7 @@ import type { SaveCapabilities } from '../shared/save';
 import { NativeAiSettings } from '../platform/NativeAiSettings';
 import { WorkspacePanel } from '../platform/WorkspacePanel';
 import '../platform/native.css';
-import { classes } from './react-component';
+import { classes } from './ui';
 import { useState, useRef, useEffect, useEffectEvent, useLayoutEffect, useCallback, Fragment } from 'react';
 import { installNavigationSwipe } from './navigation-swipe';
 import { navigationPosition } from './navigation-position';

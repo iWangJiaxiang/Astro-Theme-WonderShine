@@ -112,8 +112,8 @@ const root = createRoot(document.getElementById('root'));
 const storageKey = () => 'studio-settings:password:settings-relations:' + group + ':' + (language || 'default');
 sessionStorage.clear();
 function render() { root.render(<><LanguageSwitcher />{mounted ? <SettingsView key={group + ':' + (language || 'default')} group={group} language={language} embedded={!!language} onDirty={value => dirtyEvents.push(value)} /> : null}</>); }
-const model = context => ({ loading: context.loading.value, error: typeof context.error.value === 'string' ? context.error.value : context.error.value.key,
-  posts: context.posts.value.map(item => item.value), links: context.links.value.map(item => item.value), unresolved: context.unresolved.value.length });
+const model = context => ({ loading: context.loading, error: typeof context.error === 'string' ? context.error : context.error.key,
+  posts: context.posts.map(item => item.value), links: context.links.map(item => item.value), unresolved: context.unresolved.length });
 window.relations = {
   start() { flushSync(render); },
   arm(value = true) { armed = value; },

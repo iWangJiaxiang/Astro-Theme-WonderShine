@@ -3,7 +3,7 @@ import { ErrorNotice } from './ErrorNotice';
 import { mediaURL, storedMediaPath, type MediaMode } from '../../shared/media';
 import { useTranslation } from '../i18n';
 import { mediaVersion } from '../media-store';
-import { classes } from '../react-component';
+import { classes } from '../ui';
 import { useEffect, useRef, useState } from 'react';
 import { useSignals } from '../reactivity';
 import Icon from './Icon';

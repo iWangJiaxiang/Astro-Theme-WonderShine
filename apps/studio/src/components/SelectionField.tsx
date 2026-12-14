@@ -7,7 +7,7 @@ import { useTranslation, type Message } from '../i18n';
 import { followChoiceChange } from '../choice-focus';
 import { overlayPosition } from '../overlay-position';
 import { createBusinessModal } from '../modal-layer';
-import { classes, preventSearchSubmit } from '../react-component';
+import { classes, preventSearchSubmit } from '../ui';
 import { useState, useLayoutEffect, useRef, useId, Fragment } from 'react';
 import { createPortal } from 'react-dom';
 import ChoicePreview from './ChoicePreview';
@@ -304,6 +304,7 @@ export default function SelectionField(props: Props) {
       data-field={props.name}
       onFocusCapture={(event) => {
         const node = event.target;
+        if (node.closest(".selected-choices")) { focused.current = null; return; }
         const group = node.closest('fieldset');
         const index = group ? [...group.querySelectorAll('input')].findIndex((input) => input === node) : 0;
         focused.current = {
