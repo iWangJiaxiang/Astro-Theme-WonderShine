@@ -128,7 +128,7 @@ async function checkTouchNavigation(page, screenshots) {
     await active('home');
     const source = '.thread-composer .markdown-source';
     await phone.waitForSelector('[data-quick-thread][aria-expanded=false]');
-    await phone.tap('button[aria-label="新建内容"]');
+    await phone.tap('[data-open-creation]');
     const sheet = '[role=dialog]';
     await phone.waitForSelector(sheet, { visible: true });
     await phone.tap(sheet + ' [data-create=article]');

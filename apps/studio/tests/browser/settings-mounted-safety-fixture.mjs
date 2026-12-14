@@ -75,7 +75,7 @@ function completionProbe(source, file, names) {
       else {
         need(ts.isBlock(node.parent) && ts.isArrowFunction(node.parent.parent));
         const call = node.parent.parent.parent;
-        need(ts.isCallExpression(call) && call.arguments[0]?.getText(tree) === JSON.stringify(file === 'App.tsx' ? 'App' : file === 'components/SettingsView.tsx' ? 'SettingsView' : 'DocumentEditor'));
+        need(ts.isCallExpression(call) && call.arguments[0]?.text === (file === 'App.tsx' ? 'App' : file === 'components/SettingsView.tsx' ? 'SettingsView' : 'DocumentEditor'));
       }
       found.add(name);
       const kind = file === 'api.ts' ? name : file === 'components/SettingsView.tsx' ? 'settings-' + name : file + ':' + name;
@@ -94,12 +94,12 @@ function observeSettings(source) {
   source = exact(source, setup, setup + '\n    const __mountedOwner = globalThis.__mountedTrace.owner();\n    onBeforeUnmount(() => globalThis.__mountedTrace.retire(__mountedOwner));');
   // Match the approved setup/render anchors, never wildcard business function
   // bodies or install a replacement ownership check.
-  source = exact(source, '    return () => <>\n', `    globalThis.__mountedTrace.model(__mountedOwner, () => ({ values: values.value, baseline: baseline.value,
+  source = exact(source, '    return () => (\n', `    globalThis.__mountedTrace.model(__mountedOwner, () => ({ values: values.value, baseline: baseline.value,
       revision: settings.value?.revision ?? null, dirty: dirty.value, busy: busy.value, error: error.value,
       message: message.value, branchPending: branchPending.value, savedBranch: savedBranch.value,
       unknown: unknownSaveObligation.value, saveMode: saveMode.value }),
       { save, reload, load, relations: loadRelations });
-    return () => <>\n`);
+    return () => (\n`);
   const tree = ts.createSourceFile('SettingsView.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const edits = [], counts = { persist: 0, text: 0, structured: 0 }, emits = new Map();
   const capture = (node, kind) => {
@@ -109,24 +109,19 @@ function observeSettings(source) {
   };
   const visit = node => {
     if (ts.isCallExpression(node) && node.expression.getText(tree) === 'emit') {
-      const kind = node.arguments[0]?.getText(tree); emits.set(kind, (emits.get(kind) || 0) + 1);
+      const kind = JSON.stringify(node.arguments[0]?.text); emits.set(kind, (emits.get(kind) || 0) + 1);
       const original = node.getText(tree);
       edits.push([node.getStart(tree), node.end, `(globalThis.__mountedTrace.notification(__mountedOwner, !alive, ${node.arguments.map(arg => arg.getText(tree)).join(', ')}), ${original})`]);
     }
     if (ts.isCallExpression(node) && node.expression.getText(tree) === 'watch' && node.arguments[0]?.getText(tree) === '[values, baseline, overrideModes, () => settings.value?.revision]') {
       need(ts.isArrowFunction(node.arguments[1])); capture(node.arguments[1], 'persist');
     }
-    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'element' && ['FormField', 'ValueEditor'].includes(node.arguments[0]?.getText(tree))) {
-      const props = node.arguments[1]; need(props && ts.isObjectLiteralExpression(props));
-      const updates = props.properties.filter(p => ts.isPropertyAssignment(p) && p.name.getText(tree) === 'onUpdateModelValue');
+    if (ts.isJsxSelfClosingElement(node) && ['FormField', 'ValueEditor'].includes(node.tagName.getText(tree))) {
+      const updates = node.attributes.properties.filter(p => ts.isJsxAttribute(p) && p.name.getText(tree) === 'onUpdateModelValue');
       need(updates.length === 1);
-      // Capture inside the satisfies expression, preserving the original function
-      // object supplied to React. No business callback is wrapped or suppressed.
-      let fn = updates[0].initializer;
-      if (ts.isSatisfiesExpression(fn)) fn = fn.expression;
-      while (ts.isParenthesizedExpression(fn)) fn = fn.expression;
-      need(ts.isArrowFunction(fn));
-      capture(fn, node.arguments[0].getText(tree) === 'FormField' ? 'text' : 'structured');
+      const fn = updates[0].initializer?.expression;
+      need(fn && ts.isArrowFunction(fn));
+      capture(fn, node.tagName.getText(tree) === 'FormField' ? 'text' : 'structured');
     }
     ts.forEachChild(node, visit);
   };
@@ -189,7 +184,7 @@ export async function bundleMountedSafety() {
     const built = await build({
       stdin: { resolveDir: studio, sourcefile: 'settings-mounted-safety-fixture.tsx', loader: 'tsx', contents: fixtureSource(mode) },
       bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false, logLevel: 'silent',
-      define: { 'process.env.NODE_ENV': '"development"' }, loader: { '.css': 'empty' },
+      define: { 'process.env.NODE_ENV': '"development"' }, loader: { '.css': 'empty', '.module.css': 'empty' },
       plugins: [fixtureAssetPlugin(), {
         name: 'mounted-settings-exact-observers',
         setup(builder) {
@@ -251,7 +246,8 @@ import React, { useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { session, authenticationEpoch, identityEpoch, apiTransportGeneration, setApiTransport, pendingMutations, reauthentication } from './src/api';
-import { component, element } from './src/react-component';
+import { createElement } from 'react';
+import { component } from './src/react-component';
 import { useSignals, batch, computed, watch } from './src/reactivity';
 import { setLocale, t } from './src/i18n';
 import { configureSaving, saveContext } from './src/save-preferences';
@@ -476,7 +472,7 @@ const Bridge = component('SessionBridge', () => {
   compatSetup++;
   const label = computed(() => session.value?.identity.name);
   compatStop = watch(label, () => {});
-  return () => element('output', { id: 'bridge' }, label.value);
+  return () => createElement('output', { id: 'bridge' }, label.value);
 });
 window.mountedSafety = {
   start(id) {

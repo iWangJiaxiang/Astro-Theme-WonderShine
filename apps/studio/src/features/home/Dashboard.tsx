@@ -109,7 +109,7 @@ export function Dashboard({ identity, recent, counts, loading, ready, cached, mo
 
     {mobile && !blocked && <Dialog.Root open={actions} onOpenChange={setActions}>
       <Dialog.Trigger>
-        <IconButton type="button" radius="full" className={styles.fab} aria-label={t('新建内容')}>
+        <IconButton data-open-creation="" type="button" radius="full" className={styles.fab} aria-label={t('新建内容')}>
           <Icon name="plus" size={24} />
         </IconButton>
       </Dialog.Trigger>

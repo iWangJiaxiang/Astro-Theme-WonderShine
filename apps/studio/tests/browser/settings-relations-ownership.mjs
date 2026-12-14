@@ -155,7 +155,7 @@ window.relations = {
 };
 ` },
     bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false,
-    loader: { '.css': 'empty' },
+    loader: { '.css': 'empty', '.module.css': 'empty' },
     plugins: [fixtureAssetPlugin(), {
       name: 'settings-relations-completion-and-consumer-observers',
       setup(builder) {

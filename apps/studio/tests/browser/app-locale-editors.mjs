@@ -64,7 +64,7 @@ window.localeEditors = {
 createRoot(document.getElementById('root')).render(<App />);
 ` },
     bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false,
-    loader: { '.css': 'empty' },
+    loader: { '.css': 'empty', '.module.css': 'empty' },
     plugins: [fixtureAssetPlugin(), {
       name: 'locale-editors-isolate-unrelated-app-children',
       setup(builder) {

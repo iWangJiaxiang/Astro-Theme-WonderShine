@@ -8,7 +8,6 @@ import React, {
   useImperativeHandle,
   useRef,
   useState,
-  type ElementType,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -182,75 +181,25 @@ export function classes(...items: unknown[]): string {
     .filter(Boolean)
     .join(" ");
 }
-export function element(
-  tag: ElementType,
-  props: Record<string, unknown> | null,
-  ...children: unknown[]
-): ReactNode {
-  // onInput also supports editor integrations dispatching native input events.
-  if (
-    typeof tag === "string" &&
-    ["input", "textarea"].includes(tag) &&
-    props?.onInput &&
-    !props.onChange
-  )
-    props = { ...props, onChange: props.onInput };
-  return React.createElement(tag, props, ...(children as ReactNode[]));
-}
 export const Fragment = React.Fragment;
 export function portal(children: ReactNode) {
   return createPortal(children, document.body);
 }
 const refCallbacks = new WeakMap<object, (node: never) => void>();
-export function domRef<T>(cell: Ref<T>): (node: T) => void {
+export function domRef<T>(cell: Ref<T>): React.RefCallback<NonNullable<T>> {
   const existing = refCallbacks.get(cell);
-  if (existing) return existing as (node: T) => void;
-  const callback = (node: T) => {
-    if (cell.value !== node) cell.value = node;
+  if (existing) return existing as React.RefCallback<NonNullable<T>>;
+  const callback = (node: NonNullable<T> | null) => {
+    const next = node as T;
+    if (cell.value !== next) cell.value = next;
   };
   refCallbacks.set(cell, callback as (node: never) => void);
   return callback;
 }
-export function renderList<T>(values: T[] | undefined | null): T[];
-export function renderList(values: number): number[];
-export function renderList<T>(values: Record<string, T>): [T, string][];
-export function renderList(values: unknown): unknown[] {
-  return Array.isArray(values)
-    ? values
-    : typeof values === "number"
-      ? Array.from({ length: values }, (_, i) => i + 1)
-      : values && typeof values === "object"
-        ? Object.entries(values).map(([key, value]) => [value, key])
-        : [];
-}
-export type EventHandler<
-  C extends ElementType,
-  K extends PropertyKey,
-> = K extends keyof React.ComponentProps<C>
-  ? NonNullable<React.ComponentProps<C>[K]>
-  : never;
 /** Search Enter must leave IME candidate confirmation to the input method. */
 export function preventSearchSubmit(event: React.KeyboardEvent<HTMLInputElement>) {
   if (event.key === "Enter" && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229)
     event.preventDefault();
-}
-export function domEvent(handler: (event: Event) => unknown) {
-  return (event: React.SyntheticEvent) => handler(event as unknown as Event);
-}
-export function combineEvents(
-  ...handlers: ((event: React.SyntheticEvent) => unknown)[]
-) {
-  return (event: React.SyntheticEvent) => {
-    for (const handler of handlers) handler(event);
-  };
-}
-export function modelValue<T extends string | number>(
-  element: HTMLSelectElement,
-  current: T,
-): T {
-  return (
-    typeof current === "number" ? Number(element.value) : element.value
-  ) as T;
 }
 export interface EditorHandle {
   flush(): void;

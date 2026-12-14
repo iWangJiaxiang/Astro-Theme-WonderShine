@@ -188,7 +188,7 @@ window.ownership = {
 };
 ` },
     bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false,
-    loader: { '.css': 'empty' },
+    loader: { '.css': 'empty', '.module.css': 'empty' },
     plugins: [fixtureAssetPlugin(), {
       name: 'localized-ownership-real-source-observers-and-app-isolation',
       setup(builder) {

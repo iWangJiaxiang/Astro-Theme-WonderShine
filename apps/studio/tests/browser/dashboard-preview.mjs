@@ -62,7 +62,7 @@ window.fixture = {
 createRoot(document.getElementById('root')).render(<App />);
 ` },
     bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false,
-    loader: { '.css': 'empty' },
+    loader: { '.css': 'empty', '.module.css': 'empty' },
     plugins: [fixtureAssetPlugin(), { name: 'isolate-app-children', setup(build) {
       build.onResolve({ filter: /^\.\.?\// }, args => {
         const child = appChildImport(args);

@@ -20,7 +20,8 @@ const fixture = await build({
     resolveDir: studio, loader: 'tsx', sourcefile: 'react-lifecycle-fixture.tsx', contents: `
 import React, { Suspense, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { component, element, domRef } from './src/react-component';
+import { createElement } from 'react';
+import { component, domRef } from './src/react-component';
 import { onBeforeUnmount, onMounted, ref, watch } from './src/reactivity';
 const count = ref(0), events: number[] = [], labels: string[] = [];
 let setups = 0, cleanups = 0, mounted = 0, aliveCallbacks = 0;
@@ -31,13 +32,13 @@ const Counter = component<{ label: string }>('StrictCounter', props => {
   watch(() => props.label, value => labels.push(value));
   onMounted(() => { mounted++; queueMicrotask(() => { if (alive) aliveCallbacks++; }); });
   onBeforeUnmount(() => { alive = false; cleanups++; });
-  return () => element('button', { id: 'counter', onClick: () => count.value++ }, props.label + ':' + count.value);
+  return () => createElement('button', { id: 'counter', onClick: () => count.value++ }, props.label + ':' + count.value);
 });
-const ChildHandle = component('ChildHandle', (_, emit, expose) => { expose({ ready: true }); return () => element('span', null, 'Child'); });
+const ChildHandle = component('ChildHandle', (_, emit, expose) => { expose({ ready: true }); return () => createElement('span', null, 'Child'); });
 const RefParent = component('RefParent', () => {
   const child = ref<{ ready: boolean }>(), clicks = ref(0);
   if (domRef(child) !== domRef(child)) throw new Error('Ref callbacks must retain identity');
-  return () => element('div', null, element(ChildHandle, { ref: domRef(child) }), element('button', { id: 'ref-parent', onClick: () => clicks.value++ }, String(child.value?.ready) + ':' + clicks.value));
+  return () => createElement('div', null, createElement(ChildHandle, { ref: domRef(child) }), createElement('button', { id: 'ref-parent', onClick: () => clicks.value++ }, String(child.value?.ready) + ':' + clicks.value));
 });
 const pending = new Promise<never>(() => {});
 function Suspended() { throw pending; }
