@@ -193,6 +193,8 @@ npm run preview -- --host 127.0.0.1 --port 4325
 
 确认后，将整个站点源码、`package.json`、`package-lock.json` 纳入自己的 Git 仓库。不要把 `.env`、状态目录或构建缓存纳入版本控制。后续其他设备和 CI 用 `npm ci` 安装锁定依赖，然后构建并部署 `dist/`。
 
+如需自动构建和检查，可在支持该命令的 CLI 版本中运行 `npx wondershine ci init --platform github`。其他平台和已有流水线的接入方式见[为博客配置多平台 CI](blog-ci.md)。
+
 保存内容、同步 Git、部署网站是三个步骤。只有托管平台执行了新构建并发布产物，访客才会看到更新。评论、搜索、音乐和 AI 的外部服务需要另行配置；安装主题不会自动创建这些服务。
 
 ## 7. 可选：用 submodule 固定主题源码
@@ -205,7 +207,7 @@ git submodule add https://github.com/iWangJiaxiang/Astro-Theme-WonderShine.git t
 
 submodule 记录源码版本，`package.json` 和 `package-lock.json` 记录博客实际安装的主题版本。切换 submodule 不会自动更新 npm 依赖；两者需要分别管理。
 
-示例 Starter 没有 `theme:sync`、`studio:setup` 或 `verify` 这类个人博客脚本；本文使用主题仓库实际提供的命令。
+Starter 的 `verify` 使用站点安装的 CLI，更新 submodule 不会改变它的版本。
 
 ## 下一步
 

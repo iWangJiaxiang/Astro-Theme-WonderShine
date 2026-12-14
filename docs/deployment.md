@@ -6,6 +6,10 @@
 
 在独立站点目录运行 `npm ci && npm run build`，部署 `dist/`。可用任意静态托管，不依赖 Zola 或运行中的 Node.js 网站服务器。Demo 的 CI 只构建和验证，不会自动发布到个人站点。
 
+### 初始化博客 CI
+
+如果已安装的 CLI 支持 `ci init`，在博客根目录运行 `npx wondershine ci init --platform github` 即可生成 GitHub Actions 配置。其他平台、运行条件和已有流水线的接入方法见[为博客配置多平台 CI](blog-ci.md)。模板只负责构建和检查，部署步骤由博客自行配置。
+
 ### 发布前检查
 
 装有 `@wondershine/cli` 的 Starter 可在 GitHub Actions、CNB 或其他流水线中使用同一组命令。先提交站点的 `package.json` 和 `package-lock.json`，再在博客根目录运行以下命令。

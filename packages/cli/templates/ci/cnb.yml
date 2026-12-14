@@ -1,0 +1,13 @@
+"**":
+  push: &verify
+    - name: Verify WonderShine blog
+      runner:
+        tags: cnb:arch:amd64
+      docker:
+        image: node:24-bookworm
+      stages:
+        - name: Install dependencies
+          script: npm ci
+        - name: Build and check site
+          script: npx --no-install wondershine verify
+  pull_request: *verify
