@@ -6,8 +6,9 @@ import { posix, revisionOf } from './portable.js';
 import { parse } from 'smol-toml';
 import type { Article, ArticleSummary, DocumentVersion, Json, Settings, Field } from '../shared/types.js';
 import {
-  settingsSchemas, legacyAppearance, documentFields, threadPrefixPath, threadLengthPath, threadTitleError,
+  settingsSchemas, legacyAppearance, documentFields, homeThreadFields, threadPrefixPath, threadLengthPath, threadTitleError,
 } from '../shared/settings.js';
+import { isHomeThreadLimit } from '../../../packages/theme/src/lib/home-thread-config.js';
 import { defaultThreadTitleLength } from '../../../packages/theme/src/lib/feed-config.js';
 import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadata, removeTomlFields } from './content.js';
 import { type Repository, type RepositoryWrite, validatePath } from '../shared/repository.js';
@@ -39,6 +40,9 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
     const valid = field.kind === 'structured' ? Array.isArray(field.default) ? Array.isArray(value) : value !== null && typeof value === 'object' && !Array.isArray(value)
       : field.kind === 'boolean' ? typeof value === 'boolean' : field.kind === 'number' ? typeof value === 'number' && Number.isFinite(value) : typeof value === 'string';
     if (!valid && !(path === 'generate_feeds' && value === null)) throw new StudioError(400, '字段“{path}”的格式不正确', { path });
+    if (homeThreadFields.includes(field) && !isHomeThreadLimit(value)) {
+      throw new StudioError(400, '首页动态数量和行数必须是非负整数。');
+    }
     if (path === 'equipment.groups') {
       for (const group of value) {
         const items = getValue(group, 'items');

@@ -63,15 +63,19 @@ export function formatDate(date: DateInput, lang = 'zh-CN', timeZone = defaultTi
   return lang === 'zh-CN' ? day.replace(/(\d+)\/(\d+)\/(\d+)/, '$1 年 $2 月 $3 日') : day;
 }
 
+export function formatClock(date: DateInput, timeZone = defaultTimeZone): string {
+  return displayParts(date, 'en-GB', timeZone, 'clock');
+}
+
 export function formatDateTime(date?: DateInput, lang = 'zh-CN', timeZone = defaultTimeZone): string {
   const day = formatDate(date, lang, timeZone);
-  const clock = displayParts(date, 'en-GB', timeZone, 'clock');
+  const clock = formatClock(date, timeZone);
   return clock ? day + ' ' + clock : day;
 }
 
 export function dateTitle(date: DateInput, timeZone = defaultTimeZone): string | undefined {
   const day = calendarDay(date, timeZone);
   if (!day) return;
-  const clock = displayParts(date, 'en-GB', timeZone, 'clock');
+  const clock = formatClock(date, timeZone);
   return clock ? day + ' ' + clock : day;
 }

@@ -11,7 +11,7 @@ import { saveContext, saveModeLabel } from "../save-preferences";
 import type { SaveMode } from "../../shared/save";
 import { stringValues, type Choice } from "../../shared/choices";
 import { isPublishedContent } from "../thread-detail";
-import { threadLengthPath, threadPrefixPath, threadTitleError } from "../../shared/settings";
+import { homeThreadFields, threadLengthPath, threadPrefixPath, threadTitleError } from "../../shared/settings";
 import {
   automaticThreadTitle, defaultThreadTitleLength, limitThreadText, threadSummaryLength, usesEnglishWords,
 } from "../../../../packages/theme/src/lib/feed-config";
@@ -327,6 +327,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
         },
       ],
       activity: [
+        { title: "首页动态", paths: homeThreadFields.map(field => field.path) },
         { title: "页面说明", paths: ["extra.activity.threads_intro", "extra.activity.topics_intro", "extra.activity.timeline_intro"] },
         threadTitleGroup,
       ],

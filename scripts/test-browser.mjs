@@ -660,9 +660,13 @@ export async function checkBrowser(options = demo) {
         await window.twikoo.getRecentComments({envId, pageSize:1});
         window.__commentNavigationProbe = true;
       }, twikooAPI);
-      await page.locator(`.home-thread[href="${thread}"]`).click();
+      for (const selector of ['.home-thread', '.home-thread-meta']) {
+        const target = await page.$eval(`${selector}[href="${thread}"]`, link => link.target);
+        assert.equal(target, '_blank');
+      }
+      // Exercise the same-tab comment lifecycle independently of the new-tab links.
       for (const [index, route] of [thread, '/articles/welcome/', thread].entries()) {
-        if (index) await page.evaluate(route => window.pjax.loadUrl(route), route);
+        await page.evaluate(route => window.pjax.loadUrl(route), route);
         await waitForPath(route); await settled();
         assert.equal(await page.evaluate(() => window.__commentNavigationProbe), true);
         await page.evaluate(async envId => {
