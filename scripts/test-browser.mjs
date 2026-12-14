@@ -665,7 +665,7 @@ export async function checkBrowser(options = demo) {
         assert.equal(target, '_blank');
       }
       // Exercise the same-tab comment lifecycle independently of the new-tab links.
-      for (const route of [thread, '/articles/welcome/', thread]) {
+      for (const [index, route] of [thread, '/articles/welcome/', thread].entries()) {
         await page.evaluate(route => window.pjax.loadUrl(route), route);
         await waitForPath(route); await settled();
         assert.equal(await page.evaluate(() => window.__commentNavigationProbe), true);
