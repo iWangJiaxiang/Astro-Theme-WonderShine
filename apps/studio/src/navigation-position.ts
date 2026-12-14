@@ -1,3 +1,4 @@
+import { activeOverlay } from './mobile-back';
 type Position = { x: number; y: number; focus: HTMLElement | null };
 
 /** Keep viewport context in memory only; never put editor data into history/URLs. */
@@ -38,7 +39,7 @@ export function navigationPosition() {
         const heading = main?.querySelector<HTMLElement>('h1');
         // Controllers mount after commit; async settings/editor headings arrive
         // later still. Wait for the destination, not a loading skeleton.
-        if (!heading || main?.querySelector('.loading-panel') || document.querySelector('dialog[open]')) return;
+        if (!heading || main?.querySelector('.loading-panel') || activeOverlay()) return;
         if (saved && document.documentElement.scrollHeight - innerHeight + 1 < saved.y) return;
         const target = saved?.focus?.isConnected && !saved.focus.closest('[inert]') ? saved.focus : heading;
         // Our own heading/saved-control focus must not count as new input intent.

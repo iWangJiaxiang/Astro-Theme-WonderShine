@@ -1,6 +1,7 @@
 import { createElement, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { initializeDebugLog } from './debug-log';
+import { StudioTheme } from './app/StudioTheme';
 import App from './App';
 import { installMobileShell } from '../platform/mobile';
 import '../platform/mobile.css';
@@ -12,6 +13,6 @@ import.meta.hot?.dispose(disposeMobileShell);
 const debugFile = native ? import('../platform/debug-file').then(module => module.debugFile) : undefined;
 void initializeDebugLog(debugFile);
 
-createRoot(document.getElementById('app')!).render(native
+createRoot(document.getElementById('app')!).render(createElement(StudioTheme, { children: native
   ? createElement(Suspense, { fallback: createElement('p', { role: 'status' }, 'Opening Studio…') }, createElement(NativeShell))
-  : createElement(App));
+  : createElement(App) }));

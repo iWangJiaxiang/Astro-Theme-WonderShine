@@ -1,9 +1,8 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { t } from "../i18n";
-import { useSignals } from "../reactivity";
+import { useTranslation } from "../i18n";
 
 function GroupLabel({ children, expanded }: { children: ReactNode; expanded?: boolean }) {
-  useSignals();
+  const t = useTranslation();
   return <>
     <span className="content-group-title">{children}</span>
     <span className="content-group-action">

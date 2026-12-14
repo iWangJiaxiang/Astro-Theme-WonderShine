@@ -27,8 +27,8 @@ function ScopeExample() {
       <h2>页面说明</h2>
       <p>只影响简体中文的三个列表页。动态正文在「创作 / 动态」中编辑，订阅标题在「站点设置 / 订阅与分发」中维护。</p>
       {introductions.map(field => <FormField key={field.path} name={field.path} label={field.label}
-        kind={field.kind} modelValue={values[field.path] ?? ''}
-        onUpdateModelValue={value => setValues({ ...values, [field.path]: value })} />)}
+        kind={field.kind} value={values[field.path] ?? ''}
+        onChange={value => setValues({ ...values, [field.path]: value })} />)}
       <div className="row">
         <Action tone="primary" disabled={!dirty} onClick={() => setSaved(values)}>保存页面说明</Action>
         <Action disabled={!dirty} onClick={() => setValues(saved)}>撤销修改</Action>

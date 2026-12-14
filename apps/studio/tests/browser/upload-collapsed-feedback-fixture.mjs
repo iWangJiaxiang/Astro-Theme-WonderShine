@@ -1,3 +1,4 @@
+import { studioStyles } from './studio-styles.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -12,10 +13,10 @@ const requireThat = condition => { if (!condition) throw new Error('observer'); 
 // Exact-file observational edits only. No upload statement, ref, response, emit,
 // lifecycle guard or API implementation is replaced. Fail closed on source drift.
 function observeUpload(source) {
-  const setup = '  (props, emit, expose) => {';
-  const emission = '      emit("feedback", { ...snapshot });';
+  const setup = 'export default function MediaUpload(props: Props) {';
+  const emission = '    props.onFeedback?.({';
   for (const anchor of [setup, emission]) requireThat(source.split(anchor).length === 2);
-  source = source.replace(setup, `${setup}\n    const __feedbackOwner = globalThis.__uploadTrace.owner();\n    onBeforeUnmount(() => globalThis.__uploadTrace.retire(__feedbackOwner));`)
+  source = source.replace(setup, `${setup}\n    const [__feedbackOwner] = useState(() => globalThis.__uploadTrace.owner());\n    useLayoutEffect(() => () => globalThis.__uploadTrace.retire(__feedbackOwner), []);`)
     .replace(emission, `      globalThis.__uploadTrace.feedback(__feedbackOwner, snapshot);\n${emission}`);
   const tree = ts.createSourceFile(target, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const functions = [];
@@ -58,20 +59,7 @@ export async function bundleUploadFeedbackFixture() {
 }
 
 export async function uploadFeedbackStyles() {
-  // Same order as main.ts; resolve real local CSS/font bytes, never synthetic geometry.
-  const paths = ['platform/mobile.css', 'src/style.css', 'src/forms.css', 'src/composer.css',
-    'src/workspace.css', 'src/creation-tools.css', 'src/accessibility.css'];
-  const [parts, variables, font] = await Promise.all([
-    Promise.all(paths.map(path => readFile(join(studio, path), 'utf8'))),
-    readFile(join(studio, '../../packages/theme/styles/components/common/variables.css'), 'utf8'),
-    readFile(join(studio, '../../packages/theme/assets/icon/fonts/icomoon.woff')),
-  ]);
-  // As in app-locale-scope, omit only the unrelated Vditor editor import.
-  // Every Studio stylesheet affecting media and shared dialogs remains real.
-  const css = parts.join('\n')
-    .replace("@import '../../../packages/theme/styles/components/common/variables.css';", variables)
-    .replace("@import 'vditor/dist/index.css';", '')
-    .replace("url('../../../packages/theme/assets/icon/fonts/icomoon.woff')", `url('data:font/woff;base64,${font.toString('base64')}')`);
+  const css = await studioStyles();
   // Only inlined data resources are permitted. New relative/external resources
   // require explicit local resolution, not a permissive request allowlist.
   requireThat(!/@import\b/i.test(css));
@@ -84,14 +72,15 @@ import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import MediaBrowser from './src/components/MediaBrowser';
+import { StudioTheme } from './src/app/StudioTheme';
 import MediaPicker from './src/components/MediaPicker';
 import type { MediaUploadFeedback } from './src/components/MediaUpload';
 import { session, reauthentication, pendingMutations, setApiTransport } from './src/api';
-import { mediaUploading, mediaLoading, mediaListing } from './src/media-store';
+import { media } from './src/media-store';
 import { setMediaResolver } from './shared/media';
 import { setLocale, t } from './src/i18n';
 import { installMobileShell } from './platform/mobile';
-import { batch } from './src/reactivity';
+import {connectionTransaction} from './src/api';
 const owners = [], calls = [], events = [], jobs = [];
 let listings = 0, unexpected = 0, unhandled = 0, draining = false, disposed = false;
 const limit = 160;
@@ -180,7 +169,7 @@ const nodes = () => { const browser = mainBrowser(); return [browser, browser?.q
 window.uploadFeedback = {
   start(kind, language, native) {
     check(!root); host = kind; setLocale(language); disposeMobile = installMobileShell(native);
-    root = createRoot(document.getElementById('root')); root.render(<Host kind={kind} />);
+    root = createRoot(document.getElementById('root')); root.render(<StudioTheme><Host kind={kind} /></StudioTheme>);
   },
   remember() { remembered = { nodes: nodes(), owner: owners[0], identity: session.value?.identity.id }; return remembered.nodes.every(Boolean); },
   same() { return !!remembered && remembered.nodes.every((node, index) => node && node.isConnected && node === nodes()[index] && node.ownerDocument === document && node.ownerDocument.defaultView === window)
@@ -202,7 +191,7 @@ window.uploadFeedback = {
       calls: calls.length, done: calls.filter(call => call.done).length, owners: owners.length,
       retired: owners.filter(owner => owner.retired).length, events: events.length,
       late: events.filter(event => event.retired).length, latest: latest || null,
-      uploading: mediaUploading.value, loading: mediaLoading.value, mutations: pendingMutations.value,
+      uploading: media.uploading, loading: media.loading, mutations: pendingMutations.value,
       reauthentication: reauthentication.value, unexpected, unhandled, publications, closes, fieldChanged,
       parentOriginal: host !== 'picker' || document.querySelector('#fixture-field')?.value === '/uploads/original.png',
       parentConfirmed: host === 'picker' && document.querySelector('#fixture-field')?.value === '/uploads/fixture-02.png',
@@ -235,11 +224,11 @@ window.uploadFeedback = {
       otherProgress: !!document.querySelector('[data-upload-host="other"] progress'),
       otherProgressNamed: !document.querySelector('[data-upload-host="other"] progress') || document.querySelector('[data-upload-host="other"] progress')?.getAttribute('aria-label') === t('图片上传进度'),
       inputDisabled: !!inner?.querySelector('input[type="file"]')?.disabled,
-      facts: mediaListing.value.items.length,
+      facts: media.listing.items.length,
     };
   },
   release(ordinal, status) { respond(jobs[ordinal - 1], status); },
-  identityRoundtrip() { batch(() => { session.value = identity('fixture-B'); session.value = identity('fixture-A'); }); },
+  identityRoundtrip() { connectionTransaction(() => { session.value = identity('fixture-B'); session.value = identity('fixture-A'); }); },
   methodBoundary() { session.value.identity.method = 'oidc'; },
   hide() { flushSync(hide); },
   other() { flushSync(addOther); },
@@ -253,7 +242,7 @@ window.uploadFeedback = {
     for (const job of jobs) if (!job.released) respond(job, 409);
     // Caller completion, not transport resolution, is the drain acceptance predicate.
     for (let turn = 0; turn < 80; turn++) {
-      if (calls.every(call => call.done) && pendingMutations.value === 0 && !mediaUploading.value && jobs.every(job => job.released)) return;
+      if (calls.every(call => call.done) && pendingMutations.value === 0 && !media.uploading && jobs.every(job => job.released)) return;
       await new Promise(resolve => setTimeout(resolve, 0));
     }
     throw new Error('drain');

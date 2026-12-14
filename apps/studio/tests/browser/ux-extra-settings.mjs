@@ -1,3 +1,4 @@
+import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 import {withExtraPage} from './ux-extra-page.mjs';
 import {clickButton} from './ux-workspace.mjs';
@@ -29,6 +30,7 @@ export async function captureExtraSettings(options) {
     assert.equal(checks, 2);
     await shot('theme-check-recovered');
     await navigate('工作台');
+    await expandQuickThread(page);
     await page.locator('.thread-composer textarea').fill('只属于首位测试编辑的未发布草稿');
     const leave = async dialog => {
       assert.equal(dialog.type(), 'confirm');

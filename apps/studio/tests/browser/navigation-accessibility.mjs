@@ -1,3 +1,4 @@
+import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 async function waitForMobileNavigation(page) {
   await page.waitForFunction(() => document.querySelector('.sidebar')?.hidden &&
@@ -43,7 +44,7 @@ async function waitForDesktopNavigation(page) {
 
 async function checkBreakpointFocus(page) {
   const current = '.sidebar nav button[aria-current="page"]';
-  const content = '.main-content .page-heading .primary';
+  const content = '.main-content [data-open-library]';
   for (const [desktop, mobile] of [[761, 760], [1440, 390]]) {
     const resize = width => page.setViewport({ width, height: 1000, deviceScaleFactor: 1 });
     await resize(desktop);
@@ -126,14 +127,41 @@ async function checkTouchNavigation(page, screenshots) {
     const active = id => phone.waitForSelector(tab(id) + '[aria-current="page"]');
     await active('home');
     const source = '.thread-composer .markdown-source';
+    await phone.waitForSelector('[data-quick-thread][aria-expanded=false]');
+    await phone.tap('[data-open-creation]');
+    const sheet = '[role=dialog]';
+    await phone.waitForSelector(sheet, { visible: true });
+    await phone.tap(sheet + ' [data-create=article]');
+    await phone.waitForSelector('dialog[open] input[name=creation-title]', { visible: true });
+    const systemBack = () => phone.evaluate(() => window.dispatchEvent(new Event('studio:back', { cancelable: true })));
+    assert.equal(await systemBack(), false, 'Back only dismisses the creation modal');
+    await phone.waitForSelector('dialog[open]', { hidden: true });
+    await active('article');
+    assert.equal(await systemBack(), false, 'Back returns from the article library');
+    await active('home');
+    await phone.tap('[data-new-article]');
+    await phone.waitForSelector('dialog[open] input[name=creation-title]', { visible: true });
+    assert.equal(await systemBack(), false);
+    await phone.waitForSelector('dialog[open]', { hidden: true });
+    await active('article');
+    assert.equal(await systemBack(), false);
+    await active('home');
+    await expandQuickThread(phone);
     await phone.waitForSelector(source);
     await phone.type(source, 'Keep this draft');
+    await phone.$eval(source, field => field.setSelectionRange(5, 9));
+    await phone.tap('[data-format=bold]');
+    assert.deepEqual(await phone.$eval(source, field =>
+      [field.value, field.selectionStart, field.selectionEnd, field === document.activeElement]),
+      ['Keep **this** draft', 7, 11, true]);
+    await phone.tap('[data-dismiss-keyboard]');
+    await phone.waitForSelector('[data-format=bold]', { hidden: true });
     await phone.tap(tab('home'));
-    assert.equal(await phone.$eval(source, node => node.value), 'Keep this draft');
+    assert.equal(await phone.$eval(source, node => node.value), 'Keep **this** draft');
     const cancelled = new Promise(resolve => phone.once('dialog', async dialog => { await dialog.dismiss(); resolve(); }));
     await Promise.all([cancelled, phone.tap(tab('media'))]);
     await active('home');
-    assert.equal(await phone.$eval(source, node => node.value), 'Keep this draft');
+    assert.equal(await phone.$eval(source, node => node.value), 'Keep **this** draft');
     phone.once('dialog', dialog => dialog.accept());
     await phone.tap(tab('article'));
     await active('article');
@@ -262,6 +290,11 @@ export async function checkNavigationAccessibility({ page, screenshots }) {
     await page.waitForSelector('.more-page', { hidden: true });
   }
   await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
+  await waitForDesktopNavigation(page);
+  await page.click('.sidebar-toggle[aria-expanded=true]');
+  await page.waitForSelector('.sidebar[hidden]');
+  assert.equal(await page.$eval('.main-shell', node => node.getBoundingClientRect().left), 0);
+  await page.click('.sidebar-toggle[aria-expanded=false]');
   await waitForDesktopNavigation(page);
   await checkTouchNavigation(page, screenshots);
   await checkWorkspaceLayout(page, screenshots);

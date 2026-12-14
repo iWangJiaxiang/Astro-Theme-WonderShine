@@ -94,7 +94,7 @@ export async function captureExtraEditor({ browser, base, studio, capture, passw
     assert.equal(await page.evaluate(() => localStorage.getItem('studio-appearance')), previous);
     await shot('appearance-storage-failed');
     await page.evaluate(() => window.restoreAppearanceStorage());
-    await page.locator(settings + ' .page-heading button.secondary').click();
+    await page.locator(settings + ' .page-heading button').click();
     await page.waitForSelector(settings + ' .page-heading button:disabled');
     await page.waitForSelector(settings + ' [role=alert]', { hidden:true });
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('studio-appearance'))), {});

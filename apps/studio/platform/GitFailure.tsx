@@ -1,3 +1,4 @@
+import { Action } from '../src/components/design/Controls';
 import { ContentGroupSummary } from "../src/components/ContentGroup";
 import { useRef, useState, type ReactNode } from 'react';
 import { errorMessage, session } from '../src/api';
@@ -20,10 +21,10 @@ export function GitFailure({ message, source, disabled, onAuthorized, children, 
   return <>
     {expired ? <p role="status" className="muted small">{t('仓库授权已过期')}</p> : <ErrorNotice source={source} message={message} />}
     {oauth && providerClientId(oauth.provider) && <AccountLogin disabled={disabled} reauthorize={oauth} onAuthorized={onAuthorized} />}
-    {onToken ? <button type="button" className="secondary" disabled={disabled} onClick={onToken}>{t('使用访问令牌')}</button> :
+    {onToken ? <Action type="button" className="secondary" disabled={disabled} onClick={onToken}>{t('使用访问令牌')}</Action> :
       <details className="publish-credential"><ContentGroupSummary>{t('使用访问令牌')}</ContentGroupSummary>
         <label className="field">{t('访问令牌')}<input ref={input} type="password" autoComplete="off" disabled={disabled || saving} /></label>
-        <button type="button" className="secondary" disabled={disabled || saving} onClick={async () => {
+        <Action type="button" className="secondary" disabled={disabled || saving} onClick={async () => {
           const token = input.current?.value.trim();
           if (!token || nativeGitCredential.current !== credential) return;
           setSaving(true); setFailure('');
@@ -32,7 +33,7 @@ export function GitFailure({ message, source, disabled, onAuthorized, children, 
             if (input.current && nativeGitCredential.current === credential) { input.current.value = ''; onAuthorized(); }
           } catch (reason) { setFailure(errorMessage(reason)); }
           finally { setSaving(false); }
-        }}>{t('保存令牌')}</button>
+        }}>{t('保存令牌')}</Action>
         {failure && <ErrorNotice source={source} message={failure} />}
       </details>}
   </>;

@@ -2,8 +2,7 @@ import { appChildImport } from './app-child-import.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { studioStyles } from './studio-styles.mjs';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { fixtureAssetPlugin } from './fixture-asset-plugin.mjs';
@@ -11,7 +10,7 @@ import { fixtureAssetPlugin } from './fixture-asset-plugin.mjs';
 const studio = fileURLToPath(new URL('../../', import.meta.url));
 const timeout = 5_000;
 
-// Scheduling evidence for the real App/api/InflightQuery/reactivity boundary,
+// Scheduling evidence for the real App/api/InflightQuery/subscription boundary,
 // not editor preservation, pointer interaction, native acceptance or a live site.
 // Only unrelated App children are isolated, as in dashboard-preview.mjs.
 async function bundleFixture() {
@@ -104,7 +103,7 @@ window.fixture = {
 root.render(<App />);
 ` },
     bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false,
-    loader: { '.css': 'empty' },
+    loader: { '.css': 'empty', '.module.css': 'empty' },
     plugins: [fixtureAssetPlugin(), {
       name: 'isolate-unrelated-app-children',
       setup(builder) {
@@ -128,19 +127,6 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
       },
     }],
   });
-}
-
-async function fixtureStyles() {
-  const stylesheets = [
-    'platform/native.css', 'platform/mobile.css',
-    '../../packages/theme/styles/components/common/variables.css',
-    'src/style.css', 'src/forms.css', 'src/composer.css', 'src/workspace.css',
-    'src/creation-tools.css', 'src/accessibility.css',
-  ];
-  const font = await readFile(join(studio, '../../packages/theme/assets/icon/fonts/icomoon.woff'));
-  return (await Promise.all(stylesheets.map(path => readFile(join(studio, path), 'utf8')))).join('\n')
-    .replace(/^@import ['"](?:\.\.\/\.\.\/\.\.\/packages\/theme\/styles\/components\/common\/variables\.css|vditor\/dist\/index\.css)['"];\s*$/gm, '')
-    .replace("url('../../../packages/theme/assets/icon/fonts/icomoon.woff')", `url('data:font/woff;base64,${font.toString('base64')}')`);
 }
 
 async function withFixture(browser, script, css, check) {
@@ -203,7 +189,7 @@ async function withFixture(browser, script, css, check) {
 }
 
 export async function checkAppLocaleScope(browser) {
-  const [fixture, css] = await Promise.all([bundleFixture(), fixtureStyles()]);
+  const [fixture, css] = await Promise.all([bundleFixture(), studioStyles(true)]);
   const run = check => withFixture(browser, fixture.outputFiles[0].text, css, check);
 
   await run(async ({ page, start, event, request, requests, release, releaseJSON, visible, config, tick, noError, state }) => {
@@ -459,7 +445,7 @@ export async function checkAppLocaleScope(browser) {
     await tick();
     assert.equal((await requests('bootstrap')).length, 0, 'stale auth must not establish a session');
     assert.equal(await page.$('[data-fixture-login]'), null, 'old auth finally must not end the current checking owner');
-    await page.waitForSelector('#root > .loading-panel');
+    await page.waitForSelector('#root .loading-panel [role=status]');
     await release(currentAuth);
     await release(await request('bootstrap'));
     await release(await request('content'), { title: 'Startup recovered' });

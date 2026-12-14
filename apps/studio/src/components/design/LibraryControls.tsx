@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ArticleSummary } from '../../../shared/types';
-import { t } from '../../i18n';
+import { useTranslation } from '../../i18n';
 import { NavigationRefresh } from '../../navigation-refresh';
-import { useSignals } from '../../reactivity';
 import { ErrorDetails } from '../ErrorNotice';
 import Icon from '../Icon';
 import LibraryFilters, { ClearLibraryFilters, type FilterProps } from '../LibraryFilters';
@@ -69,7 +68,7 @@ interface ListProps extends FilterProps {
 }
 
 export function LibraryList(props: ListProps) {
-  useSignals();
+  const t = useTranslation();
   const { kind, total, loading, failed, searchId, onClear } = props;
   const filtered = !!props.search.trim() || props.status !== 'all';
   const scope = kind === 'collection' ? t(filtered ? '全部层级' : '当前层级') : '';
@@ -132,7 +131,7 @@ interface RowProps {
 }
 
 export function LibraryRow(props: RowProps) {
-  useSignals();
+  const t = useTranslation();
   const { item, title, onOpen, onSettings, onDelete, tags = [] } = props;
   const thread = item.kind === 'thread';
   const action = onSettings ? '打开' : thread ? '详情' : '编辑';
@@ -212,7 +211,7 @@ export function LibraryRow(props: RowProps) {
 type PaginationProps = Pick<ListProps, 'page' | 'pageSize' | 'total' | 'onPage' | 'onPageSize'>;
 
 export function LibraryPagination({ page, pageSize, total, onPage, onPageSize }: PaginationProps) {
-  useSignals();
+  const t = useTranslation();
   const pageCount = Math.ceil(total / pageSize);
   function changePage(control: HTMLElement, value: number, update = onPage) {
     const card = control.closest('.list-card');

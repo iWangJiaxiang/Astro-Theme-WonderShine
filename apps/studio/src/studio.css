@@ -1,8 +1,12 @@
+@import '@radix-ui/themes/styles.css';
+@import '@radix-ui/colors/slate.css';
+@import '@radix-ui/colors/slate-dark.css';
 @import './style.css';
 @import './forms.css';
 @import './composer.css';
 @import './workspace.css';
 @import './creation-tools.css';
+@import './styles/theme.css';
 @import './surfaces.css';
 @import './components/design/editor.css';
 @import './components/design/library.css';

@@ -1,3 +1,7 @@
+import { Theme } from '@radix-ui/themes';
+import { Action } from './design/Controls';
+import {useTranslation} from '../i18n';
+import {useSaving} from '../save-preferences';
 import Icon from "./Icon";
 import SaveBar from "./SaveBar";
 import { ErrorNotice } from "./ErrorNotice";
@@ -6,13 +10,13 @@ import { createPortal } from 'react-dom';
 import type { SaveMode } from '../../shared/save';
 import { rememberSaveMode, saveContext, saveModeLabel } from '../save-preferences';
 import { t } from '../i18n';
-import { useSignals } from '../reactivity';
 import { tabStops } from '../modal-layer';
 import { overlayPosition } from '../overlay-position';
 
 type Props = { mode: SaveMode; onModeChange(mode: SaveMode): void; onSave(): void; disabled?: boolean; busy?: boolean; label?: string; showModes?: boolean; dirty?: boolean; canInteract?(): boolean };
 export default function SaveButton({ mode, onModeChange, onSave, disabled, busy, dirty, label, showModes = true, canInteract }: Props) {
-  useSignals();
+  useTranslation();
+  useSaving();
   const alive = useRef(true);
   useLayoutEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const allowed = () => alive.current && (canInteract?.() ?? true);
@@ -72,11 +76,11 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
   }, [open]);
   useEffect(() => { if (busy || !showModes) setOpen(false); }, [busy, showModes]);
   return <SaveBar active={!!(dirty || busy)} busy={busy}><div className="save-button">
-    <button type="button" className="primary save-button-main" disabled={disabled || busy} onClick={() => { if (allowed()) onSave(); }}>
+    <Action tone="primary" type="button" className="primary save-button-main" disabled={disabled || busy} onClick={() => { if (allowed()) onSave(); }}>
       {busy ? t('正在保存…') : label || t(saveModeLabel[mode])}
-    </button>
+    </Action>
     {showModes && (
-      <button
+      <Action tone="primary"
         type="button"
         className="primary save-button-toggle"
         ref={trigger}
@@ -93,9 +97,9 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
       >
         {!dirty && !busy && <span className="save-mode-label">{t('保存方式')}</span>}
         <Icon name="more" size={16} />
-      </button>
+      </Action>
     )}
-    {open && showModes && !busy && createPortal(<div id={id} className="save-mode-menu" role="dialog" aria-label={t('保存方式')} ref={panel} style={{ top: position.top, left: position.left }}
+    {open && showModes && !busy && createPortal(<Theme asChild><div id={id} className="save-mode-menu" role="dialog" aria-label={t('保存方式')} ref={panel} style={{ top: position.top, left: position.left }}
       onKeyDown={event => {
         if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented || !allowed() || !trigger.current) return;
         if ((event.target as HTMLElement).closest('dialog:modal')) return;
@@ -123,6 +127,6 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
       </div>
       <button type="button" className="save-mode-default" disabled={mode === context.defaultMode} onClick={() => { if (!allowed()) return; const remembered = rememberPreference(); if (!allowed()) return; if (remembered) { setOpen(false); trigger.current?.focus(); } else setError(true); }}>{t('将当前方式设为默认')}</button>
       {error && <ErrorNotice source="SaveButton" message="无法记住偏好，请检查本地存储权限" />}
-    </div>, document.body)}
+    </div></Theme>, document.body)}
   </div></SaveBar>;
 }

@@ -66,6 +66,10 @@ export const MediaFolders: Story = {
     </div>
   ),
 };
+export const MobileWriting: Story = {
+  ...documentStory('article', '手机写作 · 聚焦正文显示格式工具栏'),
+  globals: { viewport: { value: '320', isRotated: false } },
+};
 export const Article = documentStory('article', '文章 · 正文与属性');
 export const QuickThread: Story = { name: '动态 · 快速发布', render: () => <ThreadComposer /> };
 export const Thread = documentStory('thread', '动态 · 独立编辑');

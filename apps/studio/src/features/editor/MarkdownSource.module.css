@@ -1,0 +1,25 @@
+.tools { display: none; }
+.writing { min-width: 0; }
+@media (max-width: 760px), (any-pointer: coarse) {
+  .writing.writing textarea { font-size: max(16px, 1rem); scroll-margin-bottom: 64px; }
+  .writing:focus-within .tools {
+    position: fixed;
+    inset-inline: 0;
+    bottom: max(0px, calc(100dvh - var(--native-visible-height, 100dvh) - var(--native-visible-top, 0px)));
+    display: flex;
+    gap: 0;
+    margin: 0;
+    box-sizing: border-box;
+    width: auto;
+    justify-content: space-evenly;
+    overflow-x: auto;
+    padding: 2px env(safe-area-inset-right) max(2px, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+    background: var(--color-panel-solid);
+    border-top: 1px solid var(--gray-5);
+    z-index: 25;
+  }
+  .writing .tools button { box-sizing: border-box; flex: 0 0 44px; min-width: 44px; width: 44px; height: 44px; margin: 0; padding: 0; }
+  :global(.studio-shell):has(.writing:focus-within) :is(:global(.mobile-tabbar), :global(.studio-save-bar[data-active])) {
+    visibility: hidden;
+  }
+}

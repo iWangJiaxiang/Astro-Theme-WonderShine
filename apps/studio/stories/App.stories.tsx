@@ -12,21 +12,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Workspace: Story = {
   name: '工作台与正式导航',
-  beforeEach() {
-    const root = document.documentElement;
-    const appearance = localStorage.getItem('studio-appearance');
-    const scheme = localStorage.getItem('studio-site-scheme');
-    const previousStyle = root.style.cssText;
-    // Let the fixture supply the toolbar theme even after trying the in-app switch.
-    localStorage.setItem('studio-appearance', '{}');
-    return () => {
-      root.style.cssText = previousStyle;
-      if (appearance === null) localStorage.removeItem('studio-appearance');
-      else localStorage.setItem('studio-appearance', appearance);
-      if (scheme === null) localStorage.removeItem('studio-site-scheme');
-      else localStorage.setItem('studio-site-scheme', scheme);
-    };
-  },
   render: (_args, context) => <App key={context.globals.theme} />,
 };
 

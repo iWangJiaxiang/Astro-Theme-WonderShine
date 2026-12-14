@@ -358,6 +358,7 @@ const source = `
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
+import { StudioTheme } from './src/app/StudioTheme';
 import AccountLogin from './platform/AccountLogin';
 import { WorkspacePanel } from './platform/WorkspacePanel';
 import { RefreshHost } from './src/navigation-refresh';
@@ -433,7 +434,7 @@ function WorkspaceFixture() {
 }
 function show(surface) {
   need(root && !retiring, 'fixture');
-  flushSync(() => root.render(surface === 'login' ? <FixtureLogin /> : <WorkspaceFixture />));
+  flushSync(() => root.render(<StudioTheme preview="light">{surface === 'login' ? <FixtureLogin /> : <WorkspaceFixture />}</StudioTheme>));
 }
 window.nativeActions = {
   show,

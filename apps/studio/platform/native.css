@@ -56,7 +56,17 @@ section.native-ai-settings { max-width: 960px; }
 .workspace-sync-card ul { padding-inline-start: 1.25rem; }
 .workspace-sync-card .workspace-status-grid { padding-bottom: 24px; border-bottom: 1px solid var(--studio-line); }
 .workspace-panel .workspace-sync-actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; }
-.account-login-buttons > button, .workspace-panel .workspace-sync-actions > button { flex: 0 1 auto; inline-size: max-content; max-inline-size: 100%; min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; }
+.account-login-buttons > button.ws-action,
+.workspace-panel .workspace-sync-actions > button.ws-action {
+  flex: 0 1 auto;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: max(42px, var(--studio-touch-target, 0px));
+  padding: 10px 18px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 600px) {
   .native-ai-settings .native-ai-form, .workspace-panel .workspace-sync-card { padding: 20px; }
   .native-ai-settings .field { grid-template-columns: 1fr; gap: 8px; }
@@ -65,7 +75,7 @@ section.native-ai-settings { max-width: 960px; }
   .native-ai-actions .primary { flex: 1; }
   .workspace-status-grid { gap: 12px; }
   .workspace-status-grid dt { font-size: 12px; }
-  .workspace-panel .workspace-sync-actions > button { flex-grow: 1; }
+  .workspace-panel .workspace-sync-actions > button.ws-action { flex-grow: 1; }
 }
 
 /* Folder and URL are the primary actions; credentials stay in a disclosure. */
@@ -114,7 +124,7 @@ section.native-ai-settings { max-width: 960px; }
 .account-login { margin-top: 20px; }
 .account-reauthorize { margin-block: 8px; }
 .account-login-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
-.account-login-buttons > button { flex-grow: 1; }
+.account-login-buttons > button.ws-action { flex-grow: 1; }
 .oauth-dialog { width: min(560px, calc(100vw - 24px)); padding: 0; color: var(--wjx-fontcolor); border: 1px solid var(--studio-line); border-radius: 16px; }
 .oauth-dialog .selection-panel { height: auto; min-height: 250px; display: flex; flex-direction: column; }
 .oauth-dialog .notice { margin: 16px; }

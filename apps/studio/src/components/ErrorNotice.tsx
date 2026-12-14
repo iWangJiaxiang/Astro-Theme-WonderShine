@@ -1,9 +1,9 @@
+import { Action } from './design/Controls';
 import { Toast } from "./Toast";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { version } from '../../package.json';
-import { t, type Message } from '../i18n';
+import { useTranslation, type Message } from '../i18n';
 import { containModalFocus } from '../modal-layer';
-import { useSignals } from '../reactivity';
 
 function redact(text: string) {
   return text
@@ -19,7 +19,7 @@ function redact(text: string) {
 type DetailsProps = { message: Message; source: string };
 
 export function ErrorDetails({ message, source }: DetailsProps) {
-  useSignals();
+  const t = useTranslation();
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -64,7 +64,7 @@ export function ErrorDetails({ message, source }: DetailsProps) {
     }
   }
   return <>
-    <button ref={trigger} type="button" className="text-button error-more" aria-haspopup="dialog" onClick={open}>{t('更多')}</button>
+    <Action tone="quiet" ref={trigger} type="button" className="text-button error-more" aria-haspopup="dialog" onClick={open}>{t('更多')}</Action>
     {report && <dialog ref={dialog} className="error-dialog" aria-labelledby={title}
       onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation(); }}
       onCancel={event => { event.stopPropagation(); }}
@@ -73,8 +73,8 @@ export function ErrorDetails({ message, source }: DetailsProps) {
       <textarea ref={reportField} aria-labelledby={title} value={report} readOnly spellCheck={false} />
       {feedback && <Toast key={feedback} severity={feedback === '详情已复制' ? 'success' : 'info'}>{t(feedback)}</Toast>}
       <div className="error-actions">
-        <button type="button" className="secondary" onClick={() => dialog.current?.close()}>{t('关闭')}</button>
-        <button type="button" className="primary" onClick={() => void copy()}>{t('复制详情')}</button>
+        <Action type="button" className="secondary" onClick={() => dialog.current?.close()}>{t('关闭')}</Action>
+        <Action tone="primary" type="button" className="primary" onClick={() => void copy()}>{t('复制详情')}</Action>
       </div>
     </dialog>}
   </>;
@@ -83,7 +83,7 @@ export function ErrorDetails({ message, source }: DetailsProps) {
 export function ErrorNotice({ message, source, prefix, children, className = 'notice error', announce = true }: DetailsProps & {
   prefix?: string; children?: ReactNode; className?: string; announce?: boolean;
 }) {
-  useSignals();
+  const t = useTranslation();
   const content = <>
     <span className="error-summary">{prefix}{redact(t(message))}</span>{children}{' '}<ErrorDetails message={message} source={source} />
   </>;

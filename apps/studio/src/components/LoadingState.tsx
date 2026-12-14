@@ -1,77 +1,33 @@
-import { t } from "../i18n";
-import {
-  classes,
-  component,
-  element,
-  renderList,
-  type StudioComponent,
-} from "../react-component";
-import { onBeforeUnmount, ref } from "../reactivity";
-import "./LoadingState.css";
+import { useEffect, useState } from 'react';
+import { Skeleton, Spinner } from '@radix-ui/themes';
+import { useTranslation } from '../i18n';
+import './LoadingState.css';
 
-type Props = { label: string; compact: boolean };
-type Events = {};
-const LoadingState: StudioComponent<Props, Events> = component<Props, Events>(
-  "LoadingState",
-  (props, emit, expose) => {
-    const slow = ref(false);
-    const timer = setTimeout(() => {
-      slow.value = true;
-    }, 8000);
-    onBeforeUnmount(() => clearTimeout(timer));
-    return () =>
-      element(
-        "div",
-        { className: classes("loading-panel", { compact: props.compact }) },
-        element(
-          "div",
-          {
-            role: "status",
-            "aria-live": "polite",
-            className: classes("loading-caption"),
-          },
-          element("span", {
-            "aria-hidden": "true",
-            className: classes("loading-spinner"),
-          }),
-          element(
-            "div",
-            null,
-            element("strong", null, t(props.label)),
-            element(
-              "p",
-              null,
-              t(
-                slow.value
-                  ? "加载比平时久一些，仍在等待服务器响应。"
-                  : "首次打开可能需要稍等片刻。",
-              ),
-            ),
-          ),
-        ),
-        !props.compact
-          ? element(
-              "div",
-              { "aria-hidden": "true", className: classes("loading-skeleton") },
-              renderList(3).map((row) =>
-                element(
-                  "div",
-                  { key: row, className: classes("skeleton-row") },
-                  element("span", { className: classes("skeleton-icon") }),
-                  element(
-                    "div",
-                    null,
-                    element("span", { className: classes("skeleton-line") }),
-                    element("span", {
-                      className: classes("skeleton-line short"),
-                    }),
-                  ),
-                ),
-              ),
-            )
-          : null,
-      );
-  },
-  { compact: false },
-);
-export default LoadingState;
+export default function LoadingState({ label, compact = false }: { label: string; compact?: boolean }) {
+  const t = useTranslation();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className={compact ? 'loading-panel compact' : 'loading-panel'}>
+      <div role="status" aria-live="polite" className="loading-caption">
+        <Spinner className="loading-spinner" size="3" />
+        <div>
+          <strong>{t(label)}</strong>
+          <p>{t(slow ? '加载比平时久一些，仍在等待服务器响应。' : '首次打开可能需要稍等片刻。')}</p>
+        </div>
+      </div>
+      {!compact && <div aria-hidden="true" className="loading-skeleton">
+        {[1, 2, 3].map(row => <div className="skeleton-row" key={row}>
+          <Skeleton width="38px" height="38px" />
+          <div>
+            <Skeleton width="66%" height="12px" />
+            <Skeleton width="38%" height="9px" />
+          </div>
+        </div>)}
+      </div>}
+    </div>
+  );
+}

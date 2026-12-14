@@ -77,7 +77,7 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   await page.waitForSelector('[name="extra.subscribe.follow_url"]');
   await fill('[name="extra.subscribe.follow_url"]', '/studio-subscription/');
   await click('正文与属性');
-  assert.equal(await page.$eval('[name="extra.in_feed"]', input => input.checked), true);
+  assert.equal(await page.$eval('[role=switch][data-field="extra.in_feed"]', input => input.getAttribute('aria-checked') === 'true'), true);
   const subscriptionBody = await page.$eval('.markdown-source', textarea => textarea.value);
   await fill('.markdown-source', '# Subscription without shortcode'); await click('本地保存');
   await page.waitForFunction(() => document.querySelector('.editor-page > .notice.error')?.textContent.includes('先保存或放弃页面设置'));
@@ -91,7 +91,7 @@ export async function checkPageManagement({ page, base, screenshots, click, head
     input.value = '2020-06-15';
     input.dispatchEvent(new Event('input', { bubbles:true }));
   });
-  await page.$eval('[name="extra.in_feed"]', input => input.scrollIntoView({ block:'center' }));
+  await page.$eval('[role=switch][data-field="extra.in_feed"]', input => input.scrollIntoView({ block:'center' }));
   await page.screenshot({ path: screenshots + '/page-feed-properties.png' });
   const releaseSave = delayNextDocumentSave();
   try {

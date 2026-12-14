@@ -1,7 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { t, type Message } from "./i18n";
-import { useSignals, type Ref } from "./reactivity";
+import { useTranslation, type Message } from "./i18n";
 import Icon from "./components/Icon";
 
 export const RefreshHost = createContext<HTMLElement | null | undefined>(undefined);
@@ -11,7 +10,7 @@ export type GitSyncAction = {
   hint: Message;
   run: (afterSync: (workspaceRefreshed: boolean) => void) => void;
 };
-export const NavigationGitSync = createContext<Ref<GitSyncAction | null> | null>(null);
+export const NavigationGitSync = createContext<GitSyncAction | null>(null);
 
 export function NavigationRefresh({ label, busy, blocked, onRefresh, followsWorkspace = false }: {
   label: string;
@@ -20,9 +19,9 @@ export function NavigationRefresh({ label, busy, blocked, onRefresh, followsWork
   onRefresh: () => void;
   followsWorkspace?: boolean;
 }) {
-  useSignals();
+  const t=useTranslation();
   const host = useContext(RefreshHost);
-  const git = useContext(NavigationGitSync)?.value;
+  const git = useContext(NavigationGitSync);
   const current = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     current.current = busy || blocked ? null : onRefresh;

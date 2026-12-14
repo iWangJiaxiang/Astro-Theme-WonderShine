@@ -1,0 +1,30 @@
+// Android delivers back after the input method has had a chance to dismiss.
+export const mobileBackEvent = 'studio:back';
+
+export function activeOverlay() {
+  const modal = document.activeElement?.closest<HTMLDialogElement>('dialog[open]');
+  return modal ?? [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1)
+    ?? document.querySelector<HTMLElement>('[role=dialog][data-state=open], [role=alertdialog][data-state=open], [role=menu][data-state=open], .save-mode-menu');
+}
+
+export function listenForMobileBack(goBack: () => boolean) {
+  function back(event: Event) {
+    if (event.defaultPrevented) return;
+    const overlay = activeOverlay();
+    if (overlay) {
+      event.preventDefault();
+      if (overlay instanceof HTMLDialogElement) {
+        // Keep native dialogs under their owner's control, including locked sign-in.
+        if (typeof overlay.requestClose === 'function') overlay.requestClose();
+        else if (overlay.dispatchEvent(new Event('cancel', { cancelable: true }))) overlay.close();
+      } else {
+        // Radix routes Escape to its topmost dismissable layer.
+        overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      }
+      return;
+    }
+    if (goBack()) event.preventDefault();
+  }
+  window.addEventListener(mobileBackEvent, back);
+  return () => window.removeEventListener(mobileBackEvent, back);
+}

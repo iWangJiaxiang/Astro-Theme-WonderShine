@@ -49,14 +49,14 @@ dialog[open] {
 
 html[data-native-mobile] { --studio-touch-target: 44px; }
 html[data-native-platform=android] { --studio-touch-target: 48px; }
-html[data-native-mobile] :is(button, select, summary, .choice-tile, .form-switch, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=hidden]):not([type=file])) { min-height: var(--studio-touch-target) !important; }
+html[data-native-mobile] :is(button:not([role=switch]), select, summary, .choice-tile, .form-switch, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=hidden]):not([type=file])) { min-height: var(--studio-touch-target) !important; }
 html[data-native-mobile] :is(.icon-button, .text-button, .save-button-toggle, .directory-disclosure) { min-width: var(--studio-touch-target) !important; }
 html[data-native-mobile] :is(input:not([type=checkbox]):not([type=radio]):not([type=color]), textarea, select, [contenteditable=true]) { font-size: 16px !important; }
 /* These minimums deliberately override compact component styles, not desktop density.
    Apply to the document: dialogs/menus are portaled outside .studio-shell. */
 @media (max-width: 760px), (any-pointer: coarse) {
   :root:not([data-native-mobile]) { --studio-touch-target: 44px; }
-  :is(button, select, summary, .choice-tile, .form-switch, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=hidden]):not([type=file])) { min-height: var(--studio-touch-target) !important; }
+  :is(button:not([role=switch]), select, summary, .choice-tile, .form-switch, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=hidden]):not([type=file])) { min-height: var(--studio-touch-target) !important; }
   :is(.icon-button, .text-button, .save-button-toggle, .directory-disclosure) { min-width: var(--studio-touch-target) !important; }
   :is(input:not([type=checkbox]):not([type=radio]):not([type=color]), textarea, select, [contenteditable=true]) { font-size: 16px !important; }
   .thread-composer :is(.composer-mode-tabs button, .composer-tool, .reference-heading > button, .composer-recovery .text-button, .composer-publish .primary) { min-height: var(--studio-touch-target); }
@@ -83,7 +83,6 @@ html[data-native-mobile] :is(input:not([type=checkbox]):not([type=radio]):not([t
   .field-inline:not(.composer-initial-language):not(.autosave-control) > :nth-child(n) { grid-column: 1; grid-row: auto; }
   .field.form-switch { grid-template-columns: minmax(0, 1fr) auto; }
   .field.form-switch > span { grid-column: 1; grid-row: 1; }
-  .field.form-switch > input[type=checkbox] { grid-column: 2; grid-row: 1; }
   .image-field, .image-field.has-preview,
   .settings-card .image-field, .settings-card .image-field.has-preview,
   .metadata-card .image-field, .metadata-card .image-field.has-preview { grid-template-columns: minmax(0, 1fr); }

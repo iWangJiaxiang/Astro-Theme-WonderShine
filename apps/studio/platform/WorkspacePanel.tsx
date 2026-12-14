@@ -1,3 +1,6 @@
+import { Action } from '../src/components/design/Controls';
+import {useTranslation} from '../src/i18n';
+import {useApiState} from '../src/api';
 import { Toast } from "../src/components/Toast";
 import { WorkspaceFiles } from "../src/components/WorkspaceFiles";
 import { ContentGroupSummary } from "../src/components/ContentGroup";
@@ -11,14 +14,14 @@ import { GitFailure } from './GitFailure';
 import { isGitAuthFailure, nativeGitCredential } from './git-credential';
 import { api, errorMessage, session } from '../src/api';
 import { t, type Message } from '../src/i18n';
-import { useSignals } from '../src/reactivity';
 import { NavigationRefresh } from "../src/navigation-refresh";
 import { notifyWorkspaceChanged } from '../src/workspace-events';
 
 type Operation = 'commit' | 'sync' | 'publish' | 'discard' | 'uncommit' | 'merge';
 
 export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose }: { publishPath?: string; publishWorkspace?: boolean; onClose?: (pushed: boolean) => void } = {}) {
-  useSignals();
+  useTranslation();
+  useApiState();
   const publishing = publishWorkspace || !!publishPath;
   const [status, setStatus] = useState<WorkspaceStatus | null>(null);
   const [message, setMessage] = useState('docs(content): update content');
@@ -160,12 +163,12 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
   const credentialField = credential && (pending === 'sync' || pending === 'publish') &&
     <details className="publish-credential" open={authFailed || !credential.hasToken()}>
       <ContentGroupSummary>{t('仓库登录')}</ContentGroupSummary>
-      {credential.hasToken() && <button type="button" className="text-button" disabled={busy} onClick={async () => {
+      {credential.hasToken() && <Action tone="quiet" type="button" className="text-button" disabled={busy} onClick={async () => {
         setStage('处理中…');
         try { await credential.set(''); setNotice('已移除仓库授权'); setAuthFailed(true); }
         catch (reason) { setError(errorMessage(reason)); }
         finally { setStage(''); }
-      }}>{t('忘记仓库授权')}</button>}
+      }}>{t('忘记仓库授权')}</Action>}
       <label className="field">{t('访问令牌')}<input ref={tokenInput} type="password" disabled={busy} autoComplete="off" placeholder={t('保存到系统凭据存储')} /></label>
     </details>;
   const blocked = status?.canSync === false ? 'App 同步需要 HTTPS 远端；本地保存和提交仍可使用'
@@ -193,10 +196,10 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
       {blocked && !pushed && <ErrorNotice source="WorkspacePanel" message={blocked} />}
       {credentialField}
       <div className="publish-actions">
-        {!pushed && <button className="secondary" disabled={busy} onClick={() => onClose?.(false)}>{t('稍后')}</button>}
-        {pushed ? <button className="primary" onClick={() => onClose?.(true)}>{t('完成')}</button>
-          : <button className="primary" disabled={busy} onClick={() => pending && !blocked ? void action(pending) : void review('publish')}>
-            {t(busy ? stage : blocked ? '刷新状态' : !pending ? '重试' : '确认发布')}</button>}
+        {!pushed && <Action className="secondary" disabled={busy} onClick={() => onClose?.(false)}>{t('稍后')}</Action>}
+        {pushed ? <Action tone="primary" className="primary" onClick={() => onClose?.(true)}>{t('完成')}</Action>
+          : <Action tone="primary" className="primary" disabled={busy} onClick={() => pending && !blocked ? void action(pending) : void review('publish')}>
+            {t(busy ? stage : blocked ? '刷新状态' : !pending ? '重试' : '确认发布')}</Action>}
       </div>
     </dialog>;
   }
@@ -211,7 +214,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
       <dl className="workspace-status-grid"><div><dt>{t('本地修改')}</dt><dd>{status.changes}</dd></div><div><dt>{t('待推送提交')}</dt><dd>{status.ahead}</dd></div><div><dt>{t('远端新提交（上次获取）')}</dt><dd>{status.behind}</dd></div></dl>
         {status.diverged && status.canMerge && <p>{t(mergeNotice)}</p>}
         {status.canResolveMerge && status.diverged && !status.dirty &&
-          <button type="button" className="secondary" disabled={busy || !!pending} onClick={() => void review('merge')}>{t('处理合并冲突')}</button>}
+          <Action type="button" className="secondary" disabled={busy || !!pending} onClick={() => void review('merge')}>{t('处理合并冲突')}</Action>}
         {manualMerge && <ErrorNotice source="WorkspacePanel" message="双方都有新提交。请先在 Git 工具中合并，本地内容会保留。" />}
         <label className="field"><span>{t('提交说明')}</span><input disabled={busy || !!pending} value={message} maxLength={500} onChange={event => setMessage(event.target.value)} /></label>
         {status.canSync === false && <p className="muted small">{t('App 同步需要 HTTPS 远端；本地保存和提交仍可使用')}</p>}
@@ -221,11 +224,11 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
         </details>}
         {status.managedChanges?.length === 0 && <p className="muted small">{t('没有待提交的托管文件。')}</p>}
         {status.changes !== status.managedChanges?.length && <ErrorNotice source="WorkspacePanel" message="存在托管范围以外的修改，请先在 Git 工具中处理再同步。" />}
-        <div className="row workspace-sync-actions"><button className={status.dirty ? "primary" : "secondary"} disabled={busy || !!pending || !status.managedChanges?.length || !message.trim()} onClick={() => void review('commit')}>{t('本地保存')}</button><button className={status.dirty ? "secondary" : "primary"} disabled={busy || !!pending || status.dirty || manualMerge || status.canSync === false} onClick={() => void review('sync')}>{t('同步 Git')}</button><button className="secondary" disabled={busy || !!pending || !status.managedChanges?.length || status.changes !== status.managedChanges.length || !message.trim() || manualMerge || status.canSync === false} onClick={() => void review('publish')}>{t('保存并同步')}</button></div>
+        <div className="row workspace-sync-actions"><Action tone={status.dirty ? "primary" : "secondary"} className={status.dirty ? "primary" : "secondary"} disabled={busy || !!pending || !status.managedChanges?.length || !message.trim()} onClick={() => void review('commit')}>{t('本地保存')}</Action><Action tone={status.dirty ? "secondary" : "primary"} className={status.dirty ? "secondary" : "primary"} disabled={busy || !!pending || status.dirty || manualMerge || status.canSync === false} onClick={() => void review('sync')}>{t('同步 Git')}</Action><Action className="secondary" disabled={busy || !!pending || !status.managedChanges?.length || status.changes !== status.managedChanges.length || !message.trim() || manualMerge || status.canSync === false} onClick={() => void review('publish')}>{t('保存并同步')}</Action></div>
         <p className="muted small">{t('只包含已保存的托管文件，可能包含其他文章和草稿。同步会推送当前分支已有提交，不推送保存分支，也不代表网站已部署。')}</p>
         <div className="row">
-        {status.canUncommit && <button type="button" className="secondary danger workspace-discard" disabled={busy || !!pending || !status.ahead || !status.remoteHead} onClick={() => void review('uncommit')}>{t('清空待推送记录')}</button>}
-        {status.canDiscard && <button type="button" className="secondary danger workspace-discard" disabled={busy || !!pending} onClick={() => void review('discard')}>{t('还原工作区')}</button>}
+        {status.canUncommit && <Action type="button" className="secondary danger workspace-discard" disabled={busy || !!pending || !status.ahead || !status.remoteHead} onClick={() => void review('uncommit')}>{t('清空待推送记录')}</Action>}
+        {status.canDiscard && <Action type="button" className="secondary danger workspace-discard" disabled={busy || !!pending} onClick={() => void review('discard')}>{t('还原工作区')}</Action>}
         </div>
         {pending && <dialog ref={dialog} className="publish-dialog workspace-confirm" aria-labelledby="workspace-confirm-heading"
           onCancel={event => { if (event.target === event.currentTarget) { event.preventDefault(); if (!busy) setPending(null); } }}>
@@ -253,8 +256,8 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
           {(pending === 'sync' || pending === 'publish') && blocked && <ErrorNotice source="WorkspacePanel" message={blocked} />}
           {operationNotice}
           {credentialField}
-          <div className="publish-actions"><button className={pending === 'discard' || pending === 'uncommit' ? "primary destructive" : "primary"} disabled={busy || (pending === 'merge' && Object.keys(choices).length !== status.mergeFiles?.length) || (!!blocked && (pending === 'sync' || pending === 'publish'))} onClick={() => void action(pending)}>{busy ? t('处理中…') : t(pending === 'merge' ? '提交本地合并' : '确认执行')}</button>
-          <button className="secondary" disabled={busy} onClick={() => setPending(null)}>{t('取消')}</button></div>
+          <div className="publish-actions"><Action tone={pending === "discard" || pending === "uncommit" ? "danger" : "primary"} className={pending === 'discard' || pending === 'uncommit' ? "primary destructive" : "primary"} disabled={busy || (pending === 'merge' && Object.keys(choices).length !== status.mergeFiles?.length) || (!!blocked && (pending === 'sync' || pending === 'publish'))} onClick={() => void action(pending)}>{busy ? t('处理中…') : t(pending === 'merge' ? '提交本地合并' : '确认执行')}</Action>
+          <Action className="secondary" disabled={busy} onClick={() => setPending(null)}>{t('取消')}</Action></div>
         </dialog>}
     </div>}
   </section>;

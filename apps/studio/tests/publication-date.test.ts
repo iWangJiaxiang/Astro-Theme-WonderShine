@@ -22,9 +22,9 @@ test('publication editing rejects incomplete or invalid timestamps required by t
 
 test('publication summary shows seconds while inputs retain millisecond precision', () => {
   const source = readFileSync(new URL('../src/components/PublicationDateField.tsx', import.meta.url), 'utf8');
-  assert.ok(source.includes('parts.value.time.slice(0, 8)'));
-  assert.ok(source.includes('step: "0.001"'));
-  assert.ok(source.includes('zone(parts.value.zone)'));
+  assert.ok(source.includes('parts.time.slice(0, 8)'));
+  assert.ok(source.includes('step="0.001"'));
+  assert.ok(source.includes('zone(parts.zone)'));
   const value = '2026-10-27T09:12:34.123+05:30';
   assert.equal(publicationDateValue(publicationDateDraft(value)), value);
 });

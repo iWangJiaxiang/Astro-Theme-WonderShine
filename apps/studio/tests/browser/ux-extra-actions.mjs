@@ -1,3 +1,4 @@
+import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -73,6 +74,7 @@ export async function captureExtraActions({browser, base, origin, capture, passw
   const asset = join(site, 'content/articles/ux-language-set/notes.txt');
   await writeFile(asset, 'Retained attachment.\n', {flag:'wx'});
   await withExtraPage({browser, origin, password}, async page => {
+    await expandQuickThread(page);
     const topicTitle = await checkTopics(page, capture);
     const nav = label => clickButton(page, '.sidebar nav button', label);
     const choose = chooser(page);

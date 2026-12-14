@@ -1,9 +1,10 @@
+import { studioStyles } from './studio-styles.mjs';
 import { fixtureAssetPlugin } from './fixture-asset-plugin.mjs';
 import { appChildImport } from './app-child-import.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
@@ -13,18 +14,7 @@ import puppeteer from 'puppeteer-core';
 export async function checkDashboardPreview(browser) {
   const studio = fileURLToPath(new URL('../../', import.meta.url));
   const screenshots = join(studio, 'test-results');
-  // Match App + main.ts stylesheet order without invoking a CSS build. The
-  // isolated fixture has no rich editor, so its Vditor-only import is omitted.
-  const stylesheets = [
-    'platform/native.css', 'platform/mobile.css',
-    '../../packages/theme/styles/components/common/variables.css',
-    'src/style.css', 'src/forms.css', 'src/composer.css', 'src/workspace.css',
-    'src/creation-tools.css', 'src/accessibility.css',
-  ];
-  const iconFont = await readFile(join(studio, '../../packages/theme/assets/icon/fonts/icomoon.woff'));
-  const css = (await Promise.all(stylesheets.map(path => readFile(join(studio, path), 'utf8')))).join('\n')
-    .replace(/^@import ['"](?:\.\.\/\.\.\/\.\.\/packages\/theme\/styles\/components\/common\/variables\.css|vditor\/dist\/index\.css)['"];\s*$/gm, '')
-    .replace("url('../../../packages/theme/assets/icon/fonts/icomoon.woff')", `url('data:font/woff;base64,${iconFont.toString('base64')}')`);
+  const css = await studioStyles(true);
   await mkdir(screenshots, { recursive: true });
   const fixture = await build({
     stdin: { resolveDir: fileURLToPath(new URL('../../', import.meta.url)), loader: 'tsx', contents: `
@@ -62,7 +52,7 @@ window.fixture = {
 createRoot(document.getElementById('root')).render(<App />);
 ` },
     bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false,
-    loader: { '.css': 'empty' },
+    loader: { '.css': 'empty', '.module.css': 'empty' },
     plugins: [fixtureAssetPlugin(), { name: 'isolate-app-children', setup(build) {
       build.onResolve({ filter: /^\.\.?\// }, args => {
         const child = appChildImport(args);
@@ -130,6 +120,19 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     await resolve('/content', 'Fresh first');
     await page.waitForFunction(() => document.querySelector('.home-grid')?.textContent.includes('Fresh first'));
     assert.equal(await page.$('[data-dashboard-preview]'), null);
+
+    // Returning to a loaded home must not move the quick composer under a tap.
+    const quickTop = () => page.$eval('[data-quick-thread]', node => node.getBoundingClientRect().top);
+    const topBeforeRefresh = await quickTop();
+    await page.evaluate(() => window.fixture.changed());
+    await pending('/bootstrap?refresh=1');
+    await resolve('/bootstrap?refresh=1');
+    await pending('/content?refresh=1');
+    await page.waitForSelector('.home-grid[aria-busy=true]');
+    assert.equal(await page.$('.home-grid .loading-panel'), null);
+    assert.equal(await quickTop(), topBeforeRefresh);
+    await resolve('/content?refresh=1', 'Fresh first');
+    await page.waitForSelector('.home-grid[aria-busy=false]');
 
     // Sync refresh keeps a dirty active editor mounted and passes no preview baseline.
     await page.click('.home-grid .content-row');

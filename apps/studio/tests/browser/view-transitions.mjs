@@ -1,3 +1,4 @@
+import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 
 export async function checkViewTransitions({ page, click, fill, heading }) {
@@ -18,6 +19,7 @@ export async function checkViewTransitions({ page, click, fill, heading }) {
   const frames = () => probe.evaluate(record => record.frames());
 
   const dashboardTitle = await page.$eval('.home-grid .content-row strong', node => node.textContent);
+  await expandQuickThread(page);
   await page.waitForSelector('.thread-composer .markdown-source');
   await fill('.thread-composer .markdown-source', 'Keep this unsaved dashboard draft.');
   page.removeAllListeners('dialog');

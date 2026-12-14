@@ -28,12 +28,8 @@ import { installMobileShell } from './platform/mobile';
 // Preserve App + main.ts cascade, including the real stylesheet imports.
 import './platform/native.css';
 import './platform/mobile.css';
-import './src/style.css';
-import './src/forms.css';
-import './src/composer.css';
-import './src/workspace.css';
-import './src/creation-tools.css';
-import './src/accessibility.css';
+import './src/studio.css';
+import { StudioTheme } from './src/app/StudioTheme';
 locale.value = 'en';
 const disposeShell = installMobileShell(false);
 const longPath = ${JSON.stringify(longPath)};
@@ -43,8 +39,8 @@ const tags = ['a', 'b', 'c'].map(value => ({ value, label: value.toUpperCase() }
 const updates = {};
 function Field({ name, initial, ...props }) {
   const [value, setValue] = useState(initial);
-  return <SelectionField {...props} name={name} modelValue={value}
-    onUpdateModelValue={next => { updates[name] = (updates[name] || 0) + 1; setValue(next); }} />;
+  return <SelectionField {...props} name={name} value={value}
+    onChange={next => { updates[name] = (updates[name] || 0) + 1; setValue(next); }} />;
 }
 let setLocked, setShowModes, finishCreate;
 function ChangingControls() {
@@ -52,8 +48,8 @@ function ChangingControls() {
   const [references, setReferences] = useState(Array.from({ length: 11 }, (_, i) => ({ kind: 'external', url: 'https://example.com/' + i, title: String(i) })));
   setLocked = lock; setShowModes = showModes;
   return <main>
-    <PublicationDateField modelValue="2026-11-25" disabled={locked} onUpdateModelValue={() => updates.date = 1} />
-    <ArticleReferences modelValue={references} items={[]} language="en" disabled={locked} onUpdateModelValue={value => { updates.reference = 1; setReferences(value); }} />
+    <PublicationDateField value="2026-11-25" disabled={locked} onChange={() => updates.date = 1} />
+    <ArticleReferences value={references} items={[]} language="en" disabled={locked} onChange={value => { updates.reference = 1; setReferences(value); }} />
     <Field name="chips" label="Selected topics" initial={['a','b','c']} multiple options={tags} />
     <Field name="create" label="Topic" initial={[]} multiple options={[]} disabled={locked}
       createOption={title => new Promise(resolve => { finishCreate = () => resolve({ value: 'new', label: title }); })} />
@@ -88,13 +84,13 @@ function manyTags() {
     get value() { choiceReads++; return 'tag-' + i; }, label: 'Tag ' + i,
   }));
   const selected = [...Array.from({ length: 500 }, (_, i) => 'tag-' + (500 + i)), 'legacy'];
-  root.render(<Field name="large-tags" label="Tags" initial={selected} options={options} multiple compact />);
+  root.render(<StudioTheme><Field name="large-tags" label="Tags" initial={selected} options={options} multiple compact /></StudioTheme>);
 }
 const root = createRoot(document.getElementById('root'));
-root.render(<Fixture />);
+root.render(<StudioTheme><Fixture /></StudioTheme>);
 window.selectionFixture = {
   manyTags, choiceReads() { return choiceReads; },
-  changing() { root.render(<ChangingControls />); },
+  changing() { root.render(<StudioTheme><ChangingControls /></StudioTheme>); },
   lock(value) { setLocked(value); }, showModes(value) { setShowModes(value); },
   finishCreate() { finishCreate(); },
   resizePlain(size) { resizePlain(size); },

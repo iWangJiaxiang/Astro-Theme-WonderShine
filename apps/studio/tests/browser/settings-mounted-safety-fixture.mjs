@@ -73,9 +73,8 @@ function completionProbe(source, file, names) {
       need(!found.has(name) && node.body && node.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword));
       if (file === 'api.ts') need(ts.isSourceFile(node.parent));
       else {
-        need(ts.isBlock(node.parent) && ts.isArrowFunction(node.parent.parent));
-        const call = node.parent.parent.parent;
-        need(ts.isCallExpression(call) && call.arguments[0]?.getText(tree) === JSON.stringify(file === 'App.tsx' ? 'App' : file === 'components/SettingsView.tsx' ? 'SettingsView' : 'DocumentEditor'));
+        const owner = file === 'App.tsx' ? 'App' : file === 'components/SettingsView.tsx' ? 'SettingsView' : 'DocumentEditor';
+        need(ts.isBlock(node.parent) && ts.isFunctionDeclaration(node.parent.parent) && node.parent.parent.name?.text === owner);
       }
       found.add(name);
       const kind = file === 'api.ts' ? name : file === 'components/SettingsView.tsx' ? 'settings-' + name : file + ':' + name;
@@ -90,16 +89,19 @@ function completionProbe(source, file, names) {
 }
 
 function observeSettings(source) {
-  const setup = '  (props, emit, expose) => {';
-  source = exact(source, setup, setup + '\n    const __mountedOwner = globalThis.__mountedTrace.owner();\n    onBeforeUnmount(() => globalThis.__mountedTrace.retire(__mountedOwner));');
-  // Match the approved setup/render anchors, never wildcard business function
-  // bodies or install a replacement ownership check.
-  source = exact(source, '    return () => <>\n', `    globalThis.__mountedTrace.model(__mountedOwner, () => ({ values: values.value, baseline: baseline.value,
-      revision: settings.value?.revision ?? null, dirty: dirty.value, busy: busy.value, error: error.value,
-      message: message.value, branchPending: branchPending.value, savedBranch: savedBranch.value,
-      unknown: unknownSaveObligation.value, saveMode: saveMode.value }),
+  const setup = 'export default function SettingsView(props: Props) {';
+  source = exact(source, setup, setup + `
+    const [__mountedOwner] = useState(() => globalThis.__mountedTrace.owner());
+    useLayoutEffect(() => () => globalThis.__mountedTrace.retire(__mountedOwner), []);`);
+  const heading = '  const Heading = props.singleGroup';
+  source = exact(source, heading, `  useLayoutEffect(() => {
+    globalThis.__mountedTrace.model(__mountedOwner, () => ({ values: live.current.values, baseline: live.current.baseline,
+      revision: live.current.settings?.revision ?? null, dirty: derived.dirty, busy: live.current.busy, error: live.current.error,
+      message: live.current.message, branchPending: live.current.branchPending, savedBranch: live.current.savedBranch,
+      unknown: live.current.unknownSaveObligation, saveMode: live.current.saveMode }),
       { save, reload, load, relations: loadRelations });
-    return () => <>\n`);
+  }, []);
+` + heading);
   const tree = ts.createSourceFile('SettingsView.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const edits = [], counts = { persist: 0, text: 0, structured: 0 }, emits = new Map();
   const capture = (node, kind) => {
@@ -108,25 +110,23 @@ function observeSettings(source) {
     edits.push([node.getStart(tree), node.end, `globalThis.__mountedTrace.capture(__mountedOwner, ${JSON.stringify(kind)}, ${original}${kind === 'persist' ? '' : ', field.path'})`]);
   };
   const visit = node => {
-    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'emit') {
-      const kind = node.arguments[0]?.getText(tree); emits.set(kind, (emits.get(kind) || 0) + 1);
+    if (ts.isCallExpression(node) && /^props\.on(Dirty|Saved|Exit|ChangeLanguage|DefaultLanguageChanged)$/.test(node.expression.getText(tree))) {
+      const handler = node.expression.getText(tree).slice('props.on'.length);
+      const kind = JSON.stringify(handler[0].toLowerCase() + handler.slice(1));
+      emits.set(kind, (emits.get(kind) || 0) + 1);
       const original = node.getText(tree);
-      edits.push([node.getStart(tree), node.end, `(globalThis.__mountedTrace.notification(__mountedOwner, !alive, ${node.arguments.map(arg => arg.getText(tree)).join(', ')}), ${original})`]);
+      const args = [kind, ...node.arguments.map(arg => arg.getText(tree))].join(', ');
+      edits.push([node.getStart(tree), node.end, `(globalThis.__mountedTrace.notification(__mountedOwner, !runtime.alive, ${args}), ${original})`]);
     }
-    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'watch' && node.arguments[0]?.getText(tree) === '[values, baseline, overrideModes, () => settings.value?.revision]') {
-      need(ts.isArrowFunction(node.arguments[1])); capture(node.arguments[1], 'persist');
+    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'useLayoutEffect' && node.arguments[1]?.getText(tree) === '[snapshot.values, snapshot.baseline, snapshot.overrideModes, snapshot.settings?.revision]') {
+      need(ts.isArrowFunction(node.arguments[0])); capture(node.arguments[0], 'persist');
     }
-    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'element' && ['FormField', 'ValueEditor'].includes(node.arguments[0]?.getText(tree))) {
-      const props = node.arguments[1]; need(props && ts.isObjectLiteralExpression(props));
-      const updates = props.properties.filter(p => ts.isPropertyAssignment(p) && p.name.getText(tree) === 'onUpdateModelValue');
+    if (ts.isJsxSelfClosingElement(node) && ['FormField', 'ValueEditor'].includes(node.tagName.getText(tree))) {
+      const updates = node.attributes.properties.filter(p => ts.isJsxAttribute(p) && p.name.getText(tree) === 'onChange');
       need(updates.length === 1);
-      // Capture inside the satisfies expression, preserving the original function
-      // object supplied to React. No business callback is wrapped or suppressed.
-      let fn = updates[0].initializer;
-      if (ts.isSatisfiesExpression(fn)) fn = fn.expression;
-      while (ts.isParenthesizedExpression(fn)) fn = fn.expression;
-      need(ts.isArrowFunction(fn));
-      capture(fn, node.arguments[0].getText(tree) === 'FormField' ? 'text' : 'structured');
+      const fn = updates[0].initializer?.expression;
+      need(fn && ts.isArrowFunction(fn));
+      capture(fn, node.tagName.getText(tree) === 'FormField' ? 'text' : 'structured');
     }
     ts.forEachChild(node, visit);
   };
@@ -153,7 +153,7 @@ function observeSaveButton(source) {
   const edits = [], found = new Set();
   const visit = node => {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-      if (node.tagName.getText(tree) === 'button') {
+      if (['button', 'Action'].includes(node.tagName.getText(tree))) {
         const attrs = node.attributes.properties;
         const named = name => attrs.find(a => ts.isJsxAttribute(a) && a.name.getText(tree) === name);
         const className = named('className')?.initializer?.getText(tree);
@@ -189,7 +189,7 @@ export async function bundleMountedSafety() {
     const built = await build({
       stdin: { resolveDir: studio, sourcefile: 'settings-mounted-safety-fixture.tsx', loader: 'tsx', contents: fixtureSource(mode) },
       bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false, logLevel: 'silent',
-      define: { 'process.env.NODE_ENV': '"development"' }, loader: { '.css': 'empty' },
+      define: { 'process.env.NODE_ENV': '"development"' }, loader: { '.css': 'empty', '.module.css': 'empty' },
       plugins: [fixtureAssetPlugin(), {
         name: 'mounted-settings-exact-observers',
         setup(builder) {
@@ -224,12 +224,12 @@ export async function bundleMountedSafety() {
           builder.onLoad({ filter: /.*/, namespace: 'mounted-child-observer' }, args => ({ loader: 'tsx', resolveDir: studio, contents: `
 import React, { useEffect } from 'react';
 import Real from './src/components/${args.path}';
-import { component } from './src/react-component';
-import { inject } from './src/reactivity';
 import { formContext } from './src/form-context';
-const ContextObserver = component('MountedContextObserver', () => {
-  globalThis.__mountedTrace.context(inject(formContext)); return () => null;
-});
+function ContextObserver() {
+  const context = React.useContext(formContext);
+  React.useLayoutEffect(() => { globalThis.__mountedTrace.context(context); }, [context]);
+  return null;
+}
 export default function Observed(props) {
   useEffect(() => { const id = globalThis.__mountedTrace.child(${JSON.stringify(args.path)}, props.name); return () => globalThis.__mountedTrace.childGone(id); }, []);
   return <><ContextObserver /><Real {...props} /></>;
@@ -251,8 +251,8 @@ import React, { useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { session, authenticationEpoch, identityEpoch, apiTransportGeneration, setApiTransport, pendingMutations, reauthentication } from './src/api';
-import { component, element } from './src/react-component';
-import { useSignals, batch, computed, watch } from './src/reactivity';
+import { createElement } from 'react';
+import {useApiState, connectionTransaction} from './src/api';
 import { setLocale, t } from './src/i18n';
 import { configureSaving, saveContext } from './src/save-preferences';
 ${mode === 'direct' ? "import SettingsView from './src/components/SettingsView';\nimport LanguageSwitcher from './src/components/LanguageSwitcher';" : ''}
@@ -465,19 +465,18 @@ function capabilityPack() {
 function render() {
   ${mode === 'direct' ? 'root.render(<><LanguageSwitcher /><SettingsView key="stable-owner" group={group} language={language} embedded={!!language} onDirty={value => note("dirty", value)} onSaved={() => note("saved", true)} /></>);' : mode === 'app' ? 'root.render(<App />);' : 'root.render(<><Compatibility /><Bridge /></>);'}
 }
-let compatNodes, compatSetup = 0, compatCommits = 0, compatStop;
+let compatNodes, compatSetup = 0, compatCommits = 0;
 function Compatibility() {
-  useSignals();
+  useApiState();
   useLayoutEffect(() => { compatCommits++; });
   useLayoutEffect(() => () => { compatUnmounts++; }, []);
   return <output id="compat">{session.value?.identity.name}:{authenticationEpoch.value}:{identityEpoch.value}</output>;
 }
-const Bridge = component('SessionBridge', () => {
-  compatSetup++;
-  const label = computed(() => session.value?.identity.name);
-  compatStop = watch(label, () => {});
-  return () => element('output', { id: 'bridge' }, label.value);
-});
+function Bridge() {
+  useApiState();
+  useLayoutEffect(() => { compatSetup++; }, []);
+  return <output id="bridge">{session.value?.identity.name}</output>;
+}
 window.mountedSafety = {
   start(id) {
     need(!root && id >= 1 && id <= 19); caseID = id; setLocale('zh-CN');
@@ -581,21 +580,21 @@ window.mountedSafety = {
     const a = authenticationEpoch.value, i = identityEpoch.value, g = apiTransportGeneration.value, previous = session.value;
     if (kind === 'session') session.value = identity();
     else if (kind === 'identity') session.value.identity = { ...session.value.identity };
-    else if (kind === 'csrf' || kind === 'expires') batch(() => { const old = session.value[kind]; session.value[kind] = kind === 'csrf' ? 'next' : old + 1; need(authenticationEpoch.value === a + 1, 'epoch'); session.value[kind] = old; need(authenticationEpoch.value === a + 2, 'epoch'); });
+    else if (kind === 'csrf' || kind === 'expires') connectionTransaction(() => { const old = session.value[kind]; session.value[kind] = kind === 'csrf' ? 'next' : old + 1; need(authenticationEpoch.value === a + 1, 'epoch'); session.value[kind] = old; need(authenticationEpoch.value === a + 2, 'epoch'); });
     else if (kind === 'id' || kind === 'method') {
-      batch(() => { const old = session.value.identity[kind]; session.value.identity[kind] = kind === 'id' ? 'other' : 'oidc'; need(identityEpoch.value === i + 1, 'epoch'); session.value.identity[kind] = old; need(identityEpoch.value === i + 2, 'epoch'); if (pack) capabilityPack(); });
+      connectionTransaction(() => { const old = session.value.identity[kind]; session.value.identity[kind] = kind === 'id' ? 'other' : 'oidc'; need(identityEpoch.value === i + 1, 'epoch'); session.value.identity[kind] = old; need(identityEpoch.value === i + 2, 'epoch'); if (pack) capabilityPack(); });
       return;
     }
     else if (kind === 'null') {
-      batch(() => { session.value = null; need(identityEpoch.value === i + 1, 'epoch'); session.value = previous; need(identityEpoch.value === i + 2, 'epoch'); if (pack) capabilityPack(); });
+      connectionTransaction(() => { session.value = null; need(identityEpoch.value === i + 1, 'epoch'); session.value = previous; need(identityEpoch.value === i + 2, 'epoch'); if (pack) capabilityPack(); });
       return;
     }
     else if (kind === 'same-transport') {
-      batch(() => { setApiTransport(transport); need(apiTransportGeneration.value === g + 1, 'epoch'); if (pack) capabilityPack(); setApiTransport(transport); need(apiTransportGeneration.value === g + 2, 'epoch'); });
+      connectionTransaction(() => { setApiTransport(transport); need(apiTransportGeneration.value === g + 1, 'epoch'); if (pack) capabilityPack(); setApiTransport(transport); need(apiTransportGeneration.value === g + 2, 'epoch'); });
       return;
     }
     else if (kind === 'default-transport') {
-      batch(() => {
+      connectionTransaction(() => {
         setApiTransport(); need(apiTransportGeneration.value === g + 1, 'epoch');
         if (pack) { saveButtonGuards(); capabilityPack(); }
         setApiTransport(transport); need(apiTransportGeneration.value === g + 2, 'epoch');
@@ -624,7 +623,7 @@ window.mountedSafety = {
   },
   checkCurrentRelations() {
     need(contexts.length === 1, 'observer'); const c = contexts[0];
-    need(!c.loading.value && !c.error.value && c.posts.value.length === 6 && c.posts.value.every(p => p.value.includes('current')), 'relations');
+    need(!c.loading && !c.error && c.posts.length === 6 && c.posts.every(p => p.value.includes('current')), 'relations');
   },
   checkForcedCurrent() { const r = jobs.filter(j => j.kind === 'content').at(-1); need(r.refresh && r.csrf === session.value.csrf && r.generation === apiTransportGeneration.value, 'transport'); },
   checkCounts(expected) {
@@ -671,7 +670,7 @@ window.mountedSafety = {
     const current = session.value, oldIdentity = current.identity, a = authenticationEpoch.value, i = identityEpoch.value;
     if (kind === 'name') { current.identity.name = 'Renamed'; need(authenticationEpoch.value === a && identityEpoch.value === i, 'epoch'); }
     else if (kind === 'equal') { session.value = current; current.identity = oldIdentity; current.csrf = current.csrf; current.expires = current.expires; need(session.value === current && current.identity === oldIdentity && authenticationEpoch.value === a, 'compatibility'); }
-    else if (kind === 'batch') batch(() => { const old = current.csrf; current.csrf = 'next'; need(authenticationEpoch.value === a + 1, 'epoch'); current.csrf = old; need(authenticationEpoch.value === a + 2 && identityEpoch.value === i, 'epoch'); });
+    else if (kind === 'batch') connectionTransaction(() => { const old = current.csrf; current.csrf = 'next'; need(authenticationEpoch.value === a + 1, 'epoch'); current.csrf = old; need(authenticationEpoch.value === a + 2 && identityEpoch.value === i, 'epoch'); });
     else fail('matrix');
     for (const counter of [authenticationEpoch, identityEpoch, apiTransportGeneration]) need(!Reflect.set(counter, 'value', -1), 'epoch');
     need(session.value === current && current.identity === oldIdentity, 'compatibility');
@@ -685,7 +684,7 @@ window.mountedSafety = {
     need(!exitFault, 'exit-command');
   },
   releaseAll() { for (const job of jobs) { if (!job.released) release(job.id, { status: 502 }); if (job.decode && !job.jsonReleased) job.decode(); } },
-  forget() { for (const [name, fn] of Object.entries(originals)) Storage.prototype[name] = fn; window.removeEventListener('unhandledrejection', onUnhandled); compatStop?.(); },
+  forget() { for (const [name, fn] of Object.entries(originals)) Storage.prototype[name] = fn; window.removeEventListener('unhandledrejection', onUnhandled); },
 };
 `;
 }

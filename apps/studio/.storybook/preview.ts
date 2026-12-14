@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { StudioTheme } from '../src/app/StudioTheme';
 import type { Preview } from '@storybook/react-vite';
 import '../src/studio.css';
 import { setLocale } from '../src/i18n';
@@ -18,21 +20,18 @@ const preview: Preview = {
       },
     },
   },
-  initialGlobals: { theme: 'light' },
+  initialGlobals: { theme: 'light', viewport: { value: '390', isRotated: false } },
   decorators: [
-    (Story, context) => {
-      const root = document.documentElement;
-      root.dataset.theme = context.globals.theme;
-      root.classList.toggle('dark-theme', context.globals.theme === 'dark');
-      return Story();
-    },
+    (Story, context) => createElement(StudioTheme, {
+      key: context.globals.theme, preview: context.globals.theme, children: createElement(Story),
+    }),
   ],
   parameters: {
     layout: 'fullscreen',
     options: { storySort: { order: ['Components', 'Lists', 'Editors', 'Patterns', 'Design'] } },
     viewport: {
       options: Object.fromEntries(
-        [320, 390, 760, 761, 768, 1024, 1440].map((width) => [
+        [320, 360, 390, 430, 760, 761, 768, 1024, 1440].map((width) => [
           String(width),
           { name: width + ' px', styles: { width: width + 'px', height: width < 760 ? '844px' : '900px' } },
         ]),

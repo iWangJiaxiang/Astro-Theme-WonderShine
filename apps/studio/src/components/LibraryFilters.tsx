@@ -1,6 +1,7 @@
+import {useTranslation} from '../i18n';
+import {useSaving} from '../save-preferences';
 import { languageName, locale, t } from '../i18n';
 import type { LibraryKind, LibrarySort } from '../library-state';
-import { useSignals } from '../reactivity';
 import { nonDraftStatusLabel } from '../save-preferences';
 import { Action } from './design/Controls';
 import Icon from './Icon';
@@ -60,7 +61,8 @@ function FilterSelect({ name, label, icon, value, tone, options, onSelect }: Sel
 }
 
 export default function LibraryFilters(props: FilterProps) {
-  useSignals();
+  useTranslation();
+  useSaving();
   const localized = props.kind === 'thread' || props.kind === 'topic';
   const languageField = localized ? 'thread-language' : 'library-language';
   const statusField = localized ? 'thread-status' : 'status';
@@ -121,7 +123,8 @@ export default function LibraryFilters(props: FilterProps) {
 }
 
 export function ClearLibraryFilters({ searchId, onClear }: { searchId: string; onClear: () => void }) {
-  useSignals();
+  useTranslation();
+  useSaving();
   return (
     <Action
       tone="quiet"

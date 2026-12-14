@@ -1,13 +1,14 @@
+import { Action } from './design/Controls';
 import { useEffect, useRef, useState } from 'react';
 import { WorkspacePanel } from '../../platform/WorkspacePanel';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import { api, workspaceWrite } from '../api';
-import { t } from '../i18n';
-import { useSignals, watch } from '../reactivity';
+import { useTranslation } from '../i18n';
+import {subscribeWrites} from '../api';
 import { subscribeWorkspaceChanged } from '../workspace-events';
 
 export default function HeaderPublish({ disabled }: { disabled: boolean }) {
-  useSignals();
+  const t = useTranslation();
   const [pending, setPending] = useState(false);
   const [open, setOpen] = useState(false);
   const checkStatus = useRef<() => void>(() => {});
@@ -31,7 +32,7 @@ export default function HeaderPublish({ disabled }: { disabled: boolean }) {
       if (!document.querySelector('.publish-dialog[open]')) refresh();
     }
     checkStatus.current = refresh;
-    const stopWrites = watch(workspaceWrite, write => {
+    const stopWrites = subscribeWrites(() => { const write=workspaceWrite;
       if (write?.path === '/workspace/publish' || write?.path === '/workspace/sync') {
         ++sequence;
         clearTimeout(timer);
@@ -54,8 +55,8 @@ export default function HeaderPublish({ disabled }: { disabled: boolean }) {
     };
   }, []);
   return <>
-    {(pending || open) && <button type="button" className="primary header-publish" disabled={disabled}
-      aria-haspopup="dialog" onClick={() => setOpen(true)}>{t('发布')}</button>}
+    {(pending || open) && <Action type="button" className="header-publish" disabled={disabled}
+      aria-haspopup="dialog" onClick={() => setOpen(true)}>{t('发布')}</Action>}
     {open && <WorkspacePanel publishWorkspace onClose={() => { setOpen(false); checkStatus.current(); }} />}
   </>;
 }

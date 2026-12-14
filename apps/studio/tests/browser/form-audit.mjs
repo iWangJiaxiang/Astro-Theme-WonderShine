@@ -159,7 +159,7 @@ try {
     }
   }
   if (uxCapture && ['dashboard', 'new-article-editor', 'article-editor', 'settings-theme'].includes(name)) {
-    try { await captureKeyboard(page, screenshots, name, process.env.STUDIO_UX_STAGE || 'before'); }
+    try { await captureKeyboard(page, screenshots, name); }
     catch (error) { errors.push(name + ': ' + error.message); console.error(error); }
   }
   if (uxCapture) await writeFile(join(screenshots, 'report.json'), JSON.stringify({commit:process.env.GITHUB_SHA, fixture:'site-fixture', records, errors}, null, 2));
@@ -186,9 +186,14 @@ try {
  await startup.goto(origin, { waitUntil: 'load' });
  const darkFirstPaint = await startup.evaluate(() => document.querySelector('#app')?.childElementCount === 0
    && document.documentElement.dataset.theme === 'dark'
-   && getComputedStyle(document.documentElement).backgroundColor === 'rgb(24, 23, 29)');
+   && getComputedStyle(document.documentElement).backgroundColor === 'rgb(17, 17, 19)');
  if (!darkFirstPaint) throw new Error('Saved dark mode must paint the canvas before React starts');
- await startup.evaluate(() => localStorage.removeItem('studio-theme'));
+ const migrated = await startup.evaluate(() => {
+   const saved = JSON.parse(localStorage.getItem('studio-appearance'));
+   localStorage.removeItem('studio-appearance');
+   return saved?.['extra.style.color_scheme'] === 'dark' && localStorage.getItem('studio-theme') === null;
+ });
+ if (!migrated) throw new Error('Existing device theme was not migrated');
  await startup.close();
  if (uxCapture) {
    await page.goto(origin,{waitUntil:'domcontentloaded'});
@@ -240,13 +245,8 @@ try {
     await page.type(search, 'fixture-no-matching-content');
     await page.waitForSelector('.content-library .empty-state');
     await capture('library-article-empty');
-    if ((process.env.STUDIO_UX_STAGE || 'before') === 'before') {
-      await page.$eval(search, field => field.select());
-      await page.keyboard.press('Backspace');
-    } else {
-      await page.locator('.content-library .empty-state button').click();
-      await page.waitForFunction(selector => document.activeElement?.matches(selector), {}, search);
-    }
+    await page.locator('.content-library .empty-state button').click();
+    await page.waitForFunction(selector => document.activeElement?.matches(selector), {}, search);
     await page.waitForSelector('.content-library .content-row');
     assert.equal(await page.$eval(search, field => field.value), '');
     await capture('library-article-recovered');

@@ -1,9 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { batch, effect } from '@preact/signals-react';
-import { computed, watch, type Ref } from '../src/reactivity';
 import { createSessionBoundary, type SessionBoundary, type SessionState } from '../src/session-boundary';
 
+function observe<T>(boundary:SessionBoundary, read:()=>T, record:(value:T,previous:T)=>void){
+ let previous=read();
+ return boundary.subscribe(()=>{
+  const next=read();
+  if(Array.isArray(next) && Array.isArray(previous) ? next.every((item,index)=>Object.is(item,(previous as unknown[])[index])) : Object.is(next,previous))return;
+  const before=previous;
+  previous=next;
+  record(next,before);
+ });
+}
+function observeImmediately(boundary:SessionBoundary, read:()=>void){
+ read();
+ return boundary.subscribe(read);
+}
 const sample = (id = 'A'): SessionState => ({
   identity: { id, name: 'Editor', method: 'password' }, csrf: 'synthetic', expires: Number.MAX_SAFE_INTEGER,
 });
@@ -14,7 +26,7 @@ function invalid(action: () => unknown) {
 
 test('structural ref API, stable proxies, self assignment and copied external aliases', () => {
   const boundary = createSessionBoundary();
-  const session: Ref<SessionState | null> = boundary.session;
+  const session: SessionBoundary['session'] = boundary.session;
   assert.equal(session.value, null);
   session.value = null;
   assert.deepEqual(epochs(boundary), [0, 0]);
@@ -46,7 +58,7 @@ test('plain authority records every batched session and field roundtrip synchron
   const { session } = boundary;
   session.value = sample();
   const original = session.value!;
-  batch(() => {
+  boundary.transaction(() => {
     session.value = sample('B');
     assert.deepEqual(epochs(boundary), [2, 2]);
     session.value = original;
@@ -87,7 +99,7 @@ test('identity replacement is an auth boundary; detached identities and sessions
   let invalidations = 0, notifications = 0;
   const boundary = createSessionBoundary({ invalidate: () => { invalidations++; } });
   boundary.session.value = sample();
-  const stop = watch(() => boundary.authenticationEpoch, () => { notifications++; });
+  const stop = observe(boundary, () => boundary.authenticationEpoch, () => { notifications++; });
   const current = boundary.session.value!;
   const oldIdentity = current.identity;
   const input = { ...oldIdentity };
@@ -147,7 +159,7 @@ test('strict data schema rejects without invoking accessors, changing state or p
   const boundary = createSessionBoundary({ invalidate: () => { invalidations++; } });
   boundary.session.value = sample();
   const before = boundary.session.value;
-  const stop = watch(() => JSON.stringify(boundary.session.value), () => { notifications++; });
+  const stop = observe(boundary, () => JSON.stringify(boundary.session.value), () => { notifications++; });
   const invalidInputs: unknown[] = [
     undefined, false, 1, 'private-input', [], {},
     { ...sample(), extra: 'private-input' },
@@ -226,32 +238,32 @@ test('reflection cannot replace fields, poison prototypes, seal or freeze owned 
   assert.deepEqual(epochs(boundary), [1, 1]);
 });
 
-test('real watch/computed track active scalar, name, descriptor and epoch reads', () => {
+test('session subscribers observe active scalar, name, descriptor and epoch changes', () => {
   const boundary = createSessionBoundary();
   boundary.session.value = sample();
   const current = boundary.session.value!;
   const identity = current.identity;
-  const label = computed(() => `${identity.name}:${current.csrf}`);
+  const label = () => `${identity.name}:${current.csrf}`;
   const observed: string[] = [];
   const descriptorNames: string[] = [];
   const authority: number[] = [];
   const stops = [
-    watch(label, value => observed.push(value)),
-    watch(() => Object.getOwnPropertyDescriptor(identity, 'name')!.value as string, value => descriptorNames.push(value)),
-    watch(() => boundary.authenticationEpoch, value => authority.push(value)),
+    observe(boundary, label, value => observed.push(value)),
+    observe(boundary, () => Object.getOwnPropertyDescriptor(identity, 'name')!.value as string, value => descriptorNames.push(value)),
+    observe(boundary, () => boundary.authenticationEpoch, value => authority.push(value)),
   ];
   current.identity.name = 'Renamed';
-  assert.equal(label.value, 'Renamed:synthetic');
+  assert.equal(label(), 'Renamed:synthetic');
   assert.deepEqual(observed, ['Renamed:synthetic']);
   assert.deepEqual(descriptorNames, ['Renamed']);
   assert.deepEqual(epochs(boundary), [1, 1]);
-  batch(() => {
+  boundary.transaction(() => {
     current.csrf = 'next';
     current.csrf = 'synthetic';
     assert.equal(boundary.authenticationEpoch, 3);
   });
   assert.deepEqual(authority, [3], 'coalesced publication must retain both boundaries');
-  assert.equal(label.value, 'Renamed:synthetic');
+  assert.equal(label(), 'Renamed:synthetic');
   const before = observed.length;
   boundary.session.value = sample('B');
   identity.name = 'Detached';
@@ -260,15 +272,15 @@ test('real watch/computed track active scalar, name, descriptor and epoch reads'
   for (const stop of stops) stop();
 });
 
-test('signal effects subscribe through the single publication revision', () => {
+test('session subscribers receive one notification per transaction', () => {
   const boundary = createSessionBoundary();
   const renders: string[] = [];
-  const stop = effect(() => {
+  const stop = observeImmediately(boundary, () => {
     renders.push(`${boundary.session.value?.identity.name ?? 'none'}:${boundary.identityEpoch}`);
   });
   boundary.session.value = sample();
   boundary.session.value!.identity.name = 'Renamed';
-  batch(() => {
+  boundary.transaction(() => {
     boundary.session.value = sample('B');
     boundary.session.value = sample();
     assert.deepEqual(epochs(boundary), [3, 3]);
@@ -301,7 +313,7 @@ test('invalidation reentry sees committed authority and cannot be overwritten by
   } });
   boundary.session.value = sample();
   const published: Array<{ epochs: number[]; id: string | undefined }> = [];
-  const stop = watch(() => boundary.authenticationEpoch, () => {
+  const stop = observe(boundary, () => boundary.authenticationEpoch, () => {
     published.push({ epochs: epochs(boundary), id: boundary.session.value?.identity.id });
   });
   reenter = true;
@@ -342,13 +354,13 @@ test('hook and notification exceptions never roll back committed state', () => {
   let fail = true;
   const boundary = createSessionBoundary({ invalidate: () => { if (fail) throw failure; } });
   let publications = 0;
-  const stop = watch(() => boundary.authenticationEpoch, () => { publications++; });
+  const stop = observe(boundary, () => boundary.authenticationEpoch, () => { publications++; });
   assert.throws(() => { boundary.session.value = sample(); }, error => error === failure);
   assert.equal(boundary.session.value!.identity.id, 'A');
   assert.deepEqual(epochs(boundary), [1, 1]);
   assert.equal(publications, 1);
   fail = false;
-  const stopThrowing = watch(() => boundary.authenticationEpoch, () => { throw failure; });
+  const stopThrowing = observe(boundary, () => boundary.authenticationEpoch, () => { throw failure; });
   assert.throws(() => { boundary.session.value = sample('B'); }, error => error === failure);
   assert.equal(boundary.session.value!.identity.id, 'B');
   assert.deepEqual(epochs(boundary), [2, 2]);
@@ -368,7 +380,7 @@ test('a throwing outer invalidation cannot overwrite a nested committed owner', 
   } });
   boundary.session.value = sample();
   const published: number[] = [];
-  const stop = watch(() => boundary.authenticationEpoch, value => published.push(value));
+  const stop = observe(boundary, () => boundary.authenticationEpoch, value => published.push(value));
   armed = true;
   assert.throws(() => { boundary.session.value = sample('B'); }, error => error === failure);
   assert.equal(boundary.session.value!.identity.id, 'C');
@@ -382,7 +394,7 @@ test('notification reentry publishes the newest commit without rolling authority
   boundary.session.value = sample();
   const observed: number[] = [];
   let reentered = false;
-  const stop = watch(() => boundary.authenticationEpoch, value => {
+  const stop = observe(boundary, () => boundary.authenticationEpoch, value => {
     observed.push(value);
     if (!reentered) {
       reentered = true;
@@ -404,13 +416,13 @@ test('direct and App-style multi-source watches distinguish replacements from st
   const direct: Array<{ next: SessionState | null; previous: SessionState | null }> = [];
   const multiple: Array<{ next: Snapshot; previous: Snapshot }> = [];
   const stops = [
-    watch(session, (next, previous) => { direct.push({ next, previous }); }),
-    watch([
-      session,
-      () => session.value?.identity.id,
-      () => session.value?.identity.method,
-      () => session.value?.csrf,
-      () => session.value?.expires,
+    observe(boundary, () => session.value, (next, previous) => { direct.push({ next, previous }); }),
+    observe(boundary, () => [
+      session.value,
+      session.value?.identity.id,
+      session.value?.identity.method,
+      session.value?.csrf,
+      session.value?.expires,
     ] as const, (next, previous) => { multiple.push({ next, previous }); }),
   ];
   session.value = sample();
@@ -481,7 +493,7 @@ test('descriptor normalization reentry can detach the outer identity setter with
   const detached = boundary.session.value!;
   const oldIdentity = detached.identity;
   const published: number[] = [];
-  const stop = watch(() => boundary.authenticationEpoch, value => published.push(value));
+  const stop = observe(boundary, () => boundary.authenticationEpoch, value => published.push(value));
   const descriptorKeys: PropertyKey[] = [];
   let reentered = false;
   const input = new Proxy(sample('B').identity, {
@@ -518,7 +530,7 @@ test('descriptor normalization reentry compares the outer identity with the late
     const oldIdentity = current.identity;
     let nestedIdentity: SessionState['identity'] | undefined;
     const published: number[][] = [];
-    const stop = watch(() => boundary.authenticationEpoch, () => { published.push(epochs(boundary)); });
+    const stop = observe(boundary, () => boundary.authenticationEpoch, () => { published.push(epochs(boundary)); });
     const descriptorKeys: PropertyKey[] = [];
     let reentered = false;
     const input = new Proxy(sample(outerId).identity, {
@@ -558,7 +570,7 @@ test('illegal input descriptors fail without rolling back an independent commit 
   const detached = boundary.session.value!;
   const oldIdentity = detached.identity;
   const published: number[] = [];
-  const stop = watch(() => boundary.authenticationEpoch, value => published.push(value));
+  const stop = observe(boundary, () => boundary.authenticationEpoch, value => published.push(value));
   const descriptorKeys: PropertyKey[] = [];
   let reentered = false;
   // A finite Proxy trap may execute JS; descriptor normalization is not a sandbox.
@@ -593,7 +605,7 @@ test('session-reading effects receive no notifications from detached sessions or
   const current = boundary.session.value!;
   const oldIdentity = current.identity;
   const renders: Array<SessionState | null> = [];
-  const stop = effect(() => { renders.push(boundary.session.value); });
+  const stop = observeImmediately(boundary, () => { renders.push(boundary.session.value); });
   assert.equal(renders.length, 1);
   current.identity = { ...oldIdentity };
   assert.equal(renders.length, 2, 'an active identity replacement publishes even with the same session reference');
@@ -633,7 +645,7 @@ test('rejected freeze, seal and preventExtensions leave normal id and csrf write
     const current = boundary.session.value!;
     const identity = current.identity;
     const observed: string[] = [];
-    const stop = watch(() => `${boundary.session.value!.identity.id}:${boundary.session.value!.csrf}`, value => observed.push(value));
+    const stop = observe(boundary, () => `${boundary.session.value!.identity.id}:${boundary.session.value!.csrf}`, value => observed.push(value));
     for (const target of [current, identity]) {
       invalid(() => reject(target));
       assert.equal(Object.isExtensible(target), true);

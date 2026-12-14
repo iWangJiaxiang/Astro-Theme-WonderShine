@@ -112,8 +112,8 @@ const root = createRoot(document.getElementById('root'));
 const storageKey = () => 'studio-settings:password:settings-relations:' + group + ':' + (language || 'default');
 sessionStorage.clear();
 function render() { root.render(<><LanguageSwitcher />{mounted ? <SettingsView key={group + ':' + (language || 'default')} group={group} language={language} embedded={!!language} onDirty={value => dirtyEvents.push(value)} /> : null}</>); }
-const model = context => ({ loading: context.loading.value, error: typeof context.error.value === 'string' ? context.error.value : context.error.value.key,
-  posts: context.posts.value.map(item => item.value), links: context.links.value.map(item => item.value), unresolved: context.unresolved.value.length });
+const model = context => ({ loading: context.loading, error: typeof context.error === 'string' ? context.error : context.error.key,
+  posts: context.posts.map(item => item.value), links: context.links.map(item => item.value), unresolved: context.unresolved.length });
 window.relations = {
   start() { flushSync(render); },
   arm(value = true) { armed = value; },
@@ -155,7 +155,7 @@ window.relations = {
 };
 ` },
     bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false,
-    loader: { '.css': 'empty' },
+    loader: { '.css': 'empty', '.module.css': 'empty' },
     plugins: [fixtureAssetPlugin(), {
       name: 'settings-relations-completion-and-consumer-observers',
       setup(builder) {
@@ -173,13 +173,12 @@ window.relations = {
           loader: 'tsx', resolveDir: studio, contents: `
 import React from 'react';
 import RealFormField from './src/components/FormField';
-import { component } from './src/react-component';
-import { inject } from './src/reactivity';
 import { formContext } from './src/form-context';
-const Observer = component('RelationsContextConsumer', () => {
-  globalThis.__relationsTrace.capture(inject(formContext));
-  return () => null;
-});
+function Observer() {
+  const context = React.useContext(formContext);
+  React.useLayoutEffect(() => { globalThis.__relationsTrace.capture(context); }, [context]);
+  return null;
+}
 export default function ObservedField(props) { return <><Observer /><RealFormField {...props} /></>; }
 `,
         }));

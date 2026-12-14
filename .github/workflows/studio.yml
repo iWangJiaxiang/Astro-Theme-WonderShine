@@ -244,6 +244,9 @@ jobs:
       - run: npm ci
         id: install
       - run: npm run typecheck -w @wondershine/studio
+      - run: npm run build-storybook -w @wondershine/studio
+        env:
+          STORYBOOK_DISABLE_TELEMETRY: "1"
       - run: npm test -w @wondershine/studio
       - name: Measure content response operation budgets
         run: npx --no-install tsx --test tests/responsiveness-budgets.test.ts

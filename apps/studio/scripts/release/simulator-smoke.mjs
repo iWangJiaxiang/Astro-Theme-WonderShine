@@ -98,7 +98,8 @@ try {
         for (let x = 0; x < info.width; x++) {
           const offset = (y * info.width + x) * info.channels;
           const [r, g, b] = data.subarray(offset, offset + 3);
-          const accent = dark ? r - b > 75 && g - b > 45 : b - r > 75 && b - g > 45;
+          // A clean install uses the Studio blue in both appearance modes.
+          const accent = b - r > 75 && b - g > 45;
           width = accent ? width + 1 : 0;
           if (width > info.width * 0.55) { painted = true; break; }
         }

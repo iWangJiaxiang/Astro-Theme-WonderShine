@@ -1,11 +1,11 @@
+import { Button, Switch, TextField } from '@radix-ui/themes';
 import { StatusBadge, type StatusLabel } from './StatusBadge';
-import { useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { t } from '../../i18n';
-import { useSignals } from '../../reactivity';
+import { useId, useRef, type ComponentPropsWithRef, type ReactNode } from 'react';
+import { useTranslation } from '../../i18n';
 import Icon from '../Icon';
 import './design.css';
 
-type ActionProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+type ActionProps = Omit<ComponentPropsWithRef<typeof Button>, 'color' | 'variant'> & {
   tone?: 'primary' | 'secondary' | 'danger' | 'quiet';
   icon?: string;
   busy?: boolean;
@@ -20,18 +20,20 @@ export function Action({
   className = '',
   ...props
 }: ActionProps) {
-  useSignals();
+  const t = useTranslation();
   return (
-    <button
+    <Button
       type="button"
+      color={tone === 'primary' ? undefined : tone === 'danger' ? 'red' : 'gray'}
+      variant={tone === 'primary' ? 'solid' : tone === 'quiet' ? 'ghost' : 'surface'}
       {...props}
-      className={`ws-action ws-${tone} ${className}`}
+      className={`ws-action ${className}`}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
     >
       {icon && <Icon name={icon} size={17} />}
       {busy ? t('处理中…') : children}
-    </button>
+    </Button>
   );
 }
 
@@ -45,7 +47,7 @@ interface SearchFieldProps {
 }
 
 export function SearchField({ id, className = 'ws-search', label, placeholder, value, onChange }: SearchFieldProps) {
-  useSignals();
+  const t = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   function clear() {
     onChange('');
@@ -53,9 +55,7 @@ export function SearchField({ id, className = 'ws-search', label, placeholder, v
   }
 
   return (
-    <div className={className}>
-      <Icon name="search" size={18} />
-      <input
+    <TextField.Root className={className}
         ref={input}
         id={id}
         type="search"
@@ -69,9 +69,12 @@ export function SearchField({ id, className = 'ws-search', label, placeholder, v
           event.stopPropagation();
           clear();
         }}
-      />
-      {value && <Action tone="quiet" icon="close" aria-label={t('清空搜索')} onClick={clear} />}
-    </div>
+    >
+      <TextField.Slot><Icon name="search" size={16} /></TextField.Slot>
+      {value && <TextField.Slot side="right">
+        <Action tone="quiet" icon="close" aria-label={t('清空搜索')} onClick={clear} />
+      </TextField.Slot>}
+    </TextField.Root>
   );
 }
 
@@ -151,15 +154,15 @@ export function SwitchField({ label, checked, name, disabled, hint, className = 
   const hintId = useId();
   return (
     <label className={`field checkbox-field form-switch ${className}`.trim()}>
-      <input
-        type="checkbox"
-        role="switch"
+      <Switch
+        size="3"
+        data-field={name}
         name={name}
         disabled={disabled}
         aria-label={label}
         aria-describedby={hint ? hintId : undefined}
         checked={checked}
-        onChange={(event) => onChange(event.currentTarget.checked)}
+        onCheckedChange={onChange}
       />
       <span>
         {label}

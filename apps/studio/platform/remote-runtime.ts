@@ -1,6 +1,6 @@
 import { fetch as nativeFetch } from '@tauri-apps/plugin-http';
 import { setApiTransport } from '../src/api';
-import { ref } from '../src/reactivity';
+import {invalidateMediaImages} from '../src/media-store';
 import { setMediaResolver, MAX_UPLOAD_SIZE } from '../shared/media';
 import { validateMediaPath } from '../core/media-validation';
 import { createRemoteTransport } from './remote-transport';
@@ -9,13 +9,12 @@ import { readRemoteMedia } from './remote-media';
 /** Remote mode has no repository checkout; only editor recovery drafts live locally. */
 export async function connectRemoteWorkspace(address: string, onDisconnect: () => void, workspaceId?: string): Promise<() => void> {
   const images = new Map<string, string>();
-  const imageVersion = ref(0);
   let generation = 0;
   let mediaRequests = new AbortController();
   const waiting: (() => void)[] = [];
   let active = 0;
   let disposed = false;
-  const clear = () => { waiting.length = 0; mediaRequests.abort(); mediaRequests = new AbortController(); generation++; for (const value of images.values()) if (value.startsWith('blob:')) URL.revokeObjectURL(value); images.clear(); imageVersion.value++; };
+  const clear = () => { waiting.length = 0; mediaRequests.abort(); mediaRequests = new AbortController(); generation++; for (const value of images.values()) if (value.startsWith('blob:')) URL.revokeObjectURL(value); images.clear(); invalidateMediaImages(); };
   const dispose = () => {
     if (disposed) return;
     disposed = true; transport.dispose(); clear(); setMediaResolver(); setApiTransport();
@@ -33,7 +32,6 @@ export async function connectRemoteWorkspace(address: string, onDisconnect: () =
   }
   setMediaResolver(path => {
     if (disposed) return placeholder;
-    void imageVersion.value;
     validateMediaPath(path);
     const cached = images.get(path);
     if (cached) return cached;
@@ -46,7 +44,7 @@ export async function connectRemoteWorkspace(address: string, onDisconnect: () =
         .then(response => readRemoteMedia(response, MAX_UPLOAD_SIZE, signal)).catch(() => null).then(blob => {
           if (current !== generation || disposed) return;
           images.set(path, blob ? URL.createObjectURL(blob) : 'data:,');
-          imageVersion.value++;
+          invalidateMediaImages();
         }).finally(() => { active--; pump(); });
     });
     pump();

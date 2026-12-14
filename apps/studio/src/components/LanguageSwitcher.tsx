@@ -1,40 +1,13 @@
-import { languageName, locale, setLocale, t } from "../i18n";
-import {
-  classes,
-  component,
-  domEvent,
-  element,
-  type StudioComponent,
-} from "../react-component";
+import { languageName, locale, setLocale, useTranslation } from '../i18n';
 
-type Props = {};
-type Events = {};
-const LanguageSwitcher: StudioComponent<Props, Events> = component<
-  Props,
-  Events
->(
-  "LanguageSwitcher",
-  (props, emit, expose) => {
-    return () =>
-      element(
-        "label",
-        { className: classes("language-switcher") },
-        element("span", { className: classes("sr-only") }, t("界面语言")),
-        element("span", { className: classes("language-short"), "aria-hidden": true }, languageName(locale.value)),
-        element(
-          "select",
-          {
-            value: locale.value,
-            "aria-label": t("界面语言"),
-            onChange: domEvent(($event: Event) => {
-              setLocale(($event.target as HTMLSelectElement).value);
-            }),
-          },
-          element("option", { value: "en" }, languageName("en")),
-          element("option", { value: "zh-CN" }, "简体中文"),
-        ),
-      );
-  },
-  {},
-);
-export default LanguageSwitcher;
+export default function LanguageSwitcher() {
+  const t = useTranslation();
+  return <label className="language-switcher">
+    <span className="sr-only">{t('界面语言')}</span>
+    <span className="language-short" aria-hidden="true">{languageName(locale.value)}</span>
+    <select value={locale.value} aria-label={t('界面语言')} onChange={event => setLocale(event.currentTarget.value)}>
+      <option value="en">{languageName('en')}</option>
+      <option value="zh-CN">简体中文</option>
+    </select>
+  </label>;
+}

@@ -18,6 +18,7 @@ window.ready = (async () => {
   createRoot(document.getElementById('root')).render(<LegacyRecovery />);
 })();
 ` }, bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false,
+    loader: { '.css': 'empty' },
   });
   const page = await browser.newPage(), errors = [];
   page.on('pageerror', error => errors.push(error.message));
