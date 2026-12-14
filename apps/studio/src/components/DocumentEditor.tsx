@@ -1438,12 +1438,12 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                   compact
                   icon="tag"
                   {...termCreation('taxonomies.tags')}
-                  modelValue={values.value['taxonomies.tags'] || []}
+                  value={values.value['taxonomies.tags'] || []}
                   options={choices.value['taxonomies.tags'] || []}
                   disabled={busy.value || choicesLoading.value}
                   name="taxonomies.tags"
                   label={t('标签')}
-                  onUpdateModelValue={($event) => {
+                  onChange={($event) => {
                     values.value['taxonomies.tags'] = $event;
                   }}
                 />
@@ -1452,12 +1452,12 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                   multiple
                   compact
                   icon="hash"
-                  modelValue={values.value['extra.topics'] || []}
+                  value={values.value['extra.topics'] || []}
                   options={topicChoices.value}
                   disabled={busy.value || choicesLoading.value || !!choicesError.value}
                   name="extra.topics"
                   label={t('话题')}
-                  onUpdateModelValue={($event) => {
+                  onChange={($event) => {
                     values.value['extra.topics'] = $event;
                   }}
                 />
@@ -1692,11 +1692,11 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                 ) : null}
                 {isThread && (
                   <ArticleReferences
-                    modelValue={values.value['extra.references']}
+                    value={values.value['extra.references']}
                     items={topicItems.value}
                     language={documentLanguage.value}
                     disabled={busy.value || choicesLoading.value}
-                    onUpdateModelValue={(references: Json) => {
+                    onChange={(references: Json) => {
                       values.value['extra.references'] = references;
                     }}
                   />
@@ -1705,12 +1705,12 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                   <SelectionField
                     {...topicSelection.value}
                     multiple
-                    modelValue={values.value['extra.topics'] || []}
+                    value={values.value['extra.topics'] || []}
                     options={topicChoices.value}
                     disabled={busy.value || choicesLoading.value || !!choicesError.value}
                     name="extra.topics"
                     label={t('关联话题')}
-                    onUpdateModelValue={($event) => {
+                    onChange={($event) => {
                       values.value['extra.topics'] = $event;
                     }}
                   />
@@ -1727,19 +1727,19 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     {field.kind === 'structured' ? (
                       <ChoiceSelect
                         {...termCreation(field.path)}
-                        modelValue={values.value[field.path] ?? field.default}
+                        value={values.value[field.path] ?? field.default}
                         options={choices.value[field.path] || []}
                         disabled={choicesLoading.value}
                         name={field.path}
                         label={t(field.label)}
                         hint={t('在「标签与分类」中管理选项。')}
-                        onUpdateModelValue={($event) => {
+                        onChange={($event) => {
                           values.value[field.path] = $event;
                         }}
                       />
                     ) : documentChoices[field.path] ? (
                       <SelectionField
-                        modelValue={
+                        value={
                           field.path === 'generate_feeds'
                             ? String(values.value[field.path] ?? 'inherit')
                             : values.value[field.path]
@@ -1755,7 +1755,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                               ? t('留空时使用站点默认设置。')
                               : undefined
                         }
-                        onUpdateModelValue={($event) => {
+                        onChange={($event) => {
                           if (field.path === 'generate_feeds') {
                             values.value[field.path] = $event === 'inherit' ? null : $event === 'true';
                           } else {
@@ -1765,15 +1765,15 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                       />
                     ) : isThread && field.path === 'date' ? (
                       <PublicationDateField
-                        modelValue={values.value.date}
+                        value={values.value.date}
                         disabled={busy.value}
-                        onUpdateModelValue={($event) => {
+                        onChange={($event) => {
                           values.value.date = $event;
                         }}
                       />
                     ) : (
                       <FormField
-                        modelValue={values.value[field.path] ?? field.default}
+                        value={values.value[field.path] ?? field.default}
                         name={field.path}
                         label={isTopic && field.path === 'extra.cover' ? t('话题封面') : t(field.label)}
                         kind={field.kind}
@@ -1790,7 +1790,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                         }
                         documentPath={props.path}
                         required={field.path === 'date' && !isSection && !article && !isPage}
-                        onUpdateModelValue={($event) => {
+                        onChange={($event) => {
                           if (article && field.path === 'date') dateEdits.value++;
                           values.value[field.path] = $event;
                         }}

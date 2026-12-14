@@ -354,7 +354,7 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                     <div className="media-filter-control">
                       <span aria-hidden="true">{t('图片来源')}</span>
                       <SelectionField
-                        modelValue={source.value}
+                        value={source.value}
                         name="media-source"
                         label={t('图片来源')}
                         compact
@@ -372,7 +372,7 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                             label: t('内容配图'),
                           },
                         ]}
-                        onUpdateModelValue={($event) => {
+                        onChange={($event) => {
                           source.value = String($event);
                         }}
                       />
@@ -381,13 +381,13 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
                   <div className="media-filter-control">
                     <span aria-hidden="true">{t('文件夹')}</span>
                     <SelectionField
-                      modelValue={folder.value}
+                      value={folder.value}
                       allowCustomValues={false}
                       name="media-folder"
                       label={t('文件夹')}
                       compact
                       options={folders.value}
-                      onUpdateModelValue={($event) => {
+                      onChange={($event) => {
                         folder.value = String($event);
                       }}
                     />

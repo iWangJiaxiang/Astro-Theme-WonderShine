@@ -39,7 +39,7 @@ import {
 import { formContext } from '../form-context';
 import { languageName, locale, t, type Message } from '../i18n';
 import { classes, component, Fragment, type StudioComponent } from '../react-component';
-import { batch, computed, onBeforeUnmount, inject, provide, ref, shallowRef, watch } from '../reactivity';
+import { batch, computed, onBeforeUnmount, inject, ref, shallowRef, watch } from '../reactivity';
 import FormField from './FormField';
 import LoadingState from './LoadingState';
 import ValueEditor from './ValueEditor';
@@ -236,14 +236,14 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
       },
       ...links.value.filter((item) => item.value !== '/'),
     ]);
-    provide(formContext, {
+    const form = {
       unresolved,
       posts,
       links: siteLinks,
       values,
       loading: relationsLoading,
       error: relationsError,
-    });
+    };
     async function loadRelations(refresh = false) {
       if (!canInteract()) return;
       const id = ++relationsRequestId,
@@ -1250,7 +1250,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
       !headerBack && <PageBackButton label={t('工作台')} className="settings-exit" onClick={exit} />;
     const Heading = props.singleGroup ? 'h2' : props.embedded ? 'h3' : 'h1';
     return () => (
-      <>
+      <formContext.Provider value={form}>
         {!props.embedded && ownsInstance() && (
           <NavigationRefresh
             label="刷新页面"
@@ -1411,18 +1411,18 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                             {field.kind === 'structured' ? (
                               <div className="full-width">
                                 <ValueEditor
-                                  modelValue={values.value[field.path]}
+                                  value={values.value[field.path]}
                                   name={field.path}
                                   label={t(field.label)}
                                   sprite={String(values.value['skill.svg_sprite'] || '')}
-                                  onUpdateModelValue={($event) => {
+                                  onChange={($event) => {
                                     if (canInteract()) values.value[field.path] = $event;
                                   }}
                                 />
                               </div>
                             ) : (
                               <FormField
-                                modelValue={values.value[field.path]}
+                                value={values.value[field.path]}
                                 name={field.path}
                                 label={t(field.label)}
                                 kind={field.kind}
@@ -1438,7 +1438,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                                   'full-width':
                                     field.kind === 'textarea' || field.path === 'extra.robots.allow',
                                 })}
-                                onUpdateModelValue={($event) => {
+                                onChange={($event) => {
                                   if (!canInteract()) return;
                                   if (
                                     field.path === 'extra.theme.channel' ||
@@ -1507,7 +1507,7 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
         ) : (
           <LoadingState label="正在读取配置…" />
         )}
-      </>
+      </formContext.Provider>
     );
   },
   {},

@@ -20,7 +20,7 @@ import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from '../react
 import ChoicePreview from './ChoicePreview';
 import Icon from './Icon';
 type Props = {
-  modelValue: Json | undefined;
+  value: Json | undefined;
   options: Choice[];
   name: string;
   label: string;
@@ -47,7 +47,7 @@ function choiceLabel(option: Choice) {
   );
 }
 type Events = {
-  'update:modelValue': [value: string | string[]];
+  'change': [value: string | string[]];
 };
 const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
   'SelectionField',
@@ -69,10 +69,10 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
     const query = computed(() => search.value.trim().replace(/\s+/gu, ' '));
     const selected = computed(() =>
       props.multiple
-        ? Array.isArray(props.modelValue)
-          ? props.modelValue.filter((v): v is string => typeof v === 'string' && !!v)
+        ? Array.isArray(props.value)
+          ? props.value.filter((v): v is string => typeof v === 'string' && !!v)
           : []
-        : [String(props.modelValue ?? '')],
+        : [String(props.value ?? '')],
     );
     watch(
       selected,
@@ -156,7 +156,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
         : [value];
     }
     function publish(values: string[]) {
-      if (!props.disabled) emit('update:modelValue', props.multiple ? values : (values[0] ?? ''));
+      if (!props.disabled) emit('change', props.multiple ? values : (values[0] ?? ''));
     }
     let releasePosition = () => {};
     function positionMenu(menu: HTMLDialogElement) {

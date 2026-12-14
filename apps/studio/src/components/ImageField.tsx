@@ -9,7 +9,7 @@ import { useSignals } from '../reactivity';
 import Icon from './Icon';
 import MediaPicker from './MediaPicker';
 type Props = {
-  modelValue: string;
+  value: string;
   name: string;
   label: string;
   hint?: string;
@@ -18,7 +18,7 @@ type Props = {
   disabled?: boolean;
   preview: boolean;
   className?: string;
-  onUpdateModelValue(value: string): void;
+  onChange(value: string): void;
 };
 
 export default function ImageField(props: Props) {
@@ -27,13 +27,13 @@ export default function ImageField(props: Props) {
   const pickerTrigger = useRef<HTMLButtonElement>(null);
   const [opened, setOpened] = useState(false);
   const [failed, setFailed] = useState(false);
-  const path = storedMediaPath(props.modelValue, props.mode, props.documentPath);
+  const path = storedMediaPath(props.value, props.mode, props.documentPath);
   const src = !props.preview
     ? ''
     : path
       ? mediaURL(path, mediaVersion.value)
-      : props.mode !== 'equipment' && /^https?:\/\//i.test(props.modelValue)
-        ? props.modelValue
+      : props.mode !== 'equipment' && /^https?:\/\//i.test(props.value)
+        ? props.value
         : '';
   useEffect(() => {
     setFailed(false);
@@ -45,11 +45,11 @@ export default function ImageField(props: Props) {
     <div
       data-image-field={props.name}
       className={classes('field image-field', props.className, {
-        'has-preview': props.preview && !!props.modelValue,
+        'has-preview': props.preview && !!props.value,
       })}
     >
       <label htmlFor={`image-${props.name}`}>{props.label}</label>
-      {props.preview && props.modelValue ? (
+      {props.preview && props.value ? (
         <div className="image-field-preview">
           {src && !failed ? (
             <img
@@ -84,7 +84,7 @@ export default function ImageField(props: Props) {
           disabled={props.disabled}
           id={`image-${props.name}`}
           name={props.name}
-          value={props.modelValue}
+          value={props.value}
           ref={pickerTrigger}
           aria-haspopup="dialog"
           aria-expanded={opened}
@@ -98,8 +98,8 @@ export default function ImageField(props: Props) {
         >
           {t('选择或上传')}
         </button>
-        {!props.preview && props.modelValue ? <span className="muted small">{t('已选择图片')}</span> : null}
-        {props.modelValue ? (
+        {!props.preview && props.value ? <span className="muted small">{t('已选择图片')}</span> : null}
+        {props.value ? (
           <button
             type="button"
             disabled={props.disabled}
@@ -109,7 +109,7 @@ export default function ImageField(props: Props) {
                 $event.currentTarget as HTMLButtonElement,
                 () => pickerTrigger.current ?? undefined,
               );
-              props.onUpdateModelValue('');
+              props.onChange('');
             }}
           >
             {t('清空')}
@@ -124,7 +124,7 @@ export default function ImageField(props: Props) {
           documentPath={props.documentPath}
           selected={path || ''}
           svgOnly={props.name.endsWith('svg_sprite')}
-          onSelect={(_item, value) => props.onUpdateModelValue(value)}
+          onSelect={(_item, value) => props.onChange(value)}
           onClose={() => {
             setOpened(false);
           }}

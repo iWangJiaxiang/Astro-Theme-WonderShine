@@ -173,13 +173,12 @@ window.relations = {
           loader: 'tsx', resolveDir: studio, contents: `
 import React from 'react';
 import RealFormField from './src/components/FormField';
-import { component } from './src/react-component';
-import { inject } from './src/reactivity';
 import { formContext } from './src/form-context';
-const Observer = component('RelationsContextConsumer', () => {
-  globalThis.__relationsTrace.capture(inject(formContext));
-  return () => null;
-});
+function Observer() {
+  const context = React.useContext(formContext);
+  React.useLayoutEffect(() => { globalThis.__relationsTrace.capture(context); }, [context]);
+  return null;
+}
 export default function ObservedField(props) { return <><Observer /><RealFormField {...props} /></>; }
 `,
         }));

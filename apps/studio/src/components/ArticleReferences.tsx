@@ -16,14 +16,14 @@ import {
 import { computed, onBeforeUnmount, ref, useId, watch } from '../reactivity';
 import Icon from './Icon';
 type Props = {
-  modelValue: Json | undefined;
+  value: Json | undefined;
   items: ArticleSummary[];
   language: string;
   disabled?: boolean;
   compact?: boolean;
 };
 type Events = {
-  'update:modelValue': [value: Json];
+  'change': [value: Json];
 };
 const ArticleReferences: StudioComponent<Props, Events> = component<Props, Events>(
   'ArticleReferences',
@@ -50,7 +50,7 @@ const ArticleReferences: StudioComponent<Props, Events> = component<Props, Event
       title = ref(''),
       error = ref('');
     const references = computed(() =>
-      Array.isArray(props.modelValue) ? (props.modelValue as Reference[]) : [],
+      Array.isArray(props.value) ? (props.value as Reference[]) : [],
     );
     const key = (item: ArticleSummary) => (item.translationKey || item.path).replace(/^content\//, '');
     const articles = computed(() => {
@@ -141,7 +141,7 @@ const ArticleReferences: StudioComponent<Props, Events> = component<Props, Event
         return;
       }
       const fillsList = references.value.length === 11;
-      emit('update:modelValue', [...references.value, reference]);
+      emit('change', [...references.value, reference]);
       close();
       if (fillsList && trigger.value)
         followChoiceChange(trigger.value, () =>
@@ -201,7 +201,7 @@ const ArticleReferences: StudioComponent<Props, Events> = component<Props, Event
                         trigger.value,
                     );
                     emit(
-                      'update:modelValue',
+                      'change',
                       references.value.filter((_, i) => i !== index),
                     );
                   }}

@@ -555,7 +555,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
               {createError.value ? <ErrorNotice source="ContentLibrary" message={createError.value} /> : null}
               {props.kind === 'collection' ? (
                 <SelectionField
-                  modelValue={subtype.value}
+                  value={subtype.value}
                   name="content-type"
                   label={t('内容类型')}
                   options={[
@@ -572,14 +572,14 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
                       label: t(creatingAlbum.value ? '曲目（正文）' : '章节（正文）'),
                     },
                   ]}
-                  onUpdateModelValue={($event) => {
+                  onChange={($event) => {
                     subtype.value = String($event);
                   }}
                 />
               ) : null}
               {languages.value ? (
                 <SelectionField
-                  modelValue={createLanguage.value}
+                  value={createLanguage.value}
                   allowCustomValues={false}
                   name="create-language"
                   hint={validCreateLanguage.value ? undefined : t('目标语言未在站点中配置')}
@@ -588,7 +588,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
                     value,
                     label: languageName(value),
                   }))}
-                  onUpdateModelValue={($event) => {
+                  onChange={($event) => {
                     createLanguage.value = String($event);
                   }}
                 />
@@ -624,18 +624,18 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
               </label>
               {props.kind === 'page' ? (
                 <SelectionField
-                  modelValue={childLayout.value}
+                  value={childLayout.value}
                   name="page-template"
                   label={t('页面类型')}
                   options={translateOptions(childLayoutChoices)}
-                  onUpdateModelValue={($event) => {
+                  onChange={($event) => {
                     childLayout.value = String($event);
                   }}
                 />
               ) : null}
               {props.kind === 'article' ? (
                 <SelectionField
-                  modelValue={articleCollection.value}
+                  value={articleCollection.value}
                   allowCustomValues={false}
                   anchored
                   searchPlaceholder={t('搜索系列')}
@@ -654,14 +654,14 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
                       ? t('加入系列后会作为章节显示。新系列请在「合集管理」中创建。')
                       : t('请选择已有系列。')
                   }
-                  onUpdateModelValue={($event) => {
+                  onChange={($event) => {
                     articleCollection.value = String($event);
                   }}
                 />
               ) : null}
               {props.kind === 'collection' && subtype.value !== 'column' ? (
                 <SelectionField
-                  modelValue={parent.value}
+                  value={parent.value}
                   allowCustomValues={false}
                   name="collection-parent"
                   label={
@@ -672,7 +672,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
                   options={parents.value}
                   disabled={loading.value || !parents.value.length}
                   hint={t('先创建对应分组、系列或专辑，再添加子内容。')}
-                  onUpdateModelValue={($event) => {
+                  onChange={($event) => {
                     parent.value = String($event);
                   }}
                 />

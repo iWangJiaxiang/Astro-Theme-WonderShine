@@ -78,7 +78,7 @@ function DisclosureExample() {
         更多属性
       </ContentGroupToggle>
       <div id="sample-panel" hidden={!open}>
-        <ValueEditor name="menu.nav_menu" label="顶部导航" modelValue={menu} onUpdateModelValue={setMenu} />
+        <ValueEditor name="menu.nav_menu" label="顶部导航" value={menu} onChange={setMenu} />
       </div>
     </div>
   );
@@ -96,8 +96,8 @@ function FieldExample() {
             name={field.path}
             label={field.label}
             kind={field.kind}
-            modelValue={values[field.path] ?? field.default}
-            onUpdateModelValue={(value) => setValues({ ...values, [field.path]: value })}
+            value={values[field.path] ?? field.default}
+            onChange={(value) => setValues({ ...values, [field.path]: value })}
           />
         ))}
       </SettingsSection>
@@ -113,8 +113,8 @@ function SelectionExample() {
       label="标签"
       name="taxonomies.tags"
       multiple
-      modelValue={tags}
-      onUpdateModelValue={setTags}
+      value={tags}
+      onChange={setTags}
       options={[
         { value: 'design', label: '设计' },
         { value: 'travel', label: '旅行' },
@@ -127,7 +127,7 @@ export const Selection: Story = { name: '多选与长标签', render: () => <Sel
 
 function DateExample() {
   const [date, setDate] = useState('2026-12-01T04:00:00Z');
-  return <PublicationDateField modelValue={date} onUpdateModelValue={setDate} />;
+  return <PublicationDateField value={date} onChange={setDate} />;
 }
 export const DateField: Story = { name: '发布时间', render: () => <DateExample /> };
 
@@ -245,15 +245,15 @@ function SettingsExample() {
   return (
     <div className="settings-groups">
       <SettingsSection title="基本信息">
-        <FormField name="title" label="站点名称" modelValue={title} onUpdateModelValue={setTitle} />
-        <FormField name="author" label="作者" disabled modelValue="Alex" onUpdateModelValue={() => {}} />
+        <FormField name="title" label="站点名称" value={title} onChange={setTitle} />
+        <FormField name="author" label="作者" disabled value="Alex" onChange={() => {}} />
         <FormField
           name="description"
           label="站点简介"
           kind="textarea"
           className="full-width"
-          modelValue={description}
-          onUpdateModelValue={setDescription}
+          value={description}
+          onChange={setDescription}
         />
       </SettingsSection>
       <SettingsSection title="内容属性">
@@ -262,8 +262,8 @@ function SettingsExample() {
           label="保留为草稿"
           kind="boolean"
           hint="草稿不会出现在公开页面。"
-          modelValue={draft}
-          onUpdateModelValue={setDraft}
+          value={draft}
+          onChange={setDraft}
         />
       </SettingsSection>
     </div>

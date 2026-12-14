@@ -210,9 +210,9 @@ export function ThreadPublishFields(props: PublishFieldsProps) {
           />
         </label>
         <PublicationDateField
-          modelValue={props.date}
+          value={props.date}
           disabled={props.disabled}
-          onUpdateModelValue={props.onDate}
+          onChange={props.onDate}
         />
       </div>
       <div className="thread-properties-switches">

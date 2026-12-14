@@ -3,7 +3,7 @@ import type { Json } from "../../shared/types";
 import SelectionField from "./SelectionField";
 
 type Props = {
-  modelValue: Json;
+  value: Json;
   options: Choice[];
   name: string;
   label: string;
@@ -13,7 +13,7 @@ type Props = {
   createHint?: string;
   compact?: boolean;
   icon?: string;
-  onUpdateModelValue(value: Json): void;
+  onChange(value: Json): void;
 };
 
 export default function ChoiceSelect(props: Props) {

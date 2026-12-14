@@ -16,13 +16,13 @@ import { useState, useId } from 'react';
 import Icon from './Icon';
 import FormField from './FormField';
 type Props = {
-  modelValue: Json;
+  value: Json;
   name: string;
   label?: string;
   depth?: number;
   sprite?: string;
   className?: string;
-  onUpdateModelValue(value: Json): void;
+  onChange(value: Json): void;
 };
 
 export default function ValueEditor(props: Props) {
@@ -73,8 +73,8 @@ export default function ValueEditor(props: Props) {
   const label = t(props.label || fieldLabels[props.name.split('.').at(-1)!] || props.name.split('.').at(-1));
   const depth = props.depth || 0;
   const object =
-    props.modelValue && !Array.isArray(props.modelValue) && typeof props.modelValue === 'object'
-      ? props.modelValue
+    props.value && !Array.isArray(props.value) && typeof props.value === 'object'
+      ? props.value
       : {};
   function compactObject(value: Json, path: string): boolean {
     if (!value || Array.isArray(value) || typeof value !== 'object') return false;
@@ -103,39 +103,39 @@ export default function ValueEditor(props: Props) {
       : !isImageField(path) && fieldControl(path) !== 'emoji';
   }
   function changeItem(index: number, value?: Json) {
-    const items = [...(props.modelValue as Json[])];
+    const items = [...(props.value as Json[])];
     if (value === undefined) {
       items.splice(index, 1);
       setExpanded(new Set([...expanded].filter((i) => i !== index).map((i) => (i > index ? i - 1 : i))));
     } else items[index] = value;
-    props.onUpdateModelValue(items);
+    props.onChange(items);
   }
   function move(index: number, direction: number) {
-    const items = [...(props.modelValue as Json[])];
+    const items = [...(props.value as Json[])];
     [items[index], items[index + direction]] = [items[index + direction], items[index]];
     setExpanded(
       new Set([...expanded].map((i) => (i === index ? i + direction : i === index + direction ? index : i))),
     );
-    props.onUpdateModelValue(items);
+    props.onChange(items);
   }
   function addItem() {
-    setExpanded(new Set([...expanded, (props.modelValue as Json[]).length]));
-    props.onUpdateModelValue([
-      ...(props.modelValue as Json[]),
-      newItem(props.name, localDate(), (props.modelValue as Json[])[0]),
+    setExpanded(new Set([...expanded, (props.value as Json[]).length]));
+    props.onChange([
+      ...(props.value as Json[]),
+      newItem(props.name, localDate(), (props.value as Json[])[0]),
     ]);
   }
   function addKey() {
     const key = newKey.trim();
     if (!/^[A-Za-z_][\w-]*$/.test(key) || ['__proto__', 'constructor', 'prototype'].includes(key)) return;
     if (Object.hasOwn(object, key)) return;
-    props.onUpdateModelValue({
+    props.onChange({
       ...object,
       [key]: '',
     });
     setNewKey('');
   }
-  return Array.isArray(props.modelValue) ? (
+  return Array.isArray(props.value) ? (
     <div
       data-structured={props.name}
       className={classes('structured', props.className, {
@@ -144,10 +144,10 @@ export default function ValueEditor(props: Props) {
     >
       <div className="structured-heading">
         <span>{label}</span>
-        <span className="count">{props.modelValue.length}</span>
+        <span className="count">{props.value.length}</span>
       </div>
-      {!props.modelValue.length ? <p className="muted small">{t('暂未添加内容')}</p> : null}
-      {props.modelValue.map((item, index) => (
+      {!props.value.length ? <p className="muted small">{t('暂未添加内容')}</p> : null}
+      {props.value.map((item, index) => (
         <div
           key={index}
           className={classes('structured-item', {
@@ -188,7 +188,7 @@ export default function ValueEditor(props: Props) {
             </button>
             <button
               type="button"
-              disabled={index === (props.modelValue as Json[]).length - 1}
+              disabled={index === (props.value as Json[]).length - 1}
               aria-label={t('下移{p0}第{p1}项', {
                 p0: label,
                 p1: index + 1,
@@ -225,12 +225,12 @@ export default function ValueEditor(props: Props) {
             )}
           >
             <ValueEditor
-              modelValue={item}
+              value={item}
               name={`${props.name}.${index}`}
               label={`${label} ${index + 1}`}
               depth={depth + 1}
               sprite={props.sprite}
-              onUpdateModelValue={($event) => {
+              onChange={($event) => {
                 changeItem(index, $event);
               }}
             />
@@ -249,16 +249,16 @@ export default function ValueEditor(props: Props) {
         })}
       </button>
     </div>
-  ) : props.modelValue !== null && typeof props.modelValue === 'object' ? (
+  ) : props.value !== null && typeof props.value === 'object' ? (
     <div
       className={classes('object-fields', props.className, {
-        'compact-object': compactObject(props.modelValue, props.name),
+        'compact-object': compactObject(props.value, props.name),
       })}
     >
       {Object.entries(object).map(([key, value]) => (
         <ValueEditor
           key={key}
-          modelValue={value}
+          value={value}
           name={`${props.name}.${key}`}
           label={fieldLabels[key] || key}
           depth={depth + 1}
@@ -268,8 +268,8 @@ export default function ValueEditor(props: Props) {
           className={classes({
             'value-number': typeof value === 'number',
           })}
-          onUpdateModelValue={($event) => {
-            props.onUpdateModelValue({
+          onChange={($event) => {
+            props.onChange({
               ...object,
               [key]: $event,
             });
@@ -308,12 +308,12 @@ export default function ValueEditor(props: Props) {
   ) : (
     <FormField
       className={props.className}
-      modelValue={props.modelValue}
+      value={props.value}
       name={props.name}
       label={String(label)}
       sprite={props.sprite}
-      onUpdateModelValue={($event) => {
-        props.onUpdateModelValue($event);
+      onChange={($event) => {
+        props.onChange($event);
       }}
     />
   );

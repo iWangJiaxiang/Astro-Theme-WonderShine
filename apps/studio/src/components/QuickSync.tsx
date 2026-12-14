@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../api';
-import { t, type Message } from '../i18n';
-import { useSignals } from '../reactivity';
+import { useTranslation, type Message } from '../i18n';
 import { notifyWorkspaceChanged } from '../workspace-events';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import type { GitSyncAction } from '../navigation-refresh';
@@ -14,7 +13,7 @@ type Counts = Pick<WorkspaceStatus, 'ahead' | 'behind'>;
 const check = () => api<Counts>('/workspace/check', 'POST');
 
 export default function QuickSync({ action, editing, onManage }: { action: Ref<GitSyncAction | null>; editing: () => boolean; onManage: () => void }) {
-  useSignals();
+  const t = useTranslation();
   const owner = useRef(0), running = useRef(false);
   const [completed, setCompleted] = useState(false);
   const [busy, setBusy] = useState(true), [updates, setUpdates] = useState(false);

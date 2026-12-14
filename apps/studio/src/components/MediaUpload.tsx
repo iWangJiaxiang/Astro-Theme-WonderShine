@@ -323,14 +323,14 @@ const MediaUpload: StudioComponent<Props, Events> = component<Props, Events>(
             <div className="upload-directory-control">
               <span aria-hidden="true">{t('保存位置')}</span>
               <SelectionField
-                modelValue={destination.value ? directory.value : ''}
+                value={destination.value ? directory.value : ''}
                 allowCustomValues={false}
                 name="upload-directory"
                 label={t('保存位置')}
                 compact
                 options={destinations.value}
                 disabled={mediaUploading.value || mediaLoading.value}
-                onUpdateModelValue={($event) => {
+                onChange={($event) => {
                   directory.value = String($event);
                 }}
               />

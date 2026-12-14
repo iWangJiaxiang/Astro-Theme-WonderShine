@@ -117,7 +117,7 @@ function observeSettings(source) {
       need(ts.isArrowFunction(node.arguments[1])); capture(node.arguments[1], 'persist');
     }
     if (ts.isJsxSelfClosingElement(node) && ['FormField', 'ValueEditor'].includes(node.tagName.getText(tree))) {
-      const updates = node.attributes.properties.filter(p => ts.isJsxAttribute(p) && p.name.getText(tree) === 'onUpdateModelValue');
+      const updates = node.attributes.properties.filter(p => ts.isJsxAttribute(p) && p.name.getText(tree) === 'onChange');
       need(updates.length === 1);
       const fn = updates[0].initializer?.expression;
       need(fn && ts.isArrowFunction(fn));
@@ -219,12 +219,12 @@ export async function bundleMountedSafety() {
           builder.onLoad({ filter: /.*/, namespace: 'mounted-child-observer' }, args => ({ loader: 'tsx', resolveDir: studio, contents: `
 import React, { useEffect } from 'react';
 import Real from './src/components/${args.path}';
-import { component } from './src/react-component';
-import { inject } from './src/reactivity';
 import { formContext } from './src/form-context';
-const ContextObserver = component('MountedContextObserver', () => {
-  globalThis.__mountedTrace.context(inject(formContext)); return () => null;
-});
+function ContextObserver() {
+  const context = React.useContext(formContext);
+  React.useLayoutEffect(() => { globalThis.__mountedTrace.context(context); }, [context]);
+  return null;
+}
 export default function Observed(props) {
   useEffect(() => { const id = globalThis.__mountedTrace.child(${JSON.stringify(args.path)}, props.name); return () => globalThis.__mountedTrace.childGone(id); }, []);
   return <><ContextObserver /><Real {...props} /></>;

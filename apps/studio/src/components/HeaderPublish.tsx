@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { WorkspacePanel } from '../../platform/WorkspacePanel';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import { api, workspaceWrite } from '../api';
-import { t } from '../i18n';
-import { useSignals, watch } from '../reactivity';
+import { useTranslation } from '../i18n';
+import { watch } from '../reactivity';
 import { subscribeWorkspaceChanged } from '../workspace-events';
 
 export default function HeaderPublish({ disabled }: { disabled: boolean }) {
-  useSignals();
+  const t = useTranslation();
   const [pending, setPending] = useState(false);
   const [open, setOpen] = useState(false);
   const checkStatus = useRef<() => void>(() => {});

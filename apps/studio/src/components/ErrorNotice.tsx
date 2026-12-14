@@ -1,9 +1,8 @@
 import { Toast } from "./Toast";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { version } from '../../package.json';
-import { t, type Message } from '../i18n';
+import { useTranslation, type Message } from '../i18n';
 import { containModalFocus } from '../modal-layer';
-import { useSignals } from '../reactivity';
 
 function redact(text: string) {
   return text
@@ -19,7 +18,7 @@ function redact(text: string) {
 type DetailsProps = { message: Message; source: string };
 
 export function ErrorDetails({ message, source }: DetailsProps) {
-  useSignals();
+  const t = useTranslation();
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -83,7 +82,7 @@ export function ErrorDetails({ message, source }: DetailsProps) {
 export function ErrorNotice({ message, source, prefix, children, className = 'notice error', announce = true }: DetailsProps & {
   prefix?: string; children?: ReactNode; className?: string; announce?: boolean;
 }) {
-  useSignals();
+  const t = useTranslation();
   const content = <>
     <span className="error-summary">{prefix}{redact(t(message))}</span>{children}{' '}<ErrorDetails message={message} source={source} />
   </>;

@@ -27,7 +27,7 @@ export function AppearanceSettings() {
     {failed && <Toast severity="error">{t('无法保存设备外观设置。当前会话仍可使用。')}</Toast>}
     <SettingsSection>
       {blogStyleFields.map(field => <FormField key={field.path} name={field.path} label={field.label}
-        modelValue={values[field.path]} onUpdateModelValue={value => change(field.path, String(value))} />)}
+        value={values[field.path]} onChange={value => change(field.path, String(value))} />)}
     </SettingsSection>
   </section>;
 }
