@@ -422,4 +422,3 @@ end_time = 24
 
 [extra.activity]
 enable = true
-home_disable_expansion = false
