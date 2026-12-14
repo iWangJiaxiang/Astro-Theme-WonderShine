@@ -54,9 +54,9 @@ export function Dashboard({ identity, recent, counts, loading, ready, cached, mo
   return <div className={styles.dashboard}>
     <header className={styles.heading}>
       <h1>{t('今天，写点什么？')}</h1>
-      {!mobile && <Button type="button" onClick={() => onCreate('article')}>
+      <Button type="button" data-new-article="" disabled={blocked} onClick={() => onCreate('article')}>
         <Icon name="plus" size={16} />{t('新建文章')}
-      </Button>}
+      </Button>
     </header>
 
     <section className="home-grid" aria-label={t('继续创作')}>

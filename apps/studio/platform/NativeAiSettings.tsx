@@ -1,3 +1,4 @@
+import { Action } from '../src/components/design/Controls';
 import {useTranslation} from '../src/i18n';
 import SaveBar from "../src/components/SaveBar";
 import { Toast } from "../src/components/Toast";
@@ -53,9 +54,9 @@ export function NativeAiSettings({ onDirty }: { onDirty?: (dirty: boolean) => vo
           <span role="status" className={settings.hasKey ? 'badge' : 'muted small'}>
             {settings.hasKey ? t('当前连接已配置密钥') : t('尚未配置密钥')}
           </span>
-          <button type="button" className="text-button" disabled={!settings.hasKey} onClick={() => void clearKey()}>{t('清除密钥')}</button>
+          <Action tone="quiet" type="button" className="text-button" disabled={!settings.hasKey} onClick={() => void clearKey()}>{t('清除密钥')}</Action>
           <SaveBar active={dirty} busy={busy}>
-            <button type="submit" className="primary save-button-main" disabled={!dirty || busy}>{busy ? t('正在保存…') : t('保存 API 配置')}</button>
+            <Action tone="primary" type="submit" className="primary save-button-main" disabled={!dirty || busy}>{busy ? t('正在保存…') : t('保存 API 配置')}</Action>
           </SaveBar>
         </div>
       </fieldset>

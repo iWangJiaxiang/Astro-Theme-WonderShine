@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import {useApiState} from '../api';
 import { ErrorNotice } from './ErrorNotice';
 import {
@@ -289,7 +290,7 @@ export default function MediaUpload(props: Props) {
                 })}
               </p>
             </div>
-            <button
+            <Action
               type="button"
               disabled={disabled}
               className="secondary"
@@ -298,7 +299,7 @@ export default function MediaUpload(props: Props) {
               }}
             >
               {media.uploading ? t('上传中…') : t('选择文件')}
-            </button>
+            </Action>
             <input
               ref={input}
               type="file"
@@ -354,7 +355,7 @@ export default function MediaUpload(props: Props) {
               {results.map((result, index) => (
                 <li key={index}>
                   {result.item ? (
-                    <button
+                    <Action tone="quiet"
                       type="button"
                       disabled={media.uploading}
                       className="text-button"
@@ -365,7 +366,7 @@ export default function MediaUpload(props: Props) {
                       {t('已上传：{name}', {
                         name: result.item.name,
                       })}
-                    </button>
+                    </Action>
                   ) : (
                     <ErrorNotice
                       source="MediaUpload"

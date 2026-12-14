@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import {useApiState} from '../api';
 import { ContentGroupSummary } from './ContentGroup';
 import { NavigationRefresh } from '../navigation-refresh';
@@ -495,7 +496,7 @@ export default function MediaBrowser(props: Props) {
               </small>
               {pages > 1 ? (
                 <div className="row">
-                  <button
+                  <Action tone="quiet"
                     type="button"
                     disabled={page <= 1}
                     className="text-button"
@@ -506,13 +507,13 @@ export default function MediaBrowser(props: Props) {
                     }}
                   >
                     {t('上一页')}
-                  </button>
+                  </Action>
                   <small>
                     {page}
                     {' / '}
                     {pages}
                   </small>
-                  <button
+                  <Action tone="quiet"
                     type="button"
                     disabled={page >= pages}
                     className="text-button"
@@ -523,7 +524,7 @@ export default function MediaBrowser(props: Props) {
                     }}
                   >
                     {t('下一页')}
-                  </button>
+                  </Action>
                 </div>
               ) : null}
             </div>

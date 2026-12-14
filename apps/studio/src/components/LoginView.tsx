@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import { BrandMark } from './design/BrandMark';
 import DebugSettings from './DebugSettings';
 import { ContentGroupSummary } from './ContentGroup';
@@ -82,14 +83,14 @@ export default function LoginView() {
           <ErrorNotice source="LoginView" message={error}>
             {' '}
             {!methods ? (
-              <button
+              <Action tone="quiet"
                 className="text-button"
                 onClick={() => {
                   setAttempt((value) => value + 1);
                 }}
               >
                 {t('重试连接')}
-              </button>
+              </Action>
             ) : null}
           </ErrorNotice>
         ) : null}

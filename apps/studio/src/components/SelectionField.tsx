@@ -1,3 +1,5 @@
+import { Theme } from '@radix-ui/themes';
+import { Action } from './design/Controls';
 import { StatusBadge } from './design/StatusBadge';
 import { ErrorNotice } from './ErrorNotice';
 import type { Choice } from '../../shared/choices';
@@ -364,7 +366,7 @@ export default function SelectionField(props: Props) {
           {!options.length ? <small className="muted">{t('暂无可选项，请先添加关联内容。')}</small> : null}
         </fieldset>
       ) : (
-        <button
+        <Action
           ref={trigger}
           type="button"
           name={props.name}
@@ -420,7 +422,7 @@ export default function SelectionField(props: Props) {
             ) : null}
             <Icon name="more" size={16} />
           </span>
-        </button>
+        </Action>
       )}
       {!props.compact && props.multiple && selected.length ? (
         <div
@@ -465,7 +467,7 @@ export default function SelectionField(props: Props) {
       {createPortal(
         <Fragment>
           {opened ? (
-            <dialog
+            <Theme asChild><dialog
               ref={dialog}
               aria-labelledby={`${id}-title`}
               aria-busy={creating}
@@ -485,7 +487,7 @@ export default function SelectionField(props: Props) {
               <div className="selection-panel selection-field-panel">
                 <div className="card-heading">
                   <h2 id={`${id}-title`}>{props.label}</h2>
-                  <button
+                  <Action tone="quiet"
                     type="button"
                     disabled={creating}
                     className="text-button"
@@ -494,7 +496,7 @@ export default function SelectionField(props: Props) {
                     }}
                   >
                     {t('取消')}
-                  </button>
+                  </Action>
                 </div>
                 <label className="field selection-search">
                   <span>{t('搜索选项')}</span>
@@ -628,7 +630,7 @@ export default function SelectionField(props: Props) {
                         count: options.length,
                       })}
                     </small>
-                    <button
+                    <Action tone="primary"
                       type="button"
                       disabled={!canConfirm}
                       className="primary"
@@ -637,11 +639,11 @@ export default function SelectionField(props: Props) {
                       }}
                     >
                       {t('确认选择')}
-                    </button>
+                    </Action>
                   </div>
                 )}
               </div>
-            </dialog>
+            </dialog></Theme>
           ) : null}
         </Fragment>,
         document.body,

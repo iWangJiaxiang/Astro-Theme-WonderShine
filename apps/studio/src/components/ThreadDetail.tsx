@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import { ContentStatus, StatusBadge } from './design/StatusBadge';
 import { publicationDateLabel } from '../../shared/form-fields';
 import { ContentGroupSummary } from './ContentGroup';
@@ -143,7 +144,7 @@ export default function ThreadDetail(props: Props) {
                 {t('查看网站 ↗')}
               </a>
             ) : null}
-            <button
+            <Action tone="primary"
               disabled={busy}
               className="primary"
               onClick={() => {
@@ -152,7 +153,7 @@ export default function ThreadDetail(props: Props) {
             >
               <Icon name="pen" size={16} />
               {t('编辑动态')}
-            </button>
+            </Action>
           </div>
         ) : null}
       </div>
@@ -161,14 +162,14 @@ export default function ThreadDetail(props: Props) {
       ) : error ? (
         <ErrorNotice source="ThreadDetail" message={error}>
           {' '}
-          <button
+          <Action tone="quiet"
             className="text-button"
             onClick={() => {
               load(true);
             }}
           >
             {t('重试')}
-          </button>
+          </Action>
         </ErrorNotice>
       ) : document ? (
         <Fragment>
@@ -191,7 +192,7 @@ export default function ThreadDetail(props: Props) {
               </button>
             ))}
             {languages ? (
-              <button
+              <Action tone="quiet"
                 disabled={busy}
                 className="text-button"
                 aria-haspopup="dialog"
@@ -201,7 +202,7 @@ export default function ThreadDetail(props: Props) {
               >
                 {t('管理语言版本')}
                 <Icon name="plus" size={14} />
-              </button>
+              </Action>
             ) : null}
           </nav>
           <div className="thread-detail-layout">
@@ -249,7 +250,7 @@ export default function ThreadDetail(props: Props) {
                           {reference.draft && <StatusBadge status="草稿" />}
                         </small>
                         {reference.path ? (
-                          <button
+                          <Action tone="quiet"
                             disabled={busy}
                             className="text-button"
                             onClick={() => {
@@ -258,7 +259,7 @@ export default function ThreadDetail(props: Props) {
                           >
                             {reference.title}
                             {' ↗'}
-                          </button>
+                          </Action>
                         ) : reference.href ? (
                           <a href={reference.href} target="_blank" rel="noopener noreferrer">
                             {reference.title}
@@ -291,7 +292,7 @@ export default function ThreadDetail(props: Props) {
                     <div className="detail-topics">
                       <span className="muted small">{t('关联话题')}</span>
                       {topics.map((topic) => (
-                        <button
+                        <Action tone="quiet"
                           key={topic.path}
                           disabled={busy}
                           className="text-button"
@@ -301,7 +302,7 @@ export default function ThreadDetail(props: Props) {
                         >
                           {topic.title}
                           {topic.lang !== language ? <span> {languageName(topic.lang)}</span> : null}
-                        </button>
+                        </Action>
                       ))}
                     </div>
                   ) : null}
@@ -345,7 +346,7 @@ export default function ThreadDetail(props: Props) {
               <details className="detail-file">
                 <ContentGroupSummary>{t('文件操作')}</ContentGroupSummary>
                 <p>{props.path}</p>
-                <button
+                <Action tone="quiet"
                   disabled={busy}
                   className="text-button danger"
                   onClick={() => {
@@ -353,7 +354,7 @@ export default function ThreadDetail(props: Props) {
                   }}
                 >
                   {t('删除')}
-                </button>
+                </Action>
               </details>
             </aside>
           </div>

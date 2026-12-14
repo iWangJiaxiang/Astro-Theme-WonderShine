@@ -69,20 +69,7 @@
 .field.form-switch { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; min-height: 44px; align-items: center; }
 .form-switch > span { grid-column: 1; grid-row: 1; }
 .form-switch > span > small { display: block; margin-top: 4px; max-width: 44em; }
-.field.form-switch input[type=checkbox] {
-  appearance: none; grid-column: 2; grid-row: 1; position: relative;
-  width: 40px; height: 24px; border: 1px solid transparent;
-  border-radius: 20px; padding: 0; margin: 0; background: var(--slate-8);
-  cursor: pointer; flex-shrink: 0; transition: background-color .15s ease;
-}
-.field.form-switch input[type=checkbox]::after {
-  content: ''; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px;
-  border-radius: 50%; background: white; box-shadow: 0 1px 3px #0002; transition: transform .15s ease;
-}
-.field.form-switch input[type=checkbox]:checked { background: var(--wjx-theme); border-color: var(--wjx-theme); }
-.field.form-switch input[type=checkbox]:checked::after { transform: translateX(16px); background: var(--studio-on-accent); }
-.field.form-switch input[type=checkbox]:focus-visible { outline: 2px solid var(--wjx-theme); outline-offset: 3px; box-shadow: none; }
-.field.form-switch input[type=checkbox]:disabled { opacity: .45; cursor: not-allowed; }
+.form-switch > [role=switch] { grid-column: 2; grid-row: 1; }
 
 /* Sections provide the hierarchy; fields no longer need individual boxes. */
 .settings-card { border-radius: 12px; box-shadow: 0 4px 20px #00000003; overflow: hidden; }
@@ -282,7 +269,7 @@
   .selection-results .choice-tile { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .field input, .field textarea, .field select, .field.form-switch input::after { transition: none; }
+  .field input, .field textarea, .field select { transition: none; }
 }
 
 .debug-advanced { border-top: 1px solid var(--form-rule); }

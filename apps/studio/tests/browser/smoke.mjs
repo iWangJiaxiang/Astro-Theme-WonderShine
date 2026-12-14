@@ -241,12 +241,12 @@ try {
    await page.waitForSelector(dialog, {hidden:true});
  }
  aiCapabilities = { text: true, image: false };
- const feedSwitch = '.metadata-card input[name="extra.in_feed"]';
+ const feedSwitch = '.metadata-card [role=switch][data-field="extra.in_feed"]';
  await revealField(page, feedSwitch);
- assert.equal(await page.$eval(feedSwitch, input => input.checked), true);
+ assert.equal(await page.$eval(feedSwitch, input => input.getAttribute('aria-checked') === 'true'), true);
  await page.click(feedSwitch);
  await page.screenshot({path:screenshots+'/article-rss-setting.png'});
- await page.$eval('.metadata-card input[type=checkbox]',el=>el.click());
+ await page.$eval('.metadata-card [role=switch]',el=>el.click());
  const firstSaveStarted = Date.now();
  await click('本地保存');await page.waitForSelector('.notice.success');
  let source=await readFile(base+'/site/content/articles/studio-browser-test/index.md','utf8');assert.match(source,/draft = false/);assert.match(source,/# A new story/);
@@ -307,7 +307,7 @@ try {
       await page.screenshot({path:screenshots+'/collection-rss-setting.png'});
     }
     await fill('.markdown-source', '# ' + item.title + '\n\nBrowser test content.\n');
-    await page.$eval('.metadata-card input[type=checkbox]', el => el.click());
+    await page.$eval('.metadata-card [role=switch]', el => el.click());
     await click('本地保存'); await page.waitForSelector('.notice.success');
     await page.click('.topbar .page-back'); await heading('合集管理');
   }
@@ -324,7 +324,7 @@ try {
   await click('页面'); await heading('页面'); await click('新建页面');
   await fill('.modal input[placeholder="给它取个名字"]', 'Browser page'); await fill('.modal input[placeholder="my-first-story"]', 'studio-page');
   await click('进入编辑器'); await heading('Browser page'); await fill('.markdown-source', '# Browser page');
-  await page.$eval('.metadata-card input[type=checkbox]', el => el.click()); await click('本地保存'); await page.waitForSelector('.notice.success');
+  await page.$eval('.metadata-card [role=switch]', el => el.click()); await click('本地保存'); await page.waitForSelector('.notice.success');
   await checkPageManagement({ page, base, screenshots, click, heading, fill, delayNextDocumentSave });
   await checkControls({ page, click, heading, fill, base, screenshots, choose });
   await checkMedia({ page, base, theme, screenshots, click, heading, fill });
@@ -341,7 +341,7 @@ try {
  await page.goto(origin,{waitUntil:'networkidle0'});await page.type('[name=username]','owner');await page.type('[name=password]','studio-browser-test-2026');await click('进入创作中心');await waitText('今天，写点什么？');
  const stored=await page.evaluate(async path=>{const d=await(await fetch('/api/document?path='+encodeURIComponent(path))).json();localStorage.setItem('studio-draft:password:owner:'+path,JSON.stringify({body:'Recovered writing\n',values:{title:'Regression story',draft:false},baseline:{title:'Regression story',draft:false},originalBody:d.body,revision:d.revision}));return d},path);
  await click('文章');await waitText('Regression story');await page.evaluate(()=>[...document.querySelectorAll('.content-row')].find(b=>b.innerText.includes('Regression story')).click());await page.waitForSelector('.markdown-source');
- if(await page.$eval('.metadata-card input[type=checkbox]',e=>e.checked))failures.push('existing document without draft incorrectly marked draft');
+ if(await page.$eval('.metadata-card [role=switch]',e=>e.getAttribute('aria-checked') === 'true'))failures.push('existing document without draft incorrectly marked draft');
  await click('可视化编辑');await page.waitForSelector('.vditor-ir [contenteditable=true]');await click('恢复草稿');
  if(await page.$('.markdown-source')){assert.match(await page.$eval('.markdown-source',e=>e.value),/Recovered writing/);await click('可视化编辑');await page.waitForSelector('.vditor-ir [contenteditable=true]')}
  else if(!await page.$eval('.vditor-ir [contenteditable=true]',e=>e.textContent.includes('Recovered writing')))failures.push('recovery did not update visible rich editor');

@@ -2,7 +2,7 @@ import { useTranslation } from '../../i18n';
 import { ContentGroupSummary } from '../ContentGroup';
 import Icon from '../Icon';
 import PublicationDateField from '../PublicationDateField';
-import { SwitchField } from './Controls';
+import { Action, SwitchField } from './Controls';
 import type { Json } from '../../../shared/types';
 
 export type WritingMode = 'source' | 'rich' | 'preview';
@@ -129,14 +129,14 @@ export function DocumentIntro(props: IntroProps) {
       <div className="field summary-field">
         <div className="summary-heading">
           <label htmlFor="article-description">{t('摘要')}</label>
-          <button
+          <Action tone="quiet"
             type="button"
             disabled={!props.canSummarize}
             className="text-button ai-action"
             onClick={props.onSummarize}
           >
             ✦ {t('AI 摘要')}
-          </button>
+          </Action>
         </div>
         <textarea
           id="article-description"
@@ -166,18 +166,18 @@ export function EditorFiles(props: FileProps) {
       <ContentGroupSummary>{t('文件操作')}</ContentGroupSummary>
       <p className="muted path-label">{props.path}</p>
       <div className="row editor-file-actions">
-        <button type="button" className="text-button" onClick={props.onDownload}>
+        <Action tone="quiet" type="button" className="text-button" onClick={props.onDownload}>
           {t('下载备份')}
-        </button>
+        </Action>
         {props.canDelete && (
-          <button
+          <Action tone="quiet"
             type="button"
             className="text-button danger"
             disabled={props.blocked}
             onClick={props.onDelete}
           >
             {t('删除内容')}
-          </button>
+          </Action>
         )}
       </div>
     </details>

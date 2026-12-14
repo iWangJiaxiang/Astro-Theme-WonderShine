@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import { ErrorNotice } from './ErrorNotice';
 import type { AiCapabilities, AiImageResult } from '../../shared/ai';
 import { documentDirectory, supportsColocatedMedia } from '../../shared/media';
@@ -135,7 +136,7 @@ export default function AiAssistant(props: Props) {
         <div>
           <h2>{t(props.kind === 'summary' ? 'AI 摘要' : 'AI 文章封面')}</h2>
         </div>
-        <button
+        <Action tone="quiet"
           disabled={busy}
           className="text-button"
           onClick={() => {
@@ -143,7 +144,7 @@ export default function AiAssistant(props: Props) {
           }}
         >
           {t('取消')}
-        </button>
+        </Action>
       </header>
       <div aria-busy={busy || loading} className="ai-assistant-body">
         {loading ? (
@@ -167,7 +168,7 @@ export default function AiAssistant(props: Props) {
             <div className="ai-step-heading">
               <strong>{t(props.kind === 'summary' ? '摘要预览' : '1. 图片提示词')}</strong>
               {capabilities?.text && (
-                <button
+                <Action
                   disabled={busy || !props.text.trim()}
                   className="secondary"
                   onClick={() => {
@@ -175,7 +176,7 @@ export default function AiAssistant(props: Props) {
                   }}
                 >
                   {t(result ? '重新生成' : props.kind === 'summary' ? '生成摘要' : '生成提示词')}
-                </button>
+                </Action>
               )}
             </div>
             <textarea
@@ -200,7 +201,7 @@ export default function AiAssistant(props: Props) {
           <Fragment>
             <div className="ai-step-heading">
               <strong>{t('2. 封面预览')}</strong>
-              <button
+              <Action
                 disabled={busy || !result.trim()}
                 className="secondary"
                 onClick={() => {
@@ -208,7 +209,7 @@ export default function AiAssistant(props: Props) {
                 }}
               >
                 {t(image ? '重新生成图片' : '生成图片')}
-              </button>
+              </Action>
             </div>
             {image && (
               <div className="ai-image-preview">
@@ -232,7 +233,7 @@ export default function AiAssistant(props: Props) {
             {t(props.kind === 'summary' ? '应用后仍需保存文章。' : '应用时保存图片到仓库；文章仍需保存。')}
           </span>
           {props.kind === 'summary' ? (
-            <button
+            <Action tone="primary"
               disabled={busy || !result.trim()}
               className="primary"
               onClick={() => {
@@ -241,9 +242,9 @@ export default function AiAssistant(props: Props) {
               }}
             >
               {t('应用摘要')}
-            </button>
+            </Action>
           ) : (
-            <button
+            <Action tone="primary"
               disabled={busy || !image || result !== imagePrompt}
               className="primary"
               onClick={() => {
@@ -251,7 +252,7 @@ export default function AiAssistant(props: Props) {
               }}
             >
               {t('保存并设为封面')}
-            </button>
+            </Action>
           )}
         </footer>
       )}

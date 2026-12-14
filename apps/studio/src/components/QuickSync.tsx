@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { useTranslation, type Message } from '../i18n';
@@ -84,8 +85,8 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
       {error && <GitFailure source="QuickSync" message={error} disabled={busy} onAuthorized={() => {
         setError(''); setSteps(['仓库授权已更新']); setReconnected(true); setHint('同步 Git');
       }} />}
-      {error && <div className="error-actions"><button className="secondary" onClick={() => { setSteps([]); setError(''); onManage(); }}>{t('工作区同步')}</button> <button className="secondary" onClick={() => { setSteps([]); setError(''); }}>{t('关闭')}</button></div>}
-      {reconnected && <button className="primary" type="button" disabled={busy} onClick={() => void sync()}>{t('重试同步')}</button>}
+      {error && <div className="error-actions"><Action className="secondary" onClick={() => { setSteps([]); setError(''); onManage(); }}>{t('工作区同步')}</Action> <Action className="secondary" onClick={() => { setSteps([]); setError(''); }}>{t('关闭')}</Action></div>}
+      {reconnected && <Action tone="primary" className="primary" type="button" disabled={busy} onClick={() => void sync()}>{t('重试同步')}</Action>}
     </Modal>}
   </>;
 }

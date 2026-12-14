@@ -9,14 +9,17 @@
   font-size: 14px;
   line-height: 1.5;
 }
-.ws-action {
+.ws-action.rt-Button {
+  margin: 0;
+  height: auto;
+  padding-block: 5px;
   max-width: 100%;
   min-height: 44px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 @media (min-width: 761px) and (pointer: fine) {
-  .ws-action { min-height: 32px; }
+  .ws-action.rt-Button { min-height: 32px; }
 }
 .ws-heading {
   display: flex;

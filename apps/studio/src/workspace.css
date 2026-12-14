@@ -574,3 +574,14 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
   .settings-language-hint { margin-inline: 16px; }
   .settings-save-actions { flex-wrap: wrap; }
 }
+
+.main-shell[data-sidebar-hidden] {
+  margin-inline-start: 0;
+  --save-sidebar: 0px;
+}
+.topbar-back { align-items: center; gap: 6px; }
+.topbar .sidebar-toggle { flex-shrink: 0; min-width: 32px; }
+@media (min-width: 761px) and (pointer: fine) {
+  .topbar { min-height: 54px; padding-block: 6px; }
+  .topbar .header-publish { min-height: 32px; border-radius: var(--control-radius); }
+}

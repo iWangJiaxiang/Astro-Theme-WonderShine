@@ -1,3 +1,4 @@
+import { Action } from './components/design/Controls';
 import { listenForMobileBack } from './mobile-back';
 import { Dashboard } from './features/home/Dashboard';
 import { StudioTheme } from './app/StudioTheme';
@@ -120,6 +121,15 @@ function App(props: Props) {
   const [navigationSize] = useState(() =>
     window.matchMedia('(max-width: 760px), (max-width: 1024px) and (pointer: coarse)'),
   );
+  const [sidebarHidden, setSidebarHidden] = useState(() => {
+    try { return localStorage.getItem('studio-hide-sidebar') === '1'; }
+    catch { return false; }
+  });
+  function toggleSidebar() {
+    setSidebarHidden(!sidebarHidden);
+    try { localStorage.setItem('studio-hide-sidebar', sidebarHidden ? '0' : '1'); }
+    catch { /* Keep the choice for this session if device storage is unavailable. */ }
+  }
   const [mobileNavigation, setMobileNavigation] = useState(navigationSize.matches);
   useLayoutEffect(() => {
     let navigationFrame = 0;
@@ -127,7 +137,7 @@ function App(props: Props) {
     const resize = () => {
       const focused = window.document.activeElement;
       // Only migrate controls that this breakpoint hides or makes inert.
-      const needsFocus = media.matches ? focused?.closest('.sidebar') : focused?.closest('.mobile-tabbar');
+      const needsFocus = media.matches ? focused?.closest('.sidebar, .sidebar-toggle') : focused?.closest('.mobile-tabbar');
       setMobileNavigation(media.matches);
       window.cancelAnimationFrame(navigationFrame);
       if (!needsFocus) return;
@@ -137,7 +147,7 @@ function App(props: Props) {
         if (active !== focused && active !== window.document.body) return;
         const selector = media.matches
           ? '.mobile-menu'
-          : '.sidebar nav button[aria-current="page"], .sidebar nav button';
+          : sidebarHidden ? '.sidebar-toggle' : '.sidebar nav button[aria-current="page"], .sidebar nav button';
         const targets = [...window.document.querySelectorAll<HTMLButtonElement>(selector)];
         const target = targets.find((node) => node.hasAttribute('aria-current')) || targets[0];
         if (target && !target.closest('[inert]') && target.getClientRects().length) target.focus();
@@ -148,7 +158,7 @@ function App(props: Props) {
       media.removeEventListener('change', resize);
       window.cancelAnimationFrame(navigationFrame);
     };
-  }, [navigationSize]);
+  }, [navigationSize, sidebarHidden]);
   const [articles, setArticles] = useState<ArticleSummary[]>([]),
     [document, setDocument] = useState<{
       path: string;
@@ -854,7 +864,7 @@ function App(props: Props) {
               >
                 {t('跳到主要内容')}
               </a>
-              <aside id="studio-navigation" hidden={mobileNavigation} className="sidebar">
+              <aside id="studio-navigation" hidden={mobileNavigation || sidebarHidden} className="sidebar">
                 <div className="brand">
                   <BrandMark />
                   <div>
@@ -865,13 +875,25 @@ function App(props: Props) {
                 {navigationGroups(false)}
                 {accountControls()}
               </aside>
-              <div className="main-shell">
+              <div className="main-shell" data-sidebar-hidden={!mobileNavigation && sidebarHidden || undefined}>
                 <header
                   className={classes('topbar', {
                     'has-page-back': !!headerBackAction,
                   })}
                 >
                   <div className="topbar-back">
+                    {!mobileNavigation && (
+                      <Action
+                        tone="quiet"
+                        className="sidebar-toggle"
+                        aria-controls="studio-navigation"
+                        aria-expanded={!sidebarHidden}
+                        aria-label={t(sidebarHidden ? '展开侧栏' : '收起侧栏')}
+                        title={t(sidebarHidden ? '展开侧栏' : '收起侧栏')}
+                        icon={sidebarHidden ? 'openSidebar' : 'closeSidebar'}
+                        onClick={toggleSidebar}
+                      />
+                    )}
                     {headerBackAction && <PageBackButton {...headerBackAction} />}
                     {mobilePublish && visitSite()}
                     {mobilePublish && refreshAction()}
@@ -942,7 +964,7 @@ function App(props: Props) {
                   {error ? (
                     <ErrorNotice source="App" message={error}>
                       {' '}
-                      <button
+                      <Action tone="quiet"
                         disabled={loadingSite || loadingArticles}
                         className="text-button"
                         onClick={() => {
@@ -950,7 +972,7 @@ function App(props: Props) {
                         }}
                       >
                         {t('重试连接')}
-                      </button>
+                      </Action>
                     </ErrorNotice>
                   ) : null}
                   <RefreshHost.Provider value={refreshHost}>
@@ -1135,10 +1157,10 @@ function App(props: Props) {
               })}
             </p>
             <div className="row">
-              <button type="button" className="primary" onClick={() => void finishEditorReturn(false)}>
+              <Action tone="primary" type="button" className="primary" onClick={() => void finishEditorReturn(false)}>
                 {t('保存并返回')}
-              </button>
-              <button
+              </Action>
+              <Action
                 type="button"
                 className="secondary continue-editing"
                 onClick={() => {
@@ -1146,14 +1168,14 @@ function App(props: Props) {
                 }}
               >
                 {t('继续编辑')}
-              </button>
-              <button
+              </Action>
+              <Action tone="quiet"
                 type="button"
                 className="text-button danger"
                 onClick={() => void finishEditorReturn(true)}
               >
                 {t('放弃修改并返回')}
-              </button>
+              </Action>
             </div>
           </div>
         </Modal>

@@ -1,6 +1,6 @@
 import { StatusBadge } from './design/StatusBadge';
 import { ContentGroupSummary } from './ContentGroup';
-import { SettingsSection } from './design/Controls';
+import { Action, SettingsSection } from './design/Controls';
 import { NavigationRefresh } from '../navigation-refresh';
 import type { ReactNode } from 'react';
 import { Toast } from './Toast';
@@ -1158,16 +1158,16 @@ export default function SettingsView(props: Props) {
           )
         )}
         <div className="row">
-          <button
+          <Action
             className="secondary"
             type="button"
             disabled={disabled}
             onClick={() => void updateTheme(false)}
           >
             {t(live.current.themeOperation === 'check' ? '正在检查更新' : '检查更新')}
-          </button>
+          </Action>
           {check && !sameVersion && !live.current.pendingThemeCommit && (
-            <button
+            <Action tone="primary"
               className="primary"
               type="button"
               disabled={disabled}
@@ -1180,17 +1180,17 @@ export default function SettingsView(props: Props) {
                     ? '更新到此版本'
                     : '请求重新构建',
               )}
-            </button>
+            </Action>
           )}
           {live.current.pendingThemeCommit && (
-            <button
+            <Action
               className="secondary"
               type="button"
               disabled={disabled}
               onClick={() => void updateTheme(true, true)}
             >
               {t('重试同步')}
-            </button>
+            </Action>
           )}
         </div>
         {live.current.showThemeLog && (
@@ -1208,13 +1208,13 @@ export default function SettingsView(props: Props) {
             </ol>
             {live.current.error && themeFailure()}
             {live.current.pendingThemeCommit && !live.current.error && !live.current.busy && (
-              <button type="button" className="primary" onClick={() => void updateTheme(true, true)}>
+              <Action tone="primary" type="button" className="primary" onClick={() => void updateTheme(true, true)}>
                 {t('重试同步')}
-              </button>
+              </Action>
             )}
-            <button type="button" className="secondary" onClick={closeThemeLog}>
+            <Action type="button" className="secondary" onClick={closeThemeLog}>
               {t('关闭')}
-            </button>
+            </Action>
           </Modal>
         )}
       </div>
@@ -1323,17 +1323,17 @@ export default function SettingsView(props: Props) {
             })}
           </p>
           <div className="row settings-switch-actions">
-            <button className="secondary" type="button" onClick={cancel}>
+            <Action className="secondary" type="button" onClick={cancel}>
               {t('取消')}
-            </button>
-            <button className="secondary" type="button" onClick={() => finishSwitch(false)}>
+            </Action>
+            <Action className="secondary" type="button" onClick={() => finishSwitch(false)}>
               {t('放弃并切换')}
-            </button>
-            <button className="primary" type="button" onClick={() => finishSwitch(true)}>
+            </Action>
+            <Action tone="primary" className="primary" type="button" onClick={() => finishSwitch(true)}>
               {t('{mode}并切换', {
                 mode: t(saveModeLabel[live.current.saveMode]),
               })}
-            </button>
+            </Action>
           </div>
         </div>
       </Modal>
@@ -1352,14 +1352,14 @@ export default function SettingsView(props: Props) {
                 language: languageLabel(derived.localization.defaultLanguage),
               })}
         </span>
-        <button
+        <Action tone="quiet"
           type="button"
           className="text-button"
           aria-label={t(field.label) + ' · ' + action}
           onClick={() => toggleOverride(field.path)}
         >
           {action}
-        </button>
+        </Action>
       </div>
     );
   }
@@ -1464,26 +1464,26 @@ export default function SettingsView(props: Props) {
           ) : snapshot.error ? (
             <ErrorNotice source="SettingsView" message={snapshot.error}>
               {' '}
-              <button
+              <Action tone="quiet"
                 className="text-button"
                 onClick={() => {
                   reload();
                 }}
               >
                 {t('重新加载')}
-              </button>
+              </Action>
             </ErrorNotice>
           ) : null}
           {snapshot.message ? <Toast key={t(snapshot.message)}>{t(snapshot.message)}</Toast> : null}
           {derived.dirty || snapshot.unknownSaveObligation || snapshot.branchPending ? (
-            <button
+            <Action tone="quiet"
               className="text-button settings-discard"
               onClick={() => {
                 reload();
               }}
             >
               {t('放弃更改并重新加载')}
-            </button>
+            </Action>
           ) : null}
           <div className="card settings-card" inert={!!derived.localization && snapshot.busy}>
             {recommendationNotes()}
@@ -1499,14 +1499,14 @@ export default function SettingsView(props: Props) {
                 prefix={snapshot.relationsError ? t('无法加载可选内容：') : undefined}
               >
                 {' '}
-                <button
+                <Action tone="quiet"
                   className="text-button"
                   onClick={() => {
                     loadRelations(true);
                   }}
                 >
                   {t('重试选项')}
-                </button>
+                </Action>
               </ErrorNotice>
             ) : null}
             <div className="settings-groups">
@@ -1622,9 +1622,9 @@ export default function SettingsView(props: Props) {
       ) : snapshot.mainNeedsReload ? (
         <section className="notice" role="status">
           <p>{t('登录信息已更新，请重新加载设置。')}</p>
-          <button className="text-button" onClick={reload}>
+          <Action tone="quiet" className="text-button" onClick={reload}>
             {t('重新加载')}
-          </button>
+          </Action>
           {exitControl()}
         </section>
       ) : snapshot.error ? (

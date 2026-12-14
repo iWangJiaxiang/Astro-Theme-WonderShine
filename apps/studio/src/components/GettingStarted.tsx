@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
 import { useTranslation } from '../i18n';
 import { useState } from 'react';
@@ -86,14 +87,14 @@ function Guide(props: Props) {
           </h2>
         )}
         {!props.expanded ? (
-          <button
+          <Action tone="quiet"
             className="text-button"
             onClick={() => {
               dismiss();
             }}
           >
             {t('隐藏入门指引')}
-          </button>
+          </Action>
         ) : null}
       </div>
       {props.mode ? (

@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import { useEffect, useRef, useState } from 'react';
 import { WorkspacePanel } from '../../platform/WorkspacePanel';
 import type { WorkspaceStatus } from '../../shared/workspace';
@@ -54,8 +55,8 @@ export default function HeaderPublish({ disabled }: { disabled: boolean }) {
     };
   }, []);
   return <>
-    {(pending || open) && <button type="button" className="primary header-publish" disabled={disabled}
-      aria-haspopup="dialog" onClick={() => setOpen(true)}>{t('发布')}</button>}
+    {(pending || open) && <Action type="button" className="header-publish" disabled={disabled}
+      aria-haspopup="dialog" onClick={() => setOpen(true)}>{t('发布')}</Action>}
     {open && <WorkspacePanel publishWorkspace onClose={() => { setOpen(false); checkStatus.current(); }} />}
   </>;
 }

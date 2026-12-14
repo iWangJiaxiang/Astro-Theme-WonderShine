@@ -1,3 +1,5 @@
+import { Theme } from '@radix-ui/themes';
+import { Action } from './design/Controls';
 import { ContentStatus } from './design/StatusBadge';
 import { ErrorNotice } from './ErrorNotice';
 import type { ArticleSummary, Json } from '../../shared/types';
@@ -147,7 +149,7 @@ export default function ArticleReferences(props: Props) {
     >
       <div className="reference-heading">
         {!props.compact && <strong>{t('引用文章')}</strong>}
-        <button
+        <Action tone="quiet"
           ref={trigger}
           disabled={unavailable}
           aria-haspopup="dialog"
@@ -159,7 +161,7 @@ export default function ArticleReferences(props: Props) {
         >
           <Icon name={props.compact ? 'link' : 'plus'} size={16} />
           {t(props.compact ? '引用' : '添加引用')}
-        </button>
+        </Action>
         {references.length ? (
           <span className="muted small">
             {references.length}
@@ -173,7 +175,7 @@ export default function ArticleReferences(props: Props) {
             <li key={index}>
               <span className="badge">{t(reference.kind === 'internal' ? '本站' : '外部')}</span>
               <span>{label(reference)}</span>
-              <button
+              <Action tone="quiet"
                 disabled={props.disabled}
                 aria-label={t('移除引用：{title}', {
                   title: label(reference),
@@ -191,7 +193,7 @@ export default function ArticleReferences(props: Props) {
                 }}
               >
                 {'×'}
-              </button>
+              </Action>
             </li>
           ))}
         </ul>
@@ -199,7 +201,7 @@ export default function ArticleReferences(props: Props) {
       {createPortal(
         <Fragment>
           {opened ? (
-            <dialog
+            <Theme asChild><dialog
               ref={dialog}
               aria-labelledby={`${id}-title`}
               className="selection-dialog reference-dialog"
@@ -220,7 +222,7 @@ export default function ArticleReferences(props: Props) {
               >
                 <div className="card-heading">
                   <h2 id={`${id}-title`}>{t('引用文章')}</h2>
-                  <button
+                  <Action tone="quiet"
                     type="button"
                     className="text-button"
                     onClick={() => {
@@ -228,7 +230,7 @@ export default function ArticleReferences(props: Props) {
                     }}
                   >
                     {t('取消')}
-                  </button>
+                  </Action>
                 </div>
                 <div className="editor-tabs">
                   <button
@@ -353,15 +355,15 @@ export default function ArticleReferences(props: Props) {
                         : t('本站引用自动匹配内容语言；缺少公开译文时显示原文。')}
                     </small>
                   ) : null}
-                  <button
+                  <Action tone="primary"
                     disabled={unavailable || (mode === 'internal' ? !visibleChoice : !url.trim())}
                     className="primary"
                   >
                     {t('添加引用')}
-                  </button>
+                  </Action>
                 </div>
               </form>
-            </dialog>
+            </dialog></Theme>
           ) : null}
         </Fragment>,
         document.body,

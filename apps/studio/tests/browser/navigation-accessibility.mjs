@@ -139,6 +139,13 @@ async function checkTouchNavigation(page, screenshots) {
     await active('article');
     assert.equal(await systemBack(), false, 'Back returns from the article library');
     await active('home');
+    await phone.tap('[data-new-article]');
+    await phone.waitForSelector('dialog[open] input[name=creation-title]', { visible: true });
+    assert.equal(await systemBack(), false);
+    await phone.waitForSelector('dialog[open]', { hidden: true });
+    await active('article');
+    assert.equal(await systemBack(), false);
+    await active('home');
     await expandQuickThread(phone);
     await phone.waitForSelector(source);
     await phone.type(source, 'Keep this draft');
@@ -283,6 +290,11 @@ export async function checkNavigationAccessibility({ page, screenshots }) {
     await page.waitForSelector('.more-page', { hidden: true });
   }
   await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
+  await waitForDesktopNavigation(page);
+  await page.click('.sidebar-toggle[aria-expanded=true]');
+  await page.waitForSelector('.sidebar[hidden]');
+  assert.equal(await page.$eval('.main-shell', node => node.getBoundingClientRect().left), 0);
+  await page.click('.sidebar-toggle[aria-expanded=false]');
   await waitForDesktopNavigation(page);
   await checkTouchNavigation(page, screenshots);
   await checkWorkspaceLayout(page, screenshots);

@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import {useTranslation} from '../i18n';
 import {useDebugLog} from '../debug-log';
 import { useState } from 'react';
@@ -42,8 +43,8 @@ export default function DebugSettings() {
       {debugEnabled.value && (nativeDebug ? <>
         <small>{t('关闭调试模式会删除日志文件。')}</small>
         <div className="row">
-          <button type="button" className="secondary" onClick={viewLog}>{t('查看日志')}</button>
-          {log !== null && <button type="button" className="text-button" onClick={copyLog}>{t('复制日志')}</button>}
+          <Action type="button" className="secondary" onClick={viewLog}>{t('查看日志')}</Action>
+          {log !== null && <Action tone="quiet" type="button" className="text-button" onClick={copyLog}>{t('复制日志')}</Action>}
         </div>
         {log !== null && <textarea aria-label={t('调试日志')} readOnly value={log} rows={5}
           onFocus={event => event.target.select()} />}

@@ -42,6 +42,12 @@
 .counts strong { color: var(--wjx-fontcolor); font-size: 1rem; font-weight: 550; }
 .management { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .management h2 { width: 100%; margin-bottom: 8px; }
+@media (max-width: 760px), (pointer: coarse) {
+  .management { padding-inline-end: 62px; }
+  .dashboard .heading h1 { font-size: 1.25rem; }
+  .heading [data-new-article] { gap: 4px; padding-inline: 10px; }
+  .management button { justify-content: flex-start; flex: 1 1 92px; }
+}
 .dashboard .fab {
   position: fixed;
   bottom: calc(var(--tabbar-height, env(safe-area-inset-bottom)) + 14px);

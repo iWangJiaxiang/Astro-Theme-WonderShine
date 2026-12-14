@@ -118,9 +118,9 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   assert.equal(await page.$$eval('[data-field="extra.style.font_family"] input[type=radio]', nodes => nodes.length), 5, 'exactly five values remain flat');
   const themeChannel = '[data-field="extra.theme.channel"]';
   assert.equal(await page.$eval(themeChannel + ' input:checked', el => el.value), 'latest');
-  assert.equal(await page.$eval('[name="extra.theme.pinned"]', el => el.checked), false);
+  assert.equal(await page.$eval('[role=switch][data-field="extra.theme.pinned"]', el => el.getAttribute('aria-checked') === 'true'), false);
   assert.equal(await page.$('[name="extra.theme.version"]'), null);
-  await page.click('[name="extra.theme.pinned"]');
+  await page.click('[role=switch][data-field="extra.theme.pinned"]');
   await fill('[name="extra.theme.version"]', '0.2.1');
   await choose('extra.theme.channel', 'canary');
   assert.equal(await page.$eval('[name="extra.theme.version"]', el => el.value), '');
@@ -131,7 +131,7 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   await page.screenshot({ path: screenshots + '/theme-version-mobile.png' });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await page.setViewport({ width: 1440, height: 1000 });
-  await page.click('[name="extra.theme.pinned"]');
+  await page.click('[role=switch][data-field="extra.theme.pinned"]');
   await choose('extra.style.color_scheme', 'light');
   await fill('[aria-label="选择浅色主题色"]', '#3355aa');
   assert.equal(await page.$eval('[name="extra.style.theme_light_skin"]', e => e.value), '#3355aa');

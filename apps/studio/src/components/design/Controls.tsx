@@ -1,11 +1,11 @@
-import { Button, TextField } from '@radix-ui/themes';
+import { Button, Switch, TextField } from '@radix-ui/themes';
 import { StatusBadge, type StatusLabel } from './StatusBadge';
-import { useId, useRef, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { useId, useRef, type ComponentPropsWithRef, type ReactNode } from 'react';
 import { useTranslation } from '../../i18n';
 import Icon from '../Icon';
 import './design.css';
 
-type ActionProps = Omit<ComponentPropsWithoutRef<typeof Button>, 'color' | 'variant'> & {
+type ActionProps = Omit<ComponentPropsWithRef<typeof Button>, 'color' | 'variant'> & {
   tone?: 'primary' | 'secondary' | 'danger' | 'quiet';
   icon?: string;
   busy?: boolean;
@@ -154,15 +154,15 @@ export function SwitchField({ label, checked, name, disabled, hint, className = 
   const hintId = useId();
   return (
     <label className={`field checkbox-field form-switch ${className}`.trim()}>
-      <input
-        type="checkbox"
-        role="switch"
+      <Switch
+        size="3"
+        data-field={name}
         name={name}
         disabled={disabled}
         aria-label={label}
         aria-describedby={hint ? hintId : undefined}
         checked={checked}
-        onChange={(event) => onChange(event.currentTarget.checked)}
+        onCheckedChange={onChange}
       />
       <span>
         {label}

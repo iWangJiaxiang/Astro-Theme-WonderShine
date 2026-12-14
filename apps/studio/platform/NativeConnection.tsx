@@ -1,3 +1,4 @@
+import { Action } from '../src/components/design/Controls';
 import {useTranslation} from '../src/i18n';
 import { listenForMobileBack } from '../src/mobile-back';
 import { appPlatform } from './app-platform';
@@ -200,11 +201,11 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       <strong>{item.label}</strong>
       <small>{item.source === 'service' ? item.address : item.source === 'local' ? item.localPath : item.url}</small>
       <div className="row">
-        {item.archived ? <button className="secondary" disabled={busy} onClick={() => {
+        {item.archived ? <Action className="secondary" disabled={busy} onClick={() => {
           try { persist(records.map(record => record.id === item.id ? { ...record, archived: false } : record)); setError(''); }
           catch (reason) { setError((reason as Error).message); }
-        }}>{t('恢复记录')}</button> :
-          <button className="secondary" disabled={busy || (item.source === 'local' && !folderAvailable)} onClick={() => { setFocusAfterChoice('connect'); selectWorkspace(item); }}>{t('选择工作区')}</button>}
+        }}>{t('恢复记录')}</Action> :
+          <Action className="secondary" disabled={busy || (item.source === 'local' && !folderAvailable)} onClick={() => { setFocusAfterChoice('connect'); selectWorkspace(item); }}>{t('选择工作区')}</Action>}
         <details className="record-management">
           <ContentGroupSummary>{t('管理记录')}</ContentGroupSummary>
           <div className="row">
@@ -219,10 +220,10 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     </div>;
   }
   const serviceSwitch = connection !== 'remote' && <div className="connection-footer">
-    <button className="secondary connection-service" disabled={busy} onClick={() => {
+    <Action className="secondary connection-service" disabled={busy} onClick={() => {
       setFocusAfterChoice('heading');
       switchConnection('remote');
-    }}>{t('连接自建创作中心')}<Icon name="arrow" size={16} /></button>
+    }}>{t('连接自建创作中心')}<Icon name="arrow" size={16} /></Action>
   </div>;
   useEffect(() => listenForMobileBack(() => {
     if (busy || resuming) return true;
@@ -277,7 +278,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
           <div className="connection-fields"><label className="field"><span>{t('提交者名称')}</span><input value={profile.authorName} onChange={e => field('authorName', e.target.value)} /></label><label className="field"><span>{t('提交者邮箱')}</span><input type="email" value={profile.authorEmail} onChange={e => field('authorEmail', e.target.value)} /></label></div>
         </div></details>}
       </>}
-      <button ref={connectButton} className="primary wide" type="submit" disabled={local && !profile.localPath}>{busy ? t('正在打开工作区…') : connection === 'remote' ? t('连接并登录') : local || existing ? t('打开工作区') : t('下载并开始创作')}</button>
+      <Action tone="primary" ref={connectButton} className="primary wide" type="submit" disabled={local && !profile.localPath}>{busy ? t('正在打开工作区…') : connection === 'remote' ? t('连接并登录') : local || existing ? t('打开工作区') : t('下载并开始创作')}</Action>
     </fieldset>
       {busy && connection === 'clone' && !existing && <div className="connection-progress">
         <div className="connection-progress-caption"><span role="status">{t(progressLabel)}</span>{progressValue !== undefined && <span>{progressValue}%</span>}</div>
@@ -290,7 +291,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       {records.some(item => item.archived) && <details className="archived-workspaces"><ContentGroupSummary>{t('已归档工作区')}</ContentGroupSummary>
         {records.filter(item => item.archived).map(renderRecord)}
       </details>}
-      <button className="secondary" disabled={busy} onClick={() => { setFocusAfterChoice('heading'); setProfile(blank()); setService(null); setAddress(''); setToken(''); setError(''); setIncludeSubmodules(false); setConnection(folderAvailable ? 'local' : 'clone'); setShowForm(true); }}>{t('添加工作区')}</button>
+      <Action className="secondary" disabled={busy} onClick={() => { setFocusAfterChoice('heading'); setProfile(blank()); setService(null); setAddress(''); setToken(''); setError(''); setIncludeSubmodules(false); setConnection(folderAvailable ? 'local' : 'clone'); setShowForm(true); }}>{t('添加工作区')}</Action>
     </section>}
     {!showForm && serviceSwitch}
   </section></main>;

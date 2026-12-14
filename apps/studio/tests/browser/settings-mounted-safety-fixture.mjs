@@ -153,7 +153,7 @@ function observeSaveButton(source) {
   const edits = [], found = new Set();
   const visit = node => {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-      if (node.tagName.getText(tree) === 'button') {
+      if (['button', 'Action'].includes(node.tagName.getText(tree))) {
         const attrs = node.attributes.properties;
         const named = name => attrs.find(a => ts.isJsxAttribute(a) && a.name.getText(tree) === name);
         const className = named('className')?.initializer?.getText(tree);

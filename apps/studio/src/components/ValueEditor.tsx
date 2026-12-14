@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
 import {
   fieldChoices,
@@ -200,7 +201,7 @@ export default function ValueEditor(props: Props) {
             >
               <Icon name="moveDown" size={16} />
             </button>
-            <button
+            <Action tone="quiet"
               type="button"
               aria-label={t('删除{p0}第{p1}项', {
                 p0: label,
@@ -212,7 +213,7 @@ export default function ValueEditor(props: Props) {
               }}
             >
               {t('移除')}
-            </button>
+            </Action>
           </div>
           <div
             id={`${id}-${index}`}
@@ -293,7 +294,7 @@ export default function ValueEditor(props: Props) {
               setNewKey($event.currentTarget.value);
             }}
           />
-          <button
+          <Action
             type="button"
             className="secondary"
             onClick={() => {
@@ -301,7 +302,7 @@ export default function ValueEditor(props: Props) {
             }}
           >
             {t('添加')}
-          </button>
+          </Action>
         </div>
       </details>
     </div>

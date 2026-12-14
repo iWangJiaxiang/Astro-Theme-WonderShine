@@ -1,3 +1,4 @@
+import { Theme } from '@radix-ui/themes';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { containModalFocus, createBusinessModal } from '../modal-layer';
@@ -62,7 +63,7 @@ export default function Modal(props: Props) {
     if (!blocking && !props.preventCancel) props.onCancel?.();
   }
   return createPortal(
-    <dialog
+    <Theme asChild><dialog
       ref={dialog}
       tabIndex={-1}
       aria-label={props.label}
@@ -82,7 +83,7 @@ export default function Modal(props: Props) {
       }}
     >
       {props.children}
-    </dialog>,
+    </dialog></Theme>,
     document.body,
   );
 }

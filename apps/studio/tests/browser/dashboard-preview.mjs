@@ -1,9 +1,10 @@
+import { studioStyles } from './studio-styles.mjs';
 import { fixtureAssetPlugin } from './fixture-asset-plugin.mjs';
 import { appChildImport } from './app-child-import.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
@@ -13,18 +14,7 @@ import puppeteer from 'puppeteer-core';
 export async function checkDashboardPreview(browser) {
   const studio = fileURLToPath(new URL('../../', import.meta.url));
   const screenshots = join(studio, 'test-results');
-  // Match App + main.ts stylesheet order without invoking a CSS build. The
-  // isolated fixture has no rich editor, so its Vditor-only import is omitted.
-  const stylesheets = [
-    'platform/native.css', 'platform/mobile.css',
-    '../../packages/theme/styles/components/common/variables.css',
-    'src/style.css', 'src/forms.css', 'src/composer.css', 'src/workspace.css',
-    'src/creation-tools.css', 'src/accessibility.css',
-  ];
-  const iconFont = await readFile(join(studio, '../../packages/theme/assets/icon/fonts/icomoon.woff'));
-  const css = (await Promise.all(stylesheets.map(path => readFile(join(studio, path), 'utf8')))).join('\n')
-    .replace(/^@import ['"](?:\.\.\/\.\.\/\.\.\/packages\/theme\/styles\/components\/common\/variables\.css|vditor\/dist\/index\.css)['"];\s*$/gm, '')
-    .replace("url('../../../packages/theme/assets/icon/fonts/icomoon.woff')", `url('data:font/woff;base64,${iconFont.toString('base64')}')`);
+  const css = await studioStyles(true);
   await mkdir(screenshots, { recursive: true });
   const fixture = await build({
     stdin: { resolveDir: fileURLToPath(new URL('../../', import.meta.url)), loader: 'tsx', contents: `

@@ -1,3 +1,4 @@
+import { studioStyles } from './studio-styles.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -58,20 +59,7 @@ export async function bundleUploadFeedbackFixture() {
 }
 
 export async function uploadFeedbackStyles() {
-  // Same order as main.ts; resolve real local CSS/font bytes, never synthetic geometry.
-  const paths = ['platform/mobile.css', 'src/style.css', 'src/forms.css', 'src/composer.css',
-    'src/workspace.css', 'src/creation-tools.css', 'src/accessibility.css'];
-  const [parts, variables, font] = await Promise.all([
-    Promise.all(paths.map(path => readFile(join(studio, path), 'utf8'))),
-    readFile(join(studio, '../../packages/theme/styles/components/common/variables.css'), 'utf8'),
-    readFile(join(studio, '../../packages/theme/assets/icon/fonts/icomoon.woff')),
-  ]);
-  // As in app-locale-scope, omit only the unrelated Vditor editor import.
-  // Every Studio stylesheet affecting media and shared dialogs remains real.
-  const css = parts.join('\n')
-    .replace("@import '../../../packages/theme/styles/components/common/variables.css';", variables)
-    .replace("@import 'vditor/dist/index.css';", '')
-    .replace("url('../../../packages/theme/assets/icon/fonts/icomoon.woff')", `url('data:font/woff;base64,${font.toString('base64')}')`);
+  const css = await studioStyles();
   // Only inlined data resources are permitted. New relative/external resources
   // require explicit local resolution, not a permissive request allowlist.
   requireThat(!/@import\b/i.test(css));
@@ -84,6 +72,7 @@ import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import MediaBrowser from './src/components/MediaBrowser';
+import { StudioTheme } from './src/app/StudioTheme';
 import MediaPicker from './src/components/MediaPicker';
 import type { MediaUploadFeedback } from './src/components/MediaUpload';
 import { session, reauthentication, pendingMutations, setApiTransport } from './src/api';
@@ -180,7 +169,7 @@ const nodes = () => { const browser = mainBrowser(); return [browser, browser?.q
 window.uploadFeedback = {
   start(kind, language, native) {
     check(!root); host = kind; setLocale(language); disposeMobile = installMobileShell(native);
-    root = createRoot(document.getElementById('root')); root.render(<Host kind={kind} />);
+    root = createRoot(document.getElementById('root')); root.render(<StudioTheme><Host kind={kind} /></StudioTheme>);
   },
   remember() { remembered = { nodes: nodes(), owner: owners[0], identity: session.value?.identity.id }; return remembered.nodes.every(Boolean); },
   same() { return !!remembered && remembered.nodes.every((node, index) => node && node.isConnected && node === nodes()[index] && node.ownerDocument === document && node.ownerDocument.defaultView === window)

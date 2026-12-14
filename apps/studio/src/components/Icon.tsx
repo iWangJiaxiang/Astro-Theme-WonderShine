@@ -1,4 +1,5 @@
 import {
+  PanelLeftOpen, PanelLeftClose,
   Bold, Italic, Heading2, List, KeyboardOff,
   ArrowDown,
   ArrowUp,
@@ -46,6 +47,7 @@ import {
 } from 'lucide-react';
 
 const icons: Record<string, LucideIcon> = {
+  openSidebar: PanelLeftOpen, closeSidebar: PanelLeftClose,
   bold: Bold, italic: Italic, heading: Heading2, list: List, keyboardHide: KeyboardOff,
   alert: CircleAlert,
   sort: ArrowUpDown,

@@ -2,8 +2,7 @@ import { appChildImport } from './app-child-import.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { studioStyles } from './studio-styles.mjs';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { fixtureAssetPlugin } from './fixture-asset-plugin.mjs';
@@ -130,19 +129,6 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
   });
 }
 
-async function fixtureStyles() {
-  const stylesheets = [
-    'platform/native.css', 'platform/mobile.css',
-    '../../packages/theme/styles/components/common/variables.css',
-    'src/style.css', 'src/forms.css', 'src/composer.css', 'src/workspace.css',
-    'src/creation-tools.css', 'src/accessibility.css',
-  ];
-  const font = await readFile(join(studio, '../../packages/theme/assets/icon/fonts/icomoon.woff'));
-  return (await Promise.all(stylesheets.map(path => readFile(join(studio, path), 'utf8')))).join('\n')
-    .replace(/^@import ['"](?:\.\.\/\.\.\/\.\.\/packages\/theme\/styles\/components\/common\/variables\.css|vditor\/dist\/index\.css)['"];\s*$/gm, '')
-    .replace("url('../../../packages/theme/assets/icon/fonts/icomoon.woff')", `url('data:font/woff;base64,${font.toString('base64')}')`);
-}
-
 async function withFixture(browser, script, css, check) {
   const page = await browser.newPage(), errors = [], warnings = [];
   page.setDefaultTimeout(timeout);
@@ -203,7 +189,7 @@ async function withFixture(browser, script, css, check) {
 }
 
 export async function checkAppLocaleScope(browser) {
-  const [fixture, css] = await Promise.all([bundleFixture(), fixtureStyles()]);
+  const [fixture, css] = await Promise.all([bundleFixture(), studioStyles(true)]);
   const run = check => withFixture(browser, fixture.outputFiles[0].text, css, check);
 
   await run(async ({ page, start, event, request, requests, release, releaseJSON, visible, config, tick, noError, state }) => {

@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import { Toast } from './Toast';
 import { ContentGroupSummary } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
@@ -266,7 +267,7 @@ export default function ThreadComposer(props: Props) {
             </label>
           ) : null}
           {document && !document.initial ? (
-            <button
+            <Action tone="quiet"
               disabled={working}
               className="text-button"
               onClick={() => {
@@ -274,7 +275,7 @@ export default function ThreadComposer(props: Props) {
               }}
             >
               {t('＋ 新动态')}
-            </button>
+            </Action>
           ) : null}
         </div>
       </div>
@@ -288,7 +289,7 @@ export default function ThreadComposer(props: Props) {
             {drafts
               .filter((item) => item.path !== document?.path)
               .map((draft) => (
-                <button
+                <Action
                   key={draft.path}
                   className="secondary"
                   onClick={() => {
@@ -296,7 +297,7 @@ export default function ThreadComposer(props: Props) {
                   }}
                 >
                   {contentLabel(draft.initialBody || '', draft.initial?.title) || t('无标题动态')}
-                </button>
+                </Action>
               ))}
           </div>
         </details>
@@ -304,14 +305,14 @@ export default function ThreadComposer(props: Props) {
       {error ? (
         <ErrorNotice source="ThreadComposer" message={error}>
           {' '}
-          <button
+          <Action tone="quiet"
             className="text-button"
             onClick={() => {
               load();
             }}
           >
             {t('重试')}
-          </button>
+          </Action>
         </ErrorNotice>
       ) : null}
       {document ? (

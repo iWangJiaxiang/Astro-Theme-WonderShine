@@ -26,6 +26,7 @@
   --studio-soft: var(--slate-3);
   --studio-input-line: var(--slate-8);
   --studio-on-accent: black;
+  --studio-scrim: rgb(0 0 0 / 60%);
   color-scheme: dark;
 }
 

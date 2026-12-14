@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import { ErrorNotice } from './ErrorNotice';
 import { translationLocation } from '../../shared/translation';
 import type { Article, ContentLanguages, DocumentVersion } from '../../shared/types';
@@ -213,7 +214,7 @@ export default function DeleteContentDialog(props: Props) {
           <p className="muted small">{t('请关闭此窗口，检查内容或解除引用后再试。')}</p>
         ) : null}
         <div className="delete-content-actions">
-          <button
+          <Action
             type="button"
             disabled={deleting}
             className="secondary"
@@ -222,14 +223,14 @@ export default function DeleteContentDialog(props: Props) {
             }}
           >
             {t('取消')}
-          </button>
-          <button
+          </Action>
+          <Action tone="danger"
             type="submit"
             disabled={busy || blocked || !revision || (allLanguages && !versions.length)}
             className="delete-content-confirm"
           >
             {t(deleting ? '正在删除…' : allLanguages ? '确认删除全部语言' : '确认删除当前语言')}
-          </button>
+          </Action>
         </div>
       </form>
     </Modal>

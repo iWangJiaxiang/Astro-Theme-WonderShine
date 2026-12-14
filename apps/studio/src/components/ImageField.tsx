@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import { followChoiceChange } from '../choice-focus';
 import { ErrorNotice } from './ErrorNotice';
 import { mediaURL, storedMediaPath, type MediaMode } from '../../shared/media';
@@ -78,7 +79,7 @@ export default function ImageField(props: Props) {
         </div>
       ) : null}
       <div className="row">
-        <button
+        <Action
           type="button"
           disabled={props.disabled}
           id={`image-${props.name}`}
@@ -96,10 +97,10 @@ export default function ImageField(props: Props) {
           }}
         >
           {t('选择或上传')}
-        </button>
+        </Action>
         {!props.preview && props.value ? <span className="muted small">{t('已选择图片')}</span> : null}
         {props.value ? (
-          <button
+          <Action tone="quiet"
             type="button"
             disabled={props.disabled}
             className="text-button"
@@ -112,7 +113,7 @@ export default function ImageField(props: Props) {
             }}
           >
             {t('清空')}
-          </button>
+          </Action>
         ) : null}
       </div>
       {props.hint ? <small className="muted">{props.hint}</small> : null}

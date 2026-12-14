@@ -1299,14 +1299,14 @@ export default function DocumentEditor(props: Props) {
   ) : !live.current.ready ? (
     <ErrorNotice source="DocumentEditor" message={snapshot.error}>
       {' '}
-      <button
+      <Action tone="quiet"
         className="text-button"
         onClick={() => {
           loadDocument();
         }}
       >
         {t('重试')}
-      </button>
+      </Action>
     </ErrorNotice>
   ) : (
     <section
@@ -1372,7 +1372,7 @@ export default function DocumentEditor(props: Props) {
           <span>
             {t('发现本地草稿备份。')} {t('恢复或丢弃备份前，新的修改不会自动备份。')}
           </span>
-          <button
+          <Action tone="quiet"
             className="text-button"
             disabled={snapshot.busy}
             onClick={() => {
@@ -1380,8 +1380,8 @@ export default function DocumentEditor(props: Props) {
             }}
           >
             {t('恢复草稿')}
-          </button>
-          <button
+          </Action>
+          <Action tone="quiet"
             className="text-button"
             disabled={snapshot.busy}
             onClick={() => {
@@ -1390,7 +1390,7 @@ export default function DocumentEditor(props: Props) {
             }}
           >
             {t('丢弃备份')}
-          </button>
+          </Action>
         </div>
       ) : null}
       {articleTabs && (
@@ -1484,14 +1484,14 @@ export default function DocumentEditor(props: Props) {
           ) : (
             <p className="notice">
               {t('正在确认内容语言，确认后可编辑页面设置。')}{' '}
-              <button
+              <Action tone="quiet"
                 className="text-button"
                 onClick={() => {
                   loadChoices(true);
                 }}
               >
                 {t('重试')}
-              </button>
+              </Action>
             </p>
           )}
         </div>
@@ -1723,7 +1723,7 @@ export default function DocumentEditor(props: Props) {
             {!props.embedded && autosaveControl()}
             {isLocalized && (!props.embedded || !snapshot.values.draft || derived.canPublishThread) && (
               <div className="row thread-status-actions">
-                <button
+                <Action tone="quiet"
                   type="button"
                   className="text-button"
                   disabled={snapshot.busy || derived.emptyThread}
@@ -1734,16 +1734,16 @@ export default function DocumentEditor(props: Props) {
                   }
                 >
                   {t(snapshot.values.draft === false ? '转为草稿' : '设为可发布')}
-                </button>
+                </Action>
                 {isThread && !props.embedded && derived.canPublishThread && (
-                  <button
+                  <Action tone="quiet"
                     type="button"
                     className="text-button"
                     disabled={snapshot.busy || derived.emptyThread}
                     onClick={() => void publishThread()}
                   >
                     {t('发布动态')}
-                  </button>
+                  </Action>
                 )}
               </div>
             )}
@@ -1862,22 +1862,22 @@ export default function DocumentEditor(props: Props) {
                   <div role="status" className="notice ai-review">
                     <p>{t('你已修改 AI 译文，是否保留 AI 翻译标识？')}</p>
                     <div className="row">
-                      <button
+                      <Action tone="quiet"
                         className="text-button"
                         onClick={() => {
                           chooseAiLabel(true);
                         }}
                       >
                         {t('保留 AI 标识')}
-                      </button>
-                      <button
+                      </Action>
+                      <Action tone="quiet"
                         className="text-button"
                         onClick={() => {
                           chooseAiLabel(false);
                         }}
                       >
                         {t('取消 AI 标识')}
-                      </button>
+                      </Action>
                     </div>
                   </div>
                 ) : null}
@@ -1887,7 +1887,7 @@ export default function DocumentEditor(props: Props) {
                       status={snapshot.values['extra.translation_reviewed'] ? '译文已审核' : '译文待审核'}
                     />
                     {!snapshot.values['extra.translation_reviewed'] ? (
-                      <button
+                      <Action tone="quiet"
                         disabled={snapshot.aiEditPrompt || snapshot.busy}
                         className="text-button"
                         onClick={() => {
@@ -1895,7 +1895,7 @@ export default function DocumentEditor(props: Props) {
                         }}
                       >
                         {t('确认已审核译文')}
-                      </button>
+                      </Action>
                     ) : null}
                     <p className="muted small">{t('请检查准确性与格式；修改译文后需要重新审核。')}</p>
                   </div>
@@ -1909,14 +1909,14 @@ export default function DocumentEditor(props: Props) {
                 prefix={t('选项载入失败：')}
               >
                 {' '}
-                <button
+                <Action tone="quiet"
                   className="text-button"
                   onClick={() => {
                     loadChoices(true);
                   }}
                 >
                   {t('重试选项')}
-                </button>
+                </Action>
               </ErrorNotice>
             ) : null}
             {isTopic ? (
@@ -2077,7 +2077,7 @@ export default function DocumentEditor(props: Props) {
                   <small className="muted">{t('未指定日期时，每次保存都会使用当前时间作为发布时间。')}</small>
                 )}
                 {field.path === 'extra.cover' && !isTopic ? (
-                  <button
+                  <Action
                     type="button"
                     disabled={
                       live.current.busy ||
@@ -2096,7 +2096,7 @@ export default function DocumentEditor(props: Props) {
                   >
                     {'✦ '}
                     {t('AI 生成封面')}
-                  </button>
+                  </Action>
                 ) : null}
               </Fragment>
             ))}
@@ -2117,16 +2117,16 @@ export default function DocumentEditor(props: Props) {
       {props.embedded && snapshot.threadAdvanced ? (
         <div className="composer-secondary-actions">
           <span className="muted small">{saveState()}</span>
-          <button
+          <Action tone="quiet"
             className="text-button"
             onClick={() => {
               download();
             }}
           >
             {t('下载备份')}
-          </button>
+          </Action>
           {snapshot.revision ? (
-            <button
+            <Action tone="quiet"
               disabled={snapshot.busy || snapshot.translating}
               className="text-button danger"
               onClick={() => {
@@ -2134,7 +2134,7 @@ export default function DocumentEditor(props: Props) {
               }}
             >
               {t('删除内容')}
-            </button>
+            </Action>
           ) : null}
           <details className="composer-file">
             <ContentGroupSummary>{t('文件位置')}</ContentGroupSummary>

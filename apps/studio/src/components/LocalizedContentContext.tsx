@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import {useApiState} from '../api';
 import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
@@ -358,14 +359,14 @@ export default function LocalizedContentContext(props: Props) {
       {error ? (
         <ErrorNotice source="LocalizedContentContext" message={error}>
           {' '}
-          <button
+          <Action tone="quiet"
             className="text-button"
             onClick={() => {
               retryLoad();
             }}
           >
             {t('重试')}
-          </button>
+          </Action>
         </ErrorNotice>
       ) : null}
       {(props.manageVersions || adding) && hasMissingVersion ? (
@@ -387,7 +388,7 @@ export default function LocalizedContentContext(props: Props) {
                 ))}
               </select>
             </label>
-            <button
+            <Action
               disabled={blocked || !targetLanguage}
               className="secondary"
               onClick={() => {
@@ -395,8 +396,8 @@ export default function LocalizedContentContext(props: Props) {
               }}
             >
               {t('创建译文')}
-            </button>
-            <button
+            </Action>
+            <Action tone="primary"
               disabled={blocked || !capabilities.enabled || !targetLanguage}
               className="primary"
               onClick={() => {
@@ -404,7 +405,7 @@ export default function LocalizedContentContext(props: Props) {
               }}
             >
               {t('AI 翻译')}
-            </button>
+            </Action>
           </div>
           {preparing ? (
             <p role="status" className="notice">

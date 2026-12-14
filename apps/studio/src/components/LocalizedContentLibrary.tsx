@@ -1,3 +1,4 @@
+import { Action } from './design/Controls';
 import { LibraryHeader, LibraryList, LibraryRow } from './design/LibraryControls';
 import { matchesLibraryItem, orderLibrary } from '../library-query';
 import { useLibrary, usePage } from '../library-session';
@@ -113,14 +114,14 @@ export default function LocalizedContentLibrary(props: Props) {
       {error ? (
         <ErrorNotice source="LocalizedContentLibrary" message={error}>
           {' '}
-          <button
+          <Action tone="quiet"
             className="text-button"
             onClick={() => {
               load(true);
             }}
           >
             {t('重试')}
-          </button>
+          </Action>
         </ErrorNotice>
       ) : null}
       {!loading && unclassified.length ? (

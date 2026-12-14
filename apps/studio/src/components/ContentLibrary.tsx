@@ -315,7 +315,7 @@ export default function ContentLibrary(props: Props) {
       {error && !creating ? (
         <ErrorNotice source="ContentLibrary" message={error}>
           {' '}
-          <button
+          <Action tone="quiet"
             disabled={loading}
             className="text-button"
             onClick={() => {
@@ -323,7 +323,7 @@ export default function ContentLibrary(props: Props) {
             }}
           >
             {t('重试')}
-          </button>
+          </Action>
         </ErrorNotice>
       ) : null}
       {props.kind === 'collection' && (
@@ -400,7 +400,7 @@ export default function ContentLibrary(props: Props) {
           >
             <div className="card-heading">
               <h2 id={creationTitleId}>{creationHeading()}</h2>
-              <button
+              <Action tone="quiet"
                 type="button"
                 className="text-button"
                 onClick={() => {
@@ -408,7 +408,7 @@ export default function ContentLibrary(props: Props) {
                 }}
               >
                 {t('取消')}
-              </button>
+              </Action>
             </div>
             {createError ? <ErrorNotice source="ContentLibrary" message={createError} /> : null}
             {props.kind === 'collection' ? (
@@ -536,10 +536,10 @@ export default function ContentLibrary(props: Props) {
                 }}
               />
             ) : null}
-            <button disabled={!canCreate} className="primary wide">
+            <Action tone="primary" disabled={!canCreate} className="primary wide">
               {t('进入编辑器')}
               <Icon name="arrow" />
-            </button>
+            </Action>
           </form>
         </Modal>
       ) : null}
