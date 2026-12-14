@@ -227,22 +227,26 @@
 .home-threads a { color: inherit; text-decoration: none; }
 .home-threads-more, .home-thread-actions { font-size: 13px; line-height: 20px; }
 .home-threads .home-threads-more:hover, .home-threads .home-thread-comment:hover { color: var(--thread-accent); }
+@property --home-feed-fade {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 0%;
+}
 .home-feed-clip {
     --fade-top: 0px;
-    --fade-bottom: 0px;
+    --home-feed-fade: 0%;
     min-height: 0;
     flex: auto;
     overflow: clip;
     scrollbar-width: none;
     mask-image: linear-gradient(transparent, black var(--fade-top),
-        black calc(100% - var(--fade-bottom)), transparent);
+        black calc(100% - min(var(--home-feed-fade), 64px)), transparent);
 }
 .home-feed-clip::-webkit-scrollbar { display: none; }
 .home-feed-clip:focus-visible { outline: 1px solid #ffffff65; outline-offset: -1px; }
 .home-feed-clip[data-scrolled] { --fade-top: 22px; }
-.home-feed-clip[data-overflow] { --fade-bottom: 28px; }
-.home-highlights[data-expanded] .home-feed-clip { --fade-bottom: 40px; }
-.home-highlights[data-expanded] .home-feed-clip[data-overflow] { --fade-bottom: 64px; }
+/* Keep the fade anchored to the visible edge as the feed grows. */
+.home-feed-clip[data-overflow] { --home-feed-fade: 10.5%; }
 .home-highlights:not([data-ready]) .home-feed-clip,
 .home-highlights[data-expanded]:not([data-opening]) .home-feed-clip { overflow-y: auto; }
 .home-highlights[data-expanded] .home-feed-clip ol { padding-bottom: 40px; }
@@ -362,7 +366,7 @@
 .home-highlights[data-expanded] .home-feed-footer::before {
     content: "";
     position: absolute;
-    inset: -45px -10px 0;
+    inset: 0 -10px 0;
     pointer-events: none;
     background: linear-gradient(transparent, rgb(7 17 31 / 23%));
     mask-image: linear-gradient(to right, transparent, black 22%, black 78%, transparent);
@@ -382,8 +386,17 @@
 .home-feed-footer i, .home-feed-collapse i { font-size: 10px; }
 .home-feed-collapse i { transform: rotate(180deg); }
 @media (prefers-reduced-motion: no-preference) {
-    .home-threads { transition: max-height 380ms cubic-bezier(.35, 0, .25, 1); }
-    .home-highlights[data-expanded] .home-threads { transition-duration: 460ms; }
+    .home-threads {
+        --feed-duration: 380ms;
+        --feed-transition: var(--feed-duration) cubic-bezier(.35, 0, .25, 1);
+        transition: max-height var(--feed-transition);
+    }
+    .home-highlights[data-expanded] .home-threads { --feed-duration: 460ms; }
+    .home-feed-footer { transition: flex-basis var(--feed-transition); }
+    /* A short preview may first overflow when extra threads appear. */
+    .home-highlights[data-opening] .home-feed-clip[data-overflow] {
+        transition: --home-feed-fade var(--feed-transition);
+    }
     .home-slide-controls { transition: opacity 170ms ease 160ms, visibility 0s linear 160ms; }
     .home-highlights[data-expanded] .home-slide-controls { transition-delay: 0s, 120ms; }
     .home-related { transition: opacity 220ms ease 125ms, transform 380ms ease; }
@@ -392,7 +405,6 @@
     }
     .home-related img { transition: transform 450ms ease; }
     .home-related .home-slide:hover img { transform: scale(1.045); }
-    .home-feed-footer { transition: flex-basis 340ms ease; }
 }
 #home_top:has(.home-carousel) + #content-inner #aside-content .card-info {
     background-color: var(--wjx-main);

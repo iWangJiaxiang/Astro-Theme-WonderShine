@@ -290,6 +290,23 @@ export async function checkBrowser(options = demo) {
         }
         await page.$eval('.home-feed-clip ol',list=>{list.lastElementChild.style.minHeight='600px'});
         await page.waitForSelector('.home-feed-clip[data-overflow]');
+        // Sample the first frame before the growing panel can hide a jump in the fade.
+        const opening = await page.$eval('.home-threads', sidebar => {
+          const clip = sidebar.querySelector('.home-feed-clip');
+          const footer = sidebar.querySelector('.home-feed-footer');
+          const before = getComputedStyle(clip).maskImage;
+          footer.querySelector('button').click();
+          return {
+            before,
+            after: getComputedStyle(clip).maskImage,
+            shadowTop: parseFloat(getComputedStyle(footer, '::before').top),
+          };
+        });
+        assert.equal(opening.after, opening.before, 'Opening must not dim visible threads');
+        assert.ok(opening.shadowTop >= 0, 'The footer shadow stays below the threads');
+        await finishLayout();
+        await page.click('.home-feed-collapse');
+        await finishLayout();
         await page.$eval('.home-feed-clip ol',list=>{list.style.height='40px';list.lastElementChild.style.minHeight=''});
         await page.waitForSelector('.home-feed-clip:not([data-overflow])');
         await page.$eval('.home-feed-clip ol',list=>list.style.removeProperty('height'));
