@@ -7,7 +7,7 @@ export const groups = [
   {
     label: '建站',
     items: [
-      { slug: 'getting-started', label: '从零搭建', description: '用 Starter 建一个能在本机预览的博客。' },
+      { slug: 'getting-started', label: '从零搭建', description: '从模板建站，在本机打开博客首页。' },
       { slug: 'migration', label: '从 Zola 迁移', description: '把旧站转到新目录，检查图片和旧网址。' },
     ],
   },
@@ -15,7 +15,8 @@ export const groups = [
     label: '用 Studio 写作',
     items: [
       { slug: 'studio-first-article', label: '写第一篇文章', description: '新建文章，把草稿存下来，下次接着写。' },
-      { slug: 'studio-workspaces', label: '工作区与保存', description: '查清草稿存在哪里，什么时候需要提交或同步。' },
+      { slug: 'studio-first-thread', label: '发动态', description: '给动态配图，附上自己写过的文章。' },
+      { slug: 'studio-workspaces', label: '工作区与保存', description: '草稿存在哪里，换设备前怎么同步。' },
     ],
   },
   {

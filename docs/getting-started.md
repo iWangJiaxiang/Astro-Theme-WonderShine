@@ -1,89 +1,48 @@
 # 从零搭建 WonderShine 博客
 
-这篇文档从一个空目录开始，搭建独立的 Astro 博客，再连接 WonderShine Studio 写文章。已有 Zola 站点请使用 [迁移指南](migration.md)。
-
-主题已发布到 npm，包名为 `@wondershine/theme`。下面从源码仓库复制最小 Starter，再安装稳定版主题；不需要自己打包主题。
+先在电脑上跑起一个示例博客，再把站名和第一篇文章换成自己的。已有 Zola 博客可以直接看[迁移指南](migration.md)。
 
 ## 1. 准备目录和环境
 
-需要 Node.js **22.23.4 或更高版本**、npm 和 Git。以下命令使用 Bash/Zsh；Windows 可在 Git Bash 或 WSL 中运行。
+需要 Node.js **22.23.4 或更高版本**、npm、Git 和 tar。下面的命令适用于 Bash 和 Zsh，Windows 用户可以用 Git Bash 或 WSL。
 
-```sh
-node --version
-npm --version
-git --version
-```
-
-准备两份独立目录：
-
-```text
-workspace/
-├── Astro-Theme-WonderShine/   # 主题源码与创作中心
-└── my-blog/                  # 你的配置、文章和图片
-```
-
-先取得包含本文档的主题源码，并进入其根目录：
+在准备存放博客的目录里打开终端，下载主题源码。
 
 ```sh
 git clone https://github.com/iWangJiaxiang/Astro-Theme-WonderShine.git
 cd Astro-Theme-WonderShine
 ```
 
-后面的 `WONDERSHINE_SOURCE` 指向这个目录，`BLOG_SITE` 指向**尚不存在**的新站目录。请按实际位置修改：
-
-```sh
-# 在 Astro-Theme-WonderShine 根目录执行。
-export WONDERSHINE_SOURCE="$PWD"
-export BLOG_SITE="$HOME/Sites/my-blog"
-```
-
-这些变量供后续命令共用；请在同一个终端继续操作。不要在主题的 `examples/` 中存放个人文章。
-
 ## 2. 复制最小 Starter
 
-下面的命令复制 Starter，排除开发缓存，并保留其 npm 主题依赖。目标目录已经存在时会停止，不会覆盖已有站点。
+在同一个终端里运行下面两行。它们会在主题目录旁新建 `my-blog`，只复制模板里已提交的文件。
 
 ```sh
-node --input-type=module <<'JS'
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-const source = process.env.WONDERSHINE_SOURCE;
-const site = path.resolve(process.env.BLOG_SITE);
-const starter = path.join(source, 'examples/starter');
-await mkdir(path.dirname(site), { recursive: true });
-await mkdir(site);
-await cp(starter, site, {
-  recursive: true,
-  filter: file => !path.relative(starter, file).split(path.sep)
-    .some(part => ['node_modules', 'dist', '.astro', '.astro-assets', '.git'].includes(part)),
-});
-const pkg = JSON.parse(await readFile(path.join(site, 'package.json'), 'utf8'));
-pkg.name = 'my-blog';
-await writeFile(path.join(site, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
-JS
+mkdir ../my-blog &&
+  git archive HEAD:examples/starter | tar -x -C ../my-blog
+```
+
+如果提示 `my-blog` 已存在，复制会停止。请把上面和下一步中的 `my-blog` 换成一个新名字再继续。
+
+```text
+Astro-Theme-WonderShine/   # 主题源码和 Studio
+my-blog/                   # 你的博客，文章和图片放在这里
 ```
 
 ## 3. 安装并预览
 
-在新站目录安装稳定版主题，作为开发和生产构建的初始依赖。
+进入新博客目录，从 npm 安装稳定版主题和匹配的 Astro，然后启动预览。
 
 ```sh
-cd "$BLOG_SITE"
-npm run theme:install
-npm run dev
+cd ../my-blog &&
+  npm pkg set name=my-blog &&
+  npm run theme:install &&
+  npm run dev
 ```
 
-浏览器打开终端打印的地址，通常为 `http://127.0.0.1:4321/`；端口被占用时以实际输出为准。按 `Ctrl+C` 停止预览。
+打开终端打印的网址，通常是 `http://127.0.0.1:4321/`。你应该能看到一篇欢迎文章和一条动态。打开 `/zh-CN/` 看中文版。修改内容时可以让预览一直运行，按 `Ctrl+C` 停止。
 
-`theme:install` 会固定稳定版主题和匹配的 Astro。支持站点检查的版本还会安装同版本的 `@wondershine/cli`。如果当前稳定版早于 CLI，安装脚本会提示继续使用 `npm run build`。默认生产构建使用已安装版本；若要在部署时跟随渠道，可显式运行 `theme:update`。要更换渠道或固定主题版本，请查看[Studio 主题版本设置](deployment.md#用-studio-选择主题版本)。
-
-主题已经由 `astro.config.mjs` 接入，无需自己建立首页路由：
-
-```js
-import { defineConfig } from 'astro/config';
-import wondershine from '@wondershine/theme';
-export default defineConfig({ integrations: [wondershine()] });
-```
+模板已经在 `astro.config.mjs` 中加载了 `@wondershine/theme`。`theme:install` 会锁定版本，如果主题支持站点检查，还会安装同版本的 `@wondershine/cli`。以后想换版本，参见[用 Studio 选择主题版本](deployment.md#用-studio-选择主题版本)。
 
 ## 4. 换成自己的内容
 
@@ -145,20 +104,21 @@ This is my first post.
 
 ### 浏览器本地模式：直接编辑这个站点
 
-在另一个终端进入**主题源码根目录**：
+如果想用 Studio 写作，保留刚才的预览，在 **`my-blog` 目录**打开第二个终端。先运行 `pwd` 记下博客的绝对路径，再进入旁边的主题目录启动 Studio。
 
 ```sh
-cd /absolute/path/to/Astro-Theme-WonderShine
+pwd
+cd ../Astro-Theme-WonderShine
 npm ci
 npm run setup -w @wondershine/studio
 npm run doctor -w @wondershine/studio
 npm run studio:dev
 ```
 
-Setup 中这样选择：
+按提示填写本地站点信息。
 
 - 内容来源：`1 本地站点`。
-- 站点根目录：刚创建的 `my-blog` **绝对路径**，不要选主题目录。
+- 站点根目录：刚才 `pwd` 打印的博客路径。使用 Git Bash 时请填 Windows 文件资源管理器中显示的完整路径。
 - 后台地址：可以保留 `http://localhost:5173`。
 - 管理员账号和密码：自行设置，密码至少 12 个字符。
 
@@ -205,12 +165,11 @@ git submodule add https://github.com/iWangJiaxiang/Astro-Theme-WonderShine.git t
 
 submodule 记录源码版本，`package.json` 和 `package-lock.json` 记录博客实际安装的主题版本。切换 submodule 不会自动更新 npm 依赖；两者需要分别管理。
 
-示例 Starter 没有 `theme:sync`、`studio:setup` 或 `verify` 这类个人博客脚本；本文使用主题仓库实际提供的命令。
-
 ## 下一步
 
 - 连接创作中心后：[用 Studio 写第一篇文章](studio-first-article.md)。
 - 修改菜单与移动端分组：[导航配置](configuration.md#导航配置)。
-- 创建动态、引用文章、开启动态订阅：[动态与订阅](configuration.md#动态与订阅)。Starter 默认提供文章与动态的混合 RSS、各自独立的 RSS 和 Atom。
+- [发一条动态，引用自己的文章](studio-first-thread.md)。
+- [设置首页动态和订阅源](configuration.md#动态与订阅)。
 - 配置托管平台：[部署指南](deployment.md)。
 - 更新主题依赖并保留站点数据：[主题升级与回退](upgrading.md)。

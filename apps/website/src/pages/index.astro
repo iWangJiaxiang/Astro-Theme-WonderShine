@@ -15,10 +15,10 @@ if (demo && new URL(demo).protocol !== 'https:') throw new Error('SITE_DEMO_URL 
       <div>
         <h1>能发动态的<br /><em>Astro</em> 博客主题</h1>
         <p>
-          照片配上一两句话，就可以发一条动态。写成游记后，还能在动态里引用那篇文章。
+          拍了张照片，配两句话就能发到博客上。等游记写完，再把<a href={docsRoot + 'studio-first-thread/'}>文章附在动态里</a>。
         </p>
         <p>
-          WonderShine 把两种内容都存成 Markdown 文件。用 <a href={home + 'studio/'}>Studio</a> 写，或用你习惯的编辑器直接改。
+          文章和动态都以 Markdown 文件保存在你的博客目录里。可以用 <a href={home + 'studio/'}>Studio</a> 写，也可以用自己习惯的编辑器。
         </p>
         <div class="actions">
           <a class="action" href={docsRoot + 'getting-started/'}>搭建博客 <Icon name="arrow" /></a>
@@ -40,12 +40,12 @@ if (demo && new URL(demo).protocol !== 'https:') throw new Error('SITE_DEMO_URL 
           <img src={reader} width="1440" height="900" loading="lazy" alt="文章列表上方是最近的动态，右边是作者简介" />
         </a>
         <div>
-          <h3>首页放什么</h3>
-          <p>最近的动态排在文章列表上方。你可以在 Studio 里调整<a href={docsRoot + 'configuration/#动态与订阅'}>显示条数和正文行数</a>，也可以把一组文章放进<a href={docsRoot + 'configuration/#首页推荐'}>首页推荐</a>。</p>
-          <h3>中英文怎么切换</h3>
-          <p>同一篇文章的译文放在同一个目录。示例站默认显示英文，中文站可以<a href={docsRoot + 'getting-started/#如果希望中文是默认语言'}>把简体中文设为默认语言</a>。</p>
-          <h3>读者怎么订阅</h3>
-          <p>读者可以<a href={docsRoot + 'configuration/#动态与订阅'}>订阅整个博客</a>，也可以只收文章或动态。博客构建时会生成 RSS 和 Atom 文件。</p>
+          <h3>首页上的动态</h3>
+          <p>首页默认在文章列表上方显示最近三条动态。你可以<a href={docsRoot + 'configuration/#动态与订阅'}>调整条数和行数</a>，也能单独挑几篇文章放进<a href={docsRoot + 'configuration/#首页推荐'}>首页推荐</a>。</p>
+          <h3>双语博客</h3>
+          <p>原文和译文放在同一个目录里。示例站默认显示英文，主要用中文写作的话，可以<a href={docsRoot + 'getting-started/#如果希望中文是默认语言'}>把简体中文设为默认语言</a>。</p>
+          <h3>RSS 和 Atom</h3>
+          <p>读者可以<a href={docsRoot + 'configuration/#动态与订阅'}>订阅整个博客</a>。只想看长文或只想看动态，也各有一个订阅地址。</p>
           <a class="text-link" href={docsRoot + 'deployment/'}>部署到自己的域名</a>
         </div>
       </div>
@@ -85,7 +85,7 @@ if (demo && new URL(demo).protocol !== 'https:') throw new Error('SITE_DEMO_URL 
     .intro, .details { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
     .intro { padding-block: 2.5rem; }
     .intro p { max-width: 36em; font-size: 1rem; }
-    h1 { margin-bottom: 1rem; }
+    h1 { margin-bottom: 1rem; font-size: min(2.65rem, 11vw); }
     .heading { margin: 2rem 0 1.2rem; }
     .heading a { font-size: .9rem; }
   }

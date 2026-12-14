@@ -56,6 +56,13 @@ async function checkViewport(browser, width, height) {
     assert(overflow <= 0, name + ' overflows by ' + overflow + 'px');
     assert.deepEqual(problems, []);
   }
+  async function captureExample(name, selector) {
+    await page.$eval(selector, async panel => {
+      panel.closest('#playground').scrollIntoView({ behavior: 'instant', block: 'center' });
+      await Promise.all(panel.getAnimations().map(animation => animation.finished));
+    });
+    await capture(name);
+  }
   async function visit(route, name) {
     const response = await page.goto(origin + route, { waitUntil: 'networkidle0' });
     assert.equal(response.status(), 200, route);
@@ -70,19 +77,21 @@ async function checkViewport(browser, width, height) {
       if (response.status() >= 400) problems.push(response.status() + ' ' + response.url());
     });
     await visit('/', 'home');
+    await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+    await page.click('.reference');
+    await captureExample('article-dark', '#reader');
+    await page.emulateMediaFeatures([]);
     await page.click('[data-view="writer"]');
     await page.focus('#story-title');
     await page.keyboard.down('Control');
     await page.keyboard.press('a');
     await page.keyboard.up('Control');
     await page.keyboard.type('Hello WonderShine');
-    await page.evaluate(async () => {
-      document.querySelector('#playground').scrollIntoView({ behavior: 'instant', block: 'center' });
-      const animations = document.querySelector('#writer').getAnimations();
-      await Promise.all(animations.map(animation => animation.finished));
-    });
-    await capture('writing');
+    await captureExample('writing', '#writer');
     await page.click('#writer [type="submit"]');
+    assert.equal(await page.$eval('.reference strong', element => element.textContent), 'Hello WonderShine');
+    await page.click('.reference');
+    await page.waitForSelector('#reader', { visible: true });
     assert.equal(await page.$eval('#headline', element => element.textContent), 'Hello WonderShine');
     await visit('/studio/', 'studio');
     await visit('/download/', 'download');
@@ -93,6 +102,7 @@ async function checkViewport(browser, width, height) {
     await page.type(input, '连接创作中心');
     await page.waitForSelector('site-search a[href*="getting-started"]', { visible: true });
     await capture('search');
+    await visit('/docs/studio-first-thread/', 'thread-guide');
     await visit('/docs/getting-started/', 'start');
     if (width < 768) {
       await page.focus('mobile-starlight-toc summary');

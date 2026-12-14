@@ -2,33 +2,43 @@
 import Icon from './Icon.astro';
 import Valley from './Valley.astro';
 
+const thread = '背着三脚架爬了两个小时。最喜欢的那张，倒是下山后在便利店门口用手机拍的。';
 const title = '下山以后';
-const note = '在山顶等了半个钟头，云一直没散。下山买水的时候，一抬头，便利店的玻璃门上有个完整的太阳。';
+const story = '在山顶等了半个钟头，云一直没散。下山买水的时候，一抬头，便利店的玻璃门上有个完整的太阳。';
 ---
-<section class="notebook" id="playground" aria-label="试写一篇博客">
-  <div class="toolbar">
-    <span>文章示例</span>
-    <div class="switcher" role="group" aria-label="预览或编辑示例" hidden>
-      <button aria-pressed="true" aria-controls="reader" data-view="reader">预览</button>
-      <button aria-pressed="false" aria-controls="writer" data-view="writer"><Icon name="edit" /> 试写</button>
-    </div>
+<section class="notebook" id="playground" aria-label="试写动态和文章">
+  <div class="toolbar" role="group" aria-label="博客示例" hidden>
+    <button aria-pressed="true" aria-controls="thread" data-view="thread">动态</button>
+    <button aria-pressed="false" aria-controls="reader" data-view="reader">文章</button>
+    <button aria-pressed="false" aria-controls="writer" data-view="writer"><Icon name="edit" /> 试写</button>
   </div>
-  <article id="reader">
+  <div id="preview">
     <div class="picture"><Valley /></div>
-    <div class="entry">
-      <time datetime="2026-10-17">2026 年 10 月 17 日</time>
+    <article id="thread" class="entry" aria-label="动态">
+      <time datetime="2026-10-17">10 月 17 日</time>
+      <p id="message">{thread}</p>
+      <button class="reference" aria-controls="reader" hidden>
+        <span>引用文章</span>
+        <strong>{title}</strong>
+        <Icon name="arrow" />
+      </button>
+    </article>
+    <article id="reader" class="entry" aria-labelledby="headline">
+      <time datetime="2026-10-17">10 月 17 日</time>
       <h2 id="headline">{title}</h2>
-      <p id="excerpt">{note}</p>
-    </div>
-  </article>
-  <form id="writer" hidden>
-    <label for="story-title">标题</label>
-    <input id="story-title" value={title} maxlength="32" required />
-    <label for="story-body">正文</label>
-    <textarea id="story-body" maxlength="150" required>{note}</textarea>
-    <p>试写内容只在本页显示，刷新后会清空。</p>
+      <p id="excerpt">{story}</p>
+    </article>
+  </div>
+  <form id="writer" hidden autocomplete="off">
+    <label for="thread-body">动态</label>
+    <textarea id="thread-body" rows="2" maxlength="150">{thread}</textarea>
+    <label for="story-title">引用的文章标题</label>
+    <input id="story-title" value={title} maxlength="32" />
+    <label for="story-body">文章正文</label>
+    <textarea id="story-body" rows="3" maxlength="300">{story}</textarea>
+    <p>这里只能预览，刷新后会恢复示例。</p>
     <div class="actions">
-      <button class="action" type="submit">预览文章</button>
+      <button class="action" type="submit">预览动态</button>
       <button type="reset"><Icon name="rewind" /> 还原示例</button>
     </div>
   </form>
@@ -37,44 +47,58 @@ const note = '在山顶等了半个钟头，云一直没散。下山买水的时
   import { animate } from 'motion/mini';
 
   const notebook = document.querySelector<HTMLElement>('#playground')!;
-  const switcher = notebook.querySelector<HTMLElement>('.switcher')!;
-  const controls = switcher.querySelectorAll<HTMLButtonElement>('button');
-  const writer = notebook.querySelector<HTMLFormElement>('#writer')!;
+  const toolbar = notebook.querySelector<HTMLElement>('.toolbar')!;
+  const controls = toolbar.querySelectorAll<HTMLButtonElement>('button');
+  const preview = notebook.querySelector<HTMLElement>('#preview')!;
+  const thread = notebook.querySelector<HTMLElement>('#thread')!;
   const reader = notebook.querySelector<HTMLElement>('#reader')!;
-  const title = writer.querySelector('input')!;
-  const body = writer.querySelector('textarea')!;
+  const reference = thread.querySelector<HTMLButtonElement>('.reference')!;
+  const writer = notebook.querySelector<HTMLFormElement>('#writer')!;
+  const message = writer.querySelector<HTMLTextAreaElement>('#thread-body')!;
+  const title = writer.querySelector<HTMLInputElement>('#story-title')!;
+  const body = writer.querySelector<HTMLTextAreaElement>('#story-body')!;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function showView(view: string) {
-    const editing = view === 'writer';
-    if (!editing) {
-      notebook.querySelector('#headline')!.textContent = title.value.trim() || '无标题';
-      notebook.querySelector('#excerpt')!.textContent = body.value.trim();
+    if (view !== 'writer') {
+      const headline = title.value.trim() || '无标题';
+      reference.querySelector('strong')!.textContent = headline;
+      reader.querySelector('#headline')!.textContent = headline;
+      reader.querySelector('#excerpt')!.textContent = body.value.trim();
+      thread.querySelector('#message')!.textContent = message.value.trim();
     }
-    writer.hidden = !editing;
-    reader.hidden = editing;
+
+    preview.hidden = view === 'writer';
+    writer.hidden = view !== 'writer';
+    reader.hidden = view !== 'reader';
+    thread.hidden = view !== 'thread';
     for (const control of controls) {
       control.setAttribute('aria-pressed', String(control.dataset.view === view));
     }
+
+    if (view === 'writer') {
+      message.focus();
+    } else {
+      toolbar.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!.focus();
+    }
     if (!reducedMotion.matches) {
-      animate(editing ? writer : reader, {
+      animate(notebook.querySelector<HTMLElement>('#' + view)!, {
         opacity: [0.25, 1],
         transform: ['translateY(8px)', 'translateY(0)'],
-      }, { duration: 0.32 });
+      }, { duration: 0.25 });
     }
   }
 
-  switcher.hidden = false;
+  reader.hidden = true;
+  toolbar.hidden = false;
+  reference.hidden = false;
   for (const control of controls) {
-    control.addEventListener('click', () => {
-      showView(control.dataset.view!);
-      if (!writer.hidden) title.focus({ preventScroll: true });
-    });
+    control.addEventListener('click', () => showView(control.dataset.view!));
   }
+  reference.addEventListener('click', () => showView('reader'));
   writer.addEventListener('submit', event => {
     event.preventDefault();
-    showView('reader');
-    controls[0].focus({ preventScroll: true });
+    showView('thread');
   });
 </script>
 <style>
@@ -87,66 +111,63 @@ const note = '在山顶等了半个钟头，云一直没散。下山买水的时
     overflow: hidden;
     scroll-margin-top: 1rem;
   }
-  .toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-inline: 1.5rem;
-    min-height: 3.5rem;
-    font-size: .9rem;
-    color: var(--muted);
-    border-bottom: 1px solid var(--rule);
-  }
-  .switcher:not([hidden]), button {
+  .toolbar:not([hidden]), button:not([hidden]) {
     display: flex;
     align-items: center;
     gap: .5rem;
   }
-  .switcher button {
-    min-height: 3.5rem;
+  .toolbar {
+    padding-inline: 1.25rem;
+    font-size: .95rem;
+    color: var(--muted);
+    border-bottom: 1px solid var(--rule);
+  }
+  .toolbar button {
+    min-height: 3.25rem;
     margin-bottom: -1px;
-    padding-inline: .5rem;
+    padding-inline: .6rem;
     border-block: 2px solid transparent;
   }
+  .toolbar button:last-child { margin-left: auto; }
+  .toolbar button:focus-visible { outline-offset: -4px; }
   button:not(.action):hover, button[aria-pressed=true] { color: var(--link); }
   button[aria-pressed=true] { border-bottom-color: currentColor; }
   .picture { height: clamp(215px, 19vw, 270px); }
-  .entry, form { padding: clamp(1.35rem, 2.5vw, 2.25rem); }
-  .entry { overflow-wrap: anywhere; }
-  time {
-    color: var(--muted);
-    font-size: .86rem;
-    float: right;
-    margin: .65rem 0 .35rem 1rem;
-  }
-  h2 {
-    font-family: var(--serif);
-    text-wrap: wrap;
-  }
-  #excerpt {
-    clear: both;
+  .entry, form { padding: clamp(1.2rem, 2.1vw, 1.85rem); }
+  .entry { min-height: 13rem; overflow-wrap: anywhere; }
+  time { display: block; color: var(--muted); font-size: .85rem; margin-bottom: .55rem; }
+  h2 { font-family: var(--serif); text-wrap: wrap; margin-bottom: .6rem; }
+  .entry p { color: var(--ink); white-space: pre-wrap; font-size: 1.06rem; }
+  .reference {
+    width: 100%;
     margin-top: 1rem;
-    color: var(--ink);
-    white-space: pre-wrap;
+    padding-top: .9rem;
+    border-top: 1px solid var(--rule);
+    text-align: left;
+    color: var(--link);
   }
+  .reference span { flex: none; font-size: .875rem; color: var(--muted); }
+  .reference:hover strong { text-decoration: underline; text-underline-offset: .2em; }
+  .reference svg { flex: none; margin-left: auto; }
   input, textarea {
     display: block;
     width: 100%;
     border: 1px solid var(--rule);
-    padding: .75rem;
+    padding: .55rem .7rem;
     border-radius: 5px;
-    line-height: 1.8;
+    line-height: 1.65;
   }
   input { font-weight: 600; }
-  textarea { min-height: 8rem; }
-  label { display: block; margin-bottom: .4rem; font-size: .95rem; }
-  input + label { margin-top: 1.25rem; }
+  label { display: block; margin-bottom: .35rem; font-size: .95rem; }
+  label:not(:first-child) { margin-top: 1rem; }
   form p { font-size: .875rem; margin-top: .5rem; }
   form .actions { margin-top: 1rem; }
   @media (max-width: 560px) {
-    .toolbar { padding-inline: 1.1rem; }
-    .picture { height: 185px; }
-    time { margin-top: .4rem; font-size: .78rem; }
+    .toolbar { padding-inline: .8rem; }
+    .picture { height: 175px; }
+    .entry p { font-size: 1rem; }
     form button { font-size: .9rem; }
+    textarea { min-height: 6.2rem; }
+    #story-body { min-height: 8rem; }
   }
 </style>
