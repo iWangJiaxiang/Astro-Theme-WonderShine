@@ -16,6 +16,8 @@ import android.provider.Settings
 import android.view.View
 import android.view.WindowManager
 import android.webkit.WebView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import app.tauri.annotation.Command
@@ -97,6 +99,30 @@ class StudioUpdatePlugin(private val host: Activity) : Plugin(host) {
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(content)
+        val activity = host as? ComponentActivity ?: return
+        val dispatcher = activity.onBackPressedDispatcher
+        dispatcher.addCallback(activity, object : OnBackPressedCallback(true) {
+            private var pending = false
+
+            override fun handleOnBackPressed() {
+                if (pending) return
+                val insets = ViewCompat.getRootWindowInsets(content)
+                if (insets?.isVisible(WindowInsetsCompat.Type.ime()) == true) {
+                    ViewCompat.getWindowInsetsController(content)?.hide(WindowInsetsCompat.Type.ime())
+                    return
+                }
+                pending = true
+                webView.evaluateJavascript(
+                    "window.dispatchEvent(new Event('studio:back', {cancelable:true}))"
+                ) { unhandled ->
+                    pending = false
+                    if (unhandled == "true" && !activity.isFinishing && !activity.isDestroyed) {
+                        isEnabled = false
+                        try { dispatcher.onBackPressed() } finally { isEnabled = true }
+                    }
+                }
+            }
+        })
     }
 
     private val worker = Executors.newSingleThreadExecutor()

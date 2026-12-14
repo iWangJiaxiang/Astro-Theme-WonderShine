@@ -1,5 +1,4 @@
-import { t } from '../../i18n';
-import { useSignals } from '../../reactivity';
+import { useTranslation } from '../../i18n';
 import { ContentGroupSummary } from '../ContentGroup';
 import Icon from '../Icon';
 import PublicationDateField from '../PublicationDateField';
@@ -26,7 +25,7 @@ export function ImageAction({
   onImage,
   compact,
 }: Pick<ToolbarProps, 'mode' | 'busy' | 'onImage' | 'compact'>) {
-  useSignals();
+  const t = useTranslation();
   return (
     <button
       type="button"
@@ -42,7 +41,7 @@ export function ImageAction({
 }
 
 export function WritingToolbar(props: ToolbarProps) {
-  useSignals();
+  const t = useTranslation();
   const { compact, onModeChange, mode, shortcode } = props;
   const modes = [
     { key: 'source', label: 'markdown', icon: 'code' },
@@ -85,7 +84,7 @@ type PanelProps = {
 };
 
 export function EditorPanels({ thread, value, onChange }: PanelProps) {
-  useSignals();
+  const t = useTranslation();
   return (
     <div
       className={thread ? 'thread-tabs' : 'article-editor-tabs'}
@@ -115,7 +114,7 @@ type IntroProps = {
 };
 
 export function DocumentIntro(props: IntroProps) {
-  useSignals();
+  const t = useTranslation();
   return (
     <>
       <label className="field field-inline title-field">
@@ -161,7 +160,7 @@ type FileProps = {
 };
 
 export function EditorFiles(props: FileProps) {
-  useSignals();
+  const t = useTranslation();
   return (
     <details className="editor-file-location" hidden={props.hidden}>
       <ContentGroupSummary>{t('文件操作')}</ContentGroupSummary>
@@ -198,7 +197,7 @@ type PublishFieldsProps = {
 };
 
 export function ThreadPublishFields(props: PublishFieldsProps) {
-  useSignals();
+  const t = useTranslation();
   return (
     <>
       <div className="thread-properties-fields">

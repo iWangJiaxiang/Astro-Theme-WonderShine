@@ -1,3 +1,4 @@
+import { activeOverlay } from './mobile-back';
 // Limit horizontal navigation to the screen edge and bottom navigation.
 // Fields and scrolling content keep their normal selection, zoom and pan gestures.
 type Swipe = 'back' | 'previous' | 'next';
@@ -10,7 +11,7 @@ export function installNavigationSwipe(
   let start: { x: number; y: number; id: number; area: 'edge' | 'tabs' } | undefined;
   const reset = () => { start = undefined; };
   const available = () => enabled() && (window.visualViewport?.scale ?? 1) === 1 &&
-    !document.querySelector('dialog[open], .save-mode-menu');
+    !activeOverlay();
   function begin(event: TouchEvent) {
     reset();
     if (event.touches.length !== 1 || !(event.target instanceof Element) || !available()) return;

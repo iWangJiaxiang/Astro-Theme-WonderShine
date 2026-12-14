@@ -1,3 +1,4 @@
+import { listenForMobileBack } from '../src/mobile-back';
 import { appPlatform } from './app-platform';
 import PageBackButton from '../src/components/PageBackButton';
 import DebugSettings from '../src/components/DebugSettings';
@@ -223,6 +224,18 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       switchConnection('remote');
     }}>{t('连接自建创作中心')}<Icon name="arrow" size={16} /></button>
   </div>;
+  useEffect(() => listenForMobileBack(() => {
+    if (busy || resuming) return true;
+    if (connection === 'remote') { returnToConnection(); return true; }
+    if (showForm && records.length) {
+      setShowForm(false);
+      setToken('');
+      setError('');
+      setFocusAfterChoice('heading');
+      return true;
+    }
+    return false;
+  }), [busy, resuming, connection, showForm, records.length]);
   if (resuming) return <main className="native-connect"><LoadingState label="正在打开工作区…" compact /></main>;
   return <main className="native-connect"><section className="card connection-card">
     <header className="connection-titlebar">

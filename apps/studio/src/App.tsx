@@ -1,3 +1,4 @@
+import { listenForMobileBack } from './mobile-back';
 import { Dashboard } from "./features/home/Dashboard";
 import { StudioTheme } from "./app/StudioTheme";
 import { AppearanceSettings, ThemeSwitch } from "./app/AppearanceSettings";
@@ -421,8 +422,18 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       viewportPosition.enter(positionKey(), true);
       if (!destination.doc && destination.view === "home") void loadArticles();
     }
+    let removeBack = () => {};
     let removeSwipe = () => {};
     onMounted(() => {
+      removeBack = listenForMobileBack(() => {
+        if (reauthentication.value) return true;
+        if (!session.value) return false;
+        const action = backAction.value;
+        if (action) { action.onClick(); return true; }
+        // Android may background the root page without a visibility event.
+        editorView.value?.flush();
+        return !canLeaveNow();
+      });
       removeSwipe = installNavigationSwipe(
         () => !!session.value && !reauthentication.value && mobileNavigation.value,
         canSwipeBack,
@@ -434,7 +445,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
         },
       );
     });
-    onBeforeUnmount(() => removeSwipe());
+    onBeforeUnmount(() => { removeSwipe(); removeBack(); });
     onBeforeUnmount(() => viewportPosition.dispose());
     function navigationGroups(more: boolean) {
       return <div className={more ? "more-groups" : "sidebar-navigation"}>

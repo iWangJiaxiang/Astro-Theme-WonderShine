@@ -1,11 +1,12 @@
 import { Button } from '@radix-ui/themes';
 import { blogStyleFields } from '../../shared/settings';
 import { FormField, Icon, SettingsSection, Toast } from '../components';
-import { t } from '../i18n';
+import { useTranslation } from '../i18n';
 import { schemePath } from './appearance';
 import { useAppearance } from './StudioTheme';
 
 export function ThemeSwitch() {
+  const t = useTranslation();
   const { dark, change } = useAppearance();
   return <button type="button" className="theme-switch" aria-pressed={dark}
     onClick={() => change(schemePath, dark ? 'light' : 'dark')}>
@@ -14,6 +15,7 @@ export function ThemeSwitch() {
 }
 
 export function AppearanceSettings() {
+  const t = useTranslation();
   const { values, failed, customized, reset, change } = useAppearance();
   return <section className="settings-page" data-settings-group="appearance">
     <div className="page-heading">

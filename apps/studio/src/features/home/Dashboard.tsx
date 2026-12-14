@@ -4,7 +4,7 @@ import * as Collapsible from '@radix-ui/react-collapsible';
 import { ContentStatus, ErrorDetails, Icon, LoadingState } from '../../components';
 import type { ArticleSummary } from '../../../shared/types';
 import { displayTitle } from '../../../shared/library';
-import { t } from '../../i18n';
+import { useTranslation } from '../../i18n';
 import styles from './Dashboard.module.css';
 
 const sections = [
@@ -42,6 +42,7 @@ function hasDraft(identity: string) {
 
 export function Dashboard({ identity, recent, counts, loading, ready, cached, mobile, blocked,
   onNavigate, onCreate, onOpen, guide, children }: Props) {
+  const t = useTranslation();
   const [expanded, setExpanded] = useState(() => hasDraft(identity));
   const [actions, setActions] = useState(false);
   const compose = useRef<HTMLDivElement>(null);

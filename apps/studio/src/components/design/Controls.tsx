@@ -1,8 +1,7 @@
 import { Button, TextField } from '@radix-ui/themes';
 import { StatusBadge, type StatusLabel } from './StatusBadge';
 import { useId, useRef, type ComponentPropsWithoutRef, type ReactNode } from 'react';
-import { t } from '../../i18n';
-import { useSignals } from '../../reactivity';
+import { useTranslation } from '../../i18n';
 import Icon from '../Icon';
 import './design.css';
 
@@ -21,7 +20,7 @@ export function Action({
   className = '',
   ...props
 }: ActionProps) {
-  useSignals();
+  const t = useTranslation();
   return (
     <Button
       type="button"
@@ -48,7 +47,7 @@ interface SearchFieldProps {
 }
 
 export function SearchField({ id, className = 'ws-search', label, placeholder, value, onChange }: SearchFieldProps) {
-  useSignals();
+  const t = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   function clear() {
     onChange('');

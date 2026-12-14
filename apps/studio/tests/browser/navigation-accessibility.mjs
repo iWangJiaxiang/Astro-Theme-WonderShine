@@ -133,9 +133,11 @@ async function checkTouchNavigation(page, screenshots) {
     await phone.waitForSelector(sheet, { visible: true });
     await phone.tap(sheet + ' [data-create=article]');
     await phone.waitForSelector('dialog[open] input[name=creation-title]', { visible: true });
-    await phone.keyboard.press('Escape');
+    const systemBack = () => phone.evaluate(() => window.dispatchEvent(new Event('studio:back', { cancelable: true })));
+    assert.equal(await systemBack(), false, 'Back only dismisses the creation modal');
     await phone.waitForSelector('dialog[open]', { hidden: true });
-    await phone.tap(tab('home'));
+    await active('article');
+    assert.equal(await systemBack(), false, 'Back returns from the article library');
     await active('home');
     await expandQuickThread(phone);
     await phone.waitForSelector(source);

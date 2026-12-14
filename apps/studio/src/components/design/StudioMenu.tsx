@@ -1,6 +1,5 @@
 import { Fragment, useState } from 'react';
-import { t } from '../../i18n';
-import { useSignals } from '../../reactivity';
+import { useTranslation } from '../../i18n';
 import Icon from '../Icon';
 import { SearchField } from './Controls';
 import { primaryNavigation, type MenuGroup } from './navigation';
@@ -13,7 +12,7 @@ interface MenuProps<Id extends string> {
 }
 
 export function StudioMenu<Id extends string>({ current, groups, more, onNavigate }: MenuProps<Id>) {
-  useSignals();
+  const t = useTranslation();
   const [query, setQuery] = useState('');
   const search = query.trim().toLocaleLowerCase();
   const visible = groups.map(group => ({

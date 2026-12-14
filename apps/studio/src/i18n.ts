@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { ref, watch } from './reactivity';
 import { initialLocale, localeStorageKey, translate, type Locale, type Message, type MessageParams } from '../shared/i18n';
 export type { Message } from '../shared/i18n';
@@ -8,6 +9,15 @@ function detect(): Locale {
 }
 export const locale = ref<Locale>(detect());
 export const t = (message: Message | undefined, params?: MessageParams) => translate(message, locale.value, params);
+function subscribeLocale(listener: () => void) {
+  return watch(locale, listener, { flush: 'sync' });
+}
+
+export function useTranslation() {
+  const language = useSyncExternalStore(subscribeLocale, () => locale.value);
+  return (message: Message | undefined, params?: MessageParams) => translate(message, language, params);
+}
+
 export const translateOptions = <T extends { label: string }>(options: T[]) => options.map(option => ({ ...option, label: t(option.label) }));
 export function setLocale(value: string) { if (value === 'en' || value === 'zh-CN') locale.value = value; }
 watch(locale, value => {
