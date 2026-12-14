@@ -1,0 +1,24 @@
+---
+import mark from '../../../assets/readme/logo.svg?url';
+import { websiteRoot } from '../../public-sites.mjs';
+const { siteTitleHref } = Astro.locals.starlightRoute;
+---
+<div class="brand">
+  <a href={websiteRoot} aria-label="WonderShine 官网">
+    <img src={mark} alt="" width="30" height="30" />
+    WonderShine
+  </a>
+  <span aria-hidden="true">/</span>
+  <a href={siteTitleHref}>文档</a>
+</div>
+<style>
+  .brand, a { display: flex; align-items: center; gap: 0.55rem; white-space: nowrap; }
+  .brand { font-size: 1.125rem; font-weight: 650; letter-spacing: -.03em; }
+  .brand span { font-weight: 400; color: var(--sl-color-gray-3); }
+  a { text-decoration: none; color: var(--sl-color-white); }
+  a:last-child, a:hover { color: var(--sl-color-text-accent); }
+  @media (max-width: 30rem) {
+    .brand, a { gap: .35rem; font-size: .95rem; }
+    img { width: 25px; height: 25px; }
+  }
+</style>

@@ -10,7 +10,6 @@
   --sl-color-accent: #425aef;
   --sl-color-accent-high: #24379b;
 }
-.site-title img { width: 2rem; height: 2rem; }
 .sl-markdown-content { line-height: 1.85; overflow-wrap: anywhere; }
 .sl-markdown-content section { margin-block: 2rem; }
 .sl-markdown-content .sl-link-card { border-radius: 0.85rem; }

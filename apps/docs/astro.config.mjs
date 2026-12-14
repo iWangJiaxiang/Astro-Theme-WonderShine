@@ -11,7 +11,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'WonderShine',
-      logo: { src: '../../assets/readme/logo.svg' },
+      components: { SiteTitle: './src/SiteTitle.astro' },
       locales: { root: { label: '简体中文', lang: 'zh-CN' } },
       social: [{ icon: 'github', label: 'GitHub', href: repository }],
       customCss: ['./src/docs.css'],

@@ -87,7 +87,7 @@ async function checkViewport(browser, width, height) {
     await page.click('site-search [data-open-modal]');
     const input = 'site-search dialog input';
     await page.waitForSelector(input, { visible: true });
-    await page.type(input, 'theme:install');
+    await page.type(input, '连接创作中心');
     await page.waitForSelector('site-search a[href*="getting-started"]', { visible: true });
     await capture('search');
     await visit('/docs/getting-started/', 'start');
