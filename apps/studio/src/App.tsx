@@ -1,3 +1,5 @@
+import { StudioTheme } from "./app/StudioTheme";
+import { AppearanceSettings, ThemeSwitch } from "./app/AppearanceSettings";
 import {
   Action,
   BrandMark,
@@ -8,7 +10,6 @@ import {
   DocumentEditor,
   ErrorDetails,
   ErrorNotice,
-  FormField,
   GettingStarted,
   HeaderPublish,
   Icon,
@@ -25,7 +26,6 @@ import {
   StudioMenu,
   ThreadComposer,
   ThreadDetail,
-  Toast,
   ViewTransition,
 } from './components';
 import { navigation, primaryNavigation, studioMenuGroups } from "./components/design/navigation";
@@ -55,7 +55,7 @@ import { locale, t, type Message } from "./i18n";
 import { provide, ref, shallowRef, watch, onMounted, onBeforeUnmount, computed } from "./reactivity";
 import type { Json, ArticleSummary, ContentLanguages } from "../shared/types";
 import { translationLocation } from "../shared/translation";
-import { blogStyleFields, supportsLanguageSettings } from "../shared/settings";
+import { supportsLanguageSettings } from "../shared/settings";
 import { api, session, reauthentication, errorMessage, pendingMutations, apiTransportGeneration, identityEpoch } from "./api";
 import { pageBackOverride, type PageBackAction } from "./components/PageBackButton";
 import {
@@ -67,27 +67,12 @@ import {
 
 type Props = { workspaceSwitcher?: boolean; updateControls?: import("react").ReactNode };
 type Events = {};
-const appearanceStorageKey = "studio-appearance";
-const schemePath = "extra.style.color_scheme";
-function readStudioAppearance(): Record<string, string> {
-  try {
-    const stored = localStorage.getItem(appearanceStorageKey);
-    if (stored !== null) {
-      const values = JSON.parse(stored);
-      return Object.fromEntries(blogStyleFields.flatMap(({ path }) => typeof values?.[path] === "string" ? [[path, values[path]]] : []));
-    }
-    const legacy = localStorage.getItem("studio-theme");
-    if (legacy === "light" || legacy === "dark") return { [schemePath]: legacy };
-  } catch { /* Use site defaults when device storage is unavailable. */ }
-  return {};
-}
 const App: StudioComponent<Props, Events> = component<Props, Events>(
   "App",
   (props) => {
     type Bootstrap = {
       site: Record<string, Json>;
       contentLanguages?: ContentLanguages;
-      appearance: Record<string, Json>;
       mode: string;
       workspace?: boolean;
       workspaceCanSync?: boolean;
@@ -112,12 +97,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       data = ref<Bootstrap | null>(null),
       error = ref<Message>(""),
       view = ref("home"),
-      dirty = ref(false),
-      dark = ref(window.document.documentElement.dataset.theme === "dark");
-    const studioAppearance = ref(readStudioAppearance()), appearanceError = ref(false);
-    const systemScheme = matchMedia("(prefers-color-scheme: dark)");
-    const studioStyle = computed<Record<string, Json>>(() => Object.fromEntries(blogStyleFields.map(({ path, default: fallback }) =>
-      [path, studioAppearance.value[path] || data.value?.appearance[path] || fallback])));
+      dirty = ref(false);
     // Capture before the shell becomes inert, including focus inside portalled dialogs.
     const reauthenticationFocus = ref<HTMLElement | null>(null);
     watch(reauthentication, (required) => {
@@ -216,40 +196,6 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
         return null;
       }
     });
-    function applyTheme() {
-      const style = studioStyle.value;
-      const scheme = style[schemePath];
-      dark.value = scheme === "dark" || (scheme !== "light" && systemScheme.matches);
-      const root = window.document.documentElement;
-      root.dataset.theme = dark.value ? "dark" : "light";
-      root.classList.toggle("dark-theme", dark.value);
-      const color = style[dark.value ? "extra.style.theme_dark_skin" : "extra.style.theme_light_skin"];
-      if (typeof color === "string" && /^#[a-f0-9]{6}$/i.test(color)) {
-        root.style.setProperty("--wjx-theme", color);
-        // Pick the higher WCAG contrast ratio for the configured accent.
-        const [red, green, blue] = [1, 3, 5].map(offset => {
-          const value = parseInt(color.slice(offset, offset + 2), 16) / 255;
-          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-        root.style.setProperty("--studio-on-accent", (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? "#000" : "#fff");
-      } else {
-        root.style.removeProperty("--wjx-theme");
-        root.style.removeProperty("--studio-on-accent");
-      }
-      const font = style["extra.style.font_family"];
-      if (typeof font === "string")
-        root.style.fontFamily = `${font}, -apple-system, BlinkMacSystemFont, sans-serif`;
-    }
-    function saveStudioAppearance(values: Record<string, string>) {
-      appearanceError.value = false;
-      try { localStorage.setItem(appearanceStorageKey, JSON.stringify(values)); }
-      catch { appearanceError.value = true; }
-      studioAppearance.value = values;
-      applyTheme();
-    }
-    onMounted(() => systemScheme.addEventListener("change", applyTheme));
-    onBeforeUnmount(() => systemScheme.removeEventListener("change", applyTheme));
     async function bootstrap(refresh = false) {
       const current = generation, request = ++bootstrapRequest;
       const isCurrent = () => current === generation && request === bootstrapRequest;
@@ -259,11 +205,6 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
         if (!isCurrent()) return;
         configureSaving(`${session.value?.identity.id}:${result.saveScope}`, result.saveCapabilities, result.workspaceCanSync ?? result.workspace);
         data.value = result;
-        const scheme = result.appearance[schemePath];
-        try {
-          if (scheme === "dark" || scheme === "light" || scheme === "system") localStorage.setItem("studio-site-scheme", scheme);
-        } catch {}
-        applyTheme();
       } catch (e) {
         if (isCurrent()) error.value = errorMessage(e);
       } finally {
@@ -503,9 +444,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
         <div className="preference-group"><details className="studio-preferences" open={more || undefined}><ContentGroupSummary>{t("界面设置")}</ContentGroupSummary>
           <div className="preference-controls"><LanguageSwitcher />
           <button type="button" className="appearance-link" aria-current={view.value === "appearance" ? "page" : undefined} onClick={() => navigate("appearance")}><Icon size={18} name="palette" />{t("外观样式")}</button>
-          <button type="button" className="theme-switch" aria-pressed={dark.value} onClick={() => {
-            saveStudioAppearance({ ...studioAppearance.value, [schemePath]: dark.value ? "light" : "dark" });
-          }}><Icon name={dark.value ? "sun" : "moon"} size={18} />{t("切换明暗模式")}</button>
+          <ThemeSwitch />
           {props.workspaceSwitcher && <button type="button" disabled={pendingMutations.value > 0} onClick={() => void logout()}><Icon size={18} name="switchWorkspace" />{t("切换工作区")}</button>}
           </div>
           {!more && <><DebugSettings />{props.updateControls}</>}
@@ -1159,16 +1098,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                     : view.value === "workspace"
                                       ? element(WorkspacePanel, {})
                                       : view.value === "appearance"
-                                        ? <section className="settings-page" data-settings-group="appearance">
-                                            <div className="page-heading"><div><h1>{t("外观样式")}</h1><p className="muted">{t("仅应用于此设备上的 Studio。")}</p></div>
-                                              <button className="secondary" type="button" disabled={!Object.keys(studioAppearance.value).length} onClick={() => saveStudioAppearance({})}>{t("恢复站点默认外观")}</button>
-                                            </div>
-                                            {appearanceError.value && <Toast severity="error">{t("无法保存设备外观设置。当前会话仍可使用。")}</Toast>}
-                                            <div className="card settings-card"><div className="settings-form-group"><div className="settings-grid">
-                                              {blogStyleFields.map(field => <FormField key={field.path} name={field.path} label={field.label} modelValue={studioStyle.value[field.path]}
-                                                onUpdateModelValue={value => saveStudioAppearance({ ...studioAppearance.value, [field.path]: String(value) })} />)}
-                                            </div></div></div>
-                                          </section>
+                                        ? <AppearanceSettings />
                                       : supportsLanguageSettings(view.value)
                                         ? <LocalizedSettings key={view.value} initialLanguages={data.value?.contentLanguages}
                                             group={view.value} onExit={() => navigate("home")}
@@ -1234,4 +1164,6 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
   },
   {},
 );
-export default App;
+export default function AppRoot(props: Props) {
+  return <StudioTheme><App {...props} /></StudioTheme>;
+}

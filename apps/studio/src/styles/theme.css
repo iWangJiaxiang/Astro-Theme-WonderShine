@@ -1,0 +1,58 @@
+:root {
+  font-family: var(--studio-font, system-ui, sans-serif);
+  font-synthesis: none;
+  --wjx-theme: #2563eb;
+  --wjx-background: #fff;
+  --wjx-fontcolor: var(--slate-12);
+  --studio-muted: var(--slate-11);
+  --studio-card: var(--slate-1);
+  --studio-line: var(--slate-5);
+  --studio-input-line: var(--slate-7);
+  --studio-soft: var(--slate-2);
+  --studio-tint: color-mix(in srgb, var(--wjx-theme) 10%, var(--studio-card));
+  --studio-shadow: 0 0 0 1px var(--studio-line);
+  --studio-radius: 10px;
+  --control-radius: 6px;
+  --studio-page-title: clamp(1.375rem, 1.3rem + .25vw, 1.5rem);
+  --studio-section-title: 1rem;
+  --studio-scrim: rgb(20 26 55 / 42%);
+  --studio-on-accent: white;
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --wjx-theme: #72a7ff;
+  --wjx-background: var(--slate-1);
+  --studio-card: var(--slate-2);
+  --studio-soft: var(--slate-3);
+  --studio-input-line: var(--slate-8);
+  --studio-on-accent: black;
+  color-scheme: dark;
+}
+
+/* Body portals and the application use the same device palette. Keep semantic
+   colors (destructive actions, status, etc.) independent of the device accent. */
+.radix-themes {
+  --default-font-family: var(--studio-font, system-ui, sans-serif);
+  --cursor-button: pointer;
+  --cursor-switch: pointer;
+  --cursor-checkbox: pointer;
+  --cursor-radio: pointer;
+  --cursor-link: pointer;
+  font-size: .875rem;
+}
+.radix-themes[data-accent-color='blue'] {
+  --accent-1: color-mix(in srgb, var(--wjx-theme) 2%, var(--wjx-background));
+  --accent-2: color-mix(in srgb, var(--wjx-theme) 5%, var(--wjx-background));
+  --accent-3: var(--studio-tint);
+  --accent-4: color-mix(in srgb, var(--wjx-theme) 15%, var(--wjx-background));
+  --accent-5: color-mix(in srgb, var(--wjx-theme) 20%, var(--wjx-background));
+  --accent-6: color-mix(in srgb, var(--wjx-theme) 25%, var(--wjx-background));
+  --accent-7: color-mix(in srgb, var(--wjx-theme) 35%, var(--wjx-background));
+  --accent-8: color-mix(in srgb, var(--wjx-theme) 55%, var(--wjx-fontcolor));
+  --accent-9: var(--wjx-theme);
+  --accent-10: color-mix(in srgb, var(--wjx-theme) 94%, var(--studio-on-accent));
+  --accent-11: var(--studio-choice-ink);
+  --accent-12: var(--wjx-fontcolor);
+  --accent-contrast: var(--studio-on-accent);
+  --focus-8: var(--accent-8);
+}

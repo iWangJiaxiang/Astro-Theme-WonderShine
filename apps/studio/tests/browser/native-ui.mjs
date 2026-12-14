@@ -1011,7 +1011,7 @@ try {
     await page.waitForSelector('.native-connect .loading-panel', { visible: true });
     const backgrounds = await page.evaluate(() => ['html', '.native-shell-connecting', '.native-connect'].map(
       selector => getComputedStyle(document.querySelector(selector)).backgroundColor));
-    assert.deepEqual(backgrounds, Array(3).fill('rgb(24, 23, 29)'), 'Every full-screen layer stays dark while the checkout opens');
+    assert.deepEqual(backgrounds, Array(3).fill('rgb(17, 17, 19)'), 'Every full-screen layer stays dark while the checkout opens');
     await page.screenshot({ path: join(screenshots, 'phone-dark-workspace-resume.png') });
   } finally {
     finishResume();

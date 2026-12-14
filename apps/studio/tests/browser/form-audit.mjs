@@ -186,9 +186,14 @@ try {
  await startup.goto(origin, { waitUntil: 'load' });
  const darkFirstPaint = await startup.evaluate(() => document.querySelector('#app')?.childElementCount === 0
    && document.documentElement.dataset.theme === 'dark'
-   && getComputedStyle(document.documentElement).backgroundColor === 'rgb(24, 23, 29)');
+   && getComputedStyle(document.documentElement).backgroundColor === 'rgb(17, 17, 19)');
  if (!darkFirstPaint) throw new Error('Saved dark mode must paint the canvas before React starts');
- await startup.evaluate(() => localStorage.removeItem('studio-theme'));
+ const migrated = await startup.evaluate(() => {
+   const saved = JSON.parse(localStorage.getItem('studio-appearance'));
+   localStorage.removeItem('studio-appearance');
+   return saved?.['extra.style.color_scheme'] === 'dark' && localStorage.getItem('studio-theme') === null;
+ });
+ if (!migrated) throw new Error('Existing device theme was not migrated');
  await startup.close();
  if (uxCapture) {
    await page.goto(origin,{waitUntil:'domcontentloaded'});

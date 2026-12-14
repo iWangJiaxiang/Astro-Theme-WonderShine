@@ -112,7 +112,7 @@ export async function checkControls({ page, click, heading, fill, base, screensh
     });
     assert.ok(ratio >= 4.5, 'active navigation text stays readable on its tinted surface');
   }
-  await click('恢复站点默认外观');
+  await click('恢复 Studio 默认外观');
   await click('主题维护'); await heading('主题维护');
   assert.equal(await page.$$eval('[data-field="extra.style.color_scheme"] input[type=radio]', nodes => nodes.length), 3);
   assert.equal(await page.$$eval('[data-field="extra.style.font_family"] input[type=radio]', nodes => nodes.length), 5, 'exactly five values remain flat');

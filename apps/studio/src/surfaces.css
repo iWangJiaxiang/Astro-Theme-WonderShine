@@ -1,40 +1,3 @@
-@import '@radix-ui/colors/slate.css';
-@import '@radix-ui/colors/slate-dark.css';
-
-/* Studio surfaces share the same color roles in the app, portals and stories. */
-:root {
-  --wjx-theme: #425aef;
-  --wjx-background: #f7f9fe;
-  --wjx-fontcolor: var(--slate-12);
-  --studio-muted: var(--slate-11);
-  --studio-card: #fff;
-  --studio-line: var(--slate-4);
-  --studio-input-line: var(--slate-7);
-  --studio-soft: var(--slate-2);
-  --studio-tint: color-mix(in srgb, var(--wjx-theme) 10%, var(--studio-card));
-  --studio-shadow: 0 2px 4px #15255305, 0 0 0 1px #1525530a;
-  --studio-radius: 16px;
-  --control-radius: 9px;
-  --studio-page-title: clamp(1.4rem, 1.1rem + 0.8vw, 1.875rem);
-  --studio-section-title: 1.0625rem;
-  --studio-scrim: rgb(20 26 55 / 42%);
-  --hero-paper: #e8edff;
-  --hero-image: url('./assets/hills.svg');
-}
-:root[data-theme='dark'] {
-  --wjx-theme: #ffc848;
-  --wjx-background: #18171d;
-  --studio-card: var(--slate-2);
-  --studio-soft: var(--slate-3);
-  --studio-line: var(--slate-4);
-  --studio-input-line: var(--slate-8);
-  --studio-shadow: 0 0 0 1px var(--slate-4);
-  --hero-paper: #24283f;
-  color-scheme: dark;
-}
-:root[data-theme='light'] {
-  color-scheme: light;
-}
 .studio-shell,
 .login-page {
   color: var(--wjx-fontcolor);
@@ -49,7 +12,6 @@
   border-radius: var(--studio-radius);
 }
 button.primary,
-.ws-action.ws-primary,
 .studio-save-bar[data-active] .primary,
 .topbar .header-publish {
   color: var(--studio-on-accent);
@@ -59,16 +21,14 @@ button.primary,
   font-size: 14px;
   font-weight: 600;
 }
-button.secondary:not(.choice-trigger),
-.ws-action.ws-secondary {
+button.secondary:not(.choice-trigger) {
   border: 1px solid var(--studio-input-line);
   background: var(--studio-card);
   border-radius: var(--control-radius);
   box-shadow: 0 1px 2px #15255308;
   font-size: 14px;
 }
-button.primary:hover:enabled,
-.ws-primary:hover:enabled {
+button.primary:hover:enabled {
   background: color-mix(in srgb, var(--wjx-theme) 91%, var(--studio-on-accent));
   transform: none;
 }
@@ -193,46 +153,9 @@ button.secondary:not(.choice-trigger):hover:enabled {
   margin-inline: auto;
 }
 
-/* The cover is decorative. The text and action remain in document flow. */
-.page-heading.dashboard-heading {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: flex;
-  flex-flow: column;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 28px 36px;
-  min-height: 176px;
-  gap: 18px;
-  border-radius: var(--studio-radius);
-  background: var(--hero-paper);
-}
-.dashboard-heading::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto auto;
-  height: 100%;
-  aspect-ratio: 900 / 210;
-  z-index: -1;
-  background: var(--hero-image) right center / auto 100% no-repeat;
-  mask-image: linear-gradient(to right, transparent 1%, #000 51%);
-}
-[data-theme='dark'] .dashboard-heading::before,
-[data-theme='dark'] .login-panel::before {
-  filter: brightness(0.59) saturate(0.74);
-}
-.dashboard-heading h1 {
-  margin: 0;
-  color: var(--wjx-fontcolor);
-  font-size: clamp(24px, 2.25vw, 34px);
-}
-.dashboard-heading .ws-action {
-  width: auto;
-  min-height: 42px;
-  padding: 9px 18px;
-  gap: 7px;
-}
+.page-heading.dashboard-heading { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:12px; }
+
+.dashboard-heading h1 { font-size:var(--studio-page-title); margin:0; }
 .thread-composer.card {
   border: 0;
   border-radius: var(--studio-radius);
@@ -334,33 +257,11 @@ button.secondary:not(.choice-trigger):hover:enabled {
   font-size: var(--studio-section-title);
 }
 @media (max-width: 1100px) {
-  .page-heading.dashboard-heading {
-    padding: 22px 24px;
-    min-height: 154px;
-  }
   .stats-grid .stat-card {
     padding: 14px;
   }
 }
 @media (max-width: 760px) {
-  .page-heading.dashboard-heading {
-    padding: 16px 18px;
-    min-height: 125px;
-    gap: 11px;
-    margin-bottom: 14px;
-  }
-  .dashboard-heading::before {
-    width: 100%;
-    background-position: 70% center;
-    mask-image: linear-gradient(to right, transparent 35%, #000 78%);
-  }
-  .dashboard-heading h1 {
-    font-size: 21px;
-  }
-  .dashboard-heading .ws-action {
-    padding: 8px 14px;
-    min-height: 44px;
-  }
   .stats-grid {
     margin-block: 14px;
     gap: 8px;
@@ -572,15 +473,8 @@ button.secondary:not(.choice-trigger):hover:enabled {
 .login-page .login-panel {
   position: relative;
   overflow: hidden;
-  padding: 155px 36px 30px;
+  padding: 32px;
   max-width: 436px;
-}
-.login-panel::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 132px;
-  background: var(--hero-image) right center / cover;
 }
 .login-panel .brand {
   margin-bottom: 22px;
@@ -595,10 +489,7 @@ button.secondary:not(.choice-trigger):hover:enabled {
 }
 @media (max-width: 760px) {
   .login-page .login-panel {
-    padding: 121px 22px 22px;
-  }
-  .login-panel::before {
-    height: 100px;
+    padding: 22px;
   }
   .field > .radio-options > .choice-tile,
   .settings-languages button {
@@ -638,12 +529,6 @@ button.secondary:not(.choice-trigger):hover:enabled {
 .studio-save-bar[data-active] .save-button-main + .save-button-toggle {
   border-radius: 0 9px 9px 0;
 }
-@media (min-width: 761px) and (max-width: 960px) {
-  .dashboard-heading::before {
-    width: 100%;
-    mask-image: linear-gradient(to right, transparent 30%, #000 80%);
-  }
-}
 @media (max-width: 760px) {
   .settings-page > .page-heading {
     gap: 10px;
@@ -678,18 +563,6 @@ button.secondary:not(.choice-trigger):hover:enabled {
   .main-content:has(.dashboard-heading) {
     padding-top: 12px;
   }
-  .page-heading.dashboard-heading {
-    min-height: 98px;
-    padding: 10px 14px;
-    gap: 6px;
-    margin-bottom: 10px;
-  }
-  .dashboard-heading h1 {
-    font-size: 18px;
-  }
-  .dashboard-heading::before {
-    background-position: 58% center;
-  }
   .thread-composer .composer-heading {
     padding-top: 8px;
   }
@@ -698,10 +571,6 @@ button.secondary:not(.choice-trigger):hover:enabled {
     min-height: 56px;
   }
   .login-page .login-panel {
-    padding-top: 90px;
-  }
-  .login-panel::before {
-    height: 74px;
   }
 }
 
@@ -775,9 +644,6 @@ button.secondary:not(.choice-trigger):hover:enabled {
   }
 }
 @media (max-width: 760px) {
-  html:lang(en) .dashboard-heading::before {
-    mask-image: linear-gradient(transparent 6%, #0004 49%, #000 90%);
-  }
   html:lang(en) .thread-composer .composer-tools {
     gap: 2px;
   }

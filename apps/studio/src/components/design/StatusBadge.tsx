@@ -1,8 +1,11 @@
+import { Badge } from '@radix-ui/themes';
 import { t } from '../../i18n';
 import { useSignals } from '../../reactivity';
 import { nonDraftStatusLabel } from '../../save-preferences';
 import Icon from '../Icon';
 import './status.css';
+
+const colors = { success: 'green', draft: 'amber', ready: 'blue', review: 'purple', alert: 'red', neutral: 'gray' } as const;
 
 const statuses = {
   已发布: { tone: 'success', icon: 'check' },
@@ -32,10 +35,10 @@ export function StatusBadge({ status, className = '' }: { status: StatusLabel; c
   const state =
     status === '需要检查' ? 'invalid' : status === '草稿' || status === '译文待审核' ? 'draft' : '';
   return (
-    <span className={['badge', 'status-badge', state, className].filter(Boolean).join(' ')} data-tone={tone}>
+    <Badge color={colors[tone]} variant="soft" className={['badge', 'status-badge', state, className].filter(Boolean).join(' ')} data-tone={tone}>
       <Icon name={icon} size={14} />
       <span>{t(status)}</span>
-    </span>
+    </Badge>
   );
 }
 

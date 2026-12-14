@@ -94,7 +94,6 @@ function exampleTransport(failSave: boolean, showMedia: boolean): ApiTransport {
       case '/bootstrap':
         return Response.json({
           site: { title: '演示工作区' },
-          appearance: { 'extra.style.color_scheme': document.documentElement.dataset.theme },
           groups: settingsSchemas.map(({ id, title }) => ({ id, title })),
           mode: 'local',
           workspace: true,

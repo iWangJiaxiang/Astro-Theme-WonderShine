@@ -50,25 +50,7 @@
   --status-fill: #333c4d;
 }
 .badge.status-badge[data-tone] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  width: fit-content;
-  min-width: 0;
   max-width: 100%;
-  min-height: 25px;
-  padding: 4px 9px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--status-fill);
-  color: var(--status-ink);
-  vertical-align: middle;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.45;
-  text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
 }

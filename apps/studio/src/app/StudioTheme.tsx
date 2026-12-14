@@ -1,0 +1,78 @@
+import { Theme } from '@radix-ui/themes';
+import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { accentForeground, appearanceDefaults, readAppearance, schemePath } from './appearance';
+
+type Preferences = Record<string, string>;
+type Appearance = {
+  values: Preferences;
+  dark: boolean;
+  customized: boolean;
+  failed: boolean;
+  change(path: string, value: string): void;
+  reset(): void;
+};
+
+const AppearanceContext = createContext<Appearance | null>(null);
+export function useAppearance() {
+  const appearance = useContext(AppearanceContext);
+  if (!appearance) throw new Error('StudioTheme is missing');
+  return appearance;
+}
+
+function subscribe(onChange: () => void) {
+  const media = matchMedia('(prefers-color-scheme: dark)');
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
+function devicePreferences(): Preferences {
+  try { return readAppearance(localStorage); } catch { return {}; }
+}
+
+export function StudioTheme({ children, preview }: { children: ReactNode; preview?: 'light' | 'dark' }) {
+  const parent = useContext(AppearanceContext);
+  if (parent) return children;
+  return <DeviceTheme preview={preview}>{children}</DeviceTheme>;
+}
+
+function DeviceTheme({ children, preview }: { children: ReactNode; preview?: 'light' | 'dark' }) {
+  const [preferences, setPreferences] = useState<Preferences>(() => preview ? {} : devicePreferences());
+  const [failed, setFailed] = useState(false);
+  const systemDark = useSyncExternalStore(subscribe, () => matchMedia('(prefers-color-scheme: dark)').matches);
+  const values = { ...appearanceDefaults, ...preferences };
+  const scheme = preferences[schemePath] ?? preview ?? 'system';
+  const dark = scheme === 'dark' || (scheme === 'system' && systemDark);
+  const accent = values[dark ? 'extra.style.theme_dark_skin' : 'extra.style.theme_light_skin'];
+  const font = values['extra.style.font_family'];
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = dark ? 'dark' : 'light';
+    root.classList.toggle('dark-theme', dark);
+    root.style.setProperty('--wjx-theme', accent);
+    root.style.setProperty('--studio-on-accent', accentForeground(accent));
+    root.style.setProperty('--studio-font', font + ', system-ui, sans-serif');
+  }, [accent, dark, font]);
+
+  function save(next: Preferences) {
+    setPreferences(next);
+    if (preview) return;
+    try {
+      localStorage.setItem('studio-appearance', JSON.stringify(next));
+      setFailed(false);
+    } catch { setFailed(true); }
+  }
+
+  return (
+    <AppearanceContext.Provider value={{
+      values, dark, failed, customized: Object.keys(preferences).length > 0,
+      change: (key, value) => save({ ...preferences, [key]: value }),
+      reset: () => save({}),
+    }}>
+      <Theme appearance={dark ? 'dark' : 'light'} accentColor="blue" grayColor="slate"
+        radius="medium" panelBackground="solid" hasBackground={false}>
+        {children}
+      </Theme>
+    </AppearanceContext.Provider>
+  );
+}
