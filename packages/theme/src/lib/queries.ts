@@ -109,7 +109,7 @@ function buildActivityIndex(site: Site, lang: string) {
     recent: publicThreads.slice(0, 4),
     topics: publicTopics.map(topic => ({ topic, count: stats.get(topic.extra.id)?.count ?? 0 })),
   };
-  return {timeline, members, stats, publicTopics, rankedTopics, summary};
+  return {timeline, members, stats, publicTopics, rankedTopics, publicThreads, summary};
 }
 
 // A rendered site snapshot is shared by all of its static routes.

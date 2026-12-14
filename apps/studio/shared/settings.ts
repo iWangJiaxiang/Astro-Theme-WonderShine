@@ -8,8 +8,10 @@ export function supportsLanguageSettings(group: string) {
   return ['site', 'about', 'friends', 'taxonomies', 'navigation', 'recommendations', 'activity'].includes(group);
 }
 
+export const expandedThreadCountPath = 'extra.activity.home_expanded_count';
 export const homeThreadFields = [
-  field('extra.activity.home_thread_count', '最多显示动态数', homeThreadDefaults.home_thread_count, 'number', '设为 0 时不限制动态数量。'),
+  field('extra.activity.home_thread_count', '收起时的动态条数', homeThreadDefaults.home_thread_count, 'number', '设为 0 时仅受展开条数和可用高度限制。'),
+  field(expandedThreadCountPath, '展开后的动态条数', homeThreadDefaults.home_expanded_count, 'number', '首页最多展示的公开动态条数。请输入正整数，默认 8 条。'),
   field('extra.activity.home_first_lines', '首条正文行数', homeThreadDefaults.home_first_lines, 'number', '超出后下一行渐隐，设为 0 时不限行数。'),
   field('extra.activity.home_other_lines', '其余正文行数', homeThreadDefaults.home_other_lines, 'number', '超出后下一行渐隐，设为 0 时不限行数。'),
 ];
@@ -82,7 +84,7 @@ export const settingsSchemas: SettingsSchema[] = [
   { id: 'taxonomies', title: '标签与分类', description: '管理标签与分类的 ID、显示名称和排序。删除或更改 ID 前，请先替换内容中的引用。', file: 'data.toml', fields: [
     field('post.tags', '标签', [], 'structured'), field('post.categories', '分类', [], 'structured'),
   ] },
-  { id: 'activity', title: '动态页面', description: '设置首页动态、页面说明和订阅标题。首页动态栏的总高度保持不变，溢出时底部渐隐。', file: 'config.toml', fields: [
+  { id: 'activity', title: '动态页面', description: '设置首页动态、页面说明和订阅标题。', file: 'config.toml', fields: [
     field('extra.activity.threads_intro', '动态说明', '', 'textarea'),
     field('extra.activity.topics_intro', '话题说明', '', 'textarea'),
     field('extra.activity.timeline_intro', '时间线说明', '', 'textarea'),
