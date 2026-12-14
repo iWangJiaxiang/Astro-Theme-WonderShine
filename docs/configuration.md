@@ -182,13 +182,24 @@ compact_paths = ["/about", "/zh-CN/about"]
 
 ## 首页推荐
 
-`config.toml` 的 `[extra.top]` 中 `recent_top = true` 显示首页横幅与推荐区。启用动态时，推荐文章在左侧轮播，右侧列出最近三条公开动态。桌面作者卡沿用原组件，只同步封面配色；首页手机视图隐藏名片。主题在构建时读取本地封面的主色，首屏直接使用第一张封面的配色。外站封面可在文章的 `[extra]` 或自定义链接的 `[post.today_recommend]` 中填写 `cover_color = "#8c5734"`。无法读取封面且未指定颜色时沿用主题色。关闭动态时保留原横幅及 `extra.top.banner_left.category_groups` 分类入口。文章推荐读取 `data.toml` 的 `post.recommend_posts`，今日推荐读取 `post.today_recommend`。可以在语言配置和 `data.<语言>.toml` 中覆盖相应设置。
+`config.toml` 的 `[extra.top]` 中 `recent_top = true` 显示首页横幅与推荐区。启用动态时，推荐文章在左侧轮播，右侧默认列出最近三条公开动态。时间轴、日期和话题的颜色随当前轮播封面变化。桌面作者卡沿用原组件，只同步封面配色；首页手机视图隐藏名片。主题在构建时读取本地封面的主色，首屏直接使用第一张封面的配色。外站封面可在文章的 `[extra]` 或自定义链接的 `[post.today_recommend]` 中填写 `cover_color = "#8c5734"`。无法读取封面且未指定颜色时沿用主题色。关闭动态时保留原横幅及 `extra.top.banner_left.category_groups` 分类入口。文章推荐读取 `data.toml` 的 `post.recommend_posts`，今日推荐读取 `post.today_recommend`。可以在语言配置和 `data.<语言>.toml` 中覆盖相应设置。
 
 `extra.top.banner_right.recommend_post.max_posts` 控制推荐文章数，最多显示 6 篇。设为 `0` 可关闭文章推荐列表，今日推荐仍由 `extra.top.banner_right.today_recommend.enable` 单独控制。
 
 ## 动态与订阅
 
-`config.toml` 的 `[extra.activity]` 下 `enable = true` 启用动态与话题；主题默认启用。首页第一页按有效更新时间展示最近三条公开动态。「更多」打开完整列表；开启评论的条目链接到各自的评论区，内容溢出时底部淡出。关闭动态功能后，动态与话题内容不会进入公开查询，自动动态导航入口也不再添加。手写导航不会因此自动删除，请同步检查菜单。
+`config.toml` 的 `[extra.activity]` 下 `enable = true` 启用动态与话题；主题默认启用。首页第一页按有效更新时间展示最近的公开动态。点击日期时间或正文会在新标签页打开详情。「更多」打开完整列表；开启评论的条目链接到各自的评论区，内容溢出时底部淡出。关闭动态功能后，动态与话题内容不会进入公开查询，自动动态导航入口也不再添加。手写导航不会因此自动删除，请同步检查菜单。
+
+在 Studio 的「站点管理 → 动态页面 → 首页动态」中可以按语言调整显示数量和正文行数。以下是默认值，已有站点无需修改。若已有 `[extra.activity]`，把这三个字段添加到原表即可。
+
+```toml
+[extra.activity]
+home_thread_count = 3
+home_first_lines = 6
+home_other_lines = 3
+```
+
+三个字段均接受非负整数。设为 `0` 会取消对应的数量或行数限制，整栏仍按原有高度在底部渐隐。默认首条显示六行完整正文，第七行渐隐。其余条目显示三行，第四行渐隐。话题和评论另起一行，不计入正文行数。
 
 在 Studio 的「站点管理 → 动态页面」可按内容语言编辑三个页面的说明。配置对应 `extra.activity.threads_intro`、`extra.activity.topics_intro` 和 `extra.activity.timeline_intro`。其他语言可在 `[extra.locale.<语言>.activity]` 覆盖，留空使用该语言的主题默认文案。
 

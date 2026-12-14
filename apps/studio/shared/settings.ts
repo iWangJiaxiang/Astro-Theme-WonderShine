@@ -1,10 +1,18 @@
 import type { Field, Json, SettingsSchema } from './types.js';
 import { defaultThreadTitleLength, threadTitleBodyLimit, usesEnglishWords } from '../../../packages/theme/src/lib/feed-config.js';
+import { homeThreadDefaults } from '../../../packages/theme/src/lib/home-thread-config.js';
+
 const field = (path: string, label: string, value: Json = '', kind: Field['kind'] = 'text', hint?: string): Field => ({ path, label, default: value, kind, hint });
 
 export function supportsLanguageSettings(group: string) {
   return ['site', 'about', 'friends', 'taxonomies', 'navigation', 'recommendations', 'activity'].includes(group);
 }
+
+export const homeThreadFields = [
+  field('extra.activity.home_thread_count', '最多显示动态数', homeThreadDefaults.home_thread_count, 'number', '设为 0 时不限制动态数量。'),
+  field('extra.activity.home_first_lines', '首条正文行数', homeThreadDefaults.home_first_lines, 'number', '超出后下一行渐隐，设为 0 时不限行数。'),
+  field('extra.activity.home_other_lines', '其余正文行数', homeThreadDefaults.home_other_lines, 'number', '超出后下一行渐隐，设为 0 时不限行数。'),
+];
 
 export const threadPrefixPath = 'extra.feed.thread_title_prefix';
 export const threadLengthPath = 'extra.feed.thread_title_length';
@@ -74,10 +82,11 @@ export const settingsSchemas: SettingsSchema[] = [
   { id: 'taxonomies', title: '标签与分类', description: '管理标签与分类的 ID、显示名称和排序。删除或更改 ID 前，请先替换内容中的引用。', file: 'data.toml', fields: [
     field('post.tags', '标签', [], 'structured'), field('post.categories', '分类', [], 'structured'),
   ] },
-  { id: 'activity', title: '动态页面', description: '编辑动态、话题和时间线标题下的说明。留空时使用主题默认文案。', file: 'config.toml', fields: [
+  { id: 'activity', title: '动态页面', description: '设置首页动态、页面说明和订阅标题。首页动态栏的总高度保持不变，溢出时底部渐隐。', file: 'config.toml', fields: [
     field('extra.activity.threads_intro', '动态说明', '', 'textarea'),
     field('extra.activity.topics_intro', '话题说明', '', 'textarea'),
     field('extra.activity.timeline_intro', '时间线说明', '', 'textarea'),
+    ...homeThreadFields,
     ...threadFeedFields,
   ] },
   { id: 'recommendations', title: '首页推荐', description: '管理主站首页推荐内容与今日推荐卡片。', file: 'data.toml', fields: [

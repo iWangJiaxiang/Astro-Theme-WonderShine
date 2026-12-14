@@ -67,7 +67,14 @@ function initHomeHighlights() {
   const clip=panel.querySelector<HTMLElement>('.home-feed-clip');
   const list=clip?.querySelector('ol');
   if (!clip || !list) return;
-  const updateClip=()=>{
+  const bodies = Array.from(list.querySelectorAll<HTMLElement>('.home-thread'));
+  const updateClip = () => {
+    // Leave room for actions and references when three short posts share the panel.
+    const compact = bodies.length >= 3 && bodies.every(body => {
+      const lineHeight = parseFloat(getComputedStyle(body).lineHeight);
+      return body.getBoundingClientRect().height <= 3 * lineHeight + 0.5;
+    });
+    list.toggleAttribute('data-compact', compact);
     const bounds=clip.getBoundingClientRect();
     const overflow=list.getBoundingClientRect().bottom>bounds.bottom+1;
     clip.toggleAttribute('data-overflow',overflow);
