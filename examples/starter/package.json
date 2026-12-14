@@ -14,8 +14,8 @@
     "verify": "wondershine verify"
   },
   "dependencies": {
-    "@wondershine/cli": "1.0.1-canary.49132727274",
-    "@wondershine/theme": "1.0.1-canary.49132727274",
+    "@wondershine/cli": "1.0.1-canary.49192510085",
+    "@wondershine/theme": "1.0.1-canary.49192510085",
     "astro": "7.5.0"
   }
 }
