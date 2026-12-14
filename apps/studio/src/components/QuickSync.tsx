@@ -4,7 +4,6 @@ import { useTranslation, type Message } from '../i18n';
 import { notifyWorkspaceChanged } from '../workspace-events';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import type { GitSyncAction } from '../navigation-refresh';
-import type { Ref } from '../reactivity';
 import Modal from './Modal';
 import { Toast } from './Toast';
 import { GitFailure } from '../../platform/GitFailure';
@@ -12,7 +11,7 @@ import { GitFailure } from '../../platform/GitFailure';
 type Counts = Pick<WorkspaceStatus, 'ahead' | 'behind'>;
 const check = () => api<Counts>('/workspace/check', 'POST');
 
-export default function QuickSync({ action, editing, onManage }: { action: Ref<GitSyncAction | null>; editing: () => boolean; onManage: () => void }) {
+export default function QuickSync({ onAction, editing, onManage }: { onAction(value:GitSyncAction|null):void; editing: () => boolean; onManage: () => void }) {
   const t = useTranslation();
   const owner = useRef(0), running = useRef(false);
   const [completed, setCompleted] = useState(false);
@@ -32,9 +31,9 @@ export default function QuickSync({ action, editing, onManage }: { action: Ref<G
     return () => { owner.current++; };
   }, []);
   useLayoutEffect(() => {
-    action.value = { busy, updates, hint, run: sync };
-    return () => { action.value = null; };
-  });
+    onAction({ busy, updates, hint, run: sync });
+    return () => { onAction(null); };
+  }, [onAction,busy,updates,hint]);
   async function sync(afterSync = retryRefresh.current) {
     if (running.current || busy) return;
     const active = owner.current;

@@ -72,6 +72,7 @@ function completionProbe(source, file, names) {
       const name = node.name.text;
       need(!found.has(name) && node.body && node.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword));
       if (file === 'api.ts') need(ts.isSourceFile(node.parent));
+      else if (file === 'App.tsx') need(ts.isBlock(node.parent) && ts.isFunctionDeclaration(node.parent.parent) && node.parent.parent.name?.text === 'App');
       else {
         need(ts.isBlock(node.parent) && ts.isArrowFunction(node.parent.parent));
         const call = node.parent.parent.parent;

@@ -9,7 +9,7 @@ import { GitFailure } from '../../platform/GitFailure';
 import Modal from './Modal';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import SaveButton from './SaveButton';
-import PageBackButton, { pageBackOverride } from './PageBackButton';
+import PageBackButton, { type PageBackAction } from './PageBackButton';
 import { saveContext, saveModeLabel } from '../save-preferences';
 import type { SaveMode } from '../../shared/save';
 import { stringValues, type Choice } from '../../shared/choices';
@@ -39,7 +39,7 @@ import {
 import { formContext } from '../form-context';
 import { languageName, locale, t, type Message } from '../i18n';
 import { classes, component, Fragment, type StudioComponent } from '../react-component';
-import { batch, computed, onBeforeUnmount, inject, ref, shallowRef, watch } from '../reactivity';
+import { batch, computed, onBeforeUnmount, ref, shallowRef, watch } from '../reactivity';
 import FormField from './FormField';
 import LoadingState from './LoadingState';
 import ValueEditor from './ValueEditor';
@@ -47,6 +47,7 @@ import type { ThemeUpdateCheck, ThemeUpdateResult } from '../../shared/theme-upd
 import { notifyWorkspaceChanged } from '../workspace-events';
 type Props = {
   group: string;
+  onBackAction?(action: PageBackAction|null):void;
   embedded?: boolean;
   singleGroup?: boolean;
   groupLabel?: string;
@@ -1100,24 +1101,24 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
         </div>
       );
     }
-    const headerBack = inject(pageBackOverride);
+    const headerBack = props.onBackAction;
     // A retired form can only exit to the dashboard, even if its previous route belongs to the old workspace.
     watch(
       [retired, locale],
       () => {
         if (retired.value && headerBack)
-          headerBack.value = {
+          headerBack({
             label: t('工作台'),
             className: 'settings-exit',
             onClick: exit,
-          };
+          });
       },
       {
         immediate: true,
       },
     );
     onBeforeUnmount(() => {
-      if (headerBack?.value?.onClick === exit) headerBack.value = null;
+      headerBack?.(null);
     });
     const pendingLanguage = ref('');
     function languageLabel(code: string) {
