@@ -92,7 +92,7 @@ async function checkComposer(page, capture, bare) {
 }
 
 async function captureGuide(page, capture, name) {
-  const changed = name === 'guide-persistent-git' && (process.env.STUDIO_UX_STAGE || 'before') !== 'before';
+  const changed = name === 'guide-persistent-git';
   const connection = changed ? '正在使用本地 Git 工作区。保存会写入工作区文件。' : translate('正在使用 Git 内容仓库。保存会提交到配置的分支。','zh-CN');
   const publication = changed ? '在工作区保存版本并同步到远程仓库后，可到部署平台查看构建结果。' :
     translate('Git 保存成功后，到主站部署平台查看构建结果。后台不会自动为你创建发布流程。','zh-CN');

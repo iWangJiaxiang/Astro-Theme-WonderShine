@@ -151,13 +151,8 @@ async function captureVariantFlows(primaryPage, capture) {
       await page.locator(search).fill('no-matching-fixture');
       await page.waitForSelector(library + ' .empty-state');
       await shot(name + '-filter-empty');
-      if ((process.env.STUDIO_UX_STAGE || 'before') === 'before') {
-        await page.$eval(search, field => { field.focus(); field.select(); });
-        await page.keyboard.press('Backspace');
-      } else {
-        await page.locator(library + ' .empty-state button').click();
-        await page.waitForFunction(selector => document.activeElement?.matches(selector), {}, search);
-      }
+      await page.locator(library + ' .empty-state button').click();
+      await page.waitForFunction(selector => document.activeElement?.matches(selector), {}, search);
       await page.waitForSelector(library + ' .library-row');
       assert.equal(await page.$eval(search, input => input.value), '');
       await shot(name + '-filter-recovered');

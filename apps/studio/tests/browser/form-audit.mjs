@@ -159,7 +159,7 @@ try {
     }
   }
   if (uxCapture && ['dashboard', 'new-article-editor', 'article-editor', 'settings-theme'].includes(name)) {
-    try { await captureKeyboard(page, screenshots, name, process.env.STUDIO_UX_STAGE || 'before'); }
+    try { await captureKeyboard(page, screenshots, name); }
     catch (error) { errors.push(name + ': ' + error.message); console.error(error); }
   }
   if (uxCapture) await writeFile(join(screenshots, 'report.json'), JSON.stringify({commit:process.env.GITHUB_SHA, fixture:'site-fixture', records, errors}, null, 2));
@@ -245,13 +245,8 @@ try {
     await page.type(search, 'fixture-no-matching-content');
     await page.waitForSelector('.content-library .empty-state');
     await capture('library-article-empty');
-    if ((process.env.STUDIO_UX_STAGE || 'before') === 'before') {
-      await page.$eval(search, field => field.select());
-      await page.keyboard.press('Backspace');
-    } else {
-      await page.locator('.content-library .empty-state button').click();
-      await page.waitForFunction(selector => document.activeElement?.matches(selector), {}, search);
-    }
+    await page.locator('.content-library .empty-state button').click();
+    await page.waitForFunction(selector => document.activeElement?.matches(selector), {}, search);
     await page.waitForSelector('.content-library .content-row');
     assert.equal(await page.$eval(search, field => field.value), '');
     await capture('library-article-recovered');

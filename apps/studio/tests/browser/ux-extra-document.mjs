@@ -56,7 +56,7 @@ async function checkBrowserZoom(browser, page, studio) {
       }
     } finally {
       await writeFile(join(directory, 'report.json'),
-        JSON.stringify({stage:process.env.STUDIO_UX_STAGE, commit:process.env.GITHUB_SHA, method:'Chrome default page zoom', rows}, null, 2));
+        JSON.stringify({commit:process.env.GITHUB_SHA, method:'Chrome default page zoom', rows}, null, 2));
       await client.detach();
       await settings.close();
     }
@@ -100,7 +100,7 @@ export async function captureExtraDocument({browser, studio, origin, capture, pa
     assert.ok(await page.$eval('.editor-tabs button:first-child', button => button === document.activeElement),
       'Returning from preview keeps keyboard focus on the selected mode control');
     await capture('page-shortcode-returned', {page, beforeEvidence:showSelection});
-    if (process.env.STUDIO_UX_STAGE !== 'before') assert.deepEqual(selection.after, selection.before,
+    assert.deepEqual(selection.after, selection.before,
       'Preview roundtrip restores the source selection');
     await page.locator(source).fill('周记预览');
     await page.waitForSelector(rich + ':enabled');
@@ -131,7 +131,7 @@ export async function captureExtraDocument({browser, studio, origin, capture, pa
     const after = await page.$eval(source, readPosition);
     assert.equal(await page.$eval(source, field => field.value), longText);
     await writeFile(join(studio, 'test-results', 'ux-capture', 'long-selection.json'), JSON.stringify({before, after}));
-    if (process.env.STUDIO_UX_STAGE !== 'before') assert.deepEqual(after, before);
+    assert.deepEqual(after, before);
 
   });
 }

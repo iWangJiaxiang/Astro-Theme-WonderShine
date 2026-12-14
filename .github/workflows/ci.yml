@@ -9,9 +9,6 @@ on:
         options:
           - 'off'
           - current
-          - before
-          - prototype
-          - after
       studio_ux_extra:
         description: Capture supplementary interaction scenarios only
         type: boolean
@@ -52,20 +49,6 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Select the requested Studio presentation
-        if: inputs.studio_ux != 'current'
-        env:
-          STAGE: ${{ inputs.studio_ux }}
-        run: |
-          for patch in apps/studio/tests/browser/fixtures/ui-ux/{prototype,guide,selection}.patch; do
-            if git apply --reverse --check "$patch" 2>/dev/null; then
-              if [[ "$STAGE" == before ]]; then git apply --reverse "$patch"; fi
-            else
-              git apply --check "$patch"
-              if [[ "$STAGE" == after ]]; then exit 1; fi
-              if [[ "$STAGE" == prototype ]]; then git apply "$patch"; fi
-            fi
-          done
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
@@ -83,7 +66,6 @@ jobs:
           STUDIO_UX_CAPTURE: '1'
           STUDIO_UX_GROUP: ${{ inputs.studio_ux_group }}
           STUDIO_UX_EXTRA: ${{ inputs.studio_ux_extra && '1' || '0' }}
-          STUDIO_UX_STAGE: ${{ inputs.studio_ux == 'current' && 'after' || inputs.studio_ux }}
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -91,15 +73,15 @@ jobs:
           path: apps/studio/test-results/ux-capture/
           retention-days: 30
       - name: Check Studio state transitions and operation budgets
-        if: ${{ !cancelled() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
+        if: ${{ !cancelled() && inputs.studio_ux == 'current' && !inputs.studio_ux_extra }}
         run: |
           npm test -w @wondershine/studio
           npx --no-install tsx --test tests/responsiveness-budgets.test.ts
       - name: Build the demo used by the production browser suite
-        if: ${{ !cancelled() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
+        if: ${{ !cancelled() && inputs.studio_ux == 'current' && !inputs.studio_ux_extra }}
         run: npm run build
       - name: Run Studio Web, focus, modal and settings regressions
-        if: ${{ !cancelled() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
+        if: ${{ !cancelled() && inputs.studio_ux == 'current' && !inputs.studio_ux_extra }}
         env:
           STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
         run: |
@@ -108,7 +90,7 @@ jobs:
           node apps/studio/tests/browser/upload-collapsed-feedback.mjs
           node apps/studio/tests/browser/settings-mounted-safety.mjs
       - uses: actions/upload-artifact@v7.0.2
-        if: ${{ always() && inputs.studio_ux == 'after' && !inputs.studio_ux_extra }}
+        if: ${{ always() && inputs.studio_ux == 'current' && !inputs.studio_ux_extra }}
         with:
           name: studio-ux-regression
           path: |
@@ -116,7 +98,7 @@ jobs:
             !apps/studio/test-results/ux-capture/
           retention-days: 30
       - name: Verify relationship choices, errors and retries
-        if: ${{ !cancelled() && inputs.studio_ux == 'after' && inputs.studio_ux_extra && inputs.studio_ux_group == 'all' }}
+        if: ${{ !cancelled() && inputs.studio_ux == 'current' && inputs.studio_ux_extra && inputs.studio_ux_group == 'all' }}
         env:
           STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
         run: node apps/studio/tests/browser/settings-relations-ownership.mjs

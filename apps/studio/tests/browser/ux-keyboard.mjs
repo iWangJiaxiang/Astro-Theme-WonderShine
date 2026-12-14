@@ -155,8 +155,7 @@ async function switchTheme(page, theme) {
   if (!open) await page.click(summary);
 }
 
-export async function captureKeyboard(page, directory, scenario, phase) {
-  assert.ok(['before', 'prototype', 'after'].includes(phase), 'Unknown UX phase: ' + phase);
+export async function captureKeyboard(page, directory, scenario) {
   assert.ok(['dashboard', 'article-editor', 'new-article-editor', 'settings-theme'].includes(scenario), 'Unknown keyboard scenario: ' + scenario);
   const pageSize = page.viewport(), initialTheme = await page.evaluate(() => document.documentElement.dataset.theme);
   const baseFeatures = [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }];
@@ -210,9 +209,9 @@ export async function captureKeyboard(page, directory, scenario, phase) {
     for (const { width } of uxViewports) {
       const samples = rows.filter(row => row.viewport[0] === width);
       const deviations = failures.filter(label => label.startsWith('keyboard-' + scenario + '-' + width));
-      await writeFile(join(directory, 'keyboard-' + scenario + '-' + width + '.json'), JSON.stringify({ phase, commit: process.env.GITHUB_SHA, samples, deviations }, null, 2));
+      await writeFile(join(directory, 'keyboard-' + scenario + '-' + width + '.json'), JSON.stringify({ commit: process.env.GITHUB_SHA, samples, deviations }, null, 2));
     }
   }
-  if (phase !== 'before') assert.deepEqual(failures, [], 'Keyboard interaction regressions: ' + scenario);
+  assert.deepEqual(failures, [], 'Keyboard interaction regressions: ' + scenario);
   return rows;
 }

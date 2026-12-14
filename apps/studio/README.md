@@ -85,6 +85,14 @@ React/Tauri architecture, connection modes, build commands and verified limitati
 
 桌面、Android 和 iOS 构建/测试交给 GitHub Actions 的 **Studio apps & release**，本机无需打包。修改 Studio 代码自动构建；正式发行使用 `studio-vX.Y.Z` Release 或 Actions 手动入口。原生 App 启动后自动检查新版本，可选择查看、稍后或跳过。签名配置与发行步骤见 [Studio App 发行文档](../../docs/studio-releases.md)。
 
+## 工作台与手机创作
+
+打开工作台，在「继续创作」中选择最近的文章，或点「新建文章」。点「写动态」可以直接展开编辑器。手机右下角的加号还提供新建文章、写动态和上传图片三个入口。输入 Markdown 时，键盘上方可以设置粗体、斜体、标题和列表，插入链接或图片，也可以收起键盘。
+
+手机底栏提供工作台、文章、动态、媒体和更多。界面设置在「更多」中。桌面可以用顶栏左侧按钮收起侧栏，Studio 会在当前设备记住这个选择。
+
+Studio 默认使用灰白背景和蓝色强调，深浅色跟随系统。可在「界面设置 → 外观样式」调整本机字体、强调色和深浅色。更改这些偏好不会写入博客配置。要修改读者看到的样式，请进入站点的主题设置。
+
 ## 共享组件与 Storybook
 
 在仓库根目录运行 `npm run storybook -w @wondershine/studio`，打开 http://localhost:6006 。示例使用隔离数据，可切换明暗主题和屏幕宽度。运行 `npm run build-storybook -w @wondershine/studio` 生成静态组件库，产物不提交。
@@ -100,3 +108,7 @@ React/Tauri architecture, connection modes, build commands and verified limitati
 | 编辑器、动态、媒体库、长标题和保存失败 | Editors / Studio |
 
 复用规则见 [Studio 开发约定](AGENTS.md)。演示保存、上传和删除均不操作真实站点。示例中的草稿可能保留在当前浏览器。
+
+界面使用标准 React 函数组件、Hooks 和 Radix Themes。组件内的编辑状态由 React 管理。会话、媒体、语言等跨组件资源使用 `useSyncExternalStore` 订阅，切换用户和工作区时同步作废旧请求。原生日期输入和顶层对话框保留浏览器的触屏操作与焦点边界。
+
+在 **Verify theme and Studio** 工作流中将 `studio_ux` 设为 `current` 可以采集当前界面的截图和键盘交互记录。手机验收重点包括 320、360 和 390 像素宽度、横屏、系统键盘、安全区、回退顺序和草稿恢复。浏览器模拟不能覆盖所有设备输入法和系统手势。
