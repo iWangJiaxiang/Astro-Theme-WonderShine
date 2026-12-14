@@ -23,6 +23,13 @@ const hasCarousel=Boolean(highlights?.daily||highlights?.posts.length);
   {activity ? <HomeHighlights site={site} lang={lang} recommendations={highlights}/> : first&&config.extra.top.recent_top&&<RecentTop site={site} lang={lang}/>}
 </div>
 <main class={`layout ${config.extra.sidebar.location}`} id="content-inner">
-{!hasHero && <h1 class="visually-hidden">{config.title}</h1>}
-<div class="recent-posts" id="recent-posts" data-thread-surface="home"><ContentBar site={site} lang={lang}/>
-{route.items?.length?<PostCards site={site} items={route.items} lang={lang} preloadFirstOnMobile={first && !hasCarousel && !hasHero}/>:<LocalizedEmpty site={site} lang={lang} document={route.document}/>}<Pagination {...route} site={site}/></div>{config.extra.sidebar.location!=='hide-aside'&&<Sidebar site={site} lang={lang}/>}</main>
+  <div class="recent-posts" id="recent-posts" data-thread-surface="home">
+    {!hasHero && <h1 class="visually-hidden">{config.title}</h1>}
+    <ContentBar site={site} lang={lang}/>
+    {route.items?.length
+      ? <PostCards site={site} items={route.items} lang={lang} preloadFirstOnMobile={first && !hasCarousel && !hasHero}/>
+      : <LocalizedEmpty site={site} lang={lang} document={route.document}/>}
+    <Pagination {...route} site={site}/>
+  </div>
+  {config.extra.sidebar.location !== 'hide-aside' && <Sidebar site={site} lang={lang}/>}
+</main>

@@ -160,7 +160,7 @@
 }
 
 @media (max-width: 768px) {
-    #recent-post-top { padding-inline: 1rem; }
+    #recent-post-top { padding-inline: var(--layout-gutter, 1rem); }
     #bannerGroup .banners-link { flex-basis: 130px; }
     #bannerGroup .banners-link-btn { border-radius: 8px; }
     #bannerGroup .banners-link-btn :is(i,img) { display: none; }

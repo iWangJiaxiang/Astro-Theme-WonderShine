@@ -409,7 +409,7 @@
         --feed-height: 340px;
         --expanded-height: 540px;
         grid-template-columns: minmax(0,1fr);
-        margin: 0 12px;
+        margin: 0 var(--layout-gutter, 12px);
     }
     .home-featured { height: clamp(213px, 52vw, 295px); }
     .home-featured .home-carousel { height: 100%; }
