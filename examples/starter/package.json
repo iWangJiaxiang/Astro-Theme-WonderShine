@@ -9,9 +9,12 @@
     "theme:update": "node scripts/theme-channel.mjs --write-lock",
     "build": "astro build",
     "preview": "astro preview --host 127.0.0.1",
-    "check": "astro check"
+    "check": "astro check",
+    "check:site": "wondershine check",
+    "verify": "wondershine verify"
   },
   "dependencies": {
+    "@wondershine/cli": "1.0.1-canary.49132727274",
     "@wondershine/theme": "1.0.1-canary.49132727274",
     "astro": "7.5.0"
   }

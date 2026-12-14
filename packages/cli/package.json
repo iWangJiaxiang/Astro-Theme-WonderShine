@@ -1,0 +1,33 @@
+{
+  "name": "@wondershine/cli",
+  "version": "1.0.1-canary.49132727274",
+  "description": "Build and verify a WonderShine site using its installed theme",
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iWangJiaxiang/Astro-Theme-WonderShine.git",
+    "directory": "packages/cli"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "engines": { "node": ">=22.23.4" },
+  "bin": { "wondershine": "./bin/wondershine.mjs" },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["bin", "dist", "LICENSE", "NOTICE.md", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "parse5": "^8.1.1"
+  }
+}

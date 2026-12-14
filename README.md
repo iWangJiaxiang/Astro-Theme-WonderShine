@@ -101,6 +101,7 @@ Setup 中选择你的独立站点目录，并设置登录账号。App 的本地�
 | 目录 | 内容 |
 | --- | --- |
 | `packages/theme/` | Astro Integration、页面、组件、配置与主题资源 |
+| [`packages/cli/`](packages/cli/README.md) | `wondershine build`、`check`、`verify` 和 Node.js API |
 | `apps/studio/` | React 创作中心、服务端适配与 Tauri App |
 | `examples/starter/` | 最小站点模板 |
 | `examples/demo/` | 示例站点 |
@@ -116,7 +117,7 @@ npm run test:package
 npm run audit:distribution
 ```
 
-`npm run build` 构建 Demo，`npm run build:starter` 构建 Starter。App 构建与平台验收由 GitHub Actions 执行。
+`npm run build` 构建 Demo，`npm run build:starter` 构建 CLI 并验证 Starter。独立站点可在[部署前检查页面和链接](docs/deployment.md#发布前检查)。App 构建与平台验收由 GitHub Actions 执行。
 
 </details>
 

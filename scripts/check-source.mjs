@@ -18,7 +18,7 @@ for (const file of files) {
   assert.doesNotMatch(file, /^(?:artifacts\/ui-ux|plan\/performance-screenshots[^/]*|apps\/studio\/test-results|test-results)\//, 'Keep QA captures outside Git: ' + file);
   assert.doesNotMatch(file, /(?:^|\/)(?:dist|\.astro|\.astro-assets)\/|^apps\/studio\/src-tauri\/(?:target|gen)\//, 'Generated output in Git: ' + file);
 }
-for (const directory of ['', 'packages/theme/']) {
+for (const directory of ['', 'packages/theme/', 'packages/cli/']) {
   const manifest = JSON.parse(readFileSync(directory + 'package.json', 'utf8'));
   assert.equal(manifest.license, 'AGPL-3.0-or-later');
   for (const name of ['LICENSE', 'NOTICE.md']) assert.ok(files.includes(directory + name), 'Missing ' + directory + name);

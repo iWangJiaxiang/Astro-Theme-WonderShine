@@ -11,6 +11,8 @@ try {
  await writeFile('packages/theme/dist/stale-build-probe.mjs', 'export const stale = true;');
  await writeFile('packages/theme/assets/dist/stale-build-probe.css', 'body { color: red; }');
  const [packed]=JSON.parse(run(['pack','./packages/theme','--pack-destination',temporary,'--json']));
+ const [cli] = JSON.parse(run(['pack', './packages/cli', '--pack-destination', temporary, '--json']));
+ assert.equal(cli.version, packed.version);
  const names=packed.files.map(f=>f.path);
  assert.ok(!names.some(name=>name.includes('stale-build-probe')), 'prepack must remove stale generated output');
  for(const name of ['integration.mjs','dist/assets.mjs','assets/dist/css/global.css','defaults/config.toml','locales/theme.toml','src/pages/[...path].astro'])assert.ok(names.includes(name),name);
@@ -21,9 +23,23 @@ try {
  const site=path.join(temporary,'site');
  await cp('examples/starter',site,{recursive:true,filter:file=>!/(?:^|\/)(?:node_modules|dist|\.astro|\.astro-assets)(?:\/|$)/.test(file)});
  const p=JSON.parse(await readFile(path.join(site,'package.json'),'utf8'));
+ p.dependencies['@wondershine/cli'] = 'file:' + path.join(temporary, cli.filename);
  p.dependencies['@wondershine/theme']='file:'+path.join(temporary,packed.filename);
  await writeFile(path.join(site,'package.json'),JSON.stringify(p,null,2));
  run(['install','--no-audit','--no-fund','--fetch-retries=1','--fetch-timeout=30000'],site);
+ // Validate the published CLI against the installed theme, with no example threads.
+ const threadPath = 'threads/11111111-2222-4333-8444-555555555555/';
+ const threads = path.join(site, 'content', threadPath);
+ await rm(threads, { recursive: true });
+ console.log(run(['run', 'verify'], site).trim().split('\n').at(-1));
+ // The same check must fail on a missing fragment and identify its source.
+ await appendFile(path.join(site, 'dist/index.html'), '<a href="/#missing-cli-anchor">broken</a>');
+ const invalid = spawnSync('npm', ['run', 'check:site'], { cwd: site, encoding: 'utf8', timeout: 60000 });
+ assert.ifError(invalid.error);
+ assert.equal(invalid.status, 1, invalid.stdout + invalid.stderr);
+ assert.match(invalid.stderr, /\/ -> \/#missing-cli-anchor/);
+ await cp('examples/starter/content/threads', path.join(site, 'content/threads'), { recursive: true });
+
  await appendFile(path.join(site, 'config.toml'), [
    '', '[extra.comments]', 'enable = true', '[extra.comments.twikoo]', 'env_id = "https://comments.invalid"',
    '[extra.comments.barrage]', 'enable = true', '[extra.locale.zh-CN.comments]', 'system = "legacy"', '',
@@ -78,7 +94,6 @@ try {
  assert.doesNotMatch(topicPage, /class="timeline-event" data-kind="thread"/);
  assert.match(await builtPage('timeline/filter/article/p/1/'), /content="0;url=\/timeline\/filter\/article\/"/);
  await assert.rejects(builtPage('collections/field-notes/page/1/'), {code: 'ENOENT'});
- const threadPath = 'threads/11111111-2222-4333-8444-555555555555/';
  const thread = await readFile(path.join(site, 'dist', threadPath, 'index.html'), 'utf8');
  assert.ok(thread.includes('data-comment-path="/' + threadPath + '"'));
  for (const marker of ['id="twikoo-wrap"', 'id="comment-barrage-template"', 'src="/js/comment/twikoo.js"']) {
@@ -126,5 +141,6 @@ try {
  }
 
  await mkdir('temp',{recursive:true});await cp(path.join(temporary,packed.filename),path.join('temp',packed.filename));
- console.log(JSON.stringify({package:packed.filename,files:names.length,bytes:packed.size,installedBuild:'passed',languages:['en','zh-CN']},null,2));
+ await cp(path.join(temporary, cli.filename), path.join('temp', cli.filename));
+ console.log(JSON.stringify({cli:cli.filename,package:packed.filename,files:names.length,bytes:packed.size,installedBuild:'passed',languages:['en','zh-CN']},null,2));
 } finally { await rm(temporary,{recursive:true,force:true}); }

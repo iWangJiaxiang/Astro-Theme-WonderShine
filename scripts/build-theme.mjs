@@ -7,7 +7,21 @@ import { spawnSync } from 'node:child_process';
 await rm('packages/theme/dist', {recursive:true, force:true});
 await rm('packages/theme/assets/dist', {recursive:true, force:true});
 await mkdir('packages/theme/dist', {recursive:true});
-await build({absWorkingDir:process.cwd(),entryPoints:['packages/theme/scripts/astro-assets.ts'],outfile:'packages/theme/dist/assets.mjs',bundle:true,platform:'node',format:'esm',target:'node22',packages:'external'});
+await build({
+  // npm pack starts in packages/theme. Resolve entries from the repository root.
+  absWorkingDir: process.cwd(),
+  entryPoints: {
+    assets: 'packages/theme/scripts/astro-assets.ts',
+    site: 'packages/theme/scripts/site-output.ts',
+  },
+  outdir: 'packages/theme/dist',
+  outExtension: { '.js': '.mjs' },
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  packages: 'external',
+});
 for(const name of ['base','fancybox','global','index','post','about','archive','equipment','friend','collection','taxonomy','wechat','404-page']) {
   const result=spawnSync(process.execPath,['node_modules/@tailwindcss/cli/dist/index.mjs','-i','packages/theme/styles/'+name+'.css','-o','packages/theme/assets/dist/css/'+(name==='404-page'?'404':name)+'.css','--minify'],{stdio:'inherit'});
   if (result.error) throw result.error;

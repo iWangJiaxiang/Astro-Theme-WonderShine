@@ -75,7 +75,7 @@ npm run dev
 
 浏览器打开终端打印的地址，通常为 `http://127.0.0.1:4321/`；端口被占用时以实际输出为准。按 `Ctrl+C` 停止预览。
 
-`theme:install` 将稳定版主题及其要求的 Astro 一起固定在依赖和锁文件中。默认生产构建使用已安装版本；若要在部署时跟随渠道，可显式运行 `theme:update`。要更换渠道或固定主题版本，请查看[Studio 主题版本设置](deployment.md#用-studio-选择主题版本)。
+`theme:install` 会固定稳定版主题和匹配的 Astro。支持站点检查的版本还会安装同版本的 `@wondershine/cli`。如果当前稳定版早于 CLI，安装脚本会提示继续使用 `npm run build`。默认生产构建使用已安装版本；若要在部署时跟随渠道，可显式运行 `theme:update`。要更换渠道或固定主题版本，请查看[Studio 主题版本设置](deployment.md#用-studio-选择主题版本)。
 
 主题已经由 `astro.config.mjs` 接入，无需自己建立首页路由：
 
@@ -186,6 +186,8 @@ App 构建、移动端准备条件和限制见 [Studio apps](studio-apps.md)；�
 npm run build
 npm run preview -- --host 127.0.0.1 --port 4325
 ```
+
+已安装 CLI 时，可用 `npm run verify` 替代上面的构建命令，也可以用 `npm run check:site` 单独检查已有产物。详见[发布前检查](deployment.md#发布前检查)。
 
 访问 `http://127.0.0.1:4325/`，检查首页、文章、动态、语言切换和图片。预览的是上一次构建的 `dist/`；修改内容后要再次 `npm run build`。
 

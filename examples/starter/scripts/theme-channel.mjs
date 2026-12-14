@@ -8,7 +8,10 @@ const theme = '@wondershine/theme';
 const requireSite = createRequire(join(process.cwd(), 'package.json'));
 const themeManifest = requireSite.resolve(theme + '/package.json');
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
-const dependencies = readJson('package.json').dependencies ?? {};
+const manifest = readJson('package.json');
+const dependencies = manifest.dependencies ?? {};
+const cli = '@wondershine/cli';
+const usesCli = Boolean(dependencies[cli]) || manifest.scripts?.verify === 'wondershine verify';
 const dependency = dependencies[theme];
 if (dependency?.startsWith('file:') || !themeManifest.includes(sep + 'node_modules' + sep)) {
   console.log('Using the local WonderShine theme dependency.');
@@ -30,14 +33,21 @@ if (dependency?.startsWith('file:') || !themeManifest.includes(sep + 'node_modul
   if (typeof version !== 'string' || !(settings.pinned ? /^\d+\.\d+\.\d+(?:-(?:beta|rc|canary)\.\d+)?$/ : patterns[channel]).test(version)) throw new Error('Missing or invalid theme version for ' + channel);
   if (process.argv.includes('--write-lock')) {
     const lockPath = 'package-lock.json';
-    const lockedVersion = () => readJson(lockPath).packages?.['node_modules/' + theme]?.version;
-    if (dependency !== version || lockedVersion() !== version) {
+    const lockedVersion = (name = theme) => readJson(lockPath).packages?.['node_modules/' + name]?.version;
+    const installedTheme = readJson(themeManifest);
+    const supportsCli = installedTheme.version !== version || installedTheme.exports?.['./site'];
+    const updateCli = usesCli && supportsCli && (dependencies[cli] !== version || lockedVersion(cli) !== version);
+    if (dependency !== version || lockedVersion() !== version || updateCli) {
       const targets = [theme + '@' + version];
-      // Released themes declare their compatible Astro peer. Keep exact site pins in step.
-      if (patterns.latest.test(dependencies.astro ?? '')) {
-        const peer = npm(['view', theme + '@' + version, 'peerDependencies', '--json', '--prefer-online'], ['ignore', 'pipe', 'inherit']);
-        const astro = peer.trim() && JSON.parse(peer).astro;
-        if (typeof astro === 'string' && patterns.latest.test(astro) && astro !== dependencies.astro) targets.push('astro@' + astro);
+      // Read metadata once for the selected version, including when Studio updated the theme pin.
+      const pinAstro = patterns.latest.test(dependencies.astro ?? '');
+      if (updateCli || pinAstro) {
+        const release = installedTheme.version === version ? installedTheme : JSON.parse(npm(
+          ['view', theme + '@' + version, '--json', '--prefer-online'], ['ignore', 'pipe', 'inherit']
+        ));
+        if (updateCli && release.exports?.['./site']) targets.push(cli + '@' + version);
+        const astro = release.peerDependencies?.astro;
+        if (pinAstro && patterns.latest.test(astro ?? '') && astro !== dependencies.astro) targets.push('astro@' + astro);
       }
       npm(['install', '--package-lock-only', '--save-exact', '--ignore-scripts', '--no-audit', '--no-fund', '--workspaces=false', ...targets], 'inherit');
       if (readJson('package.json').dependencies[theme] !== version || lockedVersion() !== version) throw new Error('Theme lock does not match ' + version);
