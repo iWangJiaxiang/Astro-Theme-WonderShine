@@ -48,18 +48,20 @@ function homeLimit(key: keyof typeof homeThreadDefaults) {
   return isHomeThreadLimit(value, minimum) ? value : homeThreadDefaults[key];
 }
 
+const allowExpansion = config.extra.activity.home_disable_expansion !== true;
 const expandedCount = homeLimit('home_expanded_count');
 const collapsedCount = homeLimit('home_thread_count') || expandedCount;
+const renderCount = allowExpansion ? expandedCount : Math.min(collapsedCount, expandedCount);
 const firstLines = homeLimit('home_first_lines');
 const otherLines = homeLimit('home_other_lines');
-const recent = activityIndex(site, lang).publicThreads.slice(0, expandedCount);
+const recent = activityIndex(site, lang).publicThreads.slice(0, renderCount);
 const timeZone = site.config.timezone;
 const threadsUrl = localizeUrl('/threads/', lang, site);
 const tr = (key: string) => t(key, lang, site);
 const activityLabel = (key: string) => t(key, lang, site, 'activity');
 const featured = activityLabel('featured');
 const commentLabel = tr('comments');
-const hasRelated = slides.length > 1 && recent.length > 0;
+const hasRelated = allowExpansion && slides.length > 1 && recent.length > 0;
 const controlledIds = hasRelated ? 'home-feed home-related' : 'home-feed';
 ---
 {slides.length > 0 && <style is:inline set:html={`#body-wrap { --home-initial-cover: ${slides[0].color}; }`}/>}
@@ -103,7 +105,7 @@ const controlledIds = hasRelated ? 'home-feed home-related' : 'home-feed';
     <header>
       <h2 id="home-threads-title">{activityLabel('recent_threads')}</h2>
       <a class="home-threads-more" href={threadsUrl}>{tr('ui_more')} <span aria-hidden="true">›</span></a>
-      {recent.length > 0 && (
+      {allowExpansion && recent.length > 0 && (
         <button class="home-feed-collapse" type="button" aria-controls={controlledIds} aria-expanded="true" hidden>
           {activityLabel('collapse_threads')} <i class="icon-angle-down" aria-hidden="true"/>
         </button>
@@ -146,12 +148,14 @@ const controlledIds = hasRelated ? 'home-feed home-related' : 'home-feed';
             })}
           </ol>
         </div>
-        <div class="home-feed-footer" hidden>
-          <button class="home-feed-expand" type="button" aria-controls={controlledIds} aria-expanded="false">
-            <i class="icon-angle-down" aria-hidden="true"/> {activityLabel('expand_threads')}
-          </button>
-          <a href={threadsUrl} hidden>{tr('more')} <i class="icon-chevron-right" aria-hidden="true"/></a>
-        </div>
+        {allowExpansion && (
+          <div class="home-feed-footer" hidden>
+            <button class="home-feed-expand" type="button" aria-controls={controlledIds} aria-expanded="false">
+              <i class="icon-angle-down" aria-hidden="true"/> {activityLabel('expand_threads')}
+            </button>
+            <a href={threadsUrl} hidden>{tr('more')} <i class="icon-chevron-right" aria-hidden="true"/></a>
+          </div>
+        )}
       </>
     ) : <p>{activityLabel('empty')}</p>}
   </section>

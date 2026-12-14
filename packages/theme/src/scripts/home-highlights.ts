@@ -119,11 +119,7 @@ function initHomeHighlights() {
   if (!clip) return;
 
   const list = clip.querySelector('ol')!;
-  const headerMore = sidebar.querySelector<HTMLAnchorElement>('.home-threads-more')!;
-  const footer = sidebar.querySelector<HTMLElement>('.home-feed-footer')!;
-  const more = footer.querySelector('a')!;
-  const expand = footer.querySelector('button')!;
-  const collapse = sidebar.querySelector<HTMLButtonElement>('.home-feed-collapse')!;
+  const footer = sidebar.querySelector<HTMLElement>('.home-feed-footer');
   const links = Array.from(list.querySelectorAll('a'));
   const hasExtraThreads = !!list.querySelector('[data-extra-thread]');
   const previews = Array.from(list.querySelectorAll<HTMLElement>('li:not([data-extra-thread]) .home-thread'));
@@ -157,9 +153,11 @@ function initHomeHighlights() {
       // every link on every frame. Short lists need no hint on their own.
       const collapsedHeight = parseFloat(getComputedStyle(sidebar).getPropertyValue('--feed-height'));
       const available = collapsedHeight - clip.offsetTop;
-      const hasRelated = desktop.matches && !!setCarouselExpanded;
-      footer.hidden = !hasRelated && !hasExtraThreads && list.offsetHeight <= available + 1;
-      const bottom = clip.getBoundingClientRect().top + available - footer.offsetHeight;
+      if (footer) {
+        const hasRelated = desktop.matches && !!setCarouselExpanded;
+        footer.hidden = !hasRelated && !hasExtraThreads && list.offsetHeight <= available + 1;
+      }
+      const bottom = clip.getBoundingClientRect().top + available - (footer?.offsetHeight ?? 0);
       const firstClipped = links.findIndex(link => link.getBoundingClientRect().top >= bottom - 1);
       links.forEach((link, index) => {
         const clipped = firstClipped !== -1 && index >= firstClipped;
@@ -169,6 +167,29 @@ function initHomeHighlights() {
     }
     updateFade();
   };
+
+  const observer = new ResizeObserver(entries => {
+    const resizedList = entries.some(entry => entry.target === list);
+    if (resizedList) updateSpacing();
+    if (expanded || resizedList) updateClip();
+    else updateFade();
+  });
+  observer.observe(clip);
+  observer.observe(list);
+  desktop.addEventListener('change', updateClip, { signal });
+  updateSpacing();
+  updateClip();
+  document.addEventListener('astro:before-swap', () => {
+    listeners.abort();
+    observer.disconnect();
+  }, { once: true });
+
+  // A fixed feed still needs clipping and focus management, but no gesture handlers.
+  if (!footer) return;
+  const headerMore = sidebar.querySelector<HTMLAnchorElement>('.home-threads-more')!;
+  const more = footer.querySelector('a')!;
+  const expand = footer.querySelector('button')!;
+  const collapse = sidebar.querySelector<HTMLButtonElement>('.home-feed-collapse')!;
 
   const setExpanded = (open: boolean) => {
     if (expanded === open || (open && footer.hidden)) return;
@@ -224,22 +245,7 @@ function initHomeHighlights() {
     else updateFade();
   }, { passive: true });
 
-  const observer = new ResizeObserver(entries => {
-    const resizedList = entries.some(entry => entry.target === list);
-    if (resizedList) updateSpacing();
-    if (expanded || resizedList) updateClip();
-    else updateFade();
-  });
-  observer.observe(clip);
-  observer.observe(list);
-  desktop.addEventListener('change', updateClip, { signal });
-  updateSpacing();
-  updateClip();
   bindFeedScroll(panel, clip, footer, setExpanded, signal);
-  document.addEventListener('astro:before-swap', () => {
-    listeners.abort();
-    observer.disconnect();
-  }, { once: true });
 }
 
 initHomeHighlights();

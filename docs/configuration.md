@@ -192,15 +192,18 @@ compact_paths = ["/about", "/zh-CN/about"]
 
 `config.toml` 的 `[extra.activity]` 下 `enable = true` 启用动态与话题；主题默认启用。首页第一页按有效更新时间展示最近的公开动态。点击日期时间或正文会在新标签页打开详情。「更多」打开完整列表；开启评论的条目链接到各自的评论区，内容溢出时底部淡出。关闭动态功能后，动态与话题内容不会进入公开查询，自动动态导航入口也不再添加。手写导航不会因此自动删除，请同步检查菜单。
 
-在 Studio 的「站点管理 → 动态页面 → 首页动态」中可以按语言调整显示数量和正文行数。以下是默认值，已有站点无需修改。若已有 `[extra.activity]`，把需要调整的字段添加到原表即可。
+在 Studio 的「站点管理 → 动态页面 → 首页动态」中可以按语言设置是否禁止展开、显示数量和正文行数。以下是默认值，已有站点无需修改。若已有 `[extra.activity]`，把需要调整的字段添加到原表即可。
 
 ```toml
 [extra.activity]
+home_disable_expansion = false
 home_thread_count = 3
 home_expanded_count = 8
 home_first_lines = 6
 home_other_lines = 3
 ```
+
+开启「禁止展开首页动态」即设置 `home_disable_expansion = true`。即使动态溢出或有其他推荐文章，桌面端和手机端也始终保持收起，滚动手势直接滚动页面。轮播和「更多」链接照常可用。关闭开关后恢复按内容自动判断是否可展开。
 
 `home_expanded_count` 是首页构建时取出的公开动态总数上限，须为正整数，缺省或无效时取 8。`home_thread_count` 控制收起时的显示数量，设为 `0` 时仅受展开条数和可用高度限制。
 

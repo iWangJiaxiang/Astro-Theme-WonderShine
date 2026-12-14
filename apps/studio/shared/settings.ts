@@ -10,6 +10,7 @@ export function supportsLanguageSettings(group: string) {
 
 export const expandedThreadCountPath = 'extra.activity.home_expanded_count';
 export const homeThreadFields = [
+  field('extra.activity.home_disable_expansion', '禁止展开首页动态', false, 'boolean', '开启后，桌面端和手机端始终保持收起。读者仍可点击「更多」查看全部动态。'),
   field('extra.activity.home_thread_count', '收起时的动态条数', homeThreadDefaults.home_thread_count, 'number', '设为 0 时仅受展开条数和可用高度限制。'),
   field(expandedThreadCountPath, '展开后的动态条数', homeThreadDefaults.home_expanded_count, 'number', '首页最多展示的公开动态条数。请输入正整数，默认 8 条。'),
   field('extra.activity.home_first_lines', '首条正文行数', homeThreadDefaults.home_first_lines, 'number', '超出后下一行渐隐，设为 0 时不限行数。'),
