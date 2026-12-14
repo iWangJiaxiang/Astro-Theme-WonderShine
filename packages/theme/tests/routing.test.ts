@@ -320,6 +320,31 @@ test('feed metadata tracks generation even when the last item is removed', () =>
   assert.ok(updated >= before && updated <= Date.now());
 });
 
+test('thread feeds count English words and Chinese graphemes and mark only truncated previews', () => {
+  const english = document('english', { kind: 'thread', lang: 'en', title: '' });
+  const chinese = document('chinese', { kind: 'thread', title: '', html: '<p>早上👩‍💻好</p>' });
+  const site = fixture([english, chinese]);
+  site.config.extra.feed.thread_title_length = 3;
+  site.config.extra.locale = { en: { feed: { thread_title_prefix: '[Thread] ' } } };
+  const render = (path: string) => renderFeed(site, feeds(site).find(feed => feed.path === path)!);
+  const summary = 'One &amp; two ' + 'word '.repeat(67) + 'seventy';
+  english.html = '<p>' + summary + ' more</p>';
+  for (const path of ['en/rss', 'en/threads', 'en/timeline']) {
+    const item = render(path).split('<item>')[1];
+    assert.ok(item.includes('<title>[Thread] One &amp; two…</title>'));
+    assert.ok(item.includes(`<atom:summary type="text">${summary}…</atom:summary>`));
+    assert.doesNotMatch(item, /<description/);
+    assert.ok(item.includes('seventy more'));
+  }
+  assert.ok(render('en/atom').includes(`<summary type="text">${summary}…</summary>`));
+  english.html = '<p>' + summary + '</p>';
+  english.title = 'Keep my full title';
+  assert.ok(render('en/rss').includes(`<atom:summary type="text">${summary}</atom:summary>`));
+  assert.ok(render('en/atom').includes('<title>Keep my full title</title>'));
+  assert.ok(render('rss').includes('<title>早上👩‍💻…</title>'));
+  assert.ok(render('atom').includes('<summary type="text">早上👩‍💻好</summary>'));
+});
+
 test('RSS shares only public references that allow syndication', () => {
   const target = document('target', { title: 'Book & notes' });
   const hidden = document('hidden', { draft: true });

@@ -106,7 +106,7 @@ export function createApp(options: AppOptions) {
   app.get('/api/bootstrap', async c => {
     if (c.req.query('refresh') === '1') runtime.invalidate();
     const [site, appearance] = await Promise.all([content.settings('site'), content.settings('appearance')]);
-    return c.json({ site: site.values, appearance: appearance.values, saveScope: await scopeHash(options.repository.saveScope ?? options.config.origin), saveCapabilities: saveCapabilities(options.repository), mode: options.repository.mode, ...workspaceCapabilities(options.repository.workspace),
+    return c.json({ site: site.values, contentLanguages: site.contentLanguages, appearance: appearance.values, saveScope: await scopeHash(options.repository.saveScope ?? options.config.origin), saveCapabilities: saveCapabilities(options.repository), mode: options.repository.mode, ...workspaceCapabilities(options.repository.workspace),
       groups: settingsSchemas.map(({ id, title, description }) => ({ id, title, description })) });
   });
   const workspace = () => {
@@ -172,8 +172,8 @@ export function createApp(options: AppOptions) {
   app.post('/api/theme-update', async c => c.json(await applyThemeUpdate(options.repository, themeFetch, new Date(), await c.req.json())));
   app.get('/api/settings/:id', async c => c.json(await content.settings(c.req.param('id'), c.req.query('language'))));
   app.put('/api/settings/:id', async c => {
-    const input = await c.req.json<{ revision: string | null; changes: unknown; saveMode?: unknown; retryPackage?: unknown }>();
-    return c.json(await content.saveSettings(c.req.param('id'), input.changes, input.revision, c.req.query('language'), input.saveMode, input.retryPackage));
+    const input = await c.req.json<{ revision: string | null; changes: unknown; saveMode?: unknown; retryPackage?: unknown; resetFields?: unknown }>();
+    return c.json(await content.saveSettings(c.req.param('id'), input.changes, input.revision, c.req.query('language'), input.saveMode, input.retryPackage, input.resetFields));
   });
   app.get('/api/media', async c => {
     const listing = await options.repository.listMedia(c.req.query('refresh') === '1');

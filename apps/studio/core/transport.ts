@@ -129,7 +129,7 @@ export function createContentTransport(repository: Repository, options: ContentT
       if (path === '/api/auth/logout' && method === 'POST') { options.ai?.dispose(); await options.onLogout?.(); runtime.dispose(); connected = false; return json({ ok: true }); }
       if (path === '/api/bootstrap' && method === 'GET') {
         const [site, appearance] = await Promise.all([content.settings('site'), content.settings('appearance')]);
-        return json({ site: site.values, appearance: appearance.values, saveScope: session.identity.id, saveCapabilities: saveCapabilities(repository), mode: repository.mode, ...workspaceCapabilities(repository.workspace), nativeAi: !!options.ai,
+        return json({ site: site.values, contentLanguages: site.contentLanguages, appearance: appearance.values, saveScope: session.identity.id, saveCapabilities: saveCapabilities(repository), mode: repository.mode, ...workspaceCapabilities(repository.workspace), nativeAi: !!options.ai,
           groups: settingsSchemas.map(({ id, title, description }) => ({ id, title, description })) });
       }
       if (path === '/api/workspace' || path.startsWith('/api/workspace/')) {
@@ -141,8 +141,8 @@ export function createContentTransport(repository: Repository, options: ContentT
         const id = decodeURIComponent(path.slice('/api/settings/'.length)), language = url.searchParams.get('language') ?? undefined;
         if (method === 'GET') return json(await content.settings(id, language));
         if (method === 'PUT') {
-          const body = await input<{ revision: string | null; changes: unknown; saveMode?: unknown; retryPackage?: unknown }>(request);
-          return json(await content.saveSettings(id, body.changes, body.revision, language, body.saveMode, body.retryPackage));
+          const body = await input<{ revision: string | null; changes: unknown; saveMode?: unknown; retryPackage?: unknown; resetFields?: unknown }>(request);
+          return json(await content.saveSettings(id, body.changes, body.revision, language, body.saveMode, body.retryPackage, body.resetFields));
         }
       }
       if (path === '/api/content-languages' && method === 'GET') return json(await content.languages());

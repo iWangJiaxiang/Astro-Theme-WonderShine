@@ -132,6 +132,36 @@ test('Studio localized navigation and page settings use the Astro locale overlay
   assert.deepEqual(localizeConfig(site, 'en').extra.activity, {enable:true,threads_intro:'English threads',topics_intro:'English topics',timeline_intro:'English timeline'});
 });
 
+test('Studio and the theme agree on nested collection slugs and explicit paths', async t => {
+  const { root, repository, service } = await fixture(t);
+  const category = 'content/collections/album/_index.md';
+  const album = 'content/collections/album/专辑/_index.md';
+  const track = 'content/collections/album/专辑/曲目.md';
+  await repository.write(category, '+++\ntitle="Albums"\nlayout="collection-list"\n+++\n', null);
+  await repository.write(album, '+++\ntitle="Album"\nlayout="collection-detail"\n[extra]\ncover="/collections/album/专辑/cover.svg"\n+++\n', null);
+  await repository.write(track, '+++\ntitle="Song"\nslug="song"\n+++\n', null);
+  await writeFile(path.join(root, 'content/collections/album/专辑/cover.svg'), '<svg/>');
+  for (const [file, slug] of [['content/collections/_index.md', 'library'], [category, 'music'], [album, 'record']]) {
+    const document = await service.document(file);
+    await service.saveDocument(file, { slug }, document.body, document.revision);
+  }
+  const site = await loadSite({ root });
+  const records = await service.list();
+  for (const [file, url] of [[category, '/library/music/'], [album, '/library/music/record/'], [track, '/library/music/record/song/']]) {
+    assert.equal(records.find(item => item.path === file).publicPath, url);
+    assert.ok(routes(site).some(route => route.path === url));
+  }
+  assert.equal(cover(site.sections.find(section => section.title === 'Album'), site), '/library/music/record/cover.svg');
+  const song = await service.document(track);
+  await service.saveDocument(track, { path: '/fixed/' }, song.body, song.revision);
+  const saved = await service.document(category);
+  await service.saveDocument(category, { slug: '' }, saved.body, saved.revision);
+  assert.equal((await service.document(category)).metadata.slug, undefined);
+  const updated = await loadSite({ root });
+  assert.equal(updated.sections.find(section => section.title === 'Album').url, '/library/album/record/');
+  assert.equal(updated.documents.find(document => document.title === 'Song').url, '/fixed/');
+});
+
 test('Studio can disable page syndication and restore collection feed inheritance', async t => {
   const {root, service} = await fixture(t);
   const section = 'content/collections/series/_index.en.md';

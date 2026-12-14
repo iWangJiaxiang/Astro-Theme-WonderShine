@@ -164,13 +164,16 @@ try {
  assert.match(await readFile(base+'/site/config.toml','utf8'),/Studio integration fixture/);
  await click('动态页面'); await heading('动态页面');
  const introField = 'textarea[name="extra.activity.timeline_intro"]';
- const activityLanguage = 'select[name="activity-language"]';
+ const activityLanguage = '.settings-languages [data-language="zh-CN"]';
  await page.waitForSelector(introField);
- assert.equal(await page.$eval(activityLanguage, field => field.value), 'en');
+ assert.equal(await page.$eval('.settings-languages [aria-pressed=true]', button => button.dataset.language), 'en');
  await fill(introField, 'Timeline notes in English');
- assert.equal(await page.$eval(activityLanguage, field => field.disabled), true);
+ await page.click(activityLanguage);
+ await page.waitForSelector('dialog[open] .settings-switch-actions');
+ await click('取消');
+ assert.equal(await page.$eval(introField, field => field.value), 'Timeline notes in English');
  await click('本地保存'); await page.waitForSelector('.notice.success');
- await page.select(activityLanguage, 'zh-CN');
+ await page.click(activityLanguage);
  await page.waitForSelector('.notice.success', {hidden:true});
  await page.waitForSelector(introField);
  await fill(introField, '按时间浏览最新记录。');
@@ -284,6 +287,11 @@ try {
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile settings overflow');
  await page.waitForFunction(() => document.querySelector('.sidebar').getBoundingClientRect().right <= 0);await page.screenshot({path:screenshots+'/friends-mobile.png',fullPage:true});
 
+  // Settings retain the language chosen on the activity page. The following
+  // controls edit the English fixture's navigation and recommendations.
+  await page.waitForSelector('.settings-languages [data-language="zh-CN"][aria-pressed=true]');
+  await page.click('.settings-languages [data-language="en"]');
+  await page.waitForSelector('.settings-languages [data-language="en"][aria-pressed=true]');
   await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await click('合集管理'); await heading('合集管理');
   for (const item of [{ type: 'column', title: 'Browser column', slug: 'studio-column', parent: '' }, { type: 'collection', title: 'Browser collection', slug: 'studio-collection', parent: 'studio-column' }, { type: 'chapter', title: 'Browser chapter', slug: 'chapter', parent: 'studio-column/studio-collection' }]) {

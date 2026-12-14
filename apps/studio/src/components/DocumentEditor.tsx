@@ -385,7 +385,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
           (isPage || field.path !== "extra.allow_crawling") &&
           (!isPage ||
             ["path", "layout", "date", "extra.disable_comment", "extra.in_feed", "extra.allow_crawling"].includes(field.path)) &&
-          (field.path !== "slug" || (isCollection && !isSection && !!revision.value)) &&
+          (field.path !== "slug" || (isCollection && !!revision.value)) &&
           (field.path !== "generate_feeds" || (isSection && isCollection)) &&
           (!isSection || field.path !== "extra.in_feed") &&
           (isCollection || field.path !== "extra.tags") &&
@@ -2135,9 +2135,11 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                                       ? t("话题封面")
                                       : t(field.label),
                                   kind: field.kind,
-                                  hint: article && field.path === "path"
-                                    ? t("留空时，保存会自动生成发布日期和 5 个随机小写字母组成的路径，例如 2026-11-12-dysgd。")
-                                    : t(field.hint),
+                                  hint: isSection && field.path === "slug"
+                                    ? t("只填写这一层的网址标识，例如 music。留空使用目录名。下级自动生成的网址也会变化，手动设置的 path 优先。")
+                                    : article && field.path === "path"
+                                      ? t("留空时，保存会自动生成发布日期和 5 个随机小写字母组成的路径，例如 2026-11-12-dysgd。")
+                                      : t(field.hint),
                                   documentPath: props.path,
                                   required:
                                     field.path === "date" &&

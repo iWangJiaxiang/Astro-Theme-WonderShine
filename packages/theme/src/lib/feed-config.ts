@@ -5,15 +5,51 @@ export const defaultThreadTitleLength = 30;
 export const threadSummaryLength = 70;
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const englishWords = new Intl.Segmenter('en', { granularity: 'word' });
 
-// Keep the Studio preview and generated feeds on the same character boundaries.
-export function limitFeedText(text: string, limit: number): string {
+export function usesEnglishWords(language: string): boolean {
+  return /^en(?:-|$)/i.test(language);
+}
+
+function* feedUnits(text: string, language: string) {
+  if (usesEnglishWords(language)) {
+    for (const segment of englishWords.segment(text)) {
+      if (segment.isWordLike) yield segment;
+    }
+  } else {
+    yield* graphemes.segment(text);
+  }
+}
+
+// Slice only when another word or character exists, preserving punctuation at the limit.
+export function limitFeedText(text: string, limit: number, language = ''): string {
   let count = 0;
-  for (const { index } of graphemes.segment(text)) {
+  for (const { index } of feedUnits(text, language)) {
     if (count === limit) return text.slice(0, index);
     count++;
   }
   return text;
+}
+
+export function limitThreadText(text: string, limit: number, language: string): string {
+  const excerpt = limitFeedText(text, limit, language);
+  return excerpt === text ? text : excerpt.trimEnd() + '…';
+}
+
+export function threadTitleBodyLimit(prefix: string, limit: number, language: string): number {
+  let remaining = limit;
+  for (const _ of feedUnits(prefix, language)) {
+    remaining--;
+    if (remaining === 0) break;
+  }
+  return remaining;
+}
+
+export function automaticThreadTitle(text: string, prefix: string, limit: number, language: string): string {
+  const remaining = threadTitleBodyLimit(prefix, limit, language);
+  // Ignore an oversized hand-written or inherited prefix so the body stays visible.
+  if (!remaining) return limitThreadText(text, limit, language);
+  return prefix + limitThreadText(text, remaining, language);
 }
 
 export function feedFilenames(config: DataRecord, lang: string): string[] {
