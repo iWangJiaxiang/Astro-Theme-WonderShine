@@ -1,11 +1,10 @@
 import { LibraryHeader, LibraryList, LibraryRow } from './design/LibraryControls';
 import { matchesLibraryItem, orderLibrary } from '../library-query';
-import { createListView, listContext, listMemory } from '../library-session';
+import { useLibrary, usePage } from '../library-session';
 import { publicationDateLabel } from '../../shared/form-fields';
 import { ErrorNotice } from './ErrorNotice';
 import { isLibraryItem } from '../../shared/library';
 import type { ArticleSummary, Json } from '../../shared/types';
-import { api, errorMessage, session } from '../api';
 import {
   newThread,
   newTopic,
@@ -13,245 +12,185 @@ import {
   type ContentLanguages,
   type LocalizedKind,
 } from '../content-model';
-import { locale, t, type Message } from '../i18n';
+import { locale, useTranslation, type Message } from '../i18n';
 import '../thread-detail.css';
-import {
-  classes,
-  component,
-  domRef,
-  type EditorHandle,
-  type StudioComponent,
-} from '../react-component';
-import { batch, computed, onBeforeUnmount, onMounted, ref, useId, watch } from '../reactivity';
+import { classes, type EditorHandle } from '../react-component';
+import { useId, useState, useImperativeHandle, useRef } from 'react';
 import DeleteContentDialog from './DeleteContentDialog';
 import ThreadComposer from './ThreadComposer';
 type Props = {
   kind: LocalizedKind;
+  ref?: React.Ref<unknown>;
+  onOpen?(path: string): void;
+  onCreate?(path: string, initial: Record<string, Json>): void;
+  onDirty?(value: boolean): void;
+  onDeleted?(paths: string[]): void;
 };
-type Events = {
-  open: [path: string];
-  create: [path: string, initial: Record<string, Json>];
-  dirty: [value: boolean];
-  deleted: [paths: string[]];
-};
-const LocalizedContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
-  'LocalizedContentLibrary',
-  (props, emit, expose) => {
-    const searchId = useId();
-    const composer = ref<EditorHandle>();
-    const pendingDelete = ref<ArticleSummary>(),
-      deleting = ref(false),
-      composerDirty = ref(false);
-    function openItem(path: string) {
-      emit('open', path);
-    }
-    function changed(value: boolean) {
-      composerDirty.value = value;
-      emit('dirty', value);
-    }
-    async function deleted(paths: string[]) {
-      pendingDelete.value = undefined;
-      for (const path of paths) await composer.value?.forget(path);
-      emit('deleted', paths);
-      await load();
-    }
-    expose({
-      flush: () => composer.value?.flush(),
-      isBusy: () => deleting.value || composer.value?.isBusy() || false,
-    });
-    const items = ref<ArticleSummary[]>([]),
-      languages = ref<ContentLanguages>(),
-      language = ref('');
-    const loading = ref(true),
-      error = ref<Message>('');
-    const view = createListView();
-    const { search, status, sort, pageNumber } = view;
-    let stateLease = listMemory.capture(props.kind);
-    let request = 0;
-    const unclassified = computed(() => unclassifiedContentErrors(items.value, props.kind));
-    const filtered = computed(() => {
-      const query = search.value.trim().toLowerCase();
-      const matches = items.value.filter(
-        (item) => item.lang === language.value && matchesLibraryItem(item, query, status.value),
-      );
-      return orderLibrary(matches, props.kind, sort.value);
-    });
-    const { pages, rows } = view.paginate(filtered);
-    function rememberList() {
-      if (language.value) stateLease.write(language.value, view.snapshot());
-    }
-    function changeLanguage(value: string) {
-      rememberList();
-      batch(() => {
-        language.value = value;
-        view.restore(stateLease.read(value));
-        pageNumber.value = Math.min(pageNumber.value, pages.value);
-      });
-    }
-    watch(listContext, (context) => {
-      listMemory.activate(context);
-      request++;
-      stateLease = listMemory.capture(props.kind);
-      batch(() => {
-        view.reset();
-        language.value = '';
-        languages.value = undefined;
-        items.value = [];
-      });
-      if (session.value) void load();
-    });
-    onBeforeUnmount(() => {
-      request++;
-      rememberList();
-    });
-    async function load(refresh = false) {
-      const currentRequest = ++request;
-      loading.value = true;
-      error.value = '';
-      try {
-        const [content, config] = await Promise.all([
-          api<ArticleSummary[]>(`/content${refresh ? '?refresh=1' : ''}`),
-          api<ContentLanguages>('/content-languages'),
-        ]);
-        if (currentRequest !== request) return;
-        items.value = content.filter((item) => item.kind === props.kind && isLibraryItem(item));
-        languages.value = config;
-        if (!config.languages.includes(language.value)) {
-          const preferred = stateLease.language();
-          changeLanguage(
-            preferred && config.languages.includes(preferred) ? preferred : config.defaultLanguage,
-          );
-        }
-        pageNumber.value = Math.min(pageNumber.value, pages.value);
-      } catch (e) {
-        if (currentRequest === request) error.value = errorMessage(e);
-      } finally {
-        if (currentRequest === request) loading.value = false;
-      }
-    }
-    function metadata(item: ArticleSummary) {
-      if (item.error) return t('内容格式异常，请打开检查');
-      const date = displayDate(item.date);
-      const parts = [props.kind === 'topic' ? t('创建于') + ' ' + date : date];
-      if (props.kind === 'topic' && item.updated && displayDate(item.updated) !== date)
-        parts.push(t('资料更新于') + ' ' + displayDate(item.updated));
-      return parts.filter(Boolean).join(' · ');
-    }
-    function displayDate(value: string) {
-      return publicationDateLabel(value, locale.value, languages.value?.timezone);
-    }
-    function create() {
-      if (!languages.value) return;
-      const draft = (props.kind === 'topic' ? newTopic : newThread)(
-        language.value,
-        languages.value.defaultLanguage,
-      );
-      emit('create', draft.path, draft.initial);
-    }
-    onMounted(() => load());
-    return () => (
-      <section className={classes('content-library localized-library', `${props.kind}-library`)}>
-        <LibraryHeader
-          title={t(props.kind === 'topic' ? '话题管理' : '动态')}
-          loading={loading.value}
-          failed={!!error.value}
-          onRefresh={() => load(true)}
-          createLabel={t('新建话题')}
-          onCreate={props.kind === 'topic' ? create : undefined}
+export default function LocalizedContentLibrary(props: Props) {
+  const t = useTranslation();
+  const {
+    view,
+    controls,
+    edit,
+    load,
+    changeLanguage,
+    language,
+    languages,
+    items: content,
+    loading,
+    error,
+  } = useLibrary(props.kind);
+  const { search, status, sort, folder } = view;
+  const searchId = useId();
+  const composer = useRef<Pick<EditorHandle, 'flush' | 'forget' | 'isBusy' | 'open'>>(null);
+  const items = content.filter((item) => item.kind === props.kind && isLibraryItem(item));
+  const [pendingDelete, setPendingDelete] = useState<ArticleSummary>(),
+    [deleting, setDeleting] = useState(false),
+    [composerDirty, setComposerDirty] = useState(false);
+  function openItem(path: string) {
+    props.onOpen?.(path);
+  }
+  function changed(value: boolean) {
+    setComposerDirty(value);
+    props.onDirty?.(value);
+  }
+  async function deleted(paths: string[]) {
+    setPendingDelete(undefined);
+    for (const path of paths) await composer.current?.forget(path);
+    props.onDeleted?.(paths);
+    await load();
+  }
+  useImperativeHandle(
+    props.ref,
+    () => ({
+      flush: () => composer.current?.flush(),
+      isBusy: () => deleting || composer.current?.isBusy() || false,
+    }),
+    [deleting],
+  );
+  const unclassified = unclassifiedContentErrors(items, props.kind);
+  const filtered = (() => {
+    const query = search.trim().toLowerCase();
+    const matches = items.filter((item) => item.lang === language && matchesLibraryItem(item, query, status));
+    return orderLibrary(matches, props.kind, sort);
+  })();
+  const rows = usePage(filtered, view, edit);
+  function metadata(item: ArticleSummary) {
+    if (item.error) return t('内容格式异常，请打开检查');
+    const date = displayDate(item.date);
+    const parts = [props.kind === 'topic' ? t('创建于') + ' ' + date : date];
+    if (props.kind === 'topic' && item.updated && displayDate(item.updated) !== date)
+      parts.push(t('资料更新于') + ' ' + displayDate(item.updated));
+    return parts.filter(Boolean).join(' · ');
+  }
+  function displayDate(value: string) {
+    return publicationDateLabel(value, locale.value, languages?.timezone);
+  }
+  function create() {
+    if (!languages) return;
+    const draft = (props.kind === 'topic' ? newTopic : newThread)(language, languages.defaultLanguage);
+    props.onCreate?.(draft.path, draft.initial);
+  }
+  return (
+    <section className={classes('content-library localized-library', `${props.kind}-library`)}>
+      <LibraryHeader
+        title={t(props.kind === 'topic' ? '话题管理' : '动态')}
+        loading={loading}
+        failed={!!error}
+        onRefresh={() => load(true)}
+        createLabel={t('新建话题')}
+        onCreate={props.kind === 'topic' ? create : undefined}
+      />
+      {props.kind === 'thread' ? (
+        <ThreadComposer
+          ref={composer}
+          onDirty={changed}
+          onSaved={() => {
+            load();
+          }}
         />
-        {props.kind === 'thread' ? (
-          <ThreadComposer
-            ref={domRef(composer)}
-            onDirty={changed}
-            onSaved={() => {
-              load();
+      ) : null}
+      {error ? (
+        <ErrorNotice source="LocalizedContentLibrary" message={error}>
+          {' '}
+          <button
+            className="text-button"
+            onClick={() => {
+              load(true);
             }}
-          />
-        ) : null}
-        {error.value ? (
-          <ErrorNotice source="LocalizedContentLibrary" message={error.value}>
-            {' '}
-            <button
-              className="text-button"
-              onClick={() => {
-                load(true);
-              }}
-            >
-              {t('重试')}
-            </button>
-          </ErrorNotice>
-        ) : null}
-        {!loading.value && unclassified.value.length ? (
-          <section aria-label={t('需要检查')} className="card list-card thread-repair-list">
-            <div className="card-heading">
-              <div>
-                <h2>{t('需要检查')}</h2>
-                <p className="muted small">{t('以下内容无法识别语言，请检查文件名和内容。')}</p>
-              </div>
+          >
+            {t('重试')}
+          </button>
+        </ErrorNotice>
+      ) : null}
+      {!loading && unclassified.length ? (
+        <section aria-label={t('需要检查')} className="card list-card thread-repair-list">
+          <div className="card-heading">
+            <div>
+              <h2>{t('需要检查')}</h2>
+              <p className="muted small">{t('以下内容无法识别语言，请检查文件名和内容。')}</p>
             </div>
-            {unclassified.value.map((item) => (
-              <LibraryRow
-                key={item.path}
-                item={item}
-                title={item.title || item.path}
-                metadata={item.path}
-                onOpen={() => openItem(item.path)}
-              />
-            ))}
-          </section>
-        ) : null}
-        {composerDirty.value && (
-          <p role="status" className="list-guard">
-            {t('请先保存当前编辑，再删除列表中的内容。')}
-          </p>
-        )}
-        <LibraryList
-          {...view.controls()}
-          kind={props.kind}
-          searchId={searchId}
-          languages={languages.value?.languages}
-          language={language.value}
-          onLanguage={changeLanguage}
-          total={filtered.value.length}
-          loading={loading.value}
-          failed={!!error.value}
-        >
-          {rows.value.map((item) => (
+          </div>
+          {unclassified.map((item) => (
             <LibraryRow
               key={item.path}
               item={item}
-              title={item.title || item.description || t('无标题动态')}
-              metadata={metadata(item)}
-              tags={item.tags}
+              title={item.title || item.path}
+              metadata={item.path}
               onOpen={() => openItem(item.path)}
-              onDelete={
-                props.kind === 'thread'
-                  ? () => {
-                      pendingDelete.value = item;
-                    }
-                  : undefined
-              }
-              deleteDisabled={deleting.value || composerDirty.value || composer.value?.isBusy()}
-              deleteHint={composerDirty.value ? t('请先保存当前编辑，再删除列表中的内容。') : undefined}
             />
           ))}
-        </LibraryList>
-        {pendingDelete.value ? (
-          <DeleteContentDialog
-            path={pendingDelete.value.path}
-            title={pendingDelete.value.title}
-            onClose={() => {
-              pendingDelete.value = undefined;
-            }}
-            onWorking={($event) => {
-              deleting.value = $event;
-            }}
-            onDeleted={deleted}
+        </section>
+      ) : null}
+      {composerDirty && (
+        <p role="status" className="list-guard">
+          {t('请先保存当前编辑，再删除列表中的内容。')}
+        </p>
+      )}
+      <LibraryList
+        {...controls}
+        kind={props.kind}
+        searchId={searchId}
+        languages={languages?.languages}
+        language={language}
+        onLanguage={changeLanguage}
+        total={filtered.length}
+        loading={loading}
+        failed={!!error}
+      >
+        {rows.map((item) => (
+          <LibraryRow
+            key={item.path}
+            item={item}
+            title={item.title || item.description || t('无标题动态')}
+            metadata={metadata(item)}
+            tags={item.tags}
+            onOpen={() => openItem(item.path)}
+            onDelete={
+              props.kind === 'thread'
+                ? () => {
+                    setPendingDelete(item);
+                  }
+                : undefined
+            }
+            deleteDisabled={deleting || composerDirty || composer.current?.isBusy()}
+            deleteHint={composerDirty ? t('请先保存当前编辑，再删除列表中的内容。') : undefined}
           />
-        ) : null}
-      </section>
-    );
-  },
-  {},
-);
-export default LocalizedContentLibrary;
+        ))}
+      </LibraryList>
+      {pendingDelete ? (
+        <DeleteContentDialog
+          path={pendingDelete.path}
+          title={pendingDelete.title}
+          onClose={() => {
+            setPendingDelete(undefined);
+          }}
+          onWorking={($event) => {
+            setDeleting($event);
+          }}
+          onDeleted={deleted}
+        />
+      ) : null}
+    </section>
+  );
+}

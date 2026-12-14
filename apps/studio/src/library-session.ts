@@ -1,3 +1,11 @@
+import { useRef, useLayoutEffect, useMemo, useState } from 'react';
+import { api, errorMessage } from './api';
+import type { Message } from './i18n';
+import type { Settings, ContentLanguages } from '../shared/types';
+import { taxonomyChoices } from '../shared/choices';
+import { collectionRoot, isSection } from '../shared/library';
+import { translationLocation } from '../shared/translation';
+import type { LibraryKind } from './library-state';
 import type { ArticleSummary } from '../shared/types';
 import { session } from './api';
 import {
@@ -6,7 +14,7 @@ import {
   type LibraryListState,
   type LibrarySort,
 } from './library-state';
-import { batch, computed, ref, watch } from './reactivity';
+import { computed, watch, useSignals } from './reactivity';
 import { saveContext } from './save-preferences';
 
 // Module-lifetime memory only. Logout/account/workspace transitions erase all lists,
@@ -25,75 +33,136 @@ watch(
   { immediate: true },
 );
 
-// Only direct user edits restart pagination. Restoring a saved view must keep its page.
-export function createListView() {
-  const search = ref('');
-  const status = ref('all');
-  const sort = ref<LibrarySort>('default');
-  const pageSize = ref(20);
-  const pageNumber = ref(1);
-  let pending: Partial<LibraryListState> = {};
-  let ready = false;
+const defaults = {
+  search: '',
+  status: 'all',
+  sort: 'default' as LibrarySort,
+  pageSize: 20,
+  page: 1,
+  folder: collectionRoot,
+};
 
-  function snapshot(folder = ''): LibraryListState {
-    return {
-      search: search.value,
-      status: status.value,
-      sort: sort.value,
-      pageSize: pageSize.value,
-      page: pageNumber.value,
-      folder,
-    };
-  }
+function resolveFolder(path: string, language: string, config: ContentLanguages, content: ArticleSummary[]) {
+  const root = translationLocation(collectionRoot, language, config).path;
+  if (!/^content\/collections\/.+\.md$/.test(path)) return root;
+  const translated = translationLocation(path, language, config).path;
+  return content.some((item) => item.path === translated && isSection(item)) ? translated : root;
+}
 
+export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => void) {
+  useSignals();
+  const context = listContext.value;
+  const lease = useMemo(() => listMemory.capture(kind), [kind, context]);
+  const request = useRef(0);
+  const earlyEdits = useRef<Partial<LibraryListState>>({});
+  const [view, setView] = useState(defaults);
+  const [language, setLanguage] = useState('');
+  const [languages, setLanguages] = useState<ContentLanguages>();
+  const [items, setItems] = useState<ArticleSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Message>('');
+  const [tagLabels, setTags] = useState(new Map<string, string>());
+  const [categoryLabels, setCategories] = useState(new Map<string, string>());
+  const localized = kind === 'thread' || kind === 'topic';
   function edit(changes: Partial<LibraryListState>) {
-    if (!ready) pending = { ...pending, ...changes };
-    batch(() => {
-      if (changes.search !== undefined) search.value = changes.search;
-      if (changes.status !== undefined) status.value = changes.status;
-      if (changes.sort !== undefined) sort.value = changes.sort;
-      if (changes.pageSize !== undefined) pageSize.value = changes.pageSize;
-      pageNumber.value = changes.page ?? 1;
-    });
+    if (!language) earlyEdits.current = { ...earlyEdits.current, ...changes };
+    setView((previous) => ({ ...previous, ...changes, page: changes.page ?? 1 }));
   }
-
-  function restore(saved: LibraryListState | undefined, folder = '') {
-    const state = initialLibraryState(saved, { search: '', status: 'all', folder, page: 1 }, pending);
-    ready = true;
-    pending = {};
-    edit({ ...state, sort: state.sort ?? 'default', pageSize: state.pageSize ?? 20 });
-    return state.folder;
+  function restore(value: string, config: ContentLanguages, content: ArticleSummary[], folder: string) {
+    const saved = initialLibraryState(lease.read(value), { ...defaults, folder }, earlyEdits.current);
+    earlyEdits.current = {};
+    const next = localized ? '' : resolveFolder(saved.folder || folder, value, config, content);
+    setLanguage(value);
+    setView({ ...saved, folder: next, sort: saved.sort ?? 'default', pageSize: saved.pageSize ?? 20 });
+    onBrowse?.(next);
   }
-
-  function reset() {
-    pending = {};
-    restore(undefined);
-    ready = false;
+  function changeLanguage(next: string) {
+    if (languages) restore(next, languages, items, view.folder);
   }
-
-  function paginate(filtered: Readonly<{ value: ArticleSummary[] }>) {
-    const pages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize.value)));
-    const rows = computed(() => {
-      const start = (pageNumber.value - 1) * pageSize.value;
-      return filtered.value.slice(start, start + pageSize.value);
-    });
-    return { pages, rows };
+  function browse(folder: string) {
+    edit({ folder, search: '', status: 'all', page: 1 });
+    onBrowse?.(folder);
   }
-
-  function controls() {
-    return {
-      search: search.value,
-      status: status.value,
-      sort: sort.value,
-      page: pageNumber.value,
-      pageSize: pageSize.value,
-      onSearch: (value: string) => edit({ search: value }),
-      onStatus: (value: string) => edit({ status: value }),
-      onSort: (value: LibrarySort) => edit({ sort: value }),
-      onClear: () => edit({ search: '', status: 'all' }),
-      onPage: (value: number) => edit({ page: value }),
-      onPageSize: (value: number) => edit({ pageSize: value }),
+  async function load(refresh = false, reset = false) {
+    const owner = ++request.current;
+    const current = () => owner === request.current && context === listContext.value;
+    setLoading(true);
+    setError('');
+    try {
+      const [content, config, labels] = await Promise.all([
+        api<ArticleSummary[]>('/content' + (refresh ? '?refresh=1' : '')),
+        api<ContentLanguages>('/content-languages'),
+        localized ? undefined : api<Settings>('/settings/taxonomies').catch(() => undefined),
+      ]);
+      if (!current()) return;
+      if (labels) {
+        const names = (path: string) =>
+          new Map(taxonomyChoices(labels.values[path], []).map((option) => [option.value, option.label]));
+        setTags(names('post.tags'));
+        setCategories(names('post.categories'));
+      }
+      setItems(content);
+      setLanguages(config);
+      const preferred = lease.language();
+      const next = preferred && config.languages.includes(preferred) ? preferred : config.defaultLanguage;
+      restore(next, config, content, reset ? collectionRoot : view.folder);
+    } catch (cause) {
+      if (current()) setError(errorMessage(cause));
+    } finally {
+      if (current()) setLoading(false);
+    }
+  }
+  useLayoutEffect(() => {
+    earlyEdits.current = {};
+    setLanguage('');
+    setLanguages(undefined);
+    setItems([]);
+    setView(defaults);
+    setTags(new Map());
+    setCategories(new Map());
+    if (session.value) void load(false, true);
+    return () => {
+      request.current++;
     };
-  }
-  return { search, status, sort, pageNumber, pageSize, snapshot, restore, reset, edit, paginate, controls };
+  }, [lease]);
+  useLayoutEffect(() => {
+    if (language && languages) lease.write(language, view);
+  }, [view, language, languages]);
+  const controls = {
+    ...view,
+    onSearch: (search: string) => edit({ search }),
+    onStatus: (status: string) => edit({ status }),
+    onSort: (sort: LibrarySort) => edit({ sort }),
+    onClear: () => edit({ search: '', status: 'all' }),
+    onPage: (page: number) => edit({ page }),
+    onPageSize: (pageSize: number) => edit({ pageSize }),
+  };
+  return {
+    view,
+    controls,
+    edit,
+    browse,
+    load,
+    changeLanguage,
+    language,
+    languages,
+    items,
+    setItems,
+    loading,
+    error,
+    tagLabels,
+    categoryLabels,
+  };
+}
+
+export function usePage(
+  items: ArticleSummary[],
+  view: typeof defaults,
+  edit: (changes: Partial<LibraryListState>) => void,
+) {
+  const page = Math.min(view.page, Math.max(1, Math.ceil(items.length / view.pageSize)));
+  useLayoutEffect(() => {
+    if (page !== view.page) edit({ page });
+  }, [page, view.page]);
+  return items.slice((page - 1) * view.pageSize, page * view.pageSize);
 }
