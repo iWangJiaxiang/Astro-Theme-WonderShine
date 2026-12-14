@@ -733,8 +733,14 @@ export async function mainRunner() {
   // receipt. Emit final bounded evidence only after the last IO helper settles.
   const receipt = { schema: 1, status: primary || secondary.length ? 'failed' : 'passed', primary, secondary: [...secondary], groupGone: certain,
     fixtureRetention: !certain ? 'unconfirmed' : owned ? 'retained' : 'removed-or-not-created' };
-  if (primary || secondary.length) console.error(JSON.stringify(receipt));
-  else console.log(JSON.stringify(receipt));
+  if (primary || secondary.length) {
+    console.error(JSON.stringify(receipt));
+    for (const row of report?.records ?? []) {
+      if (row.status === 'failed') console.error('Native layout case', row.id, row.primary);
+    }
+  } else {
+    console.log(JSON.stringify(receipt));
+  }
   if (primary || secondary.length) throw new AggregateError([...(primary ? [new Error(primary)] : []), ...secondary.map(code => new Error(code))], 'matrix');
   console.log('PASS: native action layout=16 state=4 bundles=3 browser=1 syntheticGET=17 reviewPOST=1 commitSyncPOST=0 PNG=36; synthetic Chromium only.');
 }

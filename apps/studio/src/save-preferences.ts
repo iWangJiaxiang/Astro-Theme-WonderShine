@@ -15,7 +15,7 @@ export function rememberSaveMode(mode: SaveMode): boolean {
   saveContext.value = { ...saveContext.value, defaultMode: mode };
   return true;
 }
-export function nonDraftStatusLabel(isThread: boolean): string {
+export function nonDraftStatusLabel(isThread: boolean): '可发布' | '已发布' {
   const { modes, workspaceCanSync } = saveContext.value;
   return isThread && modes.includes('local') && !workspaceCanSync ? '可发布' : '已发布';
 }

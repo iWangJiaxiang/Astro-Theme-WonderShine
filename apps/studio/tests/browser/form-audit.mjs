@@ -117,7 +117,19 @@ try {
      if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)bad.push({type:'label-control-overlap',name:label.textContent.trim()});
     }return bad;
    });
-   const titleWidth=await page.$eval('.editor-page > .page-heading > div:first-child',e=>e.getBoundingClientRect().width).catch(()=>null);if(width===1024&&titleWidth!==null&&titleWidth<240)issues.push({type:'editor-title-squeezed',width:titleWidth});
+   if (width === 1024) {
+     const titleWidth = await page.evaluate(() => {
+       const heading = document.querySelector('.editor-page > .page-heading > div:first-child');
+       if (!heading) return null;
+       // The compact save bar places the title and status on separate lines.
+       // Its display: contents wrapper has no layout box of its own.
+       const title = getComputedStyle(heading).display === 'contents' ? heading.querySelector('h1') : heading;
+       return title?.getBoundingClientRect().width ?? 0;
+     });
+     if (titleWidth !== null && titleWidth < 240) {
+       issues.push({ type: 'editor-title-squeezed', width: titleWidth });
+     }
+   }
    const sidebar=await page.$eval('.sidebar', e=>e.getBoundingClientRect().right).catch(()=>0);if(width===390&&sidebar>1)issues.push({type:'sidebar-obscures-content',right:sidebar});
    if (uxCapture) {
      if (beforeEvidence) await beforeEvidence();
@@ -347,7 +359,20 @@ try {
  await page.waitForSelector('.template-intro');
  await capture('page-without-settings');
  for(const layout of ['about','equipment','friends','music','wechat','archives','subscribe']){
-  await click('页面');await page.waitForSelector(`.content-row[data-path="content/pages/${layout}.md"]`);await page.click(`.content-row[data-path="content/pages/${layout}.md"]`);await page.waitForSelector('.page-editor-tabs');await click('页面设置');await page.waitForSelector('.embedded-settings .settings-grid');
+  console.log('Opening page template', layout);
+  await click('页面');
+  const pageRow = `.content-row[data-path="content/pages/${layout}.md"]`;
+  await page.waitForSelector(pageRow);
+  // Returning from an editor restores the previous scroll position. A partially
+  // visible row can be underneath the sticky header even after layout settles.
+  await page.$eval(pageRow, row => {
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'center', behavior: 'instant' });
+  });
+  await page.locator(pageRow).click();
+  await page.waitForSelector('.page-editor-tabs');
+  await click('页面设置');
+  await page.waitForSelector('.embedded-settings .settings-grid');
   const groups=pageProfile(layout==='subscribe'?'empty':layout,layout==='subscribe'?'{{ subscribe_list() }}':'').groups;
   assert.equal(await page.$$eval('.settings-group-tabs button', buttons => buttons.length), groups.length > 1 ? groups.length : 0);
   for(const [index,group] of groups.entries()){

@@ -95,9 +95,6 @@
 .thread-composer .thread-properties-panel { display: flex; flex-direction: column; gap: 8px; margin: 0 clamp(12px, 3vw, 24px); padding: 8px 0; border: 0; border-top: 1px solid var(--form-rule); background: transparent; border-radius: 0; }
 .thread-properties-heading { display: flex; align-items: center; gap: 10px; }
 .thread-properties-heading h3 { margin: 0; font-size: 13px; font-weight: 650; }
-.thread-properties-state { display: inline-flex; align-items: center; gap: 5px; color: var(--studio-muted); font-size: 10px; }
-.thread-properties-state i { width: 5px; height: 5px; border-radius: 50%; background: #319b72; }
-.thread-properties-state.draft i { background: #b88b38; }
 .thread-properties-fields, .thread-properties-switches { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; }
 .thread-properties-panel .thread-title-field { grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: center; }
 .thread-composer .thread-properties-panel .field.thread-title-field input, .thread-date-trigger { min-height: 38px; border: 1px solid var(--studio-line); border-radius: 7px; background: var(--form-surface); box-shadow: none; }

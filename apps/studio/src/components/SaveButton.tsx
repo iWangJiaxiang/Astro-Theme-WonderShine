@@ -1,3 +1,4 @@
+import Icon from "./Icon";
 import SaveBar from "./SaveBar";
 import { ErrorNotice } from "./ErrorNotice";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -74,7 +75,26 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
     <button type="button" className="primary save-button-main" disabled={disabled || busy} onClick={() => { if (allowed()) onSave(); }}>
       {busy ? t('正在保存…') : label || t(saveModeLabel[mode])}
     </button>
-    {showModes && <button type="button" className="primary save-button-toggle" ref={trigger} disabled={busy} aria-label={t('选择保存方式')} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => { if (!allowed()) return; setError(false); setOpen(!open); }}>{!dirty && !busy && <span className="save-mode-label">{t('保存方式')}</span>}⌄</button>}
+    {showModes && (
+      <button
+        type="button"
+        className="primary save-button-toggle"
+        ref={trigger}
+        disabled={busy}
+        aria-label={t('选择保存方式')}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => {
+          if (!allowed()) return;
+          setError(false);
+          setOpen(!open);
+        }}
+      >
+        {!dirty && !busy && <span className="save-mode-label">{t('保存方式')}</span>}
+        <Icon name="more" size={16} />
+      </button>
+    )}
     {open && showModes && !busy && createPortal(<div id={id} className="save-mode-menu" role="dialog" aria-label={t('保存方式')} ref={panel} style={{ top: position.top, left: position.left }}
       onKeyDown={event => {
         if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented || !allowed() || !trigger.current) return;

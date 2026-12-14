@@ -160,7 +160,7 @@ window.selectionFixture = {
               && button.querySelectorAll('.choice-count').length === (count === null ? 0 : 1)
               && trail?.children.length === (count === null ? 1 : 2)
               && svg?.getAttribute('aria-hidden') === 'true'
-              && svg?.querySelector('path')?.getAttribute('d') === 'm6 9 6 6 6-6',
+              && svg?.querySelectorAll('circle[cy="12"][r="1"]').length === 3,
             labelled: JSON.stringify(labelledBy) === JSON.stringify(expectedIds)
               && document.getElementById(labelledBy[0])?.textContent === fieldLabel,
             aligned: style.textAlign === 'left' && valueBox?.left >= box.left

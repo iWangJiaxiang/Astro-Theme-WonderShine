@@ -1,46 +1,137 @@
-import { languageName, t } from "../i18n";
-import { useSignals } from "../reactivity";
-import Icon from "./Icon";
+import { languageName, locale, t } from '../i18n';
+import type { LibraryKind, LibrarySort } from '../library-state';
+import { useSignals } from '../reactivity';
+import { nonDraftStatusLabel } from '../save-preferences';
+import { Action } from './design/Controls';
+import Icon from './Icon';
 
-interface FilterProps {
+export interface FilterProps {
+  kind: LibraryKind;
   languages?: string[];
   language: string;
   status: string;
-  languageField: string;
-  statusField: string;
-  nonDraftLabel?: string;
+  sort: LibrarySort;
   onLanguage(value: string): void;
   onStatus(value: string): void;
+  onSort(value: LibrarySort): void;
+}
+
+const englishNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
+export function listLanguage(code: string) {
+  if (locale.value !== 'en') return languageName(code);
+  try {
+    return englishNames.of(code) || code;
+  } catch {
+    return code;
+  }
+}
+
+interface SelectProps {
+  name: string;
+  label: string;
+  icon: string;
+  value: string;
+  tone?: string;
+  options: { value: string; label: string }[];
+  onSelect(value: string): void;
+}
+
+// Let the selected label wrap without giving up the platform picker or its keyboard behavior.
+function FilterSelect({ name, label, icon, value, tone, options, onSelect }: SelectProps) {
+  const selected = options.find((option) => option.value === value);
+  return (
+    <label data-field={name} data-tone={tone}>
+      <Icon name={icon} size={16} />
+      <span aria-hidden="true">{selected?.label || label}</span>
+      <select
+        name={name}
+        aria-label={label}
+        value={value}
+        onChange={(event) => onSelect(event.currentTarget.value)}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 export default function LibraryFilters(props: FilterProps) {
   useSignals();
-  return <div className="library-filters" role="group" aria-label={t("筛选")}>
-    <Icon name="sliders" size={16} />
-    {props.languages && <label data-field={props.languageField}>
-      <span className="sr-only">{t("内容语言")}</span>
-      <select name={props.languageField} value={props.language} onChange={event => props.onLanguage(event.currentTarget.value)}>
-        {props.languages.map(code => <option key={code} value={code}>{languageName(code)}</option>)}
-      </select>
-    </label>}
-    <label data-field={props.statusField}>
-      <span className="sr-only">{t("筛选状态")}</span>
-      <select name={props.statusField} value={props.status} onChange={event => props.onStatus(event.currentTarget.value)}>
-        <option value="all">{t("全部状态")}</option>
-        <option value="draft">{t("草稿")}</option>
-        <option value="published">{t(props.nonDraftLabel || "已发布")}</option>
-      </select>
-    </label>
-  </div>;
+  const localized = props.kind === 'thread' || props.kind === 'topic';
+  const languageField = localized ? 'thread-language' : 'library-language';
+  const statusField = localized ? 'thread-status' : 'status';
+  const published = nonDraftStatusLabel(props.kind === 'thread');
+  const tones: Record<string, string> = {
+    draft: 'draft',
+    published: published === '可发布' ? 'ready' : 'success',
+    invalid: 'alert',
+    group: 'neutral',
+  };
+  const directory = props.kind === 'collection';
+  const pages = props.kind === 'page';
+  const defaultOrder = directory ? '目录顺序' : pages ? '标题升序' : '最新优先';
+  const statuses = [
+    { value: 'all', label: t('全部状态') },
+    { value: 'draft', label: t('草稿') },
+    { value: 'published', label: t(published) },
+  ];
+  if (directory) statuses.push({ value: 'group', label: t('仅作分组') });
+  statuses.push({ value: 'invalid', label: t('需要检查') });
+
+  const orders = [{ value: 'default', label: t(defaultOrder) }];
+  if (props.kind === 'topic') orders.push({ value: 'updated', label: t('最近更新') });
+  if (directory || pages) orders.push({ value: 'newest', label: t('最新优先') });
+  orders.push({ value: 'oldest', label: t('最早优先') });
+  if (!pages) orders.push({ value: 'title', label: t('标题升序') });
+  orders.push({ value: 'title-desc', label: t('标题降序') });
+
+  return (
+    <div className="library-filters" role="group" aria-label={t('筛选')}>
+      <FilterSelect
+        name={languageField}
+        label={t('内容语言')}
+        icon="globe"
+        value={props.language}
+        options={(props.languages || []).map((code) => ({ value: code, label: listLanguage(code) }))}
+        onSelect={props.onLanguage}
+      />
+      <FilterSelect
+        name={statusField}
+        label={t('筛选状态')}
+        icon="sliders"
+        value={props.status}
+        tone={tones[props.status]}
+        options={statuses}
+        onSelect={props.onStatus}
+      />
+      <FilterSelect
+        name="sort"
+        label={t('排序方式')}
+        icon="sort"
+        value={props.sort}
+        options={orders}
+        onSelect={(value) => props.onSort(value as LibrarySort)}
+      />
+    </div>
+  );
 }
 
 export function ClearLibraryFilters({ searchId, onClear }: { searchId: string; onClear: () => void }) {
   useSignals();
-  return <>
-    <p className="muted">{t("试试其他关键词或筛选条件。")}</p>
-    <button type="button" className="secondary" onClick={() => {
-      onClear();
-      document.getElementById(searchId)?.focus();
-    }}>{t("清除筛选")}</button>
-  </>;
+  return (
+    <Action
+      tone="quiet"
+      className="secondary clear-filters"
+      onClick={() => {
+        onClear();
+        document.getElementById(searchId)?.focus();
+      }}
+    >
+      {t('清除筛选')}
+    </Action>
+  );
 }

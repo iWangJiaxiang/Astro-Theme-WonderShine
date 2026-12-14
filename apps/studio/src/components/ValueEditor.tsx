@@ -21,6 +21,7 @@ import {
   type StudioComponent,
 } from "../react-component";
 import { computed, ref, useId } from "../reactivity";
+import Icon from "./Icon";
 import FormField from "./FormField";
 
 type Props = {
@@ -220,11 +221,6 @@ const ValueEditor: StudioComponent<Props, Events> = component<Props, Events>(
                   "div",
                   { className: classes("item-actions") },
                   element(
-                    "span",
-                    { className: classes("item-number") },
-                    String(index + 1).padStart(2, "0"),
-                  ),
-                  element(
                     "button",
                     {
                       type: "button",
@@ -238,7 +234,7 @@ const ValueEditor: StudioComponent<Props, Events> = component<Props, Events>(
                         move(index, -1);
                       }),
                     },
-                    "↑",
+                    <Icon name="moveUp" size={16} />,
                   ),
                   element(
                     "button",
@@ -255,7 +251,7 @@ const ValueEditor: StudioComponent<Props, Events> = component<Props, Events>(
                         move(index, 1);
                       }),
                     },
-                    "↓",
+                    <Icon name="moveDown" size={16} />,
                   ),
                   element(
                     "button",
@@ -353,13 +349,17 @@ const ValueEditor: StudioComponent<Props, Events> = component<Props, Events>(
               element(
                 "details",
                 { className: classes("advanced-field") },
-                element(ContentGroupSummary, null, t("添加扩展字段")),
+                <ContentGroupSummary>
+                  {t("添加扩展字段")}
+                  <span className="extension-target" id={`${id}-target`}>{label.value}</span>
+                </ContentGroupSummary>,
                 element(
                   "div",
                   { className: classes("row") },
                   element("input", {
                     value: newKey.value ?? "",
                     "aria-label": t("扩展字段名称"),
+                    "aria-describedby": `${id}-target`,
                     placeholder: t("字段名称"),
                     onInput: domEvent(($event: Event) => {
                       newKey.value = ($event.target as HTMLInputElement).value;

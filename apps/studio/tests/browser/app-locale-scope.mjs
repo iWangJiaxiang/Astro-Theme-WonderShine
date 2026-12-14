@@ -1,3 +1,4 @@
+import { appChildImport } from './app-child-import.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { existsSync } from 'node:fs';
@@ -107,9 +108,14 @@ root.render(<App />);
     plugins: [fixtureAssetPlugin(), {
       name: 'isolate-unrelated-app-children',
       setup(builder) {
-        builder.onResolve({ filter: /(?:components\/|platform\/(?:LegacyRecovery|NativeAiSettings|WorkspacePanel))/ }, args => {
-          if (['./components/ContentGroup', './components/Icon', './components/PageBackButton', './components/LoadingState', './components/ViewTransition', './components/ErrorNotice', './components/Toast'].includes(args.path)) return;
-          if (args.importer.endsWith('/src/App.tsx')) return { path: args.path, namespace: 'app-locale-child' };
+        builder.onResolve({ filter: /^\.\.?\// }, args => {
+          const child = appChildImport(args);
+          if (!child) return;
+          if (child.startsWith('./components/design/')) return;
+          if (['./components/ContentGroup', './components/Icon', './components/PageBackButton',
+               './components/ViewTransition', './components/ErrorNotice', './components/Toast',
+               './components/WorkspaceFiles', './components/LoadingState'].includes(child)) return;
+          return { path: child, namespace: 'app-locale-child' };
         });
         builder.onLoad({ filter: /.*/, namespace: 'app-locale-child' }, args => ({
           loader: 'tsx', resolveDir: studio, contents: `

@@ -20,6 +20,9 @@
     "jsx": "react-jsx"
   },
   "include": [
+    ".storybook/*.ts",
+    "stories/**/*.ts",
+    "stories/**/*.tsx",
     "src/**/*.ts",
     "server/**/*.ts",
     "cloud-functions/**/*.ts",

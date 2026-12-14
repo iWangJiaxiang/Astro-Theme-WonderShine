@@ -1,3 +1,6 @@
+import { StatusBadge } from "./design/StatusBadge";
+import { ContentGroupSummary } from "./ContentGroup";
+import { SettingsSection } from "./design/Controls";
 import { NavigationRefresh } from "../navigation-refresh";
 import type { ReactNode } from 'react';
 import { Toast } from "./Toast";
@@ -292,8 +295,10 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
             {problem ? t(problem) : automaticThreadTitle(example, prefix, length, threadLanguage)}
           </output>
         </div>
-        <details className="full-width">
-          <summary>{t("摘要预览")} · {lengthLabel(threadSummaryLength)}</summary>
+        <details className="full-width summary-preview">
+          <ContentGroupSummary>
+            {t("摘要预览")} · {lengthLabel(threadSummaryLength)}
+          </ContentGroupSummary>
           <p className="small">{limitThreadText(example, threadSummaryLength, threadLanguage)}</p>
         </details>
       </>;
@@ -939,7 +944,10 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                   },
                   initialLanguage && props.languages && props.languages.languages.length > 1
                     ? languageLabel(initialLanguage) + " · " : null,
-                  dirty.value || branchPending.value || unknownSaveObligation.value ? t("有未保存的更改") : t("已保存"),
+                  <StatusBadge status={
+                    busy.value && !themeOperation.value ? "正在保存…" :
+                    dirty.value || branchPending.value || unknownSaveObligation.value ? "有未保存的更改" : "已保存"
+                  } />,
                 ),
                 element(SaveButton, {
                   mode: saveMode.value,
@@ -1027,85 +1035,72 @@ const SettingsView: StudioComponent<Props, Events> = component<Props, Events>(
                 { className: classes("settings-groups") },
                 renderList(fieldGroups.value).map((section, index) =>
                   element(
-                    "section",
+                    SettingsSection,
                     {
                       key: section.title || index,
-                      className: classes("settings-form-group", {
-                        "has-heading": section.title,
-                      }),
+                      title: section.title ? t(section.title) : undefined,
+                      heading: props.singleGroup ? "h3" : props.embedded ? "h4" : "h2",
                     },
-                    section.title
-                      ? element(
-                          "header",
-                          { className: classes("settings-group-heading") },
-
-                          element(props.singleGroup ? "h3" : props.embedded ? "h4" : "h2", null, t(section.title)),
-                        )
-                      : null,
-                    element(
-                      "div",
-                      { className: classes("settings-grid") },
-                      section.title === threadTitleGroup.title ? threadTitleControls() : null,
-                      renderList(section.fields.filter(field => field.path !== "extra.theme.version" || values.value["extra.theme.pinned"])).map((field) =>
-                        element(
-                          localization.value ? "div" : Fragment,
-                          localization.value ? {
-                            key: field.path,
-                            className: classes("settings-localized-field", {
-                              "full-width": field.kind === "structured" || field.kind === "textarea",
-                            }),
-                          } : { key: field.path },
-                          inheritanceControl(field),
-                          field.kind === "structured"
-                            ? element(
-                                "div",
-                                { className: classes("full-width") },
-                                element(ValueEditor, {
-                                  modelValue: values.value[field.path],
-                                  name: field.path,
-                                  label: t(field.label),
-                                  sprite: String(
-                                    values.value["skill.svg_sprite"] || "",
-                                  ),
-                                  onUpdateModelValue: (($event) => {
-                                    if (canInteract()) values.value[field.path] = $event;
-                                  }) satisfies EventHandler<
-                                    typeof ValueEditor,
-                                    "onUpdateModelValue"
-                                  >,
-                                }),
-                              )
-                            : element(FormField, {
+                    section.title === threadTitleGroup.title ? threadTitleControls() : null,
+                    renderList(section.fields.filter(field => field.path !== "extra.theme.version" || values.value["extra.theme.pinned"])).map((field) =>
+                      element(
+                        localization.value ? "div" : Fragment,
+                        localization.value ? {
+                          key: field.path,
+                          className: classes("settings-localized-field", {
+                            "full-width": field.kind === "structured" || field.kind === "textarea",
+                          }),
+                        } : { key: field.path },
+                        inheritanceControl(field),
+                        field.kind === "structured"
+                          ? element(
+                              "div",
+                              { className: classes("full-width") },
+                              element(ValueEditor, {
                                 modelValue: values.value[field.path],
                                 name: field.path,
                                 label: t(field.label),
-                                kind: field.kind,
-                                hint: t(field.path === threadLengthPath ? threadLengthHint : field.hint),
-                                disabled: initialGroup === "robots" && field.path !== "extra.robots.allow" && (
-                                  values.value["extra.robots.allow"] === false ||
-                                  (field.path === "extra.robots.index_friends" && values.value["extra.robots.friends"] === false)
+                                sprite: String(
+                                  values.value["skill.svg_sprite"] || "",
                                 ),
-                                className: classes({
-                                  "full-width": field.kind === "textarea" || field.path === "extra.robots.allow",
-                                }),
                                 onUpdateModelValue: (($event) => {
-                                  if (!canInteract()) return;
-                                  if (field.path === "extra.theme.channel" || (field.path === "extra.theme.pinned" && !$event)) {
-                                    values.value["extra.theme.version"] = "";
-                                  }
-                                  values.value[field.path] = $event;
+                                  if (canInteract()) values.value[field.path] = $event;
                                 }) satisfies EventHandler<
-                                  typeof FormField,
+                                  typeof ValueEditor,
                                   "onUpdateModelValue"
                                 >,
                               }),
-                        ),
+                            )
+                          : element(FormField, {
+                              modelValue: values.value[field.path],
+                              name: field.path,
+                              label: t(field.label),
+                              kind: field.kind,
+                              hint: t(field.path === threadLengthPath ? threadLengthHint : field.hint),
+                              disabled: initialGroup === "robots" && field.path !== "extra.robots.allow" && (
+                                values.value["extra.robots.allow"] === false ||
+                                (field.path === "extra.robots.index_friends" && values.value["extra.robots.friends"] === false)
+                              ),
+                              className: classes({
+                                "full-width": field.kind === "textarea" || field.path === "extra.robots.allow",
+                              }),
+                              onUpdateModelValue: (($event) => {
+                                if (!canInteract()) return;
+                                if (field.path === "extra.theme.channel" || (field.path === "extra.theme.pinned" && !$event)) {
+                                  values.value["extra.theme.version"] = "";
+                                }
+                                values.value[field.path] = $event;
+                              }) satisfies EventHandler<
+                                typeof FormField,
+                                "onUpdateModelValue"
+                              >,
+                            }),
                       ),
-                      initialGroup === "theme" && section.title === "主题版本" ? themeUpdateControls() : null,
-                      section.title === threadTitleGroup.title
-                        ? <small className="muted full-width">{t("仅为无标题动态生成标题。摘要不含前缀，标题和摘要截断时会在末尾追加省略号。")}</small>
-                        : null,
                     ),
+                    initialGroup === "theme" && section.title === "主题版本" ? themeUpdateControls() : null,
+                    section.title === threadTitleGroup.title
+                      ? <small className="muted full-width">{t("仅为无标题动态生成标题。摘要不含前缀，标题和摘要截断时会在末尾追加省略号。")}</small>
+                      : null,
                   ),
                 ),
               ),

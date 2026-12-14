@@ -1,0 +1,57 @@
+import { t } from '../../i18n';
+import { useSignals } from '../../reactivity';
+import { nonDraftStatusLabel } from '../../save-preferences';
+import Icon from '../Icon';
+import './status.css';
+
+const statuses = {
+  已发布: { tone: 'success', icon: 'check' },
+  草稿: { tone: 'draft', icon: 'pen' },
+  可发布: { tone: 'ready', icon: 'upload' },
+  仅作分组: { tone: 'neutral', icon: 'folder' },
+  缓存摘要: { tone: 'neutral', icon: 'clock' },
+  需要检查: { tone: 'alert', icon: 'alert' },
+  译文待审核: { tone: 'review', icon: 'clock' },
+  译文已审核: { tone: 'success', icon: 'check' },
+  已保存: { tone: 'neutral', icon: 'check' },
+  尚未保存: { tone: 'draft', icon: 'clock' },
+  未保存: { tone: 'draft', icon: 'clock' },
+  有未保存的更改: { tone: 'draft', icon: 'clock' },
+  '保存后转为草稿': { tone: 'draft', icon: 'clock' },
+  '保存后设为已发布': { tone: 'ready', icon: 'clock' },
+  '已在此浏览器备份': { tone: 'neutral', icon: 'file' },
+  '正在保存…': { tone: 'ready', icon: 'sync' },
+} as const;
+
+export type StatusLabel = keyof typeof statuses;
+
+export function StatusBadge({ status, className = '' }: { status: StatusLabel; className?: string }) {
+  useSignals();
+  const { tone, icon } = statuses[status];
+  // Keep the selectors used by the library layout and translation review flow.
+  const state =
+    status === '需要检查' ? 'invalid' : status === '草稿' || status === '译文待审核' ? 'draft' : '';
+  return (
+    <span className={['badge', 'status-badge', state, className].filter(Boolean).join(' ')} data-tone={tone}>
+      <Icon name={icon} size={14} />
+      <span>{t(status)}</span>
+    </span>
+  );
+}
+
+type ContentStatusProps = {
+  item: { draft: boolean; kind?: string; error?: string; render?: boolean };
+  cached?: boolean;
+  className?: string;
+};
+
+export function ContentStatus({ item, cached, className }: ContentStatusProps) {
+  useSignals();
+  let status: StatusLabel;
+  if (cached) status = '缓存摘要';
+  else if (item.error) status = '需要检查';
+  else if (item.render === false) status = '仅作分组';
+  else if (item.draft) status = '草稿';
+  else status = nonDraftStatusLabel(item.kind === 'thread');
+  return <StatusBadge status={status} className={className} />;
+}

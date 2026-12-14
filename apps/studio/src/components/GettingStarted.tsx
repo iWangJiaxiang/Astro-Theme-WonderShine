@@ -10,7 +10,6 @@ import {
   type StudioComponent,
 } from "../react-component";
 import { ref, watch } from "../reactivity";
-import Icon from "./Icon";
 
 type Props = { identityKey: string; mode?: string; workspace?: boolean; expanded?: boolean };
 type Events = { navigate: [view: string] };
@@ -42,40 +41,34 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
     const steps = [
       {
         view: "site",
-        icon: "globe",
         title: "确认站点信息",
         description: "设置站点名称、简介和正式网址；界面语言不会改变主站语言。",
       },
       {
         view: "taxonomies",
-        icon: "tag",
         title: "设置标签与分类",
         description: "添加标签和分类，写文章时就能选用。已有文章保留原标签。",
       },
       {
         view: "media",
-        icon: "image",
         title: "管理图片",
         description:
           "上传会立即保存图片。选用仓库里的图片后，还要保存表单。",
       },
       {
         view: "article",
-        icon: "pen",
         title: "写下第一篇草稿",
         description:
           "创建文章，选择标签和分类，保存草稿；准备好后再设为已发布。",
       },
       {
         view: "thread",
-        icon: "pen",
         title: "记录一条动态",
         description:
           "直接写正文，标题可选；每条动态独立发布，也可以添加语言版本。",
       },
       {
         view: "topic",
-        icon: "tag",
         title: "用话题串联内容",
         description:
           "写好话题介绍后，就能在文章或动态中选用这个话题。标签和分类仍可单独设置。",
@@ -124,7 +117,6 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
               ? element(
                   "p",
                   { className: classes("guide-connection") },
-                  element("span", { className: classes("status-dot") }),
                   props.workspace
                     ? t("正在使用本地 Git 工作区。保存会写入工作区文件。")
                     : props.mode === "git"
@@ -136,30 +128,17 @@ const GettingStarted: StudioComponent<Props, Events> = component<Props, Events>(
               ? element(
                   "div",
                   { className: classes("guide-steps") },
-                  renderList(steps).map((step, index) =>
-                    element(
-                      "button",
-                      {
-                        key: step.view,
-                        className: classes("guide-step"),
-                        onClick: domEvent(($event: Event) => {
-                          emit("navigate", step.view);
-                        }),
-                      },
-                      element(
-                        "span",
-                        { className: classes("guide-number") },
-                        index + 1,
-                      ),
-                      element(
-                        "span",
-                        null,
-                        element("strong", null, t(step.title)),
-                        element("small", null, t(step.description)),
-                      ),
-                      element(Icon, { name: "arrow" }),
-                    ),
-                  ),
+                  renderList(steps).map((step) => (
+                    <button
+                      key={step.view}
+                      type="button"
+                      className="guide-step"
+                      onClick={() => emit("navigate", step.view)}
+                    >
+                      <strong>{t(step.title)}</strong>
+                      <small>{t(step.description)}</small>
+                    </button>
+                  )),
                 )
               : null,
             props.expanded || showingSteps.value

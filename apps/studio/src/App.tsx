@@ -1,10 +1,35 @@
-import { Toast } from "./components/Toast";
-import DebugSettings from './components/DebugSettings';
-import { ContentGroupSummary } from "./components/ContentGroup";
+import {
+  Action,
+  BrandMark,
+  ContentGroupSummary,
+  ContentLibrary,
+  ContentStatus,
+  DebugSettings,
+  DocumentEditor,
+  ErrorDetails,
+  ErrorNotice,
+  FormField,
+  GettingStarted,
+  HeaderPublish,
+  Icon,
+  LanguageSwitcher,
+  LoadingState,
+  LocalizedContentLibrary,
+  LocalizedSettings,
+  LoginView,
+  MediaLibrary,
+  Modal,
+  PageBackButton,
+  QuickSync,
+  SettingsView,
+  StudioMenu,
+  ThreadComposer,
+  ThreadDetail,
+  Toast,
+  ViewTransition,
+} from './components';
+import { navigation, primaryNavigation, studioMenuGroups } from "./components/design/navigation";
 import { NavigationGitSync, NavigationRefresh, RefreshHost, type GitSyncAction } from "./navigation-refresh";
-import HeaderPublish from "./components/HeaderPublish";
-import QuickSync from "./components/QuickSync";
-import { ErrorDetails, ErrorNotice } from "./components/ErrorNotice";
 import { LegacyRecovery } from "../platform/LegacyRecovery";
 import { configureSaving } from "./save-preferences";
 import type { SaveCapabilities } from "../shared/save";
@@ -22,8 +47,6 @@ import {
   type EventHandler,
   type StudioComponent,
 } from "./react-component";
-import ViewTransition from "./components/ViewTransition";
-import LoadingState from "./components/LoadingState";
 import { installNavigationSwipe } from "./navigation-swipe";
 import { navigationPosition } from "./navigation-position";
 import { mediaUploading } from "./media-store";
@@ -31,23 +54,10 @@ import { subscribeWorkspaceChanged } from "./workspace-events";
 import { locale, t, type Message } from "./i18n";
 import { provide, ref, shallowRef, watch, onMounted, onBeforeUnmount, computed } from "./reactivity";
 import type { Json, ArticleSummary, ContentLanguages } from "../shared/types";
+import { translationLocation } from "../shared/translation";
 import { blogStyleFields, supportsLanguageSettings } from "../shared/settings";
 import { api, session, reauthentication, errorMessage, pendingMutations, apiTransportGeneration, identityEpoch } from "./api";
-import LoginView from "./components/LoginView";
-import Modal from "./components/Modal";
-import SettingsView from "./components/SettingsView";
-import LocalizedSettings from "./components/LocalizedSettings";
-import FormField from "./components/FormField";
-import ContentLibrary from "./components/ContentLibrary";
-import ThreadComposer from "./components/ThreadComposer";
-import ThreadDetail from "./components/ThreadDetail";
-import DocumentEditor from "./components/DocumentEditor";
-import LocalizedContentLibrary from "./components/LocalizedContentLibrary";
-import Icon from "./components/Icon";
-import PageBackButton, { pageBackOverride, type PageBackAction } from "./components/PageBackButton";
-import MediaLibrary from "./components/MediaLibrary";
-import LanguageSwitcher from "./components/LanguageSwitcher";
-import GettingStarted from "./components/GettingStarted";
+import { pageBackOverride, type PageBackAction } from "./components/PageBackButton";
 import {
   collectionRoot,
   isLibraryItem,
@@ -192,34 +202,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
           (kind !== "collection" || isSection(item)),
       ).length;
     }
-    const navigation = [
-      { id: "home", label: "工作台", icon: "home" },
-      { id: "article", label: "文章", icon: "pen" },
-      { id: "thread", label: "动态", icon: "thread" },
-      { id: "topic", label: "话题管理", icon: "tag" },
-      { id: "collection", label: "合集管理", icon: "book" },
-      { id: "page", label: "页面", icon: "file" },
-      { id: "media", label: "媒体库", icon: "image" },
-      { id: "native-ai", label: "客户端 API 设置", icon: "star" },
-      { id: "workspace", label: "工作区同步", icon: "globe" },
-      { id: "help", label: "使用指南", icon: "book" },
-    ];
-    const primaryNavigation = navigation.filter(item => ["home", "article", "thread", "media"].includes(item.id));
     const tabs = [...primaryNavigation, { id: "more", label: "更多", icon: "more" }];
-    const availableNavigation = () => navigation.filter(item =>
-      (item.id !== "workspace" || data.value?.workspace) && (item.id !== "native-ai" || data.value?.nativeAi));
-    const siteGroups = () => (data.value?.groups ?? []).filter(group => group.id !== "appearance");
-    const icons: Record<string, string> = {
-      site: "globe",
-      robots: "search",
-      navigation: "menu",
-      friends: "link",
-      about: "user",
-      taxonomies: "tag",
-      recommendations: "star",
-      activity: "thread",
-      theme: "palette",
-    };
     const contentKind = computed(() =>
       ["article", "page", "collection"].includes(view.value)
         ? (view.value as "article" | "page" | "collection")
@@ -239,6 +222,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       dark.value = scheme === "dark" || (scheme !== "light" && systemScheme.matches);
       const root = window.document.documentElement;
       root.dataset.theme = dark.value ? "dark" : "light";
+      root.classList.toggle("dark-theme", dark.value);
       const color = style[dark.value ? "extra.style.theme_dark_skin" : "extra.style.theme_light_skin"];
       if (typeof color === "string" && /^#[a-f0-9]{6}$/i.test(color)) {
         root.style.setProperty("--wjx-theme", color);
@@ -508,20 +492,14 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
     onBeforeUnmount(() => removeSwipe());
     onBeforeUnmount(() => viewportPosition.dispose());
     function navigationGroups(more: boolean) {
-      function destination(id: string, title: string, icon: string) {
-        const active = view.value === id;
-        return <button key={id} type="button" aria-current={active ? "page" : undefined}
-          className={classes({ active })} onClick={() => navigate(id)}>
-          <Icon name={icon} size={18} />{t(title)}
-        </button>;
-      }
-      const content = availableNavigation().filter(item => !more || !primaryNavigation.includes(item));
       return <div className={more ? "more-groups" : "sidebar-navigation"}>
-        {more ? <h1 className="nav-label">{t("创作空间")}</h1> : <p className="nav-label">{t("创作空间")}</p>}
-        <nav aria-label={t("内容导航")}>{content.map(item => destination(item.id, item.label, item.icon))}</nav>
-        <p className="nav-label">{t("站点管理")}</p>
+        <StudioMenu
+          current={view.value}
+          groups={studioMenuGroups(data.value)}
+          more={more}
+          onNavigate={navigate}
+        />
         {loadingSite.value && !data.value && <LoadingState label="正在加载站点…" compact />}
-        <nav aria-label={t("站点设置")}>{siteGroups().map(group => destination(group.id, group.title, icons[group.id] || "file"))}</nav>
         <div className="preference-group"><details className="studio-preferences" open={more || undefined}><ContentGroupSummary>{t("界面设置")}</ContentGroupSummary>
           <div className="preference-controls"><LanguageSwitcher />
           <button type="button" className="appearance-link" aria-current={view.value === "appearance" ? "page" : undefined} onClick={() => navigate("appearance")}><Icon size={18} name="palette" />{t("外观样式")}</button>
@@ -592,9 +570,26 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
       }
       void loadArticles();
     }
+    function translationGroup(path: string) {
+      const languages = data.value?.contentLanguages;
+      if (!languages) return path;
+      try {
+        return translationLocation(path, languages.defaultLanguage, languages).translationKey;
+      } catch {
+        // Older workspaces can contain paths that do not support translations.
+        return path;
+      }
+    }
     function removed(paths: string[]) {
       previous.value = previous.value.filter(entry => !entry.doc || !paths.includes(entry.doc.path));
       if (document.value && paths.includes(document.value.path)) {
+        // After deleting a translation, avoid silently opening another version for editing.
+        const deletedGroup = translationGroup(document.value.path);
+        while (previous.value.length) {
+          const parent = previous.value.at(-1);
+          if (!parent?.doc || translationGroup(parent.doc.path) !== deletedGroup) break;
+          previous.value.pop();
+        }
         restoreParent(parentPage.value ?? { view: view.value, doc: null });
       }
       void loadArticles();
@@ -722,11 +717,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                   element(
                     "div",
                     { className: classes("brand") },
-                    element(
-                      "span",
-                      { className: classes("brand-mark") },
-                      "W",
-                    ),
+                    <BrandMark />,
                     element(
                       "div",
                       null,
@@ -874,27 +865,12 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                           ? element(
                               Fragment,
                               null,
-                              element(
-                                "div",
-                                { className: classes("page-heading") },
-                                element(
-                                  "div",
-                                  null,
-
-                                  element("h1", null, t("今天，写点什么？")),
-                                ),
-                                element(
-                                  "button",
-                                  {
-                                    className: classes("primary"),
-                                    onClick: domEvent(($event: Event) => {
-                                      navigate("article");
-                                    }),
-                                  },
-                                  element(Icon, { name: "plus" }),
-                                  t("开始创作"),
-                                ),
-                              ),
+                              <div className="page-heading dashboard-heading">
+                                <h1>{t("今天，写点什么？")}</h1>
+                                <Action className="primary" tone="primary" icon="plus" onClick={() => navigate("article")}>
+                                  {t("开始创作")}
+                                </Action>
+                              </div>,
                               element(ThreadComposer, {
                                 ref: domRef(editorView),
                                 onDirty: (($event) => {
@@ -931,7 +907,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                   {
                                     name: t("动态"),
                                     kind: "thread",
-                                    icon: "pen",
+                                    icon: "thread",
                                   },
                                   {
                                     name: t("合集管理"),
@@ -1055,24 +1031,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                             )
                                           : null,
                                       ),
-                                      element(
-                                        "span",
-                                        {
-                                          className: classes("badge", {
-                                            draft: item.draft,
-                                            invalid: item.error,
-                                          }),
-                                        },
-                                        showingPreview.value
-                                          ? t("缓存摘要")
-                                          : item.error
-                                            ? t("需要检查")
-                                            : item.render === false
-                                              ? t("仅作分组")
-                                              : item.draft
-                                                ? t("草稿")
-                                                : t("已发布"),
-                                      ),
+                                      <ContentStatus item={item} cached={showingPreview.value} />,
                                     );
                                     return item.error && !showingPreview.value
                                       ? <div className="library-row" key={item.path}>{row}<ErrorDetails message={item.error} source="App" /></div>

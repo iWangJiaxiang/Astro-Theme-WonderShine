@@ -1,8 +1,11 @@
+import { LibraryHeader, LibraryList, LibraryRow } from "./design/LibraryControls";
+import { Action } from "./design/Controls";
+import { listLanguage } from "./LibraryFilters";
+import { matchesLibraryItem, orderLibrary } from "../library-query";
+import { createListView, listContext, listMemory } from "../library-session";
 import { mediaURL, storedMediaPath } from "../../shared/media";
 import { mediaVersion } from "../media-store";
-import { NavigationRefresh } from "../navigation-refresh";
-import { followPageChange } from "../choice-focus";
-import { ErrorDetails, ErrorNotice } from "./ErrorNotice";
+import { ErrorNotice } from "./ErrorNotice";
 import { collectionChoices, taxonomyChoices } from "../../shared/choices";
 import {
   collectionRoot,
@@ -12,7 +15,6 @@ import {
   parentSection,
   sectionDirectory,
   sectionTrail,
-  sortLibrary,
 } from "../../shared/library";
 import { childLayoutChoices, pageProfile } from "../../shared/page-settings";
 import { translationLocation } from "../../shared/translation";
@@ -23,8 +25,6 @@ import type {
   Settings,
 } from "../../shared/types";
 import { api, errorMessage, session } from "../api";
-import { initialLibraryState, libraryStateMemory, type LibraryListState } from "../library-state";
-import { saveContext } from "../save-preferences";
 import { publicationDateLabel } from "../../shared/form-fields";
 import { languageName, locale, t, translateOptions, type Message } from "../i18n";
 import {
@@ -33,27 +33,14 @@ import {
   domEvent,
   element,
   Fragment,
-  renderList,
   type EventHandler,
   type StudioComponent,
 } from "../react-component";
 import { batch, computed, onBeforeUnmount, onMounted, ref, useId, watch } from "../reactivity";
 import DeleteContentDialog from "./DeleteContentDialog";
 import Icon from "./Icon";
-import LibraryFilters, { ClearLibraryFilters } from "./LibraryFilters";
-import LoadingState from "./LoadingState";
 import Modal from "./Modal";
 import SelectionField from "./SelectionField";
-
-// Module-lifetime memory only. Logout/account/workspace transitions erase all lists,
-// including while no ContentLibrary is mounted. Token renewal for one identity does not.
-const listMemory = libraryStateMemory();
-const listContext = computed(() => {
-  const identity = session.value?.identity;
-  const scope = saveContext.value.scope;
-  return identity && scope ? JSON.stringify([identity.method, identity.id, scope]) : null;
-});
-watch(listContext, (context) => { listMemory.activate(context); }, { immediate: true });
 
 type Props = { kind: "article" | "page" | "collection"; folder?: string };
 type Events = {
@@ -67,14 +54,10 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
   "ContentLibrary",
   (props, emit, expose) => {
     let stateLease = listMemory.capture(props.kind);
-    let alive = true, request = 0, restoringList = false;
-    let restoredFilters: string | undefined, restoredLanguage = "";
-    let initialEdits: Partial<LibraryListState> = {};
-    let initialLanguage: string | undefined;
+    let alive = true, request = 0;
     const listReady = ref(false);
-    function editInitialList(edits: Partial<LibraryListState>) {
-      if (!listReady.value) initialEdits = { ...initialEdits, ...edits };
-    }
+    const view = createListView();
+    const { search, status, sort, pageNumber } = view;
     const deleteTarget = ref<ArticleSummary>();
     function deleted(paths: string[]) {
       items.value = items.value.filter((item) => !paths.includes(item.path));
@@ -84,15 +67,11 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
       void load(true);
     }
     const items = ref<ArticleSummary[]>([]),
-      search = ref(""),
-      status = ref("all"),
       error = ref<Message>(""),
       loading = ref(true);
     // App's legacy folder prop is not account/workspace stamped. An absent
     // scoped snapshot must start at root, not revive that potentially stale prop.
-    const folder = ref(collectionRoot),
-      pageNumber = ref(1),
-      pageSize = 20;
+    const folder = ref(collectionRoot);
     const tagLabels = ref(new Map<string, string>()),
       categoryLabels = ref(new Map<string, string>());
     const searchId = useId(), creationTitleId = useId(), slugHintId = useId();
@@ -143,14 +122,6 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
       },
       { flush: "sync" },
     );
-    const filterKey = () => JSON.stringify([search.value, status.value, folder.value]);
-    watch([search, status, folder], () => {
-      // Effects invoked from another signals effect may flush after the restore
-      // batch returns. Match the restored values rather than relying on a flag.
-      if (filterKey() === restoredFilters) return;
-      restoredFilters = undefined;
-      if (!restoringList) pageNumber.value = 1;
-    });
     const creatingAlbum = computed(
       () => parent.value === "album" || parent.value.startsWith("album/"),
     );
@@ -187,60 +158,32 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
         (item) => item.kind === props.kind && isLibraryItem(item),
       ),
     );
-    const filtered = computed(() =>
-      sortLibrary(
-        visible.value.filter((item) => {
-          const text = [
-            displayTitle(item),
-            item.description,
-            ...item.tags.map((tag) => tagLabels.value.get(tag) || tag),
-            ...item.categories.map(
-              (category) => categoryLabels.value.get(category) || category,
-            ),
-            ...sectionTrail(item.path, languageItems.value).map(displayTitle),
-          ]
-            .join(" ")
-            .toLowerCase();
-          const matches =
-            text.includes(search.value.trim().toLowerCase()) &&
-            (status.value === "all" ||
-              (status.value === "draft"
-                ? item.draft
-                : !item.draft && item.render !== false && !item.error));
-          return (
-            matches &&
-            (props.kind !== "collection" ||
-              searchable.value ||
-              canonical(parentSection(item, languageItems.value)) ===
-                canonical(folder.value))
-          );
-        }),
-        props.kind,
-      ),
-    );
-    const pages = computed(() =>
-      Math.max(1, Math.ceil(filtered.value.length / pageSize)),
-    );
-    const rows = computed(() =>
-      filtered.value.slice(
-        (pageNumber.value - 1) * pageSize,
-        pageNumber.value * pageSize,
-      ),
-    );
-    function rememberList(value = language.value) {
-      if (!listReady.value || !stateLease.current()) return;
-      stateLease.write(value, {
-        search: search.value, status: status.value,
-        folder: folder.value, page: pageNumber.value,
+    const filtered = computed(() => {
+      const query = search.value.trim().toLowerCase();
+      const matches = visible.value.filter(item => {
+        if (props.kind === "collection" && !searchable.value)
+          return canonical(parentSection(item, languageItems.value)) === canonical(folder.value);
+        const labels: string[] = [];
+        if (query) {
+          labels.push(displayTitle(item));
+          for (const tag of item.tags) labels.push(tagLabels.value.get(tag) || tag);
+          for (const category of item.categories) labels.push(categoryLabels.value.get(category) || category);
+          if (props.kind === "collection")
+            labels.push(...sectionTrail(item.path, languageItems.value).map(displayTitle));
+        }
+        return matchesLibraryItem(item, query, status.value, labels);
       });
+      return orderLibrary(matches, props.kind, sort.value);
+    });
+    const { pages, rows } = view.paginate(filtered);
+    function rememberList() {
+      if (!listReady.value || !stateLease.current()) return;
+      stateLease.write(language.value, view.snapshot(folder.value));
     }
-    function restoreList(value: string, fallbackFolder: string, edits: Partial<LibraryListState> = {}) {
+    function restoreList(value: string, fallbackFolder: string) {
       const config = languages.value;
       if (!config) return;
-      const saved = initialLibraryState(stateLease.read(value), {
-        search: "", status: "all", folder: fallbackFolder, page: 1,
-      }, edits);
-      const candidate = saved?.folder || fallbackFolder;
+      const candidate = view.restore(stateLease.read(value), fallbackFolder) || fallbackFolder;
       const rootPath = translationLocation(collectionRoot, value, config).path;
       const translated = /^content\/collections\/.+\.md$/.test(candidate)
         ? translationLocation(candidate, value, config).path
@@ -248,33 +191,20 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
       // A removed section falls back to root without erasing the saved filters.
       const validFolder = items.value.some((item) => item.path === translated && isSection(item))
         ? translated : rootPath;
-      const savedSearch = saved?.search || "";
-      const savedStatus = saved && ["all", "draft", "published"].includes(saved.status) ? saved.status : "all";
-      restoredFilters = JSON.stringify([savedSearch, savedStatus, validFolder]);
-      restoredLanguage = value;
-      restoringList = true;
-      try {
-        batch(() => {
-          language.value = value;
-          folder.value = validFolder;
-          search.value = savedSearch;
-          status.value = savedStatus;
-          pageNumber.value = Math.max(1, Math.min(saved?.page || 1, pages.value));
-        });
-      } finally { restoringList = false; }
+      language.value = value;
+      folder.value = validFolder;
+      pageNumber.value = Math.max(1, Math.min(pageNumber.value, pages.value));
       emit("browse", folder.value);
       rememberList();
     }
-    watch([search, status, folder, pageNumber], () => {
-      if (!restoringList) rememberList();
-    });
+    function changeLanguage(value: string) {
+      rememberList();
+      batch(() => restoreList(value, folder.value));
+    }
     function browse(path: string) {
-      editInitialList({ folder: path, search: "", status: "all", page: 1 });
       batch(() => {
         folder.value = path;
-        search.value = "";
-        status.value = "all";
-        pageNumber.value = 1;
+        view.edit({ folder: path, search: "", status: "all", page: 1 });
       });
       emit("browse", path);
     }
@@ -325,7 +255,7 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
       return (
         [...ancestors, date, ...labels]
           .filter(Boolean)
-          .join(" ") || t("尚未设置日期与分类")
+          .join(" · ") || t("尚未设置日期与分类")
       );
     }
     function startCreate() {
@@ -390,12 +320,10 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
         if (!stateLease.current()) stateLease = listMemory.capture(props.kind);
         items.value = content;
         languages.value = config;
-        const preferred = listReady.value ? language.value : initialLanguage ?? stateLease.language();
+        const preferred = listReady.value ? language.value : stateLease.language();
         const value = preferred && config.languages.includes(preferred) ? preferred : config.defaultLanguage;
-        restoreList(value, folder.value, listReady.value ? {} : initialEdits);
+        batch(() => restoreList(value, folder.value));
         listReady.value = true;
-        initialEdits = {};
-        initialLanguage = undefined;
         rememberList();
       } catch (e) {
         if (isCurrent()) error.value = errorMessage(e);
@@ -404,11 +332,6 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
       }
       await labels;
     }
-    watch(language, (value, previous) => {
-      if (restoringList || value === restoredLanguage || !listReady.value || !languages.value?.languages.includes(value)) return;
-      rememberList(previous);
-      restoreList(value, folder.value);
-    });
     watch(listContext, (context) => {
       listMemory.activate(context);
       // Never write the outgoing component's state into a new workspace. Keep
@@ -416,22 +339,15 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
       request++;
       stateLease = listMemory.capture(props.kind);
       listReady.value = false;
-      initialEdits = {};
-      initialLanguage = undefined;
-      restoringList = true;
-      try {
-        batch(() => {
-          search.value = "";
-          status.value = "all";
-          folder.value = collectionRoot;
-          pageNumber.value = 1;
-          language.value = "";
-          items.value = [];
-          languages.value = undefined;
-          tagLabels.value = new Map();
-          categoryLabels.value = new Map();
-        });
-      } finally { restoringList = false; }
+      batch(() => {
+        view.reset();
+        folder.value = collectionRoot;
+        language.value = "";
+        items.value = [];
+        languages.value = undefined;
+        tagLabels.value = new Map();
+        categoryLabels.value = new Map();
+      });
       if (session.value) void load();
     });
     onBeforeUnmount(() => {
@@ -514,31 +430,26 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
       return <img key={url} className="article-cover" src={url} alt="" loading="lazy" decoding="async"
         referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} />;
     }
-    function createButton() {
-      return <button type="button" className="primary" disabled={loading.value || !!error.value}
-        onClick={startCreate}><Icon name="plus" size={18} />{t(createLabel.value)}</button>;
+    function metadata(item: ArticleSummary) {
+      const versions = item.availableLanguages?.filter(code => code !== item.lang) || [];
+      const languages = versions.length ? [item.lang || language.value, ...versions].map(listLanguage) : [];
+      return [summary(item), languages.join(" / ")].filter(Boolean).join(" · ");
     }
     return () =>
       element(
         "section",
         { className: classes("content-library", { "article-library": props.kind === "article" }) },
-        element(
-          "div",
-          { className: classes("page-heading") },
-          element(
-            "div",
-            null,
-
-            element("h1", null, props.kind === "collection" && !atRoot.value && currentSection.value && !searchable.value
-              ? displayTitle(currentSection.value) : t(names[props.kind])),
-          ),
-          element(
-            "div",
-            { className: classes("row") },
-            <NavigationRefresh label="刷新内容" busy={loading.value} onRefresh={() => load(true)} />,
-            props.kind !== "article" && createButton(),
-          ),
-        ),
+        <LibraryHeader
+          title={props.kind === "collection" && !atRoot.value && currentSection.value && !searchable.value
+            ? displayTitle(currentSection.value) : t(names[props.kind])}
+          description={props.kind === "collection" && atRoot.value
+            ? t("文章按系列整理，音乐按专辑整理，沿用现有分组与地址。") : undefined}
+          loading={loading.value}
+          failed={!!error.value}
+          onRefresh={() => load(true)}
+          createLabel={t(createLabel.value)}
+          onCreate={startCreate}
+        />,
         error.value && !creating.value
           ? element(
               ErrorNotice,
@@ -557,284 +468,54 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
               ),
             )
           : null,
-        props.kind === "collection"
-          ? element(
-              "div",
-              { className: classes("collection-navigation") },
-              element(
-                "nav",
-                { "aria-label": t("合集层级") },
-                element(
-                  "button",
-                  {
-                    className: classes("text-button"),
-                    onClick: domEvent(($event: Event) => {
-                      browse(root.value);
-                    }),
-                  },
-                  t("全部合集"),
-                ),
-                renderList(trail.value).map((section) =>
-                  element(
-                    Fragment,
-                    { key: section.path },
-                    element("span", { "aria-hidden": "true" }, "/"),
-                    element(
-                      "button",
-                      {
-                        className: classes("text-button"),
-                        onClick: domEvent(($event: Event) => {
-                          browse(section.path);
-                        }),
-                      },
-                      displayTitle(section),
-                    ),
-                  ),
-                ),
-              ),
-              currentSection.value
-                ? element(
-                    "button",
-                    {
-                      className: classes("secondary"),
-                      onClick: domEvent(($event: Event) => {
-                        emit("open", currentSection.value!.path);
-                      }),
-                    },
-                    atRoot.value ? t("合集首页设置") : t("当前分组设置"),
-                  )
-                : null,
-            )
-          : null,
-        element(
-          "div",
-          { className: classes("card") },
-          element(
-            "div",
-            { className: classes("library-toolbar") },
-            <div className={props.kind === "article" ? "article-search page-heading" : "library-search"}>
-              <div className="search-box">
-                <Icon name="search" size={18} />
-                <input id={searchId} value={search.value} aria-label={t("搜索内容")}
-                  placeholder={t(props.kind === "collection" ? "搜索系列、专辑和章节…" : "搜索标题、标签或分类…")}
-                  onInput={event => {
-                    const value = event.currentTarget.value;
-                    editInitialList({ search: value });
-                    search.value = value;
-                  }} />
-              </div>
-              {props.kind === "article" && createButton()}
-            </div>,
-            <LibraryFilters languages={languages.value?.languages} language={language.value} status={status.value}
-              languageField="library-language" statusField="status"
-              onLanguage={value => {
-                if (!listReady.value) initialLanguage = value;
-                language.value = value;
-              }}
-              onStatus={value => {
-                editInitialList({ status: value });
-                status.value = value;
-              }} />,
-          ),
-          loading.value
-            ? element(LoadingState, { label: "正在读取内容…" })
-            : !filtered.value.length && !error.value
-              ? element(
-                  "div",
-                  { className: classes("empty-state") },
-                  element(Icon, { name: "book", size: 36 }),
-                  element(
-                    "h2",
-                    null,
-                    searchable.value
-                      ? t("没有找到匹配内容")
-                      : t("这里还没有内容"),
-                  ),
-                  searchable.value
-                    ? <ClearLibraryFilters searchId={searchId} onClear={() => batch(() => {
-                        editInitialList({ search: "", status: "all" });
-                        search.value = "";
-                        status.value = "all";
-                      })} />
-                    : <p className="muted">{t("点击上方按钮，新建内容。")}</p>,
-                )
-              : null,
-          renderList(rows.value).map((item) =>
-            element(
-              "div",
-              { key: item.path, className: classes("library-row") },
-              element(
-                "button",
-                {
-                  "data-path": item.path,
-                  className: classes("content-row"),
-                  onClick: domEvent(($event: Event) => {
-                    openItem(item);
-                  }),
-                },
-                props.kind === "article" ? articleCover(item) : element(
-                  "span",
-                  { className: classes("content-icon") },
-                  element(Icon, { name: isSection(item) ? "folder" : "file" }),
-                ),
-                element(
-                  "span",
-                  { className: classes("content-info") },
-                  element(
-                    "span",
-                    { className: classes("content-title") },
-                    element("strong", null, displayTitle(item)),
-                    props.kind === "collection"
-                      ? element(
-                          "span",
-                          { className: classes("content-kind") },
-                          t(contentLabel(item)),
-                        )
-                      : null,
-                  ),
-                  element(
-                    "small",
-                    null,
-                    languageName(item.lang),
-                    " ",
-                    summary(item),
-                    (item.availableLanguages?.length || 0) > 1
-                      ? element(
-                          Fragment,
-                          null,
-                          " ",
-                          item.availableLanguages?.map(languageName).join(" / "),
-                        )
-                      : null,
-                  ),
-                  item.description
-                    ? element(
-                        "span",
-                        { className: classes("content-description") },
-                        item.description,
-                      )
-                    : null,
-                  item.tags.length
-                    ? element(
-                        "span",
-                        { className: classes("tags") },
-                        renderList(item.tags.slice(0, 5)).map((tag) =>
-                          element(
-                            "span",
-                            { key: tag },
-                            "# ",
-                            tagLabels.value.get(tag) || tag,
-                          ),
-                        ),
-                        item.tags.length > 5
-                          ? element("span", null, "+", item.tags.length - 5)
-                          : null,
-                      )
-                    : null,
-                ),
-                element(
-                  "span",
-                  {
-                    className: classes([
-                      "badge",
-                      { draft: item.draft, invalid: item.error },
-                    ]),
-                  },
-                  item.error
-                    ? t("需要检查")
-                    : item.render === false
-                      ? t("仅作分组")
-                      : item.draft
-                        ? t("草稿")
-                        : t("已发布"),
-                ),
-                element(Icon, { name: "arrow" }),
-              ),
-              item.error ? element(ErrorDetails, { message: item.error, source: "ContentLibrary" }) : null,
-              props.kind === "collection" && isSection(item)
-                ? element(
-                    "button",
-                    {
-                      "aria-label": t("编辑{p0}设置", {
-                        p0: displayTitle(item),
-                      }),
-                      className: classes("text-button section-edit"),
-                      onClick: domEvent(($event: Event) => {
-                        emit("open", item.path);
-                      }),
-                    },
-                    t("设置"),
-                  )
-                : null,
-              props.kind === "article"
-                ? element(
-                    "button",
-                    {
-                      "aria-label": t("删除{title}", {
-                        title: displayTitle(item),
-                      }),
-                      className: classes("text-button danger content-delete"),
-                      onClick: domEvent(($event: Event) => {
-                        deleteTarget.value = item;
-                      }),
-                    },
-                    t("删除"),
-                  )
-                : null,
-            ),
-          ),
-          !loading.value && !error.value
-            ? element(
-                "div",
-                { className: classes("list-footer library-footer") },
-                element(
-                  "span",
-                  null,
-                  t("共 {count} 项", { count: filtered.value.length }),
-                  props.kind === "collection" && !searchable.value
-                    ? t("（当前层级）")
-                    : "",
-                ),
-                pages.value > 1
-                  ? element(
-                      "div",
-                      { className: classes("row") },
-                      element(
-                        "button",
-                        {
-                          disabled: pageNumber.value <= 1,
-                          className: classes("text-button"),
-                          onClick: domEvent(($event: Event) => {
-                            followPageChange($event.currentTarget as HTMLButtonElement);
-                            pageNumber.value--;
-                          }),
-                        },
-                        t("上一页"),
-                      ),
-                      element(
-                        "span",
-                        null,
-                        pageNumber.value,
-                        " / ",
-                        pages.value,
-                      ),
-                      element(
-                        "button",
-                        {
-                          disabled: pageNumber.value >= pages.value,
-                          className: classes("text-button"),
-                          onClick: domEvent(($event: Event) => {
-                            followPageChange($event.currentTarget as HTMLButtonElement);
-                            pageNumber.value++;
-                          }),
-                        },
-                        t("下一页"),
-                      ),
-                    )
-                  : null,
-              )
-            : null,
+        props.kind === "collection" && (
+          <div className="collection-navigation">
+            <nav aria-label={t("合集层级")}>
+              <Action tone="quiet" className="text-button" onClick={() => browse(root.value)}>
+                {t("全部合集")}
+              </Action>
+              {trail.value.map(section => (
+                <Fragment key={section.path}>
+                  <span aria-hidden="true">/</span>
+                  <Action tone="quiet" className="text-button" onClick={() => browse(section.path)}>
+                    {displayTitle(section)}
+                  </Action>
+                </Fragment>
+              ))}
+            </nav>
+            {currentSection.value && (
+              <Action className="secondary" icon="sliders" onClick={() => emit("open", currentSection.value!.path)}>
+                {atRoot.value ? t("合集首页设置") : t("当前分组设置")}
+              </Action>
+            )}
+          </div>
         ),
+        <LibraryList
+          {...view.controls()}
+          kind={props.kind}
+          searchId={searchId}
+          languages={languages.value?.languages}
+          language={language.value}
+          onLanguage={changeLanguage}
+          total={filtered.value.length}
+          loading={loading.value}
+          failed={!!error.value}
+        >
+          {rows.value.map(item => (
+            <LibraryRow
+              key={item.path}
+              item={item}
+              title={displayTitle(item)}
+              metadata={metadata(item)}
+              cover={props.kind === "article" ? articleCover(item) : null}
+              category={props.kind === "collection" ? t(contentLabel(item)) : undefined}
+              tags={item.tags.map(tag => tagLabels.value.get(tag) || tag)}
+              onOpen={() => openItem(item)}
+              onSettings={props.kind === "collection" && isSection(item) ? () => emit("open", item.path) : undefined}
+              onDelete={props.kind === "article" ? () => { deleteTarget.value = item; } : undefined}
+            />
+          ))}
+        </LibraryList>,
         creating.value
           ? element(
               Modal,

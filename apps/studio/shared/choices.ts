@@ -1,6 +1,6 @@
 import type { ArticleSummary, Json } from './types.js';
 
-export interface Choice { value: string; label: string; searchTerms?: string[] }
+export interface Choice { value: string; label: string; searchTerms?: string[]; draft?: boolean }
 export const stringValues = (value: unknown): string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.length > 0) : [];
 
 export function taxonomyChoices(dictionary: Json | undefined, used: string[]): Choice[] {

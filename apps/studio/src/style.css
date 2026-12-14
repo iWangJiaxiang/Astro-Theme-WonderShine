@@ -3,6 +3,8 @@
 /* These roles also apply to dialogs portaled to the document body. */
 :root {
   --studio-page-title: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  --studio-input-line: var(--studio-line);
+  --studio-tint: color-mix(in srgb, var(--wjx-theme) 10%, transparent);
   --studio-focus-ring: 2px solid var(--studio-choice-ink);
   --studio-section-title: 1.0625rem;
   --studio-dialog-title: 1.1875rem;
@@ -112,17 +114,27 @@
 .guide-heading h1, .guide-heading h2 { margin: 0 0 8px; }
 .guide-heading > button { flex-shrink: 0; }
 .guide-connection { font-size: 13px; line-height: 1.7; display: flex; gap: 8px; align-items: baseline; }
-.guide-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 10px; margin: 16px 0; }
-.guide-step { display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 15px; border: 1px solid var(--studio-line); border-radius: 9px; min-width: 0; }
-.guide-step:hover { background: var(--form-surface); }
-.guide-page .guide-steps { column-gap: 24px; row-gap: 0; }
-.guide-page .guide-step { border: 0; border-bottom: 1px solid var(--studio-line); border-radius: 0; padding-inline: 0; }
-.guide-step strong { font-size: .9375rem; }
-.guide-step > svg { flex: none; color: var(--studio-muted); }
+.guide-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 0 28px; margin: 16px 0; }
+.guide-step {
+  min-width: 0;
+  text-align: start;
+  padding: 15px 0;
+  border-top: 1px solid var(--studio-line);
+}
+.guide-step strong {
+  color: var(--studio-choice-ink);
+  font-size: .9375rem;
+  font-weight: 600;
+}
+.guide-step:hover strong, .guide-step:focus-visible strong { text-decoration: underline; }
+.guide-step small {
+  display: block;
+  margin-top: 5px;
+  color: var(--studio-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
 .guide-page :is(.guide-connection, details p, .guide-publish p) { max-inline-size: 72ch; }
-.guide-step > span:nth-child(2) { flex: 1; min-width: 0; }
-.guide-step small { display: block; color: var(--studio-muted); font-size: 12px; line-height: 1.7; margin-top: 6px; }
-.guide-number { flex-shrink: 0; color: var(--wjx-theme); font-weight: 600; }
 .guide-publish { border-top: 1px solid var(--studio-line); padding-top: 14px; margin: 18px 0; font-size: 13px; line-height: 1.7; }
 .guide-publish p { margin: 5px 0; color: var(--studio-muted); }
 .guide-page { max-width: 1000px; }

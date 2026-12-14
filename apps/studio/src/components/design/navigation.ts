@@ -1,0 +1,73 @@
+export const navigation = [
+  { id: 'home', label: '工作台', icon: 'home' },
+  { id: 'article', label: '文章', icon: 'pen' },
+  { id: 'thread', label: '动态', icon: 'thread' },
+  { id: 'topic', label: '话题管理', icon: 'tag' },
+  { id: 'collection', label: '合集管理', icon: 'book' },
+  { id: 'page', label: '页面', icon: 'file' },
+  { id: 'media', label: '媒体库', icon: 'image' },
+  { id: 'native-ai', label: '客户端 API 设置', icon: 'star' },
+  { id: 'workspace', label: '工作区同步', icon: 'globe' },
+  { id: 'help', label: '使用指南', icon: 'help' },
+];
+
+export const primaryNavigation = navigation.filter(item =>
+  ['home', 'article', 'thread', 'media'].includes(item.id),
+);
+
+const settingIcons: Record<string, string> = {
+  site: 'globe',
+  robots: 'search',
+  navigation: 'menu',
+  friends: 'link',
+  about: 'user',
+  taxonomies: 'tag',
+  recommendations: 'star',
+  activity: 'thread',
+  theme: 'palette',
+};
+
+export interface MenuGroup<Id extends string = string> {
+  label: string;
+  accessibleName?: string;
+  items: { id: Id; label: string; icon: string }[];
+}
+
+interface MenuOptions {
+  groups: { id: string; title: string }[];
+  workspace?: boolean;
+  nativeAi?: boolean;
+}
+
+export function studioMenuGroups(options: MenuOptions | null): MenuGroup[] {
+  const available = navigation.filter(item => {
+    if (item.id === 'workspace') return options?.workspace;
+    if (item.id === 'native-ai') return options?.nativeAi;
+    return true;
+  });
+  for (const group of options?.groups ?? []) {
+    if (group.id === 'appearance') continue;
+    available.push({ id: group.id, label: group.title, icon: settingIcons[group.id] || 'file' });
+  }
+
+  const routes = new Map(available.map(item => [item.id, item]));
+  function take(ids: string[]) {
+    return ids.flatMap(id => {
+      const item = routes.get(id);
+      routes.delete(id);
+      return item ? [item] : [];
+    });
+  }
+
+  const writing = take(['home', 'article', 'thread', 'topic', 'collection', 'taxonomies', 'media']);
+  const pages = take(['page', 'recommendations', 'activity', 'about', 'friends', 'navigation']);
+  const site = take(['site', 'robots', 'theme', 'workspace']);
+  const tools = take(['native-ai', 'help']);
+  // Newly introduced settings remain accessible before they have a dedicated group.
+  return [
+    { label: '创作空间', accessibleName: '内容导航', items: writing },
+    { label: '页面与布局', items: pages },
+    { label: '站点管理', accessibleName: '站点设置', items: [...site, ...routes.values()] },
+    { label: '工具与帮助', items: tools },
+  ];
+}

@@ -1,0 +1,153 @@
+/* Status colors are independent of the site's configurable accent. */
+[data-tone='success'] {
+  --status-ink: #116749;
+  --status-fill: #dcf7eb;
+}
+[data-tone='draft'] {
+  --status-ink: #8a4a04;
+  --status-fill: #fff0ce;
+}
+[data-tone='ready'] {
+  --status-ink: #3346bd;
+  --status-fill: #e5ebff;
+}
+[data-tone='review'] {
+  --status-ink: #7137a6;
+  --status-fill: #f2e7ff;
+}
+[data-tone='alert'] {
+  --status-ink: #ae2438;
+  --status-fill: #ffe5e8;
+}
+[data-tone='neutral'] {
+  --status-ink: #495466;
+  --status-fill: #ebeff4;
+}
+[data-theme='dark'] [data-tone='success'] {
+  --status-ink: #86e7bb;
+  --status-fill: #123c33;
+}
+[data-theme='dark'] [data-tone='draft'],
+.studio-save-bar[data-active]:not(.editor-save-actions *) [data-tone='draft'] {
+  --status-ink: #ffcf80;
+  --status-fill: #49341c;
+}
+[data-theme='dark'] [data-tone='ready'],
+.studio-save-bar[data-active]:not(.editor-save-actions *) [data-tone='ready'] {
+  --status-ink: #bdcaff;
+  --status-fill: #28365e;
+}
+[data-theme='dark'] [data-tone='review'] {
+  --status-ink: #e1beff;
+  --status-fill: #412956;
+}
+[data-theme='dark'] [data-tone='alert'] {
+  --status-ink: #ffb4bc;
+  --status-fill: #522832;
+}
+[data-theme='dark'] [data-tone='neutral'] {
+  --status-ink: #d0d7e4;
+  --status-fill: #333c4d;
+}
+.badge.status-badge[data-tone] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 25px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--status-fill);
+  color: var(--status-ink);
+  vertical-align: middle;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.status-badge > svg {
+  flex: none;
+  stroke-width: 2.25;
+}
+.status-badge > span {
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+}
+.content-row > .badge.status-badge {
+  flex-shrink: 0;
+  justify-self: start;
+}
+.editor-page .editor-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.editor-heading h1 {
+  min-width: 0;
+}
+.studio-save-bar[data-active] .save-bar-status {
+  min-width: 0;
+}
+.library-filters label[data-tone] {
+  color: var(--status-ink);
+  background-color: var(--status-fill);
+  border-color: color-mix(in srgb, var(--status-ink) 34%, var(--status-fill));
+  font-weight: 600;
+}
+.library-filters label[data-tone] option {
+  color: var(--wjx-fontcolor);
+  background: var(--studio-card);
+}
+@media (forced-colors: active) {
+  .badge.status-badge[data-tone] {
+    border: 1px solid CanvasText;
+  }
+}
+
+.editor-page .page-editor-tabs .status-badge {
+  margin-inline-start: 5px;
+}
+.editor-page .page-editor-tabs button {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.studio-save-bar[data-active] .status-badge {
+  padding-inline: 7px;
+}
+/* On phones the title owns a full line. Keep the state beside the save menu. */
+@media (max-width: 760px) {
+  .editor-page:not(.embedded-editor) > .page-heading:has(.editor-heading .status-badge) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+  }
+  .editor-page > .page-heading .editor-heading {
+    display: contents;
+  }
+  .editor-page > .page-heading .editor-heading h1 {
+    grid-column: 1 / -1;
+  }
+  .editor-page > .page-heading .editor-save-actions {
+    width: auto;
+    justify-self: end;
+  }
+  .thread-reading-header {
+    flex-wrap: wrap;
+  }
+}
+.embedded-settings .settings-save-actions:has(.studio-save-bar[data-active]) .settings-state.pending {
+  display: none;
+}
+.editor-page .list-footer:empty {
+  display: none;
+}

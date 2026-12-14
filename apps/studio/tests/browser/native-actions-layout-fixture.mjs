@@ -367,12 +367,7 @@ import { installMobileShell } from './platform/mobile';
 // Shared main.ts imports precede the lazy NativeConnection stylesheet. Preserve
 // real bytes, all @imports and asset loaders; no geometry stylesheet is invented.
 import './platform/mobile.css';
-import './src/style.css';
-import './src/forms.css';
-import './src/composer.css';
-import './src/workspace.css';
-import './src/creation-tools.css';
-import './src/accessibility.css';
+import './src/studio.css';
 import './platform/native.css';
 const need = (value, code) => { if (!value) throw new Error(code); };
 const config = window.nativeActionConfig;
@@ -528,7 +523,13 @@ export async function bundleNativeActions() {
     const js = fixture.outputFiles.find(file => file.path.endsWith('.js'))?.text;
     const css = fixture.outputFiles.find(file => file.path.endsWith('.css'))?.text;
     if (!js || !css || /@import\s/i.test(css)) throw new Error('css');
-    for (const match of css.matchAll(/url\(\s*['"]?([^)'"\s]+)/gi)) if (!match[1].startsWith('data:')) throw new Error('css');
+    // A quoted SVG data URL can itself contain url(#gradient) references.
+    // Consume the whole CSS string before checking the next asset.
+    const urls = /url\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^)]*))\s*\)/gi;
+    for (const match of css.matchAll(urls)) {
+      const value = match[1] ?? match[2] ?? match[3];
+      if (!value.startsWith('data:')) throw new Error('css');
+    }
     variants.set(providers, { js, css });
   }
   return variants;

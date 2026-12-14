@@ -1,0 +1,104 @@
+import { useState } from 'react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { SearchField, TaskHeader, TaskRow } from '../src/components';
+import './studio.css';
+
+const meta = { title: 'Components/Directory' } satisfies Meta;
+export default meta;
+
+type Examples = {
+  'components-library': typeof import('./Components.stories');
+  'components-status': typeof import('./Status.stories');
+  'design-application': typeof import('./App.stories');
+  'editors-studio': typeof import('./Editors.stories');
+  'lists-studio': typeof import('./Lists.stories');
+};
+type Example = {
+  [Group in keyof Examples]: [Group, Exclude<keyof Examples[Group], 'default'>, string];
+}[keyof Examples];
+
+// Every public component must point to a real story, including controls shown in context.
+const directory = {
+  Action: ['components-library', 'Button', '操作按钮'],
+  BrandMark: ['design-application', 'Login', '品牌标志'],
+  ContentGroupSummary: ['components-library', 'Disclosure', '折叠区域标题'],
+  ContentGroupToggle: ['components-library', 'Disclosure', '展开与收起'],
+  ContentLibrary: ['lists-studio', 'Articles', '文章与合集列表'],
+  ContentStatus: ['lists-studio', 'Articles', '稿件状态'],
+  DebugSettings: ['design-application', 'Login', '调试选项'],
+  DocumentEditor: ['editors-studio', 'Article', '文章编辑器'],
+  DocumentIntro: ['editors-studio', 'Article', '标题与摘要'],
+  EditorFiles: ['editors-studio', 'Article', '属性中的文件操作'],
+  EditorPanels: ['editors-studio', 'PanelWidth', '正文与属性切换'],
+  ErrorDetails: ['editors-studio', 'SaveError', '保存失败详情'],
+  ErrorNotice: ['components-library', 'Feedback', '异常提示与恢复'],
+  FormField: ['components-library', 'Fields', '设置表单字段'],
+  GettingStarted: ['design-application', 'Workspace', '入门指引'],
+  HeaderPublish: ['design-application', 'Workspace', '发布入口与确认'],
+  Icon: ['components-library', 'Button', '按钮图标'],
+  ImageAction: ['editors-studio', 'Toolbar', '插入图片'],
+  LanguageSwitcher: ['design-application', 'Login', '界面语言'],
+  LibraryFilters: ['lists-studio', 'Articles', '筛选与排序'],
+  LibraryHeader: ['lists-studio', 'Articles', '列表标题与新建'],
+  LibraryList: ['lists-studio', 'Articles', '内容列表容器'],
+  LibraryPagination: ['lists-studio', 'Articles', '分页与每页条数'],
+  LibraryRow: ['lists-studio', 'Long', '列表行与长标题'],
+  LoadingState: ['components-library', 'Feedback', '加载状态'],
+  LocalizedContentLibrary: ['lists-studio', 'Threads', '多语言动态与话题'],
+  LocalizedSettings: ['design-application', 'Activity', '多语言设置'],
+  LoginView: ['design-application', 'Login', '登录表单'],
+  MediaLibrary: ['editors-studio', 'MediaFolders', '媒体库和多级目录'],
+  Modal: ['components-library', 'Confirmation', '确认弹窗'],
+  PageBackButton: ['design-application', 'Mobile', '进入子页面后返回'],
+  PublicationDateField: ['components-library', 'DateField', '发布时间与时区'],
+  QuickSync: ['design-application', 'Workspace', '工作区同步'],
+  SaveButton: ['components-library', 'Save', '保存与保存方式'],
+  SearchField: ['components-library', 'Menu', '搜索与清空'],
+  SelectionField: ['components-library', 'Selection', '多选与长标签'],
+  SettingsSection: ['components-library', 'Settings', '设置分组'],
+  SettingsView: ['design-application', 'Site', '站点设置'],
+  StatusBadge: ['components-status', 'Gallery', '状态标签'],
+  StudioMenu: ['components-library', 'Menu', '菜单与分组'],
+  SwitchField: ['components-library', 'Settings', '开关'],
+  TaskHeader: ['components-library', 'Save', '任务标题'],
+  TaskRow: ['components-library', 'Feedback', '任务行'],
+  ThreadComposer: ['editors-studio', 'QuickThread', '动态快速发布'],
+  ThreadDetail: ['editors-studio', 'Detail', '动态详情'],
+  ThreadPublishFields: ['editors-studio', 'Thread', '动态发布设置'],
+  Toast: ['components-library', 'Feedback', '操作成功提示'],
+  ValueEditor: ['components-library', 'Disclosure', '嵌套配置编辑'],
+  ViewTransition: ['design-application', 'Workspace', '页面切换'],
+  WorkspaceFiles: ['components-library', 'Disclosure', '工作区变更文件'],
+  WritingToolbar: ['editors-studio', 'Toolbar', '写作工具栏'],
+} satisfies Record<keyof typeof import('../src/components'), Example>;
+
+function Directory() {
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+  const matches = Object.entries(directory).filter(([name, [, , detail]]) =>
+    (name + detail).toLowerCase().includes(query),
+  );
+
+  return (
+    <main className="spec-page">
+      <TaskHeader title="共享组件目录" scope="src/components/index.ts" />
+      <SearchField label="搜索组件名或用途" value={search} onChange={setSearch} />
+      <p role="status">共 {matches.length} 个组件</p>
+      <div className="card">
+        {matches.map(([name, [group, example, detail]]) => {
+          const story = example.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
+          return (
+            <TaskRow
+              key={name}
+              title={name}
+              detail={detail}
+              onClick={() => window.open('./?path=/story/' + group + '--' + story, '_top')}
+            />
+          );
+        })}
+      </div>
+    </main>
+  );
+}
+
+export const Browse: StoryObj<typeof meta> = { name: '按用途查找组件', render: () => <Directory /> };

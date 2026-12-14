@@ -1,9 +1,12 @@
-export type LibraryKind = "article" | "page" | "collection";
+export type LibraryKind = "article" | "page" | "collection" | "thread" | "topic";
+export type LibrarySort = "default" | "newest" | "oldest" | "updated" | "title" | "title-desc";
 export type LibraryListState = {
   search: string;
   status: string;
   folder: string;
   page: number;
+  sort?: LibrarySort;
+  pageSize?: number;
 };
 
 /** Edits made while the first read is pending win field-by-field, including clears. */
@@ -13,7 +16,8 @@ export function initialLibraryState(
   edits: Partial<LibraryListState> = {},
 ): LibraryListState {
   const merged = { ...(saved || fallback), ...edits };
-  if (("search" in edits || "status" in edits || "folder" in edits) && !("page" in edits)) merged.page = 1;
+  const resultsChanged = ["search", "status", "folder", "sort", "pageSize"].some(field => field in edits);
+  if (resultsChanged && !("page" in edits)) merged.page = 1;
   return merged;
 }
 

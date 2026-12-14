@@ -1,3 +1,4 @@
+import { BrandMark } from "./design/BrandMark";
 import DebugSettings from './DebugSettings';
 import { ContentGroupSummary } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
@@ -80,7 +81,7 @@ const LoginView: StudioComponent<Props, Events> = component<Props, Events>(
           element(
             "div",
             { className: classes("brand") },
-            element("span", { className: classes("brand-mark"), "aria-hidden": true }, "W"),
+            <BrandMark />,
             "WonderShine Studio",
           ),
           element("h1", null, t("管理员登录")),

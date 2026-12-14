@@ -1,3 +1,4 @@
+import { ContentStatus, StatusBadge } from "./design/StatusBadge";
 import { publicationDateLabel } from "../../shared/form-fields";
 import { ContentGroupSummary } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
@@ -36,7 +37,6 @@ import LocalizedContentContext from "./LocalizedContentContext";
 import Modal from "./Modal";
 import DeleteContentDialog from "./DeleteContentDialog";
 import Icon from "./Icon";
-import { nonDraftStatusLabel } from "../save-preferences";
 import LoadingState from "./LoadingState";
 
 type Props = { path: string; siteUrl?: string };
@@ -268,12 +268,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                           }),
                         },
                         languageName(version.lang),
-                        version.draft
-                          ? element("span", {
-                              title: t("草稿"),
-                              className: classes("detail-draft-dot"),
-                            })
-                          : null,
+                        version.draft && <StatusBadge status="草稿" />,
                       ),
                     ),
                     languages.value
@@ -309,15 +304,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                           null,
                           element("time", null, date(summary.value?.date)),
                         ),
-                        element(
-                          "span",
-                          {
-                            className: classes("badge", {
-                              draft: summary.value?.draft,
-                            }),
-                          },
-                          t(summary.value?.draft ? "草稿" : nonDraftStatusLabel(true)),
-                        ),
+                        summary.value && <ContentStatus item={summary.value} />,
                       ),
                       hasShortcode.value
                         ? element(
@@ -396,14 +383,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                                             languageName(reference.language),
                                           )
                                         : null,
-                                      reference.draft
-                                        ? element(
-                                            Fragment,
-                                            null,
-                                            " ",
-                                            t("草稿"),
-                                          )
-                                        : null,
+                                      reference.draft && <StatusBadge status="草稿" />,
                                     ),
                                     reference.path
                                       ? element(
@@ -559,11 +539,7 @@ const ThreadDetail: StudioComponent<Props, Events> = component<Props, Events>(
                                 element(
                                   "dd",
                                   null,
-                                  t(
-                                    meta("extra.translation_reviewed")
-                                      ? "译文已审核"
-                                      : "译文待审核",
-                                  ),
+                                  <StatusBadge status={meta("extra.translation_reviewed") ? "译文已审核" : "译文待审核"} />,
                                 ),
                               )
                             : null,

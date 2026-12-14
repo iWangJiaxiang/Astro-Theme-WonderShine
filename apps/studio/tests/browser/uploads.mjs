@@ -310,7 +310,7 @@ export async function checkUploads({ page, base, theme, screenshots, click, head
             fullWidth: !!trigger && Math.abs(trigger.getBoundingClientRect().width - control.getBoundingClientRect().width) <= 2,
             wraps: !!trigger && getComputedStyle(trigger.querySelector('.choice-value')).whiteSpace !== 'nowrap',
             singleCount: trigger?.querySelectorAll('.choice-count').length,
-            chevron: !!trigger?.querySelector('.choice-trailing[aria-hidden="true"] > svg'),
+            pickerIcon: !!trigger?.querySelector('.choice-trailing[aria-hidden="true"] > svg'),
             valueAtStart: !!trigger && (() => {
               const style = getComputedStyle(trigger), value = trigger.querySelector('.choice-value');
               return !!value && Math.abs(value.getBoundingClientRect().left - trigger.getBoundingClientRect().left - parseFloat(style.borderLeftWidth) - parseFloat(style.paddingLeft)) <= 2;
@@ -344,7 +344,7 @@ export async function checkUploads({ page, base, theme, screenshots, click, head
         assert.ok(control.visibleLabel && control.trigger && control.accessibleLabel && control.fullWidth && control.wraps, `${width}px ${label} stays a labelled full-width compact trigger with wrapping text`);
         assert.equal(control.flatOptions, 0, `${label} does not render an inline option grid`);
         assert.equal(control.singleCount, 0, `${width}px ${label} single selection has no multi-selection count`);
-        assert.ok(control.chevron && control.valueAtStart, `${width}px ${label} keeps its value at the start and a separate trailing expand affordance`);
+        assert.ok(control.pickerIcon && control.valueAtStart, `${width}px ${label} keeps its value at the start and a separate trailing expand affordance`);
       }
       assert.match(layout.folderValue.text, /All folders/, `${width}px empty folder selection displays its matched option label`);
       assert.equal(layout.folderValue.name, 'Folder All folders', `${width}px folder accessible name resolves both label and selected value IDs`);
@@ -417,7 +417,7 @@ export async function checkUploads({ page, base, theme, screenshots, click, head
     await page.waitForFunction(() => !document.querySelector('.selection-dialog[open]'));
     assert.equal(await page.$eval(folderTrigger, el => document.activeElement === el), true, 'folder confirm restores trigger focus');
     assert.ok(await page.$$eval(`${picker} .media-card`, nodes => nodes.length > 0 && nodes.every(node => node.dataset.mediaPath.slice(0, node.dataset.mediaPath.lastIndexOf('/')) === 'public/uploads')), 'picker folder filter still matches the exact directory, not its subtree');
-    assert.match(await page.$eval(`${filterDisclosure} > summary`, node => node.textContent), /Folder.*public › uploads/, 'filter summary shows the active folder hierarchy');
+    assert.match(await page.$eval(`${filterDisclosure} > summary`, node => node.textContent), /Folder.*public \/ uploads/, 'filter summary shows the active folder hierarchy');
     await assertParentSelection();
     await page.locator(folderTrigger).click();
     await page.waitForSelector(chooser, { visible: true });

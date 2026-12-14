@@ -84,3 +84,19 @@ React/Tauri architecture, connection modes, build commands and verified limitati
 ### App CI 与 Release
 
 桌面、Android 和 iOS 构建/测试交给 GitHub Actions 的 **Studio apps & release**，本机无需打包。修改 Studio 代码自动构建；正式发行使用 `studio-vX.Y.Z` Release 或 Actions 手动入口。原生 App 启动后自动检查新版本，可选择查看、稍后或跳过。签名配置与发行步骤见 [Studio App 发行文档](../../docs/studio-releases.md)。
+
+## 共享组件与 Storybook
+
+在仓库根目录运行 `npm run storybook -w @wondershine/studio`，打开 http://localhost:6006 。示例使用隔离数据，可切换明暗主题和屏幕宽度。运行 `npm run build-storybook -w @wondershine/studio` 生成静态组件库，产物不提交。
+
+| 开发任务 | Storybook 入口 |
+| --- | --- |
+| 按名称或用途搜索共享组件 | Components / Directory |
+| 正式工作台、菜单、登录、站点设置 | Design / Application |
+| 按钮、折叠、表单、选择、弹窗、保存 | Components / Library |
+| 发布状态、保存状态和缓存提示 | Components / Status |
+| 主题配置索引与分组方案 | Design / Studio |
+| 列表、筛选、排序、分页、异常数据 | Lists / Studio |
+| 编辑器、动态、媒体库、长标题和保存失败 | Editors / Studio |
+
+复用规则见 [Studio 开发约定](AGENTS.md)。演示保存、上传和删除均不操作真实站点。示例中的草稿可能保留在当前浏览器。

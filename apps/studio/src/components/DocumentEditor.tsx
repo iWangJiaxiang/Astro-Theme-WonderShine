@@ -1,3 +1,9 @@
+import { ContentStatus, StatusBadge } from "./design/StatusBadge";
+import { Action, SwitchField } from "./design/Controls";
+import {
+  DocumentIntro, EditorFiles, EditorPanels, ImageAction, ThreadPublishFields, WritingToolbar,
+  type WritingMode, type EditorPanel,
+} from "./design/EditorControls";
 import { Toast } from "./Toast";
 import { defaultSiteTimeZone } from "../../shared/form-fields";
 import { ContentGroupSummary, ContentGroupToggle } from "./ContentGroup";
@@ -7,7 +13,7 @@ import SaveButton from "./SaveButton";
 import { isArticlePath } from "../../shared/library";
 import { createDraftBackup } from "../draft-backup";
 import { createRichEditorSync } from "../rich-editor-sync";
-import { nonDraftStatusLabel, saveContext } from "../save-preferences";
+import { saveContext } from "../save-preferences";
 import type { SaveMode } from "../../shared/save";
 import {
   activateEditorLanguage,
@@ -124,7 +130,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
       busy = ref(false),
       error = ref<Message>(""),
       message = ref<Message>("");
-    const mode = ref<"source" | "rich" | "preview">("source"),
+    const mode = ref<WritingMode>("source"),
       editorElement = ref<HTMLDivElement>(),
       richLoading = ref(false),
       recovery = ref(false),
@@ -276,7 +282,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
     const isLocalized = isThread || isTopic;
     const supportsTranslation =
       /^content\/(articles|pages|collections|threads|topics)\//.test(props.path);
-    const propertiesOpen = ref(true), threadTab = ref<"body" | "properties">("body");
+    const propertiesOpen = ref(true), threadTab = ref<EditorPanel>("body");
     const threadAdvanced = ref(false),
       translating = ref(false),
       creatingTopic = ref(false);
@@ -289,7 +295,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
     const isCollection = props.path.startsWith("content/collections/");
     const isSection = /\/_index(?:\.[^.]+)?\.md$/.test(props.path);
     const articleTabs = !props.embedded && (article || (isCollection && !isSection));
-    const articleTab = ref<"body" | "properties">("body");
+    const articleTab = ref<EditorPanel>("body");
     const supportsTopics =
       isThread ||
       props.path.startsWith("content/articles/") ||
@@ -305,10 +311,10 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
           item.lang !== documentLanguage.value
             ? t("缺少 {language} 译文", { language: languageName(documentLanguage.value) })
             : "",
-          item.draft ? t("草稿") : "",
         ]
           .filter(Boolean)
           .join(" "),
+        draft: item.draft,
         searchTerms: topicItems.value
           .filter(
             (topic) =>
@@ -548,17 +554,21 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
         emit("dirty", documentDirty || configurationDirty || pendingBranch),
       { flush: "sync" },
     );
+    const backupCurrent = ref(false);
     const backup = createDraftBackup(() => {
       if (forgotten || !ready.value || recovery.value || !dirty.value) return;
       try {
         localStorage.setItem(storageKey, snapshot());
+        backupCurrent.value = true;
       } catch {
+        backupCurrent.value = false;
         message.value = "浏览器草稿备份不可用，请及时保存或下载。";
       }
     });
     // Track nested metadata separately: deep watching body serializes the entire
     // document synchronously on every keystroke before scheduling its backup.
     const scheduleBackup = () => {
+      backupCurrent.value = false;
       if (!forgotten && ready.value && !recovery.value && dirty.value) backup.schedule();
     };
     watch(body, scheduleBackup);
@@ -679,6 +689,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
       }
     }
     function discardBackup() {
+      backupCurrent.value = false;
       backup.cancel();
       try {
         localStorage.removeItem(storageKey);
@@ -1038,16 +1049,29 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
     watch(locale, () => {
       if (mode.value === "rich") void changeMode("rich");
     });
+    function publicationState() {
+      // A new file or an unsaved change to the draft switch cannot confirm publication.
+      if (!revision.value && !values.value.draft) return <StatusBadge status="尚未保存" />;
+      if (revision.value && baseline.value.draft !== values.value.draft) {
+        return <StatusBadge status={values.value.draft ? "保存后转为草稿" : "保存后设为已发布"} />;
+      }
+      return <ContentStatus item={{
+        kind: isThread ? "thread" : undefined,
+        draft: !!values.value.draft,
+        render: values.value.render !== false,
+      }} />;
+    }
+    function saveState() {
+      // The sticky save bar owns pending writes. The footer confirms local backups separately.
+      if (busy.value || branchPending.value) return null;
+      if (dirty.value) return backupCurrent.value ? <StatusBadge status="已在此浏览器备份" /> : null;
+      return <StatusBadge status={revision.value ? "已保存" : "尚未保存"} />;
+    }
     function fileActions() {
-      return <details className="editor-file-location" hidden={pageTab.value === "settings" || (isThread && !threadAdvanced.value)}>
-        <ContentGroupSummary>{t("文件操作")}</ContentGroupSummary>
-        <p className="muted path-label">{props.path}</p>
-        <div className="row editor-file-actions">
-          <button type="button" className="text-button" onClick={() => download()}>{t("下载备份")}</button>
-          {revision.value && <button type="button" className="text-button danger"
-            disabled={busy.value || translating.value || settingsDirty.value} onClick={() => remove()}>{t("删除内容")}</button>}
-        </div>
-      </details>;
+      return <EditorFiles path={props.path} canDelete={!!revision.value}
+        hidden={pageTab.value === "settings" || (isThread && !threadAdvanced.value)}
+        blocked={busy.value || translating.value || settingsDirty.value}
+        onDownload={download} onDelete={remove} />;
     }
     function autosaveControl() {
       return element(
@@ -1118,7 +1142,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     { className: classes("page-heading") },
                     element(
                       "div",
-                      null,
+                      { className: "editor-heading" },
                       element(
                         "h1",
                         null,
@@ -1128,15 +1152,11 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                             ? String(values.value.title || "").trim() || t(revision.value ? "编辑话题" : "新建话题")
                             : values.value.title || t("未命名内容"),
                       ),
-                      isThread && <span className={classes("badge thread-title-state", { draft: values.value.draft })}>
-                        {t(values.value.draft ? "草稿" : "可发布")}
-                      </span>,
-                      !articleTabs && fileActions(),
+                      pageTab.value === "content" && publicationState(),
                     ),
                     pageTab.value === "content" && element(
                       "div",
                       { className: classes("row editor-save-actions") },
-                      !articleTabs && autosaveControl(),
                       saveAction(),
                     ),
                   )
@@ -1209,12 +1229,8 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     ),
                   )
                 : null,
-              articleTabs && <div className="article-editor-tabs" role="group" aria-label={t("编辑内容")}>
-                <button type="button" aria-pressed={articleTab.value === "body"}
-                  onClick={() => { articleTab.value = "body"; }}>{t("正文编辑")}</button>
-                <button type="button" aria-pressed={articleTab.value === "properties"}
-                  onClick={() => { articleTab.value = "properties"; }}>{t("属性")}</button>
-              </div>,
+              articleTabs && <EditorPanels value={articleTab.value}
+                onChange={panel => { articleTab.value = panel; }} />,
               supportsTranslation && (!props.embedded || revision.value) && (!isThread || threadAdvanced.value || translating.value)
                 ? element(LocalizedContentContext, {
                     kind: isTopic
@@ -1279,8 +1295,8 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                         }),
                       },
                       t("页面设置"),
-                      settingsDirty.value
-                        ? ` ${t("未保存")}`
+                      settingsDirty.value && pageTab.value !== "settings"
+                        ? <StatusBadge status="未保存" />
                         : null,
                     ),
                   )
@@ -1362,10 +1378,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                   )
                 : null,
               isThread && !props.embedded && <div className="thread-view-controls">
-                <div className="thread-tabs" role="group" aria-label={t("编辑动态")}>
-                  <button type="button" aria-pressed={threadTab.value === "body"} onClick={() => { threadTab.value = "body"; }}>{t("正文")}</button>
-                  <button type="button" aria-pressed={threadTab.value === "properties"} onClick={() => { threadTab.value = "properties"; }}>{t("属性")}</button>
-                </div>
+                <EditorPanels thread value={threadTab.value} onChange={panel => { threadTab.value = panel; }} />
                 <button type="button" className="thread-drawer-toggle" aria-expanded={propertiesOpen.value}
                   onClick={() => { propertiesOpen.value = !propertiesOpen.value; }}>
                   <Icon name="sliders" size={16} />{t("内容属性")}
@@ -1391,133 +1404,19 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                 element(
                   "div",
                   { className: classes("card writing-card") },
-                  !isThread
-                    ? element(
-                        "label",
-                        {
-                          className: classes("field field-inline title-field"),
-                        },
-                        element("span", null, t("标题")),
-                        element("input", {
-                          value: values.value.title ?? "",
-                          required: isTopic,
-                          placeholder: t("为这篇内容写一个标题…"),
-                          onInput: domEvent(($event: Event) => {
-                            values.value.title = (
-                              $event.target as HTMLInputElement
-                            ).value;
-                          }),
-                        }),
-                      )
-                    : null,
-                  !isThread
-                    ? element(
-                        "div",
-                        { className: classes("field summary-field") },
-                        element(
-                          "div",
-                          { className: classes("summary-heading") },
-                          element(
-                            "label",
-                            { htmlFor: "article-description" },
-                            t("摘要"),
-                          ),
-                          element(
-                            "button",
-                            {
-                              type: "button",
-                              disabled:
-                                busy.value ||
-                                !body.value.trim() ||
-                                !documentLanguage.value,
-                              className: classes("text-button ai-action"),
-                              onClick: domEvent(($event: Event) => {
-                                openAi("summary");
-                              }),
-                            },
-                            "✦ ",
-                            t("AI 摘要"),
-                          ),
-                        ),
-                        element("textarea", {
-                          id: "article-description",
-                          value: String(values.value.description ?? ""),
-                          rows: "3",
-                          placeholder: t("用一两句话介绍这篇内容"),
-                          onInput: domEvent(($event: Event) => {
-                            values.value.description = (
-                              $event.target as HTMLTextAreaElement
-                            ).value;
-                          }),
-                        }),
-                      )
-                    : null,
-                  element(
-                    "div",
-                    {
-                      hidden: isThread && !threadAdvanced.value && mode.value === "source",
-                      className: classes("editor-tabs", {
-                        "composer-mode-tabs": props.embedded,
-                      }),
-                    },
-                    element(
-                      "button",
-                      {
-                        "aria-pressed": mode.value === "source",
-                        className: classes({ active: mode.value === "source" }),
-                        onClick: domEvent(($event: Event) => {
-                          changeMode("source");
-                        }),
-                      },
-                      "markdown",
-                    ),
-                    element(
-                      "button",
-                      {
-                        disabled: shortcode.value,
-                        "aria-pressed": mode.value === "rich",
-                        className: classes({ active: mode.value === "rich" }),
-                        onClick: domEvent(($event: Event) => {
-                          changeMode("rich");
-                        }),
-                      },
-                      t("可视化编辑"),
-                    ),
-                    element(
-                      "button",
-                      {
-                        "aria-pressed": mode.value === "preview",
-                        className: classes({
-                          active: mode.value === "preview",
-                        }),
-                        onClick: domEvent(($event: Event) => {
-                          changeMode("preview");
-                        }),
-                      },
-                      t("预览"),
-                    ),
-                    !props.embedded
-                      ? element(
-                          "button",
-                          {
-                            disabled: busy.value || mode.value !== "source",
-                            title:
-                              mode.value !== "source"
-                                ? t("切换到 Markdown 源码后插入图片")
-                                : t("从仓库选择图片插入正文"),
-                            onClick: domEvent(($event: Event) => {
-                              chooseImage();
-                            }),
-                          },
-                          t("图片"),
-                        )
-                      : null,
-                    element(
-                      "span",
-                      { className: classes("muted small") },
-                      t("{count} 字符", { count: wordCount.value }),
-                    ),
-                  ),
+                  !isThread && <DocumentIntro
+                    title={String(values.value.title ?? "")}
+                    description={String(values.value.description ?? "")}
+                    required={isTopic}
+                    canSummarize={!busy.value && !!body.value.trim() && !!documentLanguage.value}
+                    onTitle={title => { values.value.title = title; }}
+                    onDescription={description => { values.value.description = description; }}
+                    onSummarize={() => openAi("summary")}
+                  />,
+                  <WritingToolbar mode={mode.value} count={wordCount.value} busy={busy.value}
+                    compact={!!props.embedded} shortcode={shortcode.value}
+                    hidden={isThread && !threadAdvanced.value && mode.value === "source"}
+                    onModeChange={changeMode} onImage={chooseImage} />,
                   shortcode.value
                     ? element(
                         "p",
@@ -1582,9 +1481,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                   element(
                     "div",
                     { className: classes("list-footer") },
-                    dirty.value
-                      ? t("有未保存的更改，已在此浏览器备份")
-                      : t(revision.value ? "已保存" : "尚未保存"),
+                    saveState(),
                   ),
                 ),
                 props.embedded ? element(
@@ -1593,22 +1490,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     "aria-label": t("动态设置"),
                     className: classes("composer-tools"),
                   },
-                  element(
-                    "button",
-                    {
-                      disabled: busy.value || mode.value !== "source",
-                      title:
-                        mode.value !== "source"
-                          ? t("切换到 Markdown 源码后插入图片")
-                          : t("从仓库选择图片插入正文"),
-                      className: classes("composer-tool"),
-                      onClick: domEvent(($event: Event) => {
-                        chooseImage();
-                      }),
-                    },
-                    element(Icon, { name: "image", size: 17 }),
-                    t("图片"),
-                  ),
+                  <ImageAction mode={mode.value} compact busy={busy.value} onImage={chooseImage} />,
                   element(ChoiceSelect, {
                     compact: true,
                     icon: "tag",
@@ -1649,7 +1531,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     onClick={() => { threadAdvanced.value = !threadAdvanced.value; }}>
                     {t("更多选项")}
                   </ContentGroupToggle>,
-                  <button type="button" className="primary composer-send"
+                  <Action tone="primary" className="primary composer-send"
                     disabled={emptyThread.value || busy.value || translating.value || creatingTopic.value || aiWorking.value || saveMode.value === "branch"}
                     title={t(canPublishThread.value ? "发布动态" : "设为可发布")}
                     onClick={() => {
@@ -1657,7 +1539,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                       else void save({ draft: false });
                     }}>
                     {t(canPublishThread.value ? "发布" : "设为可发布")}
-                  </button>,
+                  </Action>,
                 ) : null,
                 element(
                   "aside",
@@ -1683,9 +1565,10 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                       }),
                     },
                     !props.embedded ? element("h2", null, t("内容属性")) : null,
-                    articleTabs && fileActions(),
-                    articleTabs && autosaveControl(),
-                    isLocalized && <div className="row thread-status-actions">
+                    !props.embedded && fileActions(),
+                    !props.embedded && autosaveControl(),
+                    isLocalized && (!props.embedded || !values.value.draft || canPublishThread.value) &&
+                    <div className="row thread-status-actions">
                       <button type="button" className="text-button" disabled={busy.value || emptyThread.value}
                         onClick={() => void save({ draft: values.value.draft === false })}>
                         {t(values.value.draft === false ? "转为草稿" : "设为可发布")}
@@ -1694,41 +1577,12 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                         <button type="button" className="text-button" disabled={busy.value || emptyThread.value}
                           onClick={() => void publishThread()}>{t("发布动态")}</button>}
                     </div>,
-                    !isLocalized
-                      ? element(
-                          "label",
-                          {
-                            className: classes(
-                              "field checkbox-field form-switch",
-                            ),
-                          },
-                          element("input", {
-                            checked: !!values.value.draft,
-                            type: "checkbox",
-                            role: "switch",
-                            disabled: busy.value,
-                            onChange: domEvent(($event: Event) => {
-                              values.value.draft = (
-                                $event.target as HTMLInputElement
-                              ).checked;
-                            }),
-                          }),
-                          element("span", null, t("保留为草稿")),
-                        )
-                      : null,
+                    !isLocalized && <SwitchField label={t("保留为草稿")} disabled={busy.value}
+                      checked={!!values.value.draft} onChange={draft => { values.value.draft = draft; }} />,
                     isLocalized && !props.embedded
                       ? element(
                           Fragment,
                           null,
-                          !isThread && element(
-                            "span",
-                            {
-                              className: classes("badge", {
-                                draft: values.value.draft,
-                              }),
-                            },
-                            t(values.value.draft ? "草稿" : nonDraftStatusLabel(isThread)),
-                          ),
                           isThread && !props.embedded
                             ? <ContentGroupToggle className="text-button thread-advanced" expanded={threadAdvanced.value}
                                 onClick={() => { threadAdvanced.value = !threadAdvanced.value; }}>
@@ -1760,142 +1614,26 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                             "div",
                             { className: classes("thread-properties-heading") },
                             element("h3", null, t("发布设置")),
-                            element(
-                              "span",
-                              {
-                                className: classes("thread-properties-state", {
-                                  draft: values.value.draft,
-                                }),
-                              },
-                              element("i", { "aria-hidden": "true" }),
-                              t(values.value.draft ? "草稿" : nonDraftStatusLabel(isThread)),
-                            ),
+                            publicationState(),
                           ),
-                          element(
-                            "div",
-                            {
-                              className: classes("thread-properties-fields"),
-                              style: Object.assign(
-                                {},
-                                {
-                                  display: threadAdvanced.value
-                                    ? undefined
-                                    : "none",
-                                },
-                              ),
-                            },
-                            element(
-                              "label",
-                              {
-                                className: classes(
-                                  "field field-inline thread-title-field",
-                                ),
-                              },
-                              element("span", null, t("标题")),
-                              element("input", {
-                                value: values.value.title ?? "",
-                                placeholder: t("可选，给这条动态起个标题"),
-                                onInput: domEvent(($event: Event) => {
-                                  values.value.title = (
-                                    $event.target as HTMLInputElement
-                                  ).value;
-                                }),
-                              }),
-                            ),
-                            element(PublicationDateField, {
-                              modelValue: values.value.date,
-                              disabled: busy.value,
-                              onUpdateModelValue: (($event) => {
-                                values.value.date = $event;
-                              }) satisfies EventHandler<
-                                typeof PublicationDateField,
-                                "onUpdateModelValue"
-                              >,
-                            }),
-                          ),
-                          element(
-                            "div",
-                            {
-                              className: classes("thread-properties-switches"),
-                              style: Object.assign(
-                                {},
-                                {
-                                  display: threadAdvanced.value
-                                    ? undefined
-                                    : "none",
-                                },
-                              ),
-                            },
-                            element(
-                              "label",
-                              {
-                                className: classes(
-                                  "field checkbox-field form-switch thread-property-toggle",
-                                ),
-                              },
-                              element("input", {
-                                type: "checkbox",
-                                role: "switch",
-                                "aria-label": t("允许评论"),
-                                checked: !values.value["extra.disable_comment"],
-                                onChange: domEvent(($event: Event) => {
-                                  values.value["extra.disable_comment"] = !(
-                                    $event.target as HTMLInputElement
-                                  ).checked;
-                                }),
-                              }),
-                              element("span", null, t("允许评论")),
-                            ),
-                            element(
-                              "label",
-                              {
-                                className: classes(
-                                  "field checkbox-field form-switch thread-property-toggle",
-                                ),
-                              },
-                              element("input", {
-                                checked: !!values.value["extra.ai_translation"],
-                                type: "checkbox",
-                                role: "switch",
-                                "aria-label": t("AI 翻译"),
-                                onChange: domEvent(($event: Event) => {
-                                  values.value["extra.ai_translation"] = (
-                                    $event.target as HTMLInputElement
-                                  ).checked;
-                                }),
-                              }),
-                              element("span", null, t("AI 翻译")),
-                            ),
-                          ),
+                          threadAdvanced.value && <ThreadPublishFields
+                            title={String(values.value.title ?? "")} date={values.value.date}
+                            disabled={busy.value} comments={!values.value["extra.disable_comment"]}
+                            translated={!!values.value["extra.ai_translation"]}
+                            onTitle={title => { values.value.title = title; }}
+                            onDate={date => { values.value.date = date; }}
+                            onComments={allowed => { values.value["extra.disable_comment"] = !allowed; }}
+                            onTranslated={translated => { values.value["extra.ai_translation"] = translated; }}
+                          />,
                         )
                       : null,
                     supportsTranslation
                       ? element(
                           Fragment,
                           null,
-                          !props.embedded
-                            ? element(
-                                "label",
-                                {
-                                  className: classes(
-                                    "field checkbox-field form-switch",
-                                  ),
-                                },
-                                element("input", {
-                                  checked:
-                                    !!values.value["extra.ai_translation"],
-                                  type: "checkbox",
-                                  role: "switch",
-                                  onChange: domEvent(($event: Event) => {
-                                    values.value["extra.ai_translation"] = (
-                                      $event.target as HTMLInputElement
-                                    ).checked;
-                                  }),
-                                }),
-                                element("span", null, t("AI 翻译")),
-                              )
-                            : null,
-
+                          !props.embedded && <SwitchField label={t("AI 翻译")}
+                            checked={!!values.value["extra.ai_translation"]}
+                            onChange={translated => { values.value["extra.ai_translation"] = translated; }} />,
                           aiEditPrompt.value
                             ? element(
                                 "div",
@@ -1938,22 +1676,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                             ? element(
                                 "div",
                                 { className: classes("ai-review") },
-                                element(
-                                  "span",
-                                  {
-                                    className: classes("badge", {
-                                      draft:
-                                        !values.value[
-                                          "extra.translation_reviewed"
-                                        ],
-                                    }),
-                                  },
-                                  t(
-                                    values.value["extra.translation_reviewed"]
-                                      ? "译文已审核"
-                                      : "译文待审核",
-                                  ),
-                                ),
+                                <StatusBadge status={values.value["extra.translation_reviewed"] ? "译文已审核" : "译文待审核"} />,
                                 !values.value["extra.translation_reviewed"]
                                   ? element(
                                       "button",
@@ -2204,9 +1927,7 @@ const DocumentEditor: StudioComponent<Props, Events> = component<Props, Events>(
                     element(
                       "span",
                       { className: classes("muted small") },
-                      dirty.value
-                        ? t("有未保存的更改，已在此浏览器备份")
-                        : t(revision.value ? "已保存" : "尚未保存"),
+                      saveState(),
                     ),
                     element(
                       "button",

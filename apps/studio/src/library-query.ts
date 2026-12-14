@@ -1,0 +1,47 @@
+import { displayTitle, sortLibrary } from '../shared/library';
+import type { ArticleSummary } from '../shared/types';
+import type { LibraryKind, LibrarySort } from './library-state';
+
+export function matchesLibraryItem(
+  item: ArticleSummary,
+  query: string,
+  status: string,
+  labels: string[] = [],
+) {
+  if (status === 'invalid' && !item.error) return false;
+  if (status === 'group' && (item.error || item.render !== false)) return false;
+  if (status === 'draft' && (item.error || item.render === false || !item.draft)) return false;
+  if (status === 'published' && (item.error || item.render === false || item.draft)) return false;
+  if (!query) return true;
+  const fields = [item.title, item.description, item.path, ...item.tags, ...item.categories, ...labels];
+  return fields.some((field) => field?.toLowerCase().includes(query));
+}
+
+const titles = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
+
+function sortTitle(item: ArticleSummary) {
+  if (item.kind === 'thread' || item.kind === 'topic') return item.title || item.description || item.path;
+  return displayTitle(item);
+}
+
+export function orderLibrary(items: ArticleSummary[], kind: LibraryKind, order: LibrarySort) {
+  if (order === 'default' && kind !== 'thread' && kind !== 'topic') return sortLibrary(items, kind);
+  if (order === 'title' || order === 'title-desc') {
+    const direction = order === 'title' ? 1 : -1;
+    return [...items].sort(
+      (left, right) =>
+        direction * titles.compare(sortTitle(left), sortTitle(right)) || left.path.localeCompare(right.path),
+    );
+  }
+
+  const timestamp = (item: ArticleSummary) =>
+    Date.parse(order === 'updated' ? item.updated || item.date : item.date);
+  return [...items].sort((left, right) => {
+    const leftTime = timestamp(left);
+    const rightTime = timestamp(right);
+    // Undated entries always follow dated entries, including in ascending order.
+    if (Number.isNaN(leftTime) !== Number.isNaN(rightTime)) return Number.isNaN(leftTime) ? 1 : -1;
+    const difference = order === 'oldest' ? leftTime - rightTime : rightTime - leftTime;
+    return difference || left.path.localeCompare(right.path);
+  });
+}
