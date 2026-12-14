@@ -1,7 +1,12 @@
+import {
+  Action,
+  StatusBadge,
+  TaskHeader,
+  TaskRow,
+  type StatusLabel,
+} from '../src/components';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { StatusBadge, type StatusLabel } from '../src/components/design/StatusBadge';
-import { Action, TaskHeader, TaskRow } from '../src/components/design/Controls';
 import './studio.css';
 
 const meta = { title: 'Components/Status' } satisfies Meta;

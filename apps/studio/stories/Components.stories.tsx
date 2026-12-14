@@ -1,21 +1,28 @@
-import { WorkspaceFiles } from '../src/components/WorkspaceFiles';
+import {
+  Action,
+  ContentGroupSummary,
+  ContentGroupToggle,
+  ErrorNotice,
+  FormField,
+  LoadingState,
+  Modal,
+  PublicationDateField,
+  SaveButton,
+  SelectionField,
+  SettingsSection,
+  StudioMenu,
+  TaskHeader,
+  TaskRow,
+  Toast,
+  ValueEditor,
+  WorkspaceFiles,
+} from '../src/components';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Action, SettingsSection, TaskHeader, TaskRow } from '../src/components/design/Controls';
-import { StudioMenu } from '../src/components/design/StudioMenu';
-import type { Destination } from '../src/components/design/navigation';
-import { ContentGroupSummary, ContentGroupToggle } from '../src/components/ContentGroup';
-import { ErrorNotice } from '../src/components/ErrorNotice';
-import LoadingState from '../src/components/LoadingState';
-import Modal from '../src/components/Modal';
-import SaveButton from '../src/components/SaveButton';
-import FormField from '../src/components/FormField';
-import ValueEditor from '../src/components/ValueEditor';
-import SelectionField from '../src/components/SelectionField';
-import PublicationDateField from '../src/components/PublicationDateField';
+import { studioMenuGroups } from '../src/components/design/navigation';
 import type { Json } from '../shared/types';
 import type { SaveMode } from '../shared/save';
-import { blogStyleFields } from '../shared/settings';
+import { blogStyleFields, settingsSchemas } from '../shared/settings';
 import './studio.css';
 
 const meta = {
@@ -40,10 +47,11 @@ export const Button = {
 };
 
 function MenuExample() {
-  const [current, setCurrent] = useState<Destination>('style');
+  const [current, setCurrent] = useState('theme');
+  const groups = studioMenuGroups({ groups: settingsSchemas, workspace: true });
   return (
-    <div className="spec-menu-sample card">
-      <StudioMenu current={current} onNavigate={setCurrent} />
+    <div className="spec-menu-sample card ws-menu">
+      <StudioMenu groups={groups} current={current} onNavigate={setCurrent} />
     </div>
   );
 }
@@ -216,6 +224,7 @@ function StatusExample() {
       )}
       {state === '正常' && (
         <div className="card">
+          <Toast>内容已加载</Toast>
           <TaskRow
             title="从写作到发布，一个非常长的标题也应在窄屏完整换行"
             detail="简体中文"

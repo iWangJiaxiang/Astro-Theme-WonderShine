@@ -1,5 +1,7 @@
 // Application copy only. Site content and stored configuration values are never translated.
 export const english: Record<string, string> = {
+  "查找菜单": "Find a menu item",
+  "未找到菜单，请尝试其他名称。": "No menu items found. Try another name.",
   "清空搜索": "Clear search",
   "打开": "Open",
   "编辑": "Edit",

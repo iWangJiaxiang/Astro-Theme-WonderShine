@@ -1,10 +1,12 @@
+import {
+  Action,
+  ContentLibrary,
+  LocalizedContentLibrary,
+  Modal,
+} from '../src/components';
 import { useState } from 'react';
 import type { ArticleSummary } from '../shared/types';
 import { session, setApiTransport } from '../src/api';
-import ContentLibrary from '../src/components/ContentLibrary';
-import LocalizedContentLibrary from '../src/components/LocalizedContentLibrary';
-import Modal from '../src/components/Modal';
-import { Action } from '../src/components/design/Controls';
 import { locale, setLocale } from '../src/i18n';
 import type { LibraryKind } from '../src/library-state';
 import { saveContext } from '../src/save-preferences';

@@ -1,51 +1,74 @@
-// Navigation labels describe the task. IDs are independent of the storage schema.
 export const navigation = [
-  { title: '创作', icon: 'pen', items: {
-    home: '工作台', article: '文章', thread: '动态', topic: '话题', collection: '合集',
-    taxonomies: '标签与分类', media: '媒体库',
-  } },
-  { title: '页面与布局', icon: 'file', items: {
-    page: '全部页面', recommendations: '首页与推荐', activity: '动态与时间线',
-    about: '关于页', friends: '友链页', equipment: '装备页', music: '音乐页',
-    wechat: '公众号页', navigation: '导航与页脚', sidebar: '侧栏与归档', post: '文章布局',
-  } },
-  { title: '站点设置', icon: 'globe', items: {
-    site: '基本信息与语言', identity: '品牌与作者', style: '博客外观', robots: '搜索收录',
-    feeds: '订阅与分发', integrations: '搜索、评论与统计', tools: '阅读工具',
-  } },
-  { title: '发布与维护', icon: 'sync', items: {
-    workspace: '工作区与发布', version: '主题版本',
-  } },
-  { title: '个人设置与帮助', icon: 'user', items: {
-    appearance: 'Studio 外观与语言', account: '账号与调试', help: '使用指南',
-  } },
-] as const;
+  { id: 'home', label: '工作台', icon: 'home' },
+  { id: 'article', label: '文章', icon: 'pen' },
+  { id: 'thread', label: '动态', icon: 'thread' },
+  { id: 'topic', label: '话题管理', icon: 'tag' },
+  { id: 'collection', label: '合集管理', icon: 'book' },
+  { id: 'page', label: '页面', icon: 'file' },
+  { id: 'media', label: '媒体库', icon: 'image' },
+  { id: 'native-ai', label: '客户端 API 设置', icon: 'star' },
+  { id: 'workspace', label: '工作区同步', icon: 'globe' },
+  { id: 'help', label: '使用指南', icon: 'help' },
+];
 
-type KeysOfUnion<Group> = Group extends { items: infer Items } ? keyof Items : never;
-export type Destination = KeysOfUnion<typeof navigation[number]>;
-
-export const destinations = navigation.flatMap(group =>
-  Object.entries(group.items).map(([id, label]) => ({
-    id: id as Destination, label, group: group.title, icon: group.icon,
-  })),
+export const primaryNavigation = navigation.filter(item =>
+  ['home', 'article', 'thread', 'media'].includes(item.id),
 );
 
-export function settingsDestination(group: string, path: string): Destination {
-  if (path.startsWith('extra.feed.')) return 'feeds';
-  if (path === 'extra.site.author.about_image') return 'about';
-  if (/^extra\.site\.(author\.avatar|logo|favicon|default_cover)$/.test(path)) return 'identity';
-  if (path.startsWith('extra.theme.')) return 'version';
-  switch (group) {
-    case 'site': case 'robots': case 'navigation': case 'taxonomies': case 'activity':
-    case 'recommendations': case 'about': case 'friends': return group;
-    case 'theme': return 'style';
-    case 'page-about-profile': case 'page-about-skills': case 'page-about-reward': return 'about';
-    case 'page-equipment-header': case 'page-equipment-items': return 'equipment';
-    case 'page-friends-layout': case 'page-friends-static': return 'friends';
-    case 'page-music': return 'music';
-    case 'page-wechat': return 'wechat';
-    case 'page-archives': return 'sidebar';
-    case 'page-subscribe': return 'feeds';
-    default: throw new Error('请为设置组指定菜单位置 ' + group);
+const settingIcons: Record<string, string> = {
+  site: 'globe',
+  robots: 'search',
+  navigation: 'menu',
+  friends: 'link',
+  about: 'user',
+  taxonomies: 'tag',
+  recommendations: 'star',
+  activity: 'thread',
+  theme: 'palette',
+};
+
+export interface MenuGroup<Id extends string = string> {
+  label: string;
+  accessibleName?: string;
+  items: { id: Id; label: string; icon: string }[];
+}
+
+interface MenuOptions {
+  groups: { id: string; title: string }[];
+  workspace?: boolean;
+  nativeAi?: boolean;
+}
+
+export function studioMenuGroups(options: MenuOptions | null, more = false): MenuGroup[] {
+  const available = navigation.filter(item => {
+    if (more && primaryNavigation.includes(item)) return false;
+    if (item.id === 'workspace') return options?.workspace;
+    if (item.id === 'native-ai') return options?.nativeAi;
+    return true;
+  });
+  for (const group of options?.groups ?? []) {
+    if (group.id === 'appearance') continue;
+    available.push({ id: group.id, label: group.title, icon: settingIcons[group.id] || 'file' });
   }
+
+  const routes = new Map(available.map(item => [item.id, item]));
+  function take(ids: string[]) {
+    return ids.flatMap(id => {
+      const item = routes.get(id);
+      routes.delete(id);
+      return item ? [item] : [];
+    });
+  }
+
+  const writing = take(['home', 'article', 'thread', 'topic', 'collection', 'taxonomies', 'media']);
+  const pages = take(['page', 'recommendations', 'activity', 'about', 'friends', 'navigation']);
+  const site = take(['site', 'robots', 'theme', 'workspace']);
+  const tools = take(['native-ai', 'help']);
+  // Newly introduced settings remain accessible before they have a dedicated group.
+  return [
+    { label: '创作空间', accessibleName: '内容导航', items: writing },
+    { label: '页面与布局', items: pages },
+    { label: '站点管理', accessibleName: '站点设置', items: [...site, ...routes.values()] },
+    { label: '工具与帮助', items: tools },
+  ];
 }

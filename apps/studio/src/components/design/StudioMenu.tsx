@@ -1,44 +1,57 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { t } from '../../i18n';
+import { useSignals } from '../../reactivity';
 import Icon from '../Icon';
-import { navigation, destinations, type Destination } from './navigation';
-import './design.css';
+import { SearchField } from './Controls';
+import type { MenuGroup } from './navigation';
 
-type MenuProps = {
-  current: Destination;
-  onNavigate(id: Destination): void;
-};
+interface MenuProps<Id extends string> {
+  current: Id;
+  groups: MenuGroup<Id>[];
+  more?: boolean;
+  onNavigate(id: Id): void;
+}
 
-export function StudioMenu({ current, onNavigate }: MenuProps) {
+export function StudioMenu<Id extends string>({ current, groups, more, onNavigate }: MenuProps<Id>) {
+  useSignals();
   const [query, setQuery] = useState('');
-  const [expanded, setExpanded] = useState(() => destinations.find(item => item.id === current)?.group);
-  const search = query.trim().toLowerCase();
-  const matches = destinations.filter(item => (item.group + item.label).toLowerCase().includes(search));
+  const search = query.trim().toLocaleLowerCase();
+  const visible = groups.map(group => ({
+    ...group,
+    items: group.items.filter(item =>
+      (t(group.label) + ' ' + t(item.label)).toLocaleLowerCase().includes(search),
+    ),
+  })).filter(group => group.items.length > 0);
 
-  return <nav className="ws-menu" aria-label="Studio 主导航">
-    <label className="ws-search">
-      <Icon name="search" size={17} />
-      <input aria-label="查找菜单" type="search" placeholder="查找菜单" value={query}
-        onChange={event => setQuery(event.target.value)} />
-    </label>
-    {!matches.length && <p role="status">未找到菜单，请尝试其他名称。</p>}
-    {navigation.map(group => {
-      const items = matches.filter(item => item.group === group.title);
-      if (!items.length) return null;
-      const open = !!search || expanded === group.title;
-      return <section key={group.title}>
-        {search ? <h2>{group.title}</h2> :
-          <button type="button" aria-expanded={open}
-            onClick={() => setExpanded(open ? undefined : group.title)}>
-            <Icon name={group.icon} size={18} />{group.title}
-            <Icon name={open ? "minus" : "plus"} size={16} />
-          </button>}
-        {open && items.map(item =>
-          <button key={item.id} type="button" className="ws-child"
-            aria-current={current === item.id ? 'page' : undefined}
-            onClick={() => { setQuery(''); setExpanded(group.title); onNavigate(item.id); }}>
-            {item.label}
-          </button>)}
-      </section>;
-    })}
-  </nav>;
+  return (
+    <>
+      <SearchField label={t('查找菜单')} value={query} onChange={setQuery} />
+      {!visible.length && <p role="status">{t('未找到菜单，请尝试其他名称。')}</p>}
+      {visible.map((group, index) => {
+        const Heading = more && index === 0 ? 'h1' : 'p';
+        return (
+          <Fragment key={group.label}>
+            <Heading className="nav-label">{t(group.label)}</Heading>
+            <nav aria-label={t(group.accessibleName || group.label)}>
+              {group.items.map(item => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={current === item.id ? 'page' : undefined}
+                  className={current === item.id ? 'active' : undefined}
+                  onClick={() => {
+                    setQuery('');
+                    onNavigate(item.id);
+                  }}
+                >
+                  <Icon name={item.icon} size={18} />
+                  {t(item.label)}
+                </button>
+              ))}
+            </nav>
+          </Fragment>
+        );
+      })}
+    </>
+  );
 }

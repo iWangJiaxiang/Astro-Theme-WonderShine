@@ -4,7 +4,7 @@ import demoConfig from '../../../examples/demo/config.toml?raw';
 import demoData from '../../../examples/demo/data.toml?raw';
 import { settingsSchemas, documentFields, supportsLanguageSettings } from '../shared/settings';
 import { pageSettingsSchemas } from '../shared/page-settings';
-import { settingsDestination, type Destination } from '../src/components/design/navigation';
+import { settingsDestination, type Destination } from './catalog-navigation';
 
 export type CatalogEntry = {
   path: string;

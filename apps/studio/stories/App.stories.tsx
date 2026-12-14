@@ -1,0 +1,37 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import App from '../src/App';
+import { LoginView, LocalizedSettings, SettingsView } from '../src/components';
+import { prepareStudio } from './studio-fixture';
+
+const meta = {
+  title: 'Design/Application',
+  beforeEach: () => prepareStudio(false, true),
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Workspace: Story = {
+  name: '工作台与正式导航',
+  render: () => <App />,
+};
+
+export const Mobile: Story = {
+  ...Workspace,
+  name: '手机导航与更多',
+  globals: { viewport: { value: '390', isRotated: false } },
+};
+
+export const Login: Story = {
+  name: '登录与语言切换',
+  render: () => <LoginView />,
+};
+
+export const Site: Story = {
+  name: '站点设置',
+  render: () => <main className="main-content"><SettingsView group="site" /></main>,
+};
+
+export const Activity: Story = {
+  name: '动态设置与语言覆盖',
+  render: () => <main className="main-content"><LocalizedSettings group="activity" /></main>,
+};

@@ -7,7 +7,7 @@ import { ErrorDetails } from '../ErrorNotice';
 import Icon from '../Icon';
 import LibraryFilters, { ClearLibraryFilters, type FilterProps } from '../LibraryFilters';
 import LoadingState from '../LoadingState';
-import { Action } from './Controls';
+import { Action, SearchField } from './Controls';
 import { ContentStatus } from './StatusBadge';
 
 interface HeaderProps {
@@ -74,35 +74,17 @@ export function LibraryList(props: ListProps) {
   const filtered = !!props.search.trim() || props.status !== 'all';
   const scope = kind === 'collection' ? t(filtered ? '全部层级' : '当前层级') : '';
   const emptyText = kind === 'topic' ? '暂无话题' : kind === 'thread' ? '暂无动态' : '这里还没有内容';
-  function clearSearch() {
-    props.onSearch('');
-    document.getElementById(searchId)?.focus();
-  }
-
   return (
     <div className="card list-card" aria-busy={loading}>
       <div className="library-toolbar">
-        <div className="search-box">
-          <Icon name="search" size={18} />
-          <input
-            type="search"
-            id={searchId}
-            aria-label={t('搜索内容')}
-            placeholder={t(placeholders[kind])}
-            value={props.search}
-            onChange={(event) => props.onSearch(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && props.search && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                event.stopPropagation();
-                clearSearch();
-              }
-            }}
-          />
-          {props.search && (
-            <Action tone="quiet" icon="close" aria-label={t('清空搜索')} onClick={clearSearch} />
-          )}
-        </div>
+        <SearchField
+          id={searchId}
+          className="search-box"
+          label={t('搜索内容')}
+          placeholder={t(placeholders[kind])}
+          value={props.search}
+          onChange={props.onSearch}
+        />
         <LibraryFilters {...props} />
         {!loading && !failed && (
           <div className="result-summary">

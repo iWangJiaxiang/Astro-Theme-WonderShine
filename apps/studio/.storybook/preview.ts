@@ -1,14 +1,5 @@
 import type { Preview } from '@storybook/react-vite';
-import '../src/style.css';
-import '../src/forms.css';
-import '../src/composer.css';
-import '../src/workspace.css';
-import '../src/creation-tools.css';
-import '../src/surfaces.css';
-import '../src/components/design/editor.css';
-import '../src/components/design/library.css';
-import '../src/components/design/disclosure.css';
-import '../src/accessibility.css';
+import '../src/studio.css';
 import { setLocale } from '../src/i18n';
 
 setLocale('zh-CN');
@@ -38,7 +29,7 @@ const preview: Preview = {
   ],
   parameters: {
     layout: 'fullscreen',
-    options: { storySort: { order: ['Design', 'Patterns', 'Components'] } },
+    options: { storySort: { order: ['Components', 'Lists', 'Editors', 'Patterns', 'Design'] } },
     viewport: {
       options: Object.fromEntries(
         [320, 390, 760, 761, 768, 1024, 1440].map((width) => [

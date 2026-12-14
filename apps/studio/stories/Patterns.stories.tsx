@@ -1,8 +1,11 @@
+import {
+  Action,
+  FormField,
+  TaskHeader,
+} from '../src/components';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Action, TaskHeader } from '../src/components/design/Controls';
 import { LibraryExample, prepareLibrary } from './LibraryExample';
-import FormField from '../src/components/FormField';
 import { settingsSchemas } from '../shared/settings';
 import type { Json } from '../shared/types';
 import './studio.css';

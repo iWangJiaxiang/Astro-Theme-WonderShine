@@ -1,5 +1,5 @@
 import { StatusBadge, type StatusLabel } from './StatusBadge';
-import { useId, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { t } from '../../i18n';
 import { useSignals } from '../../reactivity';
 import Icon from '../Icon';
@@ -32,6 +32,46 @@ export function Action({
       {icon && <Icon name={icon} size={17} />}
       {busy ? t('处理中…') : children}
     </button>
+  );
+}
+
+interface SearchFieldProps {
+  id?: string;
+  className?: string;
+  label: string;
+  placeholder?: string;
+  value: string;
+  onChange(value: string): void;
+}
+
+export function SearchField({ id, className = 'ws-search', label, placeholder, value, onChange }: SearchFieldProps) {
+  useSignals();
+  const input = useRef<HTMLInputElement>(null);
+  function clear() {
+    onChange('');
+    input.current?.focus();
+  }
+
+  return (
+    <div className={className}>
+      <Icon name="search" size={18} />
+      <input
+        ref={input}
+        id={id}
+        type="search"
+        aria-label={label}
+        placeholder={placeholder ?? label}
+        value={value}
+        onChange={event => onChange(event.currentTarget.value)}
+        onKeyDown={event => {
+          if (event.key !== 'Escape' || !value || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          event.stopPropagation();
+          clear();
+        }}
+      />
+      {value && <Action tone="quiet" icon="close" aria-label={t('清空搜索')} onClick={clear} />}
+    </div>
   );
 }
 

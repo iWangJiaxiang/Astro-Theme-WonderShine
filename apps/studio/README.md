@@ -91,9 +91,11 @@ React/Tauri architecture, connection modes, build commands and verified limitati
 
 | 开发任务 | Storybook 入口 |
 | --- | --- |
+| 按名称或用途搜索共享组件 | Components / Directory |
+| 正式工作台、菜单、登录、站点设置 | Design / Application |
 | 按钮、折叠、表单、选择、弹窗、保存 | Components / Library |
 | 发布状态、保存状态和缓存提示 | Components / Status |
-| 菜单、工作台、主题配置索引 | Design / Studio |
+| 主题配置索引与分组方案 | Design / Studio |
 | 列表、筛选、排序、分页、异常数据 | Lists / Studio |
 | 编辑器、动态、媒体库、长标题和保存失败 | Editors / Studio |
 

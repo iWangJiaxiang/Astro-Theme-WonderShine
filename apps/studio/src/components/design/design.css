@@ -1,4 +1,4 @@
-.ws-action, .ws-menu button, .ws-row, .ws-search {
+.ws-action, .ws-menu nav button, .ws-row, .ws-search {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -34,13 +34,15 @@
 .ws-heading h1 { font-size: var(--studio-page-title); margin: 0; }
 .ws-heading p, .ws-row small { display: block; color: var(--studio-muted); font-size: 13px; }
 .ws-heading p { margin: 0 0 6px; }
-.ws-menu button, .ws-row { width: 100%; text-align: left; padding: 10px 12px; }
-.ws-menu button { border-radius: 9px; font-weight: 600; }
-.ws-menu h2 { margin: 20px 12px 6px; font-size: 14px; }
-.ws-menu section + section { margin-top: 6px; }
-.ws-menu button svg:last-child { margin-left: auto; }
-.ws-menu .ws-child { padding-left: 40px; font-weight: 400; }
-.ws-menu [aria-current=page], .ws-menu button:hover, .ws-row:hover {
+.ws-menu nav button, .ws-row { width: 100%; text-align: left; padding: 10px 12px; }
+.ws-menu nav button { border-radius: 9px; font-weight: 600; }
+.ws-menu .nav-label {
+  margin: 18px 12px 6px;
+  color: var(--studio-muted);
+  font-size: 13px;
+}
+.ws-menu nav { display: grid; }
+.ws-menu [aria-current=page], .ws-menu nav button:hover, .ws-row:hover {
   background: color-mix(in srgb, var(--wjx-theme) 8%, var(--studio-card));
   color: var(--studio-choice-ink);
 }
@@ -63,3 +65,19 @@
   .ws-heading { margin-bottom: 20px; }
   .ws-row { padding: 14px; gap: 8px; }
 }
+.ws-search input::-webkit-search-cancel-button { display: none; }
+.ws-search > svg { flex: none; }
+.ws-search .ws-action {
+  flex: none;
+  min-width: var(--studio-touch-target, 32px);
+  min-height: var(--studio-touch-target, 32px);
+  padding: 0;
+  color: var(--studio-muted);
+}
+.sidebar-navigation .ws-search,
+.more-groups .ws-search {
+  margin: 4px 0 12px;
+  padding-inline: 9px;
+  gap: 6px;
+}
+.sidebar-navigation .ws-search input { font-size: 14px; }

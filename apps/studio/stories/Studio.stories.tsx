@@ -1,12 +1,17 @@
-import { ContentGroupSummary } from '../src/components/ContentGroup';
-import { BrandMark } from '../src/components/design/BrandMark';
+import {
+  Action,
+  BrandMark,
+  ContentGroupSummary,
+  Icon,
+  Modal,
+  SearchField,
+  StudioMenu,
+  TaskHeader,
+  TaskRow,
+} from '../src/components';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useRef, useState } from 'react';
-import { Action, TaskHeader, TaskRow } from '../src/components/design/Controls';
-import { destinations, type Destination } from '../src/components/design/navigation';
-import { StudioMenu } from '../src/components/design/StudioMenu';
-import Modal from '../src/components/Modal';
-import Icon from '../src/components/Icon';
+import { navigation, destinations, type Destination } from './catalog-navigation';
 import { catalog, metadata, studioFields, type CatalogEntry } from './catalog';
 import './studio.css';
 
@@ -65,10 +70,12 @@ function Catalog() {
   return <main className="spec-page">
     <TaskHeader title="配置索引" scope="新菜单归属 · 展开查看现有入口和文件" />
     <p>共 {studioFields.length} 个独立表单字段，{metadata.length} 个文稿属性。结构化列表按容器计，文件配置取自主题默认值、演示站和渲染器。</p>
-    <label className="ws-search"><Icon name="search" size={18} />
-      <input aria-label="搜索配置" placeholder="搜索标签、原入口、路径或文件" type="search"
-        value={query} onChange={event => setQuery(event.target.value)} />
-    </label>
+    <SearchField
+      label="搜索配置"
+      placeholder="搜索标签、原入口、路径或文件"
+      value={query}
+      onChange={setQuery}
+    />
     <div className="row">{options.map(option =>
       <Action key={option} aria-pressed={mode === option} tone={mode === option ? 'primary' : 'secondary'}
         onClick={() => setMode(option)}>{option}</Action>)}</div>
@@ -94,7 +101,18 @@ function Studio({ start = 'home' }: { start?: Destination }) {
       window.scrollTo(0, 0);
     });
   }
-  const menu = <StudioMenu key={destination.group} current={current} onNavigate={navigate} />;
+  const menu = (
+    <div className="ws-menu">
+      <StudioMenu
+        current={current}
+        groups={navigation.map(group => ({
+          label: group.title,
+          items: destinations.filter(item => item.group === group.title),
+        }))}
+        onNavigate={navigate}
+      />
+    </div>
+  );
   return <div className="spec-shell">
     <aside>
       <div className="spec-brand"><BrandMark /><span>WonderShine<br />Studio</span></div>
