@@ -1,0 +1,16 @@
+:root {
+  --sl-color-accent-low: #192959;
+  --sl-color-accent: #546eff;
+  --sl-color-accent-high: #b9c9ff;
+  --sl-content-width: 48rem;
+  --sl-font: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #e6ebff;
+  --sl-color-accent: #425aef;
+  --sl-color-accent-high: #24379b;
+}
+.site-title img { width: 2rem; height: 2rem; }
+.sl-markdown-content { line-height: 1.85; overflow-wrap: anywhere; }
+.sl-markdown-content section { margin-block: 2rem; }
+.sl-markdown-content .sl-link-card { border-radius: 0.85rem; }

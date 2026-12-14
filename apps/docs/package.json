@@ -1,0 +1,17 @@
+{
+  "name": "@wondershine/docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node prepare-guides.mjs",
+    "dev": "astro dev",
+    "prebuild": "node prepare-guides.mjs",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "7.4.0",
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.0"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@wondershine/website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "astro": "7.5.0",
+    "motion": "15.0.2",
+    "tailwindcss": "4.3.5"
+  }
+}

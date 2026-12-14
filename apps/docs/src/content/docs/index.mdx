@@ -1,0 +1,24 @@
+---
+title: 作者指南
+description: 从搭建独立博客到用 WonderShine Studio 写作、保存与部署。
+tableOfContents: false
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+import { groups } from '../../../guides.mjs';
+import { websiteRoot } from '../../../../public-sites.mjs';
+
+第一次来？从最小的 Starter 开始。已经有博客？直接打开 Studio 写一篇草稿。
+
+{groups.map(group => (
+  <section>
+    <h2>{group.label}</h2>
+    <CardGrid>
+      {group.items.map(guide => (
+        <LinkCard title={guide.label} description={guide.description} href={import.meta.env.BASE_URL + guide.slug + '/'} />
+      ))}
+    </CardGrid>
+  </section>
+))}
+
+<a href={websiteRoot}>← 返回 WonderShine 官网</a>

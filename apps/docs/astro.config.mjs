@@ -1,0 +1,27 @@
+import { defineConfig } from 'astro/config';
+import { unified } from '@astrojs/markdown-remark';
+import starlight from '@astrojs/starlight';
+import { docsRoot, repository, siteOptions } from '../public-sites.mjs';
+import { groups, guideLinks } from './guides.mjs';
+
+export default defineConfig({
+  ...siteOptions(docsRoot),
+  trailingSlash: 'always',
+  markdown: { processor: unified({ remarkPlugins: [guideLinks] }) },
+  integrations: [
+    starlight({
+      title: 'WonderShine',
+      logo: { src: '../../assets/readme/logo.svg' },
+      locales: { root: { label: '简体中文', lang: 'zh-CN' } },
+      social: [{ icon: 'github', label: 'GitHub', href: repository }],
+      customCss: ['./src/docs.css'],
+      sidebar: [
+        { label: '作者指南', slug: '' },
+        ...groups.map(group => ({
+          label: group.label,
+          items: group.items.map(({ slug, label }) => ({ slug, label })),
+        })),
+      ],
+    }),
+  ],
+});
