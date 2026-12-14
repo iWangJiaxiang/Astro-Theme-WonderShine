@@ -103,6 +103,8 @@ Setup 中选择你的独立站点目录，并设置登录账号。App 的本地�
 | --- | --- |
 | `packages/theme/` | Astro Integration、页面、组件、配置与主题资源 |
 | [`packages/cli/`](packages/cli/README.md) | `wondershine build`、`check`、`verify` 和 Node.js API |
+| [`apps/website/`](apps/website/README.md) | 产品官网、Studio 介绍和下载 |
+| `apps/docs/` | Starlight 作者指南，复用仓库的 Markdown 文档 |
 | `apps/studio/` | React 创作中心、服务端适配与 Tauri App |
 | `examples/starter/` | 最小站点模板 |
 | `examples/demo/` | 示例站点 |

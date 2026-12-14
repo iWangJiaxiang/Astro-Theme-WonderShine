@@ -78,6 +78,7 @@ const note = '翻过最后一道山脊，风停了。太阳沉进云海，河流
 </script>
 <style>
   .notebook {
+    position: relative;
     width: min(100% - 3rem, 1050px);
     margin-inline: auto;
     border-radius: 24px;
@@ -117,7 +118,7 @@ const note = '翻过最后一道山脊，风停了。太阳沉进云海，河流
   article { padding: clamp(26px, 5vw, 64px); overflow-wrap: anywhere; }
   .byline { color: #e3e5ff; letter-spacing: .12em; font-size: .9rem; }
   .byline span { padding: 0 .6em; }
-  h2 { font-weight: 650; font-size: clamp(1.85rem, 3.3vw, 3rem); letter-spacing: -.035em; margin: 12px 0; line-height: 1.3; }
+  h2 { text-wrap: balance; font-weight: 650; font-size: clamp(1.85rem, 3.3vw, 3rem); letter-spacing: -.035em; margin: 12px 0; line-height: 1.3; }
   #excerpt { color: #ecefff; max-width: 38em; white-space: pre-wrap; line-height: 1.9; }
   form { padding: clamp(20px, 4vw, 42px); }
   .editor-header { justify-content: space-between; font-size: .9rem; color: #a8afd2; }
@@ -131,6 +132,7 @@ const note = '翻过最后一道山脊，风停了。太阳沉进云海，河流
     .toolbar { display: flex; padding: 10px 0; justify-content: center; }
     .dots, .sample { display: none; }
     .switcher button { padding: 7px 12px; font-size: .84rem; }
+    h2 { font-size: clamp(1.5rem, 6.5vw, 1.9rem); }
     .picture { width: 170%; left: -64%; }
     .picture::after { background: linear-gradient(transparent 15%,#090d36ed 83%); }
     article { padding: 24px 20px; }

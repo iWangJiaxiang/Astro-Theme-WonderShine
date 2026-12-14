@@ -73,6 +73,11 @@ async function checkViewport(browser, width, height) {
     await page.keyboard.press('a');
     await page.keyboard.up('Control');
     await page.keyboard.type('Hello WonderShine');
+    await page.evaluate(async () => {
+      document.querySelector('#playground').scrollIntoView({ behavior: 'instant', block: 'center' });
+      const animations = document.querySelector('#writer').getAnimations();
+      await Promise.all(animations.map(animation => animation.finished));
+    });
     await capture('writing');
     await page.click('#writer [type="submit"]');
     assert.equal(await page.$eval('#headline', element => element.textContent), 'Hello WonderShine');
@@ -80,7 +85,7 @@ async function checkViewport(browser, width, height) {
     await visit('/download/', 'download');
     await visit('/docs/', 'docs');
     await page.click('site-search [data-open-modal]');
-    const input = 'site-search input[type="search"]';
+    const input = 'site-search dialog input';
     await page.waitForSelector(input, { visible: true });
     await page.type(input, 'theme:install');
     await page.waitForSelector('site-search a[href*="getting-started"]', { visible: true });
@@ -102,9 +107,15 @@ async function checkViewport(browser, width, height) {
 
 const browser = await puppeteer.launch({ executablePath: process.env.STUDIO_TEST_BROWSER, headless: true });
 try {
+  const failures = [];
   for (const [width, height] of [[390, 844], [1440, 900]]) {
-    await checkViewport(browser, width, height);
+    try {
+      await checkViewport(browser, width, height);
+    } catch (error) {
+      failures.push(error);
+    }
   }
+  if (failures.length) throw new AggregateError(failures, 'Public site review failed');
 } finally {
   await browser.close();
 }
