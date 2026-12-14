@@ -277,7 +277,7 @@
         width: 100%;
         display: flex;
         position: relative;
-        padding: 0 12px;
+        padding: 0 var(--layout-gutter, 12px);
     }
 
     #page-header #nav #nav-right {

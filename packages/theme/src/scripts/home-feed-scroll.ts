@@ -91,14 +91,19 @@ export function bindFeedScroll(
       return;
     }
 
-    event.preventDefault();
     // Only suppress a decaying tail. Steady wheel ticks must work without a
     // pause or pointer movement as soon as the opening transition finishes.
     if (panel.hasAttribute('data-opening') || pixels < lastOpeningDelta) {
+      event.preventDefault();
       lastOpeningDelta = pixels;
       return;
     }
     lastOpeningDelta = 0;
+
+    // Once the feed is at the bottom, leave page scrolling to the browser.
+    // scrollTop can be fractional even though the two heights are rounded.
+    if (clip.scrollHeight - clip.clientHeight - clip.scrollTop <= 0.5) return;
+    event.preventDefault();
     scrollDown(pixels);
   }, { passive: false, signal });
 
