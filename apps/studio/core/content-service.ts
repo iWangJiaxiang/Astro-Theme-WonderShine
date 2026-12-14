@@ -44,7 +44,7 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
     if (path === expandedThreadCountPath && !isHomeThreadLimit(value, 1)) {
       throw new StudioError(400, '展开后的动态条数必须是正整数。');
     }
-    if (homeThreadFields.includes(field) && !isHomeThreadLimit(value)) {
+    if (field.kind === 'number' && homeThreadFields.includes(field) && !isHomeThreadLimit(value)) {
       throw new StudioError(400, '首页动态数量和行数必须是非负整数。');
     }
     if (path === 'equipment.groups') {

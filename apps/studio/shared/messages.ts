@@ -1350,6 +1350,8 @@ export const english: Record<string, string> = {
   "订阅链接": "Subscription links",
   "页面说明": "Page introductions",
   "首页动态": "Homepage threads",
+  "禁止展开首页动态": "Disable homepage thread expansion",
+  "开启后，桌面端和手机端始终保持收起。读者仍可点击「更多」查看全部动态。": "Keep the feed collapsed on desktop and mobile. Readers can still select “More” to see all threads.",
   "收起时的动态条数": "Collapsed thread limit",
   "展开后的动态条数": "Expanded thread limit",
   "首页最多展示的公开动态条数。请输入正整数，默认 8 条。": "Maximum number of recent public threads on the home page. Enter a positive whole number. Defaults to 8.",
