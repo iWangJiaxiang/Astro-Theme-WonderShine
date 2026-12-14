@@ -349,8 +349,15 @@ try {
  for(const layout of ['about','equipment','friends','music','wechat','archives','subscribe']){
   console.log('Opening page template', layout);
   await click('页面');
-  const pageRow = page.locator(`.content-row[data-path="content/pages/${layout}.md"]`);
-  await pageRow.click();
+  const pageRow = `.content-row[data-path="content/pages/${layout}.md"]`;
+  await page.waitForSelector(pageRow);
+  // Returning from an editor restores the previous scroll position. A partially
+  // visible row can be underneath the sticky header even after layout settles.
+  await page.$eval(pageRow, row => {
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'center', behavior: 'instant' });
+  });
+  await page.locator(pageRow).click();
   await page.waitForSelector('.page-editor-tabs');
   await click('页面设置');
   await page.waitForSelector('.embedded-settings .settings-grid');

@@ -523,7 +523,13 @@ export async function bundleNativeActions() {
     const js = fixture.outputFiles.find(file => file.path.endsWith('.js'))?.text;
     const css = fixture.outputFiles.find(file => file.path.endsWith('.css'))?.text;
     if (!js || !css || /@import\s/i.test(css)) throw new Error('css');
-    for (const match of css.matchAll(/url\(\s*['"]?([^)'"\s]+)/gi)) if (!match[1].startsWith('data:')) throw new Error('css');
+    // A quoted SVG data URL can itself contain url(#gradient) references.
+    // Consume the whole CSS string before checking the next asset.
+    const urls = /url\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^)]*))\s*\)/gi;
+    for (const match of css.matchAll(urls)) {
+      const value = match[1] ?? match[2] ?? match[3];
+      if (!value.startsWith('data:')) throw new Error('css');
+    }
     variants.set(providers, { js, css });
   }
   return variants;
