@@ -46,7 +46,7 @@ import { contentLabel, topicOptions, type ContentLanguages } from '../content-mo
 import { languageName, locale, t, translateOptions, type Message } from '../i18n';
 import { richEditorBody, unsavedThreadChanged } from '../thread-session';
 import { classes } from '../ui';
-import { useLayoutEffect, useEffect, useState, useRef, useImperativeHandle, Fragment } from 'react';
+import { useId, useLayoutEffect, useEffect, useState, useRef, useImperativeHandle, Fragment } from 'react';
 import { createOrFindTopic } from '../topic-selection';
 import AiAssistant from './AiAssistant';
 import ArticleReferences from './ArticleReferences';
@@ -85,6 +85,7 @@ export default function DocumentEditor(props: Props) {
   useTranslation();
   useSaving();
   useApiState();
+  const editorId = useId();
   const runtime = useRef({
     autosaveTimer: undefined as ReturnType<typeof setInterval> | undefined,
     forgotten: false,
@@ -824,6 +825,7 @@ export default function DocumentEditor(props: Props) {
   useImperativeHandle(
     props.ref,
     () => ({
+      editorId,
       refresh: async () => {
         if (!runtime.alive || live.current.loading || live.current.choicesLoading) return;
         flush();
@@ -851,7 +853,7 @@ export default function DocumentEditor(props: Props) {
         };
       },
     }),
-    [snapshot.choicesLoading, snapshot.loading, working, props.initial],
+    [editorId, snapshot.choicesLoading, snapshot.loading, working, props.initial],
   );
   function attachSource(field: HTMLTextAreaElement | null) {
     sourceElement.current = field;

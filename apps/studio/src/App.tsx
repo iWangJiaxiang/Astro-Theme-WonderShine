@@ -85,6 +85,7 @@ function App(props: Props) {
   const [navigationGit, setNavigationGit] = useState<GitSyncAction | null>(null);
   const [refreshHost, setRefreshHost] = useState<HTMLSpanElement | null>(null);
   type EditorView = {
+    editorId?: string;
     flush: () => void;
     isBusy?: () => boolean;
     save?: () => Promise<boolean>;
@@ -741,8 +742,12 @@ function App(props: Props) {
     setReturnDialogParent(null);
     if (discard) editor.forget?.();
     else if (!(await editor.save?.())) return;
-    if (editorRef.current !== editor || session.value !== currentSession) return;
-    editor.flush();
+    // Saving changes the busy flag and refreshes the imperative handle. Only
+    // the same mounted document in the same session may finish this return.
+    const activeEditor = editorRef.current;
+    if (session.value !== currentSession || !activeEditor) return;
+    if (editor !== activeEditor && (!editor.editorId || activeEditor.editorId !== editor.editorId)) return;
+    activeEditor.flush();
     if (!dirty.current && canLeaveNow()) restoreParent(parent);
   }
   useLayoutEffect(() => {
