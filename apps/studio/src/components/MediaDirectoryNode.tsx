@@ -1,3 +1,4 @@
+import Icon from "./Icon";
 import { t } from "../i18n";
 import type { MediaDirectory } from "../media-tree";
 import {
@@ -37,7 +38,7 @@ const MediaDirectoryNode: StudioComponent<Props, Events> = component<
             className: classes("media-directory-row", {
               active: props.selected === props.node.path,
             }),
-            style: Object.assign({}, { paddingLeft: `${props.depth * 12}px` }),
+            style: { paddingInlineStart: `min(${props.depth * 12}px, 25%)` },
           },
           props.node.children.length
             ? element(
@@ -52,7 +53,7 @@ const MediaDirectoryNode: StudioComponent<Props, Events> = component<
                     expanded.value = !expanded.value;
                   }),
                 },
-                expanded.value ? "⌄" : "›",
+                <Icon name={expanded.value ? "minus" : "plus"} size={16} />,
               )
             : element("span", { className: classes("directory-spacer") }),
           element(

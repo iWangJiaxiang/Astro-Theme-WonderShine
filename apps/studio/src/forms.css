@@ -1,56 +1,86 @@
-/* A quiet form surface: aligned labels, soft controls and visible focus. */
+/* Use the same field anatomy in settings, editors and dialogs. */
 :root {
   --form-surface: color-mix(in srgb, var(--wjx-background) 58%, var(--studio-card));
   --form-rule: color-mix(in srgb, var(--studio-line) 72%, transparent);
   --form-label: color-mix(in srgb, var(--wjx-fontcolor) 76%, var(--studio-muted));
 }
 .field { font-weight: 500; }
-.field-inline { grid-template-columns: minmax(78px, 100px) minmax(0, 1fr); gap: 5px 14px; }
-.field-inline > :first-child, .field-stacked > label, .image-field > label { color: var(--form-label); font-size: 12px; font-weight: 500; }
+.field-inline > :first-child, .field-stacked > :first-child, .image-field > label,
+.form-switch > span, .summary-heading label {
+  color: var(--form-label);
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+}
 .field input:not([type=checkbox]):not([type=radio]):not([type=color]),
-.field textarea, .field select, .advanced-field input {
-  border-color: transparent;
-  border-radius: 6px;
-  background: var(--form-surface);
-  box-shadow: inset 0 -1px 0 var(--form-rule);
-  transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+.field textarea, .field select, .advanced-field input, .field:not(.choice-compact) button.choice-trigger {
+  min-height: var(--studio-touch-target, 42px);
+  border: 1px solid var(--studio-input-line);
+  border-radius: var(--control-radius);
+  background: var(--studio-card);
+  color: var(--wjx-fontcolor);
+  font-size: 14px;
+  font-weight: 400;
+  padding: 9px 12px;
+  box-shadow: 0 1px 2px #15255308;
+  transition: border-color .15s ease, box-shadow .15s ease;
 }
 .field input:not([type=checkbox]):not([type=radio]):not([type=color]):hover:not(:disabled),
-.field textarea:hover:not(:disabled), .field select:hover:not(:disabled) { background: color-mix(in srgb, var(--wjx-background) 82%, var(--studio-card)); }
-.field input:not([type=checkbox]):not([type=radio]):focus,
-.field textarea:focus, .field select:focus, .advanced-field input:focus {
-  background: var(--studio-card);
-  border-color: color-mix(in srgb, var(--wjx-theme) 65%, var(--studio-line));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wjx-theme) 10%, transparent);
+.field textarea:hover:not(:disabled), .field select:hover:not(:disabled),
+.field:not(.choice-compact) button.choice-trigger:hover { border-color: var(--slate-9); }
+.field input:not([type=checkbox]):not([type=radio]):not([type=color]):focus,
+.field textarea:focus, .field select:focus, .advanced-field input:focus,
+.field:not(.choice-compact) button.choice-trigger:focus-visible {
+  border-color: var(--studio-choice-ink);
+  box-shadow: 0 0 0 3px var(--studio-tint);
 }
-.field input::placeholder, .field textarea::placeholder { color: var(--studio-muted); opacity: 1; font-size: 12px; }
+.field input::placeholder, .field textarea::placeholder { color: var(--studio-muted); opacity: .9; }
 .field input:disabled, .field textarea:disabled, .field select:disabled { opacity: .6; cursor: not-allowed; }
-.field > small.muted { font-size: 11px; line-height: 1.55; margin-top: 1px; }
+.field > small.muted { font-size: 12px; line-height: 1.6; font-weight: 400; }
 .field-stacked { gap: 8px; }
 .field-stacked textarea { min-height: 88px; line-height: 1.75; }
-.field-inline > .field-inline { grid-template-columns: minmax(78px, 100px) minmax(0, 1fr); }
-.color-inputs { gap: 8px; }
-.field .color-inputs input:not([type=color])[aria-invalid="true"] { border-color: var(--studio-danger-text); }
-.color-inputs .color-swatch { width: 22px; height: 22px; border: 3px solid var(--studio-card); box-shadow: 0 0 0 1px var(--studio-line); }
-.color-inputs input[type=color] { width: 28px; height: 28px; padding: 2px; border-radius: 5px; }
-.date-inputs > .field > small { font-size: 10px; color: var(--studio-muted); }
+/* One visible sample. The native picker remains keyboard accessible above it. */
+.color-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  position: relative;
+}
+.color-inputs .color-swatch, .color-inputs input[type=color] {
+  position: absolute;
+  inset-inline-start: 9px;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #0001;
+}
+.color-inputs input[type=color] { opacity: 0; cursor: pointer; }
+.color-inputs:has(input[type=color]:focus-visible) .color-swatch {
+  outline: var(--studio-focus-ring);
+  outline-offset: 2px;
+}
+.field .color-inputs input:not([type=color]):not([type=radio]):not([type=checkbox]) {
+  padding-inline-start: 46px;
+  font-family: ui-monospace, monospace;
+}
+.date-inputs > .field > small { font-size: 12px; color: var(--studio-muted); }
 
 /* Boolean preferences read as settings, rather than another text input. */
-.field.form-switch { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; min-height: 36px; align-items: center; }
-.form-switch > span { grid-column: 1; grid-row: 1; font-size: 12px; font-weight: 500; color: var(--form-label); }
+.field.form-switch { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; min-height: 44px; align-items: center; }
+.form-switch > span { grid-column: 1; grid-row: 1; }
 .form-switch > span > small { display: block; margin-top: 4px; max-width: 44em; }
 .field.form-switch input[type=checkbox] {
   appearance: none; grid-column: 2; grid-row: 1; position: relative;
-  width: 32px; height: 19px; border: 1px solid color-mix(in srgb, var(--studio-muted) 24%, var(--studio-line));
-  border-radius: 20px; padding: 0; margin: 0; background: color-mix(in srgb, var(--studio-muted) 22%, var(--studio-card));
+  width: 40px; height: 24px; border: 1px solid transparent;
+  border-radius: 20px; padding: 0; margin: 0; background: var(--slate-8);
   cursor: pointer; flex-shrink: 0; transition: background-color .15s ease;
 }
 .field.form-switch input[type=checkbox]::after {
-  content: ''; position: absolute; width: 13px; height: 13px; left: 2px; top: 2px;
-  border-radius: 50%; background: var(--studio-card); box-shadow: 0 1px 3px #0002; transition: transform .15s ease;
+  content: ''; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px;
+  border-radius: 50%; background: white; box-shadow: 0 1px 3px #0002; transition: transform .15s ease;
 }
 .field.form-switch input[type=checkbox]:checked { background: var(--wjx-theme); border-color: var(--wjx-theme); }
-.field.form-switch input[type=checkbox]:checked::after { transform: translateX(13px); background: #fff; }
+.field.form-switch input[type=checkbox]:checked::after { transform: translateX(16px); background: var(--studio-on-accent); }
 .field.form-switch input[type=checkbox]:focus-visible { outline: 2px solid var(--wjx-theme); outline-offset: 3px; box-shadow: none; }
 .field.form-switch input[type=checkbox]:disabled { opacity: .45; cursor: not-allowed; }
 
@@ -58,25 +88,39 @@
 .settings-card { border-radius: 12px; box-shadow: 0 4px 20px #00000003; overflow: hidden; }
 .settings-card > .card-heading { padding: 16px 24px; background: color-mix(in srgb, var(--form-surface) 45%, var(--studio-card)); }
 .settings-card > .card-heading h2 { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--form-label); }
-.settings-state { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; color: var(--studio-muted); }
-.settings-state::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: color-mix(in srgb, var(--studio-muted) 60%, transparent); }
+.settings-state { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 13px; color: var(--studio-muted); }
 .settings-state.pending { color: var(--wjx-theme); }
-.settings-state.pending::before { background: var(--wjx-theme); }
 .settings-form-group { padding: 24px; }
-.settings-form-group + .settings-form-group { border-top: 1px solid var(--form-rule); }
-.settings-form-group.has-heading { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 26px; }
-.settings-group-heading { padding-top: 8px; }
+.settings-card.card:has(> .settings-groups) {
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+}
+.settings-groups { display: grid; gap: 18px; }
+.settings-form-group {
+  min-width: 0;
+  background: var(--studio-card);
+  box-shadow: var(--studio-shadow);
+  border-radius: var(--studio-radius);
+}
+.settings-form-group.has-heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.settings-group-heading { display: flex; align-items: center; gap: 10px; }
+.settings-group-heading::before {
+  content: '';
+  width: 4px;
+  height: 17px;
+  border-radius: 4px;
+  background: var(--wjx-theme);
+}
 .settings-group-heading :is(h2, h3, h4) { font-size: var(--studio-section-title); line-height: 1.4; font-weight: 650; margin: 0; overflow-wrap: anywhere; }
 .settings-group-index { font-size: 10px; color: var(--studio-muted); font-variant-numeric: tabular-nums; letter-spacing: .12em; }
-.settings-form-group .settings-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(18rem, (100% - 24px) / 2)), 1fr)); padding: 0; gap: 16px 24px; min-width: 0; }
+.settings-form-group .settings-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(18rem, (100% - 24px) / 2)), 1fr)); padding: 0; gap: 20px 24px; align-items: start; min-width: 0; }
 .theme-update-controls { display: grid; gap: 8px; }
 .theme-version-result { padding: 8px 12px; border-inline-start: 2px solid var(--studio-line); font-size: 13px; overflow-wrap: anywhere; }
 .theme-update-controls p { margin: 4px 0 0; }
-.settings-card .field { gap: 5px 12px; }
-.settings-card .field-inline { grid-template-columns: minmax(76px, 92px) minmax(0, 1fr); }
-.settings-card .field input:not([type=radio]):not([type=checkbox]):not([type=color]) { min-height: 35px; padding: 7px 10px; font-size: 13px; }
-.settings-card .field-stacked { gap: 8px; }
+.settings-card .field { gap: 7px 12px; }
 .settings-page[data-settings-group=site] .settings-grid > .field-stacked { grid-column: auto; }
+.settings-page[data-settings-group=site] .settings-grid > .field-stacked:last-child { grid-column: 1 / -1; }
 .settings-page > .muted.small { padding: 0 2px; font-size: 10px; margin-top: 12px; }
 .settings-card > .notice { margin: 16px 24px; }
 
@@ -110,7 +154,7 @@
   padding: 3px; border: 1px solid var(--form-rule); border-radius: 6px; background: var(--form-surface);
 }
 .image-preview-fallback { display: grid; place-items: center; color: var(--studio-muted); width: 100%; height: 100%; }
-.image-field .row > .secondary, .settings-card .image-field .row > .secondary { min-height: 24px; padding: 3px 0; border: 0; background: transparent; color: var(--wjx-theme); font-size: 11px; font-weight: 500; justify-content: flex-start; }
+.image-field .row > .secondary, .settings-card .image-field .row > .secondary { min-height: var(--studio-touch-target, 40px); padding: 7px 14px; border: 1px dashed var(--studio-input-line); background: var(--studio-soft); color: var(--studio-choice-ink); font-size: 13px; }
 .image-field .row > .text-button { font-size: 10px; color: var(--studio-muted); padding: 3px; }
 .metadata-card .image-field, .metadata-card .image-field.has-preview { grid-template-columns: minmax(64px, 82px) minmax(0, 1fr); }
 .metadata-card .image-field.has-preview > .image-field-preview { grid-column: 2; grid-row: 2; }
@@ -213,9 +257,7 @@
 }
 
 @media (min-width: 1680px) {
-  .settings-form-group.has-heading { grid-template-columns: 138px minmax(0, 1fr); gap: 34px; }
   .settings-form-group { padding: 26px 30px; }
-  .settings-form-group .settings-grid { column-gap: 38px; }
 }
 @media (max-height: 760px) and (min-width: 1000px) {
   .settings-form-group { padding-block: 19px; }
@@ -224,15 +266,13 @@
 }
 @media (max-width: 1120px) {
   .settings-form-group.has-heading { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .settings-group-heading { display: flex; gap: 9px; align-items: baseline; padding-top: 0; }
+  .settings-group-heading { display: flex; gap: 9px; align-items: center; }
   .settings-group-heading :is(h2, h3, h4) { margin: 0; }
 }
 @media (max-width: 760px) {
   .settings-form-group { padding: 18px 16px; }
   .settings-form-group .settings-grid { grid-template-columns: minmax(0, 1fr); row-gap: 18px; }
   .settings-card > .card-heading { padding-inline: 16px; }
-  .settings-card .field input:not([type=radio]):not([type=checkbox]):not([type=color]), .choice-trigger { min-height: 42px; }
-  .field-inline, .settings-card .field-inline { grid-template-columns: minmax(70px, 84px) minmax(0, 1fr); }
   .image-field.has-preview, .settings-card .image-field.has-preview { grid-template-columns: minmax(70px, 84px) minmax(0, 1fr); }
   .image-field.has-preview > .image-field-preview, .settings-card .image-field.has-preview > .image-field-preview { grid-column: 2; grid-row: 2; }
   .image-field.has-preview > small, .settings-card .image-field.has-preview > small { grid-row: auto; }

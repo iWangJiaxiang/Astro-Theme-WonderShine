@@ -344,7 +344,6 @@ const LocalizedContentContext: StudioComponent<Props, Events> = component<
                   {languages.value?.languages.filter(code => code === language.value || exists(code)).map(code =>
                     <option key={code} value={code}>{languageName(code)}</option>)}
                 </select>
-                <small>{t(props.dirty || !props.revision ? "未保存" : "已保存")}</small>
               </label> : null,
               element(
                 "div",
@@ -389,9 +388,6 @@ const LocalizedContentContext: StudioComponent<Props, Events> = component<
                       }),
                     },
                     languageName(target),
-                    target === language.value && props.dirty
-                      ? ` ${t("未保存")}`
-                      : null,
                   ),
                 ),
               ),

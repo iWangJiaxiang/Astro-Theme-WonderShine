@@ -1,10 +1,11 @@
+import { LibraryHeader, LibraryList, LibraryRow } from "./design/LibraryControls";
+import { matchesLibraryItem, orderLibrary } from "../library-query";
+import { createListView, listContext, listMemory } from "../library-session";
 import { publicationDateLabel } from "../../shared/form-fields";
-import { NavigationRefresh } from "../navigation-refresh";
-import { followPageChange } from "../choice-focus";
-import { ErrorDetails, ErrorNotice } from "./ErrorNotice";
+import { ErrorNotice } from "./ErrorNotice";
 import { isLibraryItem } from "../../shared/library";
 import type { ArticleSummary, Json } from "../../shared/types";
-import { api, errorMessage } from "../api";
+import { api, errorMessage, session } from "../api";
 import {
   newThread,
   newTopic,
@@ -12,7 +13,7 @@ import {
   type ContentLanguages,
   type LocalizedKind,
 } from "../content-model";
-import { languageName, locale, t, type Message } from "../i18n";
+import { locale, t, type Message } from "../i18n";
 import "../thread-detail.css";
 import {
   classes,
@@ -25,12 +26,10 @@ import {
   type EventHandler,
   type StudioComponent,
 } from "../react-component";
-import { batch, computed, onMounted, ref, useId, watch } from "../reactivity";
+import { batch, computed, onBeforeUnmount, onMounted, ref, useId, watch } from "../reactivity";
 import DeleteContentDialog from "./DeleteContentDialog";
-import Icon from "./Icon";
-import LibraryFilters, { ClearLibraryFilters } from "./LibraryFilters";
-import { nonDraftStatusLabel } from "../save-preferences";
-import LoadingState from "./LoadingState";
+
+
 import ThreadComposer from "./ThreadComposer";
 
 type Props = { kind: LocalizedKind };
@@ -70,45 +69,52 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
     });
     const items = ref<ArticleSummary[]>([]),
       languages = ref<ContentLanguages>(),
-      language = ref(""),
-      search = ref(""),
-      status = ref("all");
-    const loading = ref(true),
-      error = ref<Message>(""),
-      page = ref(1);
+      language = ref("");
+    const loading = ref(true), error = ref<Message>("");
+    const view = createListView();
+    const { search, status, sort, pageNumber } = view;
+    let stateLease = listMemory.capture(props.kind);
+    let request = 0;
     const unclassified = computed(() =>
       unclassifiedContentErrors(items.value, props.kind),
     );
-    const filtered = computed(() =>
-      items.value
-        .filter(
-          (item) =>
-            item.lang === language.value &&
-            [item.title, item.description, ...item.tags]
-              .join(" ")
-              .toLowerCase()
-              .includes(search.value.trim().toLowerCase()) &&
-            (status.value === "all" ||
-              (status.value === "draft"
-                ? item.draft
-                : !item.draft && !item.error)),
-        )
-        .sort(
-          (a, b) =>
-            (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0) ||
-            a.path.localeCompare(b.path),
-        ),
-    );
-    const pages = computed(() =>
-      Math.max(1, Math.ceil(filtered.value.length / 20)),
-    );
-    const rows = computed(() =>
-      filtered.value.slice((page.value - 1) * 20, page.value * 20),
-    );
-    watch([language, status, search], () => {
-      page.value = 1;
+    const filtered = computed(() => {
+      const query = search.value.trim().toLowerCase();
+      const matches = items.value.filter(item =>
+        item.lang === language.value && matchesLibraryItem(item, query, status.value)
+      );
+      return orderLibrary(matches, props.kind, sort.value);
+    });
+    const { pages, rows } = view.paginate(filtered);
+    function rememberList() {
+      if (language.value) stateLease.write(language.value, view.snapshot());
+    }
+    function changeLanguage(value: string) {
+      rememberList();
+      batch(() => {
+        language.value = value;
+        view.restore(stateLease.read(value));
+        pageNumber.value = Math.min(pageNumber.value, pages.value);
+      });
+    }
+    watch(listContext, context => {
+      listMemory.activate(context);
+      request++;
+      stateLease = listMemory.capture(props.kind);
+      batch(() => {
+        view.reset();
+        language.value = "";
+        languages.value = undefined;
+        items.value = [];
+      });
+      if (session.value) void load();
+    });
+    onBeforeUnmount(() => {
+      request++;
+      rememberList();
     });
     async function load(refresh = false) {
+      const currentRequest = ++request;
       loading.value = true;
       error.value = "";
       try {
@@ -116,18 +122,29 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
           api<ArticleSummary[]>(`/content${refresh ? "?refresh=1" : ""}`),
           api<ContentLanguages>("/content-languages"),
         ]);
+        if (currentRequest !== request) return;
         items.value = content.filter(
           (item) => item.kind === props.kind && isLibraryItem(item),
         );
         languages.value = config;
-        if (!config.languages.includes(language.value))
-          language.value = config.defaultLanguage;
-        page.value = Math.min(page.value, pages.value);
+        if (!config.languages.includes(language.value)) {
+          const preferred = stateLease.language();
+          changeLanguage(preferred && config.languages.includes(preferred) ? preferred : config.defaultLanguage);
+        }
+        pageNumber.value = Math.min(pageNumber.value, pages.value);
       } catch (e) {
-        error.value = errorMessage(e);
+        if (currentRequest === request) error.value = errorMessage(e);
       } finally {
-        loading.value = false;
+        if (currentRequest === request) loading.value = false;
       }
+    }
+    function metadata(item: ArticleSummary) {
+      if (item.error) return t("内容格式异常，请打开检查");
+      const date = displayDate(item.date);
+      const parts = [props.kind === "topic" ? t("创建于") + " " + date : date];
+      if (props.kind === "topic" && item.updated && displayDate(item.updated) !== date)
+        parts.push(t("资料更新于") + " " + displayDate(item.updated));
+      return parts.filter(Boolean).join(" · ");
     }
     function displayDate(value: string) {
       return publicationDateLabel(value, locale.value, languages.value?.timezone);
@@ -150,39 +167,14 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
             `${props.kind}-library`,
           ),
         },
-        element(
-          "div",
-          { className: classes("page-heading") },
-          element(
-            "div",
-            null,
-
-            element(
-              "h1",
-              null,
-              t(props.kind === "topic" ? "话题管理" : "动态"),
-            ),
-          ),
-          element(
-            "div",
-            { className: classes("row") },
-            <NavigationRefresh label="刷新内容" busy={loading.value} onRefresh={() => load(true)} />,
-            props.kind === "topic"
-              ? element(
-                  "button",
-                  {
-                    disabled: loading.value || !!error.value,
-                    className: classes("primary"),
-                    onClick: domEvent(($event: Event) => {
-                      create();
-                    }),
-                  },
-                  element(Icon, { name: "plus" }),
-                  t(props.kind === "topic" ? "新建话题" : "发动态"),
-                )
-              : null,
-          ),
-        ),
+        <LibraryHeader
+          title={t(props.kind === "topic" ? "话题管理" : "动态")}
+          loading={loading.value}
+          failed={!!error.value}
+          onRefresh={() => load(true)}
+          createLabel={t("新建话题")}
+          onCreate={props.kind === "topic" ? create : undefined}
+        />,
         props.kind === "thread"
           ? element(ThreadComposer, {
               ref: domRef(composer),
@@ -217,7 +209,7 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
               "section",
               {
                 "aria-label": t("需要检查"),
-                className: classes("card thread-repair-list"),
+                className: classes("card list-card thread-repair-list"),
               },
               element(
                 "div",
@@ -233,252 +225,40 @@ const LocalizedContentLibrary: StudioComponent<Props, Events> = component<
                   ),
                 ),
               ),
-              renderList(unclassified.value).map((item) =>
-                <div className="library-row" key={item.path}>
-                  {element(
-                    "button",
-                    {
-                      className: classes("content-row"),
-                      onClick: domEvent(($event: Event) => {
-                        openItem(item.path);
-                      }),
-                    },
-                    element(
-                      "span",
-                      { className: classes("content-icon") },
-                      element(Icon, { name: "file" }),
-                    ),
-                    element(
-                      "span",
-                      { className: classes("content-info") },
-                      element("strong", null, item.title || t("无标题动态")),
-                      element("small", null, t("文件位置"), "：", item.path),
-                      element(
-                        "span",
-                        { className: classes("content-description") },
-                        t(item.error),
-                      ),
-                    ),
-                    element(
-                      "span",
-                      { className: classes("badge invalid") },
-                      t("需要检查"),
-                    ),
-                    element(Icon, { name: "arrow" }),
-                  )}
-                  {item.error && <ErrorDetails message={item.error} source="LocalizedContentLibrary" />}
-                </div>,
-              ),
+              renderList(unclassified.value).map(item => (
+                <LibraryRow key={item.path} item={item} title={item.title || item.path}
+                  metadata={item.path} onOpen={() => openItem(item.path)} />
+              )),
             )
           : null,
-        element(
-          "div",
-          { className: classes("card") },
-          element(
-            "div",
-            { className: classes("library-toolbar thread-toolbar") },
-            element(
-              "div",
-              { className: classes("search-box") },
-              element(Icon, { name: "search" }),
-              element("input", {
-                value: search.value ?? "",
-                id: searchId,
-                "aria-label": t("搜索内容"),
-                placeholder: t(
-                  props.kind === "topic"
-                    ? "搜索话题标题、介绍…"
-                    : "搜索动态、标签…",
-                ),
-                onInput: domEvent(($event: Event) => {
-                  search.value = ($event.target as HTMLInputElement).value;
-                }),
-              }),
-            ),
-            <LibraryFilters languages={languages.value?.languages} language={language.value} status={status.value}
-              languageField="thread-language" statusField="thread-status" nonDraftLabel={nonDraftStatusLabel(props.kind === "thread")}
-              onLanguage={value => { language.value = value; }} onStatus={value => { status.value = value; }} />,
-          ),
-          loading.value
-            ? element(LoadingState, { label: "正在读取内容…" })
-            : !rows.value.length && !error.value
-              ? element(
-                  "div",
-                  { className: classes("empty-state") },
-                  element(
-                    "h2",
-                    null,
-                    t(
-                      search.value.trim() || status.value !== "all"
-                        ? "没有找到匹配内容"
-                        : props.kind === "topic"
-                          ? "暂无话题"
-                          : "暂无动态",
-                    ),
-                  ),
-                  search.value.trim() || status.value !== "all"
-                    ? <ClearLibraryFilters searchId={searchId} onClear={() => batch(() => {
-                        search.value = "";
-                        status.value = "all";
-                      })} />
-                    : null,
-                )
-              : null,
-          renderList(rows.value).map((item) =>
-            element(
-              "div",
-              { key: item.path, className: classes("library-row") },
-              element(
-                "button",
-                {
-                  "data-path": item.path,
-                  className: classes("content-row"),
-                  onClick: domEvent(($event: Event) => {
-                    openItem(item.path);
-                  }),
-                },
-                element(
-                  "span",
-                  { className: classes("content-icon") },
-                  element(Icon, { name: "pen" }),
-                ),
-                element(
-                  "span",
-                  { className: classes("content-info") },
-                  element(
-                    "strong",
-                    null,
-                    item.title || item.description || t("无标题动态"),
-                  ),
-                  props.kind === "topic"
-                    ? element(
-                        "small",
-                        null,
-                        t("创建于"),
-                        " ",
-                        displayDate(item.date),
-                        " ",
-                        t("资料更新于"),
-                        " ",
-                        displayDate(item.updated || item.date),
-                        " ",
-                        languageName(item.lang),
-                      )
-                    : element(
-                        "small",
-                        null,
-                        displayDate(item.date),
-                        " ",
-                        languageName(item.lang),
-                      ),
-                  item.description && item.description !== item.title
-                    ? element(
-                        "span",
-                        { className: classes("content-description") },
-                        item.description,
-                      )
-                    : null,
-                ),
-                element(
-                  "span",
-                  {
-                    className: classes("badge", {
-                      draft: item.draft,
-                      invalid: item.error,
-                    }),
-                  },
-                  item.error
-                    ? t("需要检查")
-                    : item.draft
-                      ? t("草稿")
-                      : t(nonDraftStatusLabel(props.kind === "thread")),
-                ),
-                element(Icon, { name: "arrow" }),
-              ),
-              item.error ? element(ErrorDetails, { message: item.error, source: "LocalizedContentLibrary" }) : null,
-              props.kind === "thread"
-                ? element(
-                    "div",
-                    { className: classes("library-item-actions") },
-                    element(
-                      "button",
-                      {
-                        disabled: deleting.value,
-                        className: classes("text-button"),
-                        onClick: domEvent(($event: Event) => {
-                          openItem(item.path);
-                        }),
-                      },
-                      t("详情"),
-                    ),
-                    element(
-                      "button",
-                      {
-                        disabled:
-                          deleting.value ||
-                          composerDirty.value ||
-                          composer.value?.isBusy(),
-                        title: composerDirty.value
-                          ? t("请先保存当前编辑，再删除列表中的内容。")
-                          : undefined,
-                        "aria-label": t("删除{title}", {
-                          title: item.title || t("无标题动态"),
-                        }),
-                        className: classes("text-button danger"),
-                        onClick: domEvent(($event: Event) => {
-                          pendingDelete.value = item;
-                        }),
-                      },
-                      t("删除"),
-                    ),
-                  )
-                : null,
-            ),
-          ),
-          !loading.value && !error.value
-            ? element(
-                "div",
-                { className: classes("list-footer library-footer") },
-                element(
-                  "span",
-                  null,
-                  t("共 {count} 项", { count: filtered.value.length }),
-                ),
-                pages.value > 1
-                  ? element(
-                      "div",
-                      { className: classes("row") },
-                      element(
-                        "button",
-                        {
-                          disabled: page.value <= 1,
-                          className: classes("text-button"),
-                          onClick: domEvent(($event: Event) => {
-                            followPageChange($event.currentTarget as HTMLButtonElement);
-                            page.value--;
-                          }),
-                        },
-                        t("上一页"),
-                      ),
-                      element("span", null, page.value, " / ", pages.value),
-                      element(
-                        "button",
-                        {
-                          disabled: page.value >= pages.value,
-                          className: classes("text-button"),
-                          onClick: domEvent(($event: Event) => {
-                            followPageChange($event.currentTarget as HTMLButtonElement);
-                            page.value++;
-                          }),
-                        },
-                        t("下一页"),
-                      ),
-                    )
-                  : null,
-              )
-            : null,
+        composerDirty.value && (
+          <p role="status" className="list-guard">{t("请先保存当前编辑，再删除列表中的内容。")}</p>
         ),
-
+        <LibraryList
+          {...view.controls()}
+          kind={props.kind}
+          searchId={searchId}
+          languages={languages.value?.languages}
+          language={language.value}
+          onLanguage={changeLanguage}
+          total={filtered.value.length}
+          loading={loading.value}
+          failed={!!error.value}
+        >
+          {rows.value.map(item => (
+            <LibraryRow
+              key={item.path}
+              item={item}
+              title={item.title || item.description || t("无标题动态")}
+              metadata={metadata(item)}
+              tags={item.tags}
+              onOpen={() => openItem(item.path)}
+              onDelete={props.kind === "thread" ? () => { pendingDelete.value = item; } : undefined}
+              deleteDisabled={deleting.value || composerDirty.value || composer.value?.isBusy()}
+              deleteHint={composerDirty.value ? t("请先保存当前编辑，再删除列表中的内容。") : undefined}
+            />
+          ))}
+        </LibraryList>,
         pendingDelete.value
           ? element(DeleteContentDialog, {
               path: pendingDelete.value.path,

@@ -1,3 +1,4 @@
+import { ContentStatus } from "./design/StatusBadge";
 import { ErrorNotice } from "./ErrorNotice";
 import type { ArticleSummary, Json } from "../../shared/types";
 import { languageName, t } from "../i18n";
@@ -359,7 +360,7 @@ const ArticleReferences: StudioComponent<Props, Events> = component<
                                       linkedArticles.value.has(key(item)) ? t("已添加此引用") + " " : "",
                                       languageName(item.lang),
                                       " ",
-                                      t(item.draft ? "草稿" : "已发布"),
+                                      <ContentStatus item={item} />,
                                       item.lang !== props.language
                                         ? element(
                                             Fragment,

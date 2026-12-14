@@ -1,3 +1,4 @@
+import { SwitchField } from "./design/Controls";
 import { ContentGroupSummary } from "./ContentGroup";
 import { ErrorNotice } from "./ErrorNotice";
 import {
@@ -117,28 +118,8 @@ const FormField: StudioComponent<Props, Events> = component<Props, Events>(
     }
     return () =>
       props.kind === "boolean" || typeof props.modelValue === "boolean"
-        ? element(
-            "label",
-            { className: classes("field checkbox-field form-switch") },
-            element("input", {
-              name: props.name,
-              type: "checkbox",
-              role: "switch",
-              checked: Boolean(props.modelValue),
-              disabled: props.disabled,
-              onChange: domEvent(($event: Event) => {
-                set(($event.target as HTMLInputElement).checked);
-              }),
-            }),
-            element(
-              "span",
-              null,
-              label.value,
-              hint.value
-                ? element("small", { className: classes("muted") }, hint.value)
-                : null,
-            ),
-          )
+        ? <SwitchField name={props.name} label={label.value} hint={hint.value}
+            checked={Boolean(props.modelValue)} disabled={props.disabled} onChange={set} />
         : choiceOptions.value
           ? element(SelectionField, {
               modelValue: props.modelValue,

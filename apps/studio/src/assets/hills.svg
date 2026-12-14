@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 210" width="900" height="210">
+  <defs>
+    <linearGradient id="sky" x2=".2" y2="1">
+      <stop stop-color="#dce3ff"/><stop offset=".68" stop-color="#fff1d4"/><stop offset="1" stop-color="#ffdbb2"/>
+    </linearGradient>
+    <linearGradient id="lake" x2=".06" y2="1">
+      <stop stop-color="#fff4db"/><stop offset="1" stop-color="#9ea9e9"/>
+    </linearGradient>
+    <linearGradient id="slope" x2="1" y2=".7">
+      <stop stop-color="#858ad0"/><stop offset="1" stop-color="#424690"/>
+    </linearGradient>
+    <path id="pine" d="M0 0l-4 15 2-1-5 10 4-1-7 11 6-2-9 13 10-2-1 6h6l-1-6 11 2-8-13 6 2-7-11 4 1-5-10 2 1Z"/>
+    <g id="forest">
+      <use href="#pine" transform="translate(0 12) scale(.68)"/>
+      <use href="#pine" x="11"/>
+      <use href="#pine" transform="translate(22 15) scale(.65)"/>
+      <use href="#pine" transform="translate(31 10) scale(.8)"/>
+      <use href="#pine" transform="translate(45 -7) scale(1.12)"/>
+      <use href="#pine" transform="translate(56 12) scale(.75)"/>
+      <use href="#pine" x="66" y="3"/>
+      <use href="#pine" transform="translate(75 17) scale(.7)"/>
+    </g>
+    <path id="bird" d="M0 0q5-1 8 3 3-6 10-6-6 1-10 9Q5 1 0 0"/>
+  </defs>
+  <rect width="900" height="210" fill="url(#sky)"/>
+  <circle cx="610" cy="82" r="55" fill="#ffcd87" opacity=".35"/>
+  <circle cx="610" cy="82" r="43" fill="#f5a462"/>
+  <g fill="#fff9ec" opacity=".73">
+    <path d="M370 79q48-9 71-7 22-19 63-5l94 8-67 4zM622 58q62-4 90-15 18-5 35 2l91 9z"/>
+    <path d="M545 87l56-3 66 3-79 2z"/>
+  </g>
+  <path fill="#d9d8f6" d="M0 57l242 29 74-14 95 41 38-7 21-14 47-11 80 34 36-9 38-22 47-7 52-26 80 14 50-28v143H0Z"/>
+  <path fill="#b6b7e4" d="M0 97l231-25 53 11 68 24 47-2 42 11 41-6 48-18 41 20 51 16 50-26 29-4 55-29 38 3L900 30v124H0z"/>
+  <path fill="#969bdf" d="M0 99l160-27 123 41 47-2 61 16 59-14 64 12 34 12 85 4 56-28 43-3 53-15 48-26 67-1v102H0z"/>
+  <path fill="url(#lake)" d="M0 141h900v69H0z"/>
+  <path fill="#fff2cf" d="M565 145h91l-37 3 24 2-74 1 34-4zm21 10h60l-34 3zm-39 8h97l-70 2zm32 8h57l-26 2zm-47 9h68l-44 2zm74 7h91l-47 2z"/>
+  <path fill="#737ec6" d="M0 67l206 13 101 31 39 5 69 25 64 11 48 4-188 5L0 134z"/>
+  <path fill="url(#slope)" d="M900 58l-65 8-57 28-33 27-47 17-61 11 71 6 192-2z"/>
+  <g fill="#575da2">
+    <use href="#forest" transform="translate(700 116) scale(.45)"/>
+    <use href="#forest" transform="translate(735 96) scale(.58)"/>
+    <use href="#forest" transform="translate(779 67) scale(.8)"/>
+    <use href="#forest" transform="translate(838 40) scale(.9)"/>
+  </g>
+  <path fill="#4a55a2" d="M0 110l230 10 92 23 47 20 57 9 65 9L0 202z"/>
+  <g fill="#4451a2">
+    <use href="#forest" transform="translate(303 128) scale(.6)"/>
+    <use href="#forest" transform="translate(352 147) scale(.42)"/>
+    <use href="#forest" transform="translate(390 157) scale(.35)"/>
+  </g>
+  <path fill="#384483" d="M900 78l-46 24-21 23-48 12-43 29-79 9 60 7 177-4z"/>
+  <g fill="#243361">
+    <use href="#forest" transform="translate(755 129) scale(.75)"/>
+    <use href="#forest" transform="translate(823 62) scale(1.28)"/>
+    <path d="M900 104l-69 34-36 32-60 17-106 23h271z"/>
+    <use href="#forest" transform="translate(682 180) scale(.46)"/>
+    <use href="#forest" transform="translate(714 163) scale(.65)"/>
+    <use href="#forest" transform="translate(792 107) scale(1.32)"/>
+    <use href="#forest" transform="translate(866 19) scale(2)"/>
+  </g>
+  <g fill="#243367">
+    <use href="#bird" x="461" y="44"/><use href="#bird" transform="translate(482 32) scale(.74)"/>
+    <use href="#bird" transform="translate(494 50) scale(.54)"/>
+    <path d="M564 163h23l-5 3h-13zM575 145v17h-9z"/>
+  </g>
+  <path fill="#fff3ce" d="M577 143v19h9z"/>
+</svg>

@@ -1,0 +1,264 @@
+import { WorkspaceFiles } from '../src/components/WorkspaceFiles';
+import { useState } from 'react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Action, SettingsSection, TaskHeader, TaskRow } from '../src/components/design/Controls';
+import { StudioMenu } from '../src/components/design/StudioMenu';
+import type { Destination } from '../src/components/design/navigation';
+import { ContentGroupSummary, ContentGroupToggle } from '../src/components/ContentGroup';
+import { ErrorNotice } from '../src/components/ErrorNotice';
+import LoadingState from '../src/components/LoadingState';
+import Modal from '../src/components/Modal';
+import SaveButton from '../src/components/SaveButton';
+import FormField from '../src/components/FormField';
+import ValueEditor from '../src/components/ValueEditor';
+import SelectionField from '../src/components/SelectionField';
+import PublicationDateField from '../src/components/PublicationDateField';
+import type { Json } from '../shared/types';
+import type { SaveMode } from '../shared/save';
+import { blogStyleFields } from '../shared/settings';
+import './studio.css';
+
+const meta = {
+  title: 'Components/Library',
+  decorators: [
+    (Story) => (
+      <main className="spec-page">
+        <Story />
+      </main>
+    ),
+  ],
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Button = {
+  name: '操作按钮',
+  component: Action,
+  args: { tone: 'primary', icon: 'plus', children: '新建内容', disabled: false, busy: false },
+  argTypes: { tone: { control: 'select', options: ['primary', 'secondary', 'danger', 'quiet'] } },
+  render: (args: React.ComponentProps<typeof Action>) => <Action {...args} />,
+};
+
+function MenuExample() {
+  const [current, setCurrent] = useState<Destination>('style');
+  return (
+    <div className="spec-menu-sample card">
+      <StudioMenu current={current} onNavigate={setCurrent} />
+    </div>
+  );
+}
+export const Menu: Story = { name: '菜单与搜索', render: () => <MenuExample /> };
+
+function DisclosureExample() {
+  const [menu, setMenu] = useState<Json>([
+    { name: '探索', menus: [{ name: '时间线', url: '/timeline/' }] },
+  ]);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="spec-stack">
+      <details className="card spec-note">
+        <ContentGroupSummary>发布说明</ContentGroupSummary>
+        <p>草稿会保留草稿状态。提交后仍需部署。</p>
+        <WorkspaceFiles paths={[
+          'content/articles/first-post/index.md',
+          'content/articles/first-post/index.zh-CN.md',
+          'content/collections/travel-notes/沿海骑行的第一天.md',
+          'config.toml',
+        ]} />
+      </details>
+      <ContentGroupToggle expanded={open} aria-controls="sample-panel" onClick={() => setOpen(!open)}>
+        更多属性
+      </ContentGroupToggle>
+      <div id="sample-panel" hidden={!open}>
+        <ValueEditor name="menu.nav_menu" label="顶部导航" modelValue={menu} onUpdateModelValue={setMenu} />
+      </div>
+    </div>
+  );
+}
+export const Disclosure: Story = { name: '折叠区域', render: () => <DisclosureExample /> };
+
+function FieldExample() {
+  const [values, setValues] = useState<Record<string, Json>>({});
+  return (
+    <div className="settings-groups">
+      <SettingsSection title="博客样式">
+        {blogStyleFields.map((field) => (
+          <FormField
+            key={field.path}
+            name={field.path}
+            label={field.label}
+            kind={field.kind}
+            modelValue={values[field.path] ?? field.default}
+            onUpdateModelValue={(value) => setValues({ ...values, [field.path]: value })}
+          />
+        ))}
+      </SettingsSection>
+    </div>
+  );
+}
+export const Fields: Story = { name: '主题色、字体与模式', render: () => <FieldExample /> };
+
+function SelectionExample() {
+  const [tags, setTags] = useState<string | string[]>(['design']);
+  return (
+    <SelectionField
+      label="标签"
+      name="taxonomies.tags"
+      multiple
+      modelValue={tags}
+      onUpdateModelValue={setTags}
+      options={[
+        { value: 'design', label: '设计' },
+        { value: 'travel', label: '旅行' },
+        { value: 'writing', label: '写作与编辑工作流中的长标签示例' },
+      ]}
+    />
+  );
+}
+export const Selection: Story = { name: '多选与长标签', render: () => <SelectionExample /> };
+
+function DateExample() {
+  const [date, setDate] = useState('2026-12-01T04:00:00Z');
+  return <PublicationDateField modelValue={date} onUpdateModelValue={setDate} />;
+}
+export const DateField: Story = { name: '发布时间', render: () => <DateExample /> };
+
+function SaveExample() {
+  const [mode, setMode] = useState<SaveMode>('local');
+  const [saved, setSaved] = useState('博客');
+  const [draft, setDraft] = useState('我的博客');
+  return (
+    <div className="spec-stack">
+      <TaskHeader title="基本信息" scope="示例 · 变更仅保存在本次演示中" />
+      <label className="field">
+        站点名称
+        <input value={draft} onChange={(event) => setDraft(event.target.value)} />
+      </label>
+      <SaveButton
+        mode={mode}
+        onModeChange={setMode}
+        dirty={draft !== saved}
+        disabled={!draft.trim() || draft === saved}
+        onSave={() => setSaved(draft)}
+      />
+      <p role="status">{draft === saved ? '已保存到演示工作区' : '尚未保存'} · 线上内容没有变化</p>
+    </div>
+  );
+}
+export const Save: Story = { name: '保存与脏状态', render: () => <SaveExample /> };
+
+function DeleteExample() {
+  const [open, setOpen] = useState(false);
+  const [removed, setRemoved] = useState(false);
+  if (removed)
+    return (
+      <div className="spec-stack">
+        <p role="status">已从示例中移除简体中文版本。</p>
+        <Action onClick={() => setRemoved(false)}>还原示例</Action>
+      </div>
+    );
+  return (
+    <>
+      <Action tone="danger" onClick={() => setOpen(true)}>
+        删除当前译文
+      </Action>
+      {open && (
+        <Modal
+          label="删除当前译文"
+          className="spec-modal"
+          onCancel={() => setOpen(false)}
+          initialFocus=".ws-secondary"
+        >
+          <h2>删除《河畔散步》的简体中文译文？</h2>
+          <p>保留英文原文和媒体文件。</p>
+          <div className="row">
+            <Action onClick={() => setOpen(false)}>取消</Action>
+            <Action
+              tone="danger"
+              onClick={() => {
+                setRemoved(true);
+                setOpen(false);
+              }}
+            >
+              删除译文
+            </Action>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+export const Confirmation: Story = { name: '删除范围与确认', render: () => <DeleteExample /> };
+
+function StatusExample() {
+  const [state, setState] = useState('加载中');
+  return (
+    <div className="spec-stack">
+      <div className="row">
+        {['加载中', '空列表', '加载失败', '正常'].map((label) => (
+          <Action
+            key={label}
+            tone={label === state ? 'primary' : 'secondary'}
+            aria-pressed={label === state}
+            onClick={() => setState(label)}
+          >
+            {label}
+          </Action>
+        ))}
+      </div>
+      {state === '加载中' && <LoadingState label="正在加载站点…" compact />}
+      {state === '空列表' && <p role="status">没有匹配的文章，请调整搜索条件。</p>}
+      {state === '加载失败' && (
+        <>
+          <ErrorNotice message="请求失败，请稍后再试" source="文章" />
+          <Action onClick={() => setState('正常')}>重试</Action>
+        </>
+      )}
+      {state === '正常' && (
+        <div className="card">
+          <TaskRow
+            title="从写作到发布，一个非常长的标题也应在窄屏完整换行"
+            detail="简体中文"
+            status="草稿"
+            onClick={() => setState('加载中')}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+export const Feedback: Story = { name: '加载、空、错误与恢复', render: () => <StatusExample /> };
+
+function SettingsExample() {
+  const [title, setTitle] = useState<Json>('WonderShine');
+  const [description, setDescription] = useState<Json>('记录日常与灵感。');
+  const [draft, setDraft] = useState<Json>(true);
+  return (
+    <div className="settings-groups">
+      <SettingsSection title="基本信息">
+        <FormField name="title" label="站点名称" modelValue={title} onUpdateModelValue={setTitle} />
+        <FormField name="author" label="作者" disabled modelValue="Alex" onUpdateModelValue={() => {}} />
+        <FormField
+          name="description"
+          label="站点简介"
+          kind="textarea"
+          className="full-width"
+          modelValue={description}
+          onUpdateModelValue={setDescription}
+        />
+      </SettingsSection>
+      <SettingsSection title="内容属性">
+        <FormField
+          name="draft"
+          label="保留为草稿"
+          kind="boolean"
+          hint="草稿不会出现在公开页面。"
+          modelValue={draft}
+          onUpdateModelValue={setDraft}
+        />
+      </SettingsSection>
+    </div>
+  );
+}
+
+export const Settings: Story = { name: '设置分组、输入框和开关', render: () => <SettingsExample /> };

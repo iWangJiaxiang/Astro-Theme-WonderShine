@@ -28,12 +28,15 @@
     "test:native-browser": "node tests/browser/native.mjs",
     "test:react-browser": "node tests/browser/react-lifecycle.mjs",
     "test:native-macos": "node tests/native/macos.mjs",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "storybook": "storybook dev -p 6006 --no-open",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@edgeone/pages-blob": "0.0.20",
     "@hono/node-server": "2.1.11",
     "@preact/signals-react": "^3.12.0",
+    "@radix-ui/colors": "^3.0.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",
@@ -43,6 +46,7 @@
     "dompurify": "3.5.1",
     "hono": "4.13.23",
     "isomorphic-git": "1.45.0",
+    "lucide-react": "^1.91.0",
     "marked": "18.4.0",
     "motion": "14.14.0",
     "openid-client": "6.9.1",
@@ -56,6 +60,7 @@
     "vditor": "4.0.1"
   },
   "devDependencies": {
+    "@storybook/react-vite": "^11.0.5",
     "@tauri-apps/cli": "^2.13.0",
     "@types/node": "22.20.7",
     "@types/react": "^19.3.3",
@@ -63,10 +68,11 @@
     "@vitejs/plugin-react": "^5.2.0",
     "esbuild": "0.28.2",
     "puppeteer-core": "25.16.0",
+    "sharp": "0.35.6",
+    "storybook": "^11.0.5",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
-    "vite": "7.3.8",
-    "sharp": "0.35.6"
+    "vite": "7.3.8"
   },
   "license": "AGPL-3.0-or-later"
 }

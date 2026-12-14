@@ -1,0 +1,81 @@
+.spec-shell { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100dvh; }
+.spec-shell aside {
+  padding: 24px 16px;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow-y: auto;
+  border-right: 1px solid var(--studio-line);
+  background: var(--studio-card);
+}
+.spec-brand { display: flex; align-items: center; gap: 12px; margin: 0 8px 28px; font-weight: 750; }
+.spec-brand .brand-mark { width: 34px; height: 34px; font-size: 22px; }
+.spec-canvas { min-width: 0; }
+.spec-bar { display: flex; align-items: center; min-height: 66px; padding: 10px 4%; gap: 16px; background: var(--studio-card); border-bottom: 1px solid var(--studio-line); font-size: 14px; }
+.spec-bar small { margin-left: auto; color: var(--studio-muted); }
+.spec-bar .spec-mobile { display: none; }
+.spec-page { max-width: 1120px; margin: auto; padding: clamp(20px, 4vw, 60px) 4%; overflow-wrap: anywhere; }
+.spec-page:focus { outline: none; }
+.spec-page p { color: var(--studio-muted); font-size: 14px; }
+.spec-page > .row + p { margin: 18px 0; }
+.spec-page h2 { margin: 0 0 14px; font-size: var(--studio-section-title); }
+.spec-grid { display: grid; gap: 26px; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); margin-bottom: 36px; }
+.spec-note { padding: 24px; background: color-mix(in srgb, var(--wjx-theme) 4%, var(--studio-card)); }
+.spec-note > svg { color: var(--wjx-theme); }
+.spec-note h3 { margin: 16px 0 6px; }
+.spec-note p { margin-bottom: 20px; }
+.spec-fields details { padding: 0 18px; }
+.spec-fields details + details { border-top: 1px solid var(--studio-line); }
+.spec-fields summary { padding: 16px 0; line-height: 1.6; }
+.spec-fields .spec-scope { color: var(--studio-muted); font-size: 13px; margin-left: 10px; }
+.spec-fields summary code { display: block; font-size: 13px; color: var(--studio-choice-ink); }
+.spec-modal { padding: 24px; width: min(460px, 94vw); max-height: 90dvh; overflow: auto; }
+.spec-modal .ws-menu, .spec-return { margin-top: 18px; }
+@media (max-width: 940px) {
+  .spec-shell { display: block; }
+  .spec-shell aside { display: none; }
+  .spec-bar .spec-mobile { display: flex; flex-shrink: 0; padding-inline: 6px; }
+  .spec-bar small { display: none; }
+}
+@media (max-width: 680px) {
+  .spec-grid { grid-template-columns: minmax(0, 1fr); margin-bottom: 26px; }
+  .spec-fields .spec-scope { display: block; margin: 3px 0; }
+}
+.spec-modal {
+  border: 1px solid var(--studio-line);
+  border-radius: 16px;
+  background: var(--studio-card);
+  box-shadow: var(--studio-overlay-shadow);
+}
+.spec-modal::backdrop { background: var(--studio-scrim); }
+.spec-stack { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+.spec-menu-sample { padding: 16px; max-width: 280px; }
+.spec-toolbar { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.spec-toolbar .ws-search { flex: 1 1 280px; margin: 0; }
+.spec-toolbar .library-filters { flex-wrap: wrap; max-width: 100%; }
+.spec-toolbar select { min-height: 44px; }
+
+/* Standalone stories have no fixed application sidebar. */
+.spec-page, .editor-example { --save-sidebar: 0px; }
+:is(.spec-page, .editor-example):has(.studio-save-bar[data-active]) { padding-bottom: 100px; }
+.spec-status-groups { padding: 0 clamp(14px, 4vw, 28px); }
+.spec-status-groups section { padding: 22px 0; }
+.spec-status-groups section + section { border-top: 1px solid var(--studio-line); }
+.spec-status-groups .row { gap: 12px; flex-wrap: wrap; }
+.spec-fields details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.spec-fields details[open] summary {
+  padding-bottom: 8px;
+}
+.spec-fields details > p {
+  max-width: 68ch;
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.spec-fields details > p:last-child {
+  color: var(--studio-muted);
+  margin-bottom: 16px;
+  font-size: 13px;
+}

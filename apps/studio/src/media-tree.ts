@@ -20,5 +20,5 @@ export function inMediaDirectory(item: MediaItem, directory: string): boolean {
 }
 
 export function mediaFolderLabel(directory: string): string {
-  return directory.split('/').join(' › ');
+  return directory.split('/').join(' / ');
 }

@@ -1,4 +1,5 @@
 import { Toast } from "../src/components/Toast";
+import { WorkspaceFiles } from "../src/components/WorkspaceFiles";
 import { ContentGroupSummary } from "../src/components/ContentGroup";
 import { containModalFocus } from '../src/modal-layer';
 import { ErrorNotice } from "../src/components/ErrorNotice";
@@ -183,7 +184,8 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
         {publishWorkspace && <p className="muted small">{t('只发布已保存的更改。草稿会保留草稿状态。')}</p>}
         {status.diverged && status.canMerge && <p>{t(mergeNotice)}</p>}
         {!!status.managedChanges?.length && <details open={status.managedChanges.some(path => path !== publishPath)}>
-          <ContentGroupSummary>{t('查看文件')}</ContentGroupSummary><ul>{status.managedChanges.map(path => <li key={path}>{path}</li>)}</ul>
+          <ContentGroupSummary>{t('查看文件')}</ContentGroupSummary>
+          <WorkspaceFiles paths={status.managedChanges} />
         </details>}
       </>}
       {notice && (pushed || pending !== 'sync') && <Toast key={notice}>{t(pushed ? '网站部署后即可查看。' : notice)}</Toast>}
@@ -215,7 +217,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
         {status.canSync === false && <p className="muted small">{t('App 同步需要 HTTPS 远端；本地保存和提交仍可使用')}</p>}
         {!!status.managedChanges?.length && <details className="workspace-file-list">
           <ContentGroupSummary>{t('托管文件（{count}）', { count: status.managedChanges.length })}</ContentGroupSummary>
-          <ul>{status.managedChanges.map(path => <li key={path}><code>{path}</code></li>)}</ul>
+          <WorkspaceFiles paths={status.managedChanges} />
         </details>}
         {status.managedChanges?.length === 0 && <p className="muted small">{t('没有待提交的托管文件。')}</p>}
         {status.changes !== status.managedChanges?.length && <ErrorNotice source="WorkspacePanel" message="存在托管范围以外的修改，请先在 Git 工具中处理再同步。" />}
@@ -243,7 +245,8 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
           {pending === 'uncommit' && <p>{t('将清空此分支的 {count} 条待推送记录。文件内容会保留为本地修改，远程仓库不会改变。', { count: status.ahead })}</p>}
           {pending === 'discard' && <p>{t('以下修改将被撤销，新增文件将被移除。已提交的版本会保留。')}</p>}
           {(pending === 'discard' || (pending !== 'uncommit' && !!status.managedChanges?.length)) && <details open>
-            <ContentGroupSummary>{t('查看文件')}</ContentGroupSummary><ul>{(pending === 'discard' ? status.discardPaths : status.managedChanges)?.map(path => <li key={path}><code>{path}</code></li>)}</ul>
+            <ContentGroupSummary>{t('查看文件')}</ContentGroupSummary>
+            <WorkspaceFiles paths={pending === 'discard' ? status.discardPaths : status.managedChanges} />
           </details>}
           {(pending === 'publish' || pending === 'sync') && status.diverged && status.canMerge && <p>{t(mergeNotice)}</p>}
           {pending !== 'discard' && pending !== 'uncommit' && pending !== 'merge' && <p>{t('请核对以上文件范围与待推送提交。未保存的编辑不会包含在内；失败时本地文件和提交会保留。')}</p>}

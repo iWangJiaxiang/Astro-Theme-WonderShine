@@ -1,0 +1,74 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import { StatusBadge, type StatusLabel } from '../src/components/design/StatusBadge';
+import { Action, TaskHeader, TaskRow } from '../src/components/design/Controls';
+import './studio.css';
+
+const meta = { title: 'Components/Status' } satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const groups: { title: string; states: StatusLabel[] }[] = [
+  { title: '内容状态', states: ['已发布', '草稿', '可发布', '仅作分组'] },
+  { title: '待保存的状态变化', states: ['保存后转为草稿', '保存后设为已发布'] },
+  { title: '审核与异常', states: ['译文待审核', '译文已审核', '需要检查', '缓存摘要'] },
+  { title: '保存进度', states: ['尚未保存', '未保存', '正在保存…', '已保存'] },
+  { title: '草稿恢复', states: ['有未保存的更改', '已在此浏览器备份'] },
+];
+
+function BadgeGallery() {
+  return (
+    <main className="spec-page spec-stack">
+      <TaskHeader title="状态标签" scope="Studio / 组件规范" />
+      <p>内容状态说明稿件是否允许发布。保存进度说明改动是否已写入。网站上线还需完成部署。</p>
+      <div className="card spec-status-groups">
+        {groups.map((group) => (
+          <section key={group.title}>
+            <h2>{group.title}</h2>
+            <div className="row">
+              {group.states.map((status) => (
+                <StatusBadge key={status} status={status} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      <p>每种状态都同时显示图标和短标签。标签本身不响应点击，操作由所在行或明确的按钮承担。</p>
+    </main>
+  );
+}
+
+function PublicationExample() {
+  const [draft, setDraft] = useState(true);
+  const [savedDraft, setSavedDraft] = useState(true);
+  const changed = draft !== savedDraft;
+  return (
+    <main className="spec-page spec-stack">
+      <TaskHeader title="切换稿件状态" scope="Studio / 演示文稿" />
+      <p>点击第一行切换草稿状态，保存后再核对列表。此示例仅修改当前页面的演示数据。</p>
+      <div className="card">
+        <TaskRow
+          title="清晨的渡口"
+          detail="文章 · 简体中文"
+          status={savedDraft ? '草稿' : '已发布'}
+          onClick={() => setDraft(!draft)}
+        />
+      </div>
+      <div className="row" role="status">
+        <StatusBadge status={changed ? '未保存' : '已保存'} />
+        {changed && <StatusBadge status={draft ? '保存后转为草稿' : '保存后设为已发布'} />}
+      </div>
+      <div className="row">
+        <Action disabled={!changed} onClick={() => setDraft(savedDraft)}>
+          撤销更改
+        </Action>
+        <Action tone="primary" disabled={!changed} onClick={() => setSavedDraft(draft)}>
+          保存更改
+        </Action>
+      </div>
+    </main>
+  );
+}
+
+export const Gallery: Story = { name: '颜色、图标与文字', render: () => <BadgeGallery /> };
+export const Publication: Story = { name: '已保存与已发布', render: () => <PublicationExample /> };

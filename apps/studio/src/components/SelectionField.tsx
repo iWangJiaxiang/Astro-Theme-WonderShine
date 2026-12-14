@@ -1,3 +1,4 @@
+import { StatusBadge } from "./design/StatusBadge";
 import { ErrorNotice } from "./ErrorNotice";
 import type { Choice } from "../../shared/choices";
 import type { Json } from "../../shared/types";
@@ -48,6 +49,11 @@ type Props = {
   createdHint?: string;
   searchPlaceholder?: string;
 };
+function choiceLabel(option: Choice) {
+  if (!option.draft) return option.label;
+  return <>{option.label} <StatusBadge status="草稿" /></>;
+}
+
 type Events = { "update:modelValue": [value: string | string[]] };
 const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
   "SelectionField",
@@ -104,7 +110,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
     const filtered = computed(() =>
       options.value.filter((option) =>
         normalized(
-          `${option.label} ${option.value} ${(option.searchTerms || []).join(" ")}`,
+          `${option.label} ${option.draft ? t("草稿") : ""} ${option.value} ${(option.searchTerms || []).join(" ")}`,
         ).includes(normalized(search.value)),
       ),
     );
@@ -130,13 +136,18 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
       createError.value = "";
       created.value = false;
     });
-    const labels = computed(
-      () =>
-        new Map(options.value.map((option) => [option.value, option.label])),
-    );
+    const choicesByValue = computed(() => new Map(options.value.map(option => [option.value, option])));
+    function selectedLabel(value: string) {
+      const choice = choicesByValue.value.get(value);
+      return choice ? choiceLabel(choice) : value;
+    }
+    function plainLabel(value: string) {
+      const choice = choicesByValue.value.get(value);
+      return choice?.draft ? choice.label + " " + t("草稿") : choice?.label || value;
+    }
     const compactValues = computed(() =>
       selected.value.filter(
-        (value) => !!value || (!props.multiple && labels.value.has(value)),
+        (value) => !!value || (!props.multiple && choicesByValue.value.has(value)),
       ),
     );
     function toggle(values: string[], value: string): string[] {
@@ -353,7 +364,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                     value: option.value,
                     kind: props.preview,
                   }),
-                  element("span", null, option.label),
+                  element("span", null, choiceLabel(option)),
                 ),
               ),
               !options.value.length
@@ -381,7 +392,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                 title:
                   props.compact && compactValues.value.length
                     ? compactValues.value
-                        .map((value) => labels.value.get(value) || value)
+                        .map((value) => plainLabel(value))
                         .join(t("、"))
                     : undefined,
                 className: classes("secondary choice-trigger"),
@@ -406,9 +417,9 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                       "span",
                       { id: `${id}-value`, className: classes("choice-value") },
                       compactValues.value.length
-                        ? compactValues.value
-                            .map((value) => labels.value.get(value) || value)
-                            .join(t("、"))
+                        ? compactValues.value.map((value, index) => (
+                            <span key={value}>{index > 0 && t("、")}{selectedLabel(value)}</span>
+                          ))
                         : props.label,
                     ),
                   )
@@ -427,7 +438,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                                 })
                               : "",
                           })
-                        : labels.value.get(selected.value[0]) || t("请选择…"),
+                        : choicesByValue.value.get(selected.value[0])?.label || t("请选择…"),
                     ),
                   ),
               element(
@@ -440,7 +451,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                       selected.value.filter(Boolean).length,
                     )
                   : null,
-                element(Icon, { name: "chevron-down", size: 16 }),
+                element(Icon, { name: "more", size: 16 }),
               ),
             ),
         !props.compact && props.multiple && selected.value.length
@@ -459,7 +470,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                     disabled: props.disabled,
                     "aria-label": t("移除{p0}：{p1}", {
                       p0: props.label,
-                      p1: labels.value.get(value) || value,
+                      p1: plainLabel(value),
                     }),
                     onClick: domEvent(($event: Event) => {
                       const button = $event.currentTarget as HTMLButtonElement;
@@ -471,7 +482,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                       publish(selected.value.filter((_, i) => i !== index));
                     }),
                   },
-                  labels.value.get(value) || value,
+                  selectedLabel(value),
                   " ",
                   element("span", { "aria-hidden": "true" }, "×"),
                 ),
@@ -608,7 +619,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                           props.anchored ? <button key={option.value} type="button" value={option.value}
                             className="series-option" aria-pressed={checkedValues.value.has(option.value)}
                             onClick={() => { publish([option.value]); close(option.value); }}>
-                            <span>{option.label}</span>
+                            <span>{choiceLabel(option)}</span>
                             {checkedValues.value.has(option.value) && <Icon name="check" size={16} />}
                           </button> : element(
                             "label",
@@ -634,7 +645,7 @@ const SelectionField: StudioComponent<Props, Events> = component<Props, Events>(
                               value: option.value,
                               kind: props.preview,
                             }),
-                            element("span", null, option.label),
+                            element("span", null, choiceLabel(option)),
                           ),
                         ),
                         !filtered.value.length
