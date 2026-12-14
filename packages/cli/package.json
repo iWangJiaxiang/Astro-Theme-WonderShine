@@ -1,6 +1,6 @@
 {
   "name": "@wondershine/cli",
-  "version": "1.0.1-canary.49228579828",
+  "version": "1.0.1-canary.49284909882",
   "description": "Build and verify a WonderShine site using its installed theme",
   "type": "module",
   "license": "AGPL-3.0-or-later",
