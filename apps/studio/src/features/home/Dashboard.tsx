@@ -62,7 +62,7 @@ export function Dashboard({ identity, recent, counts, loading, ready, cached, mo
     <section className="home-grid" aria-label={t('继续创作')}>
       <div className={styles.heading}>
         <h2>{t('继续创作')}</h2>
-        <Button type="button" color="gray" variant="ghost" onClick={() => onNavigate('article')}>
+        <Button data-open-library type="button" color="gray" variant="ghost" onClick={() => onNavigate('article')}>
           {t('全部文章 →')}
         </Button>
       </div>

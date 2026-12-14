@@ -12,10 +12,10 @@ const requireThat = condition => { if (!condition) throw new Error('observer'); 
 // Exact-file observational edits only. No upload statement, ref, response, emit,
 // lifecycle guard or API implementation is replaced. Fail closed on source drift.
 function observeUpload(source) {
-  const setup = '  (props, emit, expose) => {';
-  const emission = '      emit("feedback", { ...snapshot });';
+  const setup = 'export default function MediaUpload(props: Props) {';
+  const emission = '    props.onFeedback?.({';
   for (const anchor of [setup, emission]) requireThat(source.split(anchor).length === 2);
-  source = source.replace(setup, `${setup}\n    const __feedbackOwner = globalThis.__uploadTrace.owner();\n    onBeforeUnmount(() => globalThis.__uploadTrace.retire(__feedbackOwner));`)
+  source = source.replace(setup, `${setup}\n    const [__feedbackOwner] = useState(() => globalThis.__uploadTrace.owner());\n    useLayoutEffect(() => () => globalThis.__uploadTrace.retire(__feedbackOwner), []);`)
     .replace(emission, `      globalThis.__uploadTrace.feedback(__feedbackOwner, snapshot);\n${emission}`);
   const tree = ts.createSourceFile(target, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const functions = [];

@@ -44,7 +44,7 @@ async function waitForDesktopNavigation(page) {
 
 async function checkBreakpointFocus(page) {
   const current = '.sidebar nav button[aria-current="page"]';
-  const content = '.main-content .page-heading .primary';
+  const content = '.main-content [data-open-library]';
   for (const [desktop, mobile] of [[761, 760], [1440, 390]]) {
     const resize = width => page.setViewport({ width, height: 1000, deviceScaleFactor: 1 });
     await resize(desktop);
