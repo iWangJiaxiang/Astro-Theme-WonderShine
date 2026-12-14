@@ -62,7 +62,7 @@ export function SearchField({ id, className = 'ws-search', label, placeholder, v
         aria-label={label}
         placeholder={placeholder ?? label}
         value={value}
-        onChange={event => onChange(event.currentTarget.value)}
+        onInput={event => onChange(event.currentTarget.value)}
         onKeyDown={event => {
           if (event.key !== 'Escape' || !value || event.nativeEvent.isComposing) return;
           event.preventDefault();
