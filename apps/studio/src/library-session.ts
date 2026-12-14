@@ -14,24 +14,24 @@ import {
   type LibraryListState,
   type LibrarySort,
 } from './library-state';
-import { computed, watch, useSignals } from './reactivity';
+import { useApiState, subscribeSession } from './api';
+import { useSaving, subscribeSaving } from './save-preferences';
 import { saveContext } from './save-preferences';
 
 // Module-lifetime memory only. Logout/account/workspace transitions erase all lists,
 // including while no ContentLibrary is mounted. Token renewal for one identity does not.
 export const listMemory = libraryStateMemory();
-export const listContext = computed(() => {
+function listContext() {
   const identity = session.value?.identity;
   const scope = saveContext.value.scope;
   return identity && scope ? JSON.stringify([identity.method, identity.id, scope]) : null;
-});
-watch(
-  listContext,
-  (context) => {
-    listMemory.activate(context);
-  },
-  { immediate: true },
-);
+}
+const activate = () => {
+  listMemory.activate(listContext());
+};
+subscribeSession(activate);
+subscribeSaving(activate);
+activate();
 
 const defaults = {
   search: '',
@@ -50,8 +50,9 @@ function resolveFolder(path: string, language: string, config: ContentLanguages,
 }
 
 export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => void) {
-  useSignals();
-  const context = listContext.value;
+  useApiState();
+  useSaving();
+  const context = listContext();
   const lease = useMemo(() => listMemory.capture(kind), [kind, context]);
   const request = useRef(0);
   const earlyEdits = useRef<Partial<LibraryListState>>({});
@@ -85,7 +86,7 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
   }
   async function load(refresh = false, reset = false) {
     const owner = ++request.current;
-    const current = () => owner === request.current && context === listContext.value;
+    const current = () => owner === request.current && context === listContext();
     setLoading(true);
     setError('');
     try {

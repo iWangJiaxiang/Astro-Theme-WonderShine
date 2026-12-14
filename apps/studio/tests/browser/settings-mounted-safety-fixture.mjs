@@ -252,7 +252,7 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { session, authenticationEpoch, identityEpoch, apiTransportGeneration, setApiTransport, pendingMutations, reauthentication } from './src/api';
 import { createElement } from 'react';
-import { useSignals, batch } from './src/reactivity';
+import {useApiState, connectionTransaction} from './src/api';
 import { setLocale, t } from './src/i18n';
 import { configureSaving, saveContext } from './src/save-preferences';
 ${mode === 'direct' ? "import SettingsView from './src/components/SettingsView';\nimport LanguageSwitcher from './src/components/LanguageSwitcher';" : ''}
@@ -467,13 +467,13 @@ function render() {
 }
 let compatNodes, compatSetup = 0, compatCommits = 0;
 function Compatibility() {
-  useSignals();
+  useApiState();
   useLayoutEffect(() => { compatCommits++; });
   useLayoutEffect(() => () => { compatUnmounts++; }, []);
   return <output id="compat">{session.value?.identity.name}:{authenticationEpoch.value}:{identityEpoch.value}</output>;
 }
 function Bridge() {
-  useSignals();
+  useApiState();
   useLayoutEffect(() => { compatSetup++; }, []);
   return <output id="bridge">{session.value?.identity.name}</output>;
 }
@@ -580,21 +580,21 @@ window.mountedSafety = {
     const a = authenticationEpoch.value, i = identityEpoch.value, g = apiTransportGeneration.value, previous = session.value;
     if (kind === 'session') session.value = identity();
     else if (kind === 'identity') session.value.identity = { ...session.value.identity };
-    else if (kind === 'csrf' || kind === 'expires') batch(() => { const old = session.value[kind]; session.value[kind] = kind === 'csrf' ? 'next' : old + 1; need(authenticationEpoch.value === a + 1, 'epoch'); session.value[kind] = old; need(authenticationEpoch.value === a + 2, 'epoch'); });
+    else if (kind === 'csrf' || kind === 'expires') connectionTransaction(() => { const old = session.value[kind]; session.value[kind] = kind === 'csrf' ? 'next' : old + 1; need(authenticationEpoch.value === a + 1, 'epoch'); session.value[kind] = old; need(authenticationEpoch.value === a + 2, 'epoch'); });
     else if (kind === 'id' || kind === 'method') {
-      batch(() => { const old = session.value.identity[kind]; session.value.identity[kind] = kind === 'id' ? 'other' : 'oidc'; need(identityEpoch.value === i + 1, 'epoch'); session.value.identity[kind] = old; need(identityEpoch.value === i + 2, 'epoch'); if (pack) capabilityPack(); });
+      connectionTransaction(() => { const old = session.value.identity[kind]; session.value.identity[kind] = kind === 'id' ? 'other' : 'oidc'; need(identityEpoch.value === i + 1, 'epoch'); session.value.identity[kind] = old; need(identityEpoch.value === i + 2, 'epoch'); if (pack) capabilityPack(); });
       return;
     }
     else if (kind === 'null') {
-      batch(() => { session.value = null; need(identityEpoch.value === i + 1, 'epoch'); session.value = previous; need(identityEpoch.value === i + 2, 'epoch'); if (pack) capabilityPack(); });
+      connectionTransaction(() => { session.value = null; need(identityEpoch.value === i + 1, 'epoch'); session.value = previous; need(identityEpoch.value === i + 2, 'epoch'); if (pack) capabilityPack(); });
       return;
     }
     else if (kind === 'same-transport') {
-      batch(() => { setApiTransport(transport); need(apiTransportGeneration.value === g + 1, 'epoch'); if (pack) capabilityPack(); setApiTransport(transport); need(apiTransportGeneration.value === g + 2, 'epoch'); });
+      connectionTransaction(() => { setApiTransport(transport); need(apiTransportGeneration.value === g + 1, 'epoch'); if (pack) capabilityPack(); setApiTransport(transport); need(apiTransportGeneration.value === g + 2, 'epoch'); });
       return;
     }
     else if (kind === 'default-transport') {
-      batch(() => {
+      connectionTransaction(() => {
         setApiTransport(); need(apiTransportGeneration.value === g + 1, 'epoch');
         if (pack) { saveButtonGuards(); capabilityPack(); }
         setApiTransport(transport); need(apiTransportGeneration.value === g + 2, 'epoch');
@@ -670,7 +670,7 @@ window.mountedSafety = {
     const current = session.value, oldIdentity = current.identity, a = authenticationEpoch.value, i = identityEpoch.value;
     if (kind === 'name') { current.identity.name = 'Renamed'; need(authenticationEpoch.value === a && identityEpoch.value === i, 'epoch'); }
     else if (kind === 'equal') { session.value = current; current.identity = oldIdentity; current.csrf = current.csrf; current.expires = current.expires; need(session.value === current && current.identity === oldIdentity && authenticationEpoch.value === a, 'compatibility'); }
-    else if (kind === 'batch') batch(() => { const old = current.csrf; current.csrf = 'next'; need(authenticationEpoch.value === a + 1, 'epoch'); current.csrf = old; need(authenticationEpoch.value === a + 2 && identityEpoch.value === i, 'epoch'); });
+    else if (kind === 'batch') connectionTransaction(() => { const old = current.csrf; current.csrf = 'next'; need(authenticationEpoch.value === a + 1, 'epoch'); current.csrf = old; need(authenticationEpoch.value === a + 2 && identityEpoch.value === i, 'epoch'); });
     else fail('matrix');
     for (const counter of [authenticationEpoch, identityEpoch, apiTransportGeneration]) need(!Reflect.set(counter, 'value', -1), 'epoch');
     need(session.value === current && current.identity === oldIdentity, 'compatibility');

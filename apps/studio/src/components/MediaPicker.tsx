@@ -2,9 +2,8 @@ import { RefreshHost } from '../navigation-refresh';
 import type { MediaItem, MediaMode } from '../../shared/media';
 import Modal from './Modal';
 import { useTranslation } from '../i18n';
-import { mediaError, mediaListing, mediaLoading, mediaUploading, mediaVersion } from '../media-store';
+import { media, useMediaState } from '../media-store';
 import { useId, useState, useEffect } from 'react';
-import { useSignals } from '../reactivity';
 import { Action } from './design/Controls';
 import MediaBrowser from './MediaBrowser';
 type Props = {
@@ -17,23 +16,23 @@ type Props = {
   onClose?(): void;
 };
 export default function MediaPicker(props: Props) {
-  useSignals();
+  useMediaState();
   const id = useId();
   const t = useTranslation();
   const [pending, setPending] = useState<{ item: MediaItem; value: string }>();
   const [refreshHost, setRefreshHost] = useState<HTMLElement | null>(null);
   const [visiblePath, setVisiblePath] = useState('');
   const visibleChoice = pending?.item.path === visiblePath ? pending : undefined;
-  const canConfirm = !!visibleChoice && !mediaLoading.value && !mediaUploading.value && !mediaError.value;
+  const canConfirm = !!visibleChoice && !media.loading && !media.uploading && !media.error;
   useEffect(() => {
     if (
       pending &&
-      !mediaListing.value.items.some((item) => item.path === pending.item.path && !item.unavailable)
+      !media.listing.items.some((item) => item.path === pending.item.path && !item.unavailable)
     )
       setPending(undefined);
-  }, [mediaVersion.value, pending]);
+  }, [media.version, pending]);
   function close() {
-    if (!mediaUploading.value) props.onClose?.();
+    if (!media.uploading) props.onClose?.();
   }
   function confirm() {
     if (canConfirm && visibleChoice) {
@@ -55,7 +54,7 @@ export default function MediaPicker(props: Props) {
           <nav className="picker-navigation" ref={setRefreshHost} aria-label={t('图片导航')} />
           <Action
             type="button"
-            disabled={mediaUploading.value}
+            disabled={media.uploading}
             tone="quiet"
             className="text-button"
             onClick={() => {

@@ -1,3 +1,4 @@
+import {useApiState} from '../api';
 import { ContentGroupSummary } from './ContentGroup';
 import { NavigationRefresh } from '../navigation-refresh';
 import { followPageChange } from '../choice-focus';
@@ -14,18 +15,9 @@ import {
 import { session } from '../api';
 import { useTranslation } from '../i18n';
 import { subscribeWorkspaceChanged } from '../workspace-events';
-import {
-  hasLoadedMediaListing,
-  loadMedia,
-  mediaError,
-  mediaListing,
-  mediaLoading,
-  mediaUploading,
-  mediaVersion,
-} from '../media-store';
+import { hasLoadedMediaListing, loadMedia, media, useMediaState } from '../media-store';
 import { inMediaDirectory, mediaDirectoryTree, mediaFolderLabel } from '../media-tree';
 import { classes, preventSearchSubmit } from '../ui';
-import { useSignals } from '../reactivity';
 import { useState, useLayoutEffect, useRef, Fragment, useEffect } from 'react';
 import Icon from './Icon';
 import LoadingState from './LoadingState';
@@ -45,14 +37,15 @@ type Props = {
   onVisibleSelection?(path: string): void;
 };
 export default function MediaBrowser(props: Props) {
-  useSignals();
+  useMediaState();
+  useApiState();
   const t = useTranslation();
   const [search, setSearch] = useState(''),
     [source, setSource] = useState('all'),
     [folder, setFolder] = useState(''),
     [page, setPage] = useState(1),
     [failed, setFailed] = useState(new Set<string>());
-  const eligible = mediaListing.value.items.filter(
+  const eligible = media.listing.items.filter(
     (item) =>
       (!props.svgOnly || imageExtension(item.path) === 'svg') &&
       (props.mode === 'library' || mediaValue(item, props.mode, props.documentPath) !== null),
@@ -119,7 +112,7 @@ export default function MediaBrowser(props: Props) {
   }, [visible]);
   const locateCurrent = useRef(props.mode !== 'library' && !!props.current);
   const previous = useRef({
-    listing: mediaListing.value,
+    listing: media.listing,
     visible,
   });
   const uploadedPath = useRef('');
@@ -129,7 +122,7 @@ export default function MediaBrowser(props: Props) {
   }
   useLayoutEffect(() => {
     const last = previous.current;
-    const listing = mediaListing.value;
+    const listing = media.listing;
     previous.current = {
       listing,
       visible,
@@ -151,12 +144,12 @@ export default function MediaBrowser(props: Props) {
       uploadedPath.current = '';
     } else if (locateCurrent.current) {
       setPage(pageContaining(props.current || '') ?? Math.min(page, pages));
-      if (!mediaLoading.value && hasLoadedMediaListing()) locateCurrent.current = false;
+      if (!media.loading && hasLoadedMediaListing()) locateCurrent.current = false;
     } else if (changed) {
       const selectedPage = last.visible === props.selected ? pageContaining(props.selected) : undefined;
       setPage(props.mode === 'library' ? 1 : (selectedPage ?? Math.min(page, pages)));
     }
-  }, [mediaListing.value, mediaLoading.value, visible, source, folder, search, page, props.selected]);
+  }, [media.listing, media.loading, visible, source, folder, search, page, props.selected]);
   useEffect(() => {
     void loadMedia();
     return subscribeWorkspaceChanged(() => loadMedia(true));
@@ -226,10 +219,10 @@ export default function MediaBrowser(props: Props) {
   }
   function choose(item: MediaItem, trigger: HTMLButtonElement) {
     const value = mediaValue(item, props.mode, props.documentPath);
-    if (value !== null && !mediaLoading.value && !mediaError.value) props.onSelect?.(item, value, trigger);
+    if (value !== null && !media.loading && !media.error) props.onSelect?.(item, value, trigger);
   }
   return (
-    <div aria-busy={mediaLoading.value || mediaUploading.value} className="media-browser">
+    <div aria-busy={media.loading || media.uploading} className="media-browser">
       <div
         className={classes('media-workspace', {
           'has-directory-tree': props.mode === 'library',
@@ -315,8 +308,8 @@ export default function MediaBrowser(props: Props) {
             <NavigationRefresh
               label="刷新仓库"
               followsWorkspace
-              busy={mediaLoading.value}
-              blocked={mediaUploading.value}
+              busy={media.loading}
+              blocked={media.uploading}
               onRefresh={() => loadMedia(true)}
             />
           </div>
@@ -409,14 +402,14 @@ export default function MediaBrowser(props: Props) {
           {props.mode === 'colocated' && !supportsColocatedMedia(props.documentPath) ? (
             <p className="muted small">{t('此文稿不支持同目录封面，请在「公共封面」中选图。')}</p>
           ) : null}
-          {mediaError.value ? <ErrorNotice source="MediaBrowser" message={mediaError.value} /> : null}
-          {mediaListing.value.truncated ? (
+          {media.error ? <ErrorNotice source="MediaBrowser" message={media.error} /> : null}
+          {media.listing.truncated ? (
             <p className="notice">{t('图片或目录数量超过本次扫描上限，当前仅显示部分结果。')}</p>
           ) : null}
-          {mediaLoading.value ? (
-            <LoadingState label="正在读取仓库图片…" compact={!!mediaListing.value.items.length} />
+          {media.loading ? (
+            <LoadingState label="正在读取仓库图片…" compact={!!media.listing.items.length} />
           ) : null}
-          {!mediaLoading.value && !filtered.length && !mediaError.value ? (
+          {!media.loading && !filtered.length && !media.error ? (
             <div className="empty-state">
               <Icon name="image" size={34} />
               <h3>{t('没有找到图片')}</h3>
@@ -449,7 +442,7 @@ export default function MediaBrowser(props: Props) {
                     aria-pressed={props.selected === item.path}
                     aria-haspopup={props.mode === 'library' ? 'dialog' : undefined}
                     disabled={
-                      !!item.unavailable || mediaLoading.value || mediaUploading.value || !!mediaError.value
+                      !!item.unavailable || media.loading || media.uploading || !!media.error
                     }
                     className={classes('media-card', {
                       selected: props.selected === item.path,
@@ -462,7 +455,7 @@ export default function MediaBrowser(props: Props) {
                       {!item.unavailable && !failed.has(item.path) ? (
                         <MediaPreviewImage
                           item={item}
-                          version={mediaVersion.value}
+                          version={media.version}
                           thumbnail
                           onError={() => {
                             setFailed((previous) => new Set([...previous, item.path]));
@@ -493,7 +486,7 @@ export default function MediaBrowser(props: Props) {
               })}
             </div>
           )}
-          {!mediaLoading.value && !mediaError.value && (props.mode !== 'library' || pages > 1) ? (
+          {!media.loading && !media.error && (props.mode !== 'library' || pages > 1) ? (
             <div className="media-pagination">
               <small className="muted">
                 {t('共 {count} 张图片', {

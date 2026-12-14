@@ -1,3 +1,5 @@
+import {useTranslation} from '../src/i18n';
+import {useApiState} from '../src/api';
 import { Toast } from "../src/components/Toast";
 import { WorkspaceFiles } from "../src/components/WorkspaceFiles";
 import { ContentGroupSummary } from "../src/components/ContentGroup";
@@ -11,14 +13,14 @@ import { GitFailure } from './GitFailure';
 import { isGitAuthFailure, nativeGitCredential } from './git-credential';
 import { api, errorMessage, session } from '../src/api';
 import { t, type Message } from '../src/i18n';
-import { useSignals } from '../src/reactivity';
 import { NavigationRefresh } from "../src/navigation-refresh";
 import { notifyWorkspaceChanged } from '../src/workspace-events';
 
 type Operation = 'commit' | 'sync' | 'publish' | 'discard' | 'uncommit' | 'merge';
 
 export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose }: { publishPath?: string; publishWorkspace?: boolean; onClose?: (pushed: boolean) => void } = {}) {
-  useSignals();
+  useTranslation();
+  useApiState();
   const publishing = publishWorkspace || !!publishPath;
   const [status, setStatus] = useState<WorkspaceStatus | null>(null);
   const [message, setMessage] = useState('docs(content): update content');

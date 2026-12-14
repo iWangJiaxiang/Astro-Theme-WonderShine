@@ -1,3 +1,6 @@
+import { useTranslation } from '../i18n';
+import { useSaving } from '../save-preferences';
+import { useApiState } from '../api';
 import { MarkdownSource } from '../features/editor/MarkdownSource';
 import { ContentStatus, StatusBadge } from './design/StatusBadge';
 import { Action, SwitchField } from './design/Controls';
@@ -43,7 +46,6 @@ import { contentLabel, topicOptions, type ContentLanguages } from '../content-mo
 import { languageName, locale, t, translateOptions, type Message } from '../i18n';
 import { richEditorBody, unsavedThreadChanged } from '../thread-session';
 import { classes } from '../ui';
-import { useSignals } from '../reactivity';
 import { useLayoutEffect, useEffect, useState, useRef, useImperativeHandle, Fragment } from 'react';
 import { createOrFindTopic } from '../topic-selection';
 import AiAssistant from './AiAssistant';
@@ -80,7 +82,9 @@ type Props = {
   onOpen?(path: string, initial?: Record<string, Json>, initialBody?: string): void;
 };
 export default function DocumentEditor(props: Props) {
-  useSignals();
+  useTranslation();
+  useSaving();
+  useApiState();
   const runtime = useRef({
     autosaveTimer: undefined as ReturnType<typeof setInterval> | undefined,
     forgotten: false,
@@ -327,13 +331,11 @@ export default function DocumentEditor(props: Props) {
       return;
     if (!runtime.alive || live.current.branchPending || derived.dirty || session.value?.identity.id !== owner)
       return;
-    if (live.current.saveMode === 'local')
-      update({ publishing: true });
+    if (live.current.saveMode === 'local') update({ publishing: true });
     else if (live.current.saveMode === 'remote') props.onPublished?.(props.path);
   }
   useLayoutEffect(() => {
-    if (reauthentication.value)
-      update({ publishing: false });
+    if (reauthentication.value) update({ publishing: false });
   }, [reauthentication.value]);
   function openAi(kind: 'summary' | 'cover') {
     flush();
@@ -492,8 +494,7 @@ export default function DocumentEditor(props: Props) {
         languages: () => api<ContentLanguages>('/content-languages'),
         save: (input) => api<SaveResult>('/document', 'PUT', input),
       });
-      if (runtime.alive)
-        update({ topicItems: result.items });
+      if (runtime.alive) update({ topicItems: result.items });
       return topicChoice(result.item);
     } finally {
       update({ creatingTopic: false });
@@ -880,8 +881,7 @@ export default function DocumentEditor(props: Props) {
       update({ mode: 'source' });
       return;
     }
-    if (live.current.error === richEditorError)
-      update({ error: '' });
+    if (live.current.error === richEditorError) update({ error: '' });
     update({ richLoading: true });
     const lang = locale.value === 'zh-CN' ? 'zh_CN' : 'en_US';
     try {
@@ -1137,7 +1137,9 @@ export default function DocumentEditor(props: Props) {
         message: result.message,
       });
       if (isThread && submittedSaveMode === 'local' && !result.branchPending) {
-        update({ message: submittedValues.draft ? '草稿已保存' : '已保存到本地工作区，站点构建并部署后可见。' });
+        update({
+          message: submittedValues.draft ? '草稿已保存' : '已保存到本地工作区，站点构建并部署后可见。',
+        });
       }
       if (result.branchPending) {
         update({
@@ -2061,8 +2063,7 @@ export default function DocumentEditor(props: Props) {
                     documentPath={props.path}
                     required={field.path === 'date' && !isSection && !article && !isPage}
                     onChange={($event) => {
-                      if (article && field.path === 'date')
-                        update({ dateEdits: live.current.dateEdits + 1 });
+                      if (article && field.path === 'date') update({ dateEdits: live.current.dateEdits + 1 });
                       update({
                         values: {
                           ...live.current.values,

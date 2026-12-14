@@ -1,5 +1,5 @@
 import { reauthentication } from "./api";
-import { watch } from "./reactivity";
+import { subscribeChallenge } from "./api";
 
 const focusLayers: HTMLDialogElement[] = [];
 
@@ -143,8 +143,8 @@ export function createBusinessModal(
       }
     }, 0);
   }
-  const stop = watch(reauthentication, (required) => {
-    if (!required) schedule();
+  const stop = subscribeChallenge(() => {
+    if (!reauthentication.value) schedule();
   });
   function close() {
     cancelPending();

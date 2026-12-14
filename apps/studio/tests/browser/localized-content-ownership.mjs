@@ -507,7 +507,7 @@ export async function checkLocalizedContentOwnership(browser) {
   }
 
   // Supplemental direct-child scheduling: actual component/API/InflightQuery/
-  // reactivity, not App navigation or authentication acceptance. Sole caller of
+  // subscriptions, not App navigation or authentication acceptance. Sole caller of
   // each GET here makes handler ownership observable without App/choices noise.
   for (const endpoint of endpoints) for (const phase of phases) {
     designedCases.push(`direct-child: ${endpoint} ${phase}, zh-CN/en/zh-CN latest-wins, old finally cannot clear newer loading, stale success/error settle explicitly`);

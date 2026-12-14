@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { batch } from '@preact/signals-react';
-import { computed, watch, type Ref } from '../src/reactivity';
 import type { SessionState } from '../src/session-boundary';
 
 Object.defineProperty(globalThis, 'document', { configurable: true, value: { documentElement: { lang: '' }, title: '' } });
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: () => {} } });
 const {
   api, ApiError, session, authenticationEpoch, identityEpoch, apiTransportGeneration,
-  setApiTransport, pendingMutations, reauthentication,
+  setApiTransport, pendingMutations, reauthentication, subscribeSession, subscribeConnection, connectionTransaction,
 } = await import('../src/api');
 const { locale } = await import('../src/i18n');
 
@@ -45,16 +43,16 @@ function hold(stage: 'transport' | 'json', status = 401, data: unknown = { error
 // One serial parent owns the actual API singleton; every held operation is released in finally.
 test('API session boundary integration', { concurrency: false, timeout: 15000 }, async t => {
   t.after(reset);
-  await t.test('owned stable Ref and readonly reactive authority record every batched write', () => {
+  await t.test('stable session and readonly authority record every transaction write', () => {
     reset();
-    const compatible: Ref<SessionState | null> = session;
+    const compatible: typeof session = session;
     const input = identity();
     compatible.value = input;
     const previous = session.value!;
     const auth = authenticationEpoch.value, owner = identityEpoch.value;
     const observed: number[] = [];
-    const stop = watch(authenticationEpoch, value => observed.push(value));
-    const derived = computed(() => identityEpoch.value);
+    const stop = subscribeSession(() => {if(authenticationEpoch.value!==auth)observed.push(authenticationEpoch.value);});
+    const derived = () => identityEpoch.value;
     try {
       assert.equal(session.value, previous);
       session.value = previous;
@@ -63,7 +61,7 @@ test('API session boundary integration', { concurrency: false, timeout: 15000 },
       assert.equal(authenticationEpoch.value, auth);
       input.identity.id = 'outside';
       assert.equal(previous.identity.id, 'A');
-      batch(() => {
+      connectionTransaction(() => {
         session.value = identity('B');
         assert.equal(authenticationEpoch.value, auth + 1);
         assert.equal(identityEpoch.value, owner + 1);
@@ -85,7 +83,7 @@ test('API session boundary integration', { concurrency: false, timeout: 15000 },
         assert.equal(identityEpoch.value, owner + 8);
       });
       assert.deepEqual(observed, [auth + 12]);
-      assert.equal(derived.value, owner + 8);
+      assert.equal(derived(), owner + 8);
       for (const counter of [authenticationEpoch, identityEpoch, apiTransportGeneration]) {
         assert.equal(Object.isFrozen(counter), true);
         assert.equal(Object.getOwnPropertyDescriptor(counter, 'value')!.set, undefined);
@@ -114,7 +112,7 @@ test('API session boundary integration', { concurrency: false, timeout: 15000 },
         try {
           await held.entered;
           const original = session.value!;
-          batch(() => {
+          connectionTransaction(() => {
             if (change === 'object-roundtrip') { session.value = identity('B'); session.value = original; }
             if (change === 'null-roundtrip') { session.value = null; session.value = original; }
             if (change === 'id') { original.identity.id = 'B'; original.identity.id = 'A'; }
@@ -149,7 +147,7 @@ test('API session boundary integration', { concurrency: false, timeout: 15000 },
         const rejected = assert.rejects(pending, { status: change === 'transport-reused' ? 409 : 401 });
         try {
           await held.entered;
-          batch(() => {
+          connectionTransaction(() => {
             if (change === 'auth-roundtrip') { const original = session.value; session.value = identity('B'); session.value = original; }
             if (change === 'csrf') session.value!.csrf = 'next';
             if (change === 'expires') session.value!.expires = 1;
@@ -226,9 +224,9 @@ test('API session boundary integration', { concurrency: false, timeout: 15000 },
     const transport = async () => Response.json({});
     const before = apiTransportGeneration.value;
     const observed: number[] = [];
-    const stop = watch(apiTransportGeneration, value => observed.push(value));
+    const stop = subscribeConnection(()=>observed.push(apiTransportGeneration.value));
     try {
-      batch(() => {
+      connectionTransaction(() => {
         setApiTransport(transport); assert.equal(apiTransportGeneration.value, before + 1);
         setApiTransport(transport); assert.equal(apiTransportGeneration.value, before + 2);
         setApiTransport(); setApiTransport(); assert.equal(apiTransportGeneration.value, before + 4);
@@ -320,7 +318,7 @@ test('API session boundary integration', { concurrency: false, timeout: 15000 },
     const before = apiTransportGeneration.value;
     let armed = true, nested: Promise<unknown> | undefined;
     const finalTransport = async () => Response.json(['final']);
-    const stop = watch(apiTransportGeneration, () => {
+    const stop = subscribeConnection(() => {
       if (!armed) return;
       armed = false;
       setApiTransport(finalTransport);

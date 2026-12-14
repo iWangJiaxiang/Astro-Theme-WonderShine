@@ -39,7 +39,8 @@ import {
 import { formContext } from '../form-context';
 import { languageName, locale, t, type Message } from '../i18n';
 import { classes } from '../ui';
-import { useSignals, watch } from '../reactivity';
+import { useApiState, subscribeConnection } from '../api';
+import { useTranslation, subscribeLocale } from '../i18n';
 import { useRef, useState, useLayoutEffect, Fragment } from 'react';
 import FormField from './FormField';
 import LoadingState from './LoadingState';
@@ -68,7 +69,8 @@ const threadTitleGroup = {
   paths: [threadPrefixPath, threadLengthPath],
 };
 export default function SettingsView(props: Props) {
-  useSignals();
+  useApiState();
+  useTranslation();
   const [initial] = useState(() => ({
     identityEpoch: identityEpoch.value,
     transport: apiTransportGeneration.value,
@@ -242,23 +244,19 @@ export default function SettingsView(props: Props) {
     runtime.relationsRequestId++;
     const abandonedMain = runtime.mainPending;
     runtime.mainPending = false;
-    if (!owns)
-      update({ retired: true });
+    if (!owns) update({ retired: true });
     update({
       dependencyHint: '',
       showThemeLog: false,
       pendingThemeCommit: '',
     });
-    if (abandonedMain)
-      update({ mainNeedsReload: true });
-    if (live.current.relationsLoading)
-      update({ relationsNeedsRetry: true });
+    if (abandonedMain) update({ mainNeedsReload: true });
+    if (live.current.relationsLoading) update({ relationsNeedsRetry: true });
     update({
       relationsLoading: false,
       themeCheck: null,
     });
-    if (runtime.activeSave?.initiated)
-      update({ unknownSaveObligation: true });
+    if (runtime.activeSave?.initiated) update({ unknownSaveObligation: true });
   }
   function canInteract() {
     reconcileBoundary();
@@ -381,8 +379,7 @@ export default function SettingsView(props: Props) {
       });
     } catch (e) {
       const notice = errorMessage(e);
-      if (current())
-        update({ relationsError: notice });
+      if (current()) update({ relationsError: notice });
     } finally {
       if (current()) {
         runtime.relationsRefreshPending = false;
@@ -395,8 +392,8 @@ export default function SettingsView(props: Props) {
     reconcileBoundary();
   });
   useLayoutEffect(() => {
-    const stop = watch([identityEpoch, apiTransportGeneration, authenticationEpoch], reconcileBoundary);
-    const stopLocale = watch(locale, () => {
+    const stop = subscribeConnection(reconcileBoundary);
+    const stopLocale = subscribeLocale(() => {
       if (
         canInteract() &&
         live.current.relationsLoading &&
@@ -909,8 +906,7 @@ export default function SettingsView(props: Props) {
         savedBranch: result.branch || '',
         message: result.branchPending ? '' : result.message,
       });
-      if (result.branchPending)
-        update({ error: result.message });
+      if (result.branchPending) update({ error: result.message });
       operation.initiated = false;
       if (current() && !result.branchPending) {
         props.onSaved?.();
@@ -945,8 +941,7 @@ export default function SettingsView(props: Props) {
       return;
     const check = live.current.themeCheck;
     if (apply && !retrySync && (!check || (check.revision ?? '') !== live.current.settings.revision)) return;
-    if (!apply)
-      update({ themeCheck: null });
+    if (!apply) update({ themeCheck: null });
     const operation = {
       authentication: authenticationEpoch.value,
       initiated: false,
@@ -1026,10 +1021,8 @@ export default function SettingsView(props: Props) {
               ? result.commit || ''
               : '',
         });
-        if (result.localCommitPending)
-          update({ error: result.message });
-        else if (!live.current.pendingThemeCommit)
-          update({ message: result.message });
+        if (result.localCommitPending) update({ error: result.message });
+        else if (!live.current.pendingThemeCommit) update({ message: result.message });
         if (current() && check.destination === 'workspace') notifyWorkspaceChanged();
       }
       if (!current() || !live.current.pendingThemeCommit) return;
@@ -1077,8 +1070,7 @@ export default function SettingsView(props: Props) {
     } finally {
       reconcileBoundary();
       if (runtime.alive && runtime.activeSave === operation) {
-        if (!live.current.pendingThemeCommit || !live.current.error)
-          update({ showThemeLog: false });
+        if (!live.current.pendingThemeCommit || !live.current.error) update({ showThemeLog: false });
         runtime.activeSave = null;
         update({
           busy: false,
@@ -1089,8 +1081,7 @@ export default function SettingsView(props: Props) {
   }
   function closeThemeLog() {
     update({ showThemeLog: false });
-    if (!live.current.busy)
-      update({ error: '' });
+    if (!live.current.busy) update({ error: '' });
   }
   function themeFailure() {
     return (
@@ -1258,8 +1249,7 @@ export default function SettingsView(props: Props) {
     const blocked = live.current.busy || live.current.unknownSaveObligation || live.current.branchPending;
     function choose(code: string) {
       if (blocked || !canInteract() || code === initialLanguage) return;
-      if (derived.dirty)
-        update({ pendingLanguage: code });
+      if (derived.dirty) update({ pendingLanguage: code });
       else props.onChangeLanguage?.(code, live.current.saveMode);
     }
     return (
@@ -1443,8 +1433,7 @@ export default function SettingsView(props: Props) {
                     : undefined
                 }
                 onModeChange={(value: SaveMode) => {
-                  if (canInteract())
-                    update({ saveMode: value });
+                  if (canInteract()) update({ saveMode: value });
                 }}
                 canInteract={canInteract}
                 dirty={derived.dirty || snapshot.branchPending}

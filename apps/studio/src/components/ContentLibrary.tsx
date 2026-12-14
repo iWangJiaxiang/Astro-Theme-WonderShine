@@ -4,7 +4,7 @@ import { listLanguage } from './LibraryFilters';
 import { matchesLibraryItem, orderLibrary } from '../library-query';
 import { useLibrary, usePage } from '../library-session';
 import { mediaURL, storedMediaPath } from '../../shared/media';
-import { mediaVersion } from '../media-store';
+import { media, useMediaState } from '../media-store';
 import { ErrorNotice } from './ErrorNotice';
 import { collectionChoices } from '../../shared/choices';
 import {
@@ -40,6 +40,7 @@ type Props = {
   onWorking?(value: boolean): void;
 };
 export default function ContentLibrary(props: Props) {
+  useMediaState();
   const t = useTranslation();
   const {
     view,
@@ -259,7 +260,7 @@ export default function ContentLibrary(props: Props) {
     let url: string;
     if (path) {
       try {
-        url = mediaURL(path, mediaVersion.value);
+        url = mediaURL(path, media.version);
       } catch {
         return null;
       }

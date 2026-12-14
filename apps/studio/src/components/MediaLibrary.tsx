@@ -2,10 +2,9 @@ import { Toast } from './Toast';
 import { ErrorNotice } from './ErrorNotice';
 import { formatBytes, type MediaItem } from '../../shared/media';
 import { useTranslation } from '../i18n';
-import { mediaListing, mediaVersion } from '../media-store';
+import { media, useMediaState } from '../media-store';
 import { useState, useId, useEffect, useRef } from 'react';
 import Modal from './Modal';
-import { useSignals } from '../reactivity';
 import { Action } from './design/Controls';
 import Icon from './Icon';
 import MediaBrowser from './MediaBrowser';
@@ -13,7 +12,7 @@ import MediaPreviewImage from './MediaPreviewImage';
 
 type Props = { startUploading?: boolean; onStarted?(): void };
 export default function MediaLibrary(props: Props) {
-  useSignals();
+  useMediaState();
   const t = useTranslation();
   const [startUploading] = useState(!!props.startUploading);
   const [selectedPath, setPath] = useState('');
@@ -37,7 +36,7 @@ export default function MediaLibrary(props: Props) {
   }
   useEffect(() => {
     if (!selectedPath) return;
-    const current = mediaListing.value.items.find((item) => item.path === selectedPath);
+    const current = media.listing.items.find((item) => item.path === selectedPath);
     if (!current || current.unavailable) {
       setPath('');
       if (selected) close();
@@ -45,7 +44,7 @@ export default function MediaLibrary(props: Props) {
       setSelected(current);
       setFailed(false);
     }
-  }, [mediaVersion.value]);
+  }, [media.version]);
   async function copy(value: string) {
     const owner = ++request.current;
     setCopied('');
@@ -110,7 +109,7 @@ export default function MediaLibrary(props: Props) {
             ) : (
               <MediaPreviewImage
                 item={item}
-                version={mediaVersion.value}
+                version={media.version}
                 onError={() => {
                   setFailed(true);
                 }}

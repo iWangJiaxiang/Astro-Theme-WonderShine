@@ -1,4 +1,4 @@
-import { useSignals } from '@preact/signals-react/runtime';
+import {useApiState} from '../api';
 import { useEffect, useRef, useState } from 'react';
 import { mediaURL, type MediaItem } from '../../shared/media';
 import { apiTransportGeneration } from '../api';
@@ -10,7 +10,7 @@ export function setMediaImageLoader(loader?: ImageLoader) { loadNativeImage = lo
 export default function MediaPreviewImage({ item, version, thumbnail = false, onError }: {
   item: MediaItem; version: number; thumbnail?: boolean; onError: () => void;
 }) {
-  useSignals();
+  useApiState();
   const host = useRef<HTMLSpanElement>(null);
   const onFailure = useRef(onError);
   onFailure.current = onError;

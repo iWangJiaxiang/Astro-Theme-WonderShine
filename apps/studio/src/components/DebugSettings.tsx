@@ -1,12 +1,14 @@
+import {useTranslation} from '../i18n';
+import {useDebugLog} from '../debug-log';
 import { useState } from 'react';
 import { debugBusy, debugEnabled, debugError, nativeDebug, readDebugLog, setDebugEnabled } from '../debug-log';
 import { t } from '../i18n';
-import { useSignals } from '../reactivity';
 import { ContentGroupSummary } from './ContentGroup';
 import { Toast } from './Toast';
 
 export default function DebugSettings() {
-  useSignals();
+  useTranslation();
+  useDebugLog();
   const [log, setLog] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 

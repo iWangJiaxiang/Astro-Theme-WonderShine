@@ -1,3 +1,5 @@
+import {useTranslation} from '../i18n';
+import {useSaving} from '../save-preferences';
 import Icon from "./Icon";
 import SaveBar from "./SaveBar";
 import { ErrorNotice } from "./ErrorNotice";
@@ -6,13 +8,13 @@ import { createPortal } from 'react-dom';
 import type { SaveMode } from '../../shared/save';
 import { rememberSaveMode, saveContext, saveModeLabel } from '../save-preferences';
 import { t } from '../i18n';
-import { useSignals } from '../reactivity';
 import { tabStops } from '../modal-layer';
 import { overlayPosition } from '../overlay-position';
 
 type Props = { mode: SaveMode; onModeChange(mode: SaveMode): void; onSave(): void; disabled?: boolean; busy?: boolean; label?: string; showModes?: boolean; dirty?: boolean; canInteract?(): boolean };
 export default function SaveButton({ mode, onModeChange, onSave, disabled, busy, dirty, label, showModes = true, canInteract }: Props) {
-  useSignals();
+  useTranslation();
+  useSaving();
   const alive = useRef(true);
   useLayoutEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const allowed = () => alive.current && (canInteract?.() ?? true);

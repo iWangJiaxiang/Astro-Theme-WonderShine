@@ -39,10 +39,11 @@ import { classes } from './ui';
 import { useState, useRef, useEffect, useEffectEvent, useLayoutEffect, useCallback, Fragment } from 'react';
 import { installNavigationSwipe } from './navigation-swipe';
 import { navigationPosition } from './navigation-position';
-import { mediaUploading } from './media-store';
+import { media, useMediaState } from './media-store';
 import { subscribeWorkspaceChanged } from './workspace-events';
 import { locale, t, type Message } from './i18n';
-import { useSignals, watch } from './reactivity';
+import { useApiState, subscribeSession, subscribeChallenge, authenticationEpoch } from './api';
+import { subscribeLocale, useTranslation } from './i18n';
 import type { Json, ArticleSummary, ContentLanguages } from '../shared/types';
 import { translationLocation } from '../shared/translation';
 import { supportsLanguageSettings } from '../shared/settings';
@@ -62,7 +63,9 @@ type Props = {
   updateControls?: import('react').ReactNode;
 };
 function App(props: Props) {
-  useSignals();
+  useMediaState();
+  useApiState();
+  useTranslation();
   type Bootstrap = {
     site: Record<string, Json>;
     contentLanguages?: ContentLanguages;
@@ -104,8 +107,8 @@ function App(props: Props) {
   const reauthenticationFocus = useRef<HTMLElement | null>(null);
   useLayoutEffect(
     () =>
-      watch(reauthentication, (required) => {
-        if (!required) return;
+      subscribeChallenge(() => {
+        if (!reauthentication.value) return;
         const focused = window.document.activeElement;
         // An in-flight mutation may disable its trigger and move focus to body.
         const underlying = [...window.document.querySelectorAll<HTMLDialogElement>('dialog:modal')].at(-1);
@@ -355,22 +358,19 @@ function App(props: Props) {
       setError('');
     }
   });
-  useLayoutEffect(
-    () =>
-      watch(
-        [
-          session,
-          () => session.value?.identity.id,
-          () => session.value?.identity.method,
-          () => session.value?.csrf,
-          () => session.value?.expires,
-          locale,
-        ] as const,
-        (next, previous) =>
-          scopeChanged(next.slice(0, 5).some((item, index) => !Object.is(item, previous[index]))),
-      ),
-    [],
-  );
+  useLayoutEffect(() => {
+    let auth = authenticationEpoch.value;
+    const offSession = subscribeSession(() => {
+      if (auth === authenticationEpoch.value) return;
+      auth = authenticationEpoch.value;
+      void scopeChanged(true);
+    });
+    const offLocale = subscribeLocale(() => void scopeChanged(false));
+    return () => {
+      offSession();
+      offLocale();
+    };
+  }, []);
   async function checkSession() {
     const current = requests.generation;
     try {
@@ -390,7 +390,7 @@ function App(props: Props) {
       alert(t('正在保存或生成译文，请稍候。'));
       return false;
     }
-    if (mediaUploading.value) {
+    if (media.uploading) {
       alert(t('图片正在上传，请完成后再离开。'));
       return false;
     }
@@ -415,7 +415,7 @@ function App(props: Props) {
   const previous = useRef<Destination[]>([]);
   useLayoutEffect(
     () =>
-      watch(session, () => {
+      subscribeSession(() => {
         viewportPosition.clear();
         previous.current = [];
       }),
@@ -757,7 +757,7 @@ function App(props: Props) {
       dirty.current ||
       pendingMutations.value > 0 ||
       libraryBusy ||
-      mediaUploading.value ||
+      media.uploading ||
       editorRef.current?.isBusy?.()
     ) {
       event.preventDefault();
@@ -801,7 +801,7 @@ function App(props: Props) {
     return data?.workspace && data.workspaceCanSync !== false && !reauthentication.value ? (
       <HeaderPublish
         key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.saveScope])}
-        disabled={pendingMutations.value > 0 || mediaUploading.value}
+        disabled={pendingMutations.value > 0 || media.uploading}
       />
     ) : null;
   }
@@ -897,7 +897,7 @@ function App(props: Props) {
                         onAction={setNavigationGit}
                         editing={() =>
                           dirty.current ||
-                          mediaUploading.value ||
+                          media.uploading ||
                           pendingMutations.value > 0 ||
                           !!editorRef.current?.isBusy?.()
                         }

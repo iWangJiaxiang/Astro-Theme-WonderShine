@@ -1,3 +1,4 @@
+import {useTranslation} from '../src/i18n';
 import { listenForMobileBack } from '../src/mobile-back';
 import { appPlatform } from './app-platform';
 import PageBackButton from '../src/components/PageBackButton';
@@ -14,7 +15,6 @@ import LanguageSwitcher from '../src/components/LanguageSwitcher';
 import Icon from '../src/components/Icon';
 import { t, type Message } from '../src/i18n';
 import { errorMessage } from '../src/api';
-import { useSignals } from '../src/reactivity';
 import './native.css';
 import { forgetGitGrant } from './git-vault';
 import type { GitGrant } from './provider-auth';
@@ -32,7 +32,7 @@ const progressLabels: Record<string, string> = {
   'Counting objects': '统计仓库文件', 'Compressing objects': '准备仓库数据',
 };
 export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, updateControls }: { updateControls?: ReactNode; resumeOnLaunch: boolean; onConnected: (dispose: () => void) => void; onDisconnect: () => void }) {
-  useSignals();
+  useTranslation();
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const folderAvailable = appPlatform() === 'desktop';

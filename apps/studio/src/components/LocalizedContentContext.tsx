@@ -1,3 +1,4 @@
+import {useApiState} from '../api';
 import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
 import {
@@ -11,7 +12,6 @@ import { type ContentLanguages } from '../content-model';
 import { languageName, locale, useTranslation, type Message } from '../i18n';
 import { classes } from '../ui';
 import { useState, useRef, useLayoutEffect } from 'react';
-import { useSignals } from '../reactivity';
 import LoadingState from './LoadingState';
 type Props = {
   path: string;
@@ -25,7 +25,7 @@ type Props = {
   onOpen?(path: string, initial?: Record<string, Json>, initialBody?: string): void;
 };
 export default function LocalizedContentContext(props: Props) {
-  useSignals();
+  useApiState();
   const t = useTranslation();
   const [items, setItems] = useState<ArticleSummary[]>([]),
     [languages, setLanguages] = useState<ContentLanguages>(),

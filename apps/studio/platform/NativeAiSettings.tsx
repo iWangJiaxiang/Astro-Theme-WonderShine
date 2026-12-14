@@ -1,3 +1,4 @@
+import {useTranslation} from '../src/i18n';
 import SaveBar from "../src/components/SaveBar";
 import { Toast } from "../src/components/Toast";
 import { NavigationRefresh } from "../src/navigation-refresh";
@@ -5,11 +6,10 @@ import { ErrorNotice } from "../src/components/ErrorNotice";
 import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../src/api';
 import { t, type Message } from '../src/i18n';
-import { useSignals } from '../src/reactivity';
 import { imageSizes, type NativeAiConfiguration } from '../shared/native-ai';
 
 export function NativeAiSettings({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
-  useSignals();
+  useTranslation();
   const [settings, setSettings] = useState<NativeAiConfiguration | null>(null);
   const [key, setKey] = useState('');
   const [loading, setLoading] = useState(true), [attempt, setAttempt] = useState(0);

@@ -1,14 +1,18 @@
+import {useTranslation} from '../src/i18n';
+import {useApiState} from '../src/api';
+import {useRecovery} from '../src/../platform/legacy-recovery';
 import { Toast } from "../src/components/Toast";
 import { ContentGroupSummary } from "../src/components/ContentGroup";
 import { ErrorNotice } from "../src/components/ErrorNotice";
 import { useState } from 'react';
 import { session } from '../src/api';
-import { useSignals } from '../src/reactivity';
 import { t } from '../src/i18n';
 import { importLegacyRecovery, legacyRecovery } from './legacy-recovery';
 
 export function LegacyRecovery() {
-  useSignals();
+  useTranslation();
+  useApiState();
+  useRecovery();
   const [message, setMessage] = useState('');
   const context = legacyRecovery.value;
   const identity = session.value?.identity;

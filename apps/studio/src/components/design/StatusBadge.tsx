@@ -1,6 +1,7 @@
+import {useTranslation} from '../../i18n';
+import {useSaving} from '../../save-preferences';
 import { Badge } from '@radix-ui/themes';
 import { t } from '../../i18n';
-import { useSignals } from '../../reactivity';
 import { nonDraftStatusLabel } from '../../save-preferences';
 import Icon from '../Icon';
 import './status.css';
@@ -29,7 +30,8 @@ const statuses = {
 export type StatusLabel = keyof typeof statuses;
 
 export function StatusBadge({ status, className = '' }: { status: StatusLabel; className?: string }) {
-  useSignals();
+  useTranslation();
+  useSaving();
   const { tone, icon } = statuses[status];
   // Keep the selectors used by the library layout and translation review flow.
   const state =
@@ -49,7 +51,8 @@ type ContentStatusProps = {
 };
 
 export function ContentStatus({ item, cached, className }: ContentStatusProps) {
-  useSignals();
+  useTranslation();
+  useSaving();
   let status: StatusLabel;
   if (cached) status = '缓存摘要';
   else if (item.error) status = '需要检查';

@@ -4,7 +4,7 @@ import type { MediaItem, MediaListing } from '../shared/media';
 
 Object.defineProperty(globalThis, 'document', { configurable: true, value: { documentElement: { lang: '' }, title: '' } });
 const { session, setApiTransport } = await import('../src/api');
-const { uploadMedia, hasLoadedMediaListing, loadMedia, mediaListing, setMediaPreviewLoader } = await import('../src/media-store');
+const { uploadMedia, hasLoadedMediaListing, loadMedia, media, setMediaPreviewLoader } = await import('../src/media-store');
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -32,10 +32,10 @@ test('an older media scan cannot hide a completed cover upload or preserve it ac
   assert.equal(hasLoadedMediaListing(), false);
   scan.resolve(Response.json({ items: [other], truncated: true, maxFileSize: 100 }));
   await listing;
-  assert.deepEqual(mediaListing.value, { items: [cover, other], truncated: true, maxFileSize: 100 });
+  assert.deepEqual(media.listing, { items: [cover, other], truncated: true, maxFileSize: 100 });
   assert.equal(reads, 1);
   await loadMedia(true);
-  assert.deepEqual(mediaListing.value.items, [other]);
+  assert.deepEqual(media.listing.items, [other]);
 });
 
 test('a preview preserves newer uploads and a workspace change drops pending media', async t => {
@@ -53,14 +53,14 @@ test('a preview preserves newer uploads and a workspace change drops pending med
   await uploadMedia(uploaded.directory, uploaded.name, new Blob(['fixture']));
   preview.resolve({ items: [cached, { ...uploaded, size: 0 }], truncated: false });
   await started.promise;
-  assert.deepEqual(mediaListing.value.items, [uploaded, cached]);
+  assert.deepEqual(media.listing.items, [uploaded, cached]);
   assert.equal(hasLoadedMediaListing(), false);
 
   setApiTransport(async () => Response.json({ items: [], truncated: false }));
   scan.resolve(Response.json({ items: [cached], truncated: false }));
   await old;
   await loadMedia(true);
-  assert.deepEqual(mediaListing.value.items, []);
+  assert.deepEqual(media.listing.items, []);
 });
 
 test('a completed upload cannot add a previous session’s file after the same account returns', async t => {
@@ -76,5 +76,5 @@ test('a completed upload cannot add a previous session’s file after the same a
   result.resolve(Response.json({ item: uploaded }));
   await assert.rejects(pending, { status: 409 });
   assert.equal(writes, 1);
-  assert.deepEqual(mediaListing.value.items, []);
+  assert.deepEqual(media.listing.items, []);
 });

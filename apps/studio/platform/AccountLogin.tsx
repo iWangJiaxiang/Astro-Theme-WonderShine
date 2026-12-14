@@ -1,10 +1,10 @@
+import {useTranslation} from '../src/i18n';
 import { ErrorNotice } from "../src/components/ErrorNotice";
 import { useEffect, useId, useRef, useState } from 'react';
 import { providerFetch } from './provider-fetch';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { beginDeviceLogin, completeDeviceLogin, loadAccount, listRepositories, ProviderAuthError, type AccountProvider, type ProviderAccount, type AccountRepository, type DeviceGrant } from './provider-auth';
 import { t, type Message } from '../src/i18n';
-import { useSignals } from '../src/reactivity';
 import { createBusinessModal } from '../src/modal-layer';
 import type { WorkspaceOAuthCredential } from './git-credential';
 const providerNames = { github: 'GitHub', cnb: 'CNB' };
@@ -20,7 +20,7 @@ type Props = { disabled: boolean } & (
   | { reauthorize: WorkspaceOAuthCredential; onAuthorized: () => void; onSelect?: never }
 );
 export default function AccountLogin({ onSelect, reauthorize, onAuthorized, disabled }: Props) {
-  useSignals();
+  useTranslation();
   const [provider, setProvider] = useState<AccountProvider | null>(null);
   const [grant, setGrant] = useState<DeviceGrant | null>(null), [account, setAccount] = useState<ProviderAccount | null>(null);
   const [repos, setRepos] = useState<AccountRepository[]>([]), [query, setQuery] = useState('');

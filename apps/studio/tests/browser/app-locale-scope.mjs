@@ -11,7 +11,7 @@ import { fixtureAssetPlugin } from './fixture-asset-plugin.mjs';
 const studio = fileURLToPath(new URL('../../', import.meta.url));
 const timeout = 5_000;
 
-// Scheduling evidence for the real App/api/InflightQuery/reactivity boundary,
+// Scheduling evidence for the real App/api/InflightQuery/subscription boundary,
 // not editor preservation, pointer interaction, native acceptance or a live site.
 // Only unrelated App children are isolated, as in dashboard-preview.mjs.
 async function bundleFixture() {

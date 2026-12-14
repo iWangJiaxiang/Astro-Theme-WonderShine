@@ -3,7 +3,7 @@ import type { AiCapabilities, AiImageResult } from '../../shared/ai';
 import { documentDirectory, supportsColocatedMedia } from '../../shared/media';
 import { api, errorMessage } from '../api';
 import { useTranslation, type Message } from '../i18n';
-import { uploadMedia } from '../media-store';
+import { uploadMedia, media, useMediaState } from '../media-store';
 import Modal from './Modal';
 import { useState, useRef, useEffect, Fragment } from 'react';
 type Props = {
@@ -18,6 +18,7 @@ type Props = {
   onWorking?(value: boolean): void;
 };
 export default function AiAssistant(props: Props) {
+  useMediaState();
   const t = useTranslation();
   const alive = useRef(true);
   const [capabilities, setCapabilities] = useState<AiCapabilities>(),

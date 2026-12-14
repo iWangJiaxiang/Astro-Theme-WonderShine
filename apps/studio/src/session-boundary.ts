@@ -1,10 +1,12 @@
-import { batch, signal } from '@preact/signals-react';
+import { Notifications } from './notifications';
 import type { Identity } from '../shared/types';
-import type { Ref } from './reactivity';
+
 
 export interface SessionState { identity: Identity; csrf: string; expires: number }
 export interface SessionBoundary {
-  readonly session: Ref<SessionState | null>;
+  readonly session: {value:SessionState|null};
+  readonly subscribe: Notifications["subscribe"];
+  readonly transaction: Notifications["transaction"];
   readonly authenticationEpoch: number;
   readonly identityEpoch: number;
 }
@@ -52,8 +54,7 @@ export function createSessionBoundary({ invalidate }: SessionBoundaryOptions = {
   interface SessionNode { data: SessionState; identity: IdentityNode; proxy: SessionState }
   const identities = new WeakMap<object, IdentityNode>();
   const sessions = new WeakMap<object, SessionNode>();
-  // The only signal is a publication revision. Authority is ordinary synchronous state.
-  const revision = signal(0);
+  const changes = new Notifications();
   let active: SessionNode | null = null;
   let authenticationEpoch = 0, identityEpoch = 0;
 
@@ -76,7 +77,7 @@ export function createSessionBoundary({ invalidate }: SessionBoundaryOptions = {
     // Refuse exhaustion before changing state; never wrap an authority counter.
     if ((authentication && authenticationEpoch === Number.MAX_SAFE_INTEGER) ||
         (identity && identityEpoch === Number.MAX_SAFE_INTEGER)) return invalidState();
-    batch(() => {
+    changes.transaction(() => {
       write();
       if (authentication) authenticationEpoch++;
       if (identity) identityEpoch++;
@@ -86,19 +87,14 @@ export function createSessionBoundary({ invalidate }: SessionBoundaryOptions = {
       } finally {
         // Publish the latest state, including nested commits, even if the hook throws.
         // Never assign a captured old generation after reentry.
-        revision.value = revision.peek() + 1;
+        changes.publish();
       }
     });
   }
 
   function makeIdentity(data: Identity): IdentityNode {
     const node = { data } as IdentityNode;
-    const track = () => { if (active?.identity === node) void revision.value; };
     node.proxy = new Proxy(data, {
-      get(target, key) { track(); return Reflect.get(target, key); },
-      has(target, key) { track(); return Reflect.has(target, key); },
-      ownKeys(target) { track(); return Reflect.ownKeys(target); },
-      getOwnPropertyDescriptor(target, key) { track(); return Reflect.getOwnPropertyDescriptor(target, key); },
       set(target, key, input: unknown) {
         if (key !== 'id' && key !== 'name' && key !== 'method') return invalidState();
         const next = key === 'method' ? method(input) : text(input);
@@ -123,13 +119,8 @@ export function createSessionBoundary({ invalidate }: SessionBoundaryOptions = {
   function makeSession(data: SessionState): SessionNode {
     const identity = makeIdentity(data.identity);
     const node = { data: { identity: identity.proxy, csrf: data.csrf, expires: data.expires }, identity } as SessionNode;
-    const track = () => { if (active === node) void revision.value; };
     node.proxy = new Proxy(node.data, {
-      get(target, key) { track(); return Reflect.get(target, key); },
-      has(target, key) { track(); return Reflect.has(target, key); },
-      ownKeys(target) { track(); return Reflect.ownKeys(target); },
       // data.identity is always the owned proxy, including descriptor/spread reads.
-      getOwnPropertyDescriptor(target, key) { track(); return Reflect.getOwnPropertyDescriptor(target, key); },
       set(target, key, input: unknown) {
         if (key === 'identity') {
           if (input === node.identity.proxy) return true;
@@ -165,7 +156,7 @@ export function createSessionBoundary({ invalidate }: SessionBoundaryOptions = {
   const session = Object.preventExtensions(Object.defineProperty({}, 'value', {
     enumerable: true,
     configurable: false,
-    get(): SessionState | null { void revision.value; return active?.proxy ?? null; },
+    get(): SessionState | null { return active?.proxy ?? null; },
     set(input: SessionState | null) {
       if (input === (active?.proxy ?? null)) return;
       // Normalize entirely before the commit. Reattaching an old proxy copies it.
@@ -174,11 +165,11 @@ export function createSessionBoundary({ invalidate }: SessionBoundaryOptions = {
         active?.identity.data.method !== next?.identity.data.method;
       commit(() => { active = next; }, true, changed);
     },
-  })) as Ref<SessionState | null>;
+  })) as SessionBoundary['session'];
 
   return Object.freeze({
-    session,
-    get authenticationEpoch() { void revision.value; return authenticationEpoch; },
-    get identityEpoch() { void revision.value; return identityEpoch; },
+    session,subscribe:changes.subscribe,transaction:changes.transaction,
+    get authenticationEpoch() { return authenticationEpoch; },
+    get identityEpoch() { return identityEpoch; },
   });
 }

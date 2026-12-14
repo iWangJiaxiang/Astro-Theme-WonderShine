@@ -1,9 +1,17 @@
-import { ref } from '../src/reactivity';
+import {useSyncExternalStore} from 'react';
+import {Notifications} from '../src/notifications';
+
 
 export interface RecoveryIdentity { id: string; method: string }
 export interface LegacyRecovery { legacy: RecoveryIdentity; current: RecoveryIdentity }
 // Set only by a successful authentication response from the active native transport.
-export const legacyRecovery = ref<LegacyRecovery | null>(null);
+let recovery:LegacyRecovery|null=null;
+const changes=new Notifications();
+export function useRecovery(){useSyncExternalStore(changes.subscribe,changes.version);}
+export const legacyRecovery={
+ get value(){return recovery;},
+ set value(next:LegacyRecovery|null){recovery=next;changes.publish();}
+};
 type RecoveryStorage = Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem'>;
 
 export function recoveryKeys(storage: RecoveryStorage, context: LegacyRecovery, authenticated: RecoveryIdentity | undefined) {

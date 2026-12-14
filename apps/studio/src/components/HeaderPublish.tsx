@@ -3,7 +3,7 @@ import { WorkspacePanel } from '../../platform/WorkspacePanel';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import { api, workspaceWrite } from '../api';
 import { useTranslation } from '../i18n';
-import { watch } from '../reactivity';
+import {subscribeWrites} from '../api';
 import { subscribeWorkspaceChanged } from '../workspace-events';
 
 export default function HeaderPublish({ disabled }: { disabled: boolean }) {
@@ -31,7 +31,7 @@ export default function HeaderPublish({ disabled }: { disabled: boolean }) {
       if (!document.querySelector('.publish-dialog[open]')) refresh();
     }
     checkStatus.current = refresh;
-    const stopWrites = watch(workspaceWrite, write => {
+    const stopWrites = subscribeWrites(() => { const write=workspaceWrite;
       if (write?.path === '/workspace/publish' || write?.path === '/workspace/sync') {
         ++sequence;
         clearTimeout(timer);

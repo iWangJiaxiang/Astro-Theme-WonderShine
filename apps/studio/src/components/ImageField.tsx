@@ -2,10 +2,9 @@ import { followChoiceChange } from '../choice-focus';
 import { ErrorNotice } from './ErrorNotice';
 import { mediaURL, storedMediaPath, type MediaMode } from '../../shared/media';
 import { useTranslation } from '../i18n';
-import { mediaVersion } from '../media-store';
+import { media, useMediaState } from '../media-store';
 import { classes } from '../ui';
 import { useEffect, useRef, useState } from 'react';
-import { useSignals } from '../reactivity';
 import Icon from './Icon';
 import MediaPicker from './MediaPicker';
 type Props = {
@@ -22,7 +21,7 @@ type Props = {
 };
 
 export default function ImageField(props: Props) {
-  useSignals();
+  useMediaState();
   const t = useTranslation();
   const pickerTrigger = useRef<HTMLButtonElement>(null);
   const [opened, setOpened] = useState(false);
@@ -31,7 +30,7 @@ export default function ImageField(props: Props) {
   const src = !props.preview
     ? ''
     : path
-      ? mediaURL(path, mediaVersion.value)
+      ? mediaURL(path, media.version)
       : props.mode !== 'equipment' && /^https?:\/\//i.test(props.value)
         ? props.value
         : '';

@@ -1,3 +1,4 @@
+import {useTranslation} from '../src/i18n';
 import { Toast } from "../src/components/Toast";
 import { ErrorNotice } from '../src/components/ErrorNotice';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -9,7 +10,6 @@ import { appPlatform } from './app-platform';
 import { apkUnmetered, downloadUpdate, installUpdate } from './update-install';
 import { workspaceOperationsPending } from './queue';
 import { t } from '../src/i18n';
-import { useSignals } from '../src/reactivity';
 import './updates.css';
 
 const repository = releaseRepository(import.meta.env.VITE_STUDIO_RELEASE_REPOSITORY || 'iWangJiaxiang/Astro-Theme-WonderShine');
@@ -24,7 +24,7 @@ function write(key: string, value: string) { try { localStorage.setItem(key, val
 const megabytes = (bytes: number) => (bytes / 1048576).toFixed(1) + ' MiB';
 
 export function NativeUpdates({ children }: { children?: (controls: ReactNode) => ReactNode }) {
-  useSignals();
+  useTranslation();
   const platform = appPlatform();
   const [version, setVersion] = useState('');
   const [automatic, setAutomatic] = useState(() => read(modeKey) !== 'manual');

@@ -1,3 +1,4 @@
+import {useApiState} from '../api';
 import { ErrorNotice } from './ErrorNotice';
 import {
   documentDirectory,
@@ -13,9 +14,8 @@ import {
 } from '../../shared/media';
 import { ApiError, apiTransportGeneration, errorMessage, identityEpoch, session } from '../api';
 import { useTranslation, type Message } from '../i18n';
-import { uploadMedia, mediaListing, mediaLoading, mediaUploading } from '../media-store';
+import { uploadMedia, media, useMediaState, setUploading } from '../media-store';
 import { classes } from '../ui';
-import { useSignals } from '../reactivity';
 import { useState, useLayoutEffect, useRef, Fragment } from 'react';
 import { mediaFolderLabel } from '../media-tree';
 import SelectionField from './SelectionField';
@@ -39,7 +39,8 @@ type Props = {
   onFeedback?(feedback: MediaUploadFeedback): void;
 };
 export default function MediaUpload(props: Props) {
-  useSignals();
+  useMediaState();
+  useApiState();
   const t = useTranslation();
   const input = useRef<HTMLInputElement>(null),
     [directory, setDirectory] = useState('public/uploads'),
@@ -104,7 +105,7 @@ export default function MediaUpload(props: Props) {
             },
             ...[
               ...new Set(
-                mediaListing.value.items
+                media.listing.items
                   .filter(
                     (item) =>
                       item.path.startsWith('public/') &&
@@ -134,19 +135,19 @@ export default function MediaUpload(props: Props) {
   }, [props.mode, props.documentPath]);
   useLayoutEffect(() => {
     const preferred = props.preferredDirectory;
-    if (preferred && destinations.some((choice) => choice.value === preferred) && !mediaUploading.value)
+    if (preferred && destinations.some((choice) => choice.value === preferred) && !media.uploading)
       setDirectory(preferred);
   }, [props.preferredDirectory]);
   const destination = destinations.find((choice) => choice.value === directory);
-  const maxFileSize = mediaListing.value.maxFileSize || MAX_UPLOAD_SIZE;
-  const disabled = mediaUploading.value || mediaLoading.value || !destination;
+  const maxFileSize = media.listing.maxFileSize || MAX_UPLOAD_SIZE;
+  const disabled = media.uploading || media.loading || !destination;
   const accept = props.svgOnly
     ? '.svg'
     : (directory === equipmentImageDirectory ? equipmentImageExtensions : Object.keys(mediaTypes))
         .map((type) => '.' + type)
         .join(',');
   async function upload(files: File[]) {
-    if (mediaUploading.value || disabled || !files.length) return;
+    if (media.uploading || disabled || !files.length) return;
     setError('');
     if (files.length > 20) {
       setError('每次最多选择 20 张图片');
@@ -184,7 +185,7 @@ export default function MediaUpload(props: Props) {
     setResults([]);
     setTotal(files.length);
     setCompleted(0);
-    mediaUploading.value = true;
+    setUploading(true);
     reportBatch(true);
     try {
       for (const file of files) {
@@ -244,7 +245,7 @@ export default function MediaUpload(props: Props) {
         }
       }
     } finally {
-      mediaUploading.value = false;
+      setUploading(false);
       reportBatch(false);
     }
   }
@@ -296,7 +297,7 @@ export default function MediaUpload(props: Props) {
                 input.current?.click();
               }}
             >
-              {mediaUploading.value ? t('上传中…') : t('选择文件')}
+              {media.uploading ? t('上传中…') : t('选择文件')}
             </button>
             <input
               ref={input}
@@ -320,7 +321,7 @@ export default function MediaUpload(props: Props) {
               label={t('保存位置')}
               compact
               options={destinations}
-              disabled={mediaUploading.value || mediaLoading.value}
+              disabled={media.uploading || media.loading}
               onChange={($event) => {
                 setDirectory(String($event));
               }}
@@ -333,7 +334,7 @@ export default function MediaUpload(props: Props) {
                 : destination.label
               : t('请选择保存位置')}
           </small>
-          {mediaUploading.value ? (
+          {media.uploading ? (
             <div role={props.feedbackMode === 'external' ? undefined : 'status'} className="upload-progress">
               <progress aria-label={t('图片上传进度')} max={total} value={completed} />
               {t('正在上传 {current}/{total}', {
@@ -355,7 +356,7 @@ export default function MediaUpload(props: Props) {
                   {result.item ? (
                     <button
                       type="button"
-                      disabled={mediaUploading.value}
+                      disabled={media.uploading}
                       className="text-button"
                       onClick={() => {
                         result.item && props.onUploaded?.(result.item);

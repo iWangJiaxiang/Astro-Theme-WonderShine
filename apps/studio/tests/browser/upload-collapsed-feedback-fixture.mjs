@@ -87,11 +87,11 @@ import MediaBrowser from './src/components/MediaBrowser';
 import MediaPicker from './src/components/MediaPicker';
 import type { MediaUploadFeedback } from './src/components/MediaUpload';
 import { session, reauthentication, pendingMutations, setApiTransport } from './src/api';
-import { mediaUploading, mediaLoading, mediaListing } from './src/media-store';
+import { media } from './src/media-store';
 import { setMediaResolver } from './shared/media';
 import { setLocale, t } from './src/i18n';
 import { installMobileShell } from './platform/mobile';
-import { batch } from './src/reactivity';
+import {connectionTransaction} from './src/api';
 const owners = [], calls = [], events = [], jobs = [];
 let listings = 0, unexpected = 0, unhandled = 0, draining = false, disposed = false;
 const limit = 160;
@@ -202,7 +202,7 @@ window.uploadFeedback = {
       calls: calls.length, done: calls.filter(call => call.done).length, owners: owners.length,
       retired: owners.filter(owner => owner.retired).length, events: events.length,
       late: events.filter(event => event.retired).length, latest: latest || null,
-      uploading: mediaUploading.value, loading: mediaLoading.value, mutations: pendingMutations.value,
+      uploading: media.uploading, loading: media.loading, mutations: pendingMutations.value,
       reauthentication: reauthentication.value, unexpected, unhandled, publications, closes, fieldChanged,
       parentOriginal: host !== 'picker' || document.querySelector('#fixture-field')?.value === '/uploads/original.png',
       parentConfirmed: host === 'picker' && document.querySelector('#fixture-field')?.value === '/uploads/fixture-02.png',
@@ -235,11 +235,11 @@ window.uploadFeedback = {
       otherProgress: !!document.querySelector('[data-upload-host="other"] progress'),
       otherProgressNamed: !document.querySelector('[data-upload-host="other"] progress') || document.querySelector('[data-upload-host="other"] progress')?.getAttribute('aria-label') === t('图片上传进度'),
       inputDisabled: !!inner?.querySelector('input[type="file"]')?.disabled,
-      facts: mediaListing.value.items.length,
+      facts: media.listing.items.length,
     };
   },
   release(ordinal, status) { respond(jobs[ordinal - 1], status); },
-  identityRoundtrip() { batch(() => { session.value = identity('fixture-B'); session.value = identity('fixture-A'); }); },
+  identityRoundtrip() { connectionTransaction(() => { session.value = identity('fixture-B'); session.value = identity('fixture-A'); }); },
   methodBoundary() { session.value.identity.method = 'oidc'; },
   hide() { flushSync(hide); },
   other() { flushSync(addOther); },
@@ -253,7 +253,7 @@ window.uploadFeedback = {
     for (const job of jobs) if (!job.released) respond(job, 409);
     // Caller completion, not transport resolution, is the drain acceptance predicate.
     for (let turn = 0; turn < 80; turn++) {
-      if (calls.every(call => call.done) && pendingMutations.value === 0 && !mediaUploading.value && jobs.every(job => job.released)) return;
+      if (calls.every(call => call.done) && pendingMutations.value === 0 && !media.uploading && jobs.every(job => job.released)) return;
       await new Promise(resolve => setTimeout(resolve, 0));
     }
     throw new Error('drain');
