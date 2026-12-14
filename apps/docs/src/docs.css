@@ -11,5 +11,49 @@
   --sl-color-accent-high: #24379b;
 }
 .sl-markdown-content { line-height: 1.85; overflow-wrap: anywhere; }
-.sl-markdown-content section { margin-block: 2rem; }
-.sl-markdown-content .sl-link-card { border-radius: 0.85rem; }
+
+.guide-index section + section {
+  margin-top: 2rem;
+}
+
+.guide-index h2 {
+  font-size: 1.3rem;
+  margin: 0 0 .6rem;
+}
+
+.guide-index ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.guide-index li {
+  margin: 0;
+  border-top: 1px solid var(--sl-color-hairline-light);
+}
+
+.guide-index a {
+  display: grid;
+  grid-template-columns: 10.5rem 1fr;
+  align-items: baseline;
+  padding-block: .85rem;
+  text-decoration: none;
+}
+
+.guide-index a:hover strong {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.guide-index span {
+  margin: 0;
+  font-size: .95rem;
+  color: var(--sl-color-text);
+}
+
+@media (max-width: 40rem) {
+  .guide-index a {
+    grid-template-columns: 1fr;
+    gap: .15rem;
+  }
+}

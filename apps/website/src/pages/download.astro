@@ -35,47 +35,79 @@ const platforms = [
   },
 ];
 ---
-<Layout title="下载 WonderShine Studio" description="获取 WonderShine Studio 桌面端与 Android 安装包，或启动浏览器版。">
+<Layout title="下载 WonderShine Studio 1.0.0" description="下载 macOS、Windows、Linux 和 Android 安装包，查看校验值和浏览器版使用说明。">
   <div class="frame">
-    <div class="hero">
-      <a class="eyebrow" href={release}>STUDIO 1.0.0 · 发行说明 ↗</a>
-      <h1>下载 <span class="shine">WonderShine Studio</span></h1>
-      <p>选择设备和处理器架构，直接从 GitHub 下载。</p>
-    </div>
-    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {platforms.map(platform => (
-        <section class="panel">
-          <Icon name={platform.name === 'Android' ? 'phone' : 'screen'} />
-          <h2>{platform.name}</h2>
-          {platform.files.map(([label, file]) => (
-            <a class="inline-link" href={downloads + file}>{label} <Icon name="download" /></a>
-          ))}
+    <h1>下载 Studio</h1>
+    <p class="version">WonderShine Studio 1.0.0　<a href={release}>发行说明</a></p>
+    <div class="downloads">
+      <div>
+        {platforms.map(platform => (
+          <section>
+            <h2>{platform.name}</h2>
+            <div class="files">
+              {platform.files.map(([label, file]) => (
+                <a href={downloads + file} aria-label={'下载 ' + platform.name + ' ' + label}>
+                  <Icon name="download" /> {label}
+                </a>
+              ))}
+            </div>
+          </section>
+        ))}
+        <section>
+          <h2>iOS</h2>
+          <p>GitHub 上的 IPA 供 App Store 分发，不能直接安装。<a href={repository + '/releases'}>查看发行记录</a></p>
         </section>
-      ))}
-      <section class="panel">
-        <Icon name="phone" />
-        <h2>iOS</h2>
-        <p>发布页的 IPA 用于 App Store 分发，无法直接安装。请留意后续发行公告。</p>
-        <a class="inline-link" href={repository + '/releases'}>查看发行动态 <Icon name="external" /></a>
-      </section>
-      <section class="panel">
-        <Icon name="code" />
-        <h2>浏览器</h2>
-        <p>在自己的电脑上启动 Studio，通过浏览器编辑博客。</p>
-        <a class="inline-link" href={docsRoot + 'getting-started/#5-连接创作中心'}>启动本地服务 <Icon name="arrow" /></a>
-      </section>
+      </div>
+      <aside aria-label="安装说明">
+        <h2>安装前</h2>
+        <p>安装包由 GitHub 提供。下载后请核对文件的 <a href={downloads + 'SHA256SUMS'}>SHA-256 校验值</a>。</p>
+        <p>Windows 和 macOS 安装包未经系统代码签名，macOS 版本也未公证，安装时系统可能会提示风险。</p>
+        <p>Linux 用户还可以下载 <a href={release}>DEB 或 RPM 包</a>。</p>
+        <h2>用浏览器写作</h2>
+        <p>博客在本机时，可以<a href={docsRoot + 'getting-started/#5-连接创作中心'}>启动本地服务</a>，直接在浏览器里编辑，无需安装桌面版。</p>
+      </aside>
     </div>
-    <p class="copy mt-10">Windows 和 macOS 安装包未配置系统代码签名，macOS 也未公证。安装前请核对
-      <a class="underline" href={downloads + 'SHA256SUMS'}>SHA-256 校验值</a>。
-      Linux 的 DEB、RPM 和其他发行文件可在 <a class="underline" href={release}>GitHub Releases</a> 获取。
-    </p>
   </div>
 </Layout>
 <style>
-  .hero { background: radial-gradient(ellipse at center, #414bc349, transparent 68%); }
-  .hero h1 { font-size: clamp(1.65rem, 6.5vw, 4.8rem); line-height: 1.12; }
-  .panel { padding: 30px; display: flex; flex-direction: column; align-items: start; }
-  .panel > svg { color: var(--accent); width: 26px; height: 26px; }
-  .panel h2 { margin-top: 15px; font-size: 1.55rem; font-weight: 650; }
-  .copy { font-size: .95rem; }
+  h1 { margin: clamp(2.25rem, 5vw, 4.5rem) 0 .75rem; }
+  .version { margin-bottom: 2rem; }
+  .downloads {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: clamp(2rem, 6vw, 6rem);
+  }
+  section {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1fr) 3fr;
+    align-items: baseline;
+    padding-block: 1.2rem;
+    border-top: 1px solid var(--rule);
+  }
+  h2 { font-size: 1.2rem; }
+  .files {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .85rem;
+  }
+  .files a {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    color: var(--link);
+    padding-block: .45rem;
+  }
+  .files a:hover { text-decoration: underline; }
+  aside { font-size: .95rem; }
+  aside p { margin-top: .7rem; }
+  aside p + h2 { margin-top: 1.75rem; }
+  @media (max-width: 980px) {
+    .downloads { grid-template-columns: 1fr; }
+    aside { max-width: 40em; }
+  }
+  @media (max-width: 620px) {
+    section { grid-template-columns: 1fr; gap: .65rem; padding-block: 1rem; }
+    .files { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; font-size: .91rem; }
+    .files svg { width: 16px; }
+  }
 </style>

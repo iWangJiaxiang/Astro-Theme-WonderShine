@@ -45,7 +45,10 @@ async function checkViewport(browser, width, height) {
   const problems = [];
   async function capture(name) {
     await page.evaluate(() => document.fonts.ready.then(() => true));
-    await page.screenshot({ path: output + '/' + name + '-' + width + '.png' });
+    await page.screenshot({
+      path: output + '/' + name + '-' + width + '.png',
+      fullPage: ['home', 'studio', 'download', 'docs'].includes(name),
+    });
     const overflow = await page.evaluate(() => {
       const root = document.documentElement;
       return root.scrollWidth - root.clientWidth;

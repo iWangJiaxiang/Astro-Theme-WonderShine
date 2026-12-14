@@ -22,7 +22,8 @@ const links = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#070916" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f5" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#13151b" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" href={mark} type="image/svg+xml" />
@@ -30,7 +31,7 @@ const links = [
   </head>
   <body>
     <a class="skip" href="#content">跳到正文</a>
-    <header class="frame flex items-center justify-between">
+    <header class="frame flex items-center">
       <a class="brand flex items-center gap-2.5" href={home}>
         <img src={mark} alt="" width="34" height="34" />
         WonderShine
@@ -40,9 +41,9 @@ const links = [
           <a href={link.href} aria-current={link.href === Astro.url.pathname ? 'page' : undefined}>{link.label}</a>
         ))}
       </nav>
-      <div class="flex items-center gap-6">
+      <div class="tools flex items-center gap-6">
         <a class="github" href={repository}>GitHub <Icon name="external" /></a>
-        <a class="get" href={home + 'download/'}><Icon name="download" /> 下载 Studio</a>
+        <a class="get" href={home + 'download/'} aria-current={Astro.url.pathname === home + 'download/' ? 'page' : undefined}>下载 Studio</a>
       </div>
     </header>
     <main id="content"><slot /></main>
@@ -55,27 +56,47 @@ const links = [
   </body>
 </html>
 <style>
-  header { position: relative; z-index: 1; height: 84px; font-size: .92rem; }
-  .brand { font-size: 1.32rem; font-weight: 720; letter-spacing: -.04em; }
-  nav { gap: clamp(18px, 3vw, 42px); color: #bfc4db; }
-  nav a:hover, nav a[aria-current], footer a:hover { color: white; }
-  .github, .get { display: flex; align-items: center; gap: 6px; }
-  .github { color: #d3d9ed; }
-  .get { padding: 9px 17px; background: #ffffff0d; border: 1px solid #ffffff36; border-radius: 24px; }
-  .get:hover { background: #ffffff24; }
-  footer { margin-top: 96px; border-top: 1px solid #ffffff26; padding: 34px 0 54px; color: #adb3ce; font-size: .9rem; }
-  .skip { position: absolute; top: -100px; z-index: 2; }
-  .skip:focus { left: 1rem; top: 1rem; background: #10142c; }
-  @media (max-width: 880px) {
-    .github { display: none; }
+  header {
+    min-height: 82px;
+    border-bottom: 1px solid var(--rule);
+    font-size: .95rem;
   }
-  @media (max-width: 680px) {
-    header { flex-wrap: wrap; padding-top: 16px; height: auto; }
-    header .brand { font-size: 1.1rem; }
-    .brand img { width: 29px; }
-    .get { font-size: .82rem; padding: 7px 12px; }
-    nav { width: 100%; order: 3; justify-content: center; padding: 18px 0 8px; gap: 32px; }
-    footer { margin-top: 60px; gap: 16px; }
+  .brand {
+    font-size: 1.32rem;
+    font-weight: 720;
+    letter-spacing: -.045em;
+  }
+  nav {
+    gap: clamp(18px, 3vw, 42px);
+    margin-left: clamp(36px, 6vw, 84px);
+  }
+  .tools { margin-left: auto; }
+  .github { display: inline-flex; align-items: center; gap: 4px; }
+  .github svg { width: 15px; }
+  .get {
+    border-left: 1px solid var(--rule);
+    padding-left: 1.5rem;
+  }
+  a:hover, [aria-current] { color: var(--link); }
+  footer {
+    margin-top: clamp(3rem, 7vw, 6rem);
+    border-top: 1px solid var(--rule);
+    padding: 1.8rem 0 3rem;
+    color: var(--muted);
+    font-size: .9rem;
+  }
+  .skip { position: absolute; top: -100px; }
+  .skip:focus { left: 1rem; top: 1rem; background: var(--sheet); }
+  @media (max-width: 800px) {
+    .github { display: none; }
+    .get { padding-left: 0; border: none; }
+  }
+  @media (max-width: 660px) {
+    header { flex-wrap: wrap; padding-top: 1rem; font-size: .9rem; }
+    .brand { font-size: 1.1rem; }
+    .brand img { width: 28px; }
+    nav { width: 100%; order: 3; padding: 1rem 0 .85rem; gap: 2rem; margin: 0; }
+    footer { gap: 1rem; }
     footer a:first-child { width: 100%; }
   }
 </style>

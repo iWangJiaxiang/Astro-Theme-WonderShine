@@ -5,25 +5,25 @@ import { repository } from '../public-sites.mjs';
 
 export const groups = [
   {
-    label: '开始使用',
+    label: '建站',
     items: [
-      { slug: 'getting-started', label: '从零搭建', description: '复制 Starter，安装主题，预览你的第一篇文章。' },
-      { slug: 'migration', label: '从 Zola 迁移', description: '在新目录转换旧站，核对图片、内容和历史链接。' },
+      { slug: 'getting-started', label: '从零搭建', description: '用 Starter 建一个能在本机预览的博客。' },
+      { slug: 'migration', label: '从 Zola 迁移', description: '把旧站转到新目录，检查图片和旧网址。' },
     ],
   },
   {
     label: '用 Studio 写作',
     items: [
-      { slug: 'studio-first-article', label: '第一篇文章', description: '在编辑器里写正文、预览和保存草稿。' },
-      { slug: 'studio-workspaces', label: '工作区与保存', description: '了解文件保存、分支提交和远端同步的区别。' },
+      { slug: 'studio-first-article', label: '写第一篇文章', description: '新建文章，把草稿存下来，下次接着写。' },
+      { slug: 'studio-workspaces', label: '工作区与保存', description: '查清草稿存在哪里，什么时候需要提交或同步。' },
     ],
   },
   {
     label: '管理博客',
     items: [
-      { slug: 'configuration', label: '配置与内容格式', description: '配置导航、文章、动态、多语言内容和订阅。' },
-      { slug: 'deployment', label: '独立部署', description: '分别部署静态博客和创作中心，检查生产构建。' },
-      { slug: 'upgrading', label: '主题升级与回退', description: '升级主题依赖，保留博客内容和配置。' },
+      { slug: 'configuration', label: '配置与内容格式', description: '修改菜单、首页推荐、动态和订阅设置。' },
+      { slug: 'deployment', label: '独立部署', description: '发布静态博客，或在服务器上运行 Studio。' },
+      { slug: 'upgrading', label: '主题升级与回退', description: '更新主题，必要时退回上一个版本。' },
     ],
   },
 ];

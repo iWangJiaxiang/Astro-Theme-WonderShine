@@ -45,7 +45,7 @@ const mountains = [
       <circle cx={index * 103 % 1200} cy={(index * 37) % 135} r={index % 3 ? 0.8 : 1.5} opacity=".7" />
     ))}
   </g>
-  <g fill="#ffd3de" opacity=".52">
+  <g class="clouds" fill="#ffd3de" opacity=".52">
     <path d="M519 126l157-8 125 6-147 1zM798 77l120-6 159 3-154 2zM914 104l70-4 99 5z" />
     <path d="M550 73l158-29-103 25zM292 101l64-8 136 7z" />
   </g>
@@ -70,4 +70,10 @@ const mountains = [
 </svg>
 <style>
   svg { width: 100%; height: 100%; display: block; }
+  @media (prefers-reduced-motion: no-preference) {
+    .clouds { animation: drift 25s ease-in-out infinite alternate; }
+    @keyframes drift {
+      to { transform: translateX(-95px); }
+    }
+  }
 </style>

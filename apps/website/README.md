@@ -22,8 +22,8 @@
 
 ## 更新内容
 
-- 官网首屏是可编辑的虚构示例，输入仅留在页面中。下方的产品截图来自 `assets/readme/`。
-- 更换 Studio 下载版本时，同时核对 `src/pages/download.astro` 中的发行标签、真实附件名、签名说明和首页的版本文案。主题与 Studio 采用独立的发行标签。
+- 官网首屏的示例文章可以试写，输入仅留在当前页面。示例站与 Studio 的截图来自 `assets/readme/`。
+- 更换 Studio 下载版本时，同时核对 `src/pages/download.astro` 中的发行标签、真实附件名和签名说明。主题与 Studio 采用独立的发行标签。
 - 作者指南使用仓库根目录的 `docs/`。在 `apps/docs/guides.mjs` 中登记公开章节。构建前 `prepare-guides.mjs` 生成 Starlight 所需的标题和摘要，工作区说明只摘录公开的保存方式。改动根目录 Markdown 后重新启动文档开发服务或重新构建。
 - 文档正文中的相对 Markdown 链接会指向对应指南。其他仓库文件仍在 GitHub 打开。文档首页维护在 `apps/docs/src/content/docs/index.mdx`。
 
