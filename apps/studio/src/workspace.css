@@ -580,8 +580,14 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
   --save-sidebar: 0px;
 }
 .topbar-back { align-items: center; gap: 6px; }
-.topbar .sidebar-toggle { flex-shrink: 0; min-width: 32px; }
+.topbar .sidebar-toggle.rt-Button {
+  flex-shrink: 0;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+}
 @media (min-width: 761px) and (pointer: fine) {
-  .topbar { min-height: 54px; padding-block: 6px; }
+  .topbar { min-height: 54px; padding-block: 4px; }
+  .topbar .sidebar-toggle.rt-Button { width: 32px; height: 32px; }
   .topbar .header-publish { min-height: 32px; border-radius: var(--control-radius); }
 }

@@ -28,12 +28,8 @@ import { installMobileShell } from './platform/mobile';
 // Preserve App + main.ts cascade, including the real stylesheet imports.
 import './platform/native.css';
 import './platform/mobile.css';
-import './src/style.css';
-import './src/forms.css';
-import './src/composer.css';
-import './src/workspace.css';
-import './src/creation-tools.css';
-import './src/accessibility.css';
+import './src/studio.css';
+import { StudioTheme } from './src/app/StudioTheme';
 locale.value = 'en';
 const disposeShell = installMobileShell(false);
 const longPath = ${JSON.stringify(longPath)};
@@ -88,13 +84,13 @@ function manyTags() {
     get value() { choiceReads++; return 'tag-' + i; }, label: 'Tag ' + i,
   }));
   const selected = [...Array.from({ length: 500 }, (_, i) => 'tag-' + (500 + i)), 'legacy'];
-  root.render(<Field name="large-tags" label="Tags" initial={selected} options={options} multiple compact />);
+  root.render(<StudioTheme><Field name="large-tags" label="Tags" initial={selected} options={options} multiple compact /></StudioTheme>);
 }
 const root = createRoot(document.getElementById('root'));
-root.render(<Fixture />);
+root.render(<StudioTheme><Fixture /></StudioTheme>);
 window.selectionFixture = {
   manyTags, choiceReads() { return choiceReads; },
-  changing() { root.render(<ChangingControls />); },
+  changing() { root.render(<StudioTheme><ChangingControls /></StudioTheme>); },
   lock(value) { setLocked(value); }, showModes(value) { setShowModes(value); },
   finishCreate() { finishCreate(); },
   resizePlain(size) { resizePlain(size); },

@@ -17,11 +17,11 @@ const fixture = await build({
     import React, { StrictMode } from 'react';
     import { createRoot } from 'react-dom/client';
     import { NativeUpdates } from './platform/NativeUpdates';
-    import './src/style.css';
-    import './src/forms.css';
+    import './src/studio.css';
+    import { StudioTheme } from './src/app/StudioTheme';
     import './src/i18n';
     window.updateFixture = { calls: 0, opened: [], fail: false, available: true, installer: false, downloads: [], installs: 0, unmetered: true };
-    createRoot(document.getElementById('root')!).render(<StrictMode><NativeUpdates /></StrictMode>);
+    createRoot(document.getElementById('root')!).render(<StrictMode><StudioTheme><NativeUpdates /></StudioTheme></StrictMode>);
   ` },
   bundle: true, platform: 'browser', format: 'iife', write: false, outdir: 'out', jsx: 'automatic',
   loader: { '.woff': 'dataurl', '.woff2': 'dataurl', '.ttf': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.gif': 'dataurl' },
