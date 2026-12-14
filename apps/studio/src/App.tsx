@@ -1,14 +1,12 @@
+import { Dashboard } from "./features/home/Dashboard";
 import { StudioTheme } from "./app/StudioTheme";
 import { AppearanceSettings, ThemeSwitch } from "./app/AppearanceSettings";
 import {
-  Action,
   BrandMark,
   ContentGroupSummary,
   ContentLibrary,
-  ContentStatus,
   DebugSettings,
   DocumentEditor,
-  ErrorDetails,
   ErrorNotice,
   GettingStarted,
   HeaderPublish,
@@ -43,7 +41,6 @@ import {
   classes,
   domRef,
   domEvent,
-  renderList,
   type EventHandler,
   type StudioComponent,
 } from "./react-component";
@@ -62,7 +59,6 @@ import {
   collectionRoot,
   isLibraryItem,
   isSection,
-  sortLibrary,
 } from "../shared/library";
 
 type Props = { workspaceSwitcher?: boolean; updateControls?: import("react").ReactNode };
@@ -166,14 +162,22 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
     const dashboardRows = computed(() => articlesReady.value ? articles.value : dashboardPreview.value?.rows || []);
     let generation = 0, articleRequest = 0, bootstrapRequest = 0, workspaceRequest = 0;
     let workspaceRefreshPending = false;
-    const dashboardArticles = computed(() =>
-      sortLibrary(
-        dashboardRows.value.filter(
-          (item) => item.kind === "article" && isLibraryItem(item),
-        ),
-        "article",
-      ),
-    );
+    const dashboardArticles = computed(() => {
+      const rows = dashboardRows.value.filter(item => item.kind === "article" && isLibraryItem(item));
+      const identity = session.value?.identity;
+      const backups = new Set<string>();
+      if (identity && !showingPreview.value) {
+        const prefix = `studio-draft:${identity.method}:${identity.id}:`;
+        try {
+          for (const key of Object.keys(localStorage)) {
+            if (key.startsWith(prefix)) backups.add(key.slice(prefix.length));
+          }
+        } catch { /* Show the server list when storage is unavailable. */ }
+      }
+      const timestamp = (item: ArticleSummary) => Date.parse(item.updated || item.date) || 0;
+      return rows.sort((a, b) => Number(backups.has(b.path)) - Number(backups.has(a.path))
+        || timestamp(b) - timestamp(a)).slice(0, 5);
+    });
     function countContent(kind: string) {
       return dashboardRows.value.filter(
         (item) =>
@@ -467,8 +471,10 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
     function positionKey(section = view.value, doc: Destination["doc"] = document.value) {
       return doc ? `document:${doc.path}:${doc.mode}` : `view:${section}`;
     }
-    function navigate(next: string) {
+    const createOnEntry = ref(false);
+    function navigate(next: string, create = false) {
       if (!leave()) return;
+      createOnEntry.value = create;
       const returning = (!!document.value && next === view.value) || (next === "more" && previous.value.at(-1)?.view === "more");
       rememberDestination(positionKey(next, null));
       if (next === "home") previous.value = [];
@@ -801,225 +807,22 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                               {accountControls()}
                             </section>
                           : view.value === "home"
-                          ? element(
-                              Fragment,
-                              null,
-                              <div className="page-heading dashboard-heading">
-                                <h1>{t("今天，写点什么？")}</h1>
-                                <Action className="primary" tone="primary" icon="plus" onClick={() => navigate("article")}>
-                                  {t("开始创作")}
-                                </Action>
-                              </div>,
-                              element(ThreadComposer, {
-                                ref: domRef(editorView),
-                                onDirty: (($event) => {
-                                  dirty.value = $event;
-                                }) satisfies EventHandler<
-                                  typeof ThreadComposer,
-                                  "onDirty"
-                                >,
-                                onSaved: (() => {
-                                  loadArticles();
-                                }) satisfies EventHandler<
-                                  typeof ThreadComposer,
-                                  "onSaved"
-                                >,
-                              }),
-                              showingPreview.value
-                                ? element(
-                                    "p",
-                                    { role: "status", className: classes("notice"), "data-dashboard-preview": true },
-                                    t(loadingArticles.value
-                                      ? "正在检查远程内容是否有更新"
-                                      : "显示上次缓存的摘要，可能已过期；最新内容读取失败，请重试。"),
-                                  )
-                                : null,
-                              element(
-                                "div",
-                                { className: classes("stats-grid") },
-                                renderList([
-                                  {
-                                    name: t("文章"),
-                                    kind: "article",
-                                    icon: "pen",
-                                  },
-                                  {
-                                    name: t("动态"),
-                                    kind: "thread",
-                                    icon: "thread",
-                                  },
-                                  {
-                                    name: t("合集管理"),
-                                    kind: "collection",
-                                    icon: "book",
-                                  },
-                                  {
-                                    name: t("页面"),
-                                    kind: "page",
-                                    icon: "file",
-                                  },
-                                ]).map((item) =>
-                                  element(
-                                    "button",
-                                    {
-                                      key: item.kind,
-                                      className: classes("card stat-card"),
-                                      onClick: domEvent(($event: Event) => {
-                                        navigate(item.kind);
-                                      }),
-                                    },
-                                    element(
-                                      "span",
-                                      { className: classes("stat-icon") },
-                                      element(Icon, { name: item.icon }),
-                                    ),
-                                    element(
-                                      "div",
-                                      null,
-                                      element(
-                                        "span",
-                                        { className: classes("muted") },
-                                        item.name,
-                                      ),
-                                      element(
-                                        "strong",
-                                        null,
-                                        articlesReady.value || showingPreview.value
-                                          ? countContent(item.kind)
-                                          : "—",
-                                      ),
-                                    ),
-                                    element(Icon, { name: "arrow" }),
-                                  ),
-                                ),
-                              ),
-                              data.value
-                                ? element(GettingStarted, {
-                                    identityKey: `${session.value.identity.method}:${session.value.identity.id}`,
-                                    mode: data.value.mode,
-                                    workspace: data.value.workspace,
-                                    onNavigate: navigate satisfies EventHandler<
-                                      typeof GettingStarted,
-                                      "onNavigate"
-                                    >,
-                                  })
-                                : null,
-                              element(
-                                "div",
-                                { className: classes("home-grid") },
-                                element(
-                                  "section",
-                                  { className: classes("card") },
-                                  element(
-                                    "div",
-                                    { className: classes("card-heading") },
-                                    element("h2", null, t("继续创作")),
-                                    element(
-                                      "button",
-                                      {
-                                        className: classes("text-button"),
-                                        onClick: domEvent(($event: Event) => {
-                                          navigate("article");
-                                        }),
-                                      },
-                                      t("全部文章 →"),
-                                    ),
-                                  ),
-                                  loadingArticles.value && !showingPreview.value
-                                    ? element(LoadingState, {
-                                        label: "正在读取内容…",
-                                      })
-                                    : articlesReady.value &&
-                                        !articles.value.length
-                                      ? element(
-                                          "div",
-                                          {
-                                            className:
-                                              classes("empty-state muted"),
-                                          },
-                                          t("创建第一篇文章，开始记录。"),
-                                        )
-                                      : null,
-                                  renderList(
-                                    dashboardArticles.value.slice(0, 5),
-                                  ).map((item) => {
-                                    const row = element(
-                                      "button",
-                                      {
-                                        key: item.path,
-                                        className: classes("content-row"),
-                                        onClick: domEvent(($event: Event) => {
-                                          if (open(item.path))
-                                            view.value = "article";
-                                        }),
-                                      },
-                                      element(
-                                        "span",
-                                        { className: classes("content-icon") },
-                                        element(Icon, { name: "file" }),
-                                      ),
-                                      element(
-                                        "span",
-                                        { className: classes("content-info") },
-                                        element("strong", null, item.title),
-                                        item.tags.length
-                                          ? element(
-                                              "small",
-                                              null,
-                                              item.tags.join(t("、")),
-                                            )
-                                          : null,
-                                      ),
-                                      <ContentStatus item={item} cached={showingPreview.value} />,
-                                    );
-                                    return item.error && !showingPreview.value
-                                      ? <div className="library-row" key={item.path}>{row}<ErrorDetails message={item.error} source="App" /></div>
-                                      : row;
-                                  }),
-                                ),
-                                element(
-                                  "section",
-                                  { className: classes("card quick-links") },
-                                  element("h2", null, t("打理你的站点")),
-
-                                  renderList([
-                                    {
-                                      id: "site",
-                                      name: t("站点信息"),
-                                      icon: "globe",
-                                    },
-                                    {
-                                      id: "navigation",
-                                      name: t("导航菜单"),
-                                      icon: "menu",
-                                    },
-                                    {
-                                      id: "friends",
-                                      name: t("友链管理"),
-                                      icon: "link",
-                                    },
-                                    {
-                                      id: "theme",
-                                      name: t("主题维护"),
-                                      icon: "palette",
-                                    },
-                                  ]).map((item) =>
-                                    element(
-                                      "button",
-                                      {
-                                        key: item.id,
-                                        onClick: domEvent(($event: Event) => {
-                                          navigate(item.id);
-                                        }),
-                                      },
-                                      element(Icon, { name: item.icon }),
-                                      item.name,
-                                      element(Icon, { name: "arrow" }),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            )
+                          ? <Dashboard
+                              key={JSON.stringify([session.value.identity.method, session.value.identity.id])}
+                              identity={`${session.value.identity.method}:${session.value.identity.id}`}
+                              recent={dashboardArticles.value}
+                              counts={Object.fromEntries(["article", "thread", "collection", "page"].map(kind => [kind, countContent(kind)]))}
+                              loading={loadingArticles.value} ready={articlesReady.value} cached={showingPreview.value}
+                              mobile={mobileNavigation.value} blocked={reauthentication.value}
+                              onNavigate={navigate}
+                              onCreate={kind => navigate(kind, true)}
+                              onOpen={path => { if (open(path)) view.value = "article"; }}
+                              guide={data.value && <GettingStarted
+                                identityKey={`${session.value.identity.method}:${session.value.identity.id}`}
+                                mode={data.value.mode} workspace={data.value.workspace} onNavigate={navigate} />}>
+                              <ThreadComposer ref={domRef(editorView)} onDirty={value => { dirty.value = value; }}
+                                onSaved={() => { void loadArticles(); }} />
+                            </Dashboard>
                           : view.value === "thread" || view.value === "topic"
                             ? element(LocalizedContentLibrary, {
                                 ref: domRef(editorView),
@@ -1049,6 +852,8 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                   ref: domRef(libraryView),
                                   key: view.value,
                                   kind: contentKind.value,
+                                  startCreating: createOnEntry.value,
+                                  onStarted: () => { createOnEntry.value = false; },
                                   folder: collectionFolder.value,
                                   onWorking: (($event) => {
                                     libraryBusy.value = $event;
@@ -1076,7 +881,7 @@ const App: StudioComponent<Props, Events> = component<Props, Events>(
                                   >,
                                 })
                               : view.value === "media"
-                                ? element(MediaLibrary, null)
+                                ? <MediaLibrary startUploading={createOnEntry.value} onStarted={() => { createOnEntry.value = false; }} />
                                 : view.value === "help"
                                   ? element(GettingStarted, {
                                       expanded: true,

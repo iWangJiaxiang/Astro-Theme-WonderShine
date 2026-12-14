@@ -1,0 +1,74 @@
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 880px;
+  margin-inline: auto;
+  gap: 20px;
+  padding-bottom: 64px;
+}
+.dashboard h1, .dashboard h2 { margin: 0; letter-spacing: -.02em; }
+.dashboard h1 { font-size: var(--studio-page-title); }
+.dashboard h2 { font-size: 1rem; }
+.heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.dashboard :global(.home-grid) { display: block; margin: 0; }
+.entry { border-bottom: 1px solid var(--studio-line); }
+.entry > button {
+  min-width: 0;
+  padding: 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: start;
+}
+.entry > button:hover, .counts button:hover { background: var(--studio-soft); }
+.entry strong { font-size: .875rem; font-weight: 500; overflow-wrap: anywhere; }
+.entry small { display: block; color: var(--studio-muted); font-size: .8125rem; }
+.composer { min-width: 0; scroll-margin-top: 76px; }
+.composer > button, .dashboard .heading button, .management button { margin: 0; min-height: 44px; }
+.composer > div[data-state='closed'] { display: none; }
+.counts { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; }
+.counts button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 4px;
+  color: var(--studio-muted);
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+.counts strong { color: var(--wjx-fontcolor); font-size: 1rem; font-weight: 550; }
+.management { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.management h2 { width: 100%; margin-bottom: 8px; }
+.dashboard .fab {
+  position: fixed;
+  bottom: calc(var(--tabbar-height, env(safe-area-inset-bottom)) + 14px);
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 5;
+  width: 52px;
+  height: 52px;
+  box-shadow: var(--shadow-3);
+}
+.dashboard:has(.composer[data-state='open']) .fab { display: none; }
+.sheet.sheet {
+  position: fixed;
+  box-sizing: border-box;
+  inset-inline: 0;
+  top: calc(var(--native-visible-top, 0px) + var(--native-visible-height, 100dvh));
+  translate: 0 -100%;
+  max-height: calc(var(--native-visible-height, 100dvh) - env(safe-area-inset-top));
+  margin: auto;
+  max-width: 540px;
+  display: grid;
+  gap: 8px;
+  border-radius: 16px 16px 0 0;
+  padding: 20px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.sheet button { min-height: 48px; margin: 0; }
+@media (min-width: 761px) and (pointer: fine) {
+  .dashboard { gap: 28px; padding-bottom: 24px; }
+  .dashboard .heading button, .management button, .composer > button { min-height: 34px; }
+  .counts button { flex-direction: row; align-items: center; gap: 12px; }
+}

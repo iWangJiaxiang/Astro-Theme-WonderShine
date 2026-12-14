@@ -459,7 +459,7 @@ export async function checkAppLocaleScope(browser) {
     await tick();
     assert.equal((await requests('bootstrap')).length, 0, 'stale auth must not establish a session');
     assert.equal(await page.$('[data-fixture-login]'), null, 'old auth finally must not end the current checking owner');
-    await page.waitForSelector('#root > .loading-panel');
+    await page.waitForSelector('#root .loading-panel [role=status]');
     await release(currentAuth);
     await release(await request('bootstrap'));
     await release(await request('content'), { title: 'Startup recovered' });

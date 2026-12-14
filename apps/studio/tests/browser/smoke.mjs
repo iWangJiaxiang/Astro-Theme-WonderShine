@@ -1,3 +1,4 @@
+import { expandQuickThread } from './dashboard-actions.mjs';
 import { prepareBrowserFixture } from './site-fixture.mjs';
 import { buildAstro } from '../astro-build.ts';
 import puppeteer from 'puppeteer-core';
@@ -146,6 +147,7 @@ try {
  await page.screenshot({path:screenshots+'/dashboard-desktop.png'});
   await checkNavigationAccessibility({ page, screenshots, emulationOwner });
  const dashboardTitle = await page.$eval('.home-grid .content-row strong', node => node.textContent);
+ await expandQuickThread(page);
  await page.waitForSelector('.thread-composer .markdown-source');
  await fill('.thread-composer .markdown-source', 'Keep this unsaved dashboard draft.');
  page.removeAllListeners('dialog');

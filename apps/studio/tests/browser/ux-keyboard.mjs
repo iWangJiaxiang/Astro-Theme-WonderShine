@@ -1,3 +1,4 @@
+import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -187,6 +188,7 @@ export async function captureKeyboard(page, directory, scenario, phase) {
               [sample, blurred].some(state => state.border !== state.danger || state.borderStyle === 'none' || state.borderWidth < 1) ||
               corrected.border === corrected.danger) failures.push(name + ': visible invalid border and keyboard focus');
         } else {
+          if (scenario === 'dashboard') await expandQuickThread(page);
           const selector = scenario === 'dashboard' ? '.thread-composer .markdown-source' : '.editor-page .markdown-source';
           await checkWriting(page, directory, rows, name + '-' + mode, selector);
           const metrics = rows.at(-1);

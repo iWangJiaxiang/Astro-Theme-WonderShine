@@ -1,3 +1,4 @@
+import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 async function waitForMobileNavigation(page) {
   await page.waitForFunction(() => document.querySelector('.sidebar')?.hidden &&
@@ -126,6 +127,17 @@ async function checkTouchNavigation(page, screenshots) {
     const active = id => phone.waitForSelector(tab(id) + '[aria-current="page"]');
     await active('home');
     const source = '.thread-composer .markdown-source';
+    await phone.waitForSelector('[data-quick-thread][aria-expanded=false]');
+    await phone.tap('button[aria-label="新建内容"]');
+    const sheet = '[role=dialog]';
+    await phone.waitForSelector(sheet, { visible: true });
+    await phone.tap(sheet + ' [data-create=article]');
+    await phone.waitForSelector('dialog[open] input[name=creation-title]', { visible: true });
+    await phone.keyboard.press('Escape');
+    await phone.waitForSelector('dialog[open]', { hidden: true });
+    await phone.tap(tab('home'));
+    await active('home');
+    await expandQuickThread(phone);
     await phone.waitForSelector(source);
     await phone.type(source, 'Keep this draft');
     await phone.tap(tab('home'));

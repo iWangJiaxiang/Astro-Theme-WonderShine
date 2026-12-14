@@ -47,6 +47,7 @@ const pageSize = 24;
 
 type Props = {
   mode: MediaMode;
+  startUploading?: boolean;
   documentPath: string;
   selected: string;
   current?: string;
@@ -73,7 +74,7 @@ const MediaBrowser: StudioComponent<Props, Events> = component<Props, Events>(
       ),
     );
     const tree = computed(() => mediaDirectoryTree(eligible.value));
-    const uploadExpanded = ref(false);
+    const uploadExpanded = ref(!!props.startUploading);
     const uploadFeedback = ref<MediaUploadFeedback>();
     watch(
       () =>

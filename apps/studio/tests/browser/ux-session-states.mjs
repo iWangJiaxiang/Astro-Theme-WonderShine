@@ -1,3 +1,4 @@
+import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 import { chooser } from './controls.mjs';
 import { clickButton } from './ux-workspace.mjs';
@@ -86,6 +87,7 @@ export async function captureSessionStates({ browser, origin, capture, password 
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
 
     const draft = '傍晚整理了三张照片，想留到明天再写。';
+    await expandQuickThread(page);
     await page.locator(source).fill(draft);
     await navigate('文章');
     await page.waitForSelector('.content-library');

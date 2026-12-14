@@ -1,3 +1,4 @@
+import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
@@ -1030,6 +1031,7 @@ try {
   await page.click('.visit-site');
   await page.waitForFunction(() => !!document.querySelector('.topbar button.navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]'));
   await Promise.race([openedSite, new Promise((_, reject) => { const deadline = setTimeout(() => reject(new Error('Native URL handler did not receive the site URL')), 5000); deadline.unref(); })]);
+  await expandQuickThread(page);
   await screenshot('phone-composer', false);
   await page.focus('.thread-composer textarea');
   assert.deepEqual((await exerciseLockedPinch(page, gestureClient)).failures, [], 'Pinching in the focused editor keeps the app at 1×');
@@ -1237,6 +1239,7 @@ try {
 
     await reopenWithExpiredGrant();
     await page.waitForSelector('.thread-composer textarea');
+    await expandQuickThread(page);
     await page.type('.thread-composer textarea', 'CNB publication after reauthorization');
     await page.click('.composer-tools > button[aria-expanded=false]');
     await page.locator('.thread-composer .composer-send').click();

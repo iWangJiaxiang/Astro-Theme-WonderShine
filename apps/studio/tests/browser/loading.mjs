@@ -1,3 +1,4 @@
+import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 
 export async function checkLoading({ browser, origin, screenshots }) {
@@ -103,6 +104,7 @@ export async function checkLoading({ browser, origin, screenshots }) {
     assert.equal(await page.$('.main-content > .notice.error'), null, 'workspace recovery clears its own error');
     // Editor options own their failed read; refreshing dashboard counts does not
     // reload them. The notice remains in the collapsed publishing-settings DOM.
+    await expandQuickThread(page);
     const optionsError = '.thread-composer .metadata-card > .notice.error';
     await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('选项载入失败：连接已更换，请重试'), {}, optionsError);
     await page.click('.thread-composer .composer-tools > button[aria-expanded="false"]');

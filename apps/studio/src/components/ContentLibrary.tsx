@@ -42,7 +42,7 @@ import Icon from "./Icon";
 import Modal from "./Modal";
 import SelectionField from "./SelectionField";
 
-type Props = { kind: "article" | "page" | "collection"; folder?: string };
+type Props = { kind: "article" | "page" | "collection"; folder?: string; startCreating?: boolean; onStarted?(): void };
 type Events = {
   open: [path: string];
   create: [path: string, metadata: Record<string, Json>];
@@ -324,6 +324,10 @@ const ContentLibrary: StudioComponent<Props, Events> = component<Props, Events>(
         const value = preferred && config.languages.includes(preferred) ? preferred : config.defaultLanguage;
         batch(() => restoreList(value, folder.value));
         listReady.value = true;
+        if (props.startCreating && props.kind === "article") {
+          startCreate();
+          props.onStarted?.();
+        }
         rememberList();
       } catch (e) {
         if (isCurrent()) error.value = errorMessage(e);

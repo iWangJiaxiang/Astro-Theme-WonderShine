@@ -1,3 +1,4 @@
+import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 import { appendFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -36,6 +37,7 @@ async function inspectLibrary(page, capture, kind, menu, invalid) {
 async function checkComposer(page, capture, bare) {
   await clickButton(page,'.sidebar nav button','工作台');
   const composer = '.thread-composer';
+  await expandQuickThread(page);
   await page.waitForSelector(composer+' .markdown-source');
   await page.locator(composer+' .composer-tools > button[aria-expanded=false]').click();
   await clickButton(page, composer+' .metadata-card button','添加引用');

@@ -609,6 +609,7 @@ export const english: Record<string, string> = {
   "添加语言": "Add language",
   "目标语言": "Target language",
   "手动译文会复制原文为草稿，请翻译后发布。": "Manual translation copies the original into a draft. Translate it before publishing.",
+  "内容概览": "Content overview",
   "写动态": "Write a thread",
   "记录想法，分享一篇好文章。": "Capture a thought or share a good article.",
   "＋ 新动态": "＋ New thread",

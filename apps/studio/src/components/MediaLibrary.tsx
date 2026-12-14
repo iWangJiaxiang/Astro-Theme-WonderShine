@@ -5,12 +5,15 @@ import { t } from "../i18n";
 import { mediaListing, mediaVersion } from "../media-store";
 import { createBusinessModal } from "../modal-layer";
 import { component, domRef, portal, type StudioComponent } from "../react-component";
-import { onBeforeUnmount, ref, useId, watch } from "../reactivity";
+import { onBeforeUnmount, onMounted, ref, useId, watch } from "../reactivity";
 import Icon from "./Icon";
 import MediaBrowser from "./MediaBrowser";
 import MediaPreviewImage from "./MediaPreviewImage";
 
-const MediaLibrary: StudioComponent<{}, {}> = component<{}, {}>("MediaLibrary", () => {
+type Props = { startUploading?: boolean; onStarted?(): void };
+const MediaLibrary: StudioComponent<Props, {}> = component<Props, {}>("MediaLibrary", (props) => {
+  const startUploading = props.startUploading;
+  onMounted(() => { if (startUploading) props.onStarted?.(); });
   const selected = ref<MediaItem>();
   const selectedPath = ref("");
   const dialog = ref<HTMLDialogElement | null>(null);
@@ -62,7 +65,7 @@ const MediaLibrary: StudioComponent<{}, {}> = component<{}, {}>("MediaLibrary", 
     return <section className="media-library">
       <div className="page-heading"><h1>{t("媒体库")}</h1></div>
       <section className="card media-library-browser" ref={domRef(browser)} tabIndex={-1}>
-        <MediaBrowser mode="library" documentPath="" svgOnly={false} selected={selectedPath.value} onSelect={(image, _value, button) => {
+        <MediaBrowser startUploading={startUploading} mode="library" documentPath="" svgOnly={false} selected={selectedPath.value} onSelect={(image, _value, button) => {
           selectedPath.value = image.path;
           if (!button) return;
           trigger = button;
