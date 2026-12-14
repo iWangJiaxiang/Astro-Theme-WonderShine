@@ -12,6 +12,7 @@ type Props = {
   initialFocus?: string;
   returnFocus?: HTMLElement | null;
   blocking?: boolean;
+  busy?: boolean;
   preventCancel?: boolean;
   dismissOnBackdrop?: boolean;
   onCancel?(): void;
@@ -68,6 +69,7 @@ export default function Modal(props: Props) {
       aria-labelledby={props.labelledBy}
       aria-describedby={props.describedBy}
       aria-modal="true"
+      aria-busy={props.busy}
       className={`shared-modal ${props.className ?? ''}`}
       onClick={(event) => {
         if (props.dismissOnBackdrop && event.target === event.currentTarget) cancel();

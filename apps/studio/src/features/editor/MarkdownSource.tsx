@@ -55,7 +55,7 @@ export function MarkdownSource({ attach, value, label, placeholder, busy, onChan
       className="markdown-source"
       onCompositionStart={() => { composing.current = true; }}
       onCompositionEnd={() => { composing.current = false; }}
-      onChange={event => onChange(event.currentTarget.value)}
+      onInput={event => onChange(event.currentTarget.value)}
     />
     <div className={styles.tools} role="group" aria-label={t('Markdown 格式')}
       onPointerDown={event => event.preventDefault()}>

@@ -102,7 +102,7 @@ export default function PublicationDateField(props: Props) {
                   type="date"
                   required
                   aria-label={t('发布日期')}
-                  onChange={(event) => setPending({ ...pending, date: event.currentTarget.value })}
+                  onInput={(event) => setPending({ ...pending, date: event.currentTarget.value })}
                 />
               </label>
               <label className="field field-inline">
@@ -113,7 +113,7 @@ export default function PublicationDateField(props: Props) {
                   step="0.001"
                   aria-label={t('发布时间')}
                   value={pending.time.slice(0, 12)}
-                  onChange={(event) => setPending({ ...pending, time: event.currentTarget.value })}
+                  onInput={(event) => setPending({ ...pending, time: event.currentTarget.value })}
                 />
               </label>
               <div className="date-shortcuts">
