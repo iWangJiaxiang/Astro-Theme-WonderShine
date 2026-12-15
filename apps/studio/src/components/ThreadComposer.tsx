@@ -279,7 +279,7 @@ export default function ThreadComposer(props: Props) {
           ) : null}
         </div>
       </div>
-      {published ? <Toast>{t('动态已发送到仓库')}</Toast> : null}
+      {published ? <Toast inline>{t('动态已发送到仓库')}</Toast> : null}
       {drafts.some((item) => item.path !== document?.path) ? (
         <details className="composer-unsaved">
           <ContentGroupSummary>

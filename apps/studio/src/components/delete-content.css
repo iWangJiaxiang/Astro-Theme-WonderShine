@@ -11,6 +11,14 @@
 .delete-content-details dd { margin: 0; overflow-wrap: anywhere; }
 .delete-content-path { font: 12px/1.65 ui-monospace, monospace; }
 .delete-content-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 24px; }
-.delete-content-confirm { min-height: 42px; padding: 10px 18px; border-radius: 9px; background: #b7283c; color: #fff; font-size: 14px; font-weight: 600; }
-.delete-content-confirm:disabled { opacity: .55; cursor: not-allowed; }
+.delete-content-confirm { min-height: 42px; padding: 10px 18px; border-radius: 9px; font-size: 14px; font-weight: 600; }
+.delete-content-confirm:enabled {
+  background: #b7283c;
+  color: #fff;
+}
+.delete-content-confirm:disabled {
+  background: var(--studio-tint);
+  box-shadow: none;
+  cursor: not-allowed;
+}
 .library-row > .content-delete { flex-shrink: 0; margin-right: 18px; }

@@ -7,5 +7,5 @@ export default function ChoicePreview({ kind, value }: { value: string; kind?: s
   if (kind === 'symbol' && symbolChoices.some(option => option.value === value)) {
     return <svg aria-hidden="true" className="symbol-preview"><use href={`${spriteURL}#${value}`} /></svg>;
   }
-  return kind === 'emoji' ? <span aria-hidden="true" className="emoji-preview">{value}</span> : null;
+  return kind === 'emoji' && value ? <span aria-hidden="true" className="emoji-preview">{value}</span> : null;
 }

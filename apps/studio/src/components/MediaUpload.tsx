@@ -140,6 +140,7 @@ export default function MediaUpload(props: Props) {
       setDirectory(preferred);
   }, [props.preferredDirectory]);
   const destination = destinations.find((choice) => choice.value === directory);
+  const uploadTone = props.mode === 'library' ? 'primary' : 'secondary';
   const maxFileSize = media.listing.maxFileSize || MAX_UPLOAD_SIZE;
   const disabled = media.uploading || media.loading || !destination;
   const accept = props.svgOnly
@@ -283,17 +284,16 @@ export default function MediaUpload(props: Props) {
       {destinations.length > 0 ? (
         <Fragment>
           <div className="upload-actions">
-            <div>
-              <p className="muted small">
-                {t('拖拽上传，每张最多 {limit} MB', {
-                  limit: maxFileSize / 1024 / 1024,
-                })}
-              </p>
-            </div>
+            <p className="muted small">
+              {t('拖拽上传，每张最多 {limit} MB', {
+                limit: maxFileSize / 1024 / 1024,
+              })}
+            </p>
             <Action
               type="button"
               disabled={disabled}
-              className="secondary"
+              tone={uploadTone}
+              className={uploadTone}
               onClick={() => {
                 input.current?.click();
               }}
@@ -328,7 +328,10 @@ export default function MediaUpload(props: Props) {
               }}
             />
           </div>
-          <small className="muted upload-destination">
+          <small
+            className="muted upload-destination"
+            hidden={props.mode === 'library' && destination?.label === directory}
+          >
             {destination
               ? props.mode === 'library'
                 ? t('文件位置') + '：' + directory

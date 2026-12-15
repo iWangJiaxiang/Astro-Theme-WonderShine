@@ -1406,9 +1406,9 @@ export default function SettingsView(props: Props) {
                   pending: derived.dirty || snapshot.branchPending || snapshot.unknownSaveObligation,
                 })}
               >
-                {initialLanguage && props.languages && props.languages.languages.length > 1
-                  ? languageLabel(initialLanguage) + ' · '
-                  : null}
+                {initialLanguage && props.languages && props.languages.languages.length > 1 && (
+                  <span className="settings-current-language">{languageLabel(initialLanguage)} · </span>
+                )}
                 <StatusBadge
                   status={
                     snapshot.busy && !snapshot.themeOperation
@@ -1457,7 +1457,7 @@ export default function SettingsView(props: Props) {
               )}
             </p>
           ) : null}
-          {!props.singleGroup && exitControl()}
+          {!props.embedded && exitControl()}
           {snapshot.savedBranch ? <code className="saved-branch">{snapshot.savedBranch}</code> : null}
           {snapshot.showThemeLog ? null : snapshot.error && snapshot.pendingThemeCommit ? (
             themeFailure()
@@ -1609,7 +1609,7 @@ export default function SettingsView(props: Props) {
               ))}
             </div>
           </div>
-          {props.singleGroup && exitControl()}
+          {props.embedded && exitControl()}
           {initialGroup === 'robots' && (
             <p className="muted small">
               {t('抓取许可只约束遵守 robots.txt 的爬虫。页面仍可公开访问，订阅内容不受影响。')}

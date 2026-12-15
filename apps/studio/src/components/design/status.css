@@ -27,13 +27,11 @@
   --status-ink: #86e7bb;
   --status-fill: #123c33;
 }
-[data-theme='dark'] [data-tone='draft'],
-.studio-save-bar[data-active]:not(.editor-save-actions *) [data-tone='draft'] {
+[data-theme='dark'] [data-tone='draft'] {
   --status-ink: #ffcf80;
   --status-fill: #49341c;
 }
-[data-theme='dark'] [data-tone='ready'],
-.studio-save-bar[data-active]:not(.editor-save-actions *) [data-tone='ready'] {
+[data-theme='dark'] [data-tone='ready'] {
   --status-ink: #bdcaff;
   --status-fill: #28365e;
 }
@@ -50,6 +48,15 @@
   --status-fill: #333c4d;
 }
 .badge.status-badge[data-tone] {
+  width: fit-content;
+  justify-self: start;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  padding: 4px 7px;
+  background: color-mix(in srgb, var(--status-fill) 65%, var(--studio-card));
+  color: var(--status-ink);
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -106,23 +113,7 @@
 .studio-save-bar[data-active] .status-badge {
   padding-inline: 7px;
 }
-/* On phones the title owns a full line. Keep the state beside the save menu. */
 @media (max-width: 760px) {
-  .editor-page:not(.embedded-editor) > .page-heading:has(.editor-heading .status-badge) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 10px;
-  }
-  .editor-page > .page-heading .editor-heading {
-    display: contents;
-  }
-  .editor-page > .page-heading .editor-heading h1 {
-    grid-column: 1 / -1;
-  }
-  .editor-page > .page-heading .editor-save-actions {
-    width: auto;
-    justify-self: end;
-  }
   .thread-reading-header {
     flex-wrap: wrap;
   }

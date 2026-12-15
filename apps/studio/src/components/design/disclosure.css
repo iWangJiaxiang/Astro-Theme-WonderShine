@@ -127,8 +127,7 @@ details[open] > .content-group-summary > .content-group-title,
 }
 
 /* A file is one selectable path. Keep the exact text in source order. */
-.workspace-files,
-.media-upload .upload-results {
+.workspace-files {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -141,8 +140,7 @@ details[open] > .content-group-summary > .content-group-title,
   overflow-wrap: anywhere;
   user-select: all;
 }
-.workspace-files li + li,
-.media-upload .upload-results li + li {
+.workspace-files li + li {
   border-top: 1px solid var(--studio-line);
 }
 .workspace-files li > span {
@@ -159,46 +157,6 @@ details[open] > .content-group-summary > .content-group-title,
   border-radius: var(--control-radius);
   background: var(--studio-soft);
 }
-.media-directory-tree :is(.directory-disclosure, .directory-spacer) {
-  flex: 0 0 var(--studio-touch-target, 30px);
-}
-.media-directory-tree .directory-disclosure {
-  min-height: 32px;
-  color: var(--studio-choice-ink);
-  border-radius: 6px;
-}
-.directory-disclosure:hover { background: var(--studio-tint); }
-.directory-disclosure[aria-expanded=true] + .directory-choice { font-weight: 600; }
-.media-directory-row .directory-choice > span {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.media-directory-tree .directory-choice,
-.media-directory-tree .directory-all { font-size: 13px; }
-.media-upload-disclosure {
-  border: 0;
-  border-block: 1px solid var(--studio-line);
-  border-radius: 0;
-}
-.media-upload-disclosure > .content-group-summary {
-  padding: 10px 0;
-  font-size: 14px;
-  color: var(--wjx-fontcolor);
-}
-.media-upload-disclosure .media-upload {
-  background: var(--studio-soft);
-  border: 0;
-  border-radius: var(--control-radius);
-  margin-bottom: 12px;
-}
-.media-upload-disclosure .upload-note { font-size: 13px; }
-.media-filter-disclosure > .content-group-summary .content-group-title {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  font-size: 13px;
-}
-
 .thread-composer .composer-unsaved {
   padding-inline: clamp(12px, 3vw, 24px);
   color: var(--wjx-fontcolor);
@@ -245,7 +203,7 @@ details[open] > .content-group-summary > .content-group-title,
   :is(.field, .language-switcher, .language-select, .language-version-create, .composer-initial-language, .autosave-control, .settings-card, .metadata-card, .preference-controls) select:not([multiple]):not([size]) {
     appearance: none;
     padding-inline-end: 30px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%237a8095'%3E%3Ccircle cx='3' cy='8' r='1.3'/%3E%3Ccircle cx='8' cy='8' r='1.3'/%3E%3Ccircle cx='13' cy='8' r='1.3'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath stroke='%23747880' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none' d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 8px center;
     cursor: pointer;

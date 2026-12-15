@@ -12,7 +12,7 @@ import LanguageSwitcher from './LanguageSwitcher';
 import LoadingState from './LoadingState';
 type Methods = { password: boolean; oidc: { label: string } | null };
 
-export default function LoginView() {
+export default function LoginView({ expired = false }: { expired?: boolean }) {
   const t = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Message>('');
@@ -79,6 +79,9 @@ export default function LoginView() {
           {'WonderShine Studio'}
         </div>
         <h1>{t('管理员登录')}</h1>
+        {expired && (
+          <p className="muted">{t('登录已过期，请重新登录。当前编辑内容已保留。')}</p>
+        )}
         {error ? (
           <ErrorNotice source="LoginView" message={error}>
             {' '}
@@ -131,7 +134,7 @@ export default function LoginView() {
               className={methods.password ? 'button wide secondary' : 'button wide primary'}
             >
               <Icon name="lock" />
-              {methods.oidc.label === '统一身份登录' ? t('统一身份登录') : methods.oidc.label}
+              <span>{methods.oidc.label === '统一身份登录' ? t('统一身份登录') : methods.oidc.label}</span>
             </a>
           </>
         ) : null}

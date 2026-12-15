@@ -8,6 +8,7 @@ import { saveContext } from '../save-preferences';
 import { ErrorNotice } from './ErrorNotice';
 import LoadingState from './LoadingState';
 import SettingsView from './SettingsView';
+import type { PageBackAction } from './PageBackButton';
 
 type Props = {
   group: string;
@@ -15,6 +16,7 @@ type Props = {
   onDirty?(value: boolean): void;
   onSaved?(): void;
   onExit?(): void;
+  onBackAction?(action: PageBackAction | null): void;
 };
 
 export default function LocalizedSettings(props: Props) {
@@ -85,6 +87,7 @@ export default function LocalizedSettings(props: Props) {
       onChangeLanguage={switchLanguage}
       onDefaultLanguageChanged={() => loadLanguages()}
       onExit={props.onExit}
+      onBackAction={props.onBackAction}
       onDirty={props.onDirty}
       onSaved={props.onSaved}
     />

@@ -1,4 +1,4 @@
-import { english, chinese } from './messages.js';
+import { english, chinese, singularEnglish } from './messages.js';
 export type Locale = 'en' | 'zh-CN';
 export type MessageParams = Record<string, string | number>;
 export type Message = string | { key: string; params?: MessageParams; diagnostic?: { request?: string; status?: number; type: string; at: string } };
@@ -19,6 +19,9 @@ export function translate(message: Message | undefined, locale: Locale, params: 
   const key = typeof message === 'string' ? message : message.key;
   const values = typeof message === 'string' ? params : message.params || {};
   const catalog = locale === 'zh-CN' ? chinese : english;
-  const source = Object.hasOwn(catalog, key) ? catalog[key] : key;
+  let source = Object.hasOwn(catalog, key) ? catalog[key] : key;
+  if (locale === 'en' && values.count === 1 && Object.hasOwn(singularEnglish, key)) {
+    source = singularEnglish[key];
+  }
   return source.replace(/\{(\w+)\}/g, (token, name: string) => Object.hasOwn(values, name) ? String(values[name]) : token);
 }

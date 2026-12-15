@@ -1,5 +1,4 @@
 import { Action } from './design/Controls';
-import {useApiState} from '../api';
 import { ContentGroupSummary } from './ContentGroup';
 import { NavigationRefresh } from '../navigation-refresh';
 import { followPageChange } from '../choice-focus';
@@ -13,13 +12,13 @@ import {
   type MediaItem,
   type MediaMode,
 } from '../../shared/media';
-import { session } from '../api';
+import { session, useApiState } from '../api';
 import { useTranslation } from '../i18n';
 import { subscribeWorkspaceChanged } from '../workspace-events';
 import { hasLoadedMediaListing, loadMedia, media, useMediaState } from '../media-store';
 import { inMediaDirectory, mediaDirectoryTree, mediaFolderLabel } from '../media-tree';
 import { classes, preventSearchSubmit } from '../ui';
-import { useState, useLayoutEffect, useRef, Fragment, useEffect } from 'react';
+import { useState, useLayoutEffect, useRef, useEffect } from 'react';
 import Icon from './Icon';
 import LoadingState from './LoadingState';
 import MediaDirectoryNode from './MediaDirectoryNode';
@@ -52,6 +51,8 @@ export default function MediaBrowser(props: Props) {
       (props.mode === 'library' || mediaValue(item, props.mode, props.documentPath) !== null),
   );
   const tree = mediaDirectoryTree(eligible);
+  const unsupportedLocalCover =
+    props.mode === 'colocated' && !supportsColocatedMedia(props.documentPath);
   const [uploadExpanded, setUploadExpanded] = useState(!!props.startUploading);
   const [uploadFeedback, setUploadFeedback] = useState<MediaUploadFeedback>();
   useLayoutEffect(() => {
@@ -207,6 +208,7 @@ export default function MediaBrowser(props: Props) {
           <Toast
             key={JSON.stringify(feedback)}
             severity={feedback.validation || feedback.failed ? 'error' : 'success'}
+            inline
             persistent
             announce={false}
           >
@@ -232,8 +234,12 @@ export default function MediaBrowser(props: Props) {
         {props.mode === 'library' ? (
           <details {...browseDisclosureProps()} className="media-directory-disclosure">
             <ContentGroupSummary>
-              <strong>{t('图片目录')}</strong>
-              <span>{folder || t('全部图片')}</span>
+              <Icon name="folder" size={18} />
+              <span>
+                <strong title={folder || undefined}>{folder || t('图片目录')}</strong>
+                <small>{t('共 {count} 张图片', { count: filtered.length })}</small>
+              </span>
+              <Icon name="chevron-right" size={16} />
             </ContentGroupSummary>
             <nav aria-label={t('图片目录')} className="media-directory-tree">
               <button
@@ -276,7 +282,9 @@ export default function MediaBrowser(props: Props) {
             }}
           >
             <ContentGroupSummary>
+              <Icon name="upload" size={18} />
               <strong>{t('上传图片')}</strong>
+              <Icon name="chevron-right" size={16} />
             </ContentGroupSummary>
             <MediaUpload
               mode={props.mode}
@@ -292,8 +300,8 @@ export default function MediaBrowser(props: Props) {
           </details>
           {uploadStatus()}
           <div className="media-toolbar">
-            <label className="field field-inline media-search">
-              <span>{t('搜索图片')}</span>
+            <label className="field media-search">
+              <Icon name="search" size={17} />
               <input
                 value={search ?? ''}
                 type="search"
@@ -386,21 +394,7 @@ export default function MediaBrowser(props: Props) {
               </div>
             </details>
           ) : null}
-          {props.mode === 'library' ? (
-            <div className="media-location">
-              <span>
-                {t('文件位置')}
-                {'：'}
-                {folder || t('全部图片')}
-              </span>
-              <small>
-                {t('共 {count} 张图片', {
-                  count: filtered.length,
-                })}
-              </small>
-            </div>
-          ) : null}
-          {props.mode === 'colocated' && !supportsColocatedMedia(props.documentPath) ? (
+          {unsupportedLocalCover && !uploadExpanded ? (
             <p className="muted small">{t('此文稿不支持同目录封面，请在「公共封面」中选图。')}</p>
           ) : null}
           {media.error ? <ErrorNotice source="MediaBrowser" message={media.error} /> : null}
@@ -410,7 +404,7 @@ export default function MediaBrowser(props: Props) {
           {media.loading ? (
             <LoadingState label="正在读取仓库图片…" compact={!!media.listing.items.length} />
           ) : null}
-          {!media.loading && !filtered.length && !media.error ? (
+          {!media.loading && !filtered.length && !media.error && !unsupportedLocalCover ? (
             <div className="empty-state">
               <Icon name="image" size={34} />
               <h3>{t('没有找到图片')}</h3>
@@ -418,9 +412,7 @@ export default function MediaBrowser(props: Props) {
                 {search || folder
                   ? t('试试其他关键词或文件夹。')
                   : props.mode === 'colocated'
-                    ? supportsColocatedMedia(props.documentPath)
-                      ? t('上传图片后即可在这里选择。')
-                      : t('请改用公共封面选择公共图片。')
+                    ? t('上传图片后即可在这里选择。')
                     : t('上传第一张图片，或刷新仓库查看已有图片。')}
               </p>
             </div>
@@ -432,6 +424,7 @@ export default function MediaBrowser(props: Props) {
                     key={item.path}
                     type="button"
                     data-media-path={item.path}
+                    title={item.name}
                     aria-label={t(
                       props.current === item.path && props.selected !== item.path
                         ? '当前图片。选择图片：{p0}'
@@ -465,6 +458,7 @@ export default function MediaBrowser(props: Props) {
                       ) : (
                         <span className="muted small">{t(item.unavailable) || t('暂时无法预览')}</span>
                       )}
+                      {props.selected === item.path && <Icon name="check" size={20} />}
                     </span>
                     <span className="media-name">{item.name}</span>
                     {props.current === item.path && props.selected !== item.path ? (

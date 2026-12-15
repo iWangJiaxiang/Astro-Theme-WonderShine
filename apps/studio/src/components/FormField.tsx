@@ -16,7 +16,6 @@ import { languageName, useTranslation } from '../i18n';
 import { emojiChoices, glyphs, iconChoices, symbolChoices } from '../icons';
 import { classes } from '../ui';
 import { useContext, useId } from 'react';
-import ChoicePreview from './ChoicePreview';
 import ImageField from './ImageField';
 import SelectionField from './SelectionField';
 type Props = {
@@ -318,7 +317,6 @@ export default function FormField(props: Props) {
         />
       </label>
       <div className="emoji-line">
-        <ChoicePreview value={emoji} kind="emoji" />
         <span>{text || t('添加一句个人介绍')}</span>
       </div>
       <SelectionField

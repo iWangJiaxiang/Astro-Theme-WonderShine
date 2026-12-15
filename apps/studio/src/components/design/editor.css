@@ -180,7 +180,8 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
   font-weight: 650;
 }
 .writing-card .editor-tabs .small {
-  margin-inline-start: auto;
+  width: auto;
+  margin: 0 0 0 auto;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -330,46 +331,59 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
 .thread-composer .embedded-editor .writing-card {
   container: writing / inline-size;
 }
+/* Keep all modes, the image picker and the count on one line. */
+.editor-tabs .tool-label {
+  width: auto;
+  margin: 0;
+}
+.thread-composer .composer-more svg {
+  display: none;
+}
 @container writing (max-width: 575px) {
-  .writing-card .editor-tabs button:not(.editor-image) svg {
-    display: none;
-  }
   .editor-page .writing-card .editor-tabs:where(:not([hidden])) {
-    padding: 6px 10px;
-    gap: 3px;
+    padding: 4px;
+    gap: 2px;
+    background: var(--studio-card);
+    border-top: 0;
   }
   .writing-card .editor-tabs button {
-    padding-inline: 8px;
+    flex: none;
+    min-width: var(--studio-touch-target, 44px);
+    min-height: var(--studio-touch-target, 44px);
+    padding: 4px 8px;
+    gap: 5px;
     font-size: 13px;
+  }
+  .writing-card .editor-tabs button[aria-pressed='true'] {
+    background: var(--studio-tint);
+    box-shadow: none;
   }
   .writing-card .editor-tabs .small {
-    width: auto;
-    margin: 0 4px 0 auto;
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0 4px 0 0;
+    text-align: end;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
   }
-}
-@container writing (max-width: 410px) {
-  .editor-page .writing-card .editor-tabs:where(:not([hidden])) {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding-inline: 6px;
-  }
-  .editor-page .writing-card .editor-tabs button {
-    padding: 6px 2px;
-    font-size: 13px;
-    gap: 4px;
-  }
-  .editor-page .writing-card .editor-tabs .small {
-    grid-column: 2 / -1;
-    justify-self: end;
-  }
-  .editor-page .writing-card .composer-mode-tabs .small {
-    grid-column: 1 / -1;
+  .writing-card .editor-tabs .editor-image .tool-label,
+  .writing-card .editor-tabs button[aria-pressed='false'] .tool-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .editor-page .writing-card > .field {
     margin: 14px 16px;
   }
   .editor-page:not(.embedded-editor) .markdown-source {
     padding: 14px 16px;
+  }
+}
+@container writing (width < 350px) {
+  .writing-card .editor-tabs button[aria-pressed='true'] svg {
+    display: none;
   }
 }
 @media (min-width: 761px) and (max-width: 1180px) {
@@ -404,27 +418,43 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
   }
 }
 @container document-editor (width < 780px) {
-  .editor-page > .page-heading:has(.studio-save-bar[data-active]) {
+  .editor-page:not(.embedded-editor) > .page-heading {
     display: flex;
     flex-flow: row wrap;
-    gap: 6px 10px;
+    gap: 6px 8px;
+    margin-bottom: 8px;
   }
-  .editor-page > .page-heading:has(.studio-save-bar[data-active]) .editor-heading {
-    display: contents;
+  .editor-page > .page-heading .editor-heading {
+    flex: 1 1 128px;
   }
-  .editor-page > .page-heading:has(.studio-save-bar[data-active]) .status-badge {
+  .editor-page:not(.embedded-editor) > .page-heading h1 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+  .editor-page > .page-heading .status-badge {
     flex-shrink: 0;
+    overflow-wrap: normal;
+  }
+  .editor-page > .page-heading .editor-save-actions {
+    width: auto;
+    justify-content: flex-end;
   }
   .editor-page > .page-heading .editor-save-actions .save-button-main {
     min-width: var(--studio-touch-target, 44px);
     white-space: normal;
   }
+  .editor-page > .page-heading:has(.studio-save-bar[data-active]) .editor-heading {
+    display: contents;
+  }
   .editor-page > .page-heading:has(.studio-save-bar[data-active]) h1 {
     flex-basis: 100%;
   }
-  .editor-page > .page-heading > .editor-save-actions:has(.studio-save-bar[data-active]) {
-    width: auto;
-    max-width: 100%;
+  .editor-page .language-versions {
+    margin-bottom: 10px;
   }
   .editor-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -449,31 +479,29 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
   .article-editor[data-article-tab=properties] .writing-card > :not(.field) {
     display: none;
   }
-  .article-editor .editor-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-  .article-editor .editor-tabs button {
-    flex: none;
-  }
-  .article-editor .editor-tabs .small {
-    flex: none;
-    width: auto;
-    margin: 0 6px 0 auto;
-    white-space: nowrap;
-  }
   .editor-page :is(.article-editor-tabs, .thread-tabs) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    background: var(--slate-3);
+    display: flex;
+    align-items: center;
     gap: 4px;
-    border: 0;
-    border-radius: 12px;
-    padding: 4px;
+    padding: 0;
+    margin-block: 0 8px;
+    border-bottom: 1px solid var(--studio-line);
+  }
+  .editor-page :is(.article-editor-tabs, .thread-tabs) button {
+    min-height: var(--studio-touch-target, 44px);
+    border-radius: 0;
+    padding: 6px 10px;
+  }
+  .editor-page :is(.article-editor-tabs, .thread-tabs) button[aria-pressed='true'] {
+    background: transparent;
+    box-shadow: inset 0 -2px var(--wjx-fontcolor);
   }
   .editor-page .editor-aside .metadata-card:not(.thread-properties-panel) {
     grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    border: 0;
   }
   .editor-page .language-version-bar {
     gap: 6px;
@@ -507,5 +535,125 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
   }
   .editor-page .thread-date-edit {
     margin-inline-start: auto;
+  }
+}
+
+.document-controls {
+  display: contents;
+}
+@container document-editor (width < 780px) {
+  .article-editor .document-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+  }
+  .article-editor .article-editor-tabs {
+    flex: 1 0 auto;
+  }
+  .article-editor .language-versions {
+    max-width: 100%;
+  }
+}
+@container document-editor (width < 420px) {
+  .editor-page .article-editor-tabs button {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .editor-page .article-editor-tabs svg {
+    display: none;
+  }
+  .editor-page .language-select select {
+    max-width: 36cqi;
+    padding-inline-start: 6px;
+    font-size: 14px;
+  }
+}
+@media (max-height: 500px) {
+  .editor-page:not(.embedded-editor) > .page-heading:has(.studio-save-bar[data-active]),
+  .settings-page > .page-heading {
+    position: static;
+  }
+}
+
+/* Editing and preview share Studio's colors, including code and tables. */
+.editor-page .writing-card:has(.vditor) {
+  overflow: visible;
+}
+.writing-card .vditor {
+  --panel-background-color: var(--studio-card);
+  --textarea-background-color: var(--studio-card);
+  --textarea-text-color: var(--wjx-fontcolor);
+  --toolbar-background-color: var(--studio-soft);
+  --toolbar-icon-color: var(--studio-muted);
+  --toolbar-icon-hover-color: var(--wjx-fontcolor);
+  --border-color: var(--studio-line);
+  --heading-border-color: var(--studio-line);
+  --blockquote-text-color: var(--studio-muted);
+  --ir-title-color: var(--studio-muted);
+  --ir-link-color: var(--wjx-theme);
+  --ir-heading-color: var(--studio-muted);
+  --ir-paren-color: var(--studio-muted);
+  --ir-bracket-color: var(--studio-muted);
+  --panel-shadow: var(--studio-overlay-shadow);
+}
+.writing-card .vditor-ir .vditor-reset,
+.writing-card .vditor-reset :is(pre, code, table, tr, th, td) {
+  color: var(--wjx-fontcolor);
+  background-color: var(--studio-card);
+  border-color: var(--studio-line);
+}
+.writing-card .vditor-reset :is(th, pre code, p code) {
+  background-color: var(--studio-soft);
+}
+.writing-card .vditor-reset a {
+  color: var(--wjx-theme);
+}
+.writing-card .vditor :is(.vditor-panel, .vditor-hint) {
+  max-height: min(35dvh, 280px);
+  max-width: min(75vw, 280px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--control-radius);
+}
+.writing-card .vditor-toolbar__item button:focus-visible {
+  outline: var(--studio-focus-ring);
+  outline-offset: -3px;
+}
+@media (max-width: 760px), (any-pointer: coarse) {
+  .writing-card .vditor-toolbar {
+    display: grid;
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+    /* The editor sets inline padding to match its wide desktop text column. */
+    padding-inline: 0 !important;
+  }
+  @container writing (width < 672px) {
+    .writing-card .vditor-toolbar {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+  }
+  @container writing (width < 336px) {
+    .writing-card .vditor-toolbar {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+  .writing-card .vditor-toolbar__item {
+    padding: 0;
+  }
+  .writing-card .vditor-toolbar__divider {
+    display: none;
+  }
+  .writing-card .vditor-toolbar__item .vditor-tooltipped {
+    width: 100%;
+    height: var(--studio-touch-target, 44px);
+  }
+  .writing-card .vditor-hint button {
+    min-height: var(--studio-touch-target, 44px);
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .writing-card .vditor-tooltipped::before,
+  .writing-card .vditor-tooltipped::after {
+    content: none;
   }
 }

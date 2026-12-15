@@ -1113,6 +1113,7 @@ function App(props: Props) {
                         <AppearanceSettings />
                       ) : supportsLanguageSettings(view) ? (
                         <LocalizedSettings
+                          onBackAction={setLocalBack}
                           key={view}
                           initialLanguages={data?.contentLanguages}
                           group={view}
@@ -1193,8 +1194,7 @@ function App(props: Props) {
           initialFocus={'[name="username"]'}
           returnFocus={reauthenticationFocus.current}
         >
-          <p className="reauth-note">{t('登录已过期，请重新登录。当前编辑内容已保留。')}</p>
-          <LoginView />
+          <LoginView expired />
         </Modal>
       ) : null}
     </Fragment>
