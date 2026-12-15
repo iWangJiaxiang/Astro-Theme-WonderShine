@@ -11,4 +11,6 @@
 @import './components/design/editor.css';
 @import './components/design/library.css';
 @import './components/design/disclosure.css';
+@import './components/glass/glass.css';
+@import './styles/workbench.css';
 @import './accessibility.css';

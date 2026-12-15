@@ -1,0 +1,227 @@
+/* Keep the scene outside the scrollable shell, including native safe areas. */
+body::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: url('../assets/coast.webp') 72% top / cover no-repeat;
+}
+body:has(.studio-shell, .login-page) { background: transparent; }
+[data-theme='dark'] body::before { filter: brightness(.47) saturate(.82); }
+body:has(.studio-shell):not(:has(.home-grid))::before,
+body:not(:has(.studio-shell, .login-page))::before {
+  opacity: .3;
+  filter: blur(14px);
+  transform: scale(1.06);
+}
+
+.studio-shell, .login-page {
+  background: transparent;
+}
+.studio-shell {
+  --shell-gutter: clamp(18px, 2.5vw, 36px);
+}
+.sidebar.glass {
+  inset: 16px auto 16px 16px;
+  width: 224px;
+  padding: 19px 12px 14px;
+  border-radius: 28px;
+}
+.sidebar .brand-mark, .login-panel .brand-mark {
+  background-image: linear-gradient(145deg, #ffffff40, transparent 65%);
+  box-shadow: 0 4px 10px rgb(22 68 134 / 16%), inset 0 1px 2px #ffffff70;
+}
+.sidebar-navigation { scrollbar-width: thin; scrollbar-color: var(--studio-line) transparent; }
+.sidebar-navigation .ws-search {
+  margin: 4px 0;
+  min-height: 39px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--studio-card) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--studio-line);
+}
+.sidebar .sidebar-navigation nav button[aria-current='page'],
+.more-groups nav button[aria-current='page'] {
+  background: var(--wjx-theme);
+  color: var(--studio-on-accent);
+  border-radius: 16px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 1px #ffffff40;
+}
+.sidebar .sidebar-navigation nav button[aria-current] svg { color: inherit; }
+.sidebar-bottom .avatar {
+  background: var(--studio-card);
+  color: var(--wjx-fontcolor);
+}
+@media (min-width: 1181px) {
+  .main-shell:not([data-sidebar-hidden]) { margin-left: 240px; --save-sidebar: 240px; }
+}
+@media (max-width: 1180px) {
+  .sidebar.glass { inset: 10px auto 10px 10px; width: 200px; padding-inline: 10px; }
+}
+.topbar.glass.has-page-back { position: sticky; }
+.topbar.glass {
+  padding-inline: 16px;
+  margin: 16px var(--shell-gutter) 0;
+  min-height: 54px;
+  border-radius: 28px;
+  --glass-liquid-opacity: 74%;
+}
+.topbar .connection { font-size: 12px; }
+.topbar .status-dot { width: 8px; height: 8px; background: #13ae7a; }
+.topbar .header-publish.glass-button {
+  padding-inline: 15px;
+  background: var(--studio-card);
+  backdrop-filter: none;
+  border-radius: var(--glass-radius-button);
+}
+.topbar .sidebar-toggle.glass-button { padding: 0; }
+.studio-shell .main-content {
+  padding-inline: var(--shell-gutter);
+}
+.studio-footer {
+  align-self: center;
+  padding: 6px 14px;
+  margin: 4px auto 18px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--studio-card) 86%, transparent);
+  font-size: 11px;
+}
+.badge.status-badge[data-tone] { border-radius: 999px; padding-inline: 10px; }
+
+.login-page {
+  justify-items: center;
+  max-width: none;
+}
+.login-language {
+  padding: 4px 12px;
+  background: var(--studio-card);
+  border-radius: 30px;
+  box-shadow: var(--studio-shadow);
+}
+.login-page .login-panel.glass {
+  width: 100%;
+  padding: clamp(22px, 4vw, 38px);
+  border-radius: 30px;
+  box-shadow: var(--studio-overlay-shadow);
+}
+.login-panel .brand { font-size: 16px; }
+.login-panel.card .primary { min-height: 48px; }
+.login-page .login-panel.glass .rt-TextFieldRoot { background: var(--studio-card); }
+
+.content-library .search-box input::placeholder {
+  color: var(--studio-muted);
+  opacity: 1;
+}
+.content-library .search-box.rt-TextFieldRoot {
+  background: var(--studio-card);
+  border-radius: var(--glass-radius-button);
+  border: 1px solid var(--studio-line);
+}
+.content-library .list-card.glass { overflow: clip; }
+.list-card .library-toolbar {
+  background: color-mix(in srgb, var(--studio-card) 38%, transparent);
+}
+.list-card .library-filters label {
+  background: var(--studio-soft);
+  border-radius: var(--glass-radius-button);
+}
+.list-card .content-icon, .media-directory-tree .active {
+  background: var(--studio-tint);
+  color: color-mix(in srgb, var(--wjx-theme) 70%, var(--wjx-fontcolor));
+}
+/* Filters on writing cards and page headings would anchor the fixed
+   Markdown and save toolbars to those cards instead of the viewport. */
+.editor-page .writing-card.card, .editor-aside .metadata-card.card,
+.media-library-browser, .guide-page.getting-started.card,
+.more-page, .getting-started.card:not(.guide-page) {
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--studio-card) 90%, transparent);
+  border-radius: var(--studio-radius);
+  box-shadow: var(--studio-shadow);
+}
+.media-library-browser, .guide-page.getting-started.card, .more-page {
+  padding: clamp(14px, 2vw, 28px);
+}
+.getting-started.card:not(.guide-page) { padding: 12px 24px 18px; }
+.editor-page .writing-card .editor-tabs {
+  background: var(--studio-soft);
+  padding-inline: 14px;
+}
+.editor-page .writing-card .editor-tabs button,
+.language-version-tabs button, .settings-languages button {
+  border-radius: var(--glass-radius-button);
+}
+.editor-page .writing-card .editor-tabs button[aria-pressed='true'],
+.language-version-tabs button.active, .settings-languages button[aria-pressed='true'] {
+  color: var(--wjx-fontcolor);
+  background: var(--studio-card);
+  box-shadow: 0 2px 6px rgb(16 39 75 / 12%);
+}
+.editor-page:not(.embedded-editor) > .page-heading:has(.studio-save-bar[data-active]),
+.settings-page:not(.embedded-settings) > .page-heading {
+  background: var(--studio-card);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--studio-radius);
+  padding: 12px 20px;
+  box-shadow: var(--studio-shadow);
+}
+.settings-form-group.glass {
+  padding: clamp(18px, 2.1vw, 30px);
+  border-radius: var(--studio-radius);
+  box-shadow: var(--studio-shadow);
+}
+.settings-group-heading { align-self: start; }
+@media (min-width: 1300px) {
+  .settings-groups > .settings-form-group.has-heading {
+    grid-template-columns: minmax(120px, 18%) minmax(0, 1fr);
+  }
+}
+@media (max-width: 1180px), (any-pointer: coarse) {
+  .studio-shell .topbar.glass {
+    position: sticky;
+    margin-top: 0;
+    min-height: var(--studio-header-height);
+    --glass-liquid-opacity: 88%;
+  }
+}
+@media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
+  :root { --studio-radius: 20px; }
+  .studio-shell { --shell-gutter: 14px; }
+  .settings-groups { gap: 14px; }
+  .studio-shell .settings-page > .page-heading { margin-bottom: 14px; }
+  .topbar.glass {
+    margin: 0;
+    border-radius: 0 0 20px 20px;
+    padding-inline: 10px;
+  }
+  .topbar .header-publish.glass-button { padding-inline: 10px; }
+  .getting-started.card:not(.guide-page) { padding: 10px 16px 16px; }
+  .editor-page:not(.embedded-editor) > .page-heading:has(.studio-save-bar[data-active]),
+  .settings-page:not(.embedded-settings) > .page-heading { padding: 8px 12px; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  body::before { display: none; }
+  .glass, .glass-liquid, .glass-prominent {
+    --glass-opacity: 100% !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .glass-liquid { --glass-opacity: 96% !important; }
+}
+.login-page .login-panel.glass, .content-library .list-card.glass {
+  background-color: color-mix(in srgb, var(--glass-tint) var(--glass-opacity), transparent);
+}
+@media (max-width: 760px) {
+  .content-library .list-card.glass {
+    padding: 10px 14px;
+    border-radius: var(--studio-radius);
+    box-shadow: var(--studio-shadow);
+  }
+  body:has(.home-grid, .login-page)::before {
+    background-size: auto max(100%, 680px);
+    background-position: 81% top;
+  }
+}

@@ -1,4 +1,11 @@
-.delete-content-dialog { width: min(560px, calc(100vw - 40px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--studio-line); border-radius: 14px; color: var(--studio-text, inherit); background: var(--studio-card); box-shadow: 0 24px 80px #0003; overflow: auto; }
+.delete-content-dialog.glass {
+  --glass-opacity: 90%;
+  width: min(560px, calc(100vw - 40px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  overflow: auto;
+  box-shadow: var(--studio-overlay-shadow);
+}
 
 .delete-content-panel { padding: 26px; }
 .delete-content-panel h2 { margin: 0 0 12px; font-size: var(--studio-dialog-title); }

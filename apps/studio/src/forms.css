@@ -154,7 +154,7 @@
   color: var(--studio-choice-ink);
 }
 .choice-tile input { width: 13px; height: 13px; box-shadow: none; }
-.choice-trigger.rt-Button { display: flex; align-items: center; justify-content: flex-start; text-align: left; }
+.choice-trigger.glass-button { display: flex; align-items: center; justify-content: flex-start; text-align: left; }
 .choice-trigger { border-color: transparent; background: var(--form-surface); box-shadow: inset 0 -1px 0 var(--form-rule); border-radius: 6px; font-size: 13px; min-height: 35px; }
 .choice-trigger:hover { background: color-mix(in srgb, var(--wjx-theme) 4%, var(--studio-card)); }
 .choice-trigger:focus-visible { outline: 2px solid var(--wjx-theme); outline-offset: 2px; }

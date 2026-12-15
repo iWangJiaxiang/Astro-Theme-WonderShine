@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@radix-ui/themes';
+import { Action } from './design/Controls';
 import type { SaveMode } from '../../shared/save';
 import type { ContentLanguages } from '../../shared/types';
 import { api, errorMessage } from '../api';
@@ -70,9 +70,9 @@ export default function LocalizedSettings(props: Props) {
     return (
       <>
         <ErrorNotice message={error} source="LocalizedSettings" />
-        <Button type="button" variant="surface" onClick={() => loadLanguages()}>
+        <Action type="button" onClick={() => loadLanguages()}>
           {t('重试')}
-        </Button>
+        </Action>
       </>
     );
   if (!languages) return <LoadingState label="正在加载站点…" compact />;

@@ -1,15 +1,24 @@
-import { Button, Switch, TextField } from '@radix-ui/themes';
+import { Button, Glass } from '../glass/glass';
+import { Switch } from '../glass/switch';
+import { TextField } from '@radix-ui/themes';
 import { StatusBadge, type StatusLabel } from './StatusBadge';
 import { useId, useRef, type ComponentPropsWithRef, type ReactNode } from 'react';
 import { useTranslation } from '../../i18n';
 import Icon from '../Icon';
 import './design.css';
 
-type ActionProps = Omit<ComponentPropsWithRef<typeof Button>, 'color' | 'variant'> & {
+type ActionProps = Omit<ComponentPropsWithRef<typeof Button>, 'color' | 'variant' | 'loading'> & {
   tone?: 'primary' | 'secondary' | 'danger' | 'quiet';
   icon?: string;
   busy?: boolean;
 };
+
+const actionVariants = {
+  primary: 'prominent',
+  secondary: 'glass',
+  quiet: 'ghost',
+  danger: 'destructive',
+} as const;
 
 export function Action({
   tone = 'secondary',
@@ -24,12 +33,11 @@ export function Action({
   return (
     <Button
       type="button"
-      color={tone === 'primary' ? undefined : tone === 'danger' ? 'red' : 'gray'}
-      variant={tone === 'primary' ? 'solid' : tone === 'quiet' ? 'ghost' : 'surface'}
+      variant={actionVariants[tone]}
       {...props}
       className={`ws-action ${className}`}
-      disabled={disabled || busy}
-      aria-busy={busy || undefined}
+      disabled={disabled}
+      loading={busy}
     >
       {icon && <Icon name={icon} size={17} />}
       {busy ? t('处理中…') : children}
@@ -129,14 +137,16 @@ type SettingsSectionProps = {
 
 export function SettingsSection({ title, heading: Heading = 'h2', children }: SettingsSectionProps) {
   return (
-    <section className={title ? 'settings-form-group has-heading' : 'settings-form-group'}>
-      {title && (
-        <header className="settings-group-heading">
-          <Heading>{title}</Heading>
-        </header>
-      )}
-      <div className="settings-grid">{children}</div>
-    </section>
+    <Glass asChild intensity="strong">
+      <section className={title ? 'settings-form-group has-heading' : 'settings-form-group'}>
+        {title && (
+          <header className="settings-group-heading">
+            <Heading>{title}</Heading>
+          </header>
+        )}
+        <div className="settings-grid">{children}</div>
+      </section>
+    </Glass>
   );
 }
 
@@ -155,7 +165,6 @@ export function SwitchField({ label, checked, name, disabled, hint, className = 
   return (
     <label className={`field checkbox-field form-switch ${className}`.trim()}>
       <Switch
-        size="3"
         data-field={name}
         name={name}
         disabled={disabled}

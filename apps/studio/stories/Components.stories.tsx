@@ -4,6 +4,8 @@ import {
   ContentGroupToggle,
   ErrorNotice,
   FormField,
+  Glass,
+  SwitchField,
   LoadingState,
   Modal,
   PublicationDateField,
@@ -45,6 +47,23 @@ export const Button = {
   argTypes: { tone: { control: 'select', options: ['primary', 'secondary', 'danger', 'quiet'] } },
   render: (args: React.ComponentProps<typeof Action>) => <Action {...args} />,
 };
+
+function MaterialExample() {
+  const [strong, setStrong] = useState(false);
+  return (
+    <div className="spec-stack">
+      <Glass className="spec-note" intensity={strong ? 'strong' : 'default'}>
+        <SwitchField label="增强内容对比度" checked={strong} onChange={setStrong} />
+      </Glass>
+      <Glass variant="liquid" className="spec-note row">
+        <Action tone="quiet" icon="pen" onClick={() => setStrong(false)}>默认</Action>
+        <Action tone="quiet" icon="eye" onClick={() => setStrong(true)}>增强</Action>
+      </Glass>
+    </div>
+  );
+}
+
+export const Material: Story = { name: '玻璃材质与对比度', render: () => <MaterialExample /> };
 
 function MenuExample() {
   const [current, setCurrent] = useState('theme');
