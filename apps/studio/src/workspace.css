@@ -286,6 +286,10 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 .publish-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .publish-dialog > .publish-actions { padding-top: 10px; margin-top: 2px; border-top: 1px solid var(--studio-line); }
 .publish-actions button { min-height: 44px; }
+.workspace-confirm .publish-actions .ws-action {
+  /* Keep the corners of compact confirmation controls touchable. */
+  border-radius: var(--control-radius);
+}
 
 .studio-preferences { margin: 12px 0; }
 .studio-preferences summary { padding: 8px; cursor: pointer; }

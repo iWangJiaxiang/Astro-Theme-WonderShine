@@ -200,6 +200,9 @@ body:not(:has(.studio-shell, .login-page))::before {
   .editor-page:not(.embedded-editor) > .page-heading:has(.studio-save-bar[data-active]),
   .settings-page:not(.embedded-settings) > .page-heading { padding: 8px 12px; }
 }
+@media (max-width: 359px) {
+  .topbar.glass, .topbar .header-publish.glass-button { padding-inline: 6px; }
+}
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   body::before { display: none; }
   .glass, .glass-liquid, .glass-prominent {
