@@ -22,7 +22,7 @@
 }
 :root[data-theme='dark'] {
   --wjx-theme: #72a7ff;
-  --wjx-background: #0b192b;
+  --wjx-background: #111113;
   --wjx-fontcolor: #f1f6ff;
   --studio-muted: #bdcde1;
   --studio-card: #102139;
@@ -33,6 +33,11 @@
   --studio-on-accent: black;
   --studio-scrim: rgb(0 0 0 / 60%);
   color-scheme: dark;
+}
+
+/* Keep the startup and native connection canvas in sync with index.html. */
+:root[data-theme='dark']:has(.studio-shell, .login-page) {
+  --wjx-background: #0b192b;
 }
 
 /* Body portals and the application use the same device palette. Keep semantic

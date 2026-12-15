@@ -100,7 +100,7 @@ window.selectionFixture = {
 ` },
     bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false,
     outdir: 'selection-field-fixture',
-    loader: { '.woff': 'dataurl', '.woff2': 'dataurl', '.ttf': 'dataurl', '.eot': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.gif': 'dataurl', '.svg': 'dataurl' },
+    loader: { '.woff': 'dataurl', '.woff2': 'dataurl', '.ttf': 'dataurl', '.eot': 'dataurl', '.png': 'dataurl', '.webp': 'dataurl', '.jpg': 'dataurl', '.gif': 'dataurl', '.svg': 'dataurl' },
     define: { 'process.env.NODE_ENV': '"development"' },
   });
   const js = fixture.outputFiles.find(file => file.path.endsWith('.js'))?.text;
