@@ -27,6 +27,7 @@ function readPaths(args) {
 function webInputsChanged(paths) {
   return paths.some(path =>
     studioWorkflow(path) || ['package.json', 'package-lock.json'].includes(path) ||
+    (/^packages\/theme\/(src\/lib|assets)\//.test(path) && !path.endsWith('.md')) ||
     (path.startsWith('apps/studio/') && !path.endsWith('.md') && !/^apps\/studio\/(tests|src-tauri|stories)\//.test(path)));
 }
 

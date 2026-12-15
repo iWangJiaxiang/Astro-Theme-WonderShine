@@ -109,7 +109,7 @@ npm run password -w @wondershine/studio
 
 #### 5. 自动发布与验收
 
-上游仓库默认在 Studio Web 源码、根依赖清单、锁文件或 Studio 工作流变更合入 `main` 后自动部署，无需手动运行。fork 要启用自动部署时，在仓库 Actions 变量中设置 `STUDIO_DEPLOY_CANARY=true`。只改文档、测试、Storybook stories 或 `src-tauri/` 不触发上传。
+上游仓库默认在 Studio Web 源码、主题共享库或资源（`packages/theme/src/lib/`、`packages/theme/assets/`）、根依赖清单、锁文件或 Studio 工作流变更合入 `main` 后自动部署，无需手动运行。fork 要启用自动部署时，在仓库 Actions 变量中设置 `STUDIO_DEPLOY_CANARY=true`。只改文档、测试、Storybook stories 或 `src-tauri/` 不触发上传。
 
 工作流先在 `studio-canary` 环境中校验项目变量。建议 `EDGEONE_ORIGIN` 填完整 HTTPS 源，也接受裸域名并自动补上 HTTPS。仅部署步骤读取令牌。验证通过后，工作流检查线上 `/studio-canary.json` 的产物摘要和 `/api/auth/config` 的认证配置。摘要一致且认证接口健康时跳过上传。
 
