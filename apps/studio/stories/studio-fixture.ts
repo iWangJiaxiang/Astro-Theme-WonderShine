@@ -54,7 +54,7 @@ const content = Object.entries(paths).map(([key, path]): ArticleSummary => {
   };
 });
 
-const landscape = new URL('../src/assets/hills.svg', import.meta.url).href;
+export const landscape = new URL('../src/assets/hills.svg', import.meta.url).href;
 const mediaItems = ['spring', 'summer', 'autumn', 'winter'].map((season) => {
   const directory = 'public/img/city/' + season;
   const name = season + '-hills.svg';

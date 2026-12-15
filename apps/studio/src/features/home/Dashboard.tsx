@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dialog } from '@radix-ui/themes';
 import * as Collapsible from '@radix-ui/react-collapsible';
 import { publicationDateLabel } from '../../../shared/form-fields';
@@ -78,12 +78,38 @@ export function Dashboard({
   const [expanded, setExpanded] = useState(() => hasDraft(identity));
   // Mount once on first expansion, then retain the editor and any unsaved draft.
   const [composerMounted, setComposerMounted] = useState(!deferComposer || expanded);
+  const [focusRequested, setFocusRequested] = useState(false);
   function toggleComposer(open: boolean) {
     if (open) setComposerMounted(true);
+    else setFocusRequested(false);
     setExpanded(open);
   }
   const [actions, setActions] = useState(false);
   const compose = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const container = compose.current;
+    if (!focusRequested || !container) return;
+
+    // The first expansion may still be fetching the draft and language settings.
+    const cancel = () => setFocusRequested(false);
+    function focusEditor() {
+      const editor = container?.querySelector('textarea');
+      if (!editor) return;
+      editor.scrollIntoView({ block: 'center' });
+      editor.focus({ preventScroll: true });
+      cancel();
+    }
+    const observer = new MutationObserver(focusEditor);
+    observer.observe(container, { childList: true, subtree: true });
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('keydown', cancel, true);
+    focusEditor();
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('keydown', cancel, true);
+    };
+  }, [focusRequested]);
   const sheet = useRef<HTMLDivElement>(null);
   const dragStart = useRef(0);
   const action = useRef<null | 'article' | 'media' | 'thread'>(null);
@@ -145,10 +171,7 @@ export function Dashboard({
               event.preventDefault();
               if (target === 'thread') {
                 toggleComposer(true);
-                requestAnimationFrame(() => {
-                  compose.current?.scrollIntoView({ block: 'center' });
-                  compose.current?.querySelector('textarea')?.focus({ preventScroll: true });
-                });
+                setFocusRequested(true);
               } else onCreate(target);
             }}
           >

@@ -19,6 +19,7 @@ export { default as Modal } from './Modal';
 export { default as PageBackButton } from './PageBackButton';
 export { default as PublicationDateField } from './PublicationDateField';
 export { default as QuickSync } from './QuickSync';
+export { default as RepositoryImage } from './RepositoryImage';
 export { default as SaveButton } from './SaveButton';
 export { default as SelectionField } from './SelectionField';
 export { default as SettingsView } from './SettingsView';

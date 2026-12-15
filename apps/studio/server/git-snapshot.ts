@@ -12,6 +12,7 @@ import { scanMedia, MAX_MEDIA_SIZE } from './media-files.js';
 // for this snapshot. Reads never populate the working tree or follow symlinks.
 export class GitSnapshot {
   private trees = new Map<string, Promise<Map<string, TreeEntry>>>();
+  private mediaSizes = new Map<string, number>();
   private config?: Promise<FileSnapshot | null>;
 
   constructor(
@@ -26,10 +27,10 @@ export class GitSnapshot {
     for (const part of directory ? directory.split('/') : []) {
       const entry = (await this.tree(oid)).get(part);
       if (entry?.mode === '120000') throw new StudioError(400, '不允许读写符号链接');
-      if (entry?.type !== 'tree') return [];
+      if (entry?.type !== 'tree') return new Map<string, TreeEntry>();
       oid = entry.oid;
     }
-    return [...(await this.tree(oid)).values()];
+    return this.tree(oid);
   }
 
   private tree(oid: string) {
@@ -46,7 +47,7 @@ export class GitSnapshot {
     const parts = path.split('/');
     const filename = parts.pop()!;
     const entries = await this.entries(parts.join('/'));
-    const entry = entries.find(item => item.path === filename);
+    const entry = entries.get(filename);
     if (!entry) return null;
     if (entry.mode === '120000') throw new StudioError(400, '不允许读写符号链接');
     if (entry.type !== 'blob') throw new StudioError(400, '请选择文件');
@@ -79,7 +80,8 @@ export class GitSnapshot {
     const directories = mode === 'validation' ? ['content'] : contentDirectories;
     const files: Pick<FileSnapshot, 'path' | 'text'>[] = [];
     const walk = async (directory: string) => {
-      for (const entry of await this.entries(directory)) {
+      const entries = await this.entries(directory);
+      for (const entry of entries.values()) {
         if (entry.path.startsWith('.') || entry.mode === '120000') continue;
         const path = directory + '/' + entry.path;
         if (entry.type === 'tree') {
@@ -100,17 +102,26 @@ export class GitSnapshot {
     const entry = await this.file(path);
     if (!entry) return null;
     const data = await this.bytes(entry.oid);
+    this.mediaSizes.set(entry.oid, data.byteLength);
     if (data.byteLength > MAX_MEDIA_SIZE) throw new StudioError(413, '图片超过 20 MB 预览限制');
     return { data, mime: imageMime(path)! };
+  }
+
+  private async mediaSize(oid: string) {
+    const cached = this.mediaSizes.get(oid);
+    if (cached !== undefined) return cached;
+    const size = (await this.bytes(oid)).byteLength;
+    this.mediaSizes.set(oid, size);
+    return size;
   }
 
   listMedia() {
     return scanMedia(async directory => {
       const entries = await this.entries(directory);
-      return entries.filter(entry => entry.mode !== '120000' && entry.type !== 'commit').map(entry => ({
+      return [...entries.values()].filter(entry => entry.mode !== '120000' && entry.type !== 'commit').map(entry => ({
         name: entry.path,
         directory: entry.type === 'tree',
-        size: async () => (await this.bytes(entry.oid)).byteLength,
+        size: () => this.mediaSize(entry.oid),
       }));
     });
   }

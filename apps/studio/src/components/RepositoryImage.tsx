@@ -15,9 +15,11 @@ function startPendingImages() {
   }
 }
 
-export default function RepositoryImage({ src, ...props }: ImgHTMLAttributes<HTMLImageElement>) {
+type Props = ImgHTMLAttributes<HTMLImageElement> & { defer?: boolean };
+
+export default function RepositoryImage({ src, defer, ...props }: Props) {
   const image = useRef<HTMLImageElement>(null);
-  const queued = hasGitDashboard && src?.startsWith('/api/media/file?');
+  const queued = defer ?? (hasGitDashboard && src?.startsWith('/api/media/file?'));
   useEffect(() => {
     const element = image.current;
     if (!element || !queued || !src) return;
@@ -65,5 +67,13 @@ export default function RepositoryImage({ src, ...props }: ImgHTMLAttributes<HTM
       release();
     };
   }, [queued, src]);
-  return <img {...props} key={src} ref={image} src={queued ? undefined : src} loading={queued ? 'eager' : props.loading} />;
+  return (
+    <img
+      {...props}
+      key={queued ? 'queued:' + src : src}
+      ref={image}
+      src={queued ? undefined : src}
+      loading={queued ? 'eager' : props.loading}
+    />
+  );
 }

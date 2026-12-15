@@ -1,6 +1,8 @@
 import {
+  Action,
   DocumentEditor,
   MediaLibrary,
+  RepositoryImage,
   ThreadComposer,
   ThreadDetail,
   WritingToolbar,
@@ -8,7 +10,7 @@ import {
 } from '../src/components';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { paths, prepareStudio } from './studio-fixture';
+import { landscape, paths, prepareStudio } from './studio-fixture';
 import './studio.css';
 
 const meta = {
@@ -65,6 +67,38 @@ export const MediaFolders: Story = {
       <MediaLibrary />
     </div>
   ),
+};
+function LazyImagesExample() {
+  const [loaded, setLoaded] = useState(0);
+  const [round, setRound] = useState(0);
+  function restart() {
+    setLoaded(0);
+    setRound(previous => previous + 1);
+  }
+  return (
+    <div style={{ maxWidth: 480 }}>
+      <div className="spec-toolbar">
+        <Action tone="quiet" onClick={restart}>重新加载</Action>
+        <span>向下滚动查看图片，已加载 {loaded} / 12</span>
+      </div>
+      <div key={round} tabIndex={0} style={{ height: 260, overflowY: 'auto' }}>
+        {Array.from({ length: 12 }, (_, index) => (
+          <RepositoryImage
+            key={index}
+            defer
+            src={landscape + '#' + index}
+            alt={'示例图片 ' + (index + 1)}
+            style={{ display: 'block', width: '100%', height: 150, objectFit: 'cover' }}
+            onLoad={() => setLoaded(count => count + 1)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+export const LazyImages: Story = {
+  name: '媒体库 · 滚动加载图片',
+  render: () => <LazyImagesExample />,
 };
 export const MobileWriting: Story = {
   ...documentStory('article', '手机写作 · 聚焦正文显示格式工具栏'),
