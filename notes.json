@@ -4,57 +4,14 @@
     "labelling_after": null,
     "investigation_after": null
   },
-  "issues": [
-    {
-      "number": 16,
-      "state": "commented",
-      "updated_at": "2026-11-18",
-      "note": "Explained explicit report_incomplete signal versus actual build failure; no logs establish execution failure. Await maintainer acknowledgement; do not repeat comment."
-    },
-    {
-      "number": 18,
-      "state": "commented",
-      "updated_at": "2026-11-21",
-      "note": "Verified b04f230 removed manual bootstrap publication; posted evidence and recommended closing. Static review only; no tests/publication executed."
-    },
-    {
-      "number": 26,
-      "state": "commented",
-      "updated_at": "2026-11-22",
-      "note": "Explained repeated report_incomplete notification is not build failure evidence; #13/#15 remain actual tracked work. No new human activity; avoid repeating."
-    },
-    {
-      "number": 13,
-      "state": "commented",
-      "updated_at": "2026-12-05",
-      "note": "ddf65c3 now throws error and rejects status !== 0; recommended closure, superseding #42. No CI claim."
-    },
-    {
-      "number": 15,
-      "state": "commented",
-      "updated_at": "2026-12-05",
-      "note": "Current releasing docs use theme:install; old branch superseded. Recommended closure."
-    },
-    {
-      "number": 39,
-      "state": "commented",
-      "updated_at": "2026-12-06",
-      "note": "Historical incomplete signal, not build failure evidence; current CSS failure checks cover #13. Commented once; await maintainer."
-    },
-    {
-      "number": 64,
-      "state": "commented",
-      "updated_at": "2026-12-08",
-      "note": "PR #66 merged; current upgrading section 2 covers explicit update sequence. Recommended closing handoff; do not duplicate old branch."
-    }
-  ],
+  "issues": [],
   "fixes": [],
   "checks": [
     {
-      "area": "code",
-      "checked_at": "2026-12-12",
-      "result": "Issues unchanged; CSS fix exists. Reviewed CI, text helper, summary concurrency tests, 1000-document budgets, image deduplication/four workers and upgrade docs. Tasks 2,3,4 plus fallbacks 1,5,9,8,10,7 assessed; no new fix.",
-      "follow_up": "Static review only; builds/tests reserved for remote CI. No duplicate comments or PRs. Summary #63 appears duplicated; defer cleanup until full body and maintainer edits can be preserved."
+      "area": "docs",
+      "checked_at": "2026-12-15",
+      "result": "No open issues or PRs at start. Maintainer closed December report #63 as completed. Prepared afeea00 correcting Studio activity menu paths; docs-only changes do not trigger ci.yml or studio.yml.",
+      "follow_up": "Check whether the menu path correction landed before proposing it again. Keep #63 closed; do not duplicate it."
     }
   ],
   "completed_actions": [],
