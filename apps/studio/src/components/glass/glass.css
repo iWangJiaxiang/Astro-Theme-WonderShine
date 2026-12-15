@@ -1,0 +1,150 @@
+/* glasscn glass-style, adapted from registry/stylesheet.mjs to Studio tokens.
+   The content material diffuses the scene. Only floating controls refract it. */
+:root {
+  --glass-tint: var(--studio-card);
+  --glass-opacity: 73%;
+  --glass-blur: 25px;
+  --glass-saturate: 125%;
+  --glass-liquid-blur: 18px;
+  --glass-liquid-opacity: 62%;
+  --glass-clarity: .5;
+  --glass-refraction: 9;
+  --glass-bezel: 10;
+  --glass-light-angle: 325deg;
+  --glass-sheen: rgb(255 255 255 / 31%);
+  --glass-highlight: rgb(255 255 255 / 85%);
+  --glass-border: rgb(255 255 255 / 65%);
+  --glass-radius-button: 999px;
+  --glass-duration: 180ms;
+  --glass-ease: cubic-bezier(.22, .9, .33, 1.22);
+}
+
+:root[data-theme='dark'] {
+  --glass-opacity: 78%;
+  --glass-liquid-opacity: 76%;
+  --glass-sheen: rgb(195 225 255 / 7%);
+  --glass-border: rgb(221 239 255 / 17%);
+  --glass-highlight: rgb(236 248 255 / 34%);
+}
+
+.glass[data-intensity='strong'] { --glass-opacity: 88%; }
+.glass[data-intensity='subtle'] { --glass-opacity: 57%; }
+
+.glass,
+.glass-liquid,
+.glass-prominent {
+  color: var(--wjx-fontcolor);
+  background-color: color-mix(in srgb, var(--glass-tint) var(--glass-opacity), transparent);
+  background-image: linear-gradient(145deg, var(--glass-sheen), transparent 55%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--studio-radius);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow: var(--studio-shadow);
+}
+
+.glass-liquid:where([data-slot="glass"]) { position: relative; }
+.glass-liquid,
+.glass-prominent {
+  --glass-opacity: var(--glass-liquid-opacity);
+  --liquid-filter: blur(calc(var(--glass-liquid-blur) + var(--glass-surface-depth, 0) * 8px))
+    saturate(145%) var(--glass-optical-filter, blur(0px));
+  -webkit-backdrop-filter: var(--liquid-filter);
+  backdrop-filter: var(--liquid-filter);
+  isolation: isolate;
+  border-color: transparent;
+  box-shadow: 0 3px 14px rgb(14 47 88 / 10%), inset 0 0 14px var(--glass-sheen);
+}
+
+.glass-prominent {
+  background-color: var(--wjx-theme);
+  background-image: linear-gradient(rgb(255 255 255 / 12%), transparent);
+  color: var(--studio-on-accent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--wjx-theme) 24%, transparent);
+}
+
+/* Directional rim masked to a single pixel around a floating surface. */
+.glass-liquid::before,
+.glass-prominent::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--glass-light-angle), var(--glass-highlight),
+    transparent 25%, rgb(22 52 90 / 14%) 50%, transparent 75%, var(--glass-highlight));
+  -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0);
+}
+
+.glass-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 16px;
+  font-size: .875rem;
+  font-weight: 550;
+  user-select: none;
+  transition: scale var(--glass-duration) var(--glass-ease), background-color var(--glass-duration);
+}
+.glass-button:active:enabled { scale: .97; }
+.glass-button[data-variant='ghost'] { padding-inline: 9px; }
+.glass-button[data-variant='ghost']:hover:enabled { background-color: var(--studio-soft); }
+.glass-button[data-variant='destructive'] { color: var(--studio-danger-text); }
+.glass-button.glass-liquid:hover:enabled { --glass-liquid-opacity: 90%; }
+.glass-button.glass-prominent:hover:enabled { filter: brightness(1.06); }
+.glass-button:is(.glass-liquid, .glass-prominent):active:enabled::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at var(--glass-press-x, 50%) var(--glass-press-y, 50%),
+    rgb(255 255 255 / 22%), transparent 65%);
+}
+
+[data-slot='switch'] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 54px;
+  height: 28px;
+  padding: 3px;
+  border-radius: var(--glass-radius-button);
+  background: color-mix(in srgb, var(--studio-muted) 36%, var(--studio-card));
+  touch-action: pan-y;
+  transition: background-color var(--glass-duration);
+}
+[data-slot='switch']::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+[data-slot='switch'][data-state='checked'] { background: var(--wjx-theme); }
+.glass-knob-lens {
+  pointer-events: none;
+  width: 30px;
+  height: 22px;
+  border-radius: inherit;
+  background: white;
+  box-shadow: 0 1px 5px #10204240;
+  margin-inline-start: 0;
+  transition: margin var(--glass-duration) var(--glass-ease), scale var(--glass-duration);
+}
+.glass-knob-lens[data-state='checked'] { margin-inline-start: 18px; }
+[data-slot='switch']:active .glass-knob-lens {
+  scale: 1.16 1.08;
+  background: rgb(255 255 255 / 85%);
+  backdrop-filter: blur(4px) var(--glass-optical-filter, blur(0px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --glass-duration: 0ms; }
+  .glass-button:active:enabled, [data-slot='switch']:active .glass-knob-lens { scale: none; }
+}
+@media (forced-colors: active) {
+  .glass, .glass-button, [data-slot='switch'], .glass-knob-lens { border: 1px solid ButtonText; }
+}

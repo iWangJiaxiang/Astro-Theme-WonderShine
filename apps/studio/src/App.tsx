@@ -5,6 +5,7 @@ import { StudioTheme } from './app/StudioTheme';
 import { AppearanceSettings, ThemeSwitch } from './app/AppearanceSettings';
 import {
   BrandMark,
+  Glass,
   ContentGroupSummary,
   ContentLibrary,
   DebugSettings,
@@ -37,7 +38,7 @@ import { NativeAiSettings } from '../platform/NativeAiSettings';
 import { WorkspacePanel } from '../platform/WorkspacePanel';
 import '../platform/native.css';
 import { classes } from './ui';
-import { useState, useRef, useEffect, useEffectEvent, useLayoutEffect, useCallback, Fragment } from 'react';
+import { type CSSProperties, useState, useRef, useEffect, useEffectEvent, useLayoutEffect, useCallback, Fragment } from 'react';
 import { installNavigationSwipe } from './navigation-swipe';
 import { navigationPosition } from './navigation-position';
 import { media, useMediaState } from './media-store';
@@ -231,6 +232,8 @@ function App(props: Props) {
       icon: 'more',
     },
   ];
+  const currentTab = tabs.findIndex((item) => item.id === view);
+  const selectedTab = currentTab < 0 ? tabs.length - 1 : currentTab;
   const contentKind = ['article', 'page', 'collection'].includes(view)
     ? (view as 'article' | 'page' | 'collection')
     : null;
@@ -869,101 +872,107 @@ function App(props: Props) {
               >
                 {t('跳到主要内容')}
               </a>
-              <aside id="studio-navigation" hidden={mobileNavigation || sidebarHidden} className="sidebar">
-                <div className="brand">
-                  <BrandMark />
-                  <div>
-                    {'Wonder Shine'}
-                    <small>{t('创作中心')}</small>
+              <Glass asChild>
+                <aside id="studio-navigation" hidden={mobileNavigation || sidebarHidden} className="sidebar">
+                  <div className="brand">
+                    <BrandMark />
+                    <div>
+                      {'Wonder Shine'}
+                      <small>{t('创作中心')}</small>
+                    </div>
                   </div>
-                </div>
-                {navigationGroups(false)}
-                {accountControls()}
-              </aside>
+                  {navigationGroups(false)}
+                  {accountControls()}
+                </aside>
+              </Glass>
               <div className="main-shell" data-sidebar-hidden={!mobileNavigation && sidebarHidden || undefined}>
-                <header
-                  className={classes('topbar', {
-                    'has-page-back': !!headerBackAction,
-                  })}
-                >
-                  <div className="topbar-back">
-                    {!mobileNavigation && (
-                      <Action
-                        tone="quiet"
-                        className="sidebar-toggle"
-                        aria-controls="studio-navigation"
-                        aria-expanded={!sidebarHidden}
-                        aria-label={t(sidebarHidden ? '展开侧栏' : '收起侧栏')}
-                        title={t(sidebarHidden ? '展开侧栏' : '收起侧栏')}
-                        icon={sidebarHidden ? 'openSidebar' : 'closeSidebar'}
-                        onClick={toggleSidebar}
-                      />
-                    )}
-                    {headerBackAction && <PageBackButton {...headerBackAction} />}
-                    {mobilePublish && visitSite()}
-                    {mobilePublish && refreshAction()}
-                  </div>
-                  <span className="topbar-title">
-                    {pageName({
-                      view: view,
-                      doc: document,
-                      folderTitle:
-                        !document && view === 'collection' ? libraryView?.folderTitle?.() : undefined,
+                <Glass asChild variant="liquid">
+                  <header
+                    className={classes('topbar', {
+                      'has-page-back': !!headerBackAction,
                     })}
-                  </span>
-                  <div className="row topbar-actions">
-                    {mobilePublish ? null : publishAction()}
-                    {mobilePublish ? null : refreshAction()}
-                    {data?.quickSync && data.workspaceCanSync !== false ? (
-                      <QuickSync
-                        key={JSON.stringify([
-                          session.value.identity.id,
-                          session.value.identity.method,
-                          data.saveScope,
-                        ])}
-                        onAction={setNavigationGit}
-                        editing={() =>
-                          dirty.current ||
-                          media.uploading ||
-                          pendingMutations.value > 0 ||
-                          !!editorRef.current?.isBusy?.()
-                        }
-                        onManage={() => navigate('workspace')}
-                      />
-                    ) : null}
-                    {data ? (
-                      <span className="connection">
-                        <span className="status-dot" />
-                        {data?.mode === 'git' ? t('Git 内容仓库') : t('本地站点')}
-                      </span>
-                    ) : null}
-                    {mobilePublish ? publishAction() : visitSite()}
-                  </div>
-                </header>
+                  >
+                    <div className="topbar-back">
+                      {!mobileNavigation && (
+                        <Action
+                          tone="quiet"
+                          className="sidebar-toggle"
+                          aria-controls="studio-navigation"
+                          aria-expanded={!sidebarHidden}
+                          aria-label={t(sidebarHidden ? '展开侧栏' : '收起侧栏')}
+                          title={t(sidebarHidden ? '展开侧栏' : '收起侧栏')}
+                          icon={sidebarHidden ? 'openSidebar' : 'closeSidebar'}
+                          onClick={toggleSidebar}
+                        />
+                      )}
+                      {headerBackAction && <PageBackButton {...headerBackAction} />}
+                      {mobilePublish && visitSite()}
+                      {mobilePublish && refreshAction()}
+                    </div>
+                    <span className="topbar-title">
+                      {pageName({
+                        view: view,
+                        doc: document,
+                        folderTitle:
+                          !document && view === 'collection' ? libraryView?.folderTitle?.() : undefined,
+                      })}
+                    </span>
+                    <div className="row topbar-actions">
+                      {mobilePublish ? null : publishAction()}
+                      {mobilePublish ? null : refreshAction()}
+                      {data?.quickSync && data.workspaceCanSync !== false ? (
+                        <QuickSync
+                          key={JSON.stringify([
+                            session.value.identity.id,
+                            session.value.identity.method,
+                            data.saveScope,
+                          ])}
+                          onAction={setNavigationGit}
+                          editing={() =>
+                            dirty.current ||
+                            media.uploading ||
+                            pendingMutations.value > 0 ||
+                            !!editorRef.current?.isBusy?.()
+                          }
+                          onManage={() => navigate('workspace')}
+                        />
+                      ) : null}
+                      {data ? (
+                        <span className="connection">
+                          <span className="status-dot" />
+                          {data?.mode === 'git' ? t('Git 内容仓库') : t('本地站点')}
+                        </span>
+                      ) : null}
+                      {mobilePublish ? publishAction() : visitSite()}
+                    </div>
+                  </header>
+                </Glass>
                 <nav className="mobile-tabbar" hidden={!mobileNavigation} aria-label={t('主导航')}>
-                  {tabs.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={item.id === 'more' ? 'mobile-menu' : undefined}
-                      hidden={!mobileNavigation}
-                      data-destination={item.id}
-                      aria-current={
-                        view === item.id
-                          ? 'page'
-                          : item.id === 'more' && !primaryNavigation.some((tab) => tab.id === view)
-                            ? 'true'
-                            : undefined
-                      }
-                      onClick={() => {
-                        if (view === item.id && !document) window.scrollTo(0, 0);
-                        else navigate(item.id);
-                      }}
-                    >
-                      <Icon name={item.icon} />
-                      {t(item.id === 'media' ? '媒体' : item.label)}
-                    </button>
-                  ))}
+                  <Glass variant="liquid" style={{ '--selected-tab': selectedTab } as CSSProperties}>
+                    {tabs.map((item, index) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={item.id === 'more' ? 'mobile-menu' : undefined}
+                        hidden={!mobileNavigation}
+                        data-destination={item.id}
+                        aria-current={
+                          view === item.id
+                            ? 'page'
+                            : index === selectedTab
+                              ? 'true'
+                              : undefined
+                        }
+                        onClick={() => {
+                          if (view === item.id && !document) window.scrollTo(0, 0);
+                          else navigate(item.id);
+                        }}
+                      >
+                        <Icon name={item.icon} />
+                        {t(item.id === 'media' ? '媒体' : item.label)}
+                      </button>
+                    ))}
+                  </Glass>
                 </nav>
                 <main id="studio-main" tabIndex={-1} className="main-content">
                   {error ? (
@@ -1017,6 +1026,7 @@ function App(props: Props) {
                           key={JSON.stringify([session.value.identity.method, session.value.identity.id])}
                           identity={`${session.value.identity.method}:${session.value.identity.id}`}
                           recent={dashboardArticles}
+                          timeZone={data?.contentLanguages?.timezone}
                           counts={Object.fromEntries(
                             ['article', 'thread', 'collection', 'page'].map((kind) => [
                               kind,

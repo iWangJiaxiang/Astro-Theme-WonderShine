@@ -501,7 +501,7 @@ export async function bundleNativeActions() {
         'import.meta.env.VITE_STUDIO_GITHUB_CLIENT_ID': JSON.stringify(providers === 'cnb' ? '' : 'layout-github'),
         'import.meta.env.VITE_STUDIO_CNB_CLIENT_ID': JSON.stringify(providers === 'github' ? '' : 'layout-cnb'),
       },
-      loader: { '.woff': 'dataurl', '.woff2': 'dataurl', '.ttf': 'dataurl', '.eot': 'dataurl', '.svg': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.gif': 'dataurl' },
+      loader: { '.woff': 'dataurl', '.woff2': 'dataurl', '.ttf': 'dataurl', '.eot': 'dataurl', '.svg': 'dataurl', '.png': 'dataurl', '.webp': 'dataurl', '.jpg': 'dataurl', '.gif': 'dataurl' },
       plugins: [{ name: 'native-actions-exact-oauth-boundaries', setup(builder) {
         builder.onLoad({ filter: /[/\\](api\.ts|WorkspacePanel\.tsx)$/ }, async ({ path }) => {
           const isApi = path === join(studio, 'src/api.ts');

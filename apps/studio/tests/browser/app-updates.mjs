@@ -24,7 +24,7 @@ const fixture = await build({
     createRoot(document.getElementById('root')!).render(<StrictMode><StudioTheme><NativeUpdates /></StudioTheme></StrictMode>);
   ` },
   bundle: true, platform: 'browser', format: 'iife', write: false, outdir: 'out', jsx: 'automatic',
-  loader: { '.woff': 'dataurl', '.woff2': 'dataurl', '.ttf': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.gif': 'dataurl' },
+  loader: { '.woff': 'dataurl', '.woff2': 'dataurl', '.ttf': 'dataurl', '.png': 'dataurl', '.webp': 'dataurl', '.svg': 'dataurl', '.gif': 'dataurl' },
   define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env.VITE_STUDIO_RELEASE_REPOSITORY': '"example/studio"', 'import.meta.env.VITE_STUDIO_DESKTOP_UPDATER': '"true"', 'import.meta.env.VITE_STUDIO_IOS_UPDATE_URL': '""' },
   plugins: [{ name: 'native-update-fixture', setup(builder) {
     builder.onResolve({ filter: /^@tauri-apps\/(api\/app|api\/core|plugin-http|plugin-opener)$/ }, args => ({ path: args.path, namespace: 'fixture' }));

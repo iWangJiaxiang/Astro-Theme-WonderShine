@@ -6,6 +6,7 @@ import { ErrorDetails } from '../ErrorNotice';
 import Icon from '../Icon';
 import LibraryFilters, { ClearLibraryFilters, type FilterProps } from '../LibraryFilters';
 import LoadingState from '../LoadingState';
+import { Glass } from '../glass/glass';
 import { Action, SearchField } from './Controls';
 import { ContentStatus } from './StatusBadge';
 
@@ -91,11 +92,11 @@ export function LibraryList(props: ListProps) {
   const scope = kind === 'collection' ? t(filtered ? '全部层级' : '当前层级') : '';
   const emptyText = kind === 'topic' ? '暂无话题' : kind === 'thread' ? '暂无动态' : '这里还没有内容';
   return (
-    <div className="card list-card" aria-busy={loading}>
+    <Glass intensity="strong" className="card list-card" aria-busy={loading}>
       <div className="library-toolbar">
         {kind === 'thread' && <LibrarySearch {...props} />}
         <LibraryFilters {...props} />
-        {!loading && !failed && (
+        {!loading && !failed && (filtered || scope) && (
           <div className="result-summary">
             <span role="status">
               {scope && scope + ' · '}
@@ -122,7 +123,7 @@ export function LibraryList(props: ListProps) {
       )}
       {props.children}
       {!loading && !failed && <LibraryPagination {...props} />}
-    </div>
+    </Glass>
   );
 }
 

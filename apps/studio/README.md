@@ -91,7 +91,7 @@ React/Tauri architecture, connection modes, build commands and verified limitati
 
 手机底栏提供工作台、文章、动态、媒体和更多。界面设置在「更多」中。桌面可以用顶栏左侧按钮收起侧栏，Studio 会在当前设备记住这个选择。
 
-Studio 默认使用灰白背景和蓝色强调，深浅色跟随系统。可在「界面设置 → 外观样式」调整本机字体、强调色和深浅色。更改这些偏好不会写入博客配置。要修改读者看到的样式，请进入站点的主题设置。
+Studio 默认使用海岸插画、玻璃面板和蓝色强调，深浅色跟随系统。可在「界面设置 → 外观样式」调整本机字体、强调色和深浅色。更改这些偏好不会写入博客配置。要修改读者看到的样式，请进入站点的主题设置。
 
 ## 共享组件与 Storybook
 
@@ -109,6 +109,10 @@ Studio 默认使用灰白背景和蓝色强调，深浅色跟随系统。可在�
 
 复用规则见 [Studio 开发约定](AGENTS.md)。演示保存、上传和删除均不操作真实站点。示例中的草稿可能保留在当前浏览器。
 
-界面使用标准 React 函数组件、Hooks 和 Radix Themes。组件内的编辑状态由 React 管理。会话、媒体、语言等跨组件资源使用 `useSyncExternalStore` 订阅，切换用户和工作区时同步作废旧请求。原生日期输入和顶层对话框保留浏览器的触屏操作与焦点边界。
+界面使用 React、[glasscn](https://github.com/TimMikeladze/glasscn) 和 Radix Themes。glasscn 按源码方式接入，位于 `src/components/glass/`，目录内保留上游 MIT 许可证。GlassEffects 和镜片计算来自上游，Glass、Button、Switch 和材质样式按 Studio 的 CSS 变量适配。在 **Components / Library / 玻璃材质与对比度** 可查看示例。
+
+页面复用 `Glass`、`Action` 和 `SwitchField`。正文和表单优先使用高不透明度的内容面板，浮动导航使用液态玻璃。设备主题与强调色仍由 `StudioTheme` 管理，降低透明度或增强对比度时关闭背景插画和折射。
+
+组件内的编辑状态由 React 管理。会话、媒体、语言等跨组件资源使用 `useSyncExternalStore` 订阅，切换用户和工作区时同步作废旧请求。原生日期输入和顶层对话框保留浏览器的触屏操作与焦点边界。
 
 在 **Verify theme and Studio** 工作流中将 `studio_ux` 设为 `current` 可以采集当前界面的截图和键盘交互记录。手机验收重点包括 320、360 和 390 像素宽度、横屏、系统键盘、安全区、回退顺序和草稿恢复。浏览器模拟不能覆盖所有设备输入法和系统手势。

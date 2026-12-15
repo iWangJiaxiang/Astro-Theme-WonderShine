@@ -6,7 +6,8 @@ import { ErrorNotice } from './ErrorNotice';
 import { api, errorMessage, reauthentication, session } from '../api';
 import { useTranslation, type Message } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
-import { Button, TextField } from '@radix-ui/themes';
+import { Glass } from './glass/glass';
+import { TextField } from '@radix-ui/themes';
 import Icon from './Icon';
 import LanguageSwitcher from './LanguageSwitcher';
 import LoadingState from './LoadingState';
@@ -73,88 +74,90 @@ export default function LoginView({ expired = false }: { expired?: boolean }) {
       <div className="login-language">
         <LanguageSwitcher />
       </div>
-      <section className="login-panel card">
-        <div className="brand">
-          <BrandMark />
-          {'WonderShine Studio'}
-        </div>
-        <h1>{t('管理员登录')}</h1>
-        {expired && (
-          <p className="muted">{t('登录已过期，请重新登录。当前编辑内容已保留。')}</p>
-        )}
-        {error ? (
-          <ErrorNotice source="LoginView" message={error}>
-            {' '}
-            {!methods ? (
-              <Action tone="quiet"
-                className="text-button"
-                onClick={() => {
-                  setAttempt((value) => value + 1);
-                }}
-              >
-                {t('重试连接')}
+      <Glass asChild>
+        <section className="login-panel card">
+          <div className="brand">
+            <BrandMark />
+            {'WonderShine Studio'}
+          </div>
+          <h1>{t('管理员登录')}</h1>
+          {expired && (
+            <p className="muted">{t('登录已过期，请重新登录。当前编辑内容已保留。')}</p>
+          )}
+          {error ? (
+            <ErrorNotice source="LoginView" message={error}>
+              {' '}
+              {!methods ? (
+                <Action tone="quiet"
+                  className="text-button"
+                  onClick={() => {
+                    setAttempt((value) => value + 1);
+                  }}
+                >
+                  {t('重试连接')}
+                </Action>
+              ) : null}
+            </ErrorNotice>
+          ) : null}
+          {methods?.password ? (
+            <form onSubmit={login}>
+              <label className="field field-stacked">
+                <span>{t('账号')}</span>
+                <TextField.Root
+                  size="3"
+                  name="username"
+                  autoComplete="username"
+                  required
+                  placeholder={t('管理员账号')}
+                />
+              </label>
+              <label className="field field-stacked">
+                <span>{t('密码')}</span>
+                <TextField.Root
+                  size="3"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  placeholder={t('输入密码')}
+                />
+              </label>
+              <Action type="submit" tone="primary" disabled={busy} className="primary wide">
+                {busy ? t('正在登录…') : t('进入创作中心')}
+                <Icon name="arrow" />
               </Action>
-            ) : null}
-          </ErrorNotice>
-        ) : null}
-        {methods?.password ? (
-          <form onSubmit={login}>
-            <label className="field field-stacked">
-              <span>{t('账号')}</span>
-              <TextField.Root
-                size="3"
-                name="username"
-                autoComplete="username"
-                required
-                placeholder={t('管理员账号')}
-              />
-            </label>
-            <label className="field field-stacked">
-              <span>{t('密码')}</span>
-              <TextField.Root
-                size="3"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                placeholder={t('输入密码')}
-              />
-            </label>
-            <Button type="submit" size="3" disabled={busy} className="primary wide">
-              {busy ? t('正在登录…') : t('进入创作中心')}
-              <Icon name="arrow" />
-            </Button>
-          </form>
-        ) : null}
-        {methods?.oidc ? (
-          <>
-            {methods.password ? <div className="divider">{t('或使用统一身份')}</div> : null}
-            <a
-              href="/api/auth/oidc/start"
-              className={methods.password ? 'button wide secondary' : 'button wide primary'}
-            >
-              <Icon name="lock" />
-              <span>{methods.oidc.label === '统一身份登录' ? t('统一身份登录') : methods.oidc.label}</span>
-            </a>
-          </>
-        ) : null}
-        {!methods && !error ? <LoadingState label="正在连接管理中心…" compact /> : null}
-        <details className="login-help">
-          <ContentGroupSummary>{t('首次使用或无法登录？')}</ContentGroupSummary>
-          <DebugSettings />
-          <p>
-            {t(
-              '使用 npm run setup 时设置的管理员账号和密码。这里没有公开注册入口，Git 账号不能直接用于登录。',
-            )}
-          </p>
-          <p>
-            {t(
-              '忘记密码时，管理员可运行 npm run password 生成新哈希，更新服务端配置并重启。OIDC 用户请使用统一身份入口。',
-            )}
-          </p>
-          <p>{t('连接失败时运行 npm run doctor；完整步骤见 docs/deployment.md。')}</p>
-        </details>
-      </section>
+            </form>
+          ) : null}
+          {methods?.oidc ? (
+            <>
+              {methods.password ? <div className="divider">{t('或使用统一身份')}</div> : null}
+              <a
+                href="/api/auth/oidc/start"
+                className={methods.password ? 'button wide secondary' : 'button wide primary'}
+              >
+                <Icon name="lock" />
+                <span>{methods.oidc.label === '统一身份登录' ? t('统一身份登录') : methods.oidc.label}</span>
+              </a>
+            </>
+          ) : null}
+          {!methods && !error ? <LoadingState label="正在连接管理中心…" compact /> : null}
+          <details className="login-help">
+            <ContentGroupSummary>{t('首次使用或无法登录？')}</ContentGroupSummary>
+            <DebugSettings />
+            <p>
+              {t(
+                '使用 npm run setup 时设置的管理员账号和密码。这里没有公开注册入口，Git 账号不能直接用于登录。',
+              )}
+            </p>
+            <p>
+              {t(
+                '忘记密码时，管理员可运行 npm run password 生成新哈希，更新服务端配置并重启。OIDC 用户请使用统一身份入口。',
+              )}
+            </p>
+            <p>{t('连接失败时运行 npm run doctor；完整步骤见 docs/deployment.md。')}</p>
+          </details>
+        </section>
+      </Glass>
     </main>
   );
 }

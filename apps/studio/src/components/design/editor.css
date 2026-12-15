@@ -557,6 +557,7 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
 }
 @container document-editor (width < 420px) {
   .editor-page .article-editor-tabs button {
+    min-width: var(--studio-touch-target, 44px);
     padding-inline: 6px;
     font-size: 13px;
   }

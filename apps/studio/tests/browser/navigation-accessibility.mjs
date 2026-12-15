@@ -35,7 +35,8 @@ async function waitForDesktopNavigation(page) {
   await page.waitForFunction(() => {
     const sidebar = document.querySelector('.sidebar');
     return sidebar && !sidebar.hidden &&
-      Math.abs(sidebar.getBoundingClientRect().left) < 0.5 &&
+      sidebar.getBoundingClientRect().left >= 0 &&
+      sidebar.getBoundingClientRect().right <= document.querySelector('.main-shell').getBoundingClientRect().left + 1 &&
       !document.querySelector('.main-shell')?.inert;
   });
   // Include queued focus migration after the breakpoint hides a navigation surface.

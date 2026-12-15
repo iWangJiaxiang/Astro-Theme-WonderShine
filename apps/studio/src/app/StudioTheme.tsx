@@ -1,3 +1,4 @@
+import { GlassEffects } from '../components/glass/glass-effects';
 import { Theme } from '@radix-ui/themes';
 import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { accentForeground, appearanceDefaults, readAppearance, schemePath } from './appearance';
@@ -71,6 +72,7 @@ function DeviceTheme({ children, preview }: { children: ReactNode; preview?: 'li
     }}>
       <Theme appearance={dark ? 'dark' : 'light'} accentColor="blue" grayColor="slate"
         radius="medium" panelBackground="solid" hasBackground={false}>
+        <GlassEffects />
         {children}
       </Theme>
     </AppearanceContext.Provider>

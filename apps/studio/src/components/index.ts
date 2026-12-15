@@ -5,6 +5,7 @@ export { default as DebugSettings } from './DebugSettings';
 export { default as DocumentEditor } from './DocumentEditor';
 export { ErrorDetails, ErrorNotice } from './ErrorNotice';
 export { default as FormField } from './FormField';
+export { Glass } from './glass/glass';
 export { default as GettingStarted } from './GettingStarted';
 export { default as HeaderPublish } from './HeaderPublish';
 export { default as Icon } from './Icon';

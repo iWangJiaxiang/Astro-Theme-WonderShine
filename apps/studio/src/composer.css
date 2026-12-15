@@ -222,3 +222,22 @@
     overflow: hidden;
   }
 }
+
+@media (max-width: 389px) {
+  /* Leave the English action two lines while preserving four full touch targets. */
+  .thread-composer:lang(en) .composer-tools {
+    grid-template-columns: repeat(4, minmax(var(--studio-touch-target, 44px), 1fr)) minmax(0, 98px);
+  }
+  .thread-composer:lang(en) .composer-tools .composer-send.ws-action {
+    padding-inline: 4px;
+    text-wrap: balance;
+  }
+  .thread-composer:lang(en) .composer-tools .choice-trigger .choice-value,
+  .thread-composer:lang(en) .composer-tools > .composer-tool:first-child .tool-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}

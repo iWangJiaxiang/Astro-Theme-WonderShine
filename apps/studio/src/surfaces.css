@@ -106,17 +106,6 @@
   color: var(--studio-choice-ink);
   font-weight: 600;
 }
-.mobile-tabbar {
-  background: var(--studio-card);
-  box-shadow: 0 -4px 16px #131f4a08;
-}
-.mobile-tabbar button[aria-current='page'] {
-  color: var(--studio-choice-ink);
-  font-weight: 700;
-}
-.mobile-tabbar button[aria-current='page'] svg {
-  stroke-width: 2.35;
-}
 .main-content {
   max-width: 1336px;
   margin-inline: auto;
@@ -246,6 +235,7 @@
   background: var(--studio-card);
   color: var(--wjx-fontcolor);
   box-shadow: var(--studio-shadow);
+  border-radius: var(--glass-radius-button);
   padding: 8px 13px;
 }
 .structured .add-button {
@@ -443,10 +433,10 @@
   box-shadow: none;
 }
 .studio-save-bar[data-active] .save-button-main:not(:only-child) {
-  border-radius: 9px 0 0 9px;
+  border-radius: var(--glass-radius-button) 0 0 var(--glass-radius-button);
 }
 .studio-save-bar[data-active] .save-button-main + .save-button-toggle {
-  border-radius: 0 9px 9px 0;
+  border-radius: 0 var(--glass-radius-button) var(--glass-radius-button) 0;
 }
 @media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
   .settings-page > .page-heading {
