@@ -80,7 +80,13 @@ section.native-ai-settings { max-width: 960px; }
 
 /* Folder and URL are the primary actions; credentials stay in a disclosure. */
 .native-connect { padding: 32px 20px; align-items: center; }
-.native-connect .connection-card { width: min(100%, 620px); min-width: 0; padding: 32px; }
+.native-connect .connection-card {
+  width: min(100%, 620px);
+  min-width: 0;
+  padding: 32px;
+  /* Keep the narrow launch-screen gutters the same color as the safe areas. */
+  box-shadow: inset 0 0 0 1px var(--studio-line);
+}
 .connection-brand { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; color: var(--studio-muted); font-size: 13px; }
 .native-connect h1 { margin: 24px 0 0; font-size: var(--studio-page-title); line-height: 1.3; }
 .native-connect .connection-modes { margin-top: 24px; }
