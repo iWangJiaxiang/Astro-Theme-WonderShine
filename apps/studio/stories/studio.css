@@ -49,6 +49,14 @@
 }
 .spec-modal::backdrop { background: var(--studio-scrim); }
 .spec-stack { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+.spec-stack > .studio-toast.notice,
+.spec-stack > .card > .studio-toast.notice {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  max-width: 100%;
+  pointer-events: auto;
+}
 .spec-menu-sample { padding: 16px; max-width: 280px; }
 .spec-toolbar { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .spec-toolbar .ws-search { flex: 1 1 280px; margin: 0; }

@@ -2,20 +2,21 @@
   font-family: var(--studio-font, system-ui, sans-serif);
   font-synthesis: none;
   --wjx-theme: #2563eb;
-  --wjx-background: #fff;
+  --wjx-background: #f8f8f8;
   --wjx-fontcolor: var(--slate-12);
   --studio-muted: var(--slate-11);
-  --studio-card: var(--slate-1);
-  --studio-line: var(--slate-5);
-  --studio-input-line: var(--slate-7);
-  --studio-soft: var(--slate-2);
-  --studio-tint: color-mix(in srgb, var(--wjx-theme) 10%, var(--studio-card));
+  --studio-card: #fff;
+  --studio-line: #e2e2e3;
+  --studio-input-line: #d2d2d4;
+  --studio-soft: #f1f1f2;
+  --studio-tint: color-mix(in srgb, var(--wjx-fontcolor) 7%, var(--studio-card));
+  --studio-choice-ink: var(--wjx-fontcolor);
   --studio-shadow: 0 0 0 1px var(--studio-line);
   --studio-radius: 10px;
-  --control-radius: 6px;
+  --control-radius: 8px;
   --studio-page-title: clamp(1.375rem, 1.3rem + .25vw, 1.5rem);
   --studio-section-title: 1rem;
-  --studio-scrim: rgb(20 26 55 / 42%);
+  --studio-scrim: rgb(16 16 18 / 38%);
   --studio-on-accent: white;
   color-scheme: light;
 }
@@ -23,6 +24,7 @@
   --wjx-theme: #72a7ff;
   --wjx-background: #111113;
   --studio-card: var(--slate-2);
+  --studio-line: var(--slate-5);
   --studio-soft: var(--slate-3);
   --studio-input-line: var(--slate-8);
   --studio-on-accent: black;

@@ -7,6 +7,7 @@ type Props = {
   severity?: 'success' | 'error' | 'info';
   persistent?: boolean;
   announce?: boolean;
+  inline?: boolean;
 };
 
 const active = new Set<HTMLDivElement>();
@@ -30,12 +31,23 @@ function positionToasts() {
   }
 }
 
-export function Toast({ children, severity = 'success', persistent = severity === 'error', announce = true }: Props) {
+export function Toast({
+  children,
+  severity = 'success',
+  persistent = severity === 'error',
+  announce = true,
+  inline = false,
+}: Props) {
   const node = useRef<HTMLDivElement>(null);
   const [dismissed, setDismissed] = useState(false);
   useLayoutEffect(() => {
     const toast = node.current;
     if (!toast) return;
+    if (getComputedStyle(toast).position !== 'fixed') {
+      if (severity !== 'error') return;
+      const frame = requestAnimationFrame(() => toast.scrollIntoView({ block: 'nearest' }));
+      return () => cancelAnimationFrame(frame);
+    }
     active.add(toast);
     const observer = new ResizeObserver(positionToasts);
     observer.observe(toast);
@@ -51,17 +63,26 @@ export function Toast({ children, severity = 'success', persistent = severity ==
       active.delete(toast);
       positionToasts();
     };
-  }, [dismissed]);
+  }, [dismissed, severity, inline]);
   useEffect(() => {
     if (persistent || dismissed) return;
     const timeout = window.setTimeout(() => setDismissed(true), 6000);
     return () => window.clearTimeout(timeout);
   }, [persistent, dismissed]);
   if (dismissed) return null;
-  return <div ref={node} className={`studio-toast notice ${severity}`} role={announce ? (severity === 'error' ? 'alert' : 'status') : undefined}>
-    {children}
-    <button type="button" className="toast-dismiss" aria-label={t('关闭提示')} onClick={() => setDismissed(true)}>
-      <Icon name="close" size={16} />
-    </button>
-  </div>;
+  const placement = inline ? 'studio-inline-notice' : 'studio-toast';
+  const role = severity === 'error' ? 'alert' : 'status';
+  return (
+    <div ref={node} className={`${placement} notice ${severity}`} role={announce ? role : undefined}>
+      {children}
+      <button
+        type="button"
+        className="toast-dismiss"
+        aria-label={t('关闭提示')}
+        onClick={() => setDismissed(true)}
+      >
+        <Icon name="close" size={16} />
+      </button>
+    </div>
+  );
 }

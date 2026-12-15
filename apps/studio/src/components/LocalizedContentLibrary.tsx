@@ -95,6 +95,10 @@ export default function LocalizedContentLibrary(props: Props) {
   return (
     <section className={classes('content-library localized-library', `${props.kind}-library`)}>
       <LibraryHeader
+        kind={props.kind}
+        searchId={searchId}
+        search={search}
+        onSearch={controls.onSearch}
         title={t(props.kind === 'topic' ? '话题管理' : '动态')}
         loading={loading}
         failed={!!error}

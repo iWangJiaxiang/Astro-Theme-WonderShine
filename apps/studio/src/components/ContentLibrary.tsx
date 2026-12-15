@@ -296,6 +296,10 @@ export default function ContentLibrary(props: Props) {
       })}
     >
       <LibraryHeader
+        kind={props.kind}
+        searchId={searchId}
+        search={search}
+        onSearch={controls.onSearch}
         title={
           props.kind === 'collection' && !atRoot && currentSection && !searchable
             ? displayTitle(currentSection)
@@ -326,21 +330,23 @@ export default function ContentLibrary(props: Props) {
           </Action>
         </ErrorNotice>
       ) : null}
-      {props.kind === 'collection' && (
+      {props.kind === 'collection' && (!atRoot || currentSection) && (
         <div className="collection-navigation">
-          <nav aria-label={t('合集层级')}>
-            <Action tone="quiet" className="text-button" onClick={() => browse(root)}>
-              {t('全部合集')}
-            </Action>
-            {trail.map((section) => (
-              <Fragment key={section.path}>
-                <span aria-hidden="true">/</span>
-                <Action tone="quiet" className="text-button" onClick={() => browse(section.path)}>
-                  {displayTitle(section)}
-                </Action>
-              </Fragment>
-            ))}
-          </nav>
+          {!atRoot && (
+            <nav aria-label={t('合集层级')}>
+              <Action tone="quiet" className="text-button" onClick={() => browse(root)}>
+                {t('全部合集')}
+              </Action>
+              {trail.map((section) => (
+                <Fragment key={section.path}>
+                  <span aria-hidden="true">/</span>
+                  <Action tone="quiet" className="text-button" onClick={() => browse(section.path)}>
+                    {displayTitle(section)}
+                  </Action>
+                </Fragment>
+              ))}
+            </nav>
+          )}
           {currentSection && (
             <Action className="secondary" icon="sliders" onClick={() => props.onOpen?.(currentSection!.path)}>
               {atRoot ? t('合集首页设置') : t('当前分组设置')}

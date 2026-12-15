@@ -1361,7 +1361,7 @@ export default function DocumentEditor(props: Props) {
         snapshot.message === '内容已保存，但时间信息刷新失败。重新打开可查看。' ? (
           <ErrorNotice source="DocumentEditor" message={snapshot.message} />
         ) : (
-          <Toast key={t(snapshot.message)}>{t(snapshot.message)}</Toast>
+          <Toast key={t(snapshot.message)} inline>{t(snapshot.message)}</Toast>
         )
       ) : null}
       {snapshot.recovery ? (
@@ -1395,40 +1395,42 @@ export default function DocumentEditor(props: Props) {
           </Action>
         </div>
       ) : null}
-      {articleTabs && (
-        <EditorPanels
-          value={snapshot.articleTab}
-          onChange={(panel) => {
-            update({ articleTab: panel });
-          }}
-        />
-      )}
-      {supportsTranslation &&
-      (!props.embedded || snapshot.revision) &&
-      (!isThread || snapshot.threadAdvanced || snapshot.translating) ? (
-        <LocalizedContentContext
-          kind={
-            isTopic
-              ? 'topic'
-              : isThread
-                ? 'thread'
-                : isCollection
-                  ? 'collection'
-                  : isPage
-                    ? 'page'
-                    : 'article'
-          }
-          path={props.path}
-          revision={snapshot.revision}
-          switchMenu={articleTabs}
-          dirty={derived.dirty}
-          busy={snapshot.busy}
-          onWorking={($event) => {
-            update({ translating: $event });
-          }}
-          onOpen={(path, initial, initialBody) => props.onOpen?.(path, initial, initialBody)}
-        />
-      ) : null}
+      <div className="document-controls">
+        {articleTabs && (
+          <EditorPanels
+            value={snapshot.articleTab}
+            onChange={(panel) => {
+              update({ articleTab: panel });
+            }}
+          />
+        )}
+        {supportsTranslation &&
+        (!props.embedded || snapshot.revision) &&
+        (!isThread || snapshot.threadAdvanced || snapshot.translating) ? (
+          <LocalizedContentContext
+            kind={
+              isTopic
+                ? 'topic'
+                : isThread
+                  ? 'thread'
+                  : isCollection
+                    ? 'collection'
+                    : isPage
+                      ? 'page'
+                      : 'article'
+            }
+            path={props.path}
+            revision={snapshot.revision}
+            switchMenu={articleTabs}
+            dirty={derived.dirty}
+            busy={snapshot.busy}
+            onWorking={($event) => {
+              update({ translating: $event });
+            }}
+            onOpen={(path, initial, initialBody) => props.onOpen?.(path, initial, initialBody)}
+          />
+        ) : null}
+      </div>
       {isPage ? (
         <div className="page-editor-tabs">
           <button
@@ -1506,7 +1508,7 @@ export default function DocumentEditor(props: Props) {
       {isLocalized && !props.embedded ? (
         <p className="editor-hint">{t('保存写入仓库，完成网站构建与部署后才会上线。')}</p>
       ) : null}
-      {isLocalized && props.initialBody !== undefined && !snapshot.revision ? (
+      {isLocalized && !props.embedded && props.initialBody !== undefined && !snapshot.revision ? (
         <p className="notice">{t('这是译文草稿，已复制原文。请完成翻译后再发布。')}</p>
       ) : null}
       {isThread && !props.embedded && (
@@ -1679,7 +1681,8 @@ export default function DocumentEditor(props: Props) {
                 update({ threadAdvanced: !live.current.threadAdvanced });
               }}
             >
-              {t('更多选项')}
+              <Icon name="more" size={18} />
+              <span className="tool-label">{t('更多选项')}</span>
             </ContentGroupToggle>
             <Action
               tone="primary"

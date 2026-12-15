@@ -11,7 +11,7 @@
   max-height: 90dvh;
   padding: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--studio-radius);
   background: var(--studio-card);
   box-shadow: 0 20px 80px #10162a33;
   overflow: auto;

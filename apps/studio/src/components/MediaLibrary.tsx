@@ -23,6 +23,7 @@ export default function MediaLibrary(props: Props) {
   const title = useId();
   const browser = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const copiedField = useRef<HTMLInputElement>(null);
   const request = useRef(0);
   useEffect(() => {
     if (startUploading) props.onStarted?.();
@@ -45,6 +46,11 @@ export default function MediaLibrary(props: Props) {
       setFailed(false);
     }
   }, [media.version]);
+
+  useEffect(() => {
+    copiedField.current?.scrollIntoView({ block: 'nearest' });
+  }, [copied]);
+
   async function copy(value: string) {
     const owner = ++request.current;
     setCopied('');
@@ -65,7 +71,7 @@ export default function MediaLibrary(props: Props) {
       <div className="page-heading">
         <h1>{t('媒体库')}</h1>
       </div>
-      <section className="card media-library-browser" ref={browser} tabIndex={-1}>
+      <section className="media-library-browser" ref={browser} tabIndex={-1}>
         <MediaBrowser
           startUploading={startUploading}
           mode="library"
@@ -94,7 +100,9 @@ export default function MediaLibrary(props: Props) {
         >
           <div className="media-details-panel">
             <header className="card-heading">
-              <h2 id={title}>{item.name}</h2>
+              <h2 id={title} title={item.name}>
+                {item.name}
+              </h2>
               <button
                 type="button"
                 className="icon-button media-details-close"
@@ -150,12 +158,15 @@ export default function MediaLibrary(props: Props) {
                   <Toast severity={copyFailed ? 'error' : 'success'}>
                     {t(copyFailed ? '可选中下方路径手动复制' : '路径已复制')}
                   </Toast>
-                  <input
-                    aria-label={t('已复制的图片路径')}
-                    value={copied}
-                    readOnly
-                    onFocus={(event) => event.currentTarget.select()}
-                  />
+                  <div className="field">
+                    <input
+                      ref={copiedField}
+                      aria-label={t('已复制的图片路径')}
+                      value={copied}
+                      readOnly
+                      onFocus={(event) => event.currentTarget.select()}
+                    />
+                  </div>
                 </>
               )}
             </div>

@@ -420,7 +420,7 @@ export default function SelectionField(props: Props) {
             {props.compact && props.multiple && selected.filter(Boolean).length ? (
               <span className="choice-count">{selected.filter(Boolean).length}</span>
             ) : null}
-            <Icon name="more" size={16} />
+            <Icon name="chevron-down" size={16} />
           </span>
         </Action>
       )}
@@ -625,7 +625,7 @@ export default function SelectionField(props: Props) {
                           ? t('已选：{label}', {
                               label: visibleChoice.label,
                             })
-                          : t('单选')}{' '}
+                          : t('单选')} ·{' '}
                       {t('共 {count} 项', {
                         count: options.length,
                       })}

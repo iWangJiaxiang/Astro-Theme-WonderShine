@@ -108,7 +108,7 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 .metadata-card { padding: clamp(12px, 2vw, 18px); gap: 10px; }
 .metadata-card .date-field { grid-template-columns: minmax(0, 1fr); }
 .metadata-card .date-field > :nth-child(n) { grid-column: 1; grid-row: auto; }
-.metadata-card .date-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 6px; }
+.metadata-card .date-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 6px; }
 .metadata-card .date-inputs > .field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 3px; }
 .metadata-card .date-inputs input { width: 100%; min-width: 0; max-width: 100%; padding-inline: 8px; }
 .metadata-card .choice-field > small { grid-column: 1 / -1; }
@@ -161,7 +161,7 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
   .topbar > .row:first-child > :is(.muted, .breadcrumb) { display: none; }
 }
 @media (max-width: 760px) {
-  .main-content { padding: 24px 16px; }
+  .main-content { padding: 16px; }
   .editor-page > .page-heading > .row { width: 100%; }
   .structured .collapsible-item { column-gap: 4px; }
   .structured-summary { display: block; }
@@ -218,7 +218,6 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
   .editor-page > .page-heading > .editor-save-actions { justify-content: flex-start; }
   .editor-page > .page-heading > .editor-save-actions > button { flex: 0 1 auto; }
   .editor-save-actions > .save-button { margin-inline-start: auto; }
-  .metadata-card .date-inputs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
   .metadata-card .date-inputs > .field { min-inline-size: 0; }
   .metadata-card .date-inputs input { box-sizing: border-box; appearance: none; }
 }
@@ -276,6 +275,10 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 
 .publish-dialog > h2 { margin: 0; font-size: var(--studio-dialog-title); }
 .publish-dialog > p, .publish-dialog > details { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+/* The error is the dialog body. Keep it visible until retry or dismissal. */
+.publish-dialog > .studio-toast.error > .toast-dismiss {
+  display: none;
+}
 .publish-dialog > .notice { margin: 0; padding: 8px 12px; font-size: 13px; overflow-wrap: anywhere; }
 .publish-dialog > details > summary { align-content: center; padding-block: 4px; }
 
@@ -316,7 +319,7 @@ body:has(.media-dialog[open]) .topbar .navigation-refresh { visibility: hidden; 
 }
 
 @media (max-width: 760px) {
-  .studio-shell .main-content { padding-inline: clamp(16px, 5vw, 24px); }
+  .studio-shell .main-content { padding-inline: clamp(16px, 4vw, 24px); }
   .settings-page:not(.embedded-settings) > .page-heading { margin-bottom: 6px; }
   .settings-page > .settings-exit, .settings-page > .settings-discard { margin-bottom: 10px; }
   .settings-save-actions { align-items: center; }
@@ -346,10 +349,10 @@ body:has(.media-dialog[open]) .topbar .navigation-refresh { visibility: hidden; 
   align-items: center;
   gap: 16px;
   padding: 6px 6px 6px 14px;
-  border: 1px solid #ffffff32;
-  border-radius: 14px;
-  background: #292c32;
-  color: #fff;
+  border: 1px solid var(--studio-line);
+  border-radius: var(--studio-radius);
+  background: var(--studio-card);
+  color: var(--wjx-fontcolor);
   box-shadow: 0 5px 22px #16182035;
 }
 .save-bar-status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.35; text-align: start; }
@@ -499,12 +502,12 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
 }
 
 @media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
-  .topbar:has(.header-publish) {
+  .topbar:has(.topbar-title) {
     grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   }
   .topbar-back:has(.nav-refresh-slot) {
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
   .topbar-back:has(.nav-refresh-slot) .page-back {
     justify-content: center;

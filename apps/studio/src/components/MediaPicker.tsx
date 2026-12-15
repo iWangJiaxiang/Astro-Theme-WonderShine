@@ -87,7 +87,7 @@ export default function MediaPicker(props: Props) {
           </RefreshHost.Provider>
         </div>
         <div className="selection-footer">
-          <small className="muted media-pending">
+          <small className="muted media-pending" title={visibleChoice?.item.name}>
             {visibleChoice
               ? t('已选：{label}', {
                   label: visibleChoice.item.name,

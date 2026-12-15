@@ -159,9 +159,18 @@
   background: var(--studio-soft);
 }
 .getting-started.card {
-  background: var(--studio-card);
+  background: transparent;
+  border-radius: 0;
   box-shadow: none;
-  padding: 15px 20px;
+  padding: 0;
+}
+.getting-started.card:not(.guide-page) {
+  margin: 0;
+  border-block: 1px solid var(--studio-line);
+  padding-block: 10px 16px;
+}
+.guide-connection {
+  margin: 0;
 }
 .content-icon {
   color: var(--studio-choice-ink);
@@ -173,9 +182,6 @@
   .thread-composer .markdown-source {
     min-height: 70px;
     height: 70px;
-  }
-  .getting-started.card {
-    padding: 14px 16px;
   }
 }
 
@@ -363,6 +369,19 @@
   padding: 32px;
   max-width: 436px;
 }
+/* Radix paints the outline on its root. Avoid a second outline on the input. */
+.login-panel .rt-TextFieldRoot,
+.ws-search.rt-TextFieldRoot {
+  height: auto;
+  border-radius: var(--control-radius);
+  background: var(--studio-card);
+  box-shadow: inset 0 0 0 1px var(--studio-input-line);
+}
+.login-panel .field .rt-TextFieldInput:not([type='checkbox']):not([type='radio']):not([type='color']) {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
 .login-panel .brand {
   margin-bottom: 22px;
 }
@@ -376,14 +395,23 @@
 }
 @media (max-width: 760px) {
   .login-page .login-panel {
-    padding: 22px;
+    padding: 8px;
+    box-shadow: none;
+    background: transparent;
+  }
+  .creation-dialog .modal {
+    padding: 16px;
+  }
+  .creation-dialog .modal > .card-heading {
+    padding-bottom: 10px;
+    margin-bottom: 14px;
   }
   .field > .radio-options > .choice-tile,
   .settings-languages button {
     padding-inline: 9px;
   }
   .settings-groups {
-    gap: 14px;
+    gap: 4px;
   }
   .content-library .article-cover {
     order: 1;
@@ -404,9 +432,6 @@
 .settings-page > .page-heading .settings-save-actions {
   justify-content: space-between;
 }
-.studio-save-bar[data-active] {
-  background: #272c46;
-}
 .studio-save-bar[data-active] .save-button .primary {
   box-shadow: none;
 }
@@ -416,7 +441,7 @@
 .studio-save-bar[data-active] .save-button-main + .save-button-toggle {
   border-radius: 0 9px 9px 0;
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
   .settings-page > .page-heading {
     gap: 10px;
     padding-block: 8px;
@@ -433,6 +458,34 @@
   .settings-page > .page-heading h1 {
     font-size: 20px;
   }
+  /* The app bar names the settings page. Keep the focus target and the
+     selected language in the accessible save status. */
+  .studio-shell .settings-page[data-settings-group]:not(.embedded-settings) > .page-heading {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .studio-shell .settings-page[data-settings-group] > .page-heading h1:not(:focus-visible),
+  .studio-shell .settings-page:has(.settings-languages) .settings-current-language {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .studio-shell .settings-page[data-settings-group] > .page-heading > div:has(> h1:only-child) {
+    display: contents;
+  }
+  .studio-shell .settings-page[data-settings-group]:not(.embedded-settings) .settings-save-actions {
+    flex: 1 1 auto;
+    width: auto;
+    gap: 8px;
+  }
+  .studio-shell .settings-page .settings-save-actions .settings-state {
+    flex-basis: auto;
+  }
+}
+@media (max-width: 760px) {
   .editor-page:not(.embedded-editor) > .page-heading h1 {
     font-size: 19px;
   }
@@ -454,8 +507,6 @@
     height: 56px;
     min-height: 56px;
   }
-  .login-page .login-panel {
-  }
 }
 
 /* Compact desktop navigation keeps the last group in view at laptop heights. */
@@ -471,41 +522,11 @@
     gap: 1px;
   }
 }
-.media-library .media-results {
-  container: media-results / inline-size;
-}
-.media-library .media-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
-  gap: 16px;
-}
-.media-library .media-card {
-  border-radius: 12px;
-}
-.media-library .media-name {
-  overflow-wrap: anywhere;
-}
-@container media-results (max-width: 480px) {
-  .media-library .upload-actions {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .media-library .upload-actions > div {
-    min-width: min(100%, 120px);
-    text-wrap: balance;
-  }
-  .media-library .media-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .media-library .media-name {
-    font-size: 0.75rem;
-  }
-}
-
 /* Keep save actions in the sticky heading, clear of the editable fields. */
 .editor-page:not(.embedded-editor) > .page-heading .studio-save-bar[data-active],
-.settings-page:not(.embedded-settings) .settings-save-actions .studio-save-bar[data-active] {
+.settings-page .settings-save-actions .studio-save-bar[data-active] {
   position: static;
+  z-index: auto;
   max-width: 100%;
   margin: 0;
   padding: 0;

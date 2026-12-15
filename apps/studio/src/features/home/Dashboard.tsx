@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Button, Dialog, IconButton } from '@radix-ui/themes';
+import { Dialog } from '@radix-ui/themes';
 import * as Collapsible from '@radix-ui/react-collapsible';
-import { ContentStatus, ErrorDetails, Icon, LoadingState } from '../../components';
+import { Action, ContentStatus, ErrorDetails, LoadingState } from '../../components';
 import type { ArticleSummary } from '../../../shared/types';
 import { displayTitle } from '../../../shared/library';
 import { useTranslation } from '../../i18n';
@@ -52,19 +52,57 @@ export function Dashboard({ identity, recent, counts, loading, ready, cached, mo
     setActions(false);
   }
   return <div className={styles.dashboard}>
-    <header className={styles.heading}>
-      <h1>{t('今天，写点什么？')}</h1>
-      <Button type="button" data-new-article="" disabled={blocked} onClick={() => onCreate('article')}>
-        <Icon name="plus" size={16} />{t('新建文章')}
-      </Button>
-    </header>
+    <Dialog.Root open={actions} onOpenChange={setActions}>
+      <Collapsible.Root open={expanded} onOpenChange={setExpanded} className={styles.composer}>
+        <header className={styles.creation}>
+          <h1>{t('今天，写点什么？')}</h1>
+          <Collapsible.Trigger asChild>
+            <Action icon={expanded ? 'close' : 'pen'} data-quick-thread="">
+              {t(expanded ? '收起' : '写动态')}
+            </Action>
+          </Collapsible.Trigger>
+          <div className={styles.createActions}>
+            <Action tone="primary" icon="plus" data-new-article="" disabled={blocked} onClick={() => onCreate('article')}>
+              {t('新建文章')}
+            </Action>
+            {mobile && !blocked && (
+              <Dialog.Trigger>
+                <Action tone="primary" icon="chevron-down" data-open-creation="" aria-label={t('新建内容')} />
+              </Dialog.Trigger>
+            )}
+          </div>
+        </header>
+        <Collapsible.Content ref={compose} forceMount hidden={!expanded}>{children}</Collapsible.Content>
+      </Collapsible.Root>
+      {mobile && !blocked && (
+        <Dialog.Content className={styles.sheet} aria-describedby={undefined} onCloseAutoFocus={event => {
+          const target = action.current;
+          action.current = null;
+          if (!target || blocked) return;
+          event.preventDefault();
+          if (target === 'thread') {
+            setExpanded(true);
+            requestAnimationFrame(() => {
+              compose.current?.scrollIntoView({ block: 'center' });
+              compose.current?.querySelector('textarea')?.focus({ preventScroll: true });
+            });
+          } else onCreate(target);
+        }}>
+          <Dialog.Title size="4">{t('新建内容')}</Dialog.Title>
+          <Action data-create="article" tone="quiet" icon="pen" onClick={() => select('article')}>{t('新建文章')}</Action>
+          <Action tone="quiet" icon="thread" onClick={() => select('thread')}>{t('写动态')}</Action>
+          <Action tone="quiet" icon="image" onClick={() => select('media')}>{t('上传图片')}</Action>
+          <Dialog.Close><Action>{t('取消')}</Action></Dialog.Close>
+        </Dialog.Content>
+      )}
+    </Dialog.Root>
 
     <section className="home-grid" aria-busy={loading} aria-label={t('继续创作')}>
       <div className={styles.heading}>
         <h2>{t('继续创作')}</h2>
-        <Button data-open-library type="button" color="gray" variant="ghost" onClick={() => onNavigate('article')}>
+        <Action data-open-library tone="quiet" onClick={() => onNavigate('article')}>
           {t('全部文章 →')}
-        </Button>
+        </Action>
       </div>
       {cached && <p role="status" className="notice" data-dashboard-preview>
         {t(loading ? '正在检查远程内容是否有更新' : '显示上次缓存的摘要，可能已过期；最新内容读取失败，请重试。')}
@@ -83,15 +121,6 @@ export function Dashboard({ identity, recent, counts, loading, ready, cached, mo
       </div>)}
     </section>
 
-    <Collapsible.Root ref={compose} open={expanded} onOpenChange={setExpanded} className={styles.composer}>
-      <Collapsible.Trigger asChild>
-        <Button type="button" color="gray" variant="ghost" data-quick-thread="">
-          <Icon name={expanded ? 'close' : 'pen'} size={16} />{t(expanded ? '收起' : '写动态')}
-        </Button>
-      </Collapsible.Trigger>
-      <Collapsible.Content forceMount hidden={!expanded}>{children}</Collapsible.Content>
-    </Collapsible.Root>
-
     <nav className={styles.counts} aria-label={t('内容概览')}>
       {sections.map(([kind, label]) => <button className="stat-card" key={kind} type="button" onClick={() => onNavigate(kind)}>
         <span>{t(label)}</span>
@@ -102,36 +131,9 @@ export function Dashboard({ identity, recent, counts, loading, ready, cached, mo
     {guide}
     <section className={styles.management}>
       <h2>{t('打理你的站点')}</h2>
-      {management.map(([id, label, icon]) => <Button key={id} type="button" color="gray" variant="ghost" onClick={() => onNavigate(id)}>
-        <Icon name={icon} size={16} />{t(label)}
-      </Button>)}
+      {management.map(([id, label, icon]) => (
+        <Action key={id} tone="quiet" icon={icon} onClick={() => onNavigate(id)}>{t(label)}</Action>
+      ))}
     </section>
-
-    {mobile && !blocked && <Dialog.Root open={actions} onOpenChange={setActions}>
-      <Dialog.Trigger>
-        <IconButton data-open-creation="" type="button" radius="full" className={styles.fab} aria-label={t('新建内容')}>
-          <Icon name="plus" size={24} />
-        </IconButton>
-      </Dialog.Trigger>
-      <Dialog.Content className={styles.sheet} aria-describedby={undefined} onCloseAutoFocus={event => {
-        const target = action.current;
-        action.current = null;
-        if (!target || blocked) return;
-        event.preventDefault();
-        if (target === 'thread') {
-          setExpanded(true);
-          requestAnimationFrame(() => {
-            compose.current?.scrollIntoView({ block: 'center' });
-            compose.current?.querySelector('textarea')?.focus({ preventScroll: true });
-          });
-        } else onCreate(target);
-      }}>
-        <Dialog.Title size="4">{t('新建内容')}</Dialog.Title>
-        <Button data-create="article" type="button" variant="soft" onClick={() => select('article')}><Icon name="pen" />{t('新建文章')}</Button>
-        <Button type="button" variant="ghost" color="gray" onClick={() => select('thread')}><Icon name="thread" />{t('写动态')}</Button>
-        <Button type="button" variant="ghost" color="gray" onClick={() => select('media')}><Icon name="image" />{t('上传图片')}</Button>
-        <Dialog.Close><Button type="button" variant="surface" color="gray">{t('取消')}</Button></Dialog.Close>
-      </Dialog.Content>
-    </Dialog.Root>}
   </div>;
 }

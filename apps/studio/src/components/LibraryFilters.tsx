@@ -44,6 +44,7 @@ function FilterSelect({ name, label, icon, value, tone, options, onSelect }: Sel
     <label data-field={name} data-tone={tone}>
       <Icon name={icon} size={16} />
       <span aria-hidden="true">{selected?.label || label}</span>
+      <Icon name="chevron-down" size={14} />
       <select
         name={name}
         aria-label={label}

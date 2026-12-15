@@ -1,24 +1,60 @@
 .content-library .library-heading {
-  align-items: center;
-  gap: 12px 18px;
-  flex-wrap: wrap;
-}
-.library-heading > div:first-child {
-  min-width: 0;
-}
-.content-library .library-heading:has(p) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  row-gap: 6px;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 40%) auto;
+  align-items: center;
+  gap: 10px 14px;
 }
-.library-heading:has(p) > div:first-child {
-  display: contents;
+.library-heading > h1 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
-.library-heading:has(p) > .row {
-  grid-area: 1 / 2;
+.content-library .library-heading > .row {
+  grid-column: -2;
+  width: auto;
+  flex-wrap: nowrap;
+  gap: 6px;
 }
-.library-heading:has(p) p {
+.library-heading p {
   grid-column: 1 / -1;
+  margin: 0;
+}
+@media (max-width: 960px) {
+  .content-library .library-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .library-heading > .row {
+    grid-row: 1;
+  }
+  .library-heading .search-box {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
+  /* In the app the top bar already names this list. Keep its heading available for navigation focus. */
+  .studio-shell .library-heading h1:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .studio-shell .library-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .studio-shell .library-heading .search-box {
+    grid-column: 1;
+  }
+  .studio-shell .library-heading h1:focus-visible {
+    grid-column: 1 / -1;
+  }
+  .studio-shell .library-heading > .row {
+    grid-row: auto;
+  }
 }
 .main-content .library-heading h1[tabindex='-1']:focus-visible {
   outline: 0;
@@ -46,36 +82,42 @@
   min-width: 0;
 }
 .list-card .library-toolbar {
-  display: grid;
-  grid-template-columns: minmax(210px, 1fr) minmax(370px, max-content);
+  display: flex;
   align-items: center;
-  padding: 18px 22px 10px;
-  gap: 8px 14px;
+  padding: 12px 22px;
+  gap: 6px 14px;
 }
-.list-card .search-box {
-  gap: 8px;
+.content-library .search-box {
+  gap: 0;
   min-width: 0;
+  width: 100%;
   max-width: none;
-  padding-left: 12px;
-  min-height: 46px;
+  padding-inline: 4px;
+  min-height: 44px;
+  box-shadow: none;
 }
-.list-card .search-box input {
+.content-library .search-box input {
   min-width: 0;
   flex: 1;
   font-size: 15px;
   color: var(--wjx-fontcolor);
-  padding: 8px 6px 8px 0;
+  padding: 0;
+  text-overflow: ellipsis;
 }
-.list-card .search-box input::-webkit-search-cancel-button {
+.content-library .search-box input::-webkit-search-cancel-button {
   display: none;
 }
-.list-card .search-box .ws-action {
+.content-library .search-box .ws-action {
   width: 44px;
   padding: 0;
 }
+.content-library .search-box:focus-within {
+  outline: var(--studio-focus-ring);
+  outline-offset: 1px;
+}
 .list-card .library-filters {
   display: grid;
-  grid-template-columns: repeat(3, minmax(112px, auto));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .list-card .library-filters label {
@@ -83,9 +125,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 46px;
-  padding: 6px 10px;
-  border: 1px solid var(--studio-input-line);
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
   border-radius: var(--control-radius);
   font-size: 14px;
   overflow-wrap: anywhere;
@@ -118,13 +161,15 @@
   opacity: 0;
   font-size: 16px;
 }
-.list-card .library-filters label:hover,
+.list-card .library-filters label:hover {
+  background: var(--studio-soft);
+}
 .list-card select:hover,
-.list-card .search-box:hover {
-  border-color: var(--studio-choice-ink);
+.content-library .search-box:hover {
+  border-color: var(--studio-muted);
 }
 .list-card .result-summary {
-  grid-column: 1 / -1;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -151,7 +196,7 @@
   transition: background-color 120ms;
 }
 .list-card .library-row:is(:hover, :focus-within) {
-  background-color: color-mix(in srgb, var(--wjx-theme) 4%, var(--studio-card));
+  background-color: var(--studio-soft);
 }
 .list-card .library-row .content-row {
   scroll-margin-block: 88px;
@@ -204,8 +249,8 @@
   font-size: 12px;
   padding: 2px 7px;
   line-height: 1.5;
-  color: var(--studio-choice-ink);
-  background: color-mix(in srgb, var(--wjx-theme) 7%, var(--studio-card));
+  color: var(--studio-muted);
+  background: var(--studio-soft);
   border-radius: 6px;
 }
 .list-card .library-item-actions {
@@ -217,17 +262,17 @@
   padding: 0;
   flex-wrap: wrap;
 }
-.list-card .library-item-actions .ws-action {
+.list-card .library-item-actions > .ws-action {
   min-height: 44px;
   padding: 6px 9px;
   gap: 5px;
   font-weight: 500;
-  color: var(--studio-choice-ink);
+  color: var(--studio-muted);
 }
-.list-card .library-item-actions .danger {
+.list-card .library-item-actions > .danger:enabled:is(:hover, :focus-visible) {
   color: var(--studio-danger-text);
 }
-.list-card .library-item-actions .ws-action:enabled:hover {
+.list-card .library-item-actions > .ws-action:enabled:hover {
   background: color-mix(in srgb, currentColor 8%, transparent);
   box-shadow: none;
 }
@@ -257,18 +302,13 @@
 
 @container library (max-width: 810px) {
   .list-card .library-toolbar {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 16px 16px 10px;
-    gap: 10px;
+    padding: 10px 16px;
   }
-  .list-card .library-filters {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .list-card .library-footer {
-    padding: 14px 16px;
+  .list-card .search-box {
+    flex-basis: 100%;
   }
   .list-card .library-row {
-    padding: 0 16px;
+    padding-inline: 16px;
     gap: 6px;
   }
   .list-card .content-row .content-icon {
@@ -278,107 +318,117 @@
     gap: 10px;
   }
 }
-@container library (max-width: 620px) {
-  .list-card .library-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    padding: 14px 16px 6px;
+@media (max-width: 760px) {
+  .content-library .list-card {
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
   }
-  .list-card .library-row .content-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-    padding: 0;
-    gap: 6px 10px;
+  .list-card .library-toolbar {
+    background: transparent;
+    border-radius: 0;
   }
-  .list-card .content-info {
-    display: contents;
+  .content-library .list-card :is(.library-toolbar, .library-row, .library-footer) {
+    padding-inline: 0;
   }
-  .list-card .content-title {
-    grid-row: 1;
-    grid-column: 1;
-    min-width: 0;
-  }
-  .list-card .content-row .status-badge {
-    grid-row: 1;
-    grid-column: 2;
-    justify-self: end;
-  }
-  .list-card .content-description,
-  .list-card .list-metadata {
-    grid-column: 1 / -1;
-  }
-  .list-card .content-row .article-cover:not([hidden]) {
-    grid-column: 2;
-    grid-row: 2 / span 2;
-    width: 64px;
-    margin-left: auto;
-  }
-  .list-card .content-row:has(.article-cover:not([hidden])) :is(.content-description, .list-metadata) {
-    grid-column: 1;
-  }
-  .list-card .library-item-actions {
-    margin-top: 2px;
-    gap: 8px;
-  }
-  .list-card .library-footer nav {
-    flex: 1 0 100%;
-    justify-content: space-between;
+  .content-library .collection-navigation {
     gap: 4px;
+    margin-bottom: 6px;
   }
-  .list-card .search-box input {
-    font-size: 16px;
+  .collection-navigation nav {
+    gap: 2px;
   }
-  .list-card .clear-filters.secondary {
-    min-height: 44px;
+  .collection-navigation nav button {
+    padding-inline: 4px;
+  }
+}
+@container library (max-width: 620px) {
+  .list-card .library-toolbar {
+    gap: 2px;
+    padding-block: 0 6px;
+  }
+  .list-card .library-filters {
+    width: 100%;
+    gap: 4px;
   }
   .list-card .library-filters svg:first-of-type {
     display: none;
   }
   .list-card .library-filters label {
-    padding-inline: 8px;
+    padding-inline: 2px;
     gap: 4px;
     font-size: 13px;
-  }
-  .list-card .library-filters {
-    gap: 6px;
-  }
-}
-@container library (max-width: 405px) {
-  .list-card .library-toolbar {
-    padding: 12px 12px 6px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .list-card .library-filters {
-    display: contents;
-  }
-  .list-card .search-box {
-    grid-column: 1 / -1;
-  }
-  .list-card .result-summary {
-    grid-column: auto;
-    flex-wrap: wrap;
-    justify-content: center;
     text-align: center;
   }
-  .list-card .result-summary:has(.clear-filters) {
+  .list-card .result-summary {
+    width: 100%;
+    min-height: 22px;
+    font-size: 12px;
+  }
+  .list-card .library-row .content-row {
+    display: flex;
+    flex-wrap: wrap;
+    padding-block: 14px;
+    gap: 5px 8px;
+  }
+  .list-card .content-row .content-info {
+    display: contents;
+  }
+  .list-card .content-title,
+  .list-card .content-description {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  .list-card .content-title strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .list-card .content-row .article-cover:not([hidden]) {
+    order: 0;
+    width: 56px;
+  }
+  .list-card .list-metadata {
+    order: 1;
+    gap: 4px 8px;
+  }
+  .list-card .list-metadata small {
+    font-size: 12px;
+  }
+  .list-card .tags > span {
+    padding: 0;
+    background: transparent;
+  }
+  .list-card .library-item-actions {
+    display: grid;
+    grid-template-columns: repeat(2, var(--studio-touch-target, 44px));
     gap: 0;
+    align-content: center;
   }
-
-  :lang(en) .list-card .content-title {
+  .list-card .library-item-actions > .ws-action {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: var(--studio-touch-target, 44px);
+    padding: 4px;
+    margin: 0;
+  }
+  .list-card .library-item-actions > .ws-action:not(.error-more) > span {
+    display: none;
+  }
+  .list-card .library-item-actions > .error-more {
     grid-column: 1 / -1;
   }
-  :lang(en) .list-card .content-row .status-badge {
-    grid-row: auto;
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
-  .list-card .library-row {
-    padding-inline: 12px;
+  .list-card .library-item-actions > .ws-action:last-of-type:nth-of-type(odd) {
+    grid-column: -2;
   }
   .list-card .library-footer {
     padding: 12px;
+  }
+  .list-card .library-footer nav {
+    flex: 1 0 100%;
+    justify-content: space-between;
+    gap: 4px;
   }
   .list-card .library-footer .ws-action {
     padding-inline: 8px;
@@ -387,11 +437,15 @@
   .list-card .library-footer .ws-action svg {
     display: none;
   }
+  .list-card .clear-filters.secondary {
+    min-height: 44px;
+  }
 }
 
 /* The quick composer shares a page with the list. Its save controls belong to that composer. */
-.thread-library .thread-composer .studio-save-bar[data-active] {
+.thread-composer .studio-save-bar[data-active] {
   position: static;
+  z-index: auto;
   flex-wrap: wrap;
   justify-content: flex-end;
   max-width: 100%;
@@ -414,14 +468,14 @@
 .content-library :is(.library-heading, .collection-navigation, .list-card) :is(button, select, input) {
   scroll-margin-block: 86px;
 }
-.thread-library .composer-publish .studio-save-bar[data-active] {
+.thread-composer .composer-publish .studio-save-bar[data-active] {
   margin-inline-start: auto;
 }
-.thread-library .composer-publish .studio-save-bar[data-active] button.primary {
+.thread-composer .composer-publish .studio-save-bar[data-active] button.primary {
   color: var(--studio-choice-ink);
   background-color: var(--studio-tint);
   min-height: 44px;
 }
-.thread-library .composer-publish .studio-save-bar[data-active] button.primary:hover:enabled {
+.thread-composer .composer-publish .studio-save-bar[data-active] button.primary:hover:enabled {
   box-shadow: inset 0 0 0 1px currentColor;
 }

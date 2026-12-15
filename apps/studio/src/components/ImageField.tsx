@@ -45,13 +45,13 @@ export default function ImageField(props: Props) {
     <div
       data-image-field={props.name}
       className={classes('field image-field', props.className, {
-        'has-preview': props.preview && !!props.value,
+        'has-preview': props.preview && !!props.value && !failed,
       })}
     >
       <label htmlFor={`image-${props.name}`}>{props.label}</label>
-      {props.preview && props.value ? (
+      {props.preview && props.value && !failed ? (
         <div className="image-field-preview">
-          {src && !failed ? (
+          {src ? (
             <img
               src={src}
               alt={t('{p0}预览', {
@@ -64,13 +64,11 @@ export default function ImageField(props: Props) {
                 setFailed(true);
               }}
             />
-          ) : failed ? (
-            <ErrorNotice source="ImageField" message="暂时无法预览，已保留原地址" className="muted small" />
           ) : (
             <span
               role="img"
-              aria-label={src ? t('暂时无法预览，已保留原地址') : t('已保留原值，可从仓库选择图片')}
-              title={src ? t('暂时无法预览，已保留原地址') : t('已保留原值，可从仓库选择图片')}
+              aria-label={t('已保留原值，可从仓库选择图片')}
+              title={t('已保留原值，可从仓库选择图片')}
               className="image-preview-fallback"
             >
               <Icon name="image" size={18} />
@@ -116,6 +114,9 @@ export default function ImageField(props: Props) {
           </Action>
         ) : null}
       </div>
+      {props.preview && props.value && failed && (
+        <ErrorNotice source="ImageField" message="暂时无法预览，已保留原地址" className="muted small full-width" />
+      )}
       {props.hint ? <small className="muted">{props.hint}</small> : null}
       {opened ? (
         <MediaPicker

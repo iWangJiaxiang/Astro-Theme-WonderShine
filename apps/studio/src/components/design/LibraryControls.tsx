@@ -9,7 +9,14 @@ import LoadingState from '../LoadingState';
 import { Action, SearchField } from './Controls';
 import { ContentStatus } from './StatusBadge';
 
-interface HeaderProps {
+interface LibrarySearchProps {
+  kind: FilterProps['kind'];
+  searchId: string;
+  search: string;
+  onSearch(value: string): void;
+}
+
+interface HeaderProps extends LibrarySearchProps {
   title: string;
   description?: string;
   loading: boolean;
@@ -22,10 +29,8 @@ interface HeaderProps {
 export function LibraryHeader(props: HeaderProps) {
   return (
     <div className="page-heading library-heading">
-      <div>
-        <h1>{props.title}</h1>
-        {props.description && <p className="muted">{props.description}</p>}
-      </div>
+      <h1>{props.title}</h1>
+      {props.kind !== 'thread' && <LibrarySearch {...props} />}
       <div className="row">
         <NavigationRefresh label="刷新内容" busy={props.loading} onRefresh={props.onRefresh} />
         {props.onCreate && (
@@ -40,6 +45,7 @@ export function LibraryHeader(props: HeaderProps) {
           </Action>
         )}
       </div>
+      {props.description && <p className="muted">{props.description}</p>}
     </div>
   );
 }
@@ -52,10 +58,21 @@ const placeholders = {
   topic: '搜索话题标题、介绍…',
 };
 
-interface ListProps extends FilterProps {
-  searchId: string;
-  search: string;
-  onSearch(value: string): void;
+function LibrarySearch({ kind, searchId, search, onSearch }: LibrarySearchProps) {
+  const t = useTranslation();
+  return (
+    <SearchField
+      id={searchId}
+      className="search-box"
+      label={t('搜索内容')}
+      placeholder={t(placeholders[kind])}
+      value={search}
+      onChange={onSearch}
+    />
+  );
+}
+
+interface ListProps extends FilterProps, LibrarySearchProps {
   onClear(): void;
   loading: boolean;
   failed: boolean;
@@ -76,14 +93,7 @@ export function LibraryList(props: ListProps) {
   return (
     <div className="card list-card" aria-busy={loading}>
       <div className="library-toolbar">
-        <SearchField
-          id={searchId}
-          className="search-box"
-          label={t('搜索内容')}
-          placeholder={t(placeholders[kind])}
-          value={props.search}
-          onChange={props.onSearch}
-        />
+        {kind === 'thread' && <LibrarySearch {...props} />}
         <LibraryFilters {...props} />
         {!loading && !failed && (
           <div className="result-summary">
@@ -177,7 +187,7 @@ export function LibraryRow(props: RowProps) {
           aria-label={t(action) + ' ' + title}
           onClick={onOpen}
         >
-          {t(action)}
+          <span>{t(action)}</span>
         </Action>
         {onSettings && (
           <Action
@@ -187,7 +197,7 @@ export function LibraryRow(props: RowProps) {
             aria-label={t('编辑{p0}设置', { p0: title })}
             onClick={onSettings}
           >
-            {t('设置')}
+            <span>{t('设置')}</span>
           </Action>
         )}
         {onDelete && (
@@ -200,7 +210,7 @@ export function LibraryRow(props: RowProps) {
             aria-label={removeLabel}
             onClick={onDelete}
           >
-            {t('删除')}
+            <span>{t('删除')}</span>
           </Action>
         )}
       </div>

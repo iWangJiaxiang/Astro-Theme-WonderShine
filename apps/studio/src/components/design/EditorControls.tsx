@@ -35,7 +35,7 @@ export function ImageAction({
       title={t(mode === 'source' ? '从仓库选择图片插入正文' : '切换到 Markdown 源码后插入图片')}
     >
       <Icon name="image" size={17} />
-      {t('图片')}
+      <span className="tool-label">{t('图片')}</span>
     </button>
   );
 }
@@ -61,6 +61,7 @@ export function WritingToolbar(props: ToolbarProps) {
           key={item.key}
           type="button"
           aria-pressed={mode === item.key}
+          title={item.label}
           className={mode === item.key ? 'active' : ''}
           disabled={item.key === 'rich' && shortcode}
           onClick={() => {
@@ -68,7 +69,7 @@ export function WritingToolbar(props: ToolbarProps) {
           }}
         >
           <Icon name={item.icon} size={16} />
-          {item.label}
+          <span className="tool-label">{item.label}</span>
         </button>
       ))}
       {!compact && <ImageAction mode={mode} busy={props.busy} compact={false} onImage={props.onImage} />}

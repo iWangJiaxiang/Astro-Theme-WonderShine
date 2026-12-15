@@ -191,7 +191,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
           <WorkspaceFiles paths={status.managedChanges} />
         </details>}
       </>}
-      {notice && (pushed || pending !== 'sync') && <Toast key={notice}>{t(pushed ? '网站部署后即可查看。' : notice)}</Toast>}
+      {notice && (pushed || pending !== 'sync') && <Toast key={notice} severity={error ? "info" : "success"}>{t(pushed ? '网站部署后即可查看。' : notice)}</Toast>}
       {failure}
       {blocked && !pushed && <ErrorNotice source="WorkspacePanel" message={blocked} />}
       {credentialField}

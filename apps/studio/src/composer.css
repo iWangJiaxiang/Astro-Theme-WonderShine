@@ -1,13 +1,13 @@
 /* A single writing surface with supporting actions around the content. */
 .thread-composer {
-  border-radius: 16px;
+  border-radius: var(--studio-radius);
   background: var(--studio-card);
   box-shadow: 0 3px 14px #00000003;
 }
 .thread-composer .composer-heading { border: 0; padding: 19px 24px 8px; gap: 12px; }
 .thread-composer .composer-heading > div:first-child { align-items: center; gap: 10px; }
 .thread-composer .composer-heading h2 { font-size: var(--studio-section-title); font-weight: 650; letter-spacing: -.2px; }
-.composer-mark { display: grid; place-items: center; width: 32px; height: 32px; color: var(--wjx-theme); background: color-mix(in srgb,var(--wjx-theme) 7%,var(--studio-card)); border-radius: 10px; }
+.composer-mark { display: grid; place-items: center; width: 32px; height: 32px; color: var(--studio-muted); }
 .thread-composer .composer-initial-language { display: flex; align-items: center; gap: 5px; color: var(--studio-muted); }
 .thread-composer .composer-initial-language select { width: auto; min-height: 30px; padding: 4px 5px; border: 0; background: transparent; font-size: 12px; cursor: pointer; }
 .thread-composer .embedded-editor { background: var(--studio-card); }
@@ -166,4 +166,48 @@
   .thread-composer .composer-recovery { display: flex; flex-flow: row wrap; align-items: center; gap: 0 8px; margin-inline: 12px; }
   .thread-composer .composer-recovery > span { flex: 1 1 9em; }
   .thread-composer .composer-recovery > .text-button { flex: 0 0 auto; }
+}
+
+/* Reserve one touch target per tool and keep the main action at the trailing edge. */
+@media (max-width: 600px) {
+  .thread-composer .composer-tools {
+    display: grid;
+    grid-template-columns: repeat(4, var(--studio-touch-target, 44px)) minmax(0, 1fr);
+    margin-inline: 6px;
+    gap: 2px;
+  }
+  .thread-composer .composer-tools :is(.composer-tool, .choice-compact .choice-trigger) {
+    position: relative;
+    width: 100%;
+    padding: 0;
+    min-height: var(--studio-touch-target, 44px);
+    justify-content: center;
+    color: var(--wjx-fontcolor);
+  }
+  .thread-composer .composer-tools .composer-more svg {
+    display: block;
+  }
+  .thread-composer .composer-tools :is(.tool-label, .content-group-action, .choice-value) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .thread-composer .composer-tools .choice-trailing {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+  }
+  .composer-tools .choice-trailing > svg {
+    display: none;
+  }
+  .thread-composer .composer-tools .composer-send.ws-action {
+    justify-self: end;
+    padding-inline: 8px;
+    font-size: 13px;
+    overflow-wrap: normal;
+    line-height: 1.3;
+    min-width: min(72px, 100%);
+  }
 }

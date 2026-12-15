@@ -44,6 +44,38 @@ dialog[open] {
    Reference and OAuth panels keep their separate layout contracts. */
 .selection-panel.selection-field-panel { height: auto; max-height: min(680px, calc(var(--studio-overlay-height) - 2px)); }
 .selection-field-panel > .selection-results { flex: 0 1 auto; }
+.selection-panel.selection-field-panel {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.selection-field-panel .selection-footer {
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+.selection-field-panel .selection-footer > small {
+  min-width: 0;
+}
+@media (max-height: 480px) {
+  .selection-dialog .selection-panel > :is(.card-heading, .selection-search, .selection-footer) {
+    padding: 4px 16px;
+  }
+  .selection-dialog .selection-panel > .selection-search {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .reference-dialog .selection-panel > .editor-tabs {
+    padding: 1px 10px;
+  }
+  .reference-dialog .selection-footer {
+    flex-wrap: nowrap;
+  }
+  .selection-field-panel > .selection-results {
+    min-height: 60px;
+  }
+  .selection-field-panel > .selection-footer {
+    position: sticky;
+    bottom: 0;
+  }
+}
 :is(.selection-results, .media-dialog-body, .oauth-repositories, .ai-assistant-body) { overscroll-behavior: contain; }
 .save-mode-menu { max-width: calc(var(--studio-visible-width, 100vw) - 16px); max-height: calc(var(--native-visible-height, 100dvh) - 16px); overflow-y: auto; overscroll-behavior: contain; }
 
@@ -92,6 +124,18 @@ html[data-native-mobile] :is(input:not([type=checkbox]):not([type=radio]):not([t
   .metadata-card .image-field.has-preview > .image-field-preview,
   .image-field.has-preview > small, .settings-card .image-field.has-preview > small { grid-column: 1; grid-row: auto; }
   .image-field .row { flex-wrap: wrap; }
+  .settings-card .image-field:not(.has-preview, .object-fields *) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .settings-card .image-field:not(.has-preview, .object-fields *) > .row {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+  }
+  .settings-card .image-field:not(.has-preview, .object-fields *) > small {
+    grid-column: 1 / -1;
+  }
   .editor-save-actions { justify-content: flex-start; }
 }
 /* If fixed dialog chrome cannot fit, use one scrolling surface. A zero-height
@@ -104,6 +148,18 @@ html[data-compact-viewport] :is(.selection-results, .media-dialog-body, .oauth-r
 }
 html[data-compact-viewport] .ai-assistant-dialog[open] { display: block; }
 html[data-compact-viewport] .ai-assistant-body { overflow: visible; }
+@media (min-height: 300px) and (max-height: 480px) and (min-width: 480px) {
+  html .reference-dialog .selection-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(var(--studio-overlay-height) - 2px);
+    overflow-y: auto;
+  }
+  html .reference-dialog .selection-panel > :is(.reference-results, .external-reference-fields) {
+    overflow-y: auto;
+    min-height: 68px;
+  }
+}
 /* Keep the fixed tab bar clear of the end of each page. */
 html:has(.mobile-tabbar:not([hidden])) {
   --tabbar-height: calc(3.75rem + env(safe-area-inset-bottom, 0px));
@@ -125,7 +181,10 @@ body:has(.mobile-tabbar:not([hidden])) { padding-bottom: var(--tabbar-height); }
 }
 .mobile-tabbar svg { width: 44px; height: 24px; padding: 2px 12px; border-radius: 14px; }
 .mobile-tabbar [aria-current] { color: var(--studio-choice-ink); font-weight: 700; }
-.mobile-tabbar [aria-current] svg { background: color-mix(in srgb, var(--studio-choice-ink) 13%, var(--studio-card)); stroke-width: 2; }
+.mobile-tabbar [aria-current] svg {
+  background: var(--studio-tint);
+  stroke-width: 2;
+}
 .mobile-tabbar .mobile-menu svg { stroke-width: 3.5; }
 .mobile-tabbar button:active svg { background: var(--form-surface); }
 .mobile-tabbar button:focus-visible { outline: 2px solid var(--wjx-theme); outline-offset: -3px; border-radius: 6px; }
@@ -183,11 +242,9 @@ html:has(.studio-shell[data-swipe-back]) { overscroll-behavior-x: contain; }
 .more-groups > .nav-label { margin: 14px 0 0; font-size: var(--studio-section-title); font-weight: 650; letter-spacing: normal; color: var(--wjx-fontcolor); }
 .more-groups > nav {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 8px;
-  padding: 6px;
-  background: var(--studio-card);
-  border-radius: var(--studio-radius);
-  box-shadow: var(--studio-shadow);
+  gap: 2px 10px;
+  padding-block-end: 12px;
+  border-bottom: 1px solid var(--studio-line);
 }
 .more-groups > nav:empty { display: none; }
 .more-groups > nav > button {
@@ -195,8 +252,9 @@ html:has(.studio-shell[data-swipe-back]) { overscroll-behavior-x: contain; }
   padding: 8px; text-align: start; font-size: .875rem; overflow-wrap: anywhere;
 }
 .more-groups > nav > button > svg {
-  width: 28px; height: 28px; padding: 5px; border-radius: 7px;
-  color: var(--studio-choice-ink); background: var(--studio-tint);
+  width: 19px;
+  height: 19px;
+  color: var(--studio-muted);
 }
 .more-groups > nav > button:is(:focus-visible, :active) { background: var(--form-surface); outline-offset: -3px; }
 .more-page .studio-preferences {
@@ -221,6 +279,13 @@ html:has(.studio-shell[data-swipe-back]) { overscroll-behavior-x: contain; }
 .more-page .language-switcher select { min-width: 0; max-width: 100%; }
 .more-page .preference-controls svg { color: var(--studio-muted); }
 .more-page .sidebar-bottom { padding-inline: 0; color: inherit; }
+.sidebar-bottom > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sidebar-bottom > :is(.avatar, button) {
+  flex: none;
+}
 
 [data-auto-focus]:focus { outline: none !important; box-shadow: none !important; }
 .theme-progress { display: grid; gap: 12px; }
@@ -244,7 +309,8 @@ html:has(.studio-shell[data-swipe-back]) { overscroll-behavior-x: contain; }
   .radio-options > .choice-tile:has(> input:focus-visible) { outline-color: CanvasText; }
 }
 
-.studio-toast.notice {
+.studio-toast.notice,
+.studio-inline-notice.notice {
   pointer-events: none;
   position: fixed;
   z-index: 90;
@@ -263,9 +329,64 @@ html:has(.studio-shell[data-swipe-back]) { overscroll-behavior-x: contain; }
   overflow-wrap: anywhere;
   text-align: start;
 }
+@media (max-width: 760px), (pointer: coarse) {
+  .topbar .studio-toast.success {
+    top: auto;
+    bottom: calc(var(--tabbar-height, 0px) + 12px + var(--toast-offset, 0px));
+    padding-block: 10px;
+  }
+}
+.login-panel a.button.wide {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  height: auto;
+}
+.login-panel a.button.wide svg {
+  flex: none;
+}
+.choice-tile > .emoji-preview + span,
+.choice-trigger > .emoji-preview + .choice-value {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+/* Feedback belongs in the dialog that owns it, including nested error details. */
+:is(dialog:not(.media-dialog), .login-panel) .studio-toast.notice,
+.studio-inline-notice.notice,
+:is(.main-content, .content-library) > .studio-toast.notice.error,
+:is(.editor-page, .settings-page) > .studio-toast.notice,
+:is(.settings-card, .workspace-sync-card) > .studio-toast.notice.error,
+.native-update-notice > div > .studio-toast.notice,
+:is(.legacy-recovery, .native-update-controls) > .studio-toast.notice {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-width: none;
+  z-index: auto;
+  margin-block: 8px;
+  box-shadow: none;
+  pointer-events: auto;
+}
+.main-content > .studio-toast.error .error-summary {
+  display: block;
+}
+.main-content > .studio-toast.error > .text-button {
+  margin: 4px 8px 0 0;
+}
+dialog.reauth-backdrop[open] {
+  inset: 0;
+  max-height: none;
+  max-width: none;
+  height: 100%;
+}
 .studio-toast :is(button, a, dialog) { pointer-events: auto; }
-.studio-toast.info { color: var(--wjx-fontcolor); }
-.studio-toast .toast-dismiss {
+:is(.studio-toast, .studio-inline-notice).info {
+  color: var(--wjx-fontcolor);
+}
+:is(.studio-toast, .studio-inline-notice) .toast-dismiss {
   position: absolute;
   inset: 0 0 auto auto;
   width: 44px;

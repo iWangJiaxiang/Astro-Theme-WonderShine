@@ -1,4 +1,16 @@
 // Application copy only. Site content and stored configuration values are never translated.
+export const singularEnglish: Record<string, string> = {
+  "找到 {count} 项": "{count} match",
+  "共 {count} 项": "{count} item",
+  "共 {count} 张图片": "{count} image",
+  "{count} 个分组": "{count} group",
+  "{count} 个章节": "{count} chapter",
+  "{count} 首曲目": "{count} track",
+  "{count} 字符": "{count} char",
+  "{count} 个字符": "{count} character",
+  "{count} 个单词": "{count} word",
+};
+
 export const english: Record<string, string> = {
   "收起侧栏": "Collapse sidebar",
   "展开侧栏": "Expand sidebar",
@@ -1089,7 +1101,7 @@ export const english: Record<string, string> = {
   "收起键盘": "Dismiss keyboard",
   "从仓库选择图片插入正文": "Insert an image from the repository",
   "插入图片": "Insert image",
-  "{count} 字符": "{count} characters",
+  "{count} 字符": "{count} chars",
   "包含 shortcode，使用源码编辑以保留原始结构。": "This document contains shortcodes. Use source mode to preserve them.",
   "Markdown 正文": "Markdown content",
   "从这里开始书写…": "Start writing here…",
