@@ -19,23 +19,43 @@ export async function safeMediaPath(rootPath: string, path: string): Promise<str
   return file;
 }
 export async function listMediaFiles(root: string): Promise<MediaListing> {
+  return scanMedia(async directory => {
+    const safe = await safeMediaPath(root, directory);
+    try {
+      const entries = await readdir(safe, { withFileTypes: true });
+      return entries.filter(entry => entry.isFile() || entry.isDirectory()).map(entry => ({
+        name: entry.name,
+        directory: entry.isDirectory(),
+        size: async () => (await lstat(await safeMediaPath(root, directory + '/' + entry.name))).size,
+      }));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw error;
+    }
+  });
+}
+
+interface MediaEntry {
+  name: string;
+  directory: boolean;
+  size(): Promise<number>;
+}
+
+export async function scanMedia(readDirectory: (directory: string) => Promise<MediaEntry[]>): Promise<MediaListing> {
   const result: MediaListing = { items: [], truncated: false };
   let visited = 0;
   const walk = async (directory: string): Promise<void> => {
     if (result.truncated) return;
-    const safe = await safeMediaPath(root, directory);
-    let entries;
-    try { entries = await readdir(safe, { withFileTypes: true }); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error; }
+    const entries = await readDirectory(directory);
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
       if (++visited > MAX_VISITED || result.items.length >= MAX_MEDIA_FILES) { result.truncated = true; return; }
-      if (entry.isSymbolicLink() || entry.name.startsWith('.') || ['node_modules', 'processed_images', 'public', 'dist'].includes(entry.name)) continue;
+      if (entry.name.startsWith('.') || ['node_modules', 'processed_images', 'public', 'dist'].includes(entry.name)) continue;
       const path = directory + '/' + entry.name;
-      if (entry.isDirectory()) { await walk(path); if (result.truncated) return; }
-      else if (entry.isFile() && imageMime(path)) {
+      if (entry.directory) { await walk(path); if (result.truncated) return; }
+      else if (imageMime(path)) {
         try { validateMediaPath(path); } catch { continue; }
-        const stat = await lstat(await safeMediaPath(root, path));
-        result.items.push({ path, name: entry.name, directory, mime: imageMime(path)!, size: stat.size, ...(stat.size > MAX_MEDIA_SIZE ? { unavailable: '图片超过 20 MB 预览限制' } : {}) });
+        const size = await entry.size();
+        result.items.push({ path, name: entry.name, directory, mime: imageMime(path)!, size, ...(size > MAX_MEDIA_SIZE ? { unavailable: '图片超过 20 MB 预览限制' } : {}) });
       }
     }
   };

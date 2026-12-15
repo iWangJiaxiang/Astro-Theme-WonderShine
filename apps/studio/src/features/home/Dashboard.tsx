@@ -23,6 +23,7 @@ const management = [
 
 type Props = {
   identity: string;
+  deferComposer?: boolean;
   recent: ArticleSummary[];
   timeZone?: string;
   counts: Record<string, number>;
@@ -53,6 +54,7 @@ function hasDraft(identity: string) {
 
 export function Dashboard({
   identity,
+  deferComposer,
   recent,
   timeZone,
   counts,
@@ -74,6 +76,12 @@ export function Dashboard({
   }
 
   const [expanded, setExpanded] = useState(() => hasDraft(identity));
+  // Mount once on first expansion, then retain the editor and any unsaved draft.
+  const [composerMounted, setComposerMounted] = useState(!deferComposer || expanded);
+  function toggleComposer(open: boolean) {
+    if (open) setComposerMounted(true);
+    setExpanded(open);
+  }
   const [actions, setActions] = useState(false);
   const compose = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -91,7 +99,7 @@ export function Dashboard({
   return (
     <div className={styles.dashboard}>
       <Dialog.Root open={actions} onOpenChange={setActions}>
-        <Collapsible.Root open={expanded} onOpenChange={setExpanded} className={styles.composer}>
+        <Collapsible.Root open={expanded} onOpenChange={toggleComposer} className={styles.composer}>
           <header className={styles.creation}>
             <h1>{t('今天，写点什么？')}</h1>
             <Collapsible.Trigger asChild>
@@ -122,7 +130,7 @@ export function Dashboard({
             </div>
           </header>
           <Collapsible.Content ref={compose} forceMount hidden={!expanded}>
-            {children}
+            {composerMounted && children}
           </Collapsible.Content>
         </Collapsible.Root>
         {mobile && !blocked && (
@@ -136,7 +144,7 @@ export function Dashboard({
               if (!target || blocked) return;
               event.preventDefault();
               if (target === 'thread') {
-                setExpanded(true);
+                toggleComposer(true);
                 requestAnimationFrame(() => {
                   compose.current?.scrollIntoView({ block: 'center' });
                   compose.current?.querySelector('textarea')?.focus({ preventScroll: true });

@@ -7,10 +7,16 @@ export class MediaCheckout<T> {
     let entry = this.current;
     if (!entry || refresh || entry.expires <= Date.now()) {
       if (entry) this.retire(entry);
-      entry = { promise: this.create(), expires: Date.now() + this.ttl, readers: 0, retired: false, disposed: false };
+      entry = { promise: this.create(), expires: Infinity, readers: 0, retired: false, disposed: false };
       this.current = entry;
       const active = entry;
-      entry.timer = setTimeout(() => this.retire(active), this.ttl); entry.timer.unref?.();
+      // A slow clone must not expire while callers are still waiting for it.
+      void active.promise.then(() => {
+        if (active.retired) return;
+        active.expires = Date.now() + this.ttl;
+        active.timer = setTimeout(() => this.retire(active), this.ttl);
+        active.timer.unref?.();
+      }, () => this.retire(active));
     }
     entry.readers++;
     try { return await operation(await entry.promise); }
