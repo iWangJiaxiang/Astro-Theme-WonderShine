@@ -1,0 +1,147 @@
+name: Studio android
+on:
+  workflow_call:
+    inputs:
+      plan:
+        type: string
+        required: true
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+      ANDROID_STORE_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  VITE_STUDIO_RELEASE_REPOSITORY: ${{ github.repository }}
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      STUDIO_VERSION: ${{ fromJSON(inputs.plan).version }}
+      STUDIO_SOURCE: ${{ fromJSON(inputs.plan).sha }}
+      STUDIO_RELEASE: ${{ fromJSON(inputs.plan).signInstallers }}
+      STUDIO_PLATFORM: android
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ fromJSON(inputs.plan).sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/studio-node
+      - name: Validate Android signing configuration
+        if: env.STUDIO_RELEASE == 'true'
+        run: node apps/studio/scripts/release/signing-preflight.mjs
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - uses: actions/setup-java@v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4.0.4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Android NDK
+        run: |
+          ndk="$ANDROID_HOME/ndk/27.2.12479018"
+          if [[ ! -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib" ]]; then
+            sdkmanager 'ndk;27.2.12479018'
+          fi
+          echo "NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          for target in aarch64_linux_android armv7_linux_androideabi i686_linux_android x86_64_linux_android; do
+            echo "RANLIB_$target=$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib" >> "$GITHUB_ENV"
+          done
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/studio/src-tauri
+          key: android
+      - uses: gradle/actions/setup-gradle@v6.4.1
+      - run: node apps/studio/scripts/release/version.mjs
+      - uses: ./.github/actions/studio-client
+        with:
+          variant: mobile
+      - run: npm exec -w @wondershine/studio -- tauri android init --ci
+      - run: node apps/studio/scripts/release/icons.mjs android
+      - name: Debug APK
+        if: env.STUDIO_RELEASE != 'true'
+        run: npm exec -w @wondershine/studio -- tauri android build --ci --debug --apk
+      - name: Configure release signing
+        if: env.STUDIO_RELEASE == 'true'
+        run: node apps/studio/scripts/release/android-sign.mjs
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Signed APK
+        if: env.STUDIO_RELEASE == 'true'
+        run: npm exec -w @wondershine/studio -- tauri android build --ci --apk
+        env:
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - run: node apps/studio/scripts/release/collect.mjs
+        env:
+          STUDIO_BUNDLE_DIR: apps/studio/src-tauri/gen/android/app/build/outputs
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/studio-release.jks"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: studio-app-android
+          path: temp/studio-artifacts/
+          compression-level: 0
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
+      - name: Prepare emulator update and wrong-signer APKs
+        if: env.STUDIO_RELEASE != 'true'
+        run: bash apps/studio/tests/native/prepare-android-update.sh
+      - name: Allow hardware-accelerated Android emulator
+        if: env.STUDIO_RELEASE != 'true' || fromJSON(inputs.plan).upgradeFrom != ''
+        run: sudo chmod a+rw /dev/kvm
+      - name: Verify user-confirmed upgrade on Android
+        if: env.STUDIO_RELEASE != 'true'
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          disk-size: 6G
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          script: |
+            node apps/studio/tests/native/android-accessibility.mjs
+            node apps/studio/tests/native/android-update.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && env.STUDIO_RELEASE != 'true'
+        with:
+          name: studio-android-accessibility
+          path: apps/studio/test-results/android-accessibility/
+          retention-days: 7
+      - name: Upgrade the public APK with the signed candidate
+        if: fromJSON(inputs.plan).upgradeFrom != ''
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        env:
+          UPGRADE_FROM: ${{ fromJSON(inputs.plan).upgradeFrom }}
+          GH_TOKEN: ${{ github.token }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disk-size: 6G
+          script: python3 apps/studio/tests/native/released-upgrade.py

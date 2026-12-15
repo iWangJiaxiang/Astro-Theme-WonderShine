@@ -55,7 +55,7 @@ Studio 位于 `apps/studio`，与主题及个人内容分离。
 
 ### Web Canary 自动发布到腾讯 EdgeOne Makers 国内版
 
-按以下顺序完成首次上线。GitHub Actions 的 `Studio apps & release` 在 `verify` 中构建一次 Web Studio。验证成功后，`deploy-canary` 用官方 CLI 将 `apps/studio/dist/makers/` 的前端与云函数一起直传到独立 Canary 项目的 **Production** 环境。
+按以下顺序完成首次上线。GitHub Actions 的 `Studio apps & release` 在 `web-build` 中构建一次 Web Studio。验证成功后，`deploy-canary` 用官方 CLI 将 `apps/studio/dist/makers/` 的前端与云函数一起直传到独立 Canary 项目的 **Production** 环境。
 
 #### 1. 准备内容分支与账号
 
@@ -107,19 +107,15 @@ npm run password -w @wondershine/studio
 | Environment variables | `EDGEONE_PROJECT_ID` | 第 2 步的项目 ID，复制原值 |
 | Environment variables | `EDGEONE_ORIGIN` | 与 `STUDIO_ORIGIN` 完全一致的 HTTPS 地址 |
 
-#### 5. 从 main 手动验收
+#### 5. 自动发布与验收
 
-工作流合入 `main` 后，进入 **Actions → Studio apps & release → Run workflow**，分支选 `main`，target 选 `studio`，publish 保持未勾选，version 及其他文本输入留空。手动发布会强制上传一次，也适用于修改 EO 运行变量后重新部署。
+上游仓库默认在 Studio Web 源码、根依赖清单、锁文件或 Studio 工作流变更合入 `main` 后自动部署，无需手动运行。fork 要启用自动部署时，在仓库 Actions 变量中设置 `STUDIO_DEPLOY_CANARY=true`。只改文档、测试、Storybook stories 或 `src-tauri/` 不触发上传。
 
-1. 确认 `prepare`、`verify`、`deploy-canary` 成功。查看运行摘要的提交号与 EO 部署 ID。工作流校验线上 `/studio-canary.json` 的产物摘要和 `/api/auth/config` 的认证配置。
-2. 打开 Canary 域名，登录后刷新并退出，再登录。确认可以读取内容，在测试分支保存一篇草稿，到内容仓库核对提交。
-3. 在 EO 的部署记录及用量页面查看本次直传实际计费。
+工作流先在 `studio-canary` 环境中校验项目变量。建议 `EDGEONE_ORIGIN` 填完整 HTTPS 源，也接受裸域名并自动补上 HTTPS。仅部署步骤读取令牌。验证通过后，工作流检查线上 `/studio-canary.json` 的产物摘要和 `/api/auth/config` 的认证配置。摘要一致且认证接口健康时跳过上传。
 
-#### 6. 开启自动发布
+在 Actions 检查 `canary-config`、`verify`、`deploy-canary` 结果。首次启用后应核对线上登录、刷新、退出及测试分支草稿保存。仅修改环境变量或需要强制重新上传时可从 main 选择 `target=studio`，不勾选 publish，其他文本输入留空。
 
-在源码仓库 **Settings → Secrets and variables → Actions → Variables → New repository variable** 添加 `STUDIO_DEPLOY_CANARY=true`。开关放在仓库级，工作流在进入部署环境之前读取它。启用后，后续 `main` 推送涉及 Studio Web 源码、根依赖清单、锁文件或 Studio 工作流时自动检查。单独修改 Studio 文档、测试、Storybook stories 或 `src-tauri/` 会跳过。已上线产物摘要一致且认证接口健康时跳过上传。
-
-**暂停与恢复**　把仓库变量设为 `false` 暂停后续自动发布，手动入口仍可用。已开始的任务需在 Actions 中单独查看。若要回退，在 Makers 部署历史中选择上一次可用版本回滚，核对线上提交和登录。修复合入后手动验收，再开启自动发布。
+**暂停与恢复**　把仓库变量 `STUDIO_DEPLOY_CANARY` 设为 `false` 暂停后续自动发布，手动入口仍可用。已开始的任务需在 Actions 中单独查看。若要回退，在 Makers 部署历史中选择上一次可用版本回滚，核对线上提交和登录。修复合入后手动验收，再开启自动发布。
 
 **排查**　项目关联失败时先核对项目类型、项目名、ID 和 Token 所属工作空间。摘要不匹配时检查域名指向和缓存，认证接口 503 时查生产环境变量，登录 403 时核对 `STUDIO_ORIGIN`，登录后无法保持会话时检查 Blob，保存失败时核对分支保护、仓库权限和云函数到 Git 服务的连通性。
 

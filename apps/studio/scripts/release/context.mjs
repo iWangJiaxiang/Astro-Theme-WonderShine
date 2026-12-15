@@ -1,4 +1,4 @@
-import { appleChecks, desktopMatrix } from './apple-checks.mjs';
+import { appleChecks, desktopMatrix, studioWorkflow } from './apple-checks.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, appendFileSync } from 'node:fs';
 
@@ -26,7 +26,7 @@ function readPaths(args) {
 
 function webInputsChanged(paths) {
   return paths.some(path =>
-    ['package.json', 'package-lock.json', '.github/workflows/studio.yml'].includes(path) ||
+    studioWorkflow(path) || ['package.json', 'package-lock.json'].includes(path) ||
     (path.startsWith('apps/studio/') && !path.endsWith('.md') && !/^apps\/studio\/(tests|src-tauri|stories)\//.test(path)));
 }
 
@@ -40,8 +40,14 @@ export function checkCanarySource(sha) {
 export function releaseContext(eventName, event, fallback, sha, uploadTestflight = false, changedPaths = []) {
   const manual = eventName === 'workflow_dispatch';
   const target = manual ? event.inputs?.target || 'all' : 'all';
-  if (!['all', 'ios', 'studio'].includes(target)) throw new Error('Unsupported Studio distribution target');
+  if (!['all', 'ios', 'studio', 'verify', 'custom'].includes(target)) throw new Error('Unsupported Studio distribution target');
   const publish = eventName === 'release' || (manual && String(event.inputs?.publish) === 'true');
+  if (manual && target !== 'custom' && event.inputs?.platforms) {
+    throw new Error('Only target custom accepts platforms.');
+  }
+  if (['verify', 'custom'].includes(target) && publish) {
+    throw new Error('Partial builds cannot publish.');
+  }
   if (target === 'studio' && (event.ref !== 'refs/heads/main' || publish || event.inputs?.version)) {
     throw new Error('Run target studio from main with publish unchecked and version empty');
   }
@@ -59,6 +65,38 @@ export function releaseContext(eventName, event, fallback, sha, uploadTestflight
     iosRelease: String(publish || autoTestflight), testflight: String(autoTestflight || (publish && (target === 'ios' || uploadTestflight))) };
 }
 
+export function buildPlan(context, paths, platforms) {
+  const checks = appleChecks(paths);
+  const matrix = desktopMatrix(checks.mac);
+  let android = context.target === 'all';
+  let iosChecks = context.target === 'ios' || (context.target === 'all' && (checks.ios || context.iosRelease === 'true'));
+  if (context.target === 'custom') {
+    const requested = new Set((platforms ?? '').split(',').map(value => value.trim()));
+    const allowed = new Set(['ios', 'android', ...matrix.include.map(entry => entry.platform)]);
+    for (const platform of requested) {
+      if (!allowed.has(platform)) throw new Error('Select at least one valid Studio platform.');
+    }
+    matrix.include = matrix.include.filter(entry => requested.has(entry.platform));
+    android = requested.has('android');
+    iosChecks = requested.has('ios');
+  } else if (context.target !== 'all') {
+    matrix.include = [];
+  }
+  const clients = [];
+  if (matrix.include.length) clients.push('desktop');
+  if (iosChecks || android) clients.push('mobile');
+  return {
+    clients: JSON.stringify(clients),
+    desktop: matrix.include.length > 0,
+    desktopMatrix: JSON.stringify(matrix),
+    android,
+    iosChecks,
+    webview: checks.webview,
+    accessibility: checks.accessibility,
+    full: context.target === 'all' && matrix.include.length === 6 && android && iosChecks,
+  };
+}
+
 if (process.argv[1]?.endsWith('/context.mjs')) {
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
   const pkg = JSON.parse(readFileSync('apps/studio/package.json', 'utf8'));
@@ -71,10 +109,20 @@ if (process.argv[1]?.endsWith('/context.mjs')) {
     paths = readPaths(['diff', '--name-only', '--no-renames', '-z', base.sha + '...' + head.sha]);
   }
   const context = releaseContext(name, { ...event, ref }, pkg.version, sha, uploadTestflight, paths ?? []);
-  const checks = appleChecks(paths);
-  context.desktopMatrix = JSON.stringify(desktopMatrix(checks.mac));
-  context.iosChecks = context.target !== 'studio' && (checks.ios || context.iosRelease === 'true');
-  context.webview = checks.webview;
-  context.accessibility = checks.accessibility;
-  for (const [key, value] of Object.entries(context)) appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value}\n`);
+  const plan = buildPlan(context, paths, event.inputs?.platforms);
+  const outputs = { ...context, ...plan };
+  for (const [key, value] of Object.entries(outputs)) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value}\n`);
+  }
+  const platforms = JSON.parse(plan.desktopMatrix).include.map(entry => entry.platform);
+  if (plan.android) platforms.push('android');
+  if (plan.iosChecks) platforms.push('ios');
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+      `### Studio ${context.version} · ${context.target}`,
+      `Commit ${sha}`,
+      `Platforms: ${platforms.join(', ') || 'verification only'}`,
+      `Full matrix: ${plan.full} · TestFlight: ${context.testflight} · Release: ${context.release}`,
+    ].join('\n\n') + '\n');
+  }
 }

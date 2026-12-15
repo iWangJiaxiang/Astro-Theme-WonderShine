@@ -1,0 +1,14 @@
+name: Studio browser
+description: Configure Chromium and multilingual fonts on Ubuntu
+runs:
+  using: composite
+  steps:
+    - uses: browser-actions/setup-chrome@v2.2.0
+      id: chrome
+    - shell: bash
+      env:
+        CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+      run: |
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        echo "STUDIO_TEST_BROWSER=$CHROME_PATH" >> "$GITHUB_ENV"
+    - uses: ./.github/actions/browser-fonts

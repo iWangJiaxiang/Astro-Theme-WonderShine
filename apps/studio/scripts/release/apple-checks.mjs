@@ -1,10 +1,14 @@
+export function studioWorkflow(path) {
+  return /^\.github\/(workflows\/studio(?:-[a-z-]+)?\.yml|actions\/(studio-[a-z-]+|browser-fonts)\/)/.test(path);
+}
+
 // Manual and release runs exercise every Apple check. On a PR or push, keep the
 // launch check for Studio changes and run interaction tests for the UI they cover.
 export function appleChecks(paths) {
   if (paths === null) return { mac: true, ios: true, webview: true, accessibility: true };
   const relevant = paths.filter(path => !path.endsWith('.md'));
   const full = relevant.some(path =>
-    ['package.json', 'package-lock.json', '.github/workflows/studio.yml'].includes(path) ||
+    studioWorkflow(path) || ['package.json', 'package-lock.json'].includes(path) ||
     /^apps\/studio\/(?:package\.json|vite\.config\.ts|index\.html|scripts\/|src-tauri\/)/.test(path));
   const studio = relevant.filter(path => path.startsWith('apps/studio/') &&
     !/^apps\/studio\/(?:tests|server|cloud-functions)\//.test(path));

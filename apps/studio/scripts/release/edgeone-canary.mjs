@@ -5,15 +5,22 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { checkCanarySource } from './context.mjs';
 
-checkCanarySource(process.env.GITHUB_SHA);
 const { EDGEONE_API_TOKEN, EDGEONE_PROJECT, EDGEONE_PROJECT_ID, EDGEONE_ORIGIN } = process.env;
-if (!EDGEONE_API_TOKEN || !EDGEONE_PROJECT || !EDGEONE_PROJECT_ID || !EDGEONE_ORIGIN) {
-  throw new Error('Set EDGEONE_API_TOKEN, EDGEONE_PROJECT, EDGEONE_PROJECT_ID and EDGEONE_ORIGIN in studio-canary.');
+if (!EDGEONE_PROJECT || !EDGEONE_PROJECT_ID || !EDGEONE_ORIGIN) {
+  throw new Error('Set EDGEONE_PROJECT, EDGEONE_PROJECT_ID and EDGEONE_ORIGIN in studio-canary.');
 }
-const origin = new URL(EDGEONE_ORIGIN);
-if (origin.protocol !== 'https:' || origin.origin !== EDGEONE_ORIGIN) {
-  throw new Error('EDGEONE_ORIGIN must be an HTTPS origin without a path or trailing slash.');
+const address = EDGEONE_ORIGIN.trim();
+const origin = new URL(address.includes('://') ? address : 'https://' + address);
+if (origin.protocol !== 'https:' || origin.username || origin.password ||
+    origin.pathname !== '/' || origin.search || origin.hash) {
+  throw new Error('EDGEONE_ORIGIN must be a domain or HTTPS origin without credentials, path, query or fragment.');
 }
+if (process.argv.includes('--check-config')) {
+  console.log('Canary deployment variables are valid.');
+  process.exit(0);
+}
+if (!EDGEONE_API_TOKEN) throw new Error('Set EDGEONE_API_TOKEN in studio-canary.');
+checkCanarySource(process.env.GITHUB_SHA);
 
 const bundle = 'makers';
 for (const file of ['index.html', 'edgeone.json', 'package.json', 'cloud-functions/api/[[default]].js']) {

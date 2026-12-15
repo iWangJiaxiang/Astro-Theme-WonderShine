@@ -24,7 +24,8 @@ on:
       - 'apps/studio/**'
       - 'docs/**'
       - 'plan/**'
-      - '.github/workflows/studio.yml'
+      - '.github/workflows/studio*.yml'
+      - '.github/actions/studio-*/**'
   pull_request:
     paths-ignore: *theme_ignore
 permissions:
@@ -125,7 +126,8 @@ jobs:
       - run: npm run verify -w @wondershine/starter
         env:
           ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
-      - run: npm run check
+      # studio:build below already checks Studio TypeScript before building.
+      - run: npx --no-install astro check && npx --no-install tsc --noEmit -p packages/cli
       - run: npm test
       - run: node --test tests/npm-release.test.mjs
       - run: npm run test:integration
