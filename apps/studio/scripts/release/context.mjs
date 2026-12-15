@@ -24,11 +24,27 @@ function readPaths(args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }).split('\0').filter(Boolean);
 }
 
+function webInputsChanged(paths) {
+  return paths.some(path =>
+    ['package.json', 'package-lock.json', '.github/workflows/studio.yml'].includes(path) ||
+    (path.startsWith('apps/studio/') && !path.endsWith('.md') && !/^apps\/studio\/(tests|src-tauri|stories)\//.test(path)));
+}
+
+export function checkCanarySource(sha) {
+  const newerPaths = readPaths(['diff', '--name-only', '--no-renames', '-z', sha, 'origin/main']);
+  if (webInputsChanged(newerPaths)) {
+    throw new Error('Studio inputs have changed on main. Run Canary from the current main commit.');
+  }
+}
+
 export function releaseContext(eventName, event, fallback, sha, uploadTestflight = false, changedPaths = []) {
   const manual = eventName === 'workflow_dispatch';
   const target = manual ? event.inputs?.target || 'all' : 'all';
-  if (!['all', 'ios'].includes(target)) throw new Error('Unsupported Studio distribution target');
+  if (!['all', 'ios', 'canary'].includes(target)) throw new Error('Unsupported Studio distribution target');
   const publish = eventName === 'release' || (manual && String(event.inputs?.publish) === 'true');
+  if (target === 'canary' && (event.ref !== 'refs/heads/main' || publish || event.inputs?.version)) {
+    throw new Error('Run Web Canary from main with publish unchecked and version empty');
+  }
   if (manual && publish && event.ref !== 'refs/heads/main') throw new Error('Dispatch Studio publishing from main');
   const autoTestflight = eventName === 'push' && event.ref === 'refs/heads/main' && !event.deleted && uploadTestflight &&
     changedPaths.some(path => path.startsWith('apps/studio/') && !path.endsWith('.md') && !path.includes('/tests/'));
@@ -39,6 +55,7 @@ export function releaseContext(eventName, event, fallback, sha, uploadTestflight
   const version = stableVersion(tag ? tag.slice(8) : (manual && event.inputs?.version) || fallback);
   if (publish && version !== fallback) throw new Error('Publish the Studio version committed on main');
   return { version, tag: `studio-v${version}`, release: String(release), sha, target,
+    webChanged: webInputsChanged(changedPaths),
     iosRelease: String(publish || autoTestflight), testflight: String(autoTestflight || (publish && (target === 'ios' || uploadTestflight))) };
 }
 
@@ -56,7 +73,7 @@ if (process.argv[1]?.endsWith('/context.mjs')) {
   const context = releaseContext(name, { ...event, ref }, pkg.version, sha, uploadTestflight, paths ?? []);
   const checks = appleChecks(paths);
   context.desktopMatrix = JSON.stringify(desktopMatrix(checks.mac));
-  context.iosChecks = checks.ios || context.iosRelease === 'true';
+  context.iosChecks = context.target !== 'canary' && (checks.ios || context.iosRelease === 'true');
   context.webview = checks.webview;
   context.accessibility = checks.accessibility;
   for (const [key, value] of Object.entries(context)) appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value}\n`);

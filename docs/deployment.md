@@ -53,7 +53,75 @@ Studio 位于 `apps/studio`，与主题及个人内容分离。
 
 会话密钥、管理员密码哈希、OIDC、Git token 和 AI 密钥只属于 Studio 服务端环境，不放入主题包、站点公共资源或 VITE_ 变量。在线 Git 模式会推送保存结果；配置持久工作区后改为显式提交与同步，见 [工作区说明](studio-workspaces.md)。静态托管平台需监听内容仓库变更并重新构建。
 
-EdgeOne 等适配器源码保留在 Studio，部署时使用仓库根 lockfile 安装工作区，再构建 Studio；旧的子模块部署说明不再适用。本次验收不包含真实云服务发布、OIDC、付费 AI 或远程 Git 推送。
+### Web Canary 自动发布到腾讯 EdgeOne Makers 国内版
+
+按以下顺序完成首次上线。GitHub Actions 的 `Studio apps & release` 在 `verify` 中构建一次 Web Studio。验证成功后，`deploy-canary` 用官方 CLI 将 `apps/studio/dist/makers/` 的前端与云函数一起直传到独立 Canary 项目的 **Production** 环境。
+
+#### 1. 准备内容分支与账号
+
+从已有博客仓库创建测试分支，例如 `studio-canary`，确认根目录有 `config.toml` 和 `content/`。Studio 在线保存会立即提交并推送，首次验证可选择不触发正式博客构建的分支。为内容仓库创建允许读写该分支的令牌。GitHub 可选仅授权该仓库的 fine-grained PAT，Contents 设为 Read and write。
+
+在可信终端进入已安装依赖的 WonderShine 源码仓库根目录，分别生成会话密钥与管理员密码哈希。首次安装依赖使用 Node.js 24 和 `npm ci`。
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+npm run password -w @wondershine/studio
+```
+
+密码至少 12 个字符。保存第一条命令的输出和第二条命令输出中完整的 `scrypt$…` 值，去掉变量名和外围引号，保留所有 `$`。
+
+#### 2. 在 EdgeOne 建项目
+
+登录[国内版 Makers](https://console.cloud.tencent.com/edgeone/makers)，选择目标工作空间，创建**直接上传**项目，例如 `wondershine-studio-canary`。已有 Git 导入项目请另建一个直接上传项目。若控制台要求首次上传，可先上传仅含占位 `index.html` 的目录。
+
+记录项目名称和项目 ID。配置独立的 HTTPS 域名，例如 `https://studio-canary.example.com`，按控制台提示完成 DNS 和证书配置。用无痕浏览器确认该地址可直接访问。需要临时访问令牌的预览链接不适合作为固定入口。
+
+#### 3. 在 EdgeOne 配置 Production 运行环境
+
+确认项目支持 Node.js 云函数和 Pages Blob，云函数有权读写 `wondershine-studio-private`。将以下变量设在项目的生产环境，供云函数运行时读取。
+
+| 变量 | 示例或来源 |
+| --- | --- |
+| `STUDIO_ORIGIN` | `https://studio-canary.example.com`，与浏览器实际访问地址一致，末尾无斜杠 |
+| `STUDIO_STATE` | `blob` |
+| `STUDIO_SESSION_SECRET` | 第 1 步的随机密钥 |
+| `STUDIO_ADMIN_USER` | `owner` |
+| `STUDIO_ADMIN_PASSWORD_HASH` | 第 1 步的密码哈希 |
+| `STUDIO_GIT_URL` | `https://github.com/OWNER/BLOG.git`，填写博客内容仓库的 HTTPS 地址 |
+| `STUDIO_GIT_BRANCH` | `studio-canary`，填写已存在的分支 |
+| `STUDIO_GIT_USERNAME` | GitHub 填 `x-access-token`，CNB 填 `cnb` |
+| `STUDIO_GIT_TOKEN` | 第 1 步的内容仓库令牌 |
+
+可另设 `STUDIO_GIT_AUTHOR` 和 `STUDIO_GIT_EMAIL`。云函数模式请留空 `STUDIO_SITE_ROOT` 和 `STUDIO_GIT_WORKSPACE`。已有 OIDC 的部署可沿用[环境变量示例](../apps/studio/.env.example)中的认证配置。
+
+在同一 Makers 工作空间的 **API Token** 页面创建 CI 部署令牌，复制到下一步的 GitHub Environment Secret。该令牌和内容仓库令牌用途不同。
+
+#### 4. 在 GitHub 配置发布环境
+
+在运行 Studio 工作流的源码仓库打开 **Settings → Environments → New environment**，名称填 `studio-canary`。在 Deployment branches and tags 选择 Selected branches and tags，添加分支规则 `main`。如需无人值守自动发布，使用无需人工审批的环境。
+
+| 位置 | 名称 | 值 |
+| --- | --- | --- |
+| Environment secrets | `EDGEONE_API_TOKEN` | 第 3 步的 Makers API Token |
+| Environment variables | `EDGEONE_PROJECT` | 第 2 步的完整项目名 |
+| Environment variables | `EDGEONE_PROJECT_ID` | 第 2 步的项目 ID，复制原值 |
+| Environment variables | `EDGEONE_ORIGIN` | 与 `STUDIO_ORIGIN` 完全一致的 HTTPS 地址 |
+
+#### 5. 从 main 手动验收
+
+工作流合入 `main` 后，进入 **Actions → Studio apps & release → Run workflow**，分支选 `main`，target 选 `canary`，publish 保持未勾选，version 及其他文本输入留空。手动发布会强制上传一次，也适用于修改 EO 运行变量后重新部署。
+
+1. 确认 `prepare`、`verify`、`deploy-canary` 成功。查看运行摘要的提交号与 EO 部署 ID。工作流校验线上 `/studio-canary.json` 的产物摘要和 `/api/auth/config` 的认证配置。
+2. 打开 Canary 域名，登录后刷新并退出，再登录。确认可以读取内容，在测试分支保存一篇草稿，到内容仓库核对提交。
+3. 在 EO 的部署记录及用量页面查看本次直传实际计费。
+
+#### 6. 开启自动发布
+
+在源码仓库 **Settings → Secrets and variables → Actions → Variables → New repository variable** 添加 `STUDIO_DEPLOY_CANARY=true`。开关放在仓库级，工作流在进入部署环境之前读取它。启用后，后续 `main` 推送涉及 Studio Web 源码、根依赖清单、锁文件或 Studio 工作流时自动检查。单独修改 Studio 文档、测试、Storybook stories 或 `src-tauri/` 会跳过。已上线产物摘要一致且认证接口健康时跳过上传。
+
+**暂停与恢复**　把仓库变量设为 `false` 暂停后续自动发布，手动入口仍可用。已开始的任务需在 Actions 中单独查看。若要回退，在 Makers 部署历史中选择上一次可用版本回滚，核对线上提交和登录。修复合入后手动验收，再开启自动发布。
+
+**排查**　项目关联失败时先核对项目类型、项目名、ID 和 Token 所属工作空间。摘要不匹配时检查域名指向和缓存，认证接口 503 时查生产环境变量，登录 403 时核对 `STUDIO_ORIGIN`，登录后无法保持会话时检查 Blob，保存失败时核对分支保护、仓库权限和云函数到 Git 服务的连通性。
 
 
 ## 桌面与移动 App
