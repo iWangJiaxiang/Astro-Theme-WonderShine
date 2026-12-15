@@ -1031,6 +1031,8 @@ span.post-meta-position {
     }
 }
 
-#card-toc .toc-link:not(.is-active-link)::before {
-    background-color: transparent;
+/* Tocbot's absolute marker inherits 100% height from the link. Even when
+   transparent it extends the scroll area of the positioned TOC container. */
+#card-toc .toc-link::before {
+    content: none;
 }

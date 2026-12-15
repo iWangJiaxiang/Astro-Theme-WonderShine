@@ -17,7 +17,7 @@
 
 .abstract-title {
     display: flex;
-    color: var(--font-color);
+    color: var(--wjx-fontcolor);
     border-radius: 8px;
     align-items: center;
     padding: 0 12px;
@@ -32,6 +32,7 @@
 }
 
 #abstract-content {
+    position: relative;
     margin-top: 12px;
     padding: 8px 12px;
     background: var(--wjx-card-bg);
@@ -42,34 +43,25 @@
     display: none;
 }
 
-.blinking-cursor {
-    background-color: var(--wjx-main);
-    width: 10px;
-    height: 16px;
-    display: inline-block;
-    vertical-align: middle;
-    animation: blinking-cursor 0.5s infinite;
-    -webkit-animation: blinking-cursor 0.5s infinite;
-    margin-left: 4px;
-    margin-bottom: 3px;
+.abstract-source {
+    opacity: 0;
+}
+
+.abstract-typing {
+    position: absolute;
+    inset: 0;
+    padding: inherit;
+    pointer-events: none;
+}
+
+.abstract-typing::after {
+    content: '';
+    border-inline-end: 2px solid var(--wjx-main);
+    animation: blinking-cursor 0.8s steps(2, jump-none) infinite;
 }
 
 @keyframes blinking-cursor {
-    0% {
-        opacity: 1;
-    }
-    40% {
-        opacity: 1;
-    }
-    50% {
-        opacity: 0;
-    }
-    90% {
-        opacity: 0;
-    }
-    100% {
-        opacity: 1;
-    }
+    to { opacity: 0; }
 }
 
 #abstract-tag {
