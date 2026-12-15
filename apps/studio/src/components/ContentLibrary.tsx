@@ -1,3 +1,4 @@
+import RepositoryImage from './RepositoryImage';
 import { LibraryHeader, LibraryList, LibraryRow } from './design/LibraryControls';
 import { Action } from './design/Controls';
 import { listLanguage } from './LibraryFilters';
@@ -270,7 +271,7 @@ export default function ContentLibrary(props: Props) {
       return null;
     }
     return (
-      <img
+      <RepositoryImage
         key={url}
         className="article-cover"
         src={url}

@@ -5,6 +5,7 @@ import { readGitBody } from '../shared/git-response.js';
 import type { MediaFile, MediaListing, MediaUploadResult } from '../shared/media.js';
 import { validateUpload } from './media-upload.js';
 import { validateMediaPath } from './media-files.js';
+import { GitSnapshot } from './git-snapshot.js';
 import { MediaCheckout } from './media-checkout.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -61,12 +62,15 @@ export class GitRepository implements Repository {
     this.http = gitHttp(options.url);
   }
   private http: HttpClient;
-  private localRepository(directory: string): LocalRepository {
-    const scope = JSON.stringify([new URL(this.options.url).href, this.options.branch]);
+  private get revisionScope() {
+    return JSON.stringify([new URL(this.options.url).href, this.options.branch]);
+  }
+  private localRepository(directory: string, cache: object): LocalRepository {
+    const scope = this.revisionScope;
     return new LocalRepository(directory, { revision: async (path, text) => {
       const head = await git.resolveRef({ fs, dir: directory, ref: 'HEAD' });
       try {
-        const { oid, blob } = await git.readBlob({ fs, dir: directory, oid: head, filepath: path });
+        const { oid, blob } = await git.readBlob({ fs, dir: directory, oid: head, filepath: path, cache });
         // Never assign a committed blob identity to different working-tree text.
         // This also handles LocalRepository's intermediate, pre-add save result.
         return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(blob) === text ? gitBlobRevision(scope, path, oid) : null;
@@ -78,17 +82,37 @@ export class GitRepository implements Repository {
   }
   private readCheckout = new MediaCheckout(async () => {
     const directory = await mkdtemp(join(tmpdir(), 'wondershine-read-'));
+    const cache = {};
+    const started = performance.now();
     try {
-      await git.clone({ fs, http: this.http, dir: directory, url: this.options.url, ref: this.options.branch,
-        singleBranch: true, depth: 1, onAuth: () => ({ username: this.options.username, password: this.options.token }) });
-      return { directory, repo: this.localRepository(directory) };
-    } catch {
+      await git.clone({
+        fs, dir: directory, cache, http: this.http,
+        url: this.options.url, ref: this.options.branch,
+        singleBranch: true, depth: 1, noTags: true, noCheckout: true,
+        onAuth: () => ({ username: this.options.username, password: this.options.token }),
+      });
+      const head = await git.resolveRef({ fs, dir: directory, ref: 'HEAD' });
+      console.info('Studio Git snapshot ready', {
+        elapsedMs: Math.round(performance.now() - started),
+        rssMiB: Math.round(process.memoryUsage.rss() / 1024 / 1024),
+      });
+      return new GitSnapshot(directory, head, cache, this.revisionScope);
+    } catch (error) {
+      console.error('Studio Git snapshot failed', {
+        type: error instanceof Error ? error.name : 'unknown',
+        elapsedMs: Math.round(performance.now() - started),
+      });
       await rm(directory, { recursive: true, force: true });
       throw new StudioError(502, 'Git 操作失败，请检查仓库连接、权限和分支；本次修改尚未确认发布');
     }
   }, value => rm(value.directory, { recursive: true, force: true }), 30_000);
-  async listMedia(refresh = false): Promise<MediaListing> { return this.readCheckout.use(value => value.repo.listMedia(), refresh); }
-  async readMedia(path: string): Promise<MediaFile | null> { validateMediaPath(path); return this.readCheckout.use(value => value.repo.readMedia(path)); }
+  async listMedia(refresh = false): Promise<MediaListing> {
+    return this.readCheckout.use(snapshot => snapshot.listMedia(), refresh);
+  }
+  async readMedia(path: string): Promise<MediaFile | null> {
+    validateMediaPath(path);
+    return this.readCheckout.use(snapshot => snapshot.readMedia(path));
+  }
   clearReadCache() { this.readCheckout.clear(); }
   clearMediaCache() { this.clearReadCache(); }
   async uploadMedia(directory: string, name: string, data: Uint8Array): Promise<MediaUploadResult> {
@@ -109,19 +133,29 @@ export class GitRepository implements Repository {
   }
   private async checkout<T>(operation: (repo: LocalRepository, directory: string) => Promise<T>): Promise<T> {
     const directory = await mkdtemp(join(tmpdir(), 'wondershine-studio-'));
+    const cache = {};
     try {
-      await git.clone({ fs, http: this.http, dir: directory, url: this.options.url, ref: this.options.branch,
+      await git.clone({ fs, cache, http: this.http, dir: directory, url: this.options.url, ref: this.options.branch,
         singleBranch: true, depth: 1, onAuth: () => ({ username: this.options.username, password: this.options.token }) });
-      return await operation(this.localRepository(directory), directory);
+      return await operation(this.localRepository(directory, cache), directory);
     } catch (error) {
       if (error instanceof StudioError) throw error;
       throw new StudioError(502, 'Git 操作失败，请检查仓库连接、权限和分支；本次修改尚未确认发布');
     } finally { this.clearReadCache(); await rm(directory, { recursive: true, force: true }); }
   }
-  async read(path: string): Promise<FileSnapshot | null> { validateRepositoryPath(path); return this.readCheckout.use(value => value.repo.read(path)); }
-  async list(): Promise<FileSnapshot[]> { return this.readCheckout.use(value => value.repo.list()); }
-  async listForSummary(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]> { return this.readCheckout.use(value => value.repo.listForSummary()); }
-  async listContentForValidation(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]> { return this.readCheckout.use(value => value.repo.listContentForValidation()); }
+  async read(path: string): Promise<FileSnapshot | null> {
+    validateRepositoryPath(path);
+    return this.readCheckout.use(snapshot => snapshot.read(path));
+  }
+  async list(): Promise<FileSnapshot[]> {
+    return this.readCheckout.use(snapshot => snapshot.listMarkdown('documents'));
+  }
+  async listForSummary(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]> {
+    return this.readCheckout.use(snapshot => snapshot.listMarkdown('summary'));
+  }
+  async listContentForValidation(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]> {
+    return this.readCheckout.use(snapshot => snapshot.listMarkdown('validation'));
+  }
   async write(path: string, text: string | null, expectedRevision: string | null, guard?: WriteGuard): Promise<SaveResult> {
     return this.writeBatch([{ path, text, expectedRevision }], guard);
   }

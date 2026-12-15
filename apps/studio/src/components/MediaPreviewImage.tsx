@@ -1,4 +1,5 @@
-import {useApiState} from '../api';
+import RepositoryImage from './RepositoryImage';
+import { hasGitDashboard, useApiState } from '../api';
 import { useEffect, useRef, useState } from 'react';
 import { mediaURL, type MediaItem } from '../../shared/media';
 import { apiTransportGeneration } from '../api';
@@ -14,7 +15,7 @@ export default function MediaPreviewImage({ item, version, thumbnail = false, on
   const host = useRef<HTMLSpanElement>(null);
   const onFailure = useRef(onError);
   onFailure.current = onError;
-  const [visible, setVisible] = useState(!thumbnail);
+  const [visible, setVisible] = useState(!thumbnail || (hasGitDashboard && !loadNativeImage));
   const [resolved, setResolved] = useState<{ key: string; url: string }>();
   const generation = apiTransportGeneration.value;
   const key = JSON.stringify([generation, item.path, version, thumbnail]);
@@ -51,6 +52,8 @@ export default function MediaPreviewImage({ item, version, thumbnail = false, on
     ? (resolved?.key === key ? resolved.url : undefined)
     : mediaURL(item.path, version);
   return <span ref={host} className="media-image-slot">
-    {src && <img src={src} alt={thumbnail ? '' : item.name} decoding="async" onError={onError} />}
+    {src && (thumbnail
+      ? <RepositoryImage key={key} src={src} alt="" decoding="async" onError={onError} />
+      : <img src={src} alt={item.name} decoding="async" onError={onError} />)}
   </span>;
 }

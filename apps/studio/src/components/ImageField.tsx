@@ -1,3 +1,4 @@
+import RepositoryImage from './RepositoryImage';
 import { Action } from './design/Controls';
 import { followChoiceChange } from '../choice-focus';
 import { ErrorNotice } from './ErrorNotice';
@@ -52,7 +53,7 @@ export default function ImageField(props: Props) {
       {props.preview && props.value && !failed ? (
         <div className="image-field-preview">
           {src ? (
-            <img
+            <RepositoryImage
               src={src}
               alt={t('{p0}预览', {
                 p0: props.label,

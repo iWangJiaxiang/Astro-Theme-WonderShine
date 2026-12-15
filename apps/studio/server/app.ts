@@ -26,13 +26,14 @@ import { applyThemeUpdate, checkThemeUpdate } from '../core/theme-update.js';
 export interface AppOptions { config: StudioConfig; repository: Repository; state: StateStore; mediaLimit?: number; translationFetch?: typeof fetch; aiFetch?: typeof fetch; themeFetch?: typeof fetch; oidcDiscover?: () => Promise<Configuration>; summaryRuntime?: SummaryRuntime; summaryStore?: SummaryIndexStore; summaryScope?: string }
 export function createApp(options: AppOptions) {
   const app = new Hono<{ Variables: { session: Session } }>();
+  const onlineGit = options.repository instanceof GitRepository;
   const auth = new Authentication(options.config, options.state);
   const oidc = new OidcAuthentication(auth, options.oidcDiscover);
   const runtime = options.summaryRuntime ? requireSummaryRuntime(options.repository, options.summaryRuntime) : createSummaryRuntime(options.repository, {
     scope: options.summaryScope ?? options.repository.saveScope ?? options.config.origin,
     store: options.summaryStore,
     // Online Git already enforces a bounded checkout lifetime shared by bootstrap.
-    preserveReadCacheOnScan: options.repository instanceof GitRepository,
+    preserveReadCacheOnScan: onlineGit,
   });
   // All services and workspace sync share exactly one observed repository.
   options = { ...options, repository: runtime.repository };
@@ -47,6 +48,9 @@ export function createApp(options: AppOptions) {
   app.use('/api/*', async (c, next) => c.req.path === '/api/media/upload' && c.req.method === 'POST' ? next()
     : bodyLimit({ maxSize: 1024 * 1024, onError: c => c.json({ error: '请求超过 1 MB 限制' }, 413) })(c, next));
   app.use('/api/*', async (c, next) => {
+    if (onlineGit && (c.req.path === '/api/auth/session' || c.req.path === '/api/auth/login')) {
+      c.header('X-Studio-Dashboard', '1');
+    }
     c.header('Cache-Control', 'private, no-store');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'no-referrer');
@@ -92,8 +96,10 @@ export function createApp(options: AppOptions) {
     return c.json(session);
   });
   app.use('/api/*', async (c, next) => {
+    const started = performance.now();
     const session = await auth.read(c);
     if (!session) throw new StudioError(401, '请先登录');
+    if (onlineGit) c.header('Server-Timing', 'session;dur=' + Math.round(performance.now() - started));
     c.set('session', session);
     if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
       auth.checkCsrf(c, session);
@@ -103,12 +109,45 @@ export function createApp(options: AppOptions) {
     await next();
   });
   app.post('/api/auth/logout', async c => { await auth.revoke(c); return c.json({ ok: true }); });
+  async function bootstrap() {
+    const [site, appearance] = await Promise.all([content.settings('site'), content.settings('appearance')]);
+    return {
+      site: site.values,
+      contentLanguages: site.contentLanguages,
+      appearance: appearance.values,
+      saveScope: await scopeHash(options.repository.saveScope ?? options.config.origin),
+      saveCapabilities: saveCapabilities(options.repository),
+      mode: options.repository.mode,
+      ...workspaceCapabilities(options.repository.workspace),
+      groups: settingsSchemas.map(({ id, title, description }) => ({ id, title, description })),
+    };
+  }
   app.get('/api/bootstrap', async c => {
     if (c.req.query('refresh') === '1') runtime.invalidate();
-    const [site, appearance] = await Promise.all([content.settings('site'), content.settings('appearance')]);
-    return c.json({ site: site.values, contentLanguages: site.contentLanguages, appearance: appearance.values, saveScope: await scopeHash(options.repository.saveScope ?? options.config.origin), saveCapabilities: saveCapabilities(options.repository), mode: options.repository.mode, ...workspaceCapabilities(options.repository.workspace),
-      groups: settingsSchemas.map(({ id, title, description }) => ({ id, title, description })) });
+    return c.json(await bootstrap());
   });
+  if (onlineGit) {
+    app.get('/api/dashboard', async c => {
+      const started = performance.now();
+      // Start the forced read first. It invalidates the checkout synchronously,
+      // so the configuration and summaries join the same new clone.
+      const articles = c.req.query('refresh') === '1' ? runtime.refresh() : runtime.list({ fresh: true });
+      const [listing, settings] = await Promise.allSettled([articles, bootstrap()]);
+      c.header('Server-Timing', 'dashboard;dur=' + Math.round(performance.now() - started), { append: true });
+      if (settings.status === 'rejected') throw settings.reason;
+      if (listing.status === 'rejected') {
+        // A broken Markdown file must not prevent opening the site settings.
+        const error = listing.reason;
+        return c.json({
+          bootstrap: settings.value,
+          contentError: error instanceof StudioError
+            ? { message: error.message, status: error.status, params: error.params }
+            : { message: '请求失败，请稍后再试', status: 500 },
+        });
+      }
+      return c.json({ bootstrap: settings.value, articles: listing.value });
+    });
+  }
   const workspace = () => {
     if (!options.repository.workspace) throw new StudioError(404, '当前连接未启用本地 Git 工作区');
     return options.repository.workspace;

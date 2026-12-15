@@ -58,4 +58,13 @@ test('forced bootstrap refresh reads new config from a warm online checkout befo
   const rows = await get('/content?refresh=1');
   assert.equal(rows[0].title, 'After');
   assert.equal(rows[0].lang, 'en');
+
+  assert.equal(login.headers.get('X-Studio-Dashboard'), '1');
+  assert.equal((await app.request('/api/dashboard')).status, 401);
+  const beforeDashboard = clones;
+  remote = old;
+  const dashboard = await get('/dashboard?refresh=1');
+  assert.equal(dashboard.bootstrap.site.title, 'Before');
+  assert.equal(dashboard.articles[0].title, 'Before');
+  assert.equal(clones, beforeDashboard + 1, 'one refresh shares one new snapshot across both panels');
 });

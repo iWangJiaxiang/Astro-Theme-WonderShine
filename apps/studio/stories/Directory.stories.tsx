@@ -53,6 +53,7 @@ const directory = {
   PageBackButton: ['design-application', 'Mobile', '进入子页面后返回'],
   PublicationDateField: ['components-library', 'DateField', '发布时间与时区'],
   QuickSync: ['design-application', 'Workspace', '工作区同步'],
+  RepositoryImage: ['editors-studio', 'LazyImages', '仓库图片 · 滚动加载与并发限制'],
   SaveButton: ['components-library', 'Save', '保存与保存方式'],
   SearchField: ['components-library', 'Menu', '搜索与清空'],
   SelectionField: ['components-library', 'Selection', '多选与长标签'],

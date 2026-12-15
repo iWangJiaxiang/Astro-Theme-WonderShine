@@ -20,6 +20,13 @@ interface SaveJournal {
 const digest = (text: string | null) => text === null ? null : revisionOf(text);
 const stagedPath = (file: string, id: string) => join(dirname(file), `.studio-${revisionOf(file)}-${id}.tmp`);
 
+export const contentDirectories = ['content/articles', 'content/pages', 'content/collections', 'content/threads', 'content/topics'];
+
+export function decodeRepositoryText(bytes: Uint8Array): string {
+  if (bytes.byteLength > 1024 * 1024) throw new StudioError(413, '文件超过 1 MB 编辑限制');
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+}
+
 export class LocalRepository implements Repository {
   readonly mode = 'local';
   constructor(public root: string, private snapshotRevisions?: SnapshotRevisionStrategy, private revisions?: RevisionRegistry) {
@@ -58,8 +65,7 @@ export class LocalRepository implements Repository {
       if (!info.isFile()) throw new StudioError(400, '请选择文件');
       if (info.size > 1024 * 1024) throw new StudioError(413, '文件超过 1 MB 编辑限制');
       const bytes = await readFile(file);
-      if (bytes.byteLength > 1024 * 1024) throw new StudioError(413, '文件超过 1 MB 编辑限制');
-      return { path, text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) };
+      return { path, text: decodeRepositoryText(bytes) };
     } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error; }
   }
   async read(path: string): Promise<FileSnapshot | null> {
@@ -74,7 +80,7 @@ export class LocalRepository implements Repository {
   async listContentForValidation() {
     return this.listFiles(path => this.readDiscoveredText(path), ['content']);
   }
-  private async listFiles<T>(read: (path: string) => Promise<T | null>, directories = ['content/articles', 'content/pages', 'content/collections', 'content/threads', 'content/topics']): Promise<T[]> {
+  private async listFiles<T>(read: (path: string) => Promise<T | null>, directories = contentDirectories): Promise<T[]> {
     const files: T[] = [];
     const walk = async (directory: string): Promise<void> => {
       let entries;

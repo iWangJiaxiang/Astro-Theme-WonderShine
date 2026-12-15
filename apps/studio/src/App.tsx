@@ -51,6 +51,8 @@ import { translationLocation } from '../shared/translation';
 import { supportsLanguageSettings } from '../shared/settings';
 import {
   api,
+  ApiError,
+  hasGitDashboard,
   session,
   reauthentication,
   errorMessage,
@@ -245,13 +247,13 @@ function App(props: Props) {
       return null;
     }
   })();
-  async function bootstrap(refresh = false) {
+  async function bootstrap(refresh = false, combined?: Promise<Bootstrap>) {
     const current = requests.generation,
       request = ++requests.bootstrapRequest;
     const isCurrent = () => current === requests.generation && request === requests.bootstrapRequest;
     setLoadingSite(true);
     try {
-      const result = await api<Bootstrap>('/bootstrap' + (refresh ? '?refresh=1' : ''));
+      const result = await (combined ?? api<Bootstrap>('/bootstrap' + (refresh ? '?refresh=1' : '')));
       if (!isCurrent()) return;
       configureSaving(
         `${session.value?.identity.id}:${result.saveScope}`,
@@ -281,16 +283,16 @@ function App(props: Props) {
       // Optional acceleration, including 404 on older services. Fresh reads own errors.
     }
   }
-  async function loadArticles(refresh = false) {
+  async function loadArticles(refresh = false, combined?: Promise<ArticleSummary[]>) {
     const current = requests.generation,
       request = ++requests.articleRequest;
     const isCurrent = () => current === requests.generation && request === requests.articleRequest;
     setLoadingArticles(true);
     // A forced post-sync read must not revive a pre-sync persisted projection.
     if (refresh) setDashboardPreview(null);
-    else if (!articlesReady && view === 'home' && !document) void loadDashboardPreview(isCurrent);
+    else if (!hasGitDashboard && !articlesReady && view === 'home' && !document) void loadDashboardPreview(isCurrent);
     try {
-      const result = await api<ArticleSummary[]>('/content' + (refresh ? '?refresh=1' : ''));
+      const result = await (combined ?? api<ArticleSummary[]>('/content' + (refresh ? '?refresh=1' : '')));
       if (isCurrent()) {
         setArticles(result);
         setArticlesReady(true);
@@ -302,6 +304,29 @@ function App(props: Props) {
       if (isCurrent()) setLoadingArticles(false);
     }
   }
+  async function loadDashboard(refresh = false) {
+    if (!hasGitDashboard) {
+      await Promise.all([bootstrap(), loadArticles()]);
+      return;
+    }
+    const dashboard = api<{
+      bootstrap: Bootstrap;
+      articles?: ArticleSummary[];
+      contentError?: { message: string; status: number; params?: import('../shared/i18n').MessageParams };
+    }>('/dashboard' + (refresh ? '?refresh=1' : ''));
+    // Keep each panel's own request generation and error handling.
+    await Promise.all([
+      bootstrap(refresh, dashboard.then(result => result.bootstrap)),
+      loadArticles(refresh, dashboard.then(result => {
+        if (result.contentError) {
+          const { message, status, params } = result.contentError;
+          throw new ApiError(message, status, params);
+        }
+        if (!result.articles) throw new ApiError('请求失败，请稍后再试', 502);
+        return result.articles;
+      })),
+    ]);
+  }
   async function refreshWorkspace(clearError = true) {
     const current = requests.generation,
       request = ++requests.workspaceRequest;
@@ -312,6 +337,10 @@ function App(props: Props) {
     setDashboardPreview(null);
     setLoadingArticles(true);
     try {
+      if (hasGitDashboard) {
+        await loadDashboard(true);
+        return;
+      }
       // Bootstrap must not race a content refresh against an already warm checkout.
       // Continue with the authoritative content read even if bootstrap reports an error.
       await bootstrap(true);
@@ -347,6 +376,10 @@ function App(props: Props) {
         await refreshWorkspace(false);
         return;
       }
+      if (hasGitDashboard && (loadingSite || !data) && (loadingArticles || !articlesReady)) {
+        await loadDashboard();
+        return;
+      }
       await Promise.all([
         loadingSite || !data ? bootstrap() : Promise.resolve(),
         loadingArticles || !articlesReady ? loadArticles() : Promise.resolve(),
@@ -362,7 +395,7 @@ function App(props: Props) {
     setData(null);
     if (value) {
       setError('');
-      await Promise.all([bootstrap(), loadArticles()]);
+      await loadDashboard();
     } else {
       setLoadingArticles(false);
       setLoadingSite(false);
@@ -1025,6 +1058,7 @@ function App(props: Props) {
                         <Dashboard
                           key={JSON.stringify([session.value.identity.method, session.value.identity.id])}
                           identity={`${session.value.identity.method}:${session.value.identity.id}`}
+                          deferComposer={hasGitDashboard}
                           recent={dashboardArticles}
                           timeZone={data?.contentLanguages?.timezone}
                           counts={Object.fromEntries(

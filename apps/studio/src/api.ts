@@ -42,6 +42,8 @@ let transport: ApiTransport = (path, init) => fetch(`/api${path}`, init);
 const failedRequests = new WeakMap<Error, string>();
 const contentQueries = new InflightQuery();
 let transportGeneration = 0;
+// Only a negotiated online Git service supports the combined dashboard.
+export let hasGitDashboard = false;
 let scopeGeneration = 0;
 function invalidateSessionScope() {
   scopeGeneration++;
@@ -82,6 +84,7 @@ export function setApiTransport(next?: ApiTransport) {
   connectionTransaction(() => {
     transport = next || ((path, init) => fetch(`/api${path}`, init));
     transportGeneration++;
+    hasGitDashboard = false;
     try {
       contentQueries.invalidate();
     } finally {
@@ -118,7 +121,8 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
     contentQueries.invalidate();
   }
   try {
-    if (method === 'GET' && body === undefined && path.split('?')[0] === '/content') {
+    const endpoint = path.split('?')[0];
+    if (method === 'GET' && body === undefined && (endpoint === '/content' || endpoint === '/dashboard')) {
       const activeScope = scopeGeneration;
       const activeTransportGeneration = transportGeneration;
       const assertCurrent = () => {
@@ -136,7 +140,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
       query.sort();
       try {
         const result = await contentQueries.read<T>(
-          query.toString(),
+          endpoint + '?' + query.toString(),
           async (signal, isCurrent) => {
             // Reads overlapping writes must observe the final mutation boundary.
             while (pendingMutations.value > 0) {
@@ -197,7 +201,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
 async function request<T>(path: string, method: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const route = path.split(/[?#]/, 1)[0];
   const operation =
-    /^\/(auth\/(?:session|config|login|logout)|workspace\/(?:check|review|sync|publish|commit)|bootstrap|content|media|settings)(?:\/|$)/.exec(
+    /^\/(auth\/(?:session|config|login|logout)|workspace\/(?:check|review|sync|publish|commit)|bootstrap|dashboard|content|media|settings)(?:\/|$)/.exec(
       route,
     )?.[1] ?? 'other';
   const binary = body instanceof Blob;
@@ -263,6 +267,9 @@ async function request<T>(path: string, method: string, body?: unknown, signal?:
       reauthentication.value = true;
     }
     throw new ApiError(data.messageKey || data.error || '请求失败，请稍后再试', response.status, data.params);
+  }
+  if (path === '/auth/session' || path === '/auth/login') {
+    hasGitDashboard = response.headers.get('X-Studio-Dashboard') === '1';
   }
   return data as T;
 }

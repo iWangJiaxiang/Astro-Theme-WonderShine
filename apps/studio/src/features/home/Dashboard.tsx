@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dialog } from '@radix-ui/themes';
 import * as Collapsible from '@radix-ui/react-collapsible';
 import { publicationDateLabel } from '../../../shared/form-fields';
@@ -23,6 +23,7 @@ const management = [
 
 type Props = {
   identity: string;
+  deferComposer?: boolean;
   recent: ArticleSummary[];
   timeZone?: string;
   counts: Record<string, number>;
@@ -53,6 +54,7 @@ function hasDraft(identity: string) {
 
 export function Dashboard({
   identity,
+  deferComposer,
   recent,
   timeZone,
   counts,
@@ -74,8 +76,40 @@ export function Dashboard({
   }
 
   const [expanded, setExpanded] = useState(() => hasDraft(identity));
+  // Mount once on first expansion, then retain the editor and any unsaved draft.
+  const [composerMounted, setComposerMounted] = useState(!deferComposer || expanded);
+  const [focusRequested, setFocusRequested] = useState(false);
+  function toggleComposer(open: boolean) {
+    if (open) setComposerMounted(true);
+    else setFocusRequested(false);
+    setExpanded(open);
+  }
   const [actions, setActions] = useState(false);
   const compose = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const container = compose.current;
+    if (!focusRequested || !container) return;
+
+    // The first expansion may still be fetching the draft and language settings.
+    const cancel = () => setFocusRequested(false);
+    function focusEditor() {
+      const editor = container?.querySelector('textarea');
+      if (!editor) return;
+      editor.scrollIntoView({ block: 'center' });
+      editor.focus({ preventScroll: true });
+      cancel();
+    }
+    const observer = new MutationObserver(focusEditor);
+    observer.observe(container, { childList: true, subtree: true });
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('keydown', cancel, true);
+    focusEditor();
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('keydown', cancel, true);
+    };
+  }, [focusRequested]);
   const sheet = useRef<HTMLDivElement>(null);
   const dragStart = useRef(0);
   const action = useRef<null | 'article' | 'media' | 'thread'>(null);
@@ -91,7 +125,7 @@ export function Dashboard({
   return (
     <div className={styles.dashboard}>
       <Dialog.Root open={actions} onOpenChange={setActions}>
-        <Collapsible.Root open={expanded} onOpenChange={setExpanded} className={styles.composer}>
+        <Collapsible.Root open={expanded} onOpenChange={toggleComposer} className={styles.composer}>
           <header className={styles.creation}>
             <h1>{t('今天，写点什么？')}</h1>
             <Collapsible.Trigger asChild>
@@ -122,7 +156,7 @@ export function Dashboard({
             </div>
           </header>
           <Collapsible.Content ref={compose} forceMount hidden={!expanded}>
-            {children}
+            {composerMounted && children}
           </Collapsible.Content>
         </Collapsible.Root>
         {mobile && !blocked && (
@@ -136,11 +170,8 @@ export function Dashboard({
               if (!target || blocked) return;
               event.preventDefault();
               if (target === 'thread') {
-                setExpanded(true);
-                requestAnimationFrame(() => {
-                  compose.current?.scrollIntoView({ block: 'center' });
-                  compose.current?.querySelector('textarea')?.focus({ preventScroll: true });
-                });
+                toggleComposer(true);
+                setFocusRequested(true);
               } else onCreate(target);
             }}
           >
