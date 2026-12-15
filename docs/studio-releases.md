@@ -34,7 +34,15 @@ GitHub Releases 是当前桌面/Android 的部署入口；Google Play 上架需�
 
 ## 构建与发布边界
 
-Studio 支持全平台构建和独立 iOS 构建。独立 iOS 的 TestFlight 上传只依赖 Studio 验证和 iOS 构建，不依赖桌面或 Android，也不创建 GitHub Release。全平台发行仍要求全部平台成功；其中启用的 TestFlight 上传可在其他平台完成前执行。
+在 **Studio apps & release** 选择构建目标。默认 `all` 构建全平台，`ios` 独立构建 iOS，`studio` 从 main 部署 Web Canary。日常 Web 变更合入 main 后自动部署，详情见[部署说明](deployment.md)。
+
+- `verify` 执行完整通用验证，包括 Storybook、浏览器和原生 UI 模拟，不生成原生安装包。
+- `custom` 在 `platforms` 填写逗号分隔的平台，例如 `windows-x64,android`。桌面目标为 `windows`、`macos`、`linux` 分别搭配 `-x64` 或 `-arm64`。移动目标为 `android`、`ios`。
+- 两种局部构建都执行通用验证，禁止发布，不能充当完整发行的先前验证。正式发行检查同一 main 提交的 `full-verification`，仅完整平台矩阵与通用验证成功后才生成。
+
+工作流使用同一次运行的 Web 产物做表单审计和集成检查。桌面与移动分别使用带版本信息的前端包，浏览器模拟用的 OAuth 配置只用于隔离验证。iOS 模拟器包生成后，验收与签名 IPA 构建并行。
+
+独立 iOS 的 TestFlight 上传只依赖 Studio 验证和 iOS 构建，不依赖桌面或 Android，也不创建 GitHub Release。全平台发行仍要求全部平台成功；其中启用的 TestFlight 上传可在其他平台完成前执行。
 
 iOS 构建与 TestFlight 上传使用 GitHub Actions 的 `xcode-27` runner 和 Xcode 27.2。为满足 Apple 自 2027 年 4 月起的提交要求，CI 在构建前检查设备 SDK，并在上传前从签名 IPA 的 `Info.plist` 读取 `DTSDKName`；两处均要求 iPhoneOS SDK 27 或更高版本。启动验收在独立的 `macos-15` runner 上，将同一提交用 Xcode 27.2 编译的模拟器 App 安装到 iOS 26 模拟器，检查浅色和深色界面。
 

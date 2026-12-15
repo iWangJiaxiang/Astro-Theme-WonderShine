@@ -24,7 +24,8 @@ on:
       - 'apps/studio/**'
       - 'docs/**'
       - 'plan/**'
-      - '.github/workflows/studio.yml'
+      - '.github/workflows/studio*.yml'
+      - '.github/actions/studio-*/**'
   pull_request:
     paths-ignore: *theme_ignore
 permissions:
@@ -103,6 +104,9 @@ jobs:
           STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
         run: node apps/studio/tests/browser/settings-relations-ownership.mjs
   verify:
+    permissions:
+      contents: read
+      actions: read
     if: github.event_name != 'workflow_dispatch' || inputs.studio_ux == 'off'
     runs-on: ubuntu-24.04
     steps:
@@ -125,7 +129,8 @@ jobs:
       - run: npm run verify -w @wondershine/starter
         env:
           ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
-      - run: npm run check
+      # studio:build below already checks Studio TypeScript before building.
+      - run: npx --no-install astro check && npx --no-install tsc --noEmit -p packages/cli
       - run: npm test
       - run: node --test tests/npm-release.test.mjs
       - run: npm run test:integration
@@ -152,7 +157,40 @@ jobs:
       - run: npm run test:browser
         env:
           STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
-      - run: npm run test:browser -w @wondershine/studio
+      # Keep the smoke test against this workflow's own production build.
+      # Only the source-based React fixtures can be shared across workflows.
+      - run: npx --no-install tsx apps/studio/tests/browser/smoke.mjs
+        env:
+          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
+      - name: Find a completed Studio component check for this revision
+        id: components
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          actions="repos/$GITHUB_REPOSITORY/actions"
+          # Missing, pending or inaccessible evidence falls back to running locally in this job.
+          run=$(gh api "$actions/workflows/studio.yml/runs?head_sha=$HEAD_SHA&event=$GITHUB_EVENT_NAME&per_page=10" |
+            jq -r '[.workflow_runs[] | select(.event == "push" or any(.pull_requests[];
+              .base.sha == env.BASE_SHA and (.number | tostring) == env.PR_NUMBER))][0].id // empty') || exit 0
+          if [[ -n "$run" ]] && gh api "$actions/runs/$run/jobs?per_page=100" |
+            jq -e 'any(.jobs[]; .name == "validation / isolated (components)" and .conclusion == "success")' >/dev/null; then
+            echo "run=$run" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v8.0.2
+        id: evidence
+        if: steps.components.outputs.run != ''
+        continue-on-error: true
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.components.outputs.run }}
+          name: studio-browser-part-components
+          path: apps/studio/test-results
+      - if: steps.evidence.outcome != 'success'
+        run: node apps/studio/tests/browser/react-lifecycle.mjs
         env:
           STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
       - uses: actions/upload-artifact@v7.0.2

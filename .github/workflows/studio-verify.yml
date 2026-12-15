@@ -1,0 +1,141 @@
+name: Studio verification
+on:
+  workflow_call:
+    inputs:
+      canary:
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  VITE_STUDIO_GITHUB_CLIENT_ID: ${{ vars.STUDIO_GITHUB_CLIENT_ID }}
+  VITE_STUDIO_CNB_CLIENT_ID: ${{ vars.STUDIO_CNB_LOGIN_ENABLED == 'true' && vars.STUDIO_CNB_CLIENT_ID || '' }}
+  VITE_STUDIO_RELEASE_REPOSITORY: ${{ github.repository }}
+  VITE_STUDIO_IOS_UPDATE_URL: ${{ vars.STUDIO_IOS_UPDATE_URL }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - &checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/studio-node
+      - run: npm run typecheck -w @wondershine/studio
+      - run: npm run build-storybook -w @wondershine/studio
+        env:
+          STORYBOOK_DISABLE_TELEMETRY: "1"
+      - run: npm test -w @wondershine/studio
+      - run: npx --no-install tsx --test tests/responsiveness-budgets.test.ts
+      - run: node --test apps/studio/tests/release-scripts.test.mjs
+
+  web-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - uses: ./.github/actions/studio-node
+      - run: npm run studio:build
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: studio-web-runtime
+          path: |
+            apps/studio/dist/client/
+            apps/studio/dist/server.mjs
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+      - if: inputs.canary
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: studio-makers
+          path: apps/studio/dist/makers/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  browser:
+    needs: web-build
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [form-audit, web-integration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - uses: ./.github/actions/studio-node
+      - uses: ./.github/actions/studio-browser
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: studio-web-runtime
+          path: apps/studio/dist
+      - if: matrix.suite == 'form-audit'
+        run: npx --no-install tsx apps/studio/tests/browser/form-audit.mjs
+      - if: matrix.suite == 'web-integration'
+        id: theme
+        run: npm run build
+      - if: matrix.suite == 'web-integration'
+        timeout-minutes: 10
+        run: npx --no-install tsx apps/studio/tests/browser/smoke.mjs
+      - if: "!cancelled() && steps.theme.outcome == 'success'"
+        timeout-minutes: 6
+        run: npx --no-install tsx apps/studio/tests/browser/root-modals-runner.mjs
+      - if: "!cancelled() && steps.theme.outcome == 'success'"
+        run: node apps/studio/tests/browser/app-updates.mjs
+      - &evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: studio-browser-part-${{ matrix.suite }}
+          path: apps/studio/test-results/
+          overwrite: true
+          compression-level: 0
+          retention-days: 7
+
+  isolated:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [components, native-browser]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - *checkout
+      - uses: ./.github/actions/studio-node
+      - uses: ./.github/actions/studio-browser
+        id: chrome
+      - if: matrix.suite == 'components'
+        timeout-minutes: 5
+        run: node apps/studio/tests/browser/react-lifecycle.mjs
+      - if: "!cancelled() && steps.chrome.outcome == 'success' && matrix.suite == 'components'"
+        timeout-minutes: 5
+        run: node apps/studio/tests/browser/upload-collapsed-feedback.mjs
+      - if: "!cancelled() && steps.chrome.outcome == 'success' && matrix.suite == 'components'"
+        timeout-minutes: 5
+        run: node apps/studio/tests/browser/native-actions-layout.mjs
+      - if: matrix.suite == 'native-browser'
+        run: npm run build:app -w @wondershine/studio
+        env:
+          VITE_STUDIO_GITHUB_CLIENT_ID: studio-ci-github
+          VITE_STUDIO_CNB_CLIENT_ID: studio-ci-cnb
+      - if: matrix.suite == 'native-browser'
+        run: npm run test:native-browser -w @wondershine/studio
+      - if: matrix.suite == 'native-browser'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/studio/src-tauri
+          key: mobile-git-browser
+      - if: matrix.suite == 'native-browser'
+        run: |
+          cargo test --locked --manifest-path apps/studio/src-tauri/mobile-git/Cargo.toml
+          cargo build --locked --manifest-path apps/studio/src-tauri/mobile-git/Cargo.toml --example browser_fixture
+      - if: matrix.suite == 'native-browser'
+        run: node apps/studio/tests/browser/native-ui.mjs
+        env:
+          STUDIO_TEST_OAUTH: fixture
+      - *evidence

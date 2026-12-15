@@ -8,7 +8,7 @@ import { appStoreConnectClient } from '../scripts/release/app-store-connect.mjs'
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { stableVersion, releaseContext } from '../scripts/release/context.mjs';
+import { buildPlan, stableVersion, releaseContext } from '../scripts/release/context.mjs';
 import { validateIOSSdk, validateIOSExportCompliance } from '../scripts/release/verify-ios-sdk.mjs';
 import { validateSigningConfiguration } from '../scripts/release/signing-preflight.mjs';
 import { checkTestFlight } from '../scripts/release/testflight-status.mjs';
@@ -25,6 +25,21 @@ test('only stable Studio release tags publish; pushes and PRs never publish', ()
   assert.equal(releaseContext('release', { release: { tag_name: 'studio-v0.3.0', target_commitish: 'main' } }, '0.3.0', 'abc').version, '0.3.0');
   assert.throws(() => releaseContext('release', { release: { tag_name: 'theme-v1.0.0' } }, '0.1.0', 'abc'));
   assert.throws(() => releaseContext('release', { release: { tag_name: 'studio-v1.0.0', prerelease: true } }, '0.1.0', 'abc'));
+});
+
+test('Studio partial builds cannot authorize publication or full verification', () => {
+  for (const target of ['verify', 'custom']) {
+    const event = { ref: 'refs/heads/main', inputs: { target, publish: 'true' } };
+    assert.throws(() => releaseContext('workflow_dispatch', event, '1.0.0', 'abc'), /cannot publish/);
+  }
+  const custom = buildPlan({ target: 'custom' }, null, 'windows-x64, android');
+  assert.deepEqual(JSON.parse(custom.desktopMatrix).include.map(entry => entry.platform), ['windows-x64']);
+  assert.equal(custom.android, true);
+  assert.equal(custom.iosChecks, false);
+  assert.equal(custom.full, false);
+  assert.throws(() => buildPlan({ target: 'custom' }, null, 'unknown'));
+  assert.equal(buildPlan({ target: 'verify' }, null).clients, '[]');
+  assert.equal(buildPlan({ target: 'all' }, ['.github/workflows/studio-verify.yml']).full, true);
 });
 
 test('iOS-only distribution signs and uploads without publishing a GitHub Release', () => {
