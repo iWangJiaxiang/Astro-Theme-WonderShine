@@ -44,12 +44,22 @@ final class ConnectionTests: XCTestCase {
             XCTFail("System keyboard did not present input keys for the repository field: \(keyboard.debugDescription)")
             return
         }
-        field.typeText("https://fixture.invalid/blog.git")
-        let typed = NSPredicate { _, _ in
-            webView.textFields.firstMatch.value as? String == "https://fixture.invalid/blog.git"
+        // The first simulator keyboard can drop the end of a long synthetic
+        // event. Wait for WebKit to commit each part before sending the next.
+        var expectedURL = ""
+        for part in ["https://", "fixture.invalid", "/blog", ".git"] {
+            field.typeText(part)
+            expectedURL += part
+            let committed = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "value == %@", expectedURL),
+                object: field
+            )
+            guard XCTWaiter.wait(for: [committed], timeout: 10) == .completed else {
+                XCTFail("Repository field did not reach \(expectedURL). Actual value: \(String(describing: field.value))")
+                return
+            }
         }
-        let valueUpdated = XCTNSPredicateExpectation(predicate: typed, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [valueUpdated], timeout: 10), .completed, "Repository field value: \(String(describing: field.value))")
+        XCTAssertEqual(field.value as? String, "https://fixture.invalid/blog.git")
         let edited = screenFrame(field)
         let evidence = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         evidence.name = "connection-keyboard"

@@ -105,7 +105,8 @@ jobs:
         with:
           name: studio-app-android
           path: temp/studio-artifacts/
-          compression-level: 0
+          # Debug APKs contain large uncompressed native libraries.
+          compression-level: 1
           overwrite: true
           if-no-files-found: error
           retention-days: 7

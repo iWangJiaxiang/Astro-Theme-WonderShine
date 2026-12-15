@@ -61,10 +61,37 @@ function runMakers(command, args) {
   return report;
 }
 
+// Only diagnose a persistent authentication failure after the managed project
+// has been linked and checked. Never pass CLI output or values to Actions logs.
+function diagnoseRuntime() {
+  const cli = join(process.env.RUNNER_TEMP, 'eo/node_modules/.bin/edgeone');
+  const result = spawnSync(cli, [
+    'makers', 'env', 'ls', '--environment', 'production', '--token', EDGEONE_API_TOKEN,
+  ], { encoding: 'utf8', timeout: 30_000 });
+  if (result.status !== 0) return;
+  const names = new Set();
+  for (const match of result.stdout.matchAll(/^(STUDIO_[A-Z_]+)=/gm)) names.add(match[1]);
+  if (!names.size && !result.stdout.includes('No environment variables found')) return;
+
+  const required = ['STUDIO_ORIGIN', 'STUDIO_STATE', 'STUDIO_SESSION_SECRET', 'STUDIO_GIT_URL'];
+  if (!names.has('STUDIO_OIDC_ISSUER')) required.push('STUDIO_ADMIN_USER', 'STUDIO_ADMIN_PASSWORD_HASH');
+  const missing = required.filter(key => !names.has(key));
+  if (missing.length) console.error('Missing Makers Production settings: ' + missing.join(', '));
+}
+
 async function readLiveJson(path) {
   const url = new URL(path, origin);
   url.searchParams.set('check', Date.now());
   const response = await fetch(url, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  if (path === '/api/auth/config' && response.status === 503) {
+    const message = await response.text();
+    if (message.includes('管理中心部署配置不完整')) {
+      throw new Error('HTTP 503: check STUDIO_STATE=blob, STUDIO_ORIGIN (HTTPS) and STUDIO_GIT_URL in Makers Production.');
+    }
+    if (message.includes('管理中心配置不可用')) {
+      throw new Error('HTTP 503: check Studio session, authentication, Git and Blob configuration in Makers Production.');
+    }
+  }
   if (!response.ok) throw new Error(`${path} returned HTTP ${response.status}`);
   return response.json();
 }
@@ -96,7 +123,10 @@ for (let attempt = 1; attempt <= 12; attempt++) {
     await verifyLiveBuild();
     break;
   } catch (error) {
-    if (attempt === 12) throw error;
+    if (attempt === 12) {
+      if (error.message.includes('503')) diagnoseRuntime();
+      throw error;
+    }
     await delay(5000);
   }
 }
