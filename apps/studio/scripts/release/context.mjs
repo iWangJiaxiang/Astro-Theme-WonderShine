@@ -40,10 +40,10 @@ export function checkCanarySource(sha) {
 export function releaseContext(eventName, event, fallback, sha, uploadTestflight = false, changedPaths = []) {
   const manual = eventName === 'workflow_dispatch';
   const target = manual ? event.inputs?.target || 'all' : 'all';
-  if (!['all', 'ios', 'canary'].includes(target)) throw new Error('Unsupported Studio distribution target');
+  if (!['all', 'ios', 'studio'].includes(target)) throw new Error('Unsupported Studio distribution target');
   const publish = eventName === 'release' || (manual && String(event.inputs?.publish) === 'true');
-  if (target === 'canary' && (event.ref !== 'refs/heads/main' || publish || event.inputs?.version)) {
-    throw new Error('Run Web Canary from main with publish unchecked and version empty');
+  if (target === 'studio' && (event.ref !== 'refs/heads/main' || publish || event.inputs?.version)) {
+    throw new Error('Run target studio from main with publish unchecked and version empty');
   }
   if (manual && publish && event.ref !== 'refs/heads/main') throw new Error('Dispatch Studio publishing from main');
   const autoTestflight = eventName === 'push' && event.ref === 'refs/heads/main' && !event.deleted && uploadTestflight &&
@@ -73,7 +73,7 @@ if (process.argv[1]?.endsWith('/context.mjs')) {
   const context = releaseContext(name, { ...event, ref }, pkg.version, sha, uploadTestflight, paths ?? []);
   const checks = appleChecks(paths);
   context.desktopMatrix = JSON.stringify(desktopMatrix(checks.mac));
-  context.iosChecks = context.target !== 'canary' && (checks.ios || context.iosRelease === 'true');
+  context.iosChecks = context.target !== 'studio' && (checks.ios || context.iosRelease === 'true');
   context.webview = checks.webview;
   context.accessibility = checks.accessibility;
   for (const [key, value] of Object.entries(context)) appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value}\n`);

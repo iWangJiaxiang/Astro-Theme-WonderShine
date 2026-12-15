@@ -109,7 +109,7 @@ npm run password -w @wondershine/studio
 
 #### 5. 从 main 手动验收
 
-工作流合入 `main` 后，进入 **Actions → Studio apps & release → Run workflow**，分支选 `main`，target 选 `canary`，publish 保持未勾选，version 及其他文本输入留空。手动发布会强制上传一次，也适用于修改 EO 运行变量后重新部署。
+工作流合入 `main` 后，进入 **Actions → Studio apps & release → Run workflow**，分支选 `main`，target 选 `studio`，publish 保持未勾选，version 及其他文本输入留空。手动发布会强制上传一次，也适用于修改 EO 运行变量后重新部署。
 
 1. 确认 `prepare`、`verify`、`deploy-canary` 成功。查看运行摘要的提交号与 EO 部署 ID。工作流校验线上 `/studio-canary.json` 的产物摘要和 `/api/auth/config` 的认证配置。
 2. 打开 Canary 域名，登录后刷新并退出，再登录。确认可以读取内容，在测试分支保存一篇草稿，到内容仓库核对提交。

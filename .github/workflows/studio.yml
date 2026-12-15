@@ -16,19 +16,19 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: 'Build/distribution target'
+        description: 'Build/distribution target (studio deploys Web Canary)'
         type: choice
         options:
           - all
           - ios
-          - canary
+          - studio
         default: all
       version:
         description: 'Stable Studio version (e.g. 0.2.0); blank uses package.json'
         type: string
         required: false
       publish:
-        description: 'Publish: all → GitHub Release; ios → TestFlight only. Leave unchecked for Web Canary.'
+        description: 'Publish: all → GitHub Release; ios → TestFlight only. Leave unchecked for studio.'
         type: boolean
         default: false
       upgrade_from:
@@ -184,7 +184,7 @@ jobs:
       testflight: ${{ steps.context.outputs.testflight }}
       canary: >-
         ${{ github.ref == 'refs/heads/main' && (
-          (github.event_name == 'workflow_dispatch' && inputs.target == 'canary') ||
+          (github.event_name == 'workflow_dispatch' && inputs.target == 'studio') ||
           (github.event_name == 'push' && !github.event.deleted && vars.STUDIO_DEPLOY_CANARY == 'true' &&
             steps.context.outputs.webChanged == 'true')
         ) }}
