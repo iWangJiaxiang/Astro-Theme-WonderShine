@@ -3,7 +3,7 @@ import { ContentStatus, StatusBadge } from './design/StatusBadge';
 import { publicationDateLabel } from '../../shared/form-fields';
 import { ContentGroupSummary } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
-import { markdownPreview } from '../markdown-preview';
+import { markdownPreview, usePreviewImages } from '../markdown-preview';
 import { stringValues, taxonomyChoices } from '../../shared/choices';
 import { translationLocation } from '../../shared/translation';
 import type { Article, ArticleSummary, ContentLanguages, Settings } from '../../shared/types';
@@ -83,6 +83,7 @@ export default function ThreadDetail(props: Props) {
     }
     return parsed.body.innerHTML;
   })();
+  const previewImages = usePreviewImages(preview);
   function date(value: string | undefined) {
     return publicationDateLabel(value, locale.value, languages?.timezone);
   }
@@ -223,6 +224,7 @@ export default function ThreadDetail(props: Props) {
               ) : null}
               {document.body.trim() ? (
                 <div
+                  ref={previewImages}
                   dangerouslySetInnerHTML={{
                     __html: preview,
                   }}

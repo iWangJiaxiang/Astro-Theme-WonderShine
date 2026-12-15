@@ -27,6 +27,7 @@ sessionStorage.removeItem(settingsKey);
 localStorage.removeItem(documentKey);
 document.cookie = 'studio-autosave=0; Path=/; SameSite=Strict';
 const requests = [], pending = [], unexpected = [];
+const online = location.search === '?git';
 const row = { path, title: 'Fixture article', date: '2026-01-01', draft: false, kind: 'article', tags: [], categories: [] };
 const bootstrap = { site: {}, appearance: {}, mode: 'local', saveScope: 'locale-editor-fixture', saveCapabilities: { modes: ['local'], defaultMode: 'local' }, groups: [{ id: 'site', title: '站点信息' }] };
 const settings = { id: 'site', title: '站点信息', description: '', file: 'config.toml', fields: [{ path: 'title', label: '标题', kind: 'text', default: '' }], values: { title: 'Fixture site' }, revision: 'settings-r1' };
@@ -37,7 +38,12 @@ setApiTransport(async (endpoint, init) => {
     return new Promise(resolve => pending.push({ ...record, resolve }));
   }
   if (init.method === 'GET') {
-    if (endpoint === '/auth/session') return Response.json({ identity: { id: 'locale-editor', name: 'Fixture editor', method: 'password' }, csrf: 'fixture-only', expires: 9999999999 });
+    if (endpoint === '/auth/session') {
+      const identity = { id: 'locale-editor', name: 'Fixture editor', method: 'password' };
+      const headers = online ? { 'X-Studio-Dashboard': '1' } : {};
+      return Response.json({ identity, csrf: 'fixture-only', expires: 9999999999 }, { headers });
+    }
+    if (online && endpoint === '/dashboard') return Response.json({ bootstrap, articles: [row] });
     if (endpoint === '/bootstrap') return Response.json(bootstrap);
     if (endpoint === '/content') return Response.json([row]);
     if (endpoint === '/content-preview') return Response.json(null);
@@ -280,6 +286,24 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     assert.equal(await count('/settings/site', 'PUT'), 3);
     assert.equal(await page.$('.editor-page [role="alert"]'), null);
     assert.deepEqual(await page.evaluate(() => window.localeEditors.unexpected), []);
+
+    // Exercise the negotiated Git path with the same real App and Markdown preview.
+    await page.goto('https://locale-editors.example/?git');
+    await page.addStyleTag({ content: '.markdown-preview { padding-top: 4000px } .markdown-preview img { width: 48px; height: 48px }' });
+    await page.addScriptTag({ content: fixture.outputFiles[0].text });
+    await page.waitForSelector('.home-grid .content-row');
+    assert.equal(await count('/dashboard'), 1);
+    assert.equal(await count('/bootstrap') + await count('/content') + await count('/content-preview'), 0);
+    await page.click('.home-grid .content-row');
+    await page.waitForSelector(documentInput);
+    await append(documentInput, '\n\n![preview](/img/example.png)');
+    await page.click('.editor-tabs button[title="预览"]');
+    const previewImage = '.markdown-preview img';
+    await page.waitForSelector(previewImage);
+    await settle();
+    assert.equal(await page.$eval(previewImage, image => image.hasAttribute('src')), false);
+    await page.$eval(previewImage, image => image.scrollIntoView());
+    await page.waitForSelector('.markdown-preview img[src^="/api/media/file?"]');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }

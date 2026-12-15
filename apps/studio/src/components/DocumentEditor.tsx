@@ -32,7 +32,7 @@ import {
   prepareEditorLute,
 } from '../editor-assets';
 import { documentChoices } from '../document-choices';
-import { markdownPreview } from '../markdown-preview';
+import { markdownPreview, usePreviewImages } from '../markdown-preview';
 import type Vditor from 'vditor';
 import { stringValues, taxonomyChoices, type Choice } from '../../shared/choices';
 import { markdownImage, type MediaItem } from '../../shared/media';
@@ -1284,6 +1284,8 @@ export default function DocumentEditor(props: Props) {
       </label>
     );
   }
+  const preview = snapshot.mode === 'preview' ? derived.preview : '';
+  const previewImages = usePreviewImages(preview);
   const richEditorHeight = props.embedded ? 180 : isThread ? 360 : 560;
   useLayoutEffect(() => {
     runtime.alive = true;
@@ -1625,8 +1627,9 @@ export default function DocumentEditor(props: Props) {
                 {t('这里只预览 Markdown；shortcode 和主题页面请在 Astro 网站预览中查看。')}
               </p>
               <article
+                ref={previewImages}
                 dangerouslySetInnerHTML={{
-                  __html: derived.preview,
+                  __html: preview,
                 }}
                 className="markdown-preview"
               />
