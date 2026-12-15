@@ -315,7 +315,12 @@
   margin: 0;
 }
 
-.media-browser .choice-trigger .choice-value {
+:is(.upload-directory-control, .media-filter-control) .choice-trigger {
+  width: 100%;
+  min-width: 0;
+}
+
+:is(.upload-directory-control, .media-filter-control) .choice-value {
   overflow: visible;
   text-overflow: clip;
   white-space: normal;

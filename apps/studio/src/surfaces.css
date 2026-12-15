@@ -369,7 +369,6 @@
   padding: 32px;
   max-width: 436px;
 }
-/* Radix paints the outline on its root. Avoid a second outline on the input. */
 .login-panel .rt-TextFieldRoot,
 .ws-search.rt-TextFieldRoot {
   height: auto;
@@ -381,6 +380,14 @@
   border: 0;
   box-shadow: none;
   background: transparent;
+}
+/* Keep one visible focus ring on the field that receives keyboard input. */
+.login-panel .rt-TextFieldRoot:has(.rt-TextFieldInput:focus-visible) {
+  outline: none;
+}
+.login-panel .rt-TextFieldInput:focus-visible {
+  outline: var(--studio-focus-ring);
+  outline-offset: -2px;
 }
 .login-panel .brand {
   margin-bottom: 22px;

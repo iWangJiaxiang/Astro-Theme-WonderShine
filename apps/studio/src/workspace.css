@@ -450,7 +450,10 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
 
 .article-editor-tabs { display: none; }
 .language-select { display: inline-flex; align-items: center; gap: 10px; }
-.language-select select { width: auto; }
+.language-select select {
+  width: auto;
+  min-width: 76px;
+}
 .language-select small { color: var(--studio-muted); }
 .article-editor .language-versions { background: transparent; border: 0; padding-inline: 0; }
 .thread-composer .composer-send { margin-inline-start: auto; padding-inline: 15px; border-radius: 999px; }
@@ -488,6 +491,9 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
 }
 @media (max-width: 480px) {
   .topbar .header-publish { padding-inline: 8px; }
+}
+@media (max-width: 360px) {
+  .topbar { padding-inline: 8px; }
 }
 .library-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .library-filters > svg { color: var(--studio-muted); }

@@ -420,7 +420,7 @@ export default function SelectionField(props: Props) {
             {props.compact && props.multiple && selected.filter(Boolean).length ? (
               <span className="choice-count">{selected.filter(Boolean).length}</span>
             ) : null}
-            <Icon name="chevron-down" size={16} />
+            <Icon name="more" size={16} />
           </span>
         </Action>
       )}
