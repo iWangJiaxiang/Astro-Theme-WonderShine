@@ -4,12 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { readAppMetadata } from './verify-ios-sdk.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { appStoreConnectClient } from './app-store-connect.mjs';
+import { appStoreConnectClient, testFlightArtifact } from './app-store-connect.mjs';
 
 // Verify the exact uploaded build without changing tester groups.
-export async function checkTestFlight(metadata, get) {
+export async function checkTestFlight(metadata, get, platform = 'IOS') {
   const { CFBundleIdentifier: bundle, CFBundleShortVersionString: version, CFBundleVersion: build } = metadata;
-  const label = `TestFlight ${version} (${build})`;
+  const label = `TestFlight ${platform} ${version} (${build})`;
   let appId;
   const deadline = Date.now() + 8 * 60_000;
   while (Date.now() < deadline) {
@@ -22,14 +22,15 @@ export async function checkTestFlight(metadata, get) {
       }
       const result = await get('builds', {
         'filter[app]': appId,
-        'filter[preReleaseVersion.platform]': 'IOS',
+        'filter[preReleaseVersion.platform]': platform,
         'filter[preReleaseVersion.version]': version,
         'filter[version]': build,
         include: 'preReleaseVersion,buildBetaDetail',
       });
       related = result.included || [];
       buildRecord = result.data.find(item => item.attributes.version === build && related.some(rel =>
-        rel.type === 'preReleaseVersions' && rel.id === item.relationships?.preReleaseVersion?.data?.id && rel.attributes.version === version));
+        rel.type === 'preReleaseVersions' && rel.id === item.relationships?.preReleaseVersion?.data?.id &&
+        rel.attributes.version === version && (!rel.attributes.platform || rel.attributes.platform === platform)));
     } catch (error) {
       if (/HTTP 40[13]|not visible/.test(error.message)) throw new Error(`${label}: cannot verify Apple processing with this key.`);
       const status = /HTTP \d{3}/.exec(error.message)?.[0] || 'connection unavailable';
@@ -50,11 +51,12 @@ export async function checkTestFlight(metadata, get) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const manifest = JSON.parse(await readFile('temp/studio-artifacts/ios.json', 'utf8'));
-  const ipa = manifest.files.find(file => /^[\w.-]+\.ipa$/.test(file.name));
-  if (!ipa) throw new Error('Missing iOS IPA');
-  await checkTestFlight(readAppMetadata(resolve('temp/studio-artifacts', ipa.name)), appStoreConnectClient({
+  const artifact = testFlightArtifact();
+  const metadata = artifact.platform === 'MAC_OS'
+    ? JSON.parse(await readFile('temp/studio-macos/metadata.json', 'utf8'))
+    : readAppMetadata(artifact.file);
+  await checkTestFlight(metadata, appStoreConnectClient({
     id: process.env.APPLE_API_KEY, issuer: process.env.APPLE_API_ISSUER,
     pem: Buffer.from(process.env.APPLE_API_KEY_BASE64, 'base64'),
-  }));
+  }), artifact.platform);
 }

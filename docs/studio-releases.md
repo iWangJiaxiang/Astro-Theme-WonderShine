@@ -8,7 +8,7 @@ Release 标题统一为 `WonderShine Studio X.Y.Z`，例如 `WonderShine Studio 
 
 所有新发行（包括稳定版、预发布及 TestFlight 发布）仅允许从远端 `main` 的已验证提交创建。必须先合入发行代码和版本变更、通过对应远程验证，再创建 `studio-v*` tag 和 GitHub Release（target 为 `main`），或从 `main` 启动 TestFlight 发布。禁止从 feature 或其他非 main 分支创建新发行。非 main 分支可以执行不发布的构建与验证；已发布 tag 和发行不可移动、覆盖或重发。此规则与主题发行一致。
 
-应用的 Tauri bundle ID 为 `wang.jiaxiang.wondershine-studio`。iOS 使用此 ID；Tauri 的 Android 生成器会把连字符转成下划线，因此 Android applicationId 为 `wang.jiaxiang.wondershine_studio`。注册 App Store Connect / Play Console 应用、签名或配置更新时，应使用对应平台的 ID。
+应用的 Tauri bundle ID 为 `wang.jiaxiang.wondershine-studio`。iOS 和 macOS 共用此 ID 和 App Store Connect 应用记录。Tauri 的 Android 生成器会把连字符转成下划线，因此 Android applicationId 为 `wang.jiaxiang.wondershine_studio`。
 
 ### 从旧开发包迁移
 
@@ -22,6 +22,7 @@ Release 标题统一为 `WonderShine Studio X.Y.Z`，例如 `WonderShine Studio 
 | --- | --- | --- | --- |
 | Windows | x64、ARM64 | NSIS `.exe` | `.exe`，当前未配置 Windows 代码签名 |
 | macOS | Intel、Apple Silicon | `.dmg` | `.dmg`，当前未配置 Developer ID 签名及公证 |
+| macOS TestFlight | Intel 和 Apple Silicon 通用包 | 按变更路径验证沙盒打包 | 可选上传 Mac App Store 签名的 `.pkg`，不附加到 GitHub Release |
 | Linux | x64、ARM64 | `.deb`、`.rpm`、`.AppImage` | 同左 |
 | Android | ARM64、ARMv7、x86、x64 | debug APK | 固定密钥签名的通用 APK |
 | iOS | Apple Silicon 模拟器 / 真机 ARM64 | 模拟器验收；启用自动 TestFlight 时另产签名 IPA | App Store 签名 IPA；可选上传 TestFlight |
@@ -34,15 +35,35 @@ GitHub Releases 是当前桌面/Android 的部署入口；Google Play 上架需�
 
 ## 构建与发布边界
 
-在 **Studio apps & release** 选择构建目标。默认 `all` 构建全平台，`ios` 独立构建 iOS，`studio` 从 main 部署 Web Canary。日常 Web 变更合入 main 后自动部署，详情见[部署说明](deployment.md)。
+在 **Studio apps & release** 选择构建目标。默认 `all` 构建全平台，`ios` 和 `macos` 分别独立构建 iOS 和 Mac TestFlight 版，`studio` 从 main 部署 Web Canary。日常 Web 变更合入 main 后自动部署，详情见[部署说明](deployment.md)。
 
 - `verify` 执行完整通用验证，包括 Storybook、浏览器和原生 UI 模拟，不生成原生安装包。
 - `custom` 在 `platforms` 填写逗号分隔的平台，例如 `windows-x64,android`。桌面目标为 `windows`、`macos`、`linux` 分别搭配 `-x64` 或 `-arm64`。移动目标为 `android`、`ios`。
 - 两种局部构建都执行通用验证，禁止发布，不能充当完整发行的先前验证。正式发行检查同一 main 提交的 `full-verification`，仅完整平台矩阵与通用验证成功后才生成。
 
-工作流使用同一次运行的 Web 产物做表单审计和集成检查。桌面与移动分别使用带版本信息的前端包，浏览器模拟用的 OAuth 配置只用于隔离验证。iOS 模拟器包生成后，验收与签名 IPA 构建并行。
+工作流使用同一次运行的 Web 产物做表单审计和集成检查。桌面、移动和 Mac TestFlight 分别使用带版本信息的前端包，浏览器模拟用的 OAuth 配置只用于隔离验证。iOS 模拟器包生成后，验收与签名 IPA 构建并行。
 
-独立 iOS 的 TestFlight 上传只依赖 Studio 验证和 iOS 构建，不依赖桌面或 Android，也不创建 GitHub Release。全平台发行仍要求全部平台成功；其中启用的 TestFlight 上传可在其他平台完成前执行。
+独立 TestFlight 上传只依赖 Studio 验证和所选平台的构建与检查，不创建 GitHub Release。全平台发行要求全部平台及已启用的 TestFlight 上传成功。
+
+### macOS TestFlight
+
+首次启用时，在 App Store Connect 的 Studio 应用中添加 macOS 平台，确认团队和 API 密钥可以访问该应用。沿用 iOS 的 `APPLE_DEVELOPMENT_TEAM`、`APPLE_API_ISSUER`、`APPLE_API_KEY`、`APPLE_API_KEY_BASE64`，应用签名直接复用 `IOS_CERTIFICATE` 和 `IOS_CERTIFICATE_PASSWORD`，其中的身份必须是带私钥的 Apple Distribution。旧版 iOS Distribution 证书仅适用于 iOS。无需重新导出已有的 Apple Distribution 证书。
+
+在 GitHub Actions 中为 Mac 新增以下 Secrets。
+
+| Secret | 内容 |
+| --- | --- |
+| `MACOS_INSTALLER_CERTIFICATE` | 将 Mac Installer Distribution 证书及其私钥导出为有密码的 `.p12`，填入文件的 Base64 编码 |
+| `MACOS_INSTALLER_CERTIFICATE_PASSWORD` | 上述 `.p12` 的导出密码 |
+| `MACOS_PROVISION_PROFILE` | 为该 App ID 和 iOS 流水线使用的同一张 Apple Distribution 证书生成的 Mac App Store 分发描述文件（`.provisionprofile`）的 Base64 编码 |
+
+在 Studio 工作流选择 `target=macos`。不勾选 `publish` 时使用临时签名验证通用应用、沙盒和打包，不读取发布密钥。涉及发布脚本、原生工程、NativeShell 或工作流的 PR 也运行这项检查。从已验证的 `main` 勾选 `publish` 后，CI 使用分发证书签名并上传。仓库变量 `STUDIO_UPLOAD_MACOS_TESTFLIGHT=true` 可为 Studio 代码推送到 `main` 和全平台正式发行开启自动上传，默认关闭，与 iOS 开关独立。
+
+Mac 构建号跨版本递增。CI 只查询 macOS 构建及待处理的上传记录，检查签名应用的标识、版本、构建号和两种架构，并等待 Apple 将对应的 macOS 构建标为 `VALID`。测试组沿用 App Store Connect 配置。首次分发时检查出口合规问题和测试组是否已获得该构建，外部测试可能需要 Beta 审核。
+
+TestFlight 版由 Apple 管理更新，禁用 GitHub 更新检查和安装命令。Mac 沙盒的数据目录可能与 DMG 版不同。切换前先提交或备份本地改动，安装后如有需要重新选择工作区目录并授权。
+
+### iOS TestFlight
 
 iOS 构建与 TestFlight 上传使用 GitHub Actions 的 `xcode-27` runner 和 Xcode 27.2。为满足 Apple 自 2027 年 4 月起的提交要求，CI 在构建前检查设备 SDK，并在上传前从签名 IPA 的 `Info.plist` 读取 `DTSDKName`；两处均要求 iPhoneOS SDK 27 或更高版本。启动验收在独立的 `macos-15` runner 上，将同一提交用 Xcode 27.2 编译的模拟器 App 安装到 iOS 26 模拟器，检查浅色和深色界面。
 
@@ -56,7 +77,7 @@ iOS 构建与 TestFlight 上传使用 GitHub Actions 的 `xcode-27` runner 和 X
 
 ## App 更新体验
 
-原生 App 启动 3 秒后检查；保持打开时每 6 小时检查一次，恢复到前台也按该间隔判断。检查使用 GitHub 的公开 Release API，与用户连接的内容仓库无关，不发送内容仓库凭据。
+除 macOS TestFlight 版外，原生 App 启动 3 秒后检查，保持打开时每 6 小时检查一次，恢复到前台也按该间隔判断。检查使用 GitHub 的公开 Release API，与用户连接的内容仓库无关，不发送内容仓库凭据。
 
 - 仅检查当前发行仓库的 `studio-v` 稳定版本，有完成标记才提示。
 - 自动检查网络失败不打断写作；连接页展开「WonderShine Studio」后可查看版本、手动检查更新。

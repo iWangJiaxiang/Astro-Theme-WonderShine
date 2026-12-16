@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { appStoreConnectClient } from './app-store-connect.mjs';
 import { stableVersion } from './context.mjs';
 
-export async function nextTestFlightBuildNumber(get, bundle, version) {
+export async function nextTestFlightBuildNumber(get, bundle, version, platform = 'IOS') {
   const apps = await get('apps', { 'filter[bundleId]': bundle, limit: '1' });
   const app = apps.data[0]?.id;
   if (!app) throw new Error('App Store Connect could not find the Studio app');
@@ -16,7 +16,8 @@ export async function nextTestFlightBuildNumber(get, bundle, version) {
       for (const item of page.data) {
         const number = item.attributes[field];
         if (typeof number !== 'string' || !/^\d+(?:\.\d+){0,2}$/.test(number)) {
-          throw new Error('App Store Connect returned an invalid iOS build number');
+          const name = platform === 'MAC_OS' ? 'macOS' : 'iOS';
+          throw new Error(`App Store Connect returned an invalid ${name} build number`);
         }
         // The next integer after a legacy build such as 299.1 is 300.
         highest = Math.max(highest, Number(number.split('.')[0]));
@@ -26,19 +27,24 @@ export async function nextTestFlightBuildNumber(get, bundle, version) {
     }
   }
 
-  await scan('builds', {
+  // macOS build numbers must increase across marketing versions.
+  const builds = {
     'filter[app]': app,
-    'filter[preReleaseVersion.platform]': 'IOS',
-    'filter[preReleaseVersion.version]': version,
+    'filter[preReleaseVersion.platform]': platform,
     'fields[builds]': 'version',
-  }, 'version');
-  // An accepted upload can be visible here before it appears in the builds list.
-  await scan(`apps/${encodeURIComponent(app)}/buildUploads`, {
-    'filter[platform]': 'IOS',
-    'filter[cfBundleShortVersionString]': version,
+  };
+  const uploads = {
+    'filter[platform]': platform,
     'fields[buildUploads]': 'cfBundleVersion',
-  }, 'cfBundleVersion');
-  if (highest >= 9999) throw new Error('TestFlight build numbers are exhausted for this Studio version');
+  };
+  if (platform === 'IOS') {
+    builds['filter[preReleaseVersion.version]'] = version;
+    uploads['filter[cfBundleShortVersionString]'] = version;
+  }
+  await scan('builds', builds, 'version');
+  // An accepted upload can be visible here before it appears in the builds list.
+  await scan(`apps/${encodeURIComponent(app)}/buildUploads`, uploads, 'cfBundleVersion');
+  if (highest >= 9999) throw new Error('TestFlight integer build numbers are exhausted');
   return String(highest + 1);
 }
 
@@ -50,7 +56,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     issuer: process.env.APPLE_API_ISSUER,
     pem: Buffer.from(process.env.APPLE_API_KEY_BASE64, 'base64'),
   });
-  const build = await nextTestFlightBuildNumber(get, identifier, version);
-  appendFileSync(process.env.GITHUB_ENV, `STUDIO_IOS_BUILD_NUMBER=${build}\n`);
-  console.log(`Selected TestFlight build ${version} (${build}).`);
+  const macStore = process.env.STUDIO_PLATFORM === 'macos';
+  const platform = macStore ? 'MAC_OS' : 'IOS';
+  const build = await nextTestFlightBuildNumber(get, identifier, version, platform);
+  const variable = macStore ? 'STUDIO_MACOS_BUILD_NUMBER' : 'STUDIO_IOS_BUILD_NUMBER';
+  appendFileSync(process.env.GITHUB_ENV, `${variable}=${build}\n`);
+  console.log(`Selected ${platform} TestFlight build ${version} (${build}).`);
 }

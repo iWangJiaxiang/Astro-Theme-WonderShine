@@ -1,0 +1,100 @@
+name: Studio Mac App Store
+on:
+  workflow_call:
+    inputs:
+      plan:
+        type: string
+        required: true
+    secrets:
+      APPLE_API_ISSUER:
+        required: false
+      APPLE_API_KEY:
+        required: false
+      APPLE_API_KEY_BASE64:
+        required: false
+      APPLE_DEVELOPMENT_TEAM:
+        required: false
+      IOS_CERTIFICATE:
+        required: false
+      IOS_CERTIFICATE_PASSWORD:
+        required: false
+      MACOS_INSTALLER_CERTIFICATE:
+        required: false
+      MACOS_INSTALLER_CERTIFICATE_PASSWORD:
+        required: false
+      MACOS_PROVISION_PROFILE:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: xcode-27
+    timeout-minutes: 100
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      STUDIO_PLATFORM: macos
+      STUDIO_VERSION: ${{ fromJSON(inputs.plan).version }}
+      STUDIO_RELEASE: ${{ fromJSON(inputs.plan).macTestflight }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ fromJSON(inputs.plan).sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/studio-node
+      - name: Validate Mac App Store signing configuration
+        if: env.STUDIO_RELEASE == 'true'
+        run: node apps/studio/scripts/release/signing-preflight.mjs
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          MACOS_INSTALLER_CERTIFICATE: ${{ secrets.MACOS_INSTALLER_CERTIFICATE }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          MACOS_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_INSTALLER_CERTIFICATE_PASSWORD }}
+          MACOS_PROVISION_PROFILE: ${{ secrets.MACOS_PROVISION_PROFILE }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/studio/src-tauri
+          key: macos-testflight-xcode27.2
+      - name: Select the next Mac TestFlight build number
+        if: env.STUDIO_RELEASE == 'true'
+        run: node apps/studio/scripts/release/testflight-build-number.mjs
+        env:
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+      - run: node apps/studio/scripts/release/version.mjs
+      - uses: ./.github/actions/studio-client
+        with:
+          variant: mac-store
+      - run: node apps/studio/scripts/release/icons.mjs desktop
+      - name: Build a universal Mac App Store application
+        run: |
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+          npm exec -w @wondershine/studio -- tauri build --ci --target universal-apple-darwin --bundles app --features mac-app-store -- --locked
+      - name: Package and verify the sandboxed Mac application
+        run: python3 apps/studio/scripts/release/macos-store.py
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          MACOS_INSTALLER_CERTIFICATE: ${{ secrets.MACOS_INSTALLER_CERTIFICATE }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          MACOS_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_INSTALLER_CERTIFICATE_PASSWORD }}
+          MACOS_PROVISION_PROFILE: ${{ secrets.MACOS_PROVISION_PROFILE }}
+      - uses: actions/upload-artifact@v7.0.2
+        if: env.STUDIO_RELEASE == 'true'
+        with:
+          name: studio-macos-store
+          path: temp/studio-macos/
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 1

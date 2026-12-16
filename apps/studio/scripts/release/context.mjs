@@ -38,10 +38,10 @@ export function checkCanarySource(sha) {
   }
 }
 
-export function releaseContext(eventName, event, fallback, sha, uploadTestflight = false, changedPaths = []) {
+export function releaseContext(eventName, event, fallback, sha, uploadTestflight = false, changedPaths = [], uploadMacTestflight = false) {
   const manual = eventName === 'workflow_dispatch';
   const target = manual ? event.inputs?.target || 'all' : 'all';
-  if (!['all', 'ios', 'studio', 'verify', 'custom'].includes(target)) throw new Error('Unsupported Studio distribution target');
+  if (!['all', 'ios', 'macos', 'studio', 'verify', 'custom'].includes(target)) throw new Error('Unsupported Studio distribution target');
   const publish = eventName === 'release' || (manual && String(event.inputs?.publish) === 'true');
   if (manual && target !== 'custom' && event.inputs?.platforms) {
     throw new Error('Only target custom accepts platforms.');
@@ -53,17 +53,23 @@ export function releaseContext(eventName, event, fallback, sha, uploadTestflight
     throw new Error('Run target studio from main with publish unchecked and version empty');
   }
   if (manual && publish && event.ref !== 'refs/heads/main') throw new Error('Dispatch Studio publishing from main');
-  const autoTestflight = eventName === 'push' && event.ref === 'refs/heads/main' && !event.deleted && uploadTestflight &&
+  const studioPush = eventName === 'push' && event.ref === 'refs/heads/main' && !event.deleted &&
     changedPaths.some(path => path.startsWith('apps/studio/') && !path.endsWith('.md') && !path.includes('/tests/'));
   const release = publish && target === 'all';
+  const iosTestflight = (publish && target === 'ios') || (uploadTestflight && (studioPush || release));
+  const macTestflight = (publish && target === 'macos') || (uploadMacTestflight && (studioPush || release));
   const tag = eventName === 'release' ? event.release?.tag_name : '';
   if (eventName === 'release' && (!tag?.startsWith('studio-v') || event.release?.prerelease || event.release?.draft)) throw new Error('Only stable studio-vX.Y.Z releases are supported');
   if (eventName === 'release' && event.release.target_commitish !== 'main') throw new Error('Studio Release must target main');
   const version = stableVersion(tag ? tag.slice(8) : (manual && event.inputs?.version) || fallback);
   if (publish && version !== fallback) throw new Error('Publish the Studio version committed on main');
-  return { version, tag: `studio-v${version}`, release: String(release), sha, target,
+  return {
+    version, tag: `studio-v${version}`, release: String(release), sha, target,
     webChanged: webInputsChanged(changedPaths),
-    iosRelease: String(publish || autoTestflight), testflight: String(autoTestflight || (publish && (target === 'ios' || uploadTestflight))) };
+    iosRelease: String(release || iosTestflight),
+    testflight: String(iosTestflight),
+    macTestflight: String(macTestflight),
+  };
 }
 
 export function buildPlan(context, paths, platforms) {
@@ -83,15 +89,22 @@ export function buildPlan(context, paths, platforms) {
   } else if (context.target !== 'all') {
     matrix.include = [];
   }
+  const macStoreInputsChanged = (paths ?? []).some(path =>
+    studioWorkflow(path) || path === 'apps/studio/platform/NativeShell.tsx' ||
+    /^apps\/studio\/(scripts\/release|src-tauri)\//.test(path));
+  const macStoreChecks = context.target === 'macos' || context.macTestflight === 'true' ||
+    (context.target === 'all' && macStoreInputsChanged);
   const clients = [];
   if (matrix.include.length) clients.push('desktop');
   if (iosChecks || android) clients.push('mobile');
+  if (macStoreChecks) clients.push('mac-store');
   return {
     clients: JSON.stringify(clients),
     desktop: matrix.include.length > 0,
     desktopMatrix: JSON.stringify(matrix),
     android,
     iosChecks,
+    macStoreChecks,
     webview: checks.webview,
     accessibility: checks.accessibility,
     full: context.target === 'all' && matrix.include.length === 6 && android && iosChecks,
@@ -103,13 +116,14 @@ if (process.argv[1]?.endsWith('/context.mjs')) {
   const pkg = JSON.parse(readFileSync('apps/studio/package.json', 'utf8'));
   const { GITHUB_EVENT_NAME: name, GITHUB_REF: ref, GITHUB_SHA: sha } = process.env;
   const uploadTestflight = process.env.STUDIO_UPLOAD_TESTFLIGHT === 'true';
+  const uploadMacTestflight = process.env.STUDIO_UPLOAD_MACOS_TESTFLIGHT === 'true';
   let paths = null;
   if (name === 'push' && !event.deleted) paths = pushPaths(event.before, sha, event.forced);
   if (name === 'pull_request') {
     const { base, head } = event.pull_request;
     paths = readPaths(['diff', '--name-only', '--no-renames', '-z', base.sha + '...' + head.sha]);
   }
-  const context = releaseContext(name, { ...event, ref }, pkg.version, sha, uploadTestflight, paths ?? []);
+  const context = releaseContext(name, { ...event, ref }, pkg.version, sha, uploadTestflight, paths ?? [], uploadMacTestflight);
   const plan = buildPlan(context, paths, event.inputs?.platforms);
   const outputs = { ...context, ...plan };
   for (const [key, value] of Object.entries(outputs)) {
@@ -118,12 +132,13 @@ if (process.argv[1]?.endsWith('/context.mjs')) {
   const platforms = JSON.parse(plan.desktopMatrix).include.map(entry => entry.platform);
   if (plan.android) platforms.push('android');
   if (plan.iosChecks) platforms.push('ios');
+  if (plan.macStoreChecks) platforms.push('macos');
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
       `### Studio ${context.version} · ${context.target}`,
       `Commit ${sha}`,
       `Platforms: ${platforms.join(', ') || 'verification only'}`,
-      `Full matrix: ${plan.full} · TestFlight: ${context.testflight} · Release: ${context.release}`,
+      `Full matrix: ${plan.full} · iOS TestFlight: ${context.testflight} · Mac TestFlight: ${context.macTestflight} · Release: ${context.release}`,
     ].join('\n\n') + '\n');
   }
 }

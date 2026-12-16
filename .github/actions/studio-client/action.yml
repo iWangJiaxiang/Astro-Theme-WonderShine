@@ -3,7 +3,7 @@ description: Use the versioned client built in this run instead of invoking Vite
 inputs:
   variant:
     required: true
-    description: desktop or mobile
+    description: desktop, mobile or mac-store
 runs:
   using: composite
   steps:

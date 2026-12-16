@@ -1,4 +1,4 @@
-#[cfg(desktop)]
+#[cfg(all(desktop, not(feature = "mac-app-store")))]
 mod desktop_update;
 mod cnb_account;
 mod native_review;
@@ -26,12 +26,18 @@ pub fn run() {
     let context = native_smoke::configure(context);
     #[cfg(target_os = "android")]
     let builder = builder.plugin(tauri_plugin_studio_apk::init());
-    #[cfg(desktop)]
+    #[cfg(all(desktop, not(feature = "mac-app-store")))]
     let builder = builder.manage(desktop_update::Downloaded::default())
         .plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(mobile)]
     let builder = builder.invoke_handler(tauri::generate_handler![cnb_account::cnb_account_get, native_review::native_review_owner, native_workspace_stat::native_workspace_stat, mobile_git::mobile_git]);
-    #[cfg(not(mobile))]
+    #[cfg(all(desktop, feature = "mac-app-store"))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        cnb_account::cnb_account_get,
+        native_review::native_review_owner,
+        native_workspace_stat::native_workspace_stat,
+    ]);
+    #[cfg(all(desktop, not(feature = "mac-app-store")))]
     let builder = builder.invoke_handler(tauri::generate_handler![cnb_account::cnb_account_get, native_review::native_review_owner, native_workspace_stat::native_workspace_stat, desktop_update::download_studio_update, desktop_update::install_studio_update]);
     let builder = builder
         .manage(native_review::ReviewOwnership::default())
