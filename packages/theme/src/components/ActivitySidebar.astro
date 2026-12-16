@@ -3,12 +3,11 @@ import {dateTitle} from '../lib/date-display';
 import {activityIndex,formatDateTime,plain} from '../lib/queries';
 import {siteFeedFilenames} from '../lib/feed-config';
 import {archiveUrl,localeHome,t} from '../lib/locale';
-const {site,lang,current}=Astro.props;
+const {site,lang,current,sections,timelineFeed}=Astro.props;
 const {summary} = activityIndex(site, lang);
 const home = localeHome(lang, site);
 const recent=summary.recent.filter(thread=>thread.url!==current);
 const names=siteFeedFilenames(site.config,lang);
-const timelineFeed = ['timeline.xml', 'rss.xml', 'atom.xml'].find(name => names.includes(name));
 const feeds = names.filter(name => name === timelineFeed || name === 'articles.xml' || name === 'threads.xml');
 const tr=(key:string,count?:number)=>t(key,lang,site,'activity',count);
 ---
@@ -16,8 +15,8 @@ const tr=(key:string,count?:number)=>t(key,lang,site,'activity',count);
   <h2>{tr('overview')}</h2>
   <div class="activity-counts">
     <a href={archiveUrl(site,lang)}><strong>{summary.articleCount}</strong>{tr('article')}</a>
-    <a href={`${home}threads/`}><strong>{summary.threadCount}</strong>{tr('threads')}</a>
-    <a href={`${home}topics/`}><strong>{summary.topics.length}</strong>{tr('topics')}</a>
+    <a href={sections.threads}><strong>{summary.threadCount}</strong>{tr('threads')}</a>
+    <a href={sections.topics}><strong>{summary.topics.length}</strong>{tr('topics')}</a>
   </div>
   {recent.length>0&&<><h3>{tr('recent')}</h3>
    <ul class="activity-recent">{recent.map(thread=><li><a href={thread.url}>{thread.title||plain(thread.html).slice(0,80)||tr('thread')}</a><time datetime={thread.date} title={dateTitle(thread.date, site.config.timezone)}>{formatDateTime(thread.date,lang, site.config.timezone)}</time></li>)}</ul></>}

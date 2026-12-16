@@ -493,6 +493,12 @@ export async function checkBrowser(options = demo) {
             };
           });
           assert.ok(Math.abs(edges.left) <= 1 && Math.abs(edges.right) <= 1, JSON.stringify({ name, width, edges }));
+          if (width === 820) {
+            await page.evaluate(() => window.activateDarkMode());
+            await finishLayout();
+            await page.screenshot({path:path.join(screenshots, 'blog-' + name + '-dark.png')});
+            await page.evaluate(() => window.activateLightMode());
+          }
         }
         assert.equal(await page.$eval('#aside-content .card-recent-post .title', link => link.pathname), '/articles/welcome/');
         assert.ok(await page.$('#aside-content .activity-topic-counts a'));
@@ -504,7 +510,34 @@ export async function checkBrowser(options = demo) {
           return [...links].every(link => link.getBoundingClientRect().height > 0) && aside.height > 0 && aside.top >= document.querySelector('.activity-main').getBoundingClientRect().bottom
             && document.documentElement.scrollWidth <= innerWidth;
         }));
-        if (name === 'threads') await page.screenshot({path:path.join(screenshots, 'blog-threads-mobile.png')});
+        if (['threads', 'topics', 'topic'].includes(name)) {
+          await page.screenshot({path:path.join(screenshots, 'blog-' + name + '-mobile.png')});
+        }
+        if (name === 'threads') {
+          assert.ok(await page.$('.activity-shortcuts a[href="/topics/"]'));
+          assert.ok(await page.$('.activity-shortcuts a[href="/timeline/"]'));
+          const copied = await page.$eval('.thread-card [data-copy-thread]', async button => {
+            const original = window.btf.copyText;
+            let url;
+            try {
+              window.btf.copyText = async text => { url = text; return true; };
+              button.click();
+              return !button.hidden && url === button.closest('footer').querySelector('a').href;
+            } finally {
+              window.btf.copyText = original;
+            }
+          });
+          assert.ok(copied, 'Copy the canonical thread URL from its card');
+        }
+        if (name === 'topics') {
+          assert.ok(await page.$('.topic-stats a[href="/topics/t-design/"]'));
+          assert.ok(await page.$('.topic-latest[href="/threads/11111111-2222-4333-8444-555555555555/"]'));
+        }
+        if (name === 'topic') {
+          assert.ok(await page.$('.activity-back[href="/topics/"]'));
+          assert.equal(await page.$('.timeline-links a[href="/topics/t-design/"]'), null);
+          assert.ok(await page.$('.timeline-links a[href="/threads/11111111-2222-4333-8444-555555555555/"]'));
+        }
         await page.$eval('#aside-content', aside => aside.scrollIntoView({behavior:'instant'}));
         await page.screenshot({path:path.join(screenshots, 'blog-' + name + '-sidebar-mobile.png')});
         await page.setViewport({width:1440,height:900});
@@ -640,6 +673,23 @@ export async function checkBrowser(options = demo) {
       assert.equal(new URL(page.url()).pathname, '/timeline/filter/article/');
       assert.ok(await page.$('.timeline-event[data-kind="article"]'));
       assert.equal(await page.$('.timeline-event[data-kind="thread"]'), null);
+      for (const kind of ['article', 'thread']) {
+        const pathName = '/timeline/filter/' + kind + '/';
+        if (kind === 'thread') await page.goto(origin + pathName, {waitUntil: 'load'});
+        assert.equal(await page.$eval('.activity-toolbar a[aria-current="page"]', link => link.pathname), pathName);
+        assert.equal(await page.$eval('.activity-feed', link => link.pathname), '/' + kind + 's.xml');
+        await page.setViewport({width:320, height:844});
+        await finishLayout();
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (kind === 'article') {
+          assert.ok(await page.$eval('.timeline-title', title => title.scrollWidth <= title.clientWidth &&
+            title.clientWidth === title.closest('.timeline-content').clientWidth));
+        }
+        await page.screenshot({path:path.join(screenshots, 'blog-timeline-' + kind + '-mobile.png')});
+        await page.setViewport({width:1440, height:900});
+        await finishLayout();
+        await page.screenshot({path:path.join(screenshots, 'blog-timeline-' + kind + '.png')});
+      }
       await page.setJavaScriptEnabled(true);
       const commentRoutes = [['/threads/', false], [thread, true], ['/zh-CN/threads/', false], ['/zh-CN' + thread, false], ['/articles/welcome/', true], ['/timeline/', false], [thread, true]];
       const checkCommentJump = async (route, expected) => {

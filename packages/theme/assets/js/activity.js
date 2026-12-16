@@ -9,6 +9,14 @@ if (typeof document !== 'undefined') {
     overflowObserver?.disconnect();
     const body = document.getElementById('body-wrap');
     if (body?.dataset.language) document.documentElement.lang = body.dataset.language;
+    document.querySelectorAll('[data-copy-thread]').forEach(button => {
+      if (!window.btf?.copyText) return;
+      button.hidden = false;
+      button.onclick = async () => {
+        const copied = await window.btf.copyText(new URL(button.dataset.copyThread, location.href).href);
+        window.btf.snackbarShow(copied ? GLOBAL_CONFIG.copy.success : GLOBAL_CONFIG.copy.failed);
+      };
+    });
     document.querySelectorAll('[data-overflow-fade]').forEach(node => {
       updateOverflow(node);
       overflowObserver?.observe(node);
