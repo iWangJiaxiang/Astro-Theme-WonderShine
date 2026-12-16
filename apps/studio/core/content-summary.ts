@@ -1,3 +1,4 @@
+import { articleBundle, localizedArticlePath } from '../../../packages/theme/src/lib/article-paths.js';
 import { splitDocument } from './document-frontmatter.js';
 import type { ArticleReference, ArticleSummary, ContentLanguages, Json } from '../shared/types.js';
 import { stringValues } from '../shared/choices.js';
@@ -132,12 +133,18 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
  */
 export function* contentSummarySteps(facts: Iterable<ContentSummaryFacts>, context: ContentSummaryContext): Generator<void, ArticleSummary[]> {
   const summaries: ArticleSummary[] = [];
+  const articleSlugs = new Map<string, string>();
   const languageGroups = new Map<string, string[]>();
   const collectionSections: CollectionSections = new Map();
   const collectionLinks = new Map<ArticleSummary, { slug?: string; path?: string }>();
   for (const fact of facts) {
     const item = projectContentSummary(fact, context);
     summaries.push(item);
+    if (item.lang === context.languages.defaultLanguage && fact.fields?.link.slug) {
+      const bundle = articleBundle(item.path);
+      const slug = fact.fields.link.slug;
+      if (bundle && item.publicPath === `/articles/${bundle.year}/${slug}/`) articleSlugs.set(item.path, slug);
+    }
     if (item.path.startsWith('content/collections/') && fact.fields && !item.error) {
       collectionLinks.set(item, fact.fields.link);
       if (isSection(item)) collectionSections.set(item.path.slice('content/'.length), fact.fields.link);
@@ -154,6 +161,12 @@ export function* contentSummarySteps(facts: Iterable<ContentSummaryFacts>, conte
     yield;
   }
   for (const item of summaries) {
+    const slug = item.translationKey && articleSlugs.get(item.translationKey);
+    if (slug && item.lang) {
+      const bundle = articleBundle(item.path)!;
+      item.publicPath = '/' + localizedArticlePath(bundle.year, slug, item.lang, context.languages.defaultLanguage) + '/';
+      delete item.linkWarning;
+    }
     // Parent sections may appear after their children in a repository listing.
     const link = collectionLinks.get(item);
     if (link && collectionSections.size && link.path === undefined) {

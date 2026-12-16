@@ -1,13 +1,15 @@
 import { IconButton } from '@radix-ui/themes';
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../i18n';
+import { Action } from '../../components/design/Controls';
+import Modal from '../../components/Modal';
 import Icon from '../../components/Icon';
 import styles from './MarkdownSource.module.css';
 
 type Props = {
   attach(field: HTMLTextAreaElement | null): void;
   value: string;
-  autoSize: boolean;
+  embedded?: boolean;
   label: string;
   placeholder: string;
   busy: boolean;
@@ -25,11 +27,13 @@ const formats = [
 
 function fitContent(field: HTMLTextAreaElement) {
   if (!field.clientWidth) return;
+  const scrollTop = field.scrollTop;
   field.style.height = 'auto';
   field.style.height = `${field.scrollHeight}px`;
+  field.scrollTop = scrollTop;
 }
 
-export function MarkdownSource({ attach, value, autoSize, label, placeholder, busy, onChange, onImage }: Props) {
+export function MarkdownSource({ attach, value, embedded, label, placeholder, busy, onChange, onImage }: Props) {
   const t = useTranslation();
   const composing = useRef(false);
   const source = useRef<HTMLTextAreaElement | null>(null);
@@ -38,8 +42,22 @@ export function MarkdownSource({ attach, value, autoSize, label, placeholder, bu
     attach(field);
   }, [attach]);
 
+  const [fullscreen, setFullscreen] = useState(false);
+  const selection = useRef<{ start: number; end: number; scrollTop: number } | null>(null);
+
+  function toggleFullscreen() {
+    const field = source.current;
+    if (!field || composing.current) return;
+    selection.current = {
+      start: field.selectionStart,
+      end: field.selectionEnd,
+      scrollTop: field.scrollTop,
+    };
+    setFullscreen(!fullscreen);
+  }
+
   // Older WebViews lack field-sizing. Reflow on edits and changes in line wrapping.
-  const needsMeasurement = autoSize && !CSS.supports('field-sizing', 'content');
+  const needsMeasurement = !fullscreen && !CSS.supports('field-sizing', 'content');
   useLayoutEffect(() => {
     if (needsMeasurement && source.current) fitContent(source.current);
   }, [value, needsMeasurement]);
@@ -55,6 +73,16 @@ export function MarkdownSource({ attach, value, autoSize, label, placeholder, bu
     observer.observe(field);
     return () => observer.disconnect();
   }, [needsMeasurement]);
+
+  useLayoutEffect(() => {
+    const field = source.current;
+    const saved = selection.current;
+    if (!field || !saved) return;
+    if (!fullscreen) field.focus({ preventScroll: true });
+    field.setSelectionRange(saved.start, saved.end);
+    field.scrollTop = saved.scrollTop;
+    selection.current = null;
+  }, [fullscreen]);
 
   function format(prefix: string, suffix: string) {
     const field = source.current;
@@ -73,7 +101,7 @@ export function MarkdownSource({ attach, value, autoSize, label, placeholder, bu
     else field.setSelectionRange(start + prefix.length, end + prefix.length);
   }
 
-  return <div className={styles.writing}>
+  const writing = <div className={styles.writing}>
     <textarea
       ref={connect}
       value={value}
@@ -108,4 +136,31 @@ export function MarkdownSource({ attach, value, autoSize, label, placeholder, bu
       </IconButton>
     </div>
   </div>;
+
+  if (!embedded) return writing;
+  if (fullscreen) {
+    return (
+      <Modal className={styles.fullscreen} label={label} initialFocus="textarea" onCancel={toggleFullscreen}>
+        <header>
+          <strong>{label}</strong>
+          <Action tone="quiet" icon="minimize" onClick={toggleFullscreen}>{t('退出全屏')}</Action>
+        </header>
+        {writing}
+      </Modal>
+    );
+  }
+  return (
+    <div className={styles.compact}>
+      <Action
+        tone="quiet"
+        icon="maximize"
+        className={styles.expand}
+        aria-label={t('全屏编辑')}
+        title={t('全屏编辑')}
+        aria-haspopup="dialog"
+        onClick={toggleFullscreen}
+      />
+      {writing}
+    </div>
+  );
 }

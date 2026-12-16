@@ -1,3 +1,4 @@
+import { articleBundle, localizedArticlePath } from './article-paths';
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { siteTimeZone } from './date-display';
@@ -271,6 +272,16 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
   const byGroup = new Map<string, Document[]>();
   for (const doc of all) {
     const group = filenameInfo(doc.relativePath, languages, defaultLanguage).group;
+    // Resolve the shared slug before rendering links or assigning bundle assets.
+    const bundle = articleBundle(group);
+    const original = bundle && bySource.get(group);
+    const originalSlug = original?.frontmatter.slug;
+    if (bundle && typeof originalSlug === 'string' && originalSlug &&
+        original?.path === canonicalPath(localizedArticlePath(bundle.year, originalSlug, defaultLanguage, defaultLanguage))) {
+      doc.slug = originalSlug;
+      doc.path = canonicalPath(localizedArticlePath(bundle.year, originalSlug, doc.lang, defaultLanguage));
+      doc.url = doc.path;
+    }
     byGroup.set(group, [...(byGroup.get(group) || []), doc]);
     let directory = path.posix.dirname(doc.relativePath);
     if (doc.kind === 'section') directory = path.posix.dirname(directory);

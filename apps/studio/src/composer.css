@@ -17,11 +17,17 @@
 .thread-composer .composer-mode-tabs button.active { color: var(--wjx-fontcolor); background: var(--form-surface); box-shadow: none; }
 .thread-composer .composer-mode-tabs button:hover:not(:disabled) { color: var(--wjx-theme); }
 .thread-composer .composer-mode-tabs > .muted { font-size: 10px; font-variant-numeric: tabular-nums; }
-.thread-composer .markdown-source {
-  display: block; min-height: 142px; height: 142px; max-height: 50vh;
-  padding: 19px 26px 20px; border: 0; border-radius: 0; outline: 0;
-  background: transparent; color: var(--wjx-fontcolor); font-family: inherit;
-  font-size: 16px; line-height: 1.85; box-shadow: none;
+.thread-composer .writing-card .markdown-source {
+  field-sizing: content;
+  height: auto;
+  min-height: calc(4lh + 28px);
+  max-height: max(4lh + 28px, 50dvh);
+  overflow-y: auto;
+  resize: none;
+  padding: 14px 50px 14px 14px;
+  border-radius: inherit;
+  background: transparent;
+  font: 16px/1.85 var(--studio-font);
 }
 .markdown-source::placeholder { color: var(--studio-muted); opacity: 1; }
 .thread-composer .markdown-preview { padding: 18px 26px; min-height: 142px; }
@@ -68,12 +74,10 @@
 .thread-composer .composer-file { padding: 0; flex-basis: 100%; }
 .thread-composer .composer-file .path-label { margin: 0; line-height: 1.4; }
 @media(min-width:1600px) {
-  .thread-composer .markdown-source { min-height: 160px; height: 160px; }
   .thread-composer .composer-heading { padding-top: 22px; }
 }
 @media(max-height:700px) and (min-width:1000px) {
   .thread-composer .composer-heading { padding-top: 13px; }
-  .thread-composer .markdown-source { min-height: 102px; height: 102px; }
   .thread-composer .composer-footer { padding-block: 11px 13px; }
 }
 @media (max-width: 480px) {
@@ -100,7 +104,7 @@
   background: transparent;
   border-radius: 0;
 }
-.thread-properties-heading { display: flex; align-items: center; gap: 10px; }
+.thread-properties-heading { margin-inline-end: auto; display: flex; align-items: center; gap: 10px; }
 .thread-properties-heading h3 { margin: 0; font-size: 13px; font-weight: 650; }
 .thread-properties-fields, .thread-properties-switches { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; }
 .thread-properties-panel .thread-title-field { grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: center; }
@@ -155,7 +159,6 @@
 @media (max-width: 360px) and (max-height: 640px) {
   .page-heading:has(+ .thread-composer) { gap: 10px; margin-bottom: 12px; }
   .page-heading:has(+ .thread-composer) h1 { font-size: 20px; }
-  .thread-composer .markdown-source { min-height: 80px; height: 80px; padding: 10px 16px; }
 }
 
 @media (max-width: 480px) {
@@ -215,10 +218,10 @@
 }
 @media (max-width: 359px) {
   .thread-composer .composer-tools {
-    grid-template-columns: var(--studio-touch-target) repeat(2, minmax(0, 1fr)) var(--studio-touch-target) 26%;
+    grid-template-columns: var(--studio-touch-target) repeat(2, minmax(0, 1fr)) var(--studio-touch-target) 86px;
     margin-inline: 8px;
   }
-  .thread-composer .composer-tools > .composer-tool:first-child .tool-label {
+  .thread-composer .composer-tools :is(.choice-value, .composer-tool .tool-label) {
     position: absolute;
     width: 1px;
     height: 1px;

@@ -243,7 +243,6 @@
 .embedded-editor .language-version-bar > .muted:last-child { font-size: 10px; margin-left: auto; }
 .embedded-editor .editor-layout { display: block; }
 .embedded-editor .writing-card { box-shadow: none; border: 0; border-radius: 0; }
-.embedded-editor .markdown-source { min-height: 132px; height: 132px; max-height: 55vh; padding: 17px 22px; font-size: 14px; }
 .embedded-editor .markdown-preview { min-height: 132px; padding: 17px 22px; }
 .embedded-editor .editor-tabs { padding: 4px 14px; border-top: 1px solid var(--studio-line); }
 .embedded-editor .editor-tabs button { padding: 6px 9px; }
@@ -276,9 +275,8 @@
 .external-reference-fields { flex: 1; padding: 24px; overflow: auto; }
 .external-reference-fields .field + .field { margin-top: 18px; }
 .library-toolbar { flex-wrap: wrap; gap: 12px; }
-@media(min-width:1600px) { .embedded-editor .markdown-source { height: 160px; } }
 @media(max-width:900px) { .composer-fields,.embedded-editor .metadata-card { grid-template-columns: 1fr; } .composer-heading { flex-wrap: wrap; } }
-@media(max-height:700px) and (min-width:1000px) { .thread-library > .page-heading { margin-bottom: 16px; } .composer-heading { padding-block: 12px; } .embedded-editor .markdown-source { height: 100px; min-height: 100px; } }
+@media(max-height:700px) and (min-width:1000px) { .thread-library > .page-heading { margin-bottom: 16px; } .composer-heading { padding-block: 12px; } }
 .composer-unsaved { padding: 10px 22px; font-size: 12px; border-bottom: 1px solid var(--studio-line); }
 .composer-unsaved .row { padding-top: 10px; max-height: 130px; overflow: auto; }
 .composer-unsaved .secondary { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -290,19 +288,16 @@
 .composer-heading h2 { margin: 0; }
 .embedded-editor .language-versions { padding-block: 6px; }
 .embedded-editor .language-version-tabs button { padding: 5px 11px; }
-.embedded-editor .markdown-source { min-height: 112px; height: 112px; }
 .composer-fields .choice-field:has(.choice-options) .selected-choices { display: none; }
 .embedded-editor .article-references { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-block: 6px; }
 .embedded-editor .reference-chips { margin: 0; }
 .embedded-editor .writing-card > .list-footer { display: none; }
 .composer-footer { padding-block: 10px; }
 .composer-file { padding-bottom: 8px; }
-@media(min-width:1600px) { .embedded-editor .markdown-source { height: 140px; } }
 @media(max-height:700px) and (min-width:1000px) {
   .thread-library > .page-heading > div > .muted { display: none; }
   .thread-library > .page-heading h1 { margin: 0; font-size: 25px; }
   .composer-heading { padding-block: 9px; }
-  .embedded-editor .markdown-source { min-height: 80px; height: 80px; }
   .composer-footer { padding-block: 8px; }
 }
 

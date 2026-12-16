@@ -5,8 +5,8 @@ import { patchToml, splitDocument } from '../../server/content.ts';
 import { chooser } from './controls.mjs';
 import { openImagePicker } from './image-picker.mjs';
 
-export async function checkMedia({ page, base, theme, screenshots, click, heading, fill }) {
-  const shared = 'public/img/媒体 配图.webp', local = 'content/articles/studio-browser-test/封面 配图.webp';
+export async function checkMedia({ page, base, theme, articleFolder, screenshots, click, heading, fill }) {
+  const shared = 'public/img/媒体 配图.webp', local = `${articleFolder}/封面 配图.webp`;
   await mkdir(base + '/site/public/img', { recursive: true });
   await cp(theme + '/public/img/logo.webp', base + '/site/' + shared);
   await cp(theme + '/public/img/logo.webp', base + '/site/' + local);
@@ -112,8 +112,8 @@ export async function checkMedia({ page, base, theme, screenshots, click, headin
   assert.equal(parse(await readFile(base + '/site/config.toml', 'utf8')).extra.about.photos[0].url, '/img/媒体 配图.webp');
 
   await click('文章'); await heading('文章');
-  await page.waitForSelector('.content-row[data-path="content/articles/studio-browser-test/index.md"]');
-  await page.click('.content-row[data-path="content/articles/studio-browser-test/index.md"]'); await page.waitForSelector('.markdown-source');
+  await page.waitForSelector(`.content-row[data-path="${articleFolder}/index.md"]`);
+  await page.click(`.content-row[data-path="${articleFolder}/index.md"]`); await page.waitForSelector('.markdown-source');
   // A previously conflicted writing draft is intentionally left untouched unless restored.
   await chooseImage('extra.cover', local);
   assert.equal(await page.$eval('[name="extra.cover"]', el => el.value), '封面 配图.webp');
@@ -125,7 +125,7 @@ export async function checkMedia({ page, base, theme, screenshots, click, headin
   await page.waitForSelector(`dialog.media-dialog[open] [data-media-path="${shared}"]`);
   await page.click(`dialog.media-dialog[open] [data-media-path="${shared}"]`); await click('使用这张图片');
   await click('本地保存'); await page.waitForSelector('.editor-page > .notice.success');
-  const saved = splitDocument(await readFile(base + '/site/content/articles/studio-browser-test/index.md', 'utf8'));
+  const saved = splitDocument(await readFile(base + `/site/${articleFolder}/index.md`, 'utf8'));
   assert.equal(parse(saved.header).extra.cover, '封面 配图.webp');
   assert.equal(parse(saved.header).extra.global_cover, '/img/媒体 配图.webp');
   assert.match(saved.body, /!\[媒体 配图.webp\]\(\/img\/%E5%AA%92%E4%BD%93%20%E9%85%8D%E5%9B%BE.webp\)/);
