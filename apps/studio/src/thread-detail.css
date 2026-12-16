@@ -1,5 +1,5 @@
 /* Reading has its own rhythm; editing keeps the compact form layout. */
-.thread-detail-page { max-width: var(--studio-reading-width); margin-inline: auto; }
+.thread-detail-page { max-width: var(--studio-page-width); margin-inline: auto; }
 .thread-detail-page .detail-back { margin: 0 0 20px; padding-left: 0; color: var(--studio-muted); }
 .thread-detail-page .page-heading { margin-bottom: 22px; }
 .detail-language-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-bottom: 24px; border-bottom: 1px solid var(--studio-line); }

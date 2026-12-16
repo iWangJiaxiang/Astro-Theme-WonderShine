@@ -36,7 +36,12 @@ html[data-pointer-focus] :focus {
 /* The app bar already names this page. Retain its heading as the focus target. */
 .studio-shell:has(.topbar-title) .media-library > .page-heading,
 .studio-shell .workspace-panel > .page-heading:not(:has(button)),
-.studio-shell .thread-library > .page-heading:has(.row:empty) {
+.studio-shell .content-library > .library-heading:not(:has(p)),
+.studio-shell .content-library .library-heading h1,
+.studio-view > .cover-tool > .ws-heading,
+.studio-view > .guide-page .guide-heading,
+.studio-view > .settings-page:not(.embedded-settings) > .page-heading h1,
+.studio-view > .settings-page:not(.embedded-settings) > .page-heading:not(:has(.settings-languages, p, button)) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -49,7 +54,7 @@ html[data-pointer-focus] :focus {
 /* Navigation targets are programmatically focusable, not form controls. Keep a
    visible focus cue without inheriting the browser's black input-like border. */
 .main-content h1[tabindex="-1"]:focus-visible,
-.main-shell:has(:is(.media-library, .thread-library, .workspace-panel) > .page-heading h1:focus-visible) .topbar-title {
+.main-shell:has(:is(.media-library, .content-library, .settings-page, .workspace-panel) > .page-heading h1:focus-visible) .topbar-title {
   outline: none;
   text-decoration: underline var(--wjx-theme) 2px;
   text-underline-offset: .15em;
@@ -214,7 +219,7 @@ html[data-compact-viewport] .ai-assistant-body { overflow: visible; }
 }
 /* Leave space for the focused field on short phones and resizing WebViews. */
 @media (max-height: 600px) and (pointer: coarse) {
-  .main-shell:has(.main-content :is(input:not([type=checkbox], [type=radio]), textarea, [contenteditable=true]):focus) .mobile-tabbar {
+  .main-shell:has(:is(.main-content, .page-actions) :is(input:not([type=checkbox], [type=radio]), textarea, [contenteditable=true]):focus) .mobile-tabbar {
     visibility: hidden;
   }
 }
@@ -254,14 +259,27 @@ html:has(.studio-shell[data-swipe-back]) { overscroll-behavior-x: contain; }
 }
 .more-page .studio-preferences > summary { padding: 12px; font-size: .8125rem; font-weight: 600; }
 .more-page .preference-controls {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px;
-  background: var(--studio-line); border-top: 1px solid var(--studio-line);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr));
+  gap: 4px;
+  padding: 6px;
+  border-block: 1px solid var(--studio-line);
 }
 .more-page .preference-controls > * {
-  display: flex; align-items: center; justify-content: flex-start; gap: 8px;
-  margin: 0; padding: 8px 12px; min-width: 0; background: var(--studio-card);
-  font-size: .8125rem; text-align: start;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 8px;
+  min-width: 0;
+  min-height: var(--studio-touch-target, 44px);
+  border-radius: 10px;
+  font-size: .8125rem;
+  text-align: start;
 }
+.more-page .preference-controls .language-switcher { padding-block: 0; }
+.more-page .preference-group > .native-version { padding: 0 12px 12px; }
 .more-page .preference-controls > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (max-width: 480px) {
   .more-groups > nav > button:last-child:nth-child(odd) { grid-column: 1 / -1; }

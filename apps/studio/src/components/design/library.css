@@ -1,60 +1,21 @@
 .content-library .library-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 40%) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
+  gap: 8px;
 }
 .library-heading > h1 {
+  flex: 1;
   min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
 }
-.content-library .library-heading > .row {
-  grid-column: -2;
-  width: auto;
-  flex-wrap: nowrap;
-  gap: 6px;
-}
 .library-heading p {
-  grid-column: 1 / -1;
+  width: 100%;
   margin: 0;
 }
-@media (max-width: 960px) {
-  .content-library .library-heading {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-  .library-heading > .row {
-    grid-row: 1;
-  }
-  .library-heading .search-box {
-    grid-column: 1 / -1;
-  }
-}
-@media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
-  .studio-shell .library-heading {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .studio-shell .library-heading .search-box {
-    grid-column: 1;
-  }
-  .studio-shell .library-heading > .row {
-    grid-row: auto;
-  }
-}
-@media (max-width: 380px) {
-  .studio-shell .library-heading:lang(en) .primary {
-    padding-inline: 12px;
-  }
-  .studio-shell .library-heading:lang(en) .primary svg {
-    display: none;
-  }
-}
-.library-heading > .row {
-  margin-inline-start: auto;
+.library-heading .search-box:not(.collapsed-search) {
+  width: min(100%, 212px);
 }
 .library-heading h1:focus:not(:focus-visible) {
   outline: 0;
@@ -79,11 +40,9 @@
   padding: 12px 22px;
   gap: 6px 14px;
 }
-.content-library .search-box {
+.content-library .search-box:not(.collapsed-search) {
   gap: 0;
   min-width: 0;
-  width: 100%;
-  max-width: none;
   padding-inline: 4px;
   min-height: 44px;
   box-shadow: none;
@@ -296,9 +255,6 @@
 @container library (max-width: 810px) {
   .list-card .library-toolbar {
     padding: 10px 16px;
-  }
-  .list-card .search-box {
-    flex-basis: 100%;
   }
   .list-card .library-row {
     padding-inline: 16px;

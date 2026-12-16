@@ -204,7 +204,7 @@ export async function checkRootModals({ page, origin, password, screenshots, out
   try {
     await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
     await clickText(page, '.sidebar nav button', '页面');
-    await clickText(page, '.page-heading button', '新建页面');
+    await clickText(page, '.topbar .library-create', '新建页面');
     await page.waitForSelector(creation);
     assert.equal(await page.$eval(creation, node => node.matches(':modal') && !!document.getElementById(node.getAttribute('aria-labelledby'))), true);
     await page.waitForFunction(selector => document.activeElement?.matches(selector), {}, title);
@@ -221,7 +221,7 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     await pressTab(page);
     assert.equal(await page.$eval(slug, node => node === document.activeElement), true, 'Ordinary Tab still advances from title to slug');
     // Attempt background focus and an actual backdrop hit, not a synthetic click.
-    await page.$eval('.content-library .search-box input', node => node.focus());
+    await page.$eval('.topbar .search-trigger', node => node.focus());
     await containsFocus(page, creation);
     await page.mouse.click(2, 2);
     assert.ok(await page.$(creation));
@@ -248,10 +248,10 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     await page.keyboard.press('Escape');
     await page.waitForSelector(creation, { hidden: true });
     assert.equal(await page.evaluate(() => window.closedCreationNode.isConnected || window.closedCreationNode.open), false, 'Unmount must close the retained node even after its ref clears');
-    await page.waitForFunction(() => document.activeElement?.matches('.page-heading .primary'));
+    await page.waitForFunction(() => document.activeElement?.matches('.topbar .library-create'));
     await pressTab(page);
     assert.equal(await page.evaluate(() => document.hasFocus() && document.activeElement !== document.body && !window.closedCreationNode.contains(document.activeElement)), true, 'Disposed owner cannot trap background keyboard focus');
-    await clickText(page, '.page-heading button', '新建页面');
+    await clickText(page, '.topbar .library-create', '新建页面');
     await page.waitForSelector(creation);
     assert.equal(await page.$eval(title, node => node.value), 'Unfinished modal title');
     assert.equal(await page.$eval(slug, node => node.value), 'unfinished-modal-slug');
@@ -259,7 +259,7 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     // Explicit cancellation has exactly the same resume semantics as Escape.
     await clickText(page, `${creation} .card-heading button`, '取消');
     await page.waitForSelector(creation, { hidden: true });
-    await clickText(page, '.page-heading button', '新建页面');
+    await clickText(page, '.topbar .library-create', '新建页面');
     await page.waitForSelector(creation);
     assert.equal(await page.$eval(title, node => node.value), 'Unfinished modal title');
     // Owner state can disappear while a portalled child is in the top layer.
@@ -273,8 +273,8 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     });
     await page.waitForFunction(() => !window.closedCreationNode.isConnected && !window.orphanedChoiceNode.isConnected);
     assert.equal(await page.evaluate(() => window.closedCreationNode.open || window.orphanedChoiceNode.open), false, 'Parent unmount must close both retained native nodes');
-    await page.waitForFunction(() => document.activeElement?.matches('.page-heading .primary'));
-    await clickText(page, '.page-heading button', '新建页面');
+    await page.waitForFunction(() => document.activeElement?.matches('.topbar .library-create'));
+    await clickText(page, '.topbar .library-create', '新建页面');
     await page.waitForSelector(creation);
     assert.equal(await page.$eval(title, node => node.value), 'Unfinished modal title');
     await tabBoundary(page, creation, '.card-heading button', 'button.primary.wide');

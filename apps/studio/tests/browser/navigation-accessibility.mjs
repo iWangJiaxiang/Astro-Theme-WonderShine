@@ -226,9 +226,9 @@ async function checkTouchNavigation(page, screenshots) {
     await waitForMobileNavigation(phone);
     await phone.tap(tab('media'));
     await active('media');
-    await phone.tap('.media-search input');
+    await phone.tap('.topbar .search-trigger');
     assert.equal(await phone.$eval('.mobile-tabbar', node => getComputedStyle(node).visibility), 'hidden');
-    await phone.$eval('.media-search input', node => node.blur());
+    await phone.$eval('.topbar .search-box input', node => node.blur());
     await phone.tap(tab('article'));
     await active('article');
     await phone.screenshot({ path: `${screenshots}/phone-navigation-landscape.png` });
@@ -250,17 +250,17 @@ async function checkTouchNavigation(page, screenshots) {
       await phone.waitForFunction(() => scrollY > 24);
       const pinned = await phone.evaluate(() => {
         const header = document.querySelector('.topbar').getBoundingClientRect();
-        const theme = document.querySelector('.topbar .visit-site').getBoundingClientRect();
+        const save = document.querySelector('.topbar .save-button-toggle').getBoundingClientRect();
         const bar = document.querySelector('.mobile-tabbar').getBoundingClientRect();
         return {
           top: header.top, height: header.height,
-          canTap: !!document.elementFromPoint(theme.x + theme.width / 2, theme.y + theme.height / 2)?.closest('.topbar .visit-site'),
-          actionsTop: document.querySelector('.settings-page > .page-heading').getBoundingClientRect().top,
+          canTap: !!document.elementFromPoint(save.x + save.width / 2, save.y + save.height / 2)?.closest('.topbar .save-button-toggle'),
+          actionsTop: save.top, actionsBottom: save.bottom,
           bottom: bar.height ? bar.bottom : null,
         };
       });
       assert.ok(Math.abs(pinned.top) <= 1 && pinned.canTap, `Scrolled header at ${width} stays visible and touchable`);
-      assert.ok(pinned.actionsTop >= pinned.height - 1, `Settings actions clear the header at ${width}`);
+      assert.ok(pinned.actionsTop >= pinned.top && pinned.actionsBottom <= pinned.top + pinned.height, `Settings actions stay inside the header at ${width}`);
       assert.equal(pinned.bottom, width <= 1024 ? height : null);
       await phone.screenshot({ path: `${screenshots}/scrolled-settings-${width}.png` });
     }

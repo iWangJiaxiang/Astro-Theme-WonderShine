@@ -1,3 +1,4 @@
+import { transitionPage } from './components/ViewTransition';
 import { Action } from './components/design/Controls';
 import { listenForMobileBack } from './mobile-back';
 import { Dashboard } from './features/home/Dashboard';
@@ -34,7 +35,7 @@ import {
   ViewTransition,
 } from './components';
 import { navigation, primaryNavigation, studioMenuGroups } from './components/design/navigation';
-import { NavigationGitSync, NavigationRefresh, RefreshHost, type GitSyncAction } from './navigation-refresh';
+import { NavigationGitSync, NavigationRefresh, PageActionHost, RefreshHost, type GitSyncAction } from './navigation-refresh';
 import { LegacyRecovery } from '../platform/LegacyRecovery';
 import { configureSaving } from './save-preferences';
 import type { SaveCapabilities } from '../shared/save';
@@ -91,6 +92,7 @@ function App(props: Props) {
     }[];
   };
   const [navigationGit, setNavigationGit] = useState<GitSyncAction | null>(null);
+  const [pageActionHost, setPageActionHost] = useState<HTMLDivElement | null>(null);
   const [refreshHost, setRefreshHost] = useState<HTMLSpanElement | null>(null);
   type EditorView = {
     editorId?: string;
@@ -584,11 +586,13 @@ function App(props: Props) {
     const last = previous.current.at(-1);
     if (last && positionKey(last.view, last.doc) === positionKey(destination.view, destination.doc))
       previous.current.pop();
-    setDocument(destination.doc);
-    setView(destination.view);
-    dirty.current = false;
-    viewportPosition.enter(positionKey(destination.view, destination.doc), true);
-    if (!destination.doc && destination.view === 'home') void loadArticles();
+    transitionPage(() => {
+      setDocument(destination.doc);
+      setView(destination.view);
+      dirty.current = false;
+      viewportPosition.enter(positionKey(destination.view, destination.doc), true);
+      if (!destination.doc && destination.view === 'home') void loadArticles();
+    });
   }
   const handleBack = useEffectEvent(() => {
     if (reauthentication.value) return true;
@@ -696,16 +700,18 @@ function App(props: Props) {
   const [createOnEntry, setCreateOnEntry] = useState(false);
   function navigate(next: string, create = false) {
     leave(() => {
-      setCreateOnEntry(create);
-      const returning =
-        (!!document && next === view) || (next === 'more' && previous.current.at(-1)?.view === 'more');
-      rememberDestination(positionKey(next, null));
-      if (next === 'home') previous.current = [];
-      setDocument(null);
-      dirty.current = false;
-      setView(next);
-      viewportPosition.enter(positionKey(next, null), returning);
-      if (next === 'home') void loadArticles();
+      transitionPage(() => {
+        setCreateOnEntry(create);
+        const returning =
+          (!!document && next === view) || (next === 'more' && previous.current.at(-1)?.view === 'more');
+        rememberDestination(positionKey(next, null));
+        if (next === 'home') previous.current = [];
+        setDocument(null);
+        dirty.current = false;
+        setView(next);
+        viewportPosition.enter(positionKey(next, null), returning);
+        if (next === 'home') void loadArticles();
+      });
     });
   }
 
@@ -716,13 +722,15 @@ function App(props: Props) {
     initialBody?: string,
   ) {
     leave(() => {
-      const nextView = view === 'home' ? 'article' : view;
-      const destination = positionKey(nextView, { path, mode });
-      rememberDestination(destination);
-      setDocument({ path, initial, initialBody, mode });
-      dirty.current = false;
-      setView(nextView);
-      viewportPosition.enter(destination);
+      transitionPage(() => {
+        const nextView = view === 'home' ? 'article' : view;
+        const destination = positionKey(nextView, { path, mode });
+        rememberDestination(destination);
+        setDocument({ path, initial, initialBody, mode });
+        dirty.current = false;
+        setView(nextView);
+        viewportPosition.enter(destination);
+      });
     });
   }
 
@@ -845,7 +853,8 @@ function App(props: Props) {
       window.removeEventListener('studio:before-install', protect);
     };
   }, []);
-  const mobilePublish = mobileNavigation && data?.workspace && data.workspaceCanSync !== false;
+  const mobileHome = mobileNavigation && view === 'home' && !document;
+  const mobilePublish = mobileHome && data?.workspace && data.workspaceCanSync !== false;
   function refreshAction() {
     return (
       <span className="nav-refresh-slot" ref={setRefreshHost}>
@@ -876,11 +885,26 @@ function App(props: Props) {
       />
     ) : null;
   }
+  function workspaceActions() {
+    return (
+      <>
+        {refreshAction()}
+        {data ? (
+          <span className="connection">
+            <span className="status-dot" />
+            {data?.mode === 'git' ? t('Git 内容仓库') : t('本地站点')}
+          </span>
+        ) : null}
+        {!mobilePublish && visitSite()}
+        {publishAction()}
+      </>
+    );
+  }
   function visitSite() {
     return siteUrl ? (
       <a
         href={siteUrl}
-        aria-label={t('访问主站 ↗')}
+        aria-label={t('访问主站')}
         onClick={(event) => {
           if (!('__TAURI_INTERNALS__' in window) || !siteUrl) return;
           event.preventDefault();
@@ -894,10 +918,10 @@ function App(props: Props) {
         target="_blank"
         rel="noopener noreferrer"
         className="visit-site"
-        title={t('访问主站 ↗')}
+        title={t('访问主站')}
       >
         <Icon name="external" />
-        <span>{t('访问主站 ↗')}</span>
+        <span>{t('访问主站')}</span>
       </a>
     ) : null;
   }
@@ -909,7 +933,7 @@ function App(props: Props) {
         <LoginView />
       ) : (
         <NavigationGitSync.Provider value={navigationGit}>
-          {
+          <PageActionHost.Provider value={pageActionHost}>
             <div
               inert={reauthentication.value}
               className="studio-shell"
@@ -925,6 +949,23 @@ function App(props: Props) {
               >
                 {t('跳到主要内容')}
               </a>
+              {data?.quickSync && data.workspaceCanSync !== false ? (
+                <QuickSync
+                  key={JSON.stringify([
+                    session.value.identity.id,
+                    session.value.identity.method,
+                    data.saveScope,
+                  ])}
+                  onAction={setNavigationGit}
+                  editing={() =>
+                    dirty.current ||
+                    media.uploading ||
+                    pendingMutations.value > 0 ||
+                    !!editorRef.current?.isBusy?.()
+                  }
+                  onManage={() => navigate('workspace')}
+                />
+              ) : null}
               <Glass asChild>
                 <aside id="studio-navigation" hidden={mobileNavigation || sidebarHidden} className="sidebar">
                   <div className="brand">
@@ -934,6 +975,11 @@ function App(props: Props) {
                       <small>{t('创作中心')}</small>
                     </div>
                   </div>
+                  {!mobileNavigation && (
+                    <Glass variant="liquid" className="workspace-actions" role="group">
+                      {workspaceActions()}
+                    </Glass>
+                  )}
                   {navigationGroups(false)}
                   {accountControls()}
                 </aside>
@@ -965,32 +1011,8 @@ function App(props: Props) {
                   }
                   trailing={
                     <>
-                      {mobilePublish ? null : publishAction()}
-                      {refreshAction()}
-                      {data?.quickSync && data.workspaceCanSync !== false ? (
-                        <QuickSync
-                          key={JSON.stringify([
-                            session.value.identity.id,
-                            session.value.identity.method,
-                            data.saveScope,
-                          ])}
-                          onAction={setNavigationGit}
-                          editing={() =>
-                            dirty.current ||
-                            media.uploading ||
-                            pendingMutations.value > 0 ||
-                            !!editorRef.current?.isBusy?.()
-                          }
-                          onManage={() => navigate('workspace')}
-                        />
-                      ) : null}
-                      {data ? (
-                        <span className="connection">
-                          <span className="status-dot" />
-                          {data?.mode === 'git' ? t('Git 内容仓库') : t('本地站点')}
-                        </span>
-                      ) : null}
-                      {mobilePublish ? publishAction() : visitSite()}
+                      {mobileHome && workspaceActions()}
+                      <div className="page-actions" ref={setPageActionHost} />
                     </>
                   }
                 />
@@ -1020,7 +1042,7 @@ function App(props: Props) {
                   ) : null}
                   <RefreshHost.Provider value={refreshHost}>
                     <ViewTransition
-                      viewId={document?.path ?? (view === 'collection' ? collectionFolder : view)}
+                      viewId={document?.editorKey ?? document?.path ?? (view === 'collection' ? collectionFolder : view)}
                       mode={document?.mode ?? 'section'}
                     >
                       {document?.mode === 'detail' ? (
@@ -1186,7 +1208,7 @@ function App(props: Props) {
                 )}
               </div>
             </div>
-          }
+          </PageActionHost.Provider>
         </NavigationGitSync.Provider>
       )}
       {session.value && prompt}

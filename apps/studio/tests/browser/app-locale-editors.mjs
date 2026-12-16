@@ -111,9 +111,9 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     await page.addScriptTag({ content: fixture.outputFiles[0].text });
     const settingsPage = '[data-settings-group="site"]';
     const settingsInput = `${settingsPage} input[name="title"]`;
-    const settingsSave = `${settingsPage} .save-button-main`;
+    const settingsSave = '.topbar .settings-save-actions .save-button-main';
     const documentInput = '.editor-page .markdown-source';
-    const documentSave = '.editor-page .editor-save-actions .save-button-main';
+    const documentSave = '.topbar .editor-save-actions .save-button-main';
     const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const append = async (selector, text) => {
       await page.focus(selector);

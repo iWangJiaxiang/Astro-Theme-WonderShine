@@ -57,7 +57,7 @@ export async function captureUxVariants({ page, capture, click }) {
   assert.equal(await page.$eval(follow, node => node.value), original);
 
   await click('合集管理');
-  const create = '.content-library .page-heading button.primary';
+  const create = '.topbar .library-create';
   await page.locator(create).click();
   const modal = '.creation-dialog[open]';
   await choose('content-type', 'collection');
@@ -84,7 +84,7 @@ export async function captureUxVariants({ page, capture, click }) {
   await page.waitForSelector(modal, { hidden: true });
 
   await click('站点信息');
-  const toggle = '.settings-page[data-settings-group="site"] .save-button-toggle';
+  const toggle = '.topbar .settings-save-actions .save-button-toggle';
   await page.locator(toggle).click();
   const menu = '.save-mode-menu';
   await page.waitForSelector(menu + ' [role="radio"][value="local"][aria-checked="true"]');
@@ -146,8 +146,9 @@ async function captureVariantFlows(primaryPage, capture) {
     for (const [name, label] of [['thread', '动态'], ['topic', '话题管理']]) {
       await navigation(label);
       const library = '.' + name + '-library';
-      const search = library + ' .search-box input';
+      const search = '.topbar .search-box input';
       await page.waitForSelector(library + ' .library-row');
+      await page.locator('.topbar .search-trigger').click();
       await page.locator(search).fill('no-matching-fixture');
       await page.waitForSelector(library + ' .empty-state');
       await shot(name + '-filter-empty');

@@ -36,7 +36,7 @@
 .image-field-preview{height:126px;border:1px solid var(--studio-line);border-radius:8px;display:flex;justify-content:center;align-items:center;background:var(--wjx-background);overflow:hidden;padding:8px}.image-field-preview img{max-width:100%;max-height:100%;object-fit:contain}.image-field .secondary{font-size:12px}.image-field .row{gap:10px}
 
 /* Compact repeated settings without shrinking touch targets on small screens. */
-.settings-page { max-width: 1120px; }
+
 .settings-card .field { gap: 7px; }
 .settings-card .field input:not([type=radio]):not([type=checkbox]):not([type=color]) { padding: 8px 10px; min-height: 38px; }
 .structured, .structured-item { min-width: 0; }
@@ -120,7 +120,7 @@
 .guide-page :is(.guide-connection, details p, .guide-publish p) { max-inline-size: 72ch; }
 .guide-publish { border-top: 1px solid var(--studio-line); padding-top: 14px; margin: 18px 0; font-size: 13px; line-height: 1.7; }
 .guide-publish p { margin: 5px 0; color: var(--studio-muted); }
-.guide-page { max-width: var(--studio-guide-width); }
+.guide-page { max-width: var(--studio-page-width); }
 .guide-page details, .login-help { border-top: 1px solid var(--studio-line); padding: 14px 0; font-size: 13px; line-height: 1.8; }
 .guide-page summary, .login-help summary { cursor: pointer; font-weight: 600; }
 .guide-page details p, .login-help p { color: var(--studio-muted); overflow-wrap: anywhere; }

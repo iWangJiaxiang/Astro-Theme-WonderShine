@@ -115,7 +115,7 @@ async function checkSaveModes(page, capture, persistent) {
   await navigate(page,'站点信息');
   const form = '.settings-page[data-settings-group="site"]';
   await page.waitForSelector(form + ' .settings-grid');
-  const toggle = form + ' .save-button-toggle';
+  const toggle = '.topbar .settings-save-actions .save-button-toggle';
   await page.locator(toggle).click();
   const choices = '.save-mode-menu [role=radio]';
   const current = persistent ? 'local' : 'remote';
@@ -225,7 +225,7 @@ export async function captureWorkspace({ browser, base, studio, capture }) {
       try {
         const [response] = await Promise.all([
           page.waitForResponse(r => r.request().method() === 'PUT' && new URL(r.url()).pathname === '/api/settings/site'),
-          page.locator(form + ' .save-button-main').click(),
+          page.locator('.topbar .settings-save-actions .save-button-main').click(),
         ]);
         assert.equal(response.status(),200);
         const result = await response.json();
@@ -238,7 +238,7 @@ export async function captureWorkspace({ browser, base, studio, capture }) {
         assert.equal(git(checkout,'for-each-ref','--format=%(refname)','refs/heads/studio'), '');
         await capture('save-branch-pending',{page});
       } finally { await unlink(mark); }
-      await page.locator(form + ' .save-button-main').click();
+      await page.locator('.topbar .settings-save-actions .save-button-main').click();
       await page.waitForSelector(form + ' .saved-branch');
       const saved = await page.$eval(form + ' .saved-branch', n => n.textContent.trim());
       assert.match(saved,/^studio\/save-[0-9a-f]+$/);
@@ -256,7 +256,7 @@ export async function captureWorkspace({ browser, base, studio, capture }) {
       const title = form + ' input[name=title]';
       await revealField(page,title);
       await page.locator(title).fill('在线保存验收');
-      await page.locator(form + ' .save-button-main').click();
+      await page.locator('.topbar .settings-save-actions .save-button-main').click();
       await page.waitForSelector(form + ' .notice.success');
       assert.notEqual(git(bare,'rev-parse','main'),head);
       assert.match(git(bare,'show','main:config.toml'),/在线保存验收/);

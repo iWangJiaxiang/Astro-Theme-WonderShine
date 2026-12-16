@@ -32,7 +32,7 @@ details[open] > .content-group-summary > .content-group-action > .when-open { di
 /* Desktop workspace audit: keep navigation and primary actions within reach. */
 .sidebar { padding: 20px 14px 12px; overflow: hidden; }
 .sidebar .brand { padding: 0 12px 18px; flex-shrink: 0; }
-.sidebar-navigation { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; padding-bottom: 12px; }
+.sidebar-navigation { flex: 1; min-height: 0; overflow: auto; padding-bottom: 12px; }
 .sidebar-navigation .nav-label { margin: 12px 14px 7px; }
 .sidebar nav { gap: 2px; }
 .sidebar nav button { min-height: 36px; padding: 8px 12px; gap: 10px; }

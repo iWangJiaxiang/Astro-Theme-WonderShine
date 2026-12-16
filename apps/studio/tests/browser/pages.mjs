@@ -144,7 +144,8 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   await page.click('.content-row[data-path="content/collections/docs/user/01 intro.md"]');
   await page.waitForSelector('.markdown-source'); await page.click('.topbar .page-back');
   await page.waitForSelector('.content-row[data-path="content/collections/docs/user/01 intro.md"]');
-  await fill('[aria-label="搜索内容"]', 'Browser chapter');
+  await page.click('.topbar .search-trigger');
+  await fill('.topbar input[aria-label="搜索内容"]', 'Browser chapter');
   await page.waitForSelector('.content-row[data-path="content/collections/studio-column/studio-collection/chapter/index.md"]');
   assert.equal(await page.$$eval('.content-library .content-row', rows => rows.some(row => row.innerText.includes('_index.md'))), false);
   console.log('PASS: clean hierarchical libraries, template-specific config/data forms, separate saves, shared-config draft guards and settings persistence.');

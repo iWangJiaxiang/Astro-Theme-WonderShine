@@ -59,10 +59,10 @@ async function checkComposer(page, capture, bare) {
   await page.waitForSelector(composer+' .reference-chips li');
   const start = git(bare,'rev-parse','main');
   await page.type(composer+' .markdown-source','本周的出版记录。');
-  assert.equal(await page.$('.topbar .header-publish'), null);
+  assert.equal(await page.$('.workspace-actions .header-publish'), null);
   await page.locator(composer+' .studio-save-bar[data-active] .save-button-main').click();
   await page.waitForSelector(composer+' .studio-save-bar[data-active]', { hidden: true });
-  await page.locator('.topbar .header-publish').click();
+  await page.locator('.workspace-actions .header-publish').click();
   const modal = '.publish-dialog:modal';
   const ready = () => page.waitForFunction(label => document.querySelector('.publish-dialog:modal .publish-actions .primary:not(:disabled)')?.textContent === label,
     {},translate('确认发布','zh-CN'));
@@ -71,7 +71,7 @@ async function checkComposer(page, capture, bare) {
   await page.locator(modal+' .publish-actions .secondary').click();
   await page.waitForSelector(modal,{hidden:true});
   assert.equal(git(bare,'rev-parse','main'),start,'Deferring must preserve the remote branch');
-  await page.locator('.topbar .header-publish').click();
+  await page.locator('.workspace-actions .header-publish').click();
   await ready();
   await page.locator(modal+' .publish-actions .primary').click();
   await page.waitForFunction(label => document.querySelector('.publish-dialog:modal h2')?.textContent === label,

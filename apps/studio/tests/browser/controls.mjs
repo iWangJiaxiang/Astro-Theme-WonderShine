@@ -61,7 +61,7 @@ export async function checkControls({ page, click, heading, fill, base, screensh
     if (expectedRevision !== undefined) assert.equal(submitted.revision, expectedRevision, 'save submits the revision returned by the fresh settings GET');
     assert.equal(response.status(), 200, 'blog theme save must succeed directly, without conflict retries');
     await page.waitForFunction(() => {
-      const button = document.querySelector('.settings-page .page-heading .primary');
+      const button = document.querySelector('.topbar .settings-save-actions .save-button-main');
       return button?.disabled && document.querySelector('.settings-page .notice.success') && !document.querySelector('.settings-page .notice.error');
     });
     return response.json();
@@ -253,7 +253,7 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   await page.click('.selection-dialog[open] input[value="icon-github"]');
   await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.selection-dialog[open]'));
   assert.equal(await page.evaluate(name => document.activeElement?.getAttribute('name') === name, name), true, 'Escape restores focus');
-  assert.equal(await page.$eval('.settings-page .page-heading .primary', e => e.disabled), true, 'cancel must not change form');
+  assert.equal(await page.$eval('.topbar .settings-save-actions .save-button-main', e => e.disabled), true, 'cancel must not change form');
   await choose(name, 'icon-github');
   await page.evaluate(() => document.fonts.ready);
   assert.ok(await page.$eval(`[data-field="${name}"] .studio-glyph`, el => el.textContent.length > 0 && getComputedStyle(el).fontFamily.includes('studio-icons')));
@@ -277,7 +277,7 @@ export async function checkControls({ page, click, heading, fill, base, screensh
 
   // Creation form remains open when Enter is pressed in a nested chooser.
   await click('页面'); await heading('页面');
-  const createButton = '.content-library .page-heading button.primary';
+  const createButton = '.topbar .library-create';
   await page.locator(createButton).click();
   await fill('.modal input[placeholder="给它取个名字"]', 'Enter should not create');
   await fill('.modal input[placeholder="my-first-story"]', 'do-not-create');
@@ -319,7 +319,7 @@ export async function checkControls({ page, click, heading, fill, base, screensh
       return Response.json({ defaultLanguage: 'en', languages: ['en'] });
     };
   });
-  await page.locator('.topbar .navigation-refresh[aria-label="刷新内容"][aria-disabled=false]').click();
+  await page.locator('.workspace-actions .navigation-refresh[aria-label="刷新内容"][aria-disabled=false]').click();
   await page.waitForSelector('select[name="library-language"] option[value="en"]:checked');
   assert.equal(await page.$('select[name="library-language"] option[value="zh-CN"]'), null);
   await page.locator(createButton).click();

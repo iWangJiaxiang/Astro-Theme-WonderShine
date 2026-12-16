@@ -253,7 +253,8 @@ try {
  for(const [kind,newLabel]of [['文章','新建文章'],['页面','新建页面'],['合集管理','新建内容']]){
   await click(kind);await page.waitForSelector('.content-library');await capture('library-'+({'文章':'article','页面':'page','合集管理':'collection'}[kind]));
   if (uxCapture && kind === '文章') {
-    const search = '.content-library .search-box input';
+    const search = '.topbar .search-box input';
+    await page.click('.topbar .search-trigger');
     await page.type(search, 'fixture-no-matching-content');
     await page.waitForSelector('.content-library .empty-state');
     await capture('library-article-empty');

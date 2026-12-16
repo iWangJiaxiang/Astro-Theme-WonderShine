@@ -91,13 +91,10 @@
   color: var(--studio-choice-ink);
 }
 :root {
-  --studio-page-width: 1120px;
-  --studio-wide-width: 1336px;
-  --studio-reading-width: 1260px;
-  --studio-guide-width: 1000px;
+  --studio-page-width: 1260px;
 }
 .main-content {
-  max-width: var(--studio-wide-width);
+  max-width: var(--studio-page-width);
   margin-inline: auto;
 }
 .settings-page,
@@ -568,7 +565,8 @@
     gap: 1px;
   }
 }
-/* Keep save actions in the sticky heading, clear of the editable fields. */
+/* The app bar and inline settings already provide a save location. */
+.page-actions .studio-save-bar[data-active],
 .editor-page:not(.embedded-editor) > .page-heading .studio-save-bar[data-active],
 .settings-page .settings-save-actions .studio-save-bar[data-active] {
   position: static;

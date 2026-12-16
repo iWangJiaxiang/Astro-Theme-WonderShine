@@ -1,6 +1,6 @@
-import { Action } from './design/Controls';
+import { Action, SearchField } from './design/Controls';
 import { ContentGroupSummary } from './ContentGroup';
-import { NavigationRefresh } from '../navigation-refresh';
+import { NavigationRefresh, PageActionHost, PageActions } from '../navigation-refresh';
 import { followPageChange } from '../choice-focus';
 import { Toast } from './Toast';
 import { ErrorDetails, ErrorNotice } from './ErrorNotice';
@@ -18,7 +18,7 @@ import { subscribeWorkspaceChanged } from '../workspace-events';
 import { hasLoadedMediaListing, loadMedia, media, useMediaState } from '../media-store';
 import { inMediaDirectory, mediaDirectoryTree, mediaFolderLabel } from '../media-tree';
 import { classes, preventSearchSubmit } from '../ui';
-import { useState, useLayoutEffect, useRef, useEffect } from 'react';
+import { useContext, useState, useLayoutEffect, useRef, useEffect } from 'react';
 import Icon from './Icon';
 import LoadingState from './LoadingState';
 import MediaDirectoryNode from './MediaDirectoryNode';
@@ -40,6 +40,7 @@ export default function MediaBrowser(props: Props) {
   useMediaState();
   useApiState();
   const t = useTranslation();
+  const pageActionHost = useContext(PageActionHost);
   const [search, setSearch] = useState(''),
     [source, setSource] = useState('all'),
     [folder, setFolder] = useState(''),
@@ -157,6 +158,10 @@ export default function MediaBrowser(props: Props) {
     void loadMedia();
     return subscribeWorkspaceChanged(() => loadMedia(true));
   }, []);
+  function searchFiles(value: string) {
+    filter();
+    setSearch(value);
+  }
   function filter() {
     locateCurrent.current = false;
     setPage(1);
@@ -305,20 +310,30 @@ export default function MediaBrowser(props: Props) {
           </details>
           {uploadStatus()}
           <div className="media-toolbar">
-            <label className="field media-search">
-              <Icon name="search" size={17} />
-              <input
-                value={search ?? ''}
-                type="search"
-                aria-label={t('搜索仓库图片')}
-                placeholder={t('搜索文件名…')}
-                onInput={($event) => {
-                  filter();
-                  setSearch(($event.target as HTMLInputElement).value);
-                }}
-                onKeyDown={preventSearchSubmit}
-              />
-            </label>
+            {props.mode === 'library' && pageActionHost !== undefined ? (
+              <PageActions>
+                <SearchField
+                  expandable
+                  className="search-box"
+                  label={t('搜索仓库图片')}
+                  placeholder={t('搜索文件名…')}
+                  value={search}
+                  onChange={searchFiles}
+                />
+              </PageActions>
+            ) : (
+              <label className="field media-search">
+                <Icon name="search" size={17} />
+                <input
+                  value={search}
+                  type="search"
+                  aria-label={t('搜索仓库图片')}
+                  placeholder={t('搜索文件名…')}
+                  onInput={event => searchFiles(event.currentTarget.value)}
+                  onKeyDown={preventSearchSubmit}
+                />
+              </label>
+            )}
             <NavigationRefresh
               label="刷新仓库"
               followsWorkspace

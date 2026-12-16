@@ -49,7 +49,7 @@ export async function checkLanguages({ browser, origin, screenshots, base }) {
     await fill('[name=title]', '标签与分类');
     await language('zh-CN'); await heading('站点信息');
     assert.equal(await page.$eval('[name=title]', el => el.value), '标签与分类');
-    assert.equal(await page.$eval('.page-heading .primary', el => el.disabled), false);
+    assert.equal(await page.$eval('.topbar .settings-save-actions .save-button-main', el => el.disabled), false);
     await language('en'); await heading('Site information');
     assert.equal(await page.$eval('[name=title]', el => el.value), '标签与分类', 'content must not be translated');
     await click('Discard changes and reload');
