@@ -13,11 +13,18 @@ export async function checkViewTransitions({ page, click, fill, heading }) {
       return animation;
     };
     return {
-      frames: () => effects.splice(0).map(effect => effect.getKeyframes()[0]),
+      frames: () => effects.splice(0).map(effect => effect.getKeyframes()),
       dispose: () => { delete surface.animate; },
     };
   });
   const frames = () => probe.evaluate(record => record.frames());
+  async function expectFade(message) {
+    const animations = await frames();
+    assert.ok(animations.some(keyframes =>
+      Number(keyframes[0].opacity) === 0 && Number(keyframes.at(-1).opacity) === 1
+    ), message);
+    assert.ok(animations.flat().every(frame => !frame.transform), 'Page changes do not move the editor');
+  }
 
   const dashboardTitle = await page.$eval('.home-grid .content-row strong', node => node.textContent);
   await expandQuickThread(page);
@@ -32,11 +39,11 @@ export async function checkViewTransitions({ page, click, fill, heading }) {
   await page.$eval('.home-grid .content-row', node => node.click());
   await heading(dashboardTitle);
   await page.waitForSelector('.editor-page .markdown-source');
-  assert.ok((await frames()).some(frame => frame.transform === 'translateX(6px)'), 'Opening the editor moves forward');
+  await expectFade('Opening the editor fades in the document');
 
   await click('工作台');
   await heading('今天，写点什么？');
-  assert.ok((await frames()).some(frame => frame.transform === 'translateX(-6px)'), 'Leaving the editor moves back');
+  await expectFade('Leaving the editor fades in the dashboard');
   // Two committed navigations in consecutive frames interrupt the return transition.
   await page.evaluate(async () => {
     const tab = id => document.querySelector(`.mobile-tabbar [data-destination="${id}"]`).click();
@@ -45,8 +52,7 @@ export async function checkViewTransitions({ page, click, fill, heading }) {
     tab('article');
   });
   await heading('文章');
-  const peer = await frames();
-  assert.ok(peer.some(frame => 'opacity' in frame) && peer.every(frame => !frame.transform), 'Peer sections only fade');
+  await expectFade('Peer sections fade in after interrupted navigation');
 
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   try {
@@ -56,7 +62,7 @@ export async function checkViewTransitions({ page, click, fill, heading }) {
     await page.waitForSelector('.home-grid .content-row');
     await page.$eval('.home-grid .content-row', node => node.click());
     await heading(dashboardTitle);
-    assert.deepEqual(await frames(), [], 'Reduced motion also skips directional transitions');
+    assert.deepEqual(await frames(), [], 'Reduced motion also skips editor transitions');
     await click('工作台');
     await heading('今天，写点什么？');
   } finally {

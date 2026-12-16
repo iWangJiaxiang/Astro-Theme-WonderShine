@@ -512,12 +512,13 @@ try {
   const recordAction = async (id, text) => {
     const record = `[data-workspace-id="${id}"]`;
     if (text !== '恢复记录' && !await page.$(`${record} .record-management[open]`)) {
-      await page.click(`${record} .record-management > summary`);
+      await page.locator(`${record} .record-management > summary`).click();
+      await page.waitForSelector(`${record} .record-management[open]`);
     }
     const buttons = await page.$$(`${record} button`);
     for (const button of buttons) {
       if (await button.evaluate((node, label) => node.textContent.trim() === label && !node.disabled, text)) {
-        await button.click();
+        await button.asLocator().click();
         return;
       }
     }

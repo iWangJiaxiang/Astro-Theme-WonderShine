@@ -258,7 +258,8 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
 .page-actions .settings-save-actions .save-bar-status { display: none; }
 .page-actions .detail-actions a { display: inline-flex; align-items: center; gap: 6px; }
 
-@media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
+/* A visible sidebar leaves less room for actions than a full-width tablet. */
+@media (max-width: 1024px) {
   .page-actions :is(.save-bar-status, .settings-state) {
     position: absolute;
     width: 1px;
@@ -295,7 +296,7 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   .page-actions .search-box:not(.collapsed-search) { flex: 1; }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   .topbar .page-actions :is(.save-button-main, .save-api) {
     max-width: 100px;
     white-space: normal;
