@@ -1,22 +1,24 @@
 ---
 import ResponsiveImage from './ResponsiveImage.astro';
 import ThreadCard from './ThreadCard.astro';
+import TopicCard from './TopicCard.astro';
 import Sidebar from './Sidebar.astro';
 import ActivitySidebar from './ActivitySidebar.astro';
 import TimelineEvent from './TimelineEvent.astro';
 import Comments from './Comments.astro';
-import {dateTitle} from '../lib/date-display';
+import Pagination from './Pagination.astro';
+import {dateTitle, formatDate} from '../lib/date-display';
+import {siteFeedFilenames} from '../lib/feed-config';
+import {activityIndex, cover} from '../lib/queries';
+import {t, localizeConfig, localeHome} from '../lib/locale';
+import {pageRoutes} from '../lib/page-site';
 import type {Document} from '../lib/types';
 import type {ActivityView} from '../lib/routes';
-import Pagination from './Pagination.astro';
-import {siteFeedFilenames} from '../lib/feed-config';
-import {activityIndex,formatDate,plain,cover} from '../lib/queries';
-import {t,localizeConfig,localizeUrl,localeHome} from '../lib/locale';
-const {site,route}=Astro.props;
-const {lang,type,document}=route;
-const config=localizeConfig(site,lang);
-const tr=(key:string,count?:number)=>t(key,lang,site,'activity',count);
-const url=(p:string)=>localizeUrl(p,lang,site);
+
+const {site, route} = Astro.props;
+const {lang, type, document} = route;
+const config = localizeConfig(site, lang);
+const tr = (key: string, count?: number) => t(key, lang, site, 'activity', count);
 const isDetail = type === 'thread';
 const isTopic = type === 'topic';
 const isTopics = type === 'topics';
@@ -24,105 +26,112 @@ const isThreads = type === 'threads';
 const isTimeline = type === 'timeline';
 const items: Document[] = route.items ?? [];
 const views: ActivityView[] = route.activityViews ?? [];
-const stats = isTopic || isTopics ? activityIndex(site, lang).stats : undefined;
-const topicStats = isTopic ? stats?.get(document.extra.id) : undefined;
+const {stats, summary, rankedTopics} = activityIndex(site, lang);
 const title = isTopic || isDetail ? document.title || tr(type) : tr(type);
+const total = isThreads ? summary.threadCount : isTopics ? rankedTopics.length : undefined;
+const introKey = `${type}_intro`;
+const configuredIntro = config.extra.activity?.[introKey];
+const intro = isTopic ? document.description : typeof configuredIntro === 'string' && configuredIntro.trim() ? configuredIntro : tr(introKey);
+
+const sectionIcons = {timeline: 'icon-history', threads: 'icon-chat--fill', topics: 'icon-hashtag'};
+const sections = Object.fromEntries(Object.keys(sectionIcons).map(key => [
+  key, pageRoutes(site).find(page => page.lang === lang && page.type === key && page.page === 1)?.path,
+]));
+const destinations = Object.entries(sectionIcons).filter(([key]) => key !== type && sections[key]);
+const feeds = siteFeedFilenames(site.config, lang);
+const selected = views.find(view => view.base === route.base)?.kind;
+const feed = isThreads || (isTimeline && selected === 'thread') ? 'threads.xml'
+  : isTimeline && selected === 'article' ? 'articles.xml'
+  : isTimeline ? ['timeline.xml', 'rss.xml', 'atom.xml'].find(name => feeds.includes(name)) : undefined;
+
 const topicCover = isTopic ? cover(document, site, false) : '';
-const timeZone = site.config.timezone;
-const introKey=`${type}_intro`;
-const configuredIntro=config.extra.activity?.[introKey];
-const intro=isTopic?document.description:typeof configuredIntro==='string'&&configuredIntro.trim()?configuredIntro:tr(introKey);
-const topicActivity = topicStats?.active ?? 0;
+const topicStats = isTopic ? stats.get(document.extra.id) : undefined;
 const topicCount = topicStats?.count ?? 0;
-const topicActivityDate=topicActivity?new Date(topicActivity*1000).toISOString():undefined;
+const topicDates = isTopic ? [
+  ['created', document.date],
+  ['metadata_updated', document.updated !== document.date && document.updated],
+  ['last_activity', topicStats?.active && new Date(topicStats.active * 1000).toISOString()],
+].filter(([, date]) => date) : [];
+const otherTopics = isTopic ? rankedTopics.filter(topic => topic.url !== document.url).slice(0, 3) : [];
+const timeZone = site.config.timezone;
 ---
 <main class:list={['layout', 'activity-layout', config.extra.sidebar.location]} id="content-inner">
 <div class:list={['recent-posts', 'activity-main', {'topic-detail': isTopic}]}
   data-thread-surface={isThreads ? 'threads' : isTimeline ? 'timeline' : undefined}>
+<header class="activity-heading">
+  <h1>{isTopic && <span class="topic-hash">#</span>}{title}{total !== undefined && <sup>{total}</sup>}</h1>
+  {(isTopic || isDetail) ? (
+    sections[isTopic ? 'topics' : 'threads'] && (
+      <a class="activity-back" href={sections[isTopic ? 'topics' : 'threads']}>
+        <i class="icon-arrow-left" aria-hidden="true"/>{tr(isTopic ? 'all_topics' : 'back')}
+      </a>
+    )
+  ) : (
+    <nav class="activity-shortcuts" aria-label={tr('overview')}>
+      {destinations.map(([key, icon]) => <a href={sections[key]}><i class={icon} aria-hidden="true"/>{tr(key)}</a>)}
+      {feed && feeds.includes(feed) && (
+        <a class="activity-feed" href={localeHome(lang, site) + feed} data-astro-reload>
+          <i class="icon-rss" aria-hidden="true"/>{feed === 'atom.xml' ? 'Atom' : 'RSS'}
+        </a>
+      )}
+    </nav>
+  )}
+  {isTopic && document.extra.ai_translation && <span class="ai-translation-label">{tr('ai_translation')}</span>}
+  {!isDetail && intro && <p>{intro}</p>}
+  {isTopic && (
+    <div class="topic-dates">
+      <strong>{topicCount} {tr('entries', topicCount)}</strong>
+      {topicDates.map(([key, date]) => <span>{tr(key)} <time datetime={date} title={dateTitle(date, timeZone)}>{formatDate(date, lang, timeZone)}</time></span>)}
+    </div>
+  )}
+</header>
 {isDetail ? <>
-  <header class="activity-heading"><h1>{title}</h1></header>
   <ThreadCard site={site} document={document} lang={lang} detail/>
   <Comments site={site} document={document} lang={lang}/>
 </> : <>
-<header class:list={['activity-heading', {'topic-heading': isTopic || isTopics}]}>
-  <div>
-    <h1>{isTopic && <span class="topic-hash">#</span>}{title}</h1>
-    {isTopic && document.extra.ai_translation && <span class="ai-translation-label">{tr('ai_translation')}</span>}
-    {intro && <p>{intro}</p>}
-  </div>
-</header>
-{isThreads && <>
-  <nav class="activity-toolbar">
-    <a class="is-active" aria-current="page" href={url('/threads/')}>{tr('threads')}</a>
-    <a href={url('/topics/')}>{tr('topics')}</a>
-    <a href={url('/timeline/')}>{tr('timeline')}</a>
-    {siteFeedFilenames(site.config, lang).includes('threads.xml') && (
-      <a class="activity-feed" href={`${localeHome(lang, site)}threads.xml`}>RSS ↗</a>
-    )}
-  </nav>
-  {items.map(thread => <ThreadCard site={site} document={thread} lang={lang}/>)}
-  {!items.length && <div class="activity-empty">{tr('empty')}</div>}
-</>}
-{isTopics && (
-  <div class="topic-grid">
-    {items.map(topic => {
-      const { count, active } = stats?.get(topic.extra.id) ?? { count: 0, active: 0 };
-      const activeDate = active ? new Date(active * 1000).toISOString() : undefined;
-      const summary = topic.description || plain(topic.html).slice(0, 150);
-      return (
-        <article class="topic-card" data-topic-id={topic.extra.id} data-count={count}>
-          <a href={topic.url} aria-label={`#${topic.title}`}>
-            <div class="topic-stats">
-              <h2><b class="topic-hash">#</b>{topic.title}</h2>
-              <span>{count} {tr('entries', count)}</span>
-            </div>
-            {summary && <p>{summary}</p>}
-            <div class="topic-card-dates">
-              <span>
-                {activeDate ? (
-                  <>{tr('last_activity')} <time datetime={activeDate} title={dateTitle(activeDate, timeZone)}>{formatDate(activeDate, lang, timeZone)}</time></>
-                ) : tr('no_activity')}
-              </span>
-              {topic.date && (
-                <span>{tr('created')} <time datetime={topic.date} title={dateTitle(topic.date, timeZone)}>{formatDate(topic.date, lang, timeZone)}</time></span>
-              )}
-            </div>
-          </a>
-        </article>
-      );
-    })}
-    {!items.length && <div class="activity-empty">{tr('empty_topics')}</div>}
-  </div>
-)}
-{(isTimeline || isTopic) && <>
-  {topicCover && <ResponsiveImage site={site} class="topic-cover" src={topicCover} alt=""/>}
-  {isTopic && document.html.trim() && <div class="thread-body topic-intro" set:html={document.html}/>}
-  <nav class="activity-toolbar" aria-label={tr('filter')}>
-    {views.map(view => (
-      <a href={view.base} class:list={{'is-active': view.base === route.base}}
-        aria-current={view.base === route.base ? 'true' : undefined}>{tr(view.kind)}</a>
-    ))}
-  </nav>
-  <div class="timeline-list timeline-list--connected">
-    {items.map(item => <TimelineEvent site={site} document={item} lang={lang}/>)}
-  </div>
-  {!items.length && <div class="activity-empty">{tr('empty_timeline')}</div>}
-</>}
-<Pagination {...route} site={site}/>
+  {isThreads && items.map(thread => <ThreadCard site={site} document={thread} lang={lang}/>)}
+  {isTopics && (
+    <div class="topic-grid">
+      {items.map(topic => <TopicCard site={site} lang={lang} topic={topic}/>)}
+    </div>
+  )}
+  {(isTimeline || isTopic) && <>
+    {topicCover && <ResponsiveImage site={site} class="topic-cover" src={topicCover} alt=""/>}
+    {isTopic && document.html.trim() && <div class="thread-body topic-intro" set:html={document.html}/>}
+    {items.length > 0 && <div class="activity-stream">
+      {(isTimeline || views.length > 2 || selected !== 'all') && (
+        <nav class="activity-toolbar" aria-label={tr('filter')}>
+          {views.map(view => (
+            <a href={view.base} class:list={{'is-active': view.base === route.base}}
+              aria-current={view.base === route.base ? 'page' : undefined}>
+              {tr(view.kind)}<span>{view.count}</span>
+            </a>
+          ))}
+        </nav>
+      )}
+      <div class="timeline-list timeline-list--connected">
+        {items.map(item => <TimelineEvent site={site} document={item} lang={lang} topicId={isTopic ? document.extra.id : undefined}/>)}
+      </div>
+    </div>}
+  </>}
+  {!items.length && <div class="activity-empty">
+    {tr(isThreads ? 'empty' : isTopics ? 'empty_topics' : isTopic ? 'no_activity' : 'empty_timeline')}
+    <a href={(!isTimeline && sections.timeline) || localeHome(lang, site)}>
+      {!isTimeline && sections.timeline ? tr('timeline') : t('ui_home', lang, site)}<i class="icon-arrow-right" aria-hidden="true"/>
+    </a>
+  </div>}
+  <Pagination {...route} site={site}/>
+  {otherTopics.length > 0 && <nav class="more-topics" aria-label={tr('more_topics')}>
+    <h2>{tr('more_topics')}</h2>
+    {otherTopics.map(topic => <a href={topic.url}>
+      <span><b class="topic-hash">#</b>{topic.title}</span><i class="icon-arrow-right" aria-hidden="true"/>
+    </a>)}
+  </nav>}
 </>}
 </div>
 <Sidebar site={site} lang={lang} kind="postWidget">
   <div class="card-widget">
-    <ActivitySidebar site={site} lang={lang} current={isDetail ? document.url : undefined}/>
+    <ActivitySidebar site={site} lang={lang} sections={sections} current={isDetail ? document.url : undefined}/>
   </div>
-  {isTopic && <section class="card-widget">
-    <h2>{tr('topic_record')}</h2>
-    <dl class="topic-dates">
-      <dt>{tr('created')}</dt><dd><time datetime={document.date} title={dateTitle(document.date, site.config.timezone)}>{formatDate(document.date,lang, site.config.timezone)}</time></dd>
-      <dt>{tr('metadata_updated')}</dt><dd><time datetime={document.updated||document.date} title={dateTitle(document.updated||document.date, site.config.timezone)}>{formatDate(document.updated||document.date,lang, site.config.timezone)}</time></dd>
-      <dt>{tr('last_activity')}</dt><dd>{topicActivityDate?<time datetime={topicActivityDate} title={dateTitle(topicActivityDate, site.config.timezone)}>{formatDate(topicActivityDate,lang, site.config.timezone)}</time>:tr('no_activity')}</dd>
-    </dl>
-    <p>{topicCount} {tr('entries',topicCount)}</p>
-  </section>}
 </Sidebar>
 </main>

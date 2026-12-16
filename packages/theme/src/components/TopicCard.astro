@@ -1,0 +1,42 @@
+---
+import ResponsiveImage from './ResponsiveImage.astro';
+import {dateTitle, formatDate} from '../lib/date-display';
+import {activityIndex, activeMilliseconds, cover, plain} from '../lib/queries';
+import {limitThreadText, threadSummaryLength} from '../lib/feed-config';
+import {t} from '../lib/locale';
+import type {Document, Site} from '../lib/types';
+
+interface Props {site: Site; lang: string; topic: Document}
+const {site, lang, topic} = Astro.props;
+const tr = (key: string, count?: number) => t(key, lang, site, 'activity', count);
+const {members, stats} = activityIndex(site, lang);
+const id = topic.extra.id;
+const {count, active} = stats.get(id) ?? {count: 0, active: 0};
+const activeDate = active ? new Date(active * 1000).toISOString() : undefined;
+const latest = members.get(id)?.reduce((best, item) => activeMilliseconds(item) > activeMilliseconds(best) ? item : best);
+const preview = latest && (latest.title || latest.description || plain(latest.html) || tr(latest.kind));
+const summary = topic.description || plain(topic.html);
+const image = cover(topic, site, false);
+const timeZone = site.config.timezone;
+---
+<article class="topic-card" data-topic-id={id} data-count={count}>
+  {image && <ResponsiveImage site={site} class="topic-cover" src={image} alt="" sizes="(max-width: 768px) 100vw, 480px"/>}
+  <div class="topic-stats">
+    <h2><a href={topic.url}><b class="topic-hash">#</b>{topic.title}</a></h2>
+    <span>{count} {tr('entries', count)}</span>
+  </div>
+  {summary && <p>{limitThreadText(summary, threadSummaryLength, lang)}</p>}
+  {latest && preview ? (
+    <a class="topic-latest" href={latest.url}>
+      <span class="topic-card-dates">
+        {tr('last_activity')}
+        {activeDate && <time datetime={activeDate} title={dateTitle(activeDate, timeZone)}>{formatDate(activeDate, lang, timeZone)}</time>}
+        <i class="icon-arrow-right" aria-hidden="true"/>
+      </span>
+      <span class="topic-excerpt">{limitThreadText(preview, threadSummaryLength, lang)}</span>
+    </a>
+  ) : <p class="topic-inactive">{tr('no_activity')}</p>}
+  {topic.date && <div class="topic-card-dates">
+    {tr('created')} <time datetime={topic.date} title={dateTitle(topic.date, timeZone)}>{formatDate(topic.date, lang, timeZone)}</time>
+  </div>}
+</article>

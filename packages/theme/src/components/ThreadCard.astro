@@ -9,6 +9,7 @@ import {t,localizeConfig} from '../lib/locale';
 const {site,document:thread,lang,detail=false,listing=false}=Astro.props;
 const config=localizeConfig(site,lang);
 const authors = documentAuthors(thread, config.author);
+const copyLabel = t('ui_copy_link',lang,site);
 const tr=(key:string)=>t(key,lang,site,'activity');
 ---
 <article class:list={['thread-card',{'thread-card--listing':listing}]} data-thread-id={thread.extra.id}>
@@ -17,7 +18,13 @@ const tr=(key:string)=>t(key,lang,site,'activity');
 {thread.extra.ai_translation&&<span class="ai-translation-label">{tr('ai_translation')}</span>}
 <div class="thread-body" set:html={thread.html}/>
 <References site={site} document={thread} lang={lang}/><TopicLinks site={site} document={thread} lang={lang}/>
-{!detail&&<footer><a href={thread.url}>{tr('view_details')} →</a>{commentsEnabled(config,thread)&&<a href={`${thread.url}#post-comment`}>{tr('join_discussion')}</a>}</footer>}
+{!detail && <footer>
+  <a href={thread.url}>{tr('view_details')}<i class="icon-arrow-right" aria-hidden="true"/></a>
+  {commentsEnabled(config,thread) && <a href={`${thread.url}#post-comment`}><i class="icon-chat--fill" aria-hidden="true"/>{tr('join_discussion')}</a>}
+  {!listing && <button type="button" hidden data-copy-thread={thread.url} title={copyLabel} aria-label={copyLabel}>
+    <i class="icon-link" aria-hidden="true"/>
+  </button>}
+</footer>}
 </article>
 <style is:global>
 /* Taxonomies share the thread component while keeping a compact list presentation. */

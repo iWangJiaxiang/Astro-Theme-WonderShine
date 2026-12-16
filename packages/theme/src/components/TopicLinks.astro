@@ -1,7 +1,7 @@
 ---
 import {activityIndex} from '../lib/queries';
-const {site,document,lang}=Astro.props;
+const {site,document,lang,exclude}=Astro.props;
 const ids = document.extra.topics;
-const items = Array.isArray(ids) && ids.length ? activityIndex(site, lang).publicTopics.filter(topic => ids.includes(topic.extra.id)) : [];
+const items = Array.isArray(ids) && ids.length ? activityIndex(site, lang).publicTopics.filter(topic => topic.extra.id !== exclude && ids.includes(topic.extra.id)) : [];
 ---
 {items.length>0&&<nav class="content-topics">{items.map(d=><a href={d.url}>#{d.title}</a>)}</nav>}

@@ -61,7 +61,7 @@ const hasMath = e.lib?.katex && renderedBodies.some(item =>
   /(?:\$[^$]+\$|\\\(|\\\[|class=["'][^"']*\b(?:math|katex)\b)/.test(item.body)
 );
 const hasToc=Boolean(e.other.toc_enable && isPost && doc?.toc.length);
-const activityList=['timeline','topic','topics'].includes(pageType);
+const activityList=['timeline','topic','topics','threads'].includes(pageType);
 const needsActivityStyles = !isPost || doc?.extra?.topics?.length;
 const splitStyles=e.style.package_type==='split';
 const styles=pageType.startsWith('collection-')||doc?.layout?.includes('collection-')?['collection',...(doc?.layout?.match(/collection-(detail|content)/)?['post']:[])]:pageType==='archives'?['index','archive']:pageType.startsWith('taxonomy')?['index','taxonomy']:pageType==='links'?['friend']:['index','post','about','equipment','404'].includes(pageType)?[pageType]:doc?['post']:[];

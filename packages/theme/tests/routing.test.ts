@@ -421,6 +421,9 @@ test('activity routes paginate visible members of each filter and rank topics ac
   const paths = new Map(routes(site).map(route => [route.path, route]));
   assert.deepEqual(paths.get('/news/')?.items, [newest, ...articles.slice(0, 11)]);
   assert.deepEqual(paths.get('/news/filter/article/p/2/')?.items, articles.slice(12));
+  assert.deepEqual(paths.get('/news/filter/article/p/2/')?.activityViews?.map(view => [view.kind, view.count]),
+    [['all', 14], ['article', 13], ['thread', 1]]);
+  assert.deepEqual(paths.get('/topics/design/')?.activityViews?.map(view => view.count), [14, 13, 1]);
   assert.equal(paths.get('/news/filter/article/p/1/')?.redirect, '/news/filter/article/');
   assert.deepEqual(paths.get('/topics/')?.items, [topic]);
   assert.deepEqual(paths.get('/topics/page/2/')?.items, [empty]);

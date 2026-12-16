@@ -6,6 +6,7 @@ export interface ActivityView {
   kind: 'all' | 'article' | 'thread';
   base: string;
   pages: number;
+  count: number;
 }
 
 export interface Route {
@@ -77,7 +78,7 @@ export function routes(site: Site): Route[] {
         }
       }
       const activityViews = groups.map(group => ({
-        kind: group.kind, base: group.base, pages: pageCount(group.items.length, size),
+        kind: group.kind, base: group.base, count: group.items.length, pages: pageCount(group.items.length, size),
       }));
       for (const group of groups) {
         paginate({...route, path: group.base, activityViews}, group.items, size, paginatePath);
