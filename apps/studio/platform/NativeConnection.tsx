@@ -19,7 +19,7 @@ import { t, type Message } from '../src/i18n';
 import { errorMessage } from '../src/api';
 import './native.css';
 import { forgetGitGrant } from './git-vault';
-import type { GitGrant } from './provider-auth';
+import type { AccountRepository, GitGrant, ProviderAccount } from './provider-auth';
 import AccountLogin from './AccountLogin';
 import { matchWorkspace, readWorkspaces, writeWorkspaces, serviceAddress, type SavedWorkspace, type ServiceWorkspace } from './workspace-registry';
 function savedProfiles(): { records: SavedWorkspace[]; error: string } {
@@ -176,6 +176,29 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
     finally { setBusy(false); }
   }
+  function openAccountRepository(account: ProviderAccount, repository: AccountRepository) {
+    const selected: WorkspaceProfile = {
+      ...blank(),
+      provider: account.provider,
+      url: repository.url,
+      branch: repository.branch,
+      label: repository.name,
+      username: account.username,
+      authorName: account.name,
+      authorEmail: account.email,
+    };
+    const { token, refreshToken, expiresAt, refreshExpiresAt, clientId } = account;
+    login.current = {
+      grant: { token, refreshToken, expiresAt, refreshExpiresAt, clientId },
+      url: selected.url,
+      provider: selected.provider,
+      username: selected.username,
+    };
+    setProfile(selected);
+    updateToken(token);
+    // Git fills in the default branch during cloning. Keep the retry form independent.
+    void openWorkspace({ ...selected }, token);
+  }
   async function openWorkspace(item: SavedWorkspace, credential: string, resume = false) {
     setBusy(true); setError(''); setProgress(null);
     try {
@@ -198,8 +221,9 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
         const { connectNativeWorkspace } = await import('./native-runtime');
         const selected = login.current;
         const grant = selected && selected.url === item.url && selected.provider === item.provider && selected.username === item.username && selected.grant.token === credential ? selected.grant : undefined;
+        const downloadSubmodules = !resume && !match && item.source !== 'local' && includeSubmodules;
         dispose = await connectNativeWorkspace(item, credential, onDisconnect, progress => { if (mounted.current) setProgress(progress); },
-          undefined, !resume, grant, !resume && !match && !existing && connection === 'clone' && includeSubmodules);
+          undefined, !resume, grant, downloadSubmodules);
       }
       if (!mounted.current) { dispose(); return; }
       try { if (!resume) persist([item, ...records.filter(record => record.id !== item.id)]); }
@@ -281,13 +305,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     </div>}
     {(error || initial.error) && <ErrorNotice source="NativeConnection" message={error || initial.error} />}
     {showForm && <>
-    {connection === 'clone' && <AccountLogin disabled={busy} onSelect={(account, repository) => {
-      setProfile({ ...blank(), provider: account.provider, url: repository.url, branch: repository.branch, label: repository.name, username: account.username, authorName: account.name, authorEmail: account.email });
-      setToken(account.token);
-      const { token, refreshToken, expiresAt, refreshExpiresAt, clientId } = account;
-      login.current = { grant: { token, refreshToken, expiresAt, refreshExpiresAt, clientId }, url: repository.url, provider: account.provider, username: account.username };
-      setError('');
-    }} />}
+    {connection === 'clone' && <AccountLogin disabled={busy} onSelect={openAccountRepository} />}
     <form onSubmit={connect}><fieldset disabled={busy} className="connection-form-fields">
       {connection === 'remote' ? <label className="field"><span>{t('创作中心地址')}</span><input type="url" required placeholder="https://studio.example.com" value={address} readOnly={!!service} onChange={event => setAddress(event.target.value)} /></label> : <>
         {profiles.some(item => local ? item.source === 'local' : item.source !== 'local') && <label className="field"><span>{t('最近使用')}</span><select value={existing ? profile.id : ''} onChange={event => { setProfile(profiles.find(item => item.id === event.target.value) || blank()); setToken(''); setError(''); setIncludeSubmodules(false); }}><option value="">{t('添加仓库')}</option>{profiles.filter(item => local ? item.source === 'local' : item.source !== 'local').map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>}
