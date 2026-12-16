@@ -38,7 +38,7 @@ export function checkCanarySource(sha) {
   }
 }
 
-export function releaseContext(eventName, event, fallback, sha, uploadTestflight = false, changedPaths = [], uploadMacTestflight = false) {
+export function releaseContext(eventName, event, fallback, sha, uploadTestflight = false, changedPaths = [], uploadMacTestflight) {
   const manual = eventName === 'workflow_dispatch';
   const target = manual ? event.inputs?.target || 'all' : 'all';
   if (!['all', 'ios', 'macos', 'studio', 'verify', 'custom'].includes(target)) throw new Error('Unsupported Studio distribution target');
@@ -57,7 +57,9 @@ export function releaseContext(eventName, event, fallback, sha, uploadTestflight
     changedPaths.some(path => path.startsWith('apps/studio/') && !path.endsWith('.md') && !path.includes('/tests/'));
   const release = publish && target === 'all';
   const iosTestflight = (publish && target === 'ios') || (uploadTestflight && (studioPush || release));
-  const macTestflight = (publish && target === 'macos') || (uploadMacTestflight && (studioPush || release));
+  // On main, follow iOS unless explicitly overridden. Stable releases still need a Mac opt-in.
+  const macCanary = studioPush && (uploadMacTestflight ?? uploadTestflight);
+  const macTestflight = (publish && target === 'macos') || macCanary || (release && uploadMacTestflight === true);
   const tag = eventName === 'release' ? event.release?.tag_name : '';
   if (eventName === 'release' && (!tag?.startsWith('studio-v') || event.release?.prerelease || event.release?.draft)) throw new Error('Only stable studio-vX.Y.Z releases are supported');
   if (eventName === 'release' && event.release.target_commitish !== 'main') throw new Error('Studio Release must target main');
@@ -116,7 +118,8 @@ if (process.argv[1]?.endsWith('/context.mjs')) {
   const pkg = JSON.parse(readFileSync('apps/studio/package.json', 'utf8'));
   const { GITHUB_EVENT_NAME: name, GITHUB_REF: ref, GITHUB_SHA: sha } = process.env;
   const uploadTestflight = process.env.STUDIO_UPLOAD_TESTFLIGHT === 'true';
-  const uploadMacTestflight = process.env.STUDIO_UPLOAD_MACOS_TESTFLIGHT === 'true';
+  const macSetting = process.env.STUDIO_UPLOAD_MACOS_TESTFLIGHT;
+  const uploadMacTestflight = macSetting ? macSetting === 'true' : undefined;
   let paths = null;
   if (name === 'push' && !event.deleted) paths = pushPaths(event.before, sha, event.forced);
   if (name === 'pull_request') {

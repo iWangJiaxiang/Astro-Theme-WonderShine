@@ -114,6 +114,8 @@ for field, expected in metadata.items():
         raise SystemExit(f"Unexpected {field} in the Mac application")
 if not info.get("LSApplicationCategoryType"):
     raise SystemExit("Missing Mac App Store category")
+if info.get("ITSAppUsesNonExemptEncryption") is not False:
+    raise SystemExit("Mac application must declare ITSAppUsesNonExemptEncryption as boolean false")
 executable = contents / "MacOS" / info["CFBundleExecutable"]
 architectures = subprocess.check_output(["xcrun", "lipo", "-archs", executable], text=True).split()
 if not {"arm64", "x86_64"}.issubset(architectures):

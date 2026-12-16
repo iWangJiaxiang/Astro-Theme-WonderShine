@@ -43,7 +43,10 @@
       "icons/icon.ico"
     ],
     "iOS": {
-      "infoPlist": "Info.ios.plist"
+      "infoPlist": "Info.apple.plist"
+    },
+    "macOS": {
+      "infoPlist": "Info.apple.plist"
     }
   },
   "plugins": {
