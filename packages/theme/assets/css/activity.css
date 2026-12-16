@@ -302,8 +302,6 @@
 
 .thread-author>strong,.thread-author>time{white-space:nowrap}
 
-.ai-translation-label{display:inline-block;padding:3px 8px;margin:6px 0;border:1px solid currentColor;border-radius:5px;font-size:12px;line-height:1.5;opacity:.8}
-
 .timeline-cover { display: block; width: 100%; aspect-ratio: 16/10; border-radius: 10px; overflow: hidden; }
 .timeline-cover picture,.timeline-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .timeline-content,.timeline-copy { min-width: 0; }
