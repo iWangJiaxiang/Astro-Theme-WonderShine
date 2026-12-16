@@ -23,6 +23,7 @@ on:
         options:
           - all
           - ios
+          - macos
           - studio
           - verify
           - custom
@@ -35,7 +36,7 @@ on:
         type: string
         required: false
       publish:
-        description: 'Publish: all → GitHub Release; ios → TestFlight only. Leave unchecked for studio.'
+        description: 'Publish: all → GitHub Release; ios or macos → TestFlight only. Leave unchecked for studio.'
         type: boolean
         default: false
       upgrade_from:
@@ -220,6 +221,8 @@ jobs:
       accessibility: ${{ steps.context.outputs.accessibility }}
       iosRelease: ${{ steps.context.outputs.iosRelease }}
       testflight: ${{ steps.context.outputs.testflight }}
+      macStoreChecks: ${{ steps.context.outputs.macStoreChecks }}
+      macTestflight: ${{ steps.context.outputs.macTestflight }}
       canary: >-
         ${{ github.ref == 'refs/heads/main' && (
           (github.event_name == 'workflow_dispatch' && inputs.target == 'studio') ||
@@ -247,8 +250,9 @@ jobs:
         run: node apps/studio/scripts/release/context.mjs
         env:
           STUDIO_UPLOAD_TESTFLIGHT: ${{ vars.STUDIO_UPLOAD_TESTFLIGHT }}
+          STUDIO_UPLOAD_MACOS_TESTFLIGHT: ${{ vars.STUDIO_UPLOAD_MACOS_TESTFLIGHT }}
       - name: Verify the signed build belongs to main
-        if: steps.context.outputs.iosRelease == 'true'
+        if: steps.context.outputs.iosRelease == 'true' || steps.context.outputs.macTestflight == 'true'
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - name: Check prior full verification on the main commit
         if: steps.context.outputs.release == 'true'
@@ -427,6 +431,7 @@ jobs:
           STUDIO_VERSION: ${{ needs.prepare.outputs.version }}
       - run: npm run build:app -w @wondershine/studio
         env:
+          VITE_STUDIO_MAC_APP_STORE: ${{ matrix.variant == 'mac-store' && 'true' || '' }}
           VITE_STUDIO_DESKTOP_UPDATER: ${{ matrix.variant == 'desktop' && 'true' || '' }}
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -473,12 +478,29 @@ jobs:
       IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
       IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
 
+  macos-store:
+    needs: [prepare, app-clients]
+    if: needs.prepare.outputs.macStoreChecks == 'true'
+    uses: ./.github/workflows/studio-macos.yml
+    with:
+      plan: ${{ toJSON(needs.prepare.outputs) }}
+    secrets:
+      APPLE_API_ISSUER: ${{ needs.prepare.outputs.macTestflight == 'true' && secrets.APPLE_API_ISSUER || '' }}
+      APPLE_API_KEY: ${{ needs.prepare.outputs.macTestflight == 'true' && secrets.APPLE_API_KEY || '' }}
+      APPLE_API_KEY_BASE64: ${{ needs.prepare.outputs.macTestflight == 'true' && secrets.APPLE_API_KEY_BASE64 || '' }}
+      APPLE_DEVELOPMENT_TEAM: ${{ needs.prepare.outputs.macTestflight == 'true' && secrets.APPLE_DEVELOPMENT_TEAM || '' }}
+      IOS_CERTIFICATE: ${{ needs.prepare.outputs.macTestflight == 'true' && secrets.IOS_CERTIFICATE || '' }}
+      IOS_CERTIFICATE_PASSWORD: ${{ needs.prepare.outputs.macTestflight == 'true' && secrets.IOS_CERTIFICATE_PASSWORD || '' }}
+      MACOS_INSTALLER_CERTIFICATE: ${{ needs.prepare.outputs.macTestflight == 'true' && secrets.MACOS_INSTALLER_CERTIFICATE || '' }}
+      MACOS_INSTALLER_CERTIFICATE_PASSWORD: ${{ needs.prepare.outputs.macTestflight == 'true' && secrets.MACOS_INSTALLER_CERTIFICATE_PASSWORD || '' }}
+      MACOS_PROVISION_PROFILE: ${{ needs.prepare.outputs.macTestflight == 'true' && secrets.MACOS_PROVISION_PROFILE || '' }}
 
   full-verification:
-    needs: [prepare, verify, desktop, android, ios]
+    needs: [prepare, verify, desktop, android, ios, macos-store]
     if: >-
       !cancelled() && needs.verify.result == 'success' && needs.desktop.result == 'success' &&
       needs.android.result == 'success' && needs.ios.result == 'success' &&
+      (needs.prepare.outputs.macStoreChecks != 'true' || needs.macos-store.result == 'success') &&
       github.ref == 'refs/heads/main' && needs.prepare.outputs.full == 'true' &&
       needs.prepare.outputs.release != 'true'
     runs-on: ubuntu-24.04
@@ -495,7 +517,10 @@ jobs:
     timeout-minutes: 35
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    steps:
+      STUDIO_PLATFORM: ios
+      STUDIO_ARTIFACT: studio-app-ios
+      STUDIO_ARTIFACT_PATH: temp/studio-artifacts
+    steps: &testflight_upload
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.prepare.outputs.sha }}
@@ -505,11 +530,11 @@ jobs:
           node-version: '24'
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: studio-app-ios
-          path: temp/studio-artifacts
+          name: ${{ env.STUDIO_ARTIFACT }}
+          path: ${{ env.STUDIO_ARTIFACT_PATH }}
       - name: Select upload tools
         run: sudo xcode-select --switch "$DEVELOPER_DIR"
-      - name: Upload signed IPA and check TestFlight processing
+      - name: Upload signed build and check TestFlight processing
         run: |
           node apps/studio/scripts/release/testflight.mjs
           node apps/studio/scripts/release/testflight-status.mjs
@@ -517,13 +542,29 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+
+  macos-testflight:
+    needs: [prepare, verify, macos-store]
+    if: >-
+      !cancelled() && needs.prepare.outputs.macTestflight == 'true' &&
+      needs.verify.result == 'success' && needs.macos-store.result == 'success'
+    runs-on: xcode-27
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      STUDIO_PLATFORM: macos
+      STUDIO_ARTIFACT: studio-macos-store
+      STUDIO_ARTIFACT_PATH: temp/studio-macos
+    steps: *testflight_upload
+
   publish:
-    needs: [prepare, verify, desktop, android, ios, testflight]
+    needs: [prepare, verify, desktop, android, ios, testflight, macos-testflight]
     if: >-
       !cancelled() && needs.prepare.outputs.release == 'true' &&
       needs.verify.result == 'success' && needs.desktop.result == 'success' &&
       needs.android.result == 'success' && needs.ios.result == 'success' &&
-      (needs.testflight.result == 'success' || (needs.prepare.outputs.testflight != 'true' && needs.testflight.result == 'skipped'))
+      (needs.testflight.result == 'success' || (needs.prepare.outputs.testflight != 'true' && needs.testflight.result == 'skipped')) &&
+      (needs.macos-testflight.result == 'success' || (needs.prepare.outputs.macTestflight != 'true' && needs.macos-testflight.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

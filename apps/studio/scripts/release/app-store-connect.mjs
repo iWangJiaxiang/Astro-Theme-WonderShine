@@ -1,8 +1,20 @@
 import { sign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const api = 'https://api.appstoreconnect.apple.com';
 const json64 = data => Buffer.from(JSON.stringify(data)).toString('base64url');
+
+export function testFlightArtifact() {
+  if (process.env.STUDIO_PLATFORM === 'macos') {
+    return { type: 'macos', platform: 'MAC_OS', file: resolve('temp/studio-macos/Studio.pkg') };
+  }
+  const manifest = JSON.parse(readFileSync('temp/studio-artifacts/ios.json', 'utf8'));
+  const ipa = manifest.files.find(file => /^[\w.-]+\.ipa$/.test(file.name));
+  if (!ipa) throw new Error('Missing iOS IPA');
+  return { type: 'ios', platform: 'IOS', file: resolve('temp/studio-artifacts', ipa.name) };
+}
 
 export function appStoreConnectClient({ id, issuer, pem }) {
   return async function get(resource, params) {
