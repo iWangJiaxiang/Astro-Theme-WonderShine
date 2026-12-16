@@ -33,8 +33,11 @@ export default function NativeShell() {
     </>;
   }
   return <div className={connected ? 'native-shell' : 'native-shell native-shell-connecting'}>
+    {document.documentElement.dataset.nativePlatform === 'macos' && (
+      <div className="native-window-drag" data-tauri-drag-region="" aria-hidden="true" />
+    )}
     {import.meta.env.VITE_STUDIO_MAC_APP_STORE === 'true'
-      ? renderWorkspace(<span>Studio {version} · TestFlight</span>)
+      ? renderWorkspace(<span className="native-version">Studio {version} · TestFlight</span>)
       : <NativeUpdates>{renderWorkspace}</NativeUpdates>}
   </div>;
 }

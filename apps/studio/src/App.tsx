@@ -179,7 +179,7 @@ function App(props: Props) {
       const bounds = menu.getBoundingClientRect();
       const item = selected.getBoundingClientRect();
       if (!item.height) return;
-      const inset = 8;
+      const inset = 16;
       if (item.top < bounds.top + inset) {
         menu.scrollTop += item.top - bounds.top - inset;
       } else if (item.bottom > bounds.bottom - inset) {
@@ -630,24 +630,23 @@ function App(props: Props) {
         {loadingSite && !data && <LoadingState label="正在加载站点…" layout="menu" />}
         <div className="preference-group">
           <details className="studio-preferences" open={more || view === 'appearance' || undefined}>
-            <ContentGroupSummary>{t('界面设置')}</ContentGroupSummary>
+            <ContentGroupSummary chevron>{t('界面设置')}</ContentGroupSummary>
             <div className="preference-controls">
               <LanguageSwitcher />
-              <button
-                type="button"
+              <Action
+                tone="quiet"
+                icon="palette"
                 className="appearance-link"
                 aria-current={view === 'appearance' ? 'page' : undefined}
                 onClick={() => navigate('appearance')}
               >
-                <Icon size={18} name="palette" />
                 {t('外观样式')}
-              </button>
+              </Action>
               <ThemeSwitch />
               {props.workspaceSwitcher && (
-                <button type="button" disabled={pendingMutations.value > 0} onClick={() => void logout()}>
-                  <Icon size={18} name="switchWorkspace" />
+                <Action tone="quiet" icon="switchWorkspace" disabled={pendingMutations.value > 0} onClick={() => void logout()}>
                   {t('切换工作区')}
-                </button>
+                </Action>
               )}
             </div>
             {!more && (

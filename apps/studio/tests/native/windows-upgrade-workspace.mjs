@@ -27,14 +27,16 @@ try {
       branch: 'main', username: '', authorName: 'QA', authorEmail: 'qa@example.invalid',
     }])), id);
     await page.reload();
-  } else {
+    // Older baseline releases still require manual selection.
     const record = `[data-workspace-id="${id}"] button`;
-    await page.waitForSelector(record);
-    await page.click(record);
+    const submit = '.native-connect form button[type="submit"]';
+    await page.waitForSelector(`.studio-shell, ${record}, ${submit}`);
+    if (!await page.$('.studio-shell')) {
+      if (!await page.$(submit)) await page.click(record);
+      await page.waitForSelector(submit, { visible: true });
+      await page.click(submit);
+    }
   }
-  const submit = '.native-connect form button[type="submit"]';
-  await page.waitForSelector(submit, { visible: true });
-  await page.click(submit);
   await page.waitForSelector('.studio-shell');
   async function clickText(labels) {
     const node = await page.waitForFunction(labels =>

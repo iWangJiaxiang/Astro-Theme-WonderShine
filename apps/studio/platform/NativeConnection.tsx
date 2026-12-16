@@ -1,5 +1,7 @@
 import { useStudioPrompt } from '../src/components/design/Prompt';
-import { Action } from '../src/components/design/Controls';
+import { Action, SwitchField } from '../src/components/design/Controls';
+import { BrandMark } from '../src/components/design/BrandMark';
+import { Glass } from '../src/components/glass/glass';
 import {useTranslation} from '../src/i18n';
 import { listenForMobileBack } from '../src/mobile-back';
 import { appPlatform } from './app-platform';
@@ -41,18 +43,26 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   const folderAvailable = appPlatform() === 'desktop';
   const [initial] = useState(savedProfiles);
   const [resumeTarget] = useState(() => {
+    if (!resumeOnLaunch) return null;
+    // Records are ordered by last successful open. Desktop can also reopen
+    // user-selected folders through Tauri's persisted filesystem scope.
+    if (folderAvailable) {
+      return initial.records.find(item => !item.archived && item.source !== 'service') ?? null;
+    }
     const recent = initial.records[0];
-    return resumeOnLaunch && !folderAvailable && recent && !recent.archived && recent.source !== 'local' ? recent : null;
+    return recent && !recent.archived && recent.source !== 'local' ? recent : null;
   });
   const [resuming, setResuming] = useState(!!resumeTarget);
   const attemptedResume = useRef(false);
   useEffect(() => {
     if (!resumeTarget || attemptedResume.current) return;
     attemptedResume.current = true;
-    void openWorkspace(resumeTarget, '', true);
+    void openWorkspace({ ...resumeTarget }, '', true);
   }, [resumeTarget]);
   const [records, setRecords] = useState(initial.records);
-  const profiles = records.filter((item): item is WorkspaceProfile => !item.archived && item.source !== 'service');
+  const activeRecords = records.filter(item => !item.archived);
+  const archivedRecords = records.filter(item => item.archived);
+  const profiles = activeRecords.filter((item): item is WorkspaceProfile => item.source !== 'service');
   const [service, setService] = useState<ServiceWorkspace | null>(null);
   const [showForm, setShowForm] = useState(!initial.records.length);
   function persist(next: SavedWorkspace[]) {
@@ -70,9 +80,20 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     setFocusAfterChoice(null);
   }, [focusAfterChoice]);
   function selectWorkspace(item: SavedWorkspace) {
-    setToken(''); setError(''); setShowForm(true); setIncludeSubmodules(false);
-    if (item.source === 'service') { rememberConnection(); setService(item); setAddress(item.address); setConnection('remote'); }
-    else { setService(null); setProfile(item); setConnection(item.source === 'local' ? 'local' : 'clone'); }
+    setToken('');
+    setError('');
+    setShowForm(true);
+    setIncludeSubmodules(false);
+    if (item.source === 'service') {
+      rememberConnection();
+      setService(item);
+      setAddress(item.address);
+      setConnection('remote');
+    } else {
+      setService(null);
+      setProfile(item);
+      setConnection(item.source === 'local' ? 'local' : 'clone');
+    }
   }
   function renameWorkspace(item: SavedWorkspace) {
     showPrompt({
@@ -133,8 +154,12 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     if (connection !== 'remote') parentConnection.current = { mode: connection, form: showForm };
   }
   function returnToConnection() {
-    setConnection(parentConnection.current.mode);
-    setShowForm(parentConnection.current.form);
+    if (connection === 'remote') {
+      setConnection(parentConnection.current.mode);
+      setShowForm(parentConnection.current.form);
+    } else {
+      setShowForm(false);
+    }
     setToken('');
     setError('');
     setFocusAfterChoice('heading');
@@ -157,12 +182,21 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   const existing = profiles.some(item => item.id === profile.id);
   const local = connection === 'local';
   function field(key: keyof WorkspaceProfile, value: string) { if (key === 'url' || key === 'provider' || key === 'username') setToken(''); setProfile(current => ({ ...current, [key]: value })); }
-  function switchConnection(value: Connection) {
+  function switchConnection(value: Connection, adding = false) {
     if (value === 'local' && !folderAvailable) value = 'clone';
-    if (value === connection && showForm) return;
+    if (!adding && value === connection && showForm) return;
     if (value === 'remote') rememberConnection();
-    setConnection(value); setError(''); setToken(''); setService(null); setAddress(''); setShowForm(true); setIncludeSubmodules(false);
-    if (value !== 'remote') setProfile(profiles.find(item => value === 'local' ? item.source === 'local' : item.source !== 'local') || blank());
+    setConnection(value);
+    setError('');
+    setToken('');
+    setService(null);
+    setAddress('');
+    setShowForm(true);
+    setIncludeSubmodules(false);
+    if (value !== 'remote') {
+      const recent = profiles.find(item => value === 'local' ? item.source === 'local' : item.source !== 'local');
+      setProfile(!adding && existing && recent ? recent : blank());
+    }
   }
   async function chooseFolder() {
     setBusy(true); setError(''); setToken('');
@@ -249,47 +283,92 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       void openWorkspace({ ...profile, url: profile.url.trim(), branch: profile.branch.trim(), label: profile.label.trim() || profile.url.trim().split('/').at(-1)?.replace(/\.git$/, '') || 'Blog' }, token);
     }
   }
+  function addWorkspace() {
+    setFocusAfterChoice('heading');
+    switchConnection(folderAvailable ? 'local' : 'clone', true);
+  }
+
+  function restoreWorkspace(item: SavedWorkspace) {
+    try {
+      persist(records.map(record => record.id === item.id ? { ...record, archived: false } : record));
+      setError('');
+    } catch (reason) {
+      setError((reason as Error).message);
+    }
+  }
+
   function renderRecord(item: SavedWorkspace) {
-    return <div className="workspace-record" data-workspace-id={item.id} key={item.id}>
-      <strong>{item.label}</strong>
-      <small>{item.source === 'service' ? item.address : item.source === 'local' ? item.localPath : item.url}</small>
-      <div className="row">
-        {item.archived ? <Action className="secondary" disabled={busy} onClick={() => {
-          try { persist(records.map(record => record.id === item.id ? { ...record, archived: false } : record)); setError(''); }
-          catch (reason) { setError((reason as Error).message); }
-        }}>{t('恢复记录')}</Action> :
-          <Action className="secondary" disabled={busy || (item.source === 'local' && !folderAvailable)} onClick={() => { setFocusAfterChoice('connect'); selectWorkspace(item); }}>{t('选择工作区')}</Action>}
+    const location = item.source === 'service' ? item.address : item.source === 'local' ? item.localPath : item.url;
+    const icon = item.source === 'service' ? 'globe' : item.source === 'local' ? 'folder' : 'link';
+    return (
+      <Glass className="workspace-record" data-workspace-id={item.id} key={item.id}>
+        <Icon name={icon} />
+        <div className="record-description">
+          <strong>{item.label}</strong>
+          <small>{location}</small>
+        </div>
+        {item.archived ? (
+          <Action disabled={busy} onClick={() => restoreWorkspace(item)}>
+            {t('恢复记录')}
+          </Action>
+        ) : (
+          <Action
+            tone={!showForm && item === activeRecords[0] ? 'primary' : 'secondary'}
+            disabled={busy || (item.source === 'local' && !folderAvailable)}
+            onClick={() => {
+              setFocusAfterChoice('connect');
+              selectWorkspace(item);
+            }}
+          >
+            {t('选择工作区')}
+          </Action>
+        )}
         <details className="record-management">
-          <ContentGroupSummary>{t('管理记录')}</ContentGroupSummary>
+          <ContentGroupSummary chevron>{t('管理记录')}</ContentGroupSummary>
           <div className="row">
-            {!item.archived && <>
-              <button disabled={busy} onClick={() => renameWorkspace(item)}>{t('重命名')}</button>
-              <button disabled={busy} onClick={() => archiveWorkspace(item)}>{t('归档记录')}</button>
-            </>}
-            <button className="danger" disabled={busy} onClick={() => requestDeletion(item)}>{t('删除记录')}</button>
+            {!item.archived && (
+              <>
+                <Action tone="quiet" disabled={busy} onClick={() => renameWorkspace(item)}>
+                  {t('重命名')}
+                </Action>
+                <Action tone="quiet" disabled={busy} onClick={() => archiveWorkspace(item)}>
+                  {t('归档记录')}
+                </Action>
+              </>
+            )}
+            <Action tone="danger" disabled={busy} onClick={() => requestDeletion(item)}>
+              {t('删除记录')}
+            </Action>
           </div>
         </details>
-      </div>
-    </div>;
+      </Glass>
+    );
   }
-  const serviceSwitch = connection !== 'remote' && <div className="connection-footer">
-    <Action className="secondary connection-service" disabled={busy} onClick={() => {
-      setFocusAfterChoice('heading');
-      switchConnection('remote');
-    }}>{t('连接自建创作中心')}<Icon name="arrow" size={16} /></Action>
-  </div>;
-  useEffect(() => listenForMobileBack(() => {
-    if (busy || resuming) return true;
-    if (connection === 'remote') { returnToConnection(); return true; }
-    if (showForm && records.length) {
-      setShowForm(false);
-      setToken('');
-      setError('');
-      setFocusAfterChoice('heading');
-      return true;
-    }
-    return false;
-  }), [busy, resuming, connection, showForm, records.length]);
+
+  const serviceSwitch = connection !== 'remote' && (
+    <Action
+      tone="quiet"
+      className="connection-service"
+      disabled={busy}
+      onClick={() => {
+        setFocusAfterChoice('heading');
+        switchConnection('remote');
+      }}
+    >
+      {t('连接自建创作中心')}
+      <Icon name="arrow" size={16} />
+    </Action>
+  );
+  useEffect(
+    () =>
+      listenForMobileBack(() => {
+        if (busy || resuming) return true;
+        if (!showForm || (connection !== 'remote' && !records.length)) return false;
+        returnToConnection();
+        return true;
+      }),
+    [busy, resuming, connection, showForm, records.length],
+  );
   if (resuming) {
     return (
       <main className="native-connect">
@@ -297,55 +376,272 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       </main>
     );
   }
-  return <main className="native-connect">{prompt}<section className="card connection-card">
-    <header className="connection-titlebar">
-      <h1 ref={connectionHeading} tabIndex={-1}>{t('连接创作工作区')}</h1>
-      {connection === 'remote' && <PageBackButton disabled={busy} onClick={returnToConnection}
-        label={t(parentConnection.current.form ? (parentConnection.current.mode === 'local' ? '本地文件夹' : '远程仓库') : '工作区')} />}
-    </header>
-    <div className="connection-brand connection-utilities">
-      <details className="connection-about"><ContentGroupSummary>WonderShine Studio</ContentGroupSummary>{updateControls}<DebugSettings /></details><LanguageSwitcher /></div>
-    {folderAvailable && <div className="connection-modes" role="group" aria-label={t('连接方式')}>
-      <button disabled={busy} aria-pressed={local} onClick={() => switchConnection('local')}><Icon name="folder" size={19} />{t('本地文件夹')}</button>
-      <button disabled={busy} aria-pressed={connection === 'clone'} onClick={() => switchConnection('clone')}><Icon name="link" size={19} />{t('远程仓库')}</button>
-    </div>}
-    {(error || initial.error) && <ErrorNotice source="NativeConnection" message={error || initial.error} />}
-    {showForm && <>
-    {connection === 'clone' && <AccountLogin disabled={busy} onSelect={openAccountRepository} />}
-    <form onSubmit={connect}><fieldset disabled={busy} className="connection-form-fields">
-      {connection === 'remote' ? <label className="field"><span>{t('创作中心地址')}</span><input type="url" required placeholder="https://studio.example.com" value={address} readOnly={!!service} onChange={event => setAddress(event.target.value)} /></label> : <>
-        {profiles.some(item => local ? item.source === 'local' : item.source !== 'local') && <label className="field"><span>{t('最近使用')}</span><select value={existing ? profile.id : ''} onChange={event => { setProfile(profiles.find(item => item.id === event.target.value) || blank()); setToken(''); setError(''); setIncludeSubmodules(false); }}><option value="">{t('添加仓库')}</option>{profiles.filter(item => local ? item.source === 'local' : item.source !== 'local').map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>}
-        {local ? <div className="connection-folder">
-          <button className="folder-picker" type="button" disabled={!folderAvailable} onClick={() => void chooseFolder()}><Icon name="folder" size={28} /><span>{profile.localPath ? profile.label : t('选择本地仓库')}</span><span className="folder-picker-action">{profile.localPath ? t('更换文件夹') : t('浏览文件夹')}</span></button>
-          {profile.localPath && <div className="selected-repository"><span className="repository-path">{profile.localPath}</span><span className="repository-branch">{profile.branch}</span></div>}
-          {!folderAvailable && <p className="muted small">{t('此设备请使用远程仓库，下载后可离线编辑。')}</p>}
-        </div> : <label className="field connection-url"><span>{t('仓库地址')}</span><input type="url" required readOnly={existing} placeholder="https://github.com/owner/blog.git" value={profile.url} onChange={e => field('url', e.target.value)} autoCapitalize="none" spellCheck={false} /></label>}
-        {(!local || profile.localPath) && <details className="connection-options"><ContentGroupSummary>{t('连接与提交设置')}</ContentGroupSummary><div className="connection-option-fields">
-          {!local && !existing && <label className="field checkbox-field">
-            <input type="checkbox" checked={includeSubmodules} onChange={event => setIncludeSubmodules(event.target.checked)} />
-            <span>{t('下载子模块')}</span>
-          </label>}
-          <div className="connection-fields"><label className="field"><span>{t('工作区名称')}</span><input value={profile.label} onChange={e => field('label', e.target.value)} /></label><label className="field"><span>{t('分支')}</span><input required={existing || local} placeholder={t('自动识别默认分支')} readOnly={existing || local} value={profile.branch} onChange={e => field('branch', e.target.value)} /></label></div>
-          {!local && <label className="field"><span>{t('Git 服务')}</span><select value={profile.provider} onChange={e => field('provider', e.target.value as HostingKind)}>{hostingProviders.map(item => <option key={item.id} value={item.id}>{t(item.label)}</option>)}</select></label>}
-          <div className="connection-fields"><label className="field"><span>{t('Git 用户名')}</span><input autoComplete="username" value={profile.username} onChange={e => field('username', e.target.value)} /></label><label className="field"><span>{t('访问令牌')}</span><input type="password" autoComplete="off" placeholder={t('保存到系统凭据存储')} value={token} onChange={e => setToken(e.target.value)} /></label></div>
-          <div className="connection-fields"><label className="field"><span>{t('提交者名称')}</span><input value={profile.authorName} onChange={e => field('authorName', e.target.value)} /></label><label className="field"><span>{t('提交者邮箱')}</span><input type="email" value={profile.authorEmail} onChange={e => field('authorEmail', e.target.value)} /></label></div>
-        </div></details>}
-      </>}
-      <Action tone="primary" ref={connectButton} className="primary wide" type="submit" disabled={local && !profile.localPath}>{busy ? t('正在打开工作区…') : connection === 'remote' ? t('连接并登录') : local || existing ? t('打开工作区') : t('下载并开始创作')}</Action>
-    </fieldset>
-      {busy && connection === 'clone' && !existing && <div className="connection-progress">
-        <div className="connection-progress-caption"><span role="status">{t(progressLabel)}</span>{progressValue !== undefined && <span>{progressValue}%</span>}</div>
-        <progress aria-label={t(progressLabel)} max={100} value={progressValue} />
-      </div>}
-    </form></>}
-    {showForm && serviceSwitch}
-    {records.length > 0 && <section className="workspace-chooser" aria-label={t('工作区')}>
-      {records.filter(item => !item.archived).map(renderRecord)}
-      {records.some(item => item.archived) && <details className="archived-workspaces"><ContentGroupSummary>{t('已归档工作区')}</ContentGroupSummary>
-        {records.filter(item => item.archived).map(renderRecord)}
-      </details>}
-      <Action className="secondary" disabled={busy} onClick={() => { setFocusAfterChoice('heading'); setProfile(blank()); setService(null); setAddress(''); setToken(''); setError(''); setIncludeSubmodules(false); setConnection(folderAvailable ? 'local' : 'clone'); setShowForm(true); }}>{t('添加工作区')}</Action>
-    </section>}
-    {!showForm && serviceSwitch}
-  </section></main>;
+  const backLabel =
+    connection !== 'remote' || !parentConnection.current.form
+      ? '工作区'
+      : parentConnection.current.mode === 'local'
+        ? '本地文件夹'
+        : '远程仓库';
+  const matchingProfiles = profiles.filter((item) => (local ? item.source === 'local' : item.source !== 'local'));
+
+  return (
+    <main className="native-connect">
+      {prompt}
+      <Glass asChild>
+        <section className="connection-card">
+          <div className="connection-brand">
+            <BrandMark />
+            <details className="connection-about">
+              <ContentGroupSummary chevron>WonderShine Studio</ContentGroupSummary>
+              <Glass className="connection-settings">
+                {updateControls}
+                <DebugSettings inline />
+              </Glass>
+            </details>
+            <LanguageSwitcher />
+          </div>
+          <header className="connection-titlebar">
+            {showForm && (connection === 'remote' || records.length > 0) && (
+              <PageBackButton disabled={busy} onClick={returnToConnection} label={t(backLabel)} />
+            )}
+            <h1 ref={connectionHeading} tabIndex={-1}>
+              {t('连接创作工作区')}
+            </h1>
+          </header>
+          {showForm && folderAvailable && (
+            <Glass variant="liquid" className="connection-modes" role="group" aria-label={t('连接方式')}>
+              <Action
+                tone={local ? 'secondary' : 'quiet'}
+                disabled={busy}
+                aria-pressed={local}
+                icon="folder"
+                onClick={() => switchConnection('local')}
+              >
+                {t('本地文件夹')}
+              </Action>
+              <Action
+                tone={connection === 'clone' ? 'secondary' : 'quiet'}
+                disabled={busy}
+                aria-pressed={connection === 'clone'}
+                icon="link"
+                onClick={() => switchConnection('clone')}
+              >
+                {t('远程仓库')}
+              </Action>
+            </Glass>
+          )}
+          {(error || initial.error) && <ErrorNotice source="NativeConnection" message={error || initial.error} />}
+          {showForm && (
+            <>
+              {connection === 'clone' && <AccountLogin disabled={busy} onSelect={openAccountRepository} />}
+              <form onSubmit={connect}>
+                <fieldset disabled={busy} className="connection-form-fields">
+                  {connection === 'remote' ? (
+                    <label className="field">
+                      <span>{t('创作中心地址')}</span>
+                      <input
+                        type="url"
+                        required
+                        placeholder="https://studio.example.com"
+                        value={address}
+                        readOnly={!!service}
+                        onChange={(event) => setAddress(event.target.value)}
+                      />
+                    </label>
+                  ) : (
+                    <>
+                      {matchingProfiles.length > 0 && (
+                        <label className="field">
+                          <span>{t('最近使用')}</span>
+                          <select
+                            value={existing ? profile.id : ''}
+                            onChange={(event) => {
+                              setProfile(matchingProfiles.find((item) => item.id === event.target.value) || blank());
+                              setToken('');
+                              setError('');
+                              setIncludeSubmodules(false);
+                            }}
+                          >
+                            <option value="">{t('添加仓库')}</option>
+                            {matchingProfiles.map((item) => (
+                              <option key={item.id} value={item.id}>
+                                {item.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      {local ? (
+                        <div className="connection-folder">
+                          <Action
+                            className="folder-picker"
+                            type="button"
+                            disabled={!folderAvailable}
+                            onClick={() => void chooseFolder()}
+                          >
+                            <Icon name="folder" size={28} />
+                            <span>{profile.localPath ? profile.label : t('选择本地仓库')}</span>
+                            <span className="folder-picker-action">
+                              {profile.localPath ? t('更换文件夹') : t('浏览文件夹')}
+                            </span>
+                          </Action>
+                          {profile.localPath && (
+                            <div className="selected-repository">
+                              <span className="repository-path">{profile.localPath}</span>
+                              <span className="repository-branch">{profile.branch}</span>
+                            </div>
+                          )}
+                          {!folderAvailable && (
+                            <p className="muted small">{t('此设备请使用远程仓库，下载后可离线编辑。')}</p>
+                          )}
+                        </div>
+                      ) : (
+                        <label className="field connection-url">
+                          <span>{t('仓库地址')}</span>
+                          <input
+                            type="url"
+                            required
+                            readOnly={existing}
+                            placeholder="https://github.com/owner/blog.git"
+                            value={profile.url}
+                            onChange={(event) => field('url', event.target.value)}
+                            autoCapitalize="none"
+                            spellCheck={false}
+                          />
+                        </label>
+                      )}
+                      {(!local || profile.localPath) && (
+                        <details className="connection-options">
+                          <ContentGroupSummary chevron>{t('连接与提交设置')}</ContentGroupSummary>
+                          <div className="connection-option-fields">
+                            {!local && !existing && (
+                              <SwitchField
+                                label={t('下载子模块')}
+                                checked={includeSubmodules}
+                                onChange={setIncludeSubmodules}
+                              />
+                            )}
+                            <div className="connection-fields">
+                              <label className="field">
+                                <span>{t('工作区名称')}</span>
+                                <input value={profile.label} onChange={(event) => field('label', event.target.value)} />
+                              </label>
+                              <label className="field">
+                                <span>{t('分支')}</span>
+                                <input
+                                  required={existing || local}
+                                  placeholder={t('自动识别默认分支')}
+                                  readOnly={existing || local}
+                                  value={profile.branch}
+                                  onChange={(event) => field('branch', event.target.value)}
+                                />
+                              </label>
+                            </div>
+                            {!local && (
+                              <label className="field">
+                                <span>{t('Git 服务')}</span>
+                                <select
+                                  value={profile.provider}
+                                  onChange={(event) => field('provider', event.target.value as HostingKind)}
+                                >
+                                  {hostingProviders.map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                      {t(item.label)}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                            )}
+                            <div className="connection-fields">
+                              <label className="field">
+                                <span>{t('Git 用户名')}</span>
+                                <input
+                                  autoComplete="username"
+                                  value={profile.username}
+                                  onChange={(event) => field('username', event.target.value)}
+                                />
+                              </label>
+                              <label className="field">
+                                <span>{t('访问令牌')}</span>
+                                <input
+                                  type="password"
+                                  autoComplete="off"
+                                  placeholder={t('保存到系统凭据存储')}
+                                  value={token}
+                                  onChange={(event) => setToken(event.target.value)}
+                                />
+                              </label>
+                            </div>
+                            <div className="connection-fields">
+                              <label className="field">
+                                <span>{t('提交者名称')}</span>
+                                <input
+                                  value={profile.authorName}
+                                  onChange={(event) => field('authorName', event.target.value)}
+                                />
+                              </label>
+                              <label className="field">
+                                <span>{t('提交者邮箱')}</span>
+                                <input
+                                  type="email"
+                                  value={profile.authorEmail}
+                                  onChange={(event) => field('authorEmail', event.target.value)}
+                                />
+                              </label>
+                            </div>
+                          </div>
+                        </details>
+                      )}
+                    </>
+                  )}
+                  <Action
+                    tone="primary"
+                    ref={connectButton}
+                    className="wide"
+                    type="submit"
+                    disabled={local && !profile.localPath}
+                  >
+                    {busy
+                      ? t('正在打开工作区…')
+                      : connection === 'remote'
+                        ? t('连接并登录')
+                        : local || existing
+                          ? t('打开工作区')
+                          : t('下载并开始创作')}
+                  </Action>
+                </fieldset>
+                {busy && connection === 'clone' && !existing && (
+                  <div className="connection-progress">
+                    <div className="connection-progress-caption">
+                      <span role="status">{t(progressLabel)}</span>
+                      {progressValue !== undefined && <span>{progressValue}%</span>}
+                    </div>
+                    <progress aria-label={t(progressLabel)} max={100} value={progressValue} />
+                  </div>
+                )}
+              </form>
+            </>
+          )}
+          {showForm && serviceSwitch && <div className="connection-footer">{serviceSwitch}</div>}
+          {records.length > 0 && (
+            <section className="workspace-chooser" aria-label={t('工作区')}>
+              {activeRecords.map(renderRecord)}
+              {archivedRecords.length > 0 && (
+                <details className="archived-workspaces">
+                  <ContentGroupSummary chevron>{t('已归档工作区')}</ContentGroupSummary>
+                  {archivedRecords.map(renderRecord)}
+                </details>
+              )}
+              <div className="connection-footer">
+                <Action icon="plus" disabled={busy} onClick={addWorkspace}>
+                  {t('添加工作区')}
+                </Action>
+                {!showForm && serviceSwitch}
+              </div>
+            </section>
+          )}
+        </section>
+      </Glass>
+    </main>
+  );
 }

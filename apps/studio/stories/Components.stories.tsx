@@ -1,6 +1,7 @@
 import {
   Action,
   ContentGroupSummary,
+  DebugSettings,
   ContentGroupToggle,
   DateTimeInput,
   ErrorNotice,
@@ -94,6 +95,10 @@ function DisclosureExample() {
           'content/collections/travel-notes/沿海骑行的第一天.md',
           'config.toml',
         ]} />
+      </details>
+      <details className="card spec-note">
+        <ContentGroupSummary chevron>WonderShine Studio</ContentGroupSummary>
+        <DebugSettings inline />
       </details>
       <ContentGroupToggle expanded={open} aria-controls="sample-panel" onClick={() => setOpen(!open)}>
         更多属性

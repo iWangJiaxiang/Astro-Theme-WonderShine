@@ -126,7 +126,7 @@ try {
  page.on('console', collectDebug);
  await page.click('.login-help summary');
  await page.click('.debug-advanced > summary');
- await page.click('.debug-settings input');
+ await page.click('.debug-settings [role=switch]');
  await page.waitForFunction(() => localStorage.getItem('studio.debug.enabled') === '1');
  await page.reload({waitUntil:'networkidle0'});
  assert.ok(consoleLogs.some(entry => entry.includes('studio.start')));
@@ -135,7 +135,7 @@ try {
  await page.click('.login-help summary');
  await page.click('.debug-advanced > summary');
  await page.screenshot({path:screenshots+'/debug-log-web.png'});
- await page.click('.debug-settings input');
+ await page.click('.debug-settings [role=switch]');
  await page.waitForFunction(() => !localStorage.getItem('studio.debug.enabled'));
  const disabledCount = consoleLogs.length;
  await page.reload({waitUntil:'networkidle0'});

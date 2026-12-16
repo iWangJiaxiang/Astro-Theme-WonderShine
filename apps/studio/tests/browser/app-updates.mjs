@@ -110,10 +110,10 @@ try {
   assert.equal(await page.evaluate(() => window.updateFixture.installs), 0);
   await page.click('.native-update-notice .primary');
   await page.waitForFunction(() => window.updateFixture.installs === 1);
-  await page.click('.native-update-controls input');
+  await page.click('.native-update-controls [role=switch]');
   await page.reload();
-  await page.waitForSelector('.native-update-controls input');
-  assert.equal(await page.$eval('.native-update-controls input', el => el.checked), false);
+  await page.waitForSelector('.native-update-controls [role=switch]');
+  assert.equal(await page.$eval('.native-update-controls [role=switch]', el => el.ariaChecked), 'false');
   await page.evaluate(() => { window.updateFixture.installer = true; });
   await page.click('.native-update-controls button');
   await page.waitForSelector('.native-update-notice .primary:not(:disabled)');
@@ -122,8 +122,8 @@ try {
   await page.waitForFunction(() => window.updateFixture.installs === 1);
   await page.setUserAgent('Android Studio fixture');
   await page.reload();
-  await page.waitForSelector('.native-update-controls input');
-  await page.click('.native-update-controls input');
+  await page.waitForSelector('.native-update-controls [role=switch]');
+  await page.click('.native-update-controls [role=switch]');
   await page.evaluate(() => Object.assign(window.updateFixture, { installer: true, unmetered: false }));
   await page.click('.native-update-controls button');
   await page.waitForSelector('.native-update-notice .primary:not(:disabled)');
