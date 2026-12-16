@@ -9,9 +9,15 @@
   "checks": [
     {
       "area": "docs",
-      "checked_at": "2026-12-15",
-      "result": "No open issues or PRs at start. Maintainer closed December report #63 as completed. Prepared afeea00 correcting Studio activity menu paths; docs-only changes do not trigger ci.yml or studio.yml.",
-      "follow_up": "Check whether the menu path correction landed before proposing it again. Keep #63 closed; do not duplicate it."
+      "checked_at": "2026-12-16",
+      "result": "Draft #107 matches main navigation; no reviews or checks. Docs-only changes excluded from ci.yml and studio.yml. December report #63 closed by maintainer.",
+      "follow_up": "Do not duplicate #107 or reopen #63."
+    },
+    {
+      "area": "qa",
+      "checked_at": "2026-12-16",
+      "result": "Maintainer PR #81 conflicts after #114. Main positions the toaster above the visible dock, not 12px above its wrapper. Sent comparison and test guidance.",
+      "follow_up": "Avoid duplicate PR or comment. Check for maintainer decision on spacing and keyboard visibility before further work."
     }
   ],
   "completed_actions": [],
