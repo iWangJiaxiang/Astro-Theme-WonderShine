@@ -1,10 +1,10 @@
-/* Route changes use ViewTransition. Reveal the shell once, then only the
-   newly mounted results, leaving navigation, focus and pinned controls in place. */
+/* The launch layer fades out over the shell. Animating the shell's opacity
+   would isolate the glass cards from the background they need to blur. */
 @media (prefers-reduced-motion: no-preference) {
   body::before {
     transition: opacity 280ms ease-out, filter 280ms ease-out, transform 320ms ease-out;
   }
-  .studio-shell, .login-page, .native-connect .connection-card {
+  .native-connect .connection-card {
     animation: studio-enter 300ms ease-out;
   }
   .sidebar-navigation nav button, .more-groups nav button {
