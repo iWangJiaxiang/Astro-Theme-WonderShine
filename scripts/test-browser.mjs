@@ -493,6 +493,12 @@ export async function checkBrowser(options = demo) {
             };
           });
           assert.ok(Math.abs(edges.left) <= 1 && Math.abs(edges.right) <= 1, JSON.stringify({ name, width, edges }));
+          if (width === 820) {
+            await page.evaluate(() => window.activateDarkMode());
+            await finishLayout();
+            await page.screenshot({path:path.join(screenshots, 'blog-' + name + '-dark.png')});
+            await page.evaluate(() => window.activateLightMode());
+          }
         }
         assert.equal(await page.$eval('#aside-content .card-recent-post .title', link => link.pathname), '/articles/welcome/');
         assert.ok(await page.$('#aside-content .activity-topic-counts a'));
@@ -680,8 +686,10 @@ export async function checkBrowser(options = demo) {
             title.clientWidth === title.closest('.timeline-content').clientWidth));
         }
         await page.screenshot({path:path.join(screenshots, 'blog-timeline-' + kind + '-mobile.png')});
+        await page.setViewport({width:1440, height:900});
+        await finishLayout();
+        await page.screenshot({path:path.join(screenshots, 'blog-timeline-' + kind + '.png')});
       }
-      await page.setViewport({width:1440, height:900});
       await page.setJavaScriptEnabled(true);
       const commentRoutes = [['/threads/', false], [thread, true], ['/zh-CN/threads/', false], ['/zh-CN' + thread, false], ['/articles/welcome/', true], ['/timeline/', false], [thread, true]];
       const checkCommentJump = async (route, expected) => {

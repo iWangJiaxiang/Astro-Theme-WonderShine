@@ -3,12 +3,11 @@ import {dateTitle} from '../lib/date-display';
 import {activityIndex,formatDateTime,plain} from '../lib/queries';
 import {siteFeedFilenames} from '../lib/feed-config';
 import {archiveUrl,localeHome,t} from '../lib/locale';
-const {site,lang,current,sections}=Astro.props;
+const {site,lang,current,sections,timelineFeed}=Astro.props;
 const {summary} = activityIndex(site, lang);
 const home = localeHome(lang, site);
 const recent=summary.recent.filter(thread=>thread.url!==current);
 const names=siteFeedFilenames(site.config,lang);
-const timelineFeed = ['timeline.xml', 'rss.xml', 'atom.xml'].find(name => names.includes(name));
 const feeds = names.filter(name => name === timelineFeed || name === 'articles.xml' || name === 'threads.xml');
 const tr=(key:string,count?:number)=>t(key,lang,site,'activity',count);
 ---

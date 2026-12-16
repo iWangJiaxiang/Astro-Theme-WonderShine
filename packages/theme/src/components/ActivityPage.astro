@@ -37,12 +37,16 @@ const sectionIcons = {timeline: 'icon-history', threads: 'icon-chat--fill', topi
 const sections = Object.fromEntries(Object.keys(sectionIcons).map(key => [
   key, pageRoutes(site).find(page => page.lang === lang && page.type === key && page.page === 1)?.path,
 ]));
+const parentUrl = isTopic ? sections.topics : sections.threads;
 const destinations = Object.entries(sectionIcons).filter(([key]) => key !== type && sections[key]);
 const feeds = siteFeedFilenames(site.config, lang);
 const selected = views.find(view => view.base === route.base)?.kind;
-const feed = isThreads || (isTimeline && selected === 'thread') ? 'threads.xml'
-  : isTimeline && selected === 'article' ? 'articles.xml'
-  : isTimeline ? ['timeline.xml', 'rss.xml', 'atom.xml'].find(name => feeds.includes(name)) : undefined;
+const timelineFeed = ['timeline.xml', 'rss.xml', 'atom.xml'].find(name => feeds.includes(name));
+const feedKind = isThreads || selected === 'thread' ? 'threads' : selected === 'article' ? 'articles' : 'timeline';
+const feed = feedKind === 'timeline' ? timelineFeed : feedKind + '.xml';
+const showFeed = (isTimeline || isThreads) && feed && feeds.includes(feed);
+const format = feed === 'atom.xml' ? 'Atom' : 'RSS';
+const feedLabel = `${tr(feedKind)} ${format}`;
 
 const topicCover = isTopic ? cover(document, site, false) : '';
 const topicStats = isTopic ? stats.get(document.extra.id) : undefined;
@@ -61,17 +65,17 @@ const timeZone = site.config.timezone;
 <header class="activity-heading">
   <h1>{isTopic && <span class="topic-hash">#</span>}{title}{total !== undefined && <sup>{total}</sup>}</h1>
   {(isTopic || isDetail) ? (
-    sections[isTopic ? 'topics' : 'threads'] && (
-      <a class="activity-back" href={sections[isTopic ? 'topics' : 'threads']}>
+    parentUrl && (
+      <a class="activity-back" href={parentUrl}>
         <i class="icon-arrow-left" aria-hidden="true"/>{tr(isTopic ? 'all_topics' : 'back')}
       </a>
     )
   ) : (
-    <nav class="activity-shortcuts" aria-label={tr('overview')}>
+    (destinations.length > 0 || showFeed) && <nav class="activity-shortcuts" aria-label={tr('overview')}>
       {destinations.map(([key, icon]) => <a href={sections[key]}><i class={icon} aria-hidden="true"/>{tr(key)}</a>)}
-      {feed && feeds.includes(feed) && (
-        <a class="activity-feed" href={localeHome(lang, site) + feed} data-astro-reload>
-          <i class="icon-rss" aria-hidden="true"/>{feed === 'atom.xml' ? 'Atom' : 'RSS'}
+      {showFeed && (
+        <a class="activity-feed" href={localeHome(lang, site) + feed} aria-label={feedLabel} title={feedLabel} data-astro-reload>
+          <i class="icon-rss" aria-hidden="true"/>{format}
         </a>
       )}
     </nav>
@@ -131,7 +135,7 @@ const timeZone = site.config.timezone;
 </div>
 <Sidebar site={site} lang={lang} kind="postWidget">
   <div class="card-widget">
-    <ActivitySidebar site={site} lang={lang} sections={sections} current={isDetail ? document.url : undefined}/>
+    <ActivitySidebar site={site} lang={lang} sections={sections} timelineFeed={timelineFeed} current={isDetail ? document.url : undefined}/>
   </div>
 </Sidebar>
 </main>

@@ -31,13 +31,13 @@ const summary = item.description || plain(item.html);
       {summary && <p class="timeline-summary" data-overflow-fade>{summary}</p>}
       {thread && <References site={site} document={item} lang={lang}/>}
       <div class="timeline-links">
-        <TopicLinks site={site} document={item} lang={lang} exclude={topicId}/>
         <a class={discussion ? 'timeline-detail' : 'timeline-read'} href={item.url}>
           {tr(thread ? 'read_thread' : 'read')}<i class="icon-arrow-right" aria-hidden="true"/>
         </a>
         {discussion && <a class="timeline-read" href={`${item.url}#post-comment`}>
           <i class="icon-chat--fill" aria-hidden="true"/>{tr('join_discussion')}
         </a>}
+        <TopicLinks site={site} document={item} lang={lang} exclude={topicId}/>
       </div>
     </div>
     {image && <a class="timeline-cover" href={item.url} aria-label={item.title || tr('read')}>
