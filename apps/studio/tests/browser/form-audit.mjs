@@ -1,3 +1,4 @@
+import { acceptStudioConfirmations } from './studio-prompts.mjs';
 import assert from 'node:assert/strict';
 import { prepareUxVariants, captureUxVariants } from './ux-variants.mjs';
 import { captureKeyboard } from './ux-keyboard.mjs';
@@ -38,6 +39,7 @@ try {
  const page=await browser.newPage(); page.setDefaultTimeout(15000);
  if (uxCapture) await prepareCapture(page);
  page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR:',e.message)}); page.on('dialog',d=>d.accept());
+ await acceptStudioConfirmations(page);
  await page.evaluateOnNewDocument(()=>Object.defineProperty(navigator,'languages',{get:()=>['zh-CN']}));
  let captureAuthConfig = uxCapture ? 'hold' : '', heldAuth;
  await page.setRequestInterception(true);
@@ -82,10 +84,20 @@ try {
       if (Math.abs(offset) > 1) bad.push({ type: 'header-title-off-center', offset });
     }
     if(document.documentElement.scrollWidth>innerWidth+1)bad.push({type:'page-overflow',width:document.documentElement.scrollWidth});
-    for(const e of document.querySelectorAll('input:not([type=hidden]):not([type=file]),select,textarea,dialog[open]')){
+    // Measure the segmented field once. React Aria also renders a clipped
+    // validation input and Studio has a transparent native picker input.
+    const controls = document.querySelectorAll(
+      'input:not([type=hidden], [type=file], .date-time-input input), .date-time-input, select, textarea, dialog[open]'
+    );
+    for (const e of controls) {
      if(!visible(e)||e.closest('[inert]')||document.querySelector('dialog[open]')&&!e.closest('dialog[open]')||getComputedStyle(e).position==='absolute')continue;
      const r=e.getBoundingClientRect();if(r.width<1||r.height<1)continue;
-     if(e.matches('input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea')&&!e.closest('.composer-initial-language')&&r.width<72)bad.push({type:'control-squeezed',name:e.name||e.getAttribute('aria-label')||e.closest('label')?.textContent.trim()||e.className,width:Math.round(r.width)});
+     if (e.matches('input:not([type=checkbox], [type=radio], [type=color]), .date-time-input, select, textarea') && !e.closest('.composer-initial-language')) {
+       const name = e.name || e.getAttribute('aria-label') || e.closest('label')?.textContent.trim() || e.className;
+       if (r.width < 72 || (e.matches('.date-time-input') && e.scrollWidth > e.clientWidth + 1)) {
+         bad.push({type: 'control-squeezed', name, width: Math.round(r.width)});
+       }
+     }
      if(r.left< -1||r.right>innerWidth+1)bad.push({type:'control-overflow',name:e.name||e.className,width:Math.round(r.width),left:Math.round(r.left)});
      if (e.matches('.publication-date-dialog[open]')) {
        const middle = visualViewport.offsetTop + visualViewport.height / 2;

@@ -74,9 +74,7 @@ export default function ValueEditor(props: Props) {
   const label = t(props.label || fieldLabels[props.name.split('.').at(-1)!] || props.name.split('.').at(-1));
   const depth = props.depth || 0;
   const object =
-    props.value && !Array.isArray(props.value) && typeof props.value === 'object'
-      ? props.value
-      : {};
+    props.value && !Array.isArray(props.value) && typeof props.value === 'object' ? props.value : {};
   function compactObject(value: Json, path: string): boolean {
     if (!value || Array.isArray(value) || typeof value !== 'object') return false;
     const entries = Object.entries(value);
@@ -148,96 +146,96 @@ export default function ValueEditor(props: Props) {
         <span className="count">{props.value.length}</span>
       </div>
       {!props.value.length ? <p className="muted small">{t('暂未添加内容')}</p> : null}
-      {props.value.map((item, index) => (
-        <div
-          key={index}
-          className={classes('structured-item', {
-            'compact-item': compactItem(item, index),
-            'collapsible-item': !compactItem(item, index),
-          })}
-        >
-          {!compactItem(item, index) ? (
-            <ContentGroupToggle
-              className="structured-toggle"
-              expanded={expanded.has(index)}
-              aria-label={t(expanded.has(index) ? '收起{title}' : '展开{title}', {
-                title: itemTitle(item, index),
-              })}
-              aria-controls={`${id}-${index}`}
-              onClick={() => toggle(index)}
-            >
-              <span className="structured-summary">
-                <strong>{itemTitle(item, index)}</strong>
-                {itemDescription(item) && <small>{itemDescription(item)}</small>}
-              </span>
-            </ContentGroupToggle>
-          ) : null}
-          <div className="item-actions">
-            <button
-              type="button"
-              disabled={index === 0}
-              aria-label={t('上移{p0}第{p1}项', {
-                p0: label,
-                p1: index + 1,
-              })}
-              className="icon-button"
-              onClick={() => {
-                move(index, -1);
-              }}
-            >
-              <Icon name="moveUp" size={16} />
-            </button>
-            <button
-              type="button"
-              disabled={index === (props.value as Json[]).length - 1}
-              aria-label={t('下移{p0}第{p1}项', {
-                p0: label,
-                p1: index + 1,
-              })}
-              className="icon-button"
-              onClick={() => {
-                move(index, 1);
-              }}
-            >
-              <Icon name="moveDown" size={16} />
-            </button>
-            <Action tone="quiet"
-              type="button"
-              aria-label={t('删除{p0}第{p1}项', {
-                p0: label,
-                p1: index + 1,
-              })}
-              className="text-button danger"
-              onClick={() => {
-                changeItem(index);
-              }}
-            >
-              {t('移除')}
-            </Action>
-          </div>
+      {props.value.map((item, index) => {
+        const compact = compactItem(item, index);
+        const open = expanded.has(index);
+        const title = itemTitle(item, index);
+        const summary = open ? '' : itemDescription(item);
+        return (
           <div
-            id={`${id}-${index}`}
-            className="structured-body"
-            style={Object.assign(
-              {},
-              {
-                display: compactItem(item, index) || expanded.has(index) ? undefined : 'none',
-              },
-            )}
+            key={index}
+            className={classes('structured-item', {
+              'compact-item': compact,
+              'collapsible-item': !compact,
+            })}
           >
-            <ValueEditor
-              value={item}
-              name={`${props.name}.${index}`}
-              label={`${label} ${index + 1}`}
-              depth={depth + 1}
-              sprite={props.sprite}
-              onChange={($event) => {
-                changeItem(index, $event);
-              }}
-            />
+            {!compact ? (
+              <ContentGroupToggle
+                className="structured-toggle"
+                expanded={open}
+                aria-label={t(open ? '收起{title}' : '展开{title}', {
+                  title,
+                })}
+                aria-controls={`${id}-${index}`}
+                onClick={() => toggle(index)}
+              >
+                <span className="structured-summary">
+                  <Icon name="chevron-right" size={16} />
+                  <strong>{title}</strong>
+                  {summary && <small>{summary}</small>}
+                </span>
+              </ContentGroupToggle>
+            ) : null}
+            <div className="item-actions">
+              <button
+                type="button"
+                disabled={index === 0}
+                aria-label={t('上移{p0}第{p1}项', {
+                  p0: label,
+                  p1: index + 1,
+                })}
+                className="icon-button"
+                onClick={() => {
+                  move(index, -1);
+                }}
+              >
+                <Icon name="moveUp" size={16} />
+              </button>
+              <button
+                type="button"
+                disabled={index === (props.value as Json[]).length - 1}
+                aria-label={t('下移{p0}第{p1}项', {
+                  p0: label,
+                  p1: index + 1,
+                })}
+                className="icon-button"
+                onClick={() => {
+                  move(index, 1);
+                }}
+              >
+                <Icon name="moveDown" size={16} />
+              </button>
+              <Action
+                tone="quiet"
+                type="button"
+                aria-label={t('删除{p0}第{p1}项', {
+                  p0: label,
+                  p1: index + 1,
+                })}
+                className="text-button danger"
+                onClick={() => {
+                  changeItem(index);
+                }}
+              >
+                <Icon name="trash" size={16} />
+                <span>{t('移除')}</span>
+              </Action>
+            </div>
+            <div id={`${id}-${index}`} className="structured-body" hidden={!compact && !open}>
+              <ValueEditor
+                value={item}
+                name={`${props.name}.${index}`}
+                label={`${label} ${index + 1}`}
+                depth={depth + 1}
+                sprite={props.sprite}
+                onChange={($event) => {
+                  changeItem(index, $event);
+                }}
+              />
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
       <button
         type="button"
         className="add-button"

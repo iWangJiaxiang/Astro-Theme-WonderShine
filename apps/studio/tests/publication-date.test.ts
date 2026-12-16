@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {readFileSync} from 'node:fs';
+import { timeToSeconds } from '../shared/form-fields.js';
 import assert from 'node:assert/strict';
 import { publicationDateDraft, publicationDateValue } from '../src/publication-date.js';
 
@@ -20,17 +20,16 @@ test('publication editing rejects incomplete or invalid timestamps required by t
   }
 });
 
-test('publication summary shows seconds while inputs retain millisecond precision', () => {
-  const source = readFileSync(new URL('../src/components/PublicationDateField.tsx', import.meta.url), 'utf8');
-  assert.ok(source.includes('parts.time.slice(0, 8)'));
-  assert.ok(source.includes('step="0.001"'));
-  assert.ok(source.includes('zone(parts.zone)'));
+test('publication controls display seconds and preserve untouched precision', () => {
   const value = '2026-10-27T09:12:34.123+05:30';
-  assert.equal(publicationDateValue(publicationDateDraft(value)), value);
+  const draft = publicationDateDraft(value);
+  assert.equal(timeToSeconds(draft.time), '09:12:34');
+  assert.equal(publicationDateValue(draft), value);
 });
 
-test('legacy dates can be explicitly applied as complete UTC timestamps', () => {
-  assert.equal(publicationDateValue(publicationDateDraft('2026-10-27')), '2026-10-27T00:00:00Z');
+test('date-only drafts use local midnight and legacy UTC instants are preserved', () => {
+  const midnight = new Date(2026, 9, 27).toISOString().replace('.000Z', 'Z');
+  assert.equal(publicationDateValue(publicationDateDraft('2026-10-27')), midnight);
   assert.equal(publicationDateValue(publicationDateDraft('2026-10-27 10:30')), '2026-10-27T10:30:00Z');
   assert.equal(publicationDateValue(publicationDateDraft('invalid')), null);
 });

@@ -1,3 +1,4 @@
+import { answerStudioPrompt } from './studio-prompts.mjs';
 import { appChildImport } from './app-child-import.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
@@ -165,8 +166,8 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     assert.deepEqual(await requests(), beforeLocale, 'loaded locale change issues no settings GET/PUT or App reload');
     assert.equal(await unsavedGuard(), true, 'App retains the real child dirty notification');
     assert.equal(await page.$eval(`${settingsPage} .settings-state`, node => node.textContent), await page.evaluate(() => window.localeEditors.translated('有未保存的更改')));
-    page.once('dialog', dialog => dialog.dismiss());
     await page.click('aside nav button');
+    await answerStudioPrompt(page, false);
     assert.equal(await same('settingsNodes', [settingsPage, settingsInput, settingsSave]), true, 'declining App leave keeps the settings draft');
 
     await page.click(settingsSave);

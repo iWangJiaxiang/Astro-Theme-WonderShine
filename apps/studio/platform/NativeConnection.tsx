@@ -1,3 +1,4 @@
+import { useStudioPrompt } from '../src/components/design/Prompt';
 import { Action } from '../src/components/design/Controls';
 import {useTranslation} from '../src/i18n';
 import { listenForMobileBack } from '../src/mobile-back';
@@ -34,6 +35,7 @@ const progressLabels: Record<string, string> = {
 };
 export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, updateControls }: { updateControls?: ReactNode; resumeOnLaunch: boolean; onConnected: (dispose: () => void) => void; onDisconnect: () => void }) {
   useTranslation();
+  const { prompt, showPrompt } = useStudioPrompt();
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const folderAvailable = appPlatform() === 'desktop';
@@ -73,18 +75,45 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     else { setService(null); setProfile(item); setConnection(item.source === 'local' ? 'local' : 'clone'); }
   }
   function renameWorkspace(item: SavedWorkspace) {
-    const label = prompt(t('工作区名称'), item.label)?.trim();
-    if (!label) return;
-    try { persist(records.map(record => record.id === item.id ? { ...record, label } : record)); }
-    catch (reason) { setError((reason as Error).message); }
+    showPrompt({
+      title: t('重命名'),
+      input: { label: t('工作区名称'), value: item.label },
+      action: t('重命名'),
+      onConfirm(label) {
+        try {
+          persist(records.map(record => record.id === item.id ? { ...record, label } : record));
+        } catch (reason) {
+          setError((reason as Error).message);
+        }
+      },
+    });
   }
   function archiveWorkspace(item: SavedWorkspace) {
-    if (!confirm(t('归档仅隐藏记录，保留原编号、文件和草稿，可随时恢复。确定继续吗？'))) return;
-    try { persist(records.map(record => record.id === item.id ? { ...record, archived: true } : record)); setToken(''); setShowForm(false); }
-    catch (reason) { setError((reason as Error).message); }
+    showPrompt({
+      title: t('归档记录'),
+      message: t('归档仅隐藏记录，保留原编号、文件和草稿，可随时恢复。确定继续吗？'),
+      action: t('归档记录'),
+      onConfirm() {
+        try {
+          persist(records.map(record => record.id === item.id ? { ...record, archived: true } : record));
+          setToken('');
+          setShowForm(false);
+        } catch (reason) {
+          setError((reason as Error).message);
+        }
+      },
+    });
+  }
+  function requestDeletion(item: SavedWorkspace) {
+    showPrompt({
+      title: t('删除记录'),
+      message: t('删除「{name}」的连接记录？文件、草稿和本地提交会保留在设备上，重新添加时可能无法找回原草稿。', { name: item.label }),
+      action: t('删除记录'),
+      destructive: true,
+      onConfirm: () => void deleteRecord(item),
+    });
   }
   async function deleteRecord(item: SavedWorkspace) {
-    if (!confirm(t('删除「{name}」的连接记录？文件、草稿和本地提交会保留在设备上，重新添加时可能无法找回原草稿。', { name: item.label }))) return;
     setBusy(true);
     try {
       if (item.source !== 'service' && item.url.startsWith('https://')) await forgetGitGrant(item);
@@ -213,7 +242,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
               <button disabled={busy} onClick={() => renameWorkspace(item)}>{t('重命名')}</button>
               <button disabled={busy} onClick={() => archiveWorkspace(item)}>{t('归档记录')}</button>
             </>}
-            <button className="danger" disabled={busy} onClick={() => deleteRecord(item)}>{t('删除记录')}</button>
+            <button className="danger" disabled={busy} onClick={() => requestDeletion(item)}>{t('删除记录')}</button>
           </div>
         </details>
       </div>
@@ -238,7 +267,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     return false;
   }), [busy, resuming, connection, showForm, records.length]);
   if (resuming) return <main className="native-connect"><LoadingState label="正在打开工作区…" compact /></main>;
-  return <main className="native-connect"><section className="card connection-card">
+  return <main className="native-connect">{prompt}<section className="card connection-card">
     <header className="connection-titlebar">
       <h1 ref={connectionHeading} tabIndex={-1}>{t('连接创作工作区')}</h1>
       {connection === 'remote' && <PageBackButton disabled={busy} onClick={returnToConnection}

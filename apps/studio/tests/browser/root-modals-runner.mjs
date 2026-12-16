@@ -1,3 +1,4 @@
+import { acceptStudioConfirmations } from './studio-prompts.mjs';
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile } from 'node:fs/promises';
@@ -149,6 +150,7 @@ async function runOutcome(outcome, base) {
     });
     const acceptDialog = dialog => dialog.accept();
     page.on('dialog', acceptDialog);
+    await acceptStudioConfirmations(page);
     await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'languages', { get: () => ['zh-CN'] }));
     const login = await fetch(origin + '/api/auth/login', { method: 'POST', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]), headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ username: 'owner', password }) });
     assert.equal(login.status, 200, `${outcome}/initial: login status ${login.status}`);

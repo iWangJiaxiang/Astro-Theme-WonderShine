@@ -55,8 +55,20 @@ export default function HeaderPublish({ disabled }: { disabled: boolean }) {
     };
   }, []);
   return <>
-    {(pending || open) && <Action type="button" className="header-publish" disabled={disabled}
-      aria-haspopup="dialog" onClick={() => setOpen(true)}>{t('发布')}</Action>}
+    {(pending || open) && (
+      <Action
+        tone="quiet"
+        className="header-publish"
+        icon="upload"
+        disabled={disabled}
+        aria-label={t('发布')}
+        title={t('发布')}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <span>{t('发布')}</span>
+      </Action>
+    )}
     {open && <WorkspacePanel publishWorkspace onClose={() => { setOpen(false); checkStatus.current(); }} />}
   </>;
 }

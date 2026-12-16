@@ -1,3 +1,4 @@
+import { answerStudioPrompt } from './studio-prompts.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { existsSync } from 'node:fs';
@@ -412,8 +413,8 @@ export async function checkSettingsRelationsOwnership(browser) {
       // Explicit discard/reload is setup only: it is the public control that can
       // refresh already-loaded relations. Its main GET is counted before retry.
       await makeDirty(page);
-      page.once('dialog', dialog => dialog.accept());
       await page.click(`${section} .settings-discard`);
+      await answerStudioPrompt(page, true);
       const refresh = await held(page, 'content', 2);
       assert.equal(refresh.refresh, true);
       await completed(page, 'load', 2);

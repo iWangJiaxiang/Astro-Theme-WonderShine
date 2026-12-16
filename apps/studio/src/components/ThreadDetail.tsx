@@ -1,4 +1,5 @@
 import { Action } from './design/Controls';
+import { Glass } from './glass/glass';
 import { ContentStatus, StatusBadge } from './design/StatusBadge';
 import { publicationDateLabel } from '../../shared/form-fields';
 import { ContentGroupSummary } from './ContentGroup';
@@ -207,158 +208,162 @@ export default function ThreadDetail(props: Props) {
             ) : null}
           </nav>
           <div className="thread-detail-layout">
-            <article className="card thread-reading-card">
-              <header className="thread-reading-header">
-                <span className="detail-thread-icon">
-                  <Icon name="pen" />
-                </span>
-                <div>
-                  <time>{date(summary?.date)}</time>
-                </div>
-                {summary && <ContentStatus item={summary} />}
-              </header>
-              {hasShortcode ? (
-                <p className="notice small">
-                  {t('这里只预览 Markdown；shortcode 和主题页面请在 Astro 网站预览中查看。')}
-                </p>
-              ) : null}
-              {document.body.trim() ? (
-                <div
-                  ref={previewImages}
-                  dangerouslySetInnerHTML={{
-                    __html: preview,
-                  }}
-                  className="markdown-preview thread-reading-body"
-                />
-              ) : (
-                <p className="muted thread-reading-body">{t('这条动态没有正文。')}</p>
-              )}
-              {references.length ? (
-                <section aria-label={t('引用文章')} className="thread-detail-references">
-                  <h3>
-                    {t('引用文章')} <span>{references.length}</span>
-                  </h3>
-                  {references.map((reference, index) => (
-                    <div key={index} className="detail-reference">
-                      <span className="detail-reference-icon">
-                        <Icon name={reference.kind === 'internal' ? 'file' : 'link'} size={18} />
-                      </span>
-                      <div>
-                        <small>
-                          {t(reference.kind === 'internal' ? '本站文章' : '外部文章')}
-                          {reference.language ? (
-                            <Fragment> {languageName(reference.language)}</Fragment>
+            <Glass asChild intensity="strong">
+              <article className="card thread-reading-card">
+                <header className="thread-reading-header">
+                  <span className="detail-thread-icon">
+                    <Icon name="pen" />
+                  </span>
+                  <div>
+                    <time>{date(summary?.date)}</time>
+                  </div>
+                  {summary && <ContentStatus item={summary} />}
+                </header>
+                {hasShortcode ? (
+                  <p className="notice small">
+                    {t('这里只预览 Markdown；shortcode 和主题页面请在 Astro 网站预览中查看。')}
+                  </p>
+                ) : null}
+                {document.body.trim() ? (
+                  <div
+                    ref={previewImages}
+                    dangerouslySetInnerHTML={{
+                      __html: preview,
+                    }}
+                    className="markdown-preview thread-reading-body"
+                  />
+                ) : (
+                  <p className="muted thread-reading-body">{t('这条动态没有正文。')}</p>
+                )}
+                {references.length ? (
+                  <section aria-label={t('引用文章')} className="thread-detail-references">
+                    <h3>
+                      {t('引用文章')} <span>{references.length}</span>
+                    </h3>
+                    {references.map((reference, index) => (
+                      <div key={index} className="detail-reference">
+                        <span className="detail-reference-icon">
+                          <Icon name={reference.kind === 'internal' ? 'file' : 'link'} size={18} />
+                        </span>
+                        <div>
+                          <small>
+                            {t(reference.kind === 'internal' ? '本站文章' : '外部文章')}
+                            {reference.language ? (
+                              <Fragment> {languageName(reference.language)}</Fragment>
+                            ) : null}
+                            {reference.draft && <StatusBadge status="草稿" />}
+                          </small>
+                          {reference.path ? (
+                            <Action tone="quiet"
+                              disabled={busy}
+                              className="text-button"
+                              onClick={() => {
+                                reference.path && props.onEdit?.(reference.path);
+                              }}
+                            >
+                              {reference.title}
+                              {' ↗'}
+                            </Action>
+                          ) : reference.href ? (
+                            <a href={reference.href} target="_blank" rel="noopener noreferrer">
+                              {reference.title}
+                              {' ↗'}
+                            </a>
+                          ) : (
+                            <strong>{reference.title}</strong>
+                          )}
+                          {reference.missing ? (
+                            <small>{t('引用内容暂不可用，请在编辑器中检查。')}</small>
                           ) : null}
-                          {reference.draft && <StatusBadge status="草稿" />}
-                        </small>
-                        {reference.path ? (
+                        </div>
+                      </div>
+                    ))}
+                  </section>
+                ) : null}
+                {tags.length || topics.length ? (
+                  <footer className="thread-reading-footer">
+                    {tags.length ? (
+                      <div aria-label={t('标签')} className="detail-tags">
+                        {tags.map((tag) => (
+                          <span key={tag}>
+                            {'# '}
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {topics.length ? (
+                      <div className="detail-topics">
+                        <span className="muted small">{t('关联话题')}</span>
+                        {topics.map((topic) => (
                           <Action tone="quiet"
+                            key={topic.path}
                             disabled={busy}
                             className="text-button"
                             onClick={() => {
-                              reference.path && props.onEdit?.(reference.path);
+                              props.onEdit?.(topic.path);
                             }}
                           >
-                            {reference.title}
-                            {' ↗'}
+                            {topic.title}
+                            {topic.lang !== language ? <span> {languageName(topic.lang)}</span> : null}
                           </Action>
-                        ) : reference.href ? (
-                          <a href={reference.href} target="_blank" rel="noopener noreferrer">
-                            {reference.title}
-                            {' ↗'}
-                          </a>
-                        ) : (
-                          <strong>{reference.title}</strong>
-                        )}
-                        {reference.missing ? (
-                          <small>{t('引用内容暂不可用，请在编辑器中检查。')}</small>
-                        ) : null}
+                        ))}
                       </div>
+                    ) : null}
+                  </footer>
+                ) : null}
+              </article>
+            </Glass>
+            <Glass asChild intensity="strong">
+              <aside className="thread-detail-aside">
+                <section className="detail-properties">
+                  <h2>{t('发布信息')}</h2>
+                  <dl>
+                    <div>
+                      <dt>{t('内容语言')}</dt>
+                      <dd>{languageName(language)}</dd>
                     </div>
-                  ))}
+                    <div>
+                      <dt>{t('发布时间')}</dt>
+                      <dd>{date(summary?.date)}</dd>
+                    </div>
+                    {summary?.updated ? (
+                      <div>
+                        <dt>{t('更新时间')}</dt>
+                        <dd>{date(summary.updated)}</dd>
+                      </div>
+                    ) : null}
+                    <div>
+                      <dt>{t('评论')}</dt>
+                      <dd>{t(meta('extra.disable_comment') ? '已关闭' : '已开启')}</dd>
+                    </div>
+                    {meta('extra.ai_translation') ? (
+                      <div>
+                        <dt>{t('AI 翻译')}</dt>
+                        <dd>
+                          <StatusBadge
+                            status={meta('extra.translation_reviewed') ? '译文已审核' : '译文待审核'}
+                          />
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
                 </section>
-              ) : null}
-              {tags.length || topics.length ? (
-                <footer className="thread-reading-footer">
-                  {tags.length ? (
-                    <div aria-label={t('标签')} className="detail-tags">
-                      {tags.map((tag) => (
-                        <span key={tag}>
-                          {'# '}
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                  {topics.length ? (
-                    <div className="detail-topics">
-                      <span className="muted small">{t('关联话题')}</span>
-                      {topics.map((topic) => (
-                        <Action tone="quiet"
-                          key={topic.path}
-                          disabled={busy}
-                          className="text-button"
-                          onClick={() => {
-                            props.onEdit?.(topic.path);
-                          }}
-                        >
-                          {topic.title}
-                          {topic.lang !== language ? <span> {languageName(topic.lang)}</span> : null}
-                        </Action>
-                      ))}
-                    </div>
-                  ) : null}
-                </footer>
-              ) : null}
-            </article>
-            <aside className="thread-detail-aside">
-              <section className="card detail-properties">
-                <h2>{t('发布信息')}</h2>
-                <dl>
-                  <div>
-                    <dt>{t('内容语言')}</dt>
-                    <dd>{languageName(language)}</dd>
-                  </div>
-                  <div>
-                    <dt>{t('发布时间')}</dt>
-                    <dd>{date(summary?.date)}</dd>
-                  </div>
-                  {summary?.updated ? (
-                    <div>
-                      <dt>{t('更新时间')}</dt>
-                      <dd>{date(summary.updated)}</dd>
-                    </div>
-                  ) : null}
-                  <div>
-                    <dt>{t('评论')}</dt>
-                    <dd>{t(meta('extra.disable_comment') ? '已关闭' : '已开启')}</dd>
-                  </div>
-                  {meta('extra.ai_translation') ? (
-                    <div>
-                      <dt>{t('AI 翻译')}</dt>
-                      <dd>
-                        <StatusBadge
-                          status={meta('extra.translation_reviewed') ? '译文已审核' : '译文待审核'}
-                        />
-                      </dd>
-                    </div>
-                  ) : null}
-                </dl>
-              </section>
-              <details className="detail-file">
-                <ContentGroupSummary>{t('文件操作')}</ContentGroupSummary>
-                <p>{props.path}</p>
-                <Action tone="quiet"
-                  disabled={busy}
-                  className="text-button danger"
-                  onClick={() => {
-                    setDeleting(true);
-                  }}
-                >
-                  {t('删除')}
-                </Action>
-              </details>
-            </aside>
+                <details className="detail-file">
+                  <ContentGroupSummary>{t('文件操作')}</ContentGroupSummary>
+                  <p>{props.path}</p>
+                  <Action tone="quiet"
+                    disabled={busy}
+                    className="text-button danger"
+                    onClick={() => {
+                      setDeleting(true);
+                    }}
+                  >
+                    {t('删除')}
+                  </Action>
+                </details>
+              </aside>
+            </Glass>
           </div>
         </Fragment>
       ) : null}

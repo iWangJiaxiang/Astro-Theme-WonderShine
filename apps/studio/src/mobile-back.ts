@@ -7,6 +7,11 @@ export function activeOverlay() {
     ?? document.querySelector<HTMLElement>('[role=dialog][data-state=open], [role=alertdialog][data-state=open], [role=menu][data-state=open], .save-mode-menu');
 }
 
+export function requestDialogClose(dialog: HTMLDialogElement) {
+  if (typeof dialog.requestClose === 'function') dialog.requestClose();
+  else if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+}
+
 export function listenForMobileBack(goBack: () => boolean) {
   function back(event: Event) {
     if (event.defaultPrevented) return;
@@ -15,8 +20,7 @@ export function listenForMobileBack(goBack: () => boolean) {
       event.preventDefault();
       if (overlay instanceof HTMLDialogElement) {
         // Keep native dialogs under their owner's control, including locked sign-in.
-        if (typeof overlay.requestClose === 'function') overlay.requestClose();
-        else if (overlay.dispatchEvent(new Event('cancel', { cancelable: true }))) overlay.close();
+        requestDialogClose(overlay);
       } else {
         // Radix routes Escape to its topmost dismissable layer.
         overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));

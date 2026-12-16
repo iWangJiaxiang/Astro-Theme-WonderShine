@@ -41,6 +41,7 @@ body:not(:has(.studio-shell, .login-page))::before {
   box-shadow: inset 0 0 0 1px var(--studio-line);
 }
 .sidebar .sidebar-navigation nav button[aria-current='page'],
+.sidebar .studio-preferences .appearance-link[aria-current='page'],
 .more-groups nav button[aria-current='page'] {
   background: var(--wjx-theme);
   color: var(--studio-on-accent);
@@ -59,26 +60,6 @@ body:not(:has(.studio-shell, .login-page))::before {
 @media (max-width: 1180px) {
   .sidebar.glass { inset: 10px auto 10px 10px; width: 200px; padding-inline: 10px; }
 }
-.topbar.glass.has-page-back { position: sticky; }
-.topbar.glass {
-  padding-inline: 16px;
-  margin: 16px var(--shell-gutter) 0;
-  min-height: 54px;
-  border-radius: 28px;
-  --glass-liquid-opacity: 74%;
-}
-.topbar .connection { font-size: 12px; }
-.topbar .status-dot { width: 8px; height: 8px; background: #13ae7a; }
-.topbar .header-publish.glass-button {
-  padding-inline: 15px;
-  background: var(--studio-card);
-  backdrop-filter: none;
-  border-radius: var(--glass-radius-button);
-}
-.topbar .sidebar-toggle.glass-button { padding: 0; }
-.studio-shell .main-content {
-  padding-inline: var(--shell-gutter);
-}
 .studio-footer {
   align-self: center;
   padding: 6px 14px;
@@ -94,10 +75,20 @@ body:not(:has(.studio-shell, .login-page))::before {
   max-width: none;
 }
 .login-language {
-  padding: 4px 12px;
+  padding: 4px;
   background: var(--studio-card);
-  border-radius: 30px;
+  border-radius: var(--glass-radius-button);
   box-shadow: var(--studio-shadow);
+}
+.login-language .language-switcher select {
+  border: none;
+  border-radius: var(--glass-radius-button);
+  background-color: transparent;
+  box-shadow: none;
+}
+.login-language .language-switcher select:focus-visible {
+  outline: var(--studio-focus-ring);
+  outline-offset: 2px;
 }
 .login-page .login-panel.glass {
   width: 100%;
@@ -132,7 +123,8 @@ body:not(:has(.studio-shell, .login-page))::before {
 }
 /* Filters on writing cards and page headings would anchor the fixed
    Markdown and save toolbars to those cards instead of the viewport. */
-.editor-page .writing-card.card, .editor-aside .metadata-card.card,
+.editor-page:not(.embedded-editor) .writing-card.card,
+.editor-aside .metadata-card.card:not(.thread-properties-panel),
 .media-library-browser, .guide-page.getting-started.card,
 .more-page, .getting-started.card:not(.guide-page) {
   border: 1px solid var(--glass-border);
@@ -144,16 +136,38 @@ body:not(:has(.studio-shell, .login-page))::before {
   padding: clamp(14px, 2vw, 28px);
 }
 .getting-started.card:not(.guide-page) { padding: 12px 24px 18px; }
+.getting-started .guide-step {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.guide-step strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.guide-step strong svg {
+  flex: none;
+  color: var(--studio-muted);
+}
+.getting-started .guide-step:focus-visible { outline-offset: 2px; }
+.guide-page .guide-publish {
+  background: var(--studio-soft);
+  border: none;
+  border-radius: var(--control-radius);
+  margin-block: 4px 24px;
+  padding: 16px;
+}
+.guide-publish p:last-child { margin-bottom: 0; }
 .editor-page .writing-card .editor-tabs {
   background: var(--studio-soft);
   padding-inline: 14px;
 }
-.editor-page .writing-card .editor-tabs button,
-.language-version-tabs button, .settings-languages button {
+.editor-page .writing-card .editor-tabs button {
   border-radius: var(--glass-radius-button);
 }
-.editor-page .writing-card .editor-tabs button[aria-pressed='true'],
-.language-version-tabs button.active, .settings-languages button[aria-pressed='true'] {
+.editor-page .writing-card .editor-tabs button[aria-pressed='true'] {
   color: var(--wjx-fontcolor);
   background: var(--studio-card);
   box-shadow: 0 2px 6px rgb(16 39 75 / 12%);
@@ -177,31 +191,14 @@ body:not(:has(.studio-shell, .login-page))::before {
     grid-template-columns: minmax(120px, 18%) minmax(0, 1fr);
   }
 }
-@media (max-width: 1180px), (any-pointer: coarse) {
-  .studio-shell .topbar.glass {
-    position: sticky;
-    margin-top: 0;
-    min-height: var(--studio-header-height);
-    --glass-liquid-opacity: 88%;
-  }
-}
 @media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
   :root { --studio-radius: 20px; }
   .studio-shell { --shell-gutter: 14px; }
   .settings-groups { gap: 14px; }
   .studio-shell .settings-page > .page-heading { margin-bottom: 14px; }
-  .topbar.glass {
-    margin: 0;
-    border-radius: 0 0 20px 20px;
-    padding-inline: 10px;
-  }
-  .topbar .header-publish.glass-button { padding-inline: 10px; }
   .getting-started.card:not(.guide-page) { padding: 10px 16px 16px; }
   .editor-page:not(.embedded-editor) > .page-heading:has(.studio-save-bar[data-active]),
   .settings-page:not(.embedded-settings) > .page-heading { padding: 8px 12px; }
-}
-@media (max-width: 359px) {
-  .topbar.glass, .topbar .header-publish.glass-button { padding-inline: 6px; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   body::before { display: none; }
@@ -219,7 +216,7 @@ body:not(:has(.studio-shell, .login-page))::before {
 }
 @media (max-width: 760px) {
   .content-library .list-card.glass {
-    padding: 10px 14px;
+    padding-inline: 14px;
     border-radius: var(--studio-radius);
     box-shadow: var(--studio-shadow);
   }

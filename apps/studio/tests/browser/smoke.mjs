@@ -1,3 +1,4 @@
+import { answerStudioPrompt, acceptStudioConfirmations } from './studio-prompts.mjs';
 import { expandQuickThread } from './dashboard-actions.mjs';
 import { prepareBrowserFixture } from './site-fixture.mjs';
 import { buildAstro } from '../astro-build.ts';
@@ -150,18 +151,17 @@ try {
  await expandQuickThread(page);
  await page.waitForSelector('.thread-composer .markdown-source');
  await fill('.thread-composer .markdown-source', 'Keep this unsaved dashboard draft.');
- page.removeAllListeners('dialog');
- const dismissedNavigation = new Promise(resolve => page.once('dialog', async dialog => { await dialog.dismiss(); resolve(); }));
- await page.$eval('.home-grid .content-row', node => node.click()); await dismissedNavigation;
+ await page.$eval('.home-grid .content-row', node => node.click());
+ await answerStudioPrompt(page, false);
  await heading('今天，写点什么？');
  assert.equal(await page.$eval('.thread-composer .markdown-source', node => node.value), 'Keep this unsaved dashboard draft.');
- page.on('dialog', dialog => dialog.accept());
  await fill('.thread-composer .markdown-source', '');
  await page.$eval('.home-grid .content-row', node => node.click());
  await heading(dashboardTitle); await page.waitForSelector('.editor-page .markdown-source');
  await click('工作台'); await heading('今天，写点什么？');
  console.log('PASS: dashboard article shortcut and cancelled navigation preserve the current draft.');
   await checkViewTransitions({ page, click, fill, heading });
+  await acceptStudioConfirmations(page);
  await click('站点信息');await heading('站点信息');await fill('.settings-grid .field input','Studio integration fixture');await click('本地保存');await page.waitForSelector('.notice.success');
  assert.match(await readFile(base+'/site/config.toml','utf8'),/Studio integration fixture/);
  await click('动态页面'); await heading('动态页面');
@@ -195,8 +195,8 @@ try {
    };
  });
  await click('文章');await heading('文章');await click('新建文章');await fill('.modal input[placeholder="给它取个名字"]','Browser test story');await fill('.modal input[placeholder="my-first-story"]','studio-browser-test');await click('进入编辑器');await heading('Browser test story');
- assert.equal(await page.$eval('.metadata-card input[name=date]', input => input.value), '2026-10-26');
- assert.match(await page.$eval('.metadata-card input[name="date-time"]', input => input.value), /^16:30/);
+ assert.equal(await page.$eval('.metadata-card input[name=date]', input => input.value), '2026-10-27');
+ assert.match(await page.$eval('.metadata-card input[name="date-time"]', input => input.value), /^00:30/);
  await page.evaluate(() => { window.Date = window.originalDate; delete window.originalDate; });
  await choose('taxonomies.tags', 'tech');
  await choose('taxonomies.categories', 'misc');
@@ -254,7 +254,8 @@ try {
  const articlePath = splitDocument(source).metadata.path;
  assert.match(articlePath, /^\d{4}-\d{2}-\d{2}-[a-z]{5}$/);
  assert.ok(Date.parse(savedDate) >= firstSaveStarted && Date.parse(savedDate) <= Date.now());
- assert.equal(await page.$eval('.metadata-card input[name=date]', input => input.value), savedDate.slice(0, 10));
+ const shanghaiDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date(savedDate));
+ assert.equal(await page.$eval('.metadata-card input[name=date]', input => input.value), shanghaiDate);
  assert.equal(parse(splitDocument(source).header).extra.in_feed, false);
  assert.deepEqual({ ...parse(splitDocument(source).header).taxonomies }, { tags: ['tech'], categories: ['misc', 'browser-category'] });
  assert.ok(parse(await readFile(base + '/site/data.toml', 'utf8')).post.categories.some(term => term.id === 'browser-category'));

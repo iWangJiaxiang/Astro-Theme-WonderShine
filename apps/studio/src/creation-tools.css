@@ -6,7 +6,6 @@
 .autosave-status { margin: 0 0 12px; color: var(--studio-muted); font-size: 11px; text-align: right; }
 .summary-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .summary-heading .ai-action { font-size: 12px; padding: 5px 8px; border-radius: 6px; background: color-mix(in srgb,var(--wjx-theme) 6%,var(--studio-card)); }
-.ai-cover-action { justify-self: start; width: fit-content; font-size: 12px; margin-top: -7px; }
 .ai-assistant-dialog { width: min(660px,calc(100vw - 40px)); max-height: calc(100dvh - 40px); padding: 0; overflow: hidden; color: var(--wjx-fontcolor); background: var(--studio-card); border: 1px solid var(--studio-line); border-radius: 16px; box-shadow: 0 24px 80px #10162a40; }
 .ai-assistant-dialog[open] { display: flex; flex-direction: column; }
 
@@ -38,25 +37,26 @@
 .save-button > .save-button-main { border-radius: 9px 0 0 9px; min-width: 96px; }
 .save-button > .save-button-toggle { border-radius: 0 9px 9px 0; border-left: 1px solid #ffffff40; min-width: 36px; padding-inline: 9px; }
 .save-button > button:focus-visible { outline: 2px solid var(--wjx-theme); outline-offset: 3px; z-index: 1; }
-.save-mode-menu { position: fixed; z-index: 10000; width: max-content; max-width: calc(100vw - 16px); padding: 6px; border: 1px solid var(--studio-line); border-radius: 12px; background: var(--studio-card); color: var(--wjx-fontcolor); box-shadow: var(--studio-overlay-shadow); font-size: 13px; }
-.save-mode-menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 9px 10px; border: 0; border-radius: 7px; text-align: left; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.save-mode-menu.glass-liquid {
+  --glass-liquid-opacity: 96%;
+  --menu-inset: 6px;
+  position: fixed;
+  z-index: 10000;
+  width: max-content;
+  padding: var(--menu-inset);
+  border-radius: calc(var(--control-radius) + var(--menu-inset));
+  box-shadow: var(--studio-overlay-shadow);
+  font-size: 13px;
+}
+.save-mode-menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 9px 10px; border: 0; border-radius: var(--control-radius); text-align: left; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .save-mode-menu button:not([aria-checked="true"]):hover:not(:disabled) { background: var(--form-surface); }
 .save-mode-menu button:focus-visible { outline: 2px solid var(--wjx-theme); outline-offset: -2px; }
 .save-mode-menu [role="radio"] { width: auto; min-height: 32px; padding: 5px 9px; overflow-wrap: anywhere; }
 .save-mode-menu button:disabled { opacity: .45; cursor: default; }
 .save-mode-menu small { font-size: 10px; }
-.save-mode-menu .save-mode-default { margin-top: 5px; border-top: 1px solid var(--studio-line); border-radius: 0 0 7px 7px; font-size: 12px; justify-content: center; }
+.save-mode-menu .save-mode-default { margin-top: 5px; border-top: 1px solid var(--studio-line); border-radius: 0 0 var(--control-radius) var(--control-radius); font-size: 12px; justify-content: center; }
 .save-mode-menu p { margin: 6px; font-size: 12px; }
 .saved-branch { display: block; font-family: ui-monospace, monospace; overflow-wrap: anywhere; font-size: 11px; margin: 6px 0; color: var(--studio-muted); }
-
-/* The app bar already names this page. Retain its heading as the focus target. */
-.studio-shell:has(.topbar-title) .media-library > .page-heading:not(:has(:focus-visible)) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
 
 .media-workspace.has-directory-tree {
   display: grid;
@@ -156,7 +156,7 @@
   min-width: 0;
 }
 
-.media-directory-disclosure:not([open]) strong {
+.media-directory-disclosure:not([open]) strong[title] {
   display: block;
   white-space: nowrap;
   overflow: hidden;
@@ -347,7 +347,7 @@
 }
 
 .media-upload.dragging {
-  outline: 2px dashed var(--studio-choice-ink);
+  outline: 2px dashed var(--wjx-theme);
   outline-offset: -2px;
 }
 
@@ -500,7 +500,7 @@
 }
 
 .media-card.selected .media-thumbnail {
-  outline: 2px solid var(--studio-choice-ink);
+  outline: var(--studio-focus-ring);
   outline-offset: -2px;
 }
 

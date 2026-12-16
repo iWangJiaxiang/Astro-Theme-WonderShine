@@ -1,3 +1,4 @@
+import { answerStudioPrompt } from './studio-prompts.mjs';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { randomBytes } from 'node:crypto';
@@ -291,7 +292,7 @@ async function appCase(ctx, row, contract) {
 }
 
 async function runCase(browser, row, script, contract, record) {
-  let page, injected = false, uncertain = false, stage = 'setup', plannedDialog = null;
+  let page, injected = false, uncertain = false, stage = 'setup';
   // Reserve before issuing work. Keep every issued RPC, including one whose
   // timeout fires before its real promise settles; a timeout is not drain proof.
   const pending = [];
@@ -336,9 +337,8 @@ async function runCase(browser, row, script, contract, record) {
     else { if (record.resource < 64) record.resource++; else fault(record.secondary, 'counter'); track(() => request.abort()); }
   };
   const onDialog = event => {
-    const plan = plannedDialog; plannedDialog = null;
-    if (!plan || event.type() !== plan.kind) { fault(record.secondary, 'dialog'); track(() => event.dismiss()); return; }
-    plan.seen = true; track(() => plan.accept ? event.accept() : event.dismiss());
+    fault(record.secondary, 'dialog');
+    track(() => event.dismiss());
   };
   const step = async action => {
     try { return await bounded(action); }
@@ -357,9 +357,8 @@ async function runCase(browser, row, script, contract, record) {
     boundaryCall: fn => { need(!uncertain && ++record.boundaries <= caps.boundaries, 'counter'); return step(fn); },
     boundary: (kind, pack = false) => ctx.boundaryCall(() => page.evaluate((kind, pack) => window.mountedSafety.boundary(kind, pack), kind, pack)),
     dialog: async (kind, accept, fn) => {
-      need(!plannedDialog, 'dialog'); const plan = { kind, accept, seen: false }; plannedDialog = plan;
-      await fn(); await step(() => wait(page, () => true));
-      need(plan.seen && plannedDialog === null, 'dialog');
+      await fn();
+      await action(() => answerStudioPrompt(page, accept, kind));
     },
   };
   record.status = 'failed';
@@ -387,6 +386,7 @@ async function runCase(browser, row, script, contract, record) {
     else await directCase(ctx, row, contract);
     stage = 'completion'; await step(() => idle(page));
     await step(() => page.evaluate(row => window.mountedSafety.checkCounts(row), row));
+    need(await page.evaluate(() => !document.querySelector('dialog.studio-prompt[open]')), 'dialog');
     need(!record.page && !record.console && !record.resource && !record.secondary.length, 'page');
     record.status = 'passed';
   } catch (error) { record.primary = fixed(error, stage); }
@@ -414,7 +414,7 @@ async function runCase(browser, row, script, contract, record) {
       try {
         // Include RPCs emitted during cleanup/restoration and a final task turn.
         await drainSupplemental();
-        need(fixtureDrained && !uncertain && !record.page && !record.console && !record.resource && !record.secondary.length && !plannedDialog, 'drain');
+        need(fixtureDrained && !uncertain && !record.page && !record.console && !record.resource && !record.secondary.length, 'drain');
         record.drained = true;
       } catch { fault(record.secondary, 'resource'); uncertain = true; }
       supplementalClosed = true;
@@ -429,7 +429,6 @@ async function runCase(browser, row, script, contract, record) {
     if (record.page) fault(record.secondary, 'page');
     if (record.console) fault(record.secondary, 'console');
     if (record.resource) fault(record.secondary, 'resource');
-    if (plannedDialog) fault(record.secondary, 'dialog');
     if (record.primary || record.secondary.length || !record.drained) record.status = 'failed';
   }
   return !uncertain && record.status === 'passed';

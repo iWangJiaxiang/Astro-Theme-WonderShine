@@ -1,10 +1,8 @@
 .delete-content-dialog.glass {
-  --glass-opacity: 90%;
   width: min(560px, calc(100vw - 40px));
   max-height: calc(100dvh - 48px);
   padding: 0;
   overflow: auto;
-  box-shadow: var(--studio-overlay-shadow);
 }
 
 .delete-content-panel { padding: 26px; }

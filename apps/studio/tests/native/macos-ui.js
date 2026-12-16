@@ -11,13 +11,17 @@
     location.reload(); return;
   }
   const results = [];
-  window.confirm = () => true;
-  const alerts = []; window.alert = message => alerts.push(String(message));
   const progress = async () => window.__TAURI_INTERNALS__.invoke('plugin:fs|write_file', new TextEncoder().encode(JSON.stringify({results})), { headers: {path: encodeURIComponent(config.resultPath + '.progress'), options: '{}'} });
   await progress();
   const wait = async (fn, description) => {
     const start = Date.now();
-    while (!fn()) { if (alerts.length) throw new Error('Unexpected App alert: ' + alerts.join('; ')); if (Date.now() - start > 20000) throw new Error('Timeout: ' + description + '; ' + document.body.innerText.slice(-900)); await new Promise(resolve => setTimeout(resolve, 60)); }
+    while (!fn()) {
+      const prompt = document.querySelector('dialog.studio-prompt:modal [data-prompt]');
+      if (prompt?.dataset.prompt === 'alert') throw new Error('Unexpected App alert: ' + prompt.innerText);
+      if (prompt?.dataset.prompt === 'confirm') prompt.querySelector('.prompt-confirm').click();
+      if (Date.now() - start > 20000) throw new Error('Timeout: ' + description + '; ' + document.body.innerText.slice(-900));
+      await new Promise(resolve => setTimeout(resolve, 60));
+    }
     return fn();
   };
   const text = () => document.body.innerText;

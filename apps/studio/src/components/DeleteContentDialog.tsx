@@ -150,7 +150,7 @@ export default function DeleteContentDialog(props: Props) {
       describedBy={`${id}-target ${id}-scope`}
       busy={busy}
       initialFocus="h2"
-      className="delete-content-dialog glass"
+      className="delete-content-dialog"
       onCancel={close}
       dismissOnBackdrop
     >

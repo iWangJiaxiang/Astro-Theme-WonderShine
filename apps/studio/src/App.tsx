@@ -9,6 +9,7 @@ import {
   ContentGroupSummary,
   ContentLibrary,
   DebugSettings,
+  Dock,
   DocumentEditor,
   ErrorNotice,
   GettingStarted,
@@ -21,10 +22,12 @@ import {
   LoginView,
   MediaLibrary,
   Modal,
+  NavigationBar,
   PageBackButton,
   QuickSync,
   SettingsView,
   StudioMenu,
+  useStudioPrompt,
   ThreadComposer,
   ThreadDetail,
   ViewTransition,
@@ -37,8 +40,7 @@ import type { SaveCapabilities } from '../shared/save';
 import { NativeAiSettings } from '../platform/NativeAiSettings';
 import { WorkspacePanel } from '../platform/WorkspacePanel';
 import '../platform/native.css';
-import { classes } from './ui';
-import { type CSSProperties, useState, useRef, useEffect, useEffectEvent, useLayoutEffect, useCallback, Fragment } from 'react';
+import { useState, useRef, useEffect, useEffectEvent, useLayoutEffect, useCallback, Fragment } from 'react';
 import { installNavigationSwipe } from './navigation-swipe';
 import { navigationPosition } from './navigation-position';
 import { media, useMediaState } from './media-store';
@@ -70,6 +72,7 @@ function App(props: Props) {
   useMediaState();
   useApiState();
   useTranslation();
+  const { prompt, showPrompt, confirmLeave } = useStudioPrompt();
   type Bootstrap = {
     site: Record<string, Json>;
     contentLanguages?: ContentLanguages;
@@ -163,6 +166,28 @@ function App(props: Props) {
       window.cancelAnimationFrame(navigationFrame);
     };
   }, [navigationSize, sidebarHidden]);
+  useLayoutEffect(() => {
+    if (mobileNavigation || sidebarHidden) return;
+    const menu = window.document.querySelector<HTMLElement>('#studio-navigation .sidebar-navigation');
+    const selected = menu?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!menu || !selected) return;
+
+    // Dashboard shortcuts, search and history can all enter a route off screen.
+    // Only move the menu. The route owns the document scroll position.
+    const observer = new ResizeObserver(() => {
+      const bounds = menu.getBoundingClientRect();
+      const item = selected.getBoundingClientRect();
+      if (!item.height) return;
+      const inset = 8;
+      if (item.top < bounds.top + inset) {
+        menu.scrollTop += item.top - bounds.top - inset;
+      } else if (item.bottom > bounds.bottom - inset) {
+        menu.scrollTop += item.bottom - bounds.bottom + inset;
+      }
+    });
+    observer.observe(menu);
+    return () => observer.disconnect();
+  }, [view, mobileNavigation, sidebarHidden, data]);
   const [articles, setArticles] = useState<ArticleSummary[]>([]),
     [document, setDocument] = useState<{
       path: string;
@@ -234,8 +259,6 @@ function App(props: Props) {
       icon: 'more',
     },
   ];
-  const currentTab = tabs.findIndex((item) => item.id === view);
-  const selectedTab = currentTab < 0 ? tabs.length - 1 : currentTab;
   const contentKind = ['article', 'page', 'collection'].includes(view)
     ? (view as 'article' | 'page' | 'collection')
     : null;
@@ -434,21 +457,29 @@ function App(props: Props) {
   }, []);
   function canLeaveNow() {
     if (pendingMutations.value || libraryBusy || editorRef.current?.isBusy?.()) {
-      alert(t('正在保存或生成译文，请稍候。'));
+      showPrompt({ title: t('正在保存或生成译文，请稍候。') });
       return false;
     }
     if (media.uploading) {
-      alert(t('图片正在上传，请完成后再离开。'));
+      showPrompt({ title: t('图片正在上传，请完成后再离开。') });
       return false;
     }
     return true;
   }
-  function leave() {
-    if (!canLeaveNow()) return false;
+  function leave(continueNavigation: () => void) {
+    if (!canLeaveNow()) return;
     editorRef.current?.flush();
-    return (
-      !dirty.current || confirm(t('还有未保存的更改，确定离开吗？文章本地草稿会保留，配置表单不会自动保存。'))
-    );
+    if (!dirty.current) {
+      continueNavigation();
+      return;
+    }
+    const currentEditor = editorRef.current;
+    confirmLeave(() => {
+      const activeEditor = editorRef.current;
+      const sameDocument = currentEditor?.editorId && currentEditor.editorId === activeEditor?.editorId;
+      if (activeEditor !== currentEditor && !sameDocument) return;
+      if (canLeaveNow()) continueNavigation();
+    });
   }
   const [viewportPosition] = useState(navigationPosition);
   type Destination = {
@@ -596,7 +627,7 @@ function App(props: Props) {
         <StudioMenu current={view} groups={studioMenuGroups(data)} more={more} onNavigate={navigate} />
         {loadingSite && !data && <LoadingState label="正在加载站点…" compact />}
         <div className="preference-group">
-          <details className="studio-preferences" open={more || undefined}>
+          <details className="studio-preferences" open={more || view === 'appearance' || undefined}>
             <ContentGroupSummary>{t('界面设置')}</ContentGroupSummary>
             <div className="preference-controls">
               <LanguageSwitcher />
@@ -662,63 +693,44 @@ function App(props: Props) {
   }
   const [createOnEntry, setCreateOnEntry] = useState(false);
   function navigate(next: string, create = false) {
-    if (!leave()) return;
-    setCreateOnEntry(create);
-    const returning =
-      (!!document && next === view) || (next === 'more' && previous.current.at(-1)?.view === 'more');
-    rememberDestination(positionKey(next, null));
-    if (next === 'home') previous.current = [];
-    setDocument(null);
-    dirty.current = false;
-    setView(next);
-    viewportPosition.enter(positionKey(next, null), returning);
-    if (next === 'home') void loadArticles();
+    leave(() => {
+      setCreateOnEntry(create);
+      const returning =
+        (!!document && next === view) || (next === 'more' && previous.current.at(-1)?.view === 'more');
+      rememberDestination(positionKey(next, null));
+      if (next === 'home') previous.current = [];
+      setDocument(null);
+      dirty.current = false;
+      setView(next);
+      viewportPosition.enter(positionKey(next, null), returning);
+      if (next === 'home') void loadArticles();
+    });
   }
+
+  function openDocument(
+    path: string,
+    mode: 'detail' | 'edit',
+    initial?: Record<string, Json>,
+    initialBody?: string,
+  ) {
+    leave(() => {
+      const nextView = view === 'home' ? 'article' : view;
+      const destination = positionKey(nextView, { path, mode });
+      rememberDestination(destination);
+      setDocument({ path, initial, initialBody, mode });
+      dirty.current = false;
+      setView(nextView);
+      viewportPosition.enter(destination);
+    });
+  }
+
   function open(path: string, initial?: Record<string, Json>, initialBody?: string) {
-    if (!leave()) return false;
     const mode = !initial && path.startsWith('content/threads/') ? 'detail' : 'edit';
-    rememberDestination(
-      positionKey(view, {
-        path,
-        mode,
-      }),
-    );
-    setDocument({
-      path,
-      initial,
-      initialBody,
-      mode,
-    });
-    dirty.current = false;
-    viewportPosition.enter(
-      positionKey(view, {
-        path,
-        mode,
-      }),
-    );
-    return true;
+    openDocument(path, mode, initial, initialBody);
   }
+
   function edit(path: string, initial?: Record<string, Json>, initialBody?: string) {
-    if (!leave()) return;
-    rememberDestination(
-      positionKey(view, {
-        path,
-        mode: 'edit',
-      }),
-    );
-    setDocument({
-      path,
-      initial,
-      initialBody,
-      mode: 'edit',
-    });
-    dirty.current = false;
-    viewportPosition.enter(
-      positionKey(view, {
-        path,
-        mode: 'edit',
-      }),
-    );
+    openDocument(path, 'edit', initial, initialBody);
   }
   function saved(path: string) {
     if (document?.path === path) {
@@ -768,7 +780,7 @@ function App(props: Props) {
       setReturnDialogParent(parent);
       return;
     }
-    if (leave()) restoreParent(parent);
+    leave(() => restoreParent(parent));
   }
   async function finishEditorReturn(discard: boolean) {
     const editor = editorRef.current;
@@ -789,8 +801,11 @@ function App(props: Props) {
   useLayoutEffect(() => {
     setReturnDialogParent(null);
   }, [session.value, document?.path, document?.mode]);
-  async function logout() {
-    if (!leave()) return;
+  function logout() {
+    leave(endSession);
+  }
+
+  async function endSession() {
     const previousSession = session.value;
     try {
       await api('/auth/logout', 'POST');
@@ -919,13 +934,14 @@ function App(props: Props) {
                 </aside>
               </Glass>
               <div className="main-shell" data-sidebar-hidden={!mobileNavigation && sidebarHidden || undefined}>
-                <Glass asChild variant="liquid">
-                  <header
-                    className={classes('topbar', {
-                      'has-page-back': !!headerBackAction,
-                    })}
-                  >
-                    <div className="topbar-back">
+                <NavigationBar
+                  title={pageName({
+                    view,
+                    doc: document,
+                    folderTitle: !document && view === 'collection' ? libraryView?.folderTitle?.() : undefined,
+                  })}
+                  leading={
+                    <>
                       {!mobileNavigation && (
                         <Action
                           tone="quiet"
@@ -940,19 +956,12 @@ function App(props: Props) {
                       )}
                       {headerBackAction && <PageBackButton {...headerBackAction} />}
                       {mobilePublish && visitSite()}
-                      {mobilePublish && refreshAction()}
-                    </div>
-                    <span className="topbar-title">
-                      {pageName({
-                        view: view,
-                        doc: document,
-                        folderTitle:
-                          !document && view === 'collection' ? libraryView?.folderTitle?.() : undefined,
-                      })}
-                    </span>
-                    <div className="row topbar-actions">
+                    </>
+                  }
+                  trailing={
+                    <>
                       {mobilePublish ? null : publishAction()}
-                      {mobilePublish ? null : refreshAction()}
+                      {refreshAction()}
                       {data?.quickSync && data.workspaceCanSync !== false ? (
                         <QuickSync
                           key={JSON.stringify([
@@ -977,36 +986,18 @@ function App(props: Props) {
                         </span>
                       ) : null}
                       {mobilePublish ? publishAction() : visitSite()}
-                    </div>
-                  </header>
-                </Glass>
-                <nav className="mobile-tabbar" hidden={!mobileNavigation} aria-label={t('主导航')}>
-                  <Glass variant="liquid" style={{ '--selected-tab': selectedTab } as CSSProperties}>
-                    {tabs.map((item, index) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={item.id === 'more' ? 'mobile-menu' : undefined}
-                        hidden={!mobileNavigation}
-                        data-destination={item.id}
-                        aria-current={
-                          view === item.id
-                            ? 'page'
-                            : index === selectedTab
-                              ? 'true'
-                              : undefined
-                        }
-                        onClick={() => {
-                          if (view === item.id && !document) window.scrollTo(0, 0);
-                          else navigate(item.id);
-                        }}
-                      >
-                        <Icon name={item.icon} />
-                        {t(item.id === 'media' ? '媒体' : item.label)}
-                      </button>
-                    ))}
-                  </Glass>
-                </nav>
+                    </>
+                  }
+                />
+                <Dock
+                  hidden={!mobileNavigation}
+                  items={tabs}
+                  current={view}
+                  onNavigate={destination => {
+                    if (destination === view && !document) window.scrollTo(0, 0);
+                    else navigate(destination);
+                  }}
+                />
                 <main id="studio-main" tabIndex={-1} className="main-content">
                   {error ? (
                     <ErrorNotice source="App" message={error}>
@@ -1074,9 +1065,7 @@ function App(props: Props) {
                           blocked={reauthentication.value}
                           onNavigate={navigate}
                           onCreate={(kind) => navigate(kind, true)}
-                          onOpen={(path) => {
-                            if (open(path)) setView('article');
-                          }}
+                          onOpen={open}
                           guide={
                             data && (
                               <GettingStarted
@@ -1190,6 +1179,7 @@ function App(props: Props) {
           }
         </NavigationGitSync.Provider>
       )}
+      {session.value && prompt}
       {returnDialogParent && session.value ? (
         <Modal
           className="creation-modal"

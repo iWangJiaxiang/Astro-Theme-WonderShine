@@ -100,8 +100,40 @@ export const LazyImages: Story = {
   name: '媒体库 · 滚动加载图片',
   render: () => <LazyImagesExample />,
 };
+const articleCover = new URL('../src/assets/coast.webp', import.meta.url).href;
+
+function LongArticle() {
+  const sections = Array.from({ length: 16 }, (_, index) =>
+    `## 航程记录 · ${index + 1}
+
+船缓缓驶入港口，第一班渡船正要离岸。
+
+远处的灯塔逐渐隐没在雾里。`,
+  );
+  return (
+    <DocumentEditor
+      path="content/articles/voyage/index.md"
+      initial={{
+        title: '海上的十六天',
+        description: '从旧码头到海角灯塔，记录沿途的风景。',
+        draft: true,
+        date: '2026-12-16T01:31:13.719Z',
+        'taxonomies.tags': ['ferry', 'coast'],
+        'taxonomies.categories': ['travel'],
+        'extra.cover': articleCover,
+      }}
+      initialBody={sections.join('\n\n')}
+    />
+  );
+}
+
+export const LongArticleBody: Story = {
+  name: '长文 · 正文与属性联动滚动',
+  render: () => <LongArticle />,
+};
 export const MobileWriting: Story = {
-  ...documentStory('article', '手机写作 · 聚焦正文显示格式工具栏'),
+  name: '手机写作 · 长文与格式工具栏',
+  render: () => <LongArticle />,
   globals: { viewport: { value: '320', isRotated: false } },
 };
 export const Article = documentStory('article', '文章 · 正文与属性');
@@ -117,7 +149,8 @@ export const Shortcode = documentStory('shortcode', '页面 · shortcode 保护'
 export const LongTitle = documentStory('long', '长标题与窄屏');
 export const Translation = documentStory('review', '译文审核');
 export const SaveError: Story = {
-  ...documentStory('article', '保存失败 · 保留输入'),
+  name: '长文保存失败 · 保留输入',
+  render: () => <LongArticle />,
   parameters: { failSave: true },
 };
 

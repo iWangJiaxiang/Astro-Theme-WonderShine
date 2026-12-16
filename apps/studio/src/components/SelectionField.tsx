@@ -1,4 +1,4 @@
-import { Theme } from '@radix-ui/themes';
+import { Dialog } from './glass/dialog';
 import { Action } from './design/Controls';
 import { StatusBadge } from './design/StatusBadge';
 import { ErrorNotice } from './ErrorNotice';
@@ -26,6 +26,7 @@ type Props = {
   hint?: string;
   preview?: string;
   compact?: boolean;
+  inlineAction?: boolean;
   anchored?: boolean;
   icon?: string;
   createOption?: (title: string) => Promise<Choice>;
@@ -174,7 +175,8 @@ export default function SelectionField(props: Props) {
     setCreated(false);
     setOpened(true);
   }
-  const isInline = !props.anchored && !props.compact && !props.createOption && options.length <= 5;
+  const inlineAction = props.multiple && props.inlineAction;
+  const isInline = !inlineAction && !props.anchored && !props.compact && !props.createOption && options.length <= 5;
   function fieldTarget(confirmed?: string, index = 0) {
     let target: HTMLElement | null | undefined = trigger.current;
     if (!target && inline.current && !inline.current.disabled) {
@@ -318,7 +320,9 @@ export default function SelectionField(props: Props) {
       onBlurCapture={(event) => {
         if (event.relatedTarget) focused.current = null;
       }}
-      className={classes('field field-inline choice-field', {
+      className={classes('field choice-field', {
+        'field-inline': !inlineAction,
+        'choice-inline-action': inlineAction,
         'choice-multiple': props.multiple,
         'choice-preview-field': props.preview,
         'choice-compact': props.compact,
@@ -368,6 +372,7 @@ export default function SelectionField(props: Props) {
       ) : (
         <Action
           ref={trigger}
+          tone={inlineAction || props.compact ? 'quiet' : 'secondary'}
           type="button"
           name={props.name}
           disabled={props.disabled || (creating && !opened)}
@@ -386,7 +391,15 @@ export default function SelectionField(props: Props) {
           }}
         >
           {!props.multiple ? <ChoicePreview value={selected[0] || ''} kind={props.preview} /> : null}
-          {props.compact ? (
+          {inlineAction ? (
+            <span id={`${id}-value`} className="choice-edit-label">
+              <Icon name={selected.length ? 'pen' : 'plus'} size={14} />
+              {selected.length ? t('编辑') : t('添加')}
+              {selected.length > 0 && (
+                <span className="sr-only">{t('（已选 {p0} 项）', { p0: selected.length })}</span>
+              )}
+            </span>
+          ) : props.compact ? (
             <Fragment>
               {props.icon ? <Icon name={props.icon} size={16} /> : null}
               <span id={`${id}-value`} className="choice-value">
@@ -416,12 +429,14 @@ export default function SelectionField(props: Props) {
               </span>
             </Fragment>
           )}
-          <span className="choice-trailing" aria-hidden="true">
-            {props.compact && props.multiple && selected.filter(Boolean).length ? (
-              <span className="choice-count">{selected.filter(Boolean).length}</span>
-            ) : null}
-            <Icon name="more" size={16} />
-          </span>
+          {!inlineAction && (
+            <span className="choice-trailing" aria-hidden="true">
+              {props.compact && props.multiple && selected.length > 0 && (
+                <span className="choice-count">{selected.length}</span>
+              )}
+              <Icon name="more" size={16} />
+            </span>
+          )}
         </Action>
       )}
       {!props.compact && props.multiple && selected.length ? (
@@ -467,7 +482,7 @@ export default function SelectionField(props: Props) {
       {createPortal(
         <Fragment>
           {opened ? (
-            <Theme asChild><dialog
+            <Dialog
               ref={dialog}
               aria-labelledby={`${id}-title`}
               aria-busy={creating}
@@ -643,7 +658,7 @@ export default function SelectionField(props: Props) {
                   </div>
                 )}
               </div>
-            </dialog></Theme>
+            </Dialog>
           ) : null}
         </Fragment>,
         document.body,

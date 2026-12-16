@@ -162,7 +162,8 @@ export function Dashboard({
         {mobile && !blocked && (
           <Dialog.Content
             ref={sheet}
-            className={`${styles.sheet} glass`}
+            data-slot="dialog-content"
+            className={`${styles.sheet} glass glass-liquid`}
             aria-describedby={undefined}
             onCloseAutoFocus={(event) => {
               const target = action.current;

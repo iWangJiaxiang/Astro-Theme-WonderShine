@@ -1,4 +1,4 @@
-import { Theme } from '@radix-ui/themes';
+import { Dialog } from './glass/dialog';
 import { Action } from './design/Controls';
 import { ContentStatus } from './design/StatusBadge';
 import { ErrorNotice } from './ErrorNotice';
@@ -201,7 +201,7 @@ export default function ArticleReferences(props: Props) {
       {createPortal(
         <Fragment>
           {opened ? (
-            <Theme asChild><dialog
+            <Dialog
               ref={dialog}
               aria-labelledby={`${id}-title`}
               className="selection-dialog reference-dialog"
@@ -363,7 +363,7 @@ export default function ArticleReferences(props: Props) {
                   </Action>
                 </div>
               </form>
-            </dialog></Theme>
+            </Dialog>
           ) : null}
         </Fragment>,
         document.body,

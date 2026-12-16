@@ -27,9 +27,6 @@
   padding-block: 6px;
   background: var(--wjx-background);
 }
-.main-shell:has(.has-page-back) .editor-page > .page-heading:has(.studio-save-bar[data-active]) {
-  top: var(--studio-header-height, 70px);
-}
 .editor-page > .page-heading:has(.studio-save-bar[data-active]) h1 {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -185,7 +182,13 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+.editor-page:not(.embedded-editor) :is(.markdown-source, .markdown-preview, .rich-editor-loading, .vditor-ir .vditor-reset) {
+  min-height: clamp(10rem, 26dvh, 18rem);
+}
 .editor-page:not(.embedded-editor) .markdown-source {
+  field-sizing: content;
+  overflow-y: hidden;
+  resize: none;
   font-size: 15px;
   line-height: 1.8;
   padding: 20px 24px;
@@ -206,8 +209,9 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
   height: auto;
 }
 .editor-page .editor-aside .metadata-card:not(.thread-properties-panel) {
+  container: properties / inline-size;
   padding: 20px;
-  gap: 15px;
+  gap: 12px;
   align-items: stretch;
 }
 .editor-aside .metadata-card > h2 {
@@ -216,10 +220,113 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
   border-bottom: 1px solid var(--studio-line);
   font-size: var(--studio-section-title);
 }
-.editor-aside .metadata-card > .form-switch {
+.editor-aside .metadata-card > .form-switch,
+.metadata-section > .form-switch {
   min-height: var(--studio-touch-target, 32px);
   padding: 0;
 }
+/* Keep related controls together on one surface, including the phone tab. */
+.metadata-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding-block-start: 16px;
+  margin-block-start: 4px;
+  border-block-start: 1px solid var(--studio-line);
+}
+.metadata-section > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.metadata-section > h3 svg { color: var(--wjx-theme); }
+.metadata-section > .field-inline {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.metadata-section > .field-inline > :nth-child(n) { grid-column: 1; grid-row: auto; }
+.metadata-section > .field > :first-child { font-size: 13px; }
+.metadata-section > small { font-size: 12px; line-height: 1.6; }
+.metadata-classification { gap: 8px; }
+.metadata-classification .choice-edit-label { color: var(--studio-muted); }
+
+/* The preview belongs to the whole cover field. Its controls share the
+   next row, with the clear action next to the label. */
+.editor-aside .metadata-card .image-field {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.editor-aside .metadata-card .image-field > label {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+.editor-aside .metadata-card .image-field:has(> .row > .text-button) > label { grid-column: 1; }
+.editor-aside .image-field > .row { display: contents; }
+.editor-aside .image-field > .row > .text-button {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  min-height: var(--studio-touch-target, 30px);
+  padding: 2px 8px;
+}
+.editor-aside .metadata-card .image-field.has-preview > .image-field-preview {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  max-height: 216px;
+  border-radius: var(--control-radius);
+  padding: 0;
+}
+.editor-aside .image-field-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.editor-aside .image-field > .row > :is(.secondary, .ai-cover-action) {
+  min-width: 0;
+  min-height: var(--studio-touch-target, 38px);
+  padding: 7px;
+  border-radius: var(--control-radius);
+  box-shadow: none;
+  white-space: normal;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.editor-aside .image-field > .row > .secondary:not(:has(+ .ai-cover-action)) { grid-column: 1 / -1; }
+.editor-aside .image-field > .row > .ai-cover-action {
+  color: var(--studio-choice-ink);
+  background: var(--studio-tint);
+}
+.editor-aside .metadata-card .image-field > :is(small, .notice) {
+  grid-row: auto;
+  grid-column: 1 / -1;
+}
+
+/* Only share a row when all date segments and action targets fit. Topic
+   labels include language and draft status, so they keep their own line. */
+@container properties (min-width: 19rem) {
+  .metadata-classification .choice-inline-action[data-field^="taxonomies."] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .metadata-classification [data-field^="taxonomies."] > .choice-trigger { grid-column: 3; }
+  .metadata-classification [data-field^="taxonomies."] > .selected-choices {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .metadata-card .date-inputs {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .metadata-card .date-time-input { padding-inline-start: 9px; }
+  .metadata-card .date-time-input .date-picker-button { width: var(--studio-touch-target, 36px); }
+}
+
 .editor-aside .metadata-card .editor-file-location {
   margin: 0;
 }
@@ -412,6 +519,14 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
     gap: 22px;
     align-items: start;
   }
+  /* The shorter column stops at the viewport bottom until the grid ends. */
+  .editor-layout:not([data-properties-closed]) > :is(.writing-card, .editor-aside) {
+    position: sticky;
+    top: min(
+      var(--editor-start, 0px),
+      calc(100dvh - var(--tabbar-height, 0px) - 16px - var(--editor-column-height, 100dvh))
+    );
+  }
   .editor-page .editor-aside .metadata-card {
     display: flex;
     flex-direction: column;
@@ -498,6 +613,9 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
   }
   .editor-page .editor-aside .metadata-card:not(.thread-properties-panel) {
     grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  .editor-page .editor-aside .metadata-card:not(.thread-properties-panel, :has(.metadata-section)) {
     padding: 0;
     background: transparent;
     box-shadow: none;

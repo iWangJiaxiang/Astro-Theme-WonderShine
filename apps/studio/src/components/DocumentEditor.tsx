@@ -15,7 +15,7 @@ import {
   type EditorPanel,
 } from './design/EditorControls';
 import { Toast } from './Toast';
-import { defaultSiteTimeZone } from '../../shared/form-fields';
+import { currentTimestamp, publicationDateLabel } from '../../shared/form-fields';
 import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
 import { WorkspacePanel } from '../../platform/WorkspacePanel';
@@ -39,7 +39,7 @@ import { markdownImage, type MediaItem } from '../../shared/media';
 import { childLayoutChoices, pageProfile } from '../../shared/page-settings';
 import { documentFields } from '../../shared/settings';
 import { translationLocation } from '../../shared/translation';
-import type { Article, ArticleSummary, Json, SaveResult, Settings } from '../../shared/types';
+import type { Article, ArticleSummary, Field, Json, SaveResult, Settings } from '../../shared/types';
 import { api, errorMessage, session, reauthentication } from '../api';
 import { canAutosave, readAutosavePreference, writeAutosavePreference } from '../autosave';
 import { contentLabel, topicOptions, type ContentLanguages } from '../content-model';
@@ -63,6 +63,29 @@ import SelectionField from './SelectionField';
 function afterEditorPaint() {
   return new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 }
+// React detaches the observer with the layout. Scrolling itself stays native.
+function observeEditorLayout(layout: HTMLDivElement | null) {
+  if (!layout) return;
+  const observer = new ResizeObserver((entries) => {
+    // A short column may already fit at initial render. Avoid moving it
+    // below its neighbour before the page has been scrolled.
+    const start = layout.getBoundingClientRect().top + window.scrollY;
+    layout.style.setProperty('--editor-start', `${start}px`);
+    for (const entry of entries) {
+      const column = entry.target;
+      if (column instanceof HTMLElement && column.parentElement === layout) {
+        const height = entry.borderBoxSize?.[0]?.blockSize ?? column.offsetHeight;
+        column.style.setProperty('--editor-column-height', `${height}px`);
+      }
+    }
+  });
+  if (layout.parentElement) observer.observe(layout.parentElement);
+  for (const column of layout.querySelectorAll(':scope > .writing-card, :scope > .editor-aside')) {
+    observer.observe(column, { box: 'border-box' });
+  }
+  return () => observer.disconnect();
+}
+
 const richEditorError = '可视化编辑器加载失败，请重试。';
 function isDraftRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -130,7 +153,6 @@ export default function DocumentEditor(props: Props) {
     autosaveSeconds: readAutosavePreference(),
     autosavePaused: false,
     autosaveLast: '',
-    siteTimeZone: defaultSiteTimeZone,
     saveMode: saveContext.value.defaultMode as SaveMode,
     branchPending: false,
     savedBranch: '',
@@ -399,8 +421,8 @@ export default function DocumentEditor(props: Props) {
           autosaveLast: new Date().toLocaleTimeString(locale.value, {
             hour: '2-digit',
             minute: '2-digit',
+            second: '2-digit',
             hourCycle: 'h23',
-            timeZone: live.current.siteTimeZone,
           }),
         });
       else {
@@ -545,7 +567,6 @@ export default function DocumentEditor(props: Props) {
         api<ContentLanguages>('/content-languages'),
       ]);
       update({
-        siteTimeZone: languages.timezone ?? defaultSiteTimeZone,
         topicItems: items,
         documentLanguage: translationLocation(props.path, languages.defaultLanguage, languages)
           .sourceLanguage,
@@ -673,7 +694,7 @@ export default function DocumentEditor(props: Props) {
           update({
             baseline: {
               ...live.current.baseline,
-              date: new Date().toISOString(),
+              date: currentTimestamp(),
             },
           });
         update({
@@ -681,7 +702,7 @@ export default function DocumentEditor(props: Props) {
             ...JSON.parse(JSON.stringify(live.current.baseline)),
             ...(!article && !isSection && !isTopic && !isThread
               ? {
-                  date: new Date().toISOString(),
+                  date: currentTimestamp(),
                 }
               : {}),
             ...props.initial,
@@ -1035,7 +1056,7 @@ export default function DocumentEditor(props: Props) {
     }
     const submittedDateEdits = live.current.dateEdits;
     const submittedSaveMode = live.current.saveMode;
-    const submissionDate = isThread && !submittedValues.date ? new Date().toISOString() : undefined;
+    const submissionDate = isThread && !submittedValues.date ? currentTimestamp() : undefined;
     if (submissionDate) submittedValues.date = submissionDate;
     update({ busy: true });
     try {
@@ -1284,9 +1305,202 @@ export default function DocumentEditor(props: Props) {
       </label>
     );
   }
+
+  const groupProperties = !isThread && !isTopic && !props.embedded;
+  const coverAction = (
+    <Action
+      type="button"
+      disabled={
+        live.current.busy ||
+        !String(live.current.values.description || '').trim() ||
+        !live.current.documentLanguage
+      }
+      title={
+        !String(live.current.values.description || '').trim()
+          ? t('请先填写或生成摘要')
+          : undefined
+      }
+      tone="quiet"
+      className="ai-cover-action"
+      onClick={() => {
+        openAi('cover');
+      }}
+    >
+      {'✦ '}
+      {t('AI 生成封面')}
+    </Action>
+  );
+
+  function renderMetadataField(field: Field) {
+    const { path } = field;
+    const value = snapshot.values[path];
+    const label = isTopic && path === 'extra.cover' ? t('话题封面') : t(field.label);
+
+    function setValue(next: Json) {
+      if (article && path === 'date') update({ dateEdits: live.current.dateEdits + 1 });
+      update({ values: { ...live.current.values, [path]: next } });
+    }
+
+    if (field.kind === 'structured') {
+      return (
+        <ChoiceSelect
+          key={path}
+          {...termCreation(path)}
+          inlineAction={groupProperties && path.startsWith('taxonomies.')}
+          value={value ?? field.default}
+          options={snapshot.choices[path] || []}
+          disabled={snapshot.choicesLoading}
+          name={path}
+          label={label}
+          hint={groupProperties ? undefined : t('在「标签与分类」中管理选项。')}
+          onChange={setValue}
+        />
+      );
+    }
+    if (documentChoices[path]) {
+      const feedChoice = path === 'generate_feeds';
+      const lockedLayout = path === 'layout' && snapshot.settingsDirty;
+      let hint;
+      if (lockedLayout) hint = t('请先保存页面设置，再更换模板。');
+      else if (!feedChoice && !value) hint = t('留空时使用站点默认设置。');
+      return (
+        <SelectionField
+          key={path}
+          name={path}
+          label={label}
+          value={feedChoice ? String(value ?? 'inherit') : value}
+          options={selectOptions(path)}
+          disabled={lockedLayout}
+          hint={hint}
+          onChange={(choice) => {
+            if (feedChoice) setValue(choice === 'inherit' ? null : choice === 'true');
+            else setValue(choice);
+          }}
+        />
+      );
+    }
+    if (isThread && path === 'date') {
+      return (
+        <PublicationDateField key={path} value={value} disabled={snapshot.busy} onChange={setValue} />
+      );
+    }
+
+    let hint = t(field.hint);
+    if (isSection && path === 'slug') {
+      hint = t('只填写这一层的网址标识，例如 music。留空使用目录名。下级自动生成的网址也会变化，手动设置的 path 优先。');
+    } else if (article && path === 'date') {
+      hint = t('留空时，每次保存都会更新发布时间。');
+    } else if (article && path === 'path') {
+      hint = t('留空时按发布日期和 5 个随机小写字母生成，例如 2026-11-12-dysgd。');
+    }
+
+    return (
+      <FormField
+        key={path}
+        value={value ?? field.default}
+        name={path}
+        label={label}
+        kind={field.kind}
+        hint={hint}
+        imageAction={path === 'extra.cover' && !isTopic ? coverAction : undefined}
+        documentPath={props.path}
+        required={path === 'date' && !isSection && !article && !isPage}
+        onChange={setValue}
+      />
+    );
+  }
+
+  function metadataFields() {
+    const topics = supportsTopics && !props.embedded ? (
+      <SelectionField
+        {...derived.topicSelection}
+        multiple
+        inlineAction={groupProperties}
+        value={snapshot.values['extra.topics'] || []}
+        options={derived.topicChoices}
+        disabled={snapshot.busy || snapshot.choicesLoading || !!snapshot.choicesError}
+        name="extra.topics"
+        label={t('关联话题')}
+        onChange={($event) => {
+          update({
+            values: {
+              ...live.current.values,
+              ['extra.topics']: $event,
+            },
+          });
+        }}
+      />
+    ) : null;
+
+    const fields = derived.visibleFields;
+    if (!groupProperties) {
+      const advanced = isThread && !snapshot.threadAdvanced ? [] : fields;
+      const visible = props.embedded
+        ? advanced.filter((field) => !['taxonomies.tags', 'date', 'extra.disable_comment'].includes(field.path))
+        : advanced;
+      return (
+        <>
+          {topics}
+          {visible.map(renderMetadataField)}
+        </>
+      );
+    }
+
+    // Keep visibility and ordering in the document schema. Unclassified fields
+    // remain editable in the final group when a template gains a new setting.
+    const publication: Field[] = [];
+    const classification: Field[] = [];
+    const covers: Field[] = [];
+    const display: Field[] = [];
+    for (const field of fields) {
+      if (['path', 'slug', 'date', 'updated'].includes(field.path)) {
+        publication.push(field);
+      } else if (field.path.startsWith('taxonomies.') || field.path === 'extra.tags') {
+        classification.push(field);
+      } else if (field.path === 'extra.cover' || field.path === 'extra.global_cover') {
+        covers.push(field);
+      } else {
+        display.push(field);
+      }
+    }
+
+    return (
+      <>
+        {publication.length > 0 && (
+          <section className="metadata-section">
+            <h3><Icon name="calendar" size={17} />{t('发布信息')}</h3>
+            {publication.map(renderMetadataField)}
+          </section>
+        )}
+        {(topics || classification.length > 0) && (
+          <section className="metadata-section metadata-classification">
+            <h3><Icon name="tag" size={17} />{t('内容归类')}</h3>
+            {topics}
+            {classification.map(renderMetadataField)}
+            {classification.some((field) => field.path.startsWith('taxonomies.')) && (
+              <small className="muted">{t('在「标签与分类」中管理选项。')}</small>
+            )}
+          </section>
+        )}
+        {covers.length > 0 && (
+          <section className="metadata-section metadata-covers">
+            <h3><Icon name="image" size={17} />{t('封面图片')}</h3>
+            {covers.map(renderMetadataField)}
+          </section>
+        )}
+        {display.length > 0 && (
+          <section className="metadata-section">
+            <h3><Icon name="sliders" size={17} />{t('展示与互动')}</h3>
+            {display.map(renderMetadataField)}
+          </section>
+        )}
+      </>
+    );
+  }
+
   const preview = snapshot.mode === 'preview' ? derived.preview : '';
   const previewImages = usePreviewImages(preview);
-  const richEditorHeight = props.embedded ? 180 : isThread ? 360 : 560;
+  const richEditorHeight = props.embedded ? 180 : 'auto';
   useLayoutEffect(() => {
     runtime.alive = true;
     void loadDocument();
@@ -1537,6 +1751,7 @@ export default function DocumentEditor(props: Props) {
       )}
       <div
         inert={snapshot.busy && !snapshot.autosaving}
+        ref={props.embedded ? undefined : observeEditorLayout}
         className="editor-layout"
         data-thread-tab={isThread && !props.embedded ? snapshot.threadTab : undefined}
         data-properties-closed={isThread && !props.embedded && !snapshot.propertiesOpen ? '' : undefined}
@@ -1589,6 +1804,7 @@ export default function DocumentEditor(props: Props) {
           {snapshot.mode === 'source' ? (
             <MarkdownSource
               attach={attachSource}
+              autoSize={!props.embedded}
               value={snapshot.body ?? ''}
               label={t(isThread ? '动态正文' : 'Markdown 正文')}
               placeholder={t(props.embedded ? '此刻，有什么想分享？' : '从这里开始书写…')}
@@ -1931,11 +2147,19 @@ export default function DocumentEditor(props: Props) {
               <div className="topic-timestamps">
                 <p>
                   <span>{t('创建时间')}</span>
-                  <time>{String(snapshot.values.date || t('首次保存后生成'))}</time>
+                  <time>
+                    {snapshot.values.date
+                      ? publicationDateLabel(String(snapshot.values.date), locale.value)
+                      : t('首次保存后生成')}
+                  </time>
                 </p>
                 <p>
                   <span>{t('资料更新时间')}</span>
-                  <time>{String(snapshot.values.updated || t('首次保存后生成'))}</time>
+                  <time>
+                    {snapshot.values.updated
+                      ? publicationDateLabel(String(snapshot.values.updated), locale.value)
+                      : t('首次保存后生成')}
+                  </time>
                 </p>
                 <p className="muted small">{t('时间由系统维护。修改话题资料不会提高话题的内容活跃时间。')}</p>
               </div>
@@ -1956,158 +2180,7 @@ export default function DocumentEditor(props: Props) {
                 }}
               />
             )}
-            {supportsTopics && !props.embedded ? (
-              <SelectionField
-                {...derived.topicSelection}
-                multiple
-                value={snapshot.values['extra.topics'] || []}
-                options={derived.topicChoices}
-                disabled={snapshot.busy || snapshot.choicesLoading || !!snapshot.choicesError}
-                name="extra.topics"
-                label={t('关联话题')}
-                onChange={($event) => {
-                  update({
-                    values: {
-                      ...live.current.values,
-                      ['extra.topics']: $event,
-                    },
-                  });
-                }}
-              />
-            ) : null}
-            {(isThread && !snapshot.threadAdvanced
-              ? []
-              : derived.visibleFields.filter(
-                  (field) =>
-                    !props.embedded ||
-                    !['taxonomies.tags', 'date', 'extra.disable_comment'].includes(field.path),
-                )
-            ).map((field) => (
-              <Fragment key={field.path}>
-                {field.kind === 'structured' ? (
-                  <ChoiceSelect
-                    {...termCreation(field.path)}
-                    value={live.current.values[field.path] ?? field.default}
-                    options={live.current.choices[field.path] || []}
-                    disabled={live.current.choicesLoading}
-                    name={field.path}
-                    label={t(field.label)}
-                    hint={t('在「标签与分类」中管理选项。')}
-                    onChange={($event) => {
-                      update({
-                        values: {
-                          ...live.current.values,
-                          [field.path]: $event,
-                        },
-                      });
-                    }}
-                  />
-                ) : documentChoices[field.path] ? (
-                  <SelectionField
-                    value={
-                      field.path === 'generate_feeds'
-                        ? String(live.current.values[field.path] ?? 'inherit')
-                        : live.current.values[field.path]
-                    }
-                    options={selectOptions(field.path)}
-                    name={field.path}
-                    label={t(field.label)}
-                    disabled={field.path === 'layout' && live.current.settingsDirty}
-                    hint={
-                      field.path === 'layout' && live.current.settingsDirty
-                        ? t('请先保存页面设置，再更换模板。')
-                        : field.path !== 'generate_feeds' && !live.current.values[field.path]
-                          ? t('留空时使用站点默认设置。')
-                          : undefined
-                    }
-                    onChange={($event) => {
-                      if (field.path === 'generate_feeds') {
-                        update({
-                          values: {
-                            ...live.current.values,
-                            [field.path]: $event === 'inherit' ? null : $event === 'true',
-                          },
-                        });
-                      } else {
-                        update({
-                          values: {
-                            ...live.current.values,
-                            [field.path]: $event,
-                          },
-                        });
-                      }
-                    }}
-                  />
-                ) : isThread && field.path === 'date' ? (
-                  <PublicationDateField
-                    value={live.current.values.date}
-                    disabled={live.current.busy}
-                    onChange={($event) => {
-                      update({
-                        values: {
-                          ...live.current.values,
-                          date: $event,
-                        },
-                      });
-                    }}
-                  />
-                ) : (
-                  <FormField
-                    value={live.current.values[field.path] ?? field.default}
-                    name={field.path}
-                    label={isTopic && field.path === 'extra.cover' ? t('话题封面') : t(field.label)}
-                    kind={field.kind}
-                    hint={
-                      isSection && field.path === 'slug'
-                        ? t(
-                            '只填写这一层的网址标识，例如 music。留空使用目录名。下级自动生成的网址也会变化，手动设置的 path 优先。',
-                          )
-                        : article && field.path === 'path'
-                          ? t(
-                              '留空时，保存会自动生成发布日期和 5 个随机小写字母组成的路径，例如 2026-11-12-dysgd。',
-                            )
-                          : t(field.hint)
-                    }
-                    documentPath={props.path}
-                    required={field.path === 'date' && !isSection && !article && !isPage}
-                    onChange={($event) => {
-                      if (article && field.path === 'date') update({ dateEdits: live.current.dateEdits + 1 });
-                      update({
-                        values: {
-                          ...live.current.values,
-                          [field.path]: $event,
-                        },
-                      });
-                    }}
-                  />
-                )}
-                {article && field.path === 'date' && (
-                  <small className="muted">{t('未指定日期时，每次保存都会使用当前时间作为发布时间。')}</small>
-                )}
-                {field.path === 'extra.cover' && !isTopic ? (
-                  <Action
-                    type="button"
-                    disabled={
-                      live.current.busy ||
-                      !String(live.current.values.description || '').trim() ||
-                      !live.current.documentLanguage
-                    }
-                    title={
-                      !String(live.current.values.description || '').trim()
-                        ? t('请先填写或生成摘要')
-                        : undefined
-                    }
-                    className="secondary ai-cover-action"
-                    onClick={() => {
-                      openAi('cover');
-                    }}
-                  >
-                    {'✦ '}
-                    {t('AI 生成封面')}
-                  </Action>
-                ) : null}
-              </Fragment>
-            ))}
+            {metadataFields()}
           </div>
         </aside>
       </div>
