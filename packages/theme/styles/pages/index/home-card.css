@@ -366,6 +366,15 @@
     display: inline-block;
     text-overflow: ellipsis;
 }
+
+.recent-post-item .article-meta__tags {
+    padding-inline: 0;
+}
+
+.recent-post-item .article-meta__tags + .article-meta__tags {
+    margin-inline-start: 8px;
+}
+
 /* 置顶卡片数量优化 */
 @media screen and (min-width: 1300px) {
     .topGroup .recent-post-item:nth-child(7) {
@@ -522,18 +531,22 @@
     -webkit-box-orient: vertical;
 }
 
-.recent-post-item .recent-post-info .recent-post-info-top .original {
+.recent-post-info-top-tips {
     display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 20px 0 4px;
+    user-select: none;
+}
+
+.recent-post-info-top-tips a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 2px 0;
     color: var(--wjx-secondtext);
     font-size: .5rem;
     position: relative;
-    margin-right: 8px
-}
-
-.recent-post-info-top-tips {
-    display: flex;
-    margin-top: 20px;
-    user-select: none
 }
 
 #recent-posts > .recent-post-item > .recent-post-info .sticky-warp {
@@ -556,7 +569,6 @@
     -ms-flex-pack: center;
     -webkit-justify-content: center;
     justify-content: center;
-    margin-right: 8px
 }
 
 #recent-posts > .recent-post-item > .recent-post-info .sticky {
@@ -572,14 +584,7 @@
     margin-right: 8px
 }
 
-.recent-post-item .recent-post-info .recent-post-info-top a.unvisited-post {
-    display: flex;
-    color: var(--wjx-secondtext);
-    font-size: .5rem;
-    position: relative
-}
-
-.recent-post-item .recent-post-info .recent-post-info-top a.unvisited-post:visited {
+.recent-post-info-top-tips a.unvisited-post:visited {
     color: var(--wjx-card-bg);
 }
 
@@ -805,6 +810,3 @@
         margin-inline-start: auto;
     }
 }
-
-/* Category and title remain distinct pointer/keyboard targets. */
-.recent-post-info-top-tips a.original{display:inline-flex;align-items:center;min-height:24px;padding:2px 0;margin-bottom:4px}

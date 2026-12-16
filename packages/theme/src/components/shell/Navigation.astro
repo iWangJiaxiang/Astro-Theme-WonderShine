@@ -27,10 +27,33 @@ const secondaryMenus = home ? [] : menus.filter(isSecondary);
     {secondaryMenus.length > 0 && <details class="compact-more"><summary>{tr('ui_more')} <span aria-hidden="true">⌄</span></summary><div class="compact-more-panel">{secondaryMenus.map((menu:any)=>menu.menus?.length?<details><summary>{menu.name}</summary>{menu.href&&<a class="site-page nav-item" href={localizeUrl(menu.href,lang,site)} target={menu.target} rel={menu.rel}>{menu.name} →</a>}<MenuTree menu={menu} site={site} lang={lang}/></details>:<a class="site-page nav-item" href={localizeUrl(menu.href,lang,site)} target={menu.target} rel={menu.rel}>{menu.name}</a>)}</div></details>}
   </div></div>
   <div id="nav-right">
-    {site.languages.length > 1 && <details class="nav-button nav-language-switch"><summary class="site-page nav-item" aria-label={tr('language')} title={tr('language')}><svg class="language-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h12M9 3v2M12 5c-1 6-4 9-8 11M5 8c1 3 4 6 7 8M14 21l4-10 4 10M15.5 17h5"/></svg></summary><section class="nav-language-menu" role="navigation" aria-label={tr('language')}>
-      <p class="language-menu-label">{lang.startsWith('zh')?'语言 / Language':'Language / 语言'}</p>
-      {languageDestinations(site,lang,doc,Astro.url.pathname).map(item => item.current ? <span class="nav-language-current" aria-current="page"><span>{item.name}</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg></span> : <a class="site-page nav-language-option" href={item.url} hreflang={item.code} lang={item.code} data-language-switch data-language-target={item.translated ? 'page' : 'home'} data-no-instant><span>{item.name}{!item.translated&&<small>{tr('language_home_fallback')}</small>}</span><span aria-hidden="true">›</span></a>)}
-    </section></details>}
+    {site.languages.length > 1 && (
+      <details class="nav-button nav-language-switch">
+        <summary class="site-page nav-item" aria-label={tr('language')} title={tr('language')}>
+          <svg class="language-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 5h12M9 3v2M12 5c-1 6-4 9-8 11M5 8c1 3 4 6 7 8M14 21l4-10 4 10M15.5 17h5"/>
+          </svg>
+        </summary>
+        <section class="nav-language-menu" role="navigation" aria-label={tr('language')}>
+          <p class="language-menu-label">{lang.startsWith('zh') ? '语言 / Language' : 'Language / 语言'}</p>
+          {languageDestinations(site, lang, doc, Astro.url.pathname).map(item => item.current ? (
+            <span class="nav-language-current" aria-current="page">
+              <span>{item.name}</span>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>
+            </span>
+          ) : (
+            <a class="nav-language-option" href={item.url} hreflang={item.code} lang={item.code}
+              data-language-switch data-language-target={item.translated ? 'page' : 'home'} data-no-instant>
+              <span>
+                {item.name}
+                {!item.translated && <small lang={lang}>{tr('language_home_fallback')}</small>}
+              </span>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg>
+            </a>
+          ))}
+        </section>
+      </details>
+    )}
     {nav.right?.travelling && <div class="nav-button only-home" id="travellings_button"><a class="site-page nav-item" href="https://www.travellings.cn/go.html" rel="external nofollow" title={tr('travel')}><i class="nav-icon icon-eicon_train-line" /></a></div>}
     {nav.right?.article && <div class="nav-button" id="randomPost_button"><button class="site-page nav-item" onclick="toRandomPost()" title={tr('random_article')}><i class="nav-icon icon-dice" /></button></div>}
     {nav.right?.dark_mode && <div class="nav-button" id="darkmode_button"><button class="site-page console_switchbutton nav-item" onclick="navFn.switchDarkMode()" title={tr('dark_toggle')}><i class="nav-icon icon-moon-clear-fill" style="font-size:1rem" /></button></div>}

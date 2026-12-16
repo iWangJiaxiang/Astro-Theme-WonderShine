@@ -19,7 +19,7 @@ const year=Number(calendarDay(new Date(), site.config.timezone).slice(0, 4)), st
     {data.menu.footer_menu.map((group:any)=><div class="footer-group"><h3 class="footer-title">{group.name}</h3><div class="footer-links">{(group.menus || []).map((link:any)=><a class="footer-item" href={localizeUrl(link.href,lang,site)} target={link.target || '_blank'} rel={link.rel || (link.target!=='_self'?'noopener':undefined)}>{link.name}</a>)}</div></div>)}
     {footer.footer_group?.enable && <div class="footer-group"><div class="footer-title-group"><h3 class="footer-title">{tr('friends')}</h3><button class="random-friends-btn" id="footer-random-friends-btn" onclick="wjx.addFriendLinksInFooter()" title={tr('refresh_friends')}><i class="icon-arrow-rotate-right" style="font-size:16px"/></button></div><div class="footer-links" id="friend-links-in-footer"/></div>}
   </div>}
-  {footer.enable && <div id="footer-bar" style={`padding:${footer.footer_banner_padding || 0}rem`}><div class="footer-bar-links">
+  {footer.enable && <div id="footer-bar" style={`padding-block: ${footer.footer_banner_padding || 0}rem`}><div class="footer-bar-links">
     <div class="footer-bar-left"><div id="footer-bar-tips">
       <div class="copyright-group">© <span class="inline-word" id="copyright-info">{start===year?year:`${start} - ${year}`}</span>&nbsp;By&nbsp;<a class="footer-bar-link" href={localeHome(lang,site)}><ResponsiveImage site={site} src={config.extra.site.logo} alt="" id="copyright-logo" width={20} height={20} sizes="20px"/>{config.title}</a></div>
       <div class="compliance-group">

@@ -19,6 +19,11 @@ const tr=(key:string)=>t(key,lang,site,'activity');
 {item.title&&<h2 class="timeline-title" data-overflow-fade><a href={item.url}>{item.title}</a></h2>}
 <p class="timeline-summary" data-overflow-fade>{item.description||plain(item.html)}</p>
 {kind==='thread'&&<References site={site} document={item} lang={lang}/>}
-<TopicLinks site={site} document={item} lang={lang}/><a class="timeline-read" href={discussion?`${item.url}#post-comment`:item.url}>{tr(discussion?'join_discussion':kind==='thread'?'read_thread':'read')} →</a>
+<div class="timeline-links">
+  <TopicLinks site={site} document={item} lang={lang}/>
+  <a class="timeline-read" href={discussion ? `${item.url}#post-comment` : item.url}>
+    {tr(discussion ? 'join_discussion' : kind === 'thread' ? 'read_thread' : 'read')} →
+  </a>
+</div>
 </div>{image&&<a class="timeline-cover" href={item.url} aria-label={item.title}><ResponsiveImage site={site} src={image} alt="" loading="lazy" sizes="(max-width: 600px) 112px, 210px"/></a>}</div>
 </article>

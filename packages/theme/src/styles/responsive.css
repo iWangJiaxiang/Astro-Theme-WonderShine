@@ -1,13 +1,4 @@
 /* Responsive refinements preserve the wide desktop theme. */
-#nav .language-icon { width:23px; height:23px; display:block; }
-#nav #nav-right .nav-language-switch > summary { padding:0; }
-#nav #nav-right .nav-language-menu { width:218px; min-width:0; padding:8px; border:1px solid var(--wjx-card-border); box-shadow:0 10px 32px #17233c18; }
-#nav .language-menu-label { margin:2px 10px 8px; color:var(--wjx-secondtext); font-size:12px; line-height:24px; }
-#nav .nav-language-current,#nav .nav-language-option { display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:12px; min-height:44px; padding:9px 12px; font-size:15px; line-height:22px; letter-spacing:0; }
-#nav .nav-language-current { background:var(--wjx-theme-op); color:var(--wjx-theme); }
-#nav .nav-language-current svg { width:19px; height:19px; flex-shrink:0; }
-#nav .nav-language-option:hover,#nav .nav-language-option:focus-visible { color:var(--wjx-theme); background:var(--wjx-theme-op); }
-#nav .nav-language-option small { display:block; white-space:normal; font-size:11px; line-height:17px; margin-top:3px; color:var(--wjx-secondtext); }
 #nav .compact-more { display:none; }
 #nav .compact-more summary { cursor:pointer; list-style:none; color:var(--wjx-fontcolor); }
 #nav .compact-more summary::-webkit-details-marker { display:none; }
@@ -84,6 +75,14 @@
   #nav:where(:not([data-home-nav])) #nav-right > div:is(#nav-totop,#randomPost_button,#darkmode_button,#nav-console,#travellings_button) { display:none!important; }
   #nav:where(:not([data-home-nav])) #nav-right .nav-language-switch > summary,#nav:where(:not([data-home-nav])) #search-button button,#nav:where(:not([data-home-nav])) #toggle-menu button { width:40px; height:44px; padding:0; display:flex; align-items:center; justify-content:center; font-size:20px; }
   #nav:where(:not([data-home-nav])) #toggle-menu { display:flex!important; }
+  /* The compact article header uses the card background even over a cover. */
+  #page-header.post-bg #nav .nav-language-switch > summary {
+    color: var(--wjx-fontcolor);
+  }
+  #page-header.post-bg #nav .nav-language-switch > summary:hover {
+    color: var(--wjx-card-bg);
+    background: var(--wjx-lighttext);
+  }
   #nav:where(:not([data-home-nav])) #nav-right .nav-language-switch > .nav-language-menu { position:fixed; top:58px; right:16px; left:auto; max-width:calc(100vw - 32px); }
 }
 @media (max-width:374px) {

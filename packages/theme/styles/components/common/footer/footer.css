@@ -315,7 +315,6 @@ div#footer_deal {
 }
 
 #footer-bar {
-    padding: 1rem;
     color: var(--wjx-fontcolor);
     margin-top: 1rem;
     background: var(--wjx-secondbg);
@@ -329,8 +328,9 @@ div#footer_deal {
 #footer-bar .footer-bar-links {
     display: flex;
     justify-content: space-between;
-    max-width: 1400px;
+    max-width: var(--layout-max-width);
     width: 100%;
+    padding-inline: var(--layout-gutter);
     margin: 0 auto;
     flex-wrap: wrap;
     align-items: center;

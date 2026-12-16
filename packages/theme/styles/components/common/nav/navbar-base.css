@@ -80,11 +80,11 @@
 /* -------------------- 导航栏分组容器 -------------------- */
 
 #page-header #nav #nav-group {
-    max-width: 1400px;
+    max-width: var(--layout-max-width);
     width: 100%;
     display: flex;
     position: relative;
-    padding: 0 1.5rem;
+    padding: 0 var(--layout-gutter);
     align-items: center;
 }
 
@@ -96,7 +96,7 @@
     flex-direction: row;
     height: 100%;
     align-items: center;
-    margin-right: 1.5rem;
+    margin-right: var(--layout-gutter);
 }
 
 #page-header #nav #nav-left {
@@ -212,7 +212,7 @@
 /* -------------------- 页面布局 -------------------- */
 
 .layout {
-    padding: 1rem var(--layout-gutter, 1.5rem);
+    padding: 1rem var(--layout-gutter);
 }
 
 /* -------------------- 字体图标通用样式 -------------------- */
@@ -273,17 +273,6 @@
         justify-content: center;
     }
 
-    #page-header #nav #nav-group {
-        width: 100%;
-        display: flex;
-        position: relative;
-        padding: 0 var(--layout-gutter, 12px);
-    }
-
-    #page-header #nav #nav-right {
-        margin-right: 12px;
-    }
-
     #page-header.not-top-img #nav {
         background: var(--wjx-card-bg) !important;
     }
@@ -307,7 +296,6 @@
     .layout {
         display: flex;
         justify-content: space-between;
-        padding: 1rem var(--layout-gutter, 1.5rem);
     }
 
     #page-header #nav #nav-left {

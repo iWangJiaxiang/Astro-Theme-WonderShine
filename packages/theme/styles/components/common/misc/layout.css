@@ -190,7 +190,7 @@
 }
 
 .layout#content-inner {
-    max-width: 1400px;
+    max-width: var(--layout-max-width);
 }
 
 .layout#content-inner p img,

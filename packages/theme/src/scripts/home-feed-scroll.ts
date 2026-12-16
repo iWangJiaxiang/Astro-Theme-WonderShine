@@ -5,7 +5,7 @@ interface FeedTouch {
   previousTime: number;
   speed: number;
   atStart: boolean;
-  consumed: boolean;
+  canExpand: boolean;
 }
 
 export function bindFeedScroll(
@@ -35,8 +35,7 @@ export function bindFeedScroll(
     }, { signal });
   });
 
-  // Give the page the unused part of this very input, including the last
-  // fraction of a touchpad tick. Native nested scrolling can lose that part.
+  // Only live input after expansion can cross from the list to the page.
   function scrollDown(pixels: number) {
     const distance = pixels + fractionalPixels;
     const wholePixels = Math.floor(distance);
@@ -50,17 +49,19 @@ export function bindFeedScroll(
     if (pageDistance > 0) window.scrollBy({ top: pageDistance, behavior: 'instant' });
   }
 
+  const wheelPauseMs = 160;
+  const wheelNoisePixels = 2;
   let lastWheelTime = -Infinity;
   let wheelDirection = 0;
   let wheelDistance = 0;
-  let lastOpeningDelta = 0;
+  let openingWheel: { peak: number; low: number; lastDropTime: number } | undefined;
   sidebar.addEventListener('wheel', event => {
     if (event.ctrlKey || !event.cancelable || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
     cancelAnimationFrame(momentumFrame);
     const direction = Math.sign(event.deltaY);
-    if (event.timeStamp - lastWheelTime > 160 || direction !== wheelDirection) {
+    if (event.timeStamp - lastWheelTime > wheelPauseMs || direction !== wheelDirection) {
       wheelDistance = 0;
-      lastOpeningDelta = 0;
+      openingWheel = undefined;
       fractionalPixels = 0;
     }
     lastWheelTime = event.timeStamp;
@@ -85,20 +86,35 @@ export function bindFeedScroll(
       event.preventDefault();
       wheelDistance += pixels;
       if (wheelDistance >= 20) {
-        lastOpeningDelta = pixels;
+        wheelDistance = 0;
+        fractionalPixels = 0;
+        openingWheel = { peak: pixels, low: pixels, lastDropTime: event.timeStamp };
         setExpanded(true);
       }
       return;
     }
 
-    // Only suppress a decaying tail. Steady wheel ticks must work without a
-    // pause or pointer movement as soon as the opening transition finishes.
-    if (panel.hasAttribute('data-opening') || pixels < lastOpeningDelta) {
+    // Trackpad inertia can repeat or rebound slightly as it fades. Resume on
+    // renewed acceleration or sustained input at a slower pace. A wheel that
+    // never slowed down can continue as soon as the transition finishes.
+    if (openingWheel && pixels < openingWheel.peak) {
+      if (pixels < openingWheel.low) {
+        openingWheel.low = pixels;
+        openingWheel.lastDropTime = event.timeStamp;
+      }
+      const accelerating = pixels - openingWheel.low > Math.max(wheelNoisePixels, openingWheel.low / 2);
+      const steady = pixels > wheelNoisePixels && event.timeStamp - openingWheel.lastDropTime >= wheelPauseMs;
+      if (!accelerating && !steady) {
+        event.preventDefault();
+        return;
+      }
+    }
+    if (panel.hasAttribute('data-opening')) {
       event.preventDefault();
-      lastOpeningDelta = pixels;
+      openingWheel = { peak: pixels, low: pixels, lastDropTime: event.timeStamp };
       return;
     }
-    lastOpeningDelta = 0;
+    openingWheel = undefined;
 
     // Once the feed is at the bottom, leave page scrolling to the browser.
     // scrollTop can be fractional even though the two heights are rounded.
@@ -136,14 +152,16 @@ export function bindFeedScroll(
       previousTime: event.timeStamp,
       speed: 0,
       atStart: clip.scrollTop <= 0,
-      consumed: panel.hasAttribute('data-opening'),
+      canExpand: !panel.hasAttribute('data-expanded'),
     };
   }, passive);
 
   // Only intercept gestures in the feed. Keep page scrolling and pinch zoom native.
   sidebar.addEventListener('touchmove', event => {
     if (!gesture || event.touches.length !== 1 || !event.cancelable) return;
-    if (gesture.consumed) {
+    const expanded = panel.hasAttribute('data-expanded');
+    // Returning to the top can collapse the feed before the finger lifts.
+    if (!expanded && !gesture.canExpand) {
       event.preventDefault();
       return;
     }
@@ -152,8 +170,21 @@ export function bindFeedScroll(
     const horizontal = gesture.x - touch.clientX;
     if (Math.abs(horizontal) > Math.abs(vertical)) return;
 
-    const expanded = panel.hasAttribute('data-expanded');
-    if (expanded && vertical > 0) {
+    // Keep the finger position current without carrying distance or velocity
+    // across the transition. A continuing swipe can then scroll normally.
+    if ((!expanded && vertical > 0) || panel.hasAttribute('data-opening')) {
+      event.preventDefault();
+      gesture.previousY = touch.clientY;
+      gesture.previousTime = event.timeStamp;
+      gesture.speed = 0;
+      if (!expanded && vertical > 32) {
+        gesture.canExpand = false;
+        setExpanded(true);
+      }
+      return;
+    }
+    if (!expanded) return;
+    if (vertical > 0) {
       event.preventDefault();
       const delta = gesture.previousY - touch.clientY;
       const elapsed = Math.max(1, event.timeStamp - gesture.previousTime);
@@ -164,12 +195,9 @@ export function bindFeedScroll(
       else clip.scrollTop += delta;
       return;
     }
-    if ((!expanded && vertical > 0) || (expanded && gesture.atStart && vertical < 0)) {
+    if (gesture.atStart && vertical < 0) {
       event.preventDefault();
-      if (Math.abs(vertical) > 32) {
-        gesture.consumed = true;
-        setExpanded(!expanded);
-      }
+      if (vertical < -32) setExpanded(false);
     }
   }, { passive: false, signal });
 
@@ -184,7 +212,7 @@ export function bindFeedScroll(
     const finished = gesture;
     gesture = undefined;
     pageTouchY = undefined;
-    if (!finished || finished.consumed || finished.speed <= 0.1 || reducedMotion.matches) return;
+    if (!finished || !panel.hasAttribute('data-expanded') || finished.speed <= 0.1 || reducedMotion.matches) return;
     if (event.timeStamp - finished.previousTime > 80) return;
 
     let speed = Math.min(finished.speed, 3);
