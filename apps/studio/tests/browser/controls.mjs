@@ -351,7 +351,11 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   await page.waitForFunction(() => !!document.querySelector('input[name="date"]')?.value);
   const automatic = parse(splitDocument(await readFile(dateFile, 'utf8')).header).date;
   assert.ok(Date.parse(automatic) >= beforeSave && Date.parse(automatic) <= Date.now());
-  assert.equal(await page.$eval('input[name="date"]', el => el.value), automatic.slice(0, 10));
+  const localDay = await page.evaluate(
+    timestamp => new Intl.DateTimeFormat('sv-SE').format(new Date(timestamp)),
+    automatic,
+  );
+  assert.equal(await page.$eval('input[name="date"]', el => el.value), localDay);
   await page.click('.topbar .page-back');
 
 

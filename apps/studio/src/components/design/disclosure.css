@@ -57,73 +57,153 @@ details[open] > .content-group-summary > .content-group-title,
   border-top: 1px solid var(--studio-line);
 }
 
-/* Indentation indicates ownership. Only the active heading uses the accent. */
+/* Layout follows the width of each list. Nested editors may be narrow even
+   when the workspace has room for several columns. */
 .structured > .structured-heading {
-  margin-bottom: 4px;
-  font-size: 16px;
+  margin-bottom: 8px;
+  font-size: var(--studio-section-title);
+  overflow-wrap: anywhere;
 }
 .structured.nested > .structured-heading {
-  background: transparent;
-  padding: 4px 0;
   font-size: 14px;
   color: var(--studio-muted);
 }
-.structured.nested {
-  padding-inline-start: clamp(10px, 2vw, 18px);
-  border-inline-start: 2px solid var(--studio-line);
+.settings-form-group.has-heading .structured:not(.nested) > .structured-heading {
+  font-size: .9375rem;
 }
 .structured .collapsible-item {
-  padding-block: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding-block: 6px;
 }
 .structured .structured-toggle {
-  padding-inline: 0;
+  padding: 6px 4px;
+  border-radius: var(--control-radius);
+}
+.structured-toggle:hover { background: var(--studio-soft); }
+.structured-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
 }
 .structured-summary strong {
+  flex: 1 1 auto;
   font-size: 15px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .structured-summary small {
   font-size: 12px;
   font-weight: 400;
+  color: var(--studio-muted);
 }
-.structured-toggle[aria-expanded="true"] strong {
-  color: var(--studio-choice-ink);
+.structured-summary svg {
+  color: var(--studio-muted);
+  transition: rotate var(--glass-duration);
+}
+.structured-toggle[aria-expanded='true'] .structured-summary svg {
+  color: var(--wjx-theme);
+  rotate: 90deg;
+}
+.structured-toggle[aria-expanded='true'] .content-group-action {
+  color: var(--accent-11);
 }
 .structured .collapsible-item > .item-actions {
   margin: 0;
+  gap: 4px;
   flex-wrap: wrap;
   align-items: center;
-}
-.collapsible-item > .item-actions::before {
-  content: "";
-  height: 18px;
-  margin-inline: 8px;
-  border-inline-start: 1px solid var(--studio-input-line);
 }
 .structured .item-actions:not(:has(.icon-button:enabled)) .icon-button {
   display: none;
 }
-.structured .collapsible-item > .structured-body {
-  padding: 12px 0;
+.structured-body { min-width: 0; }
+.collapsible-item > .structured-body {
+  --body-padding: clamp(10px, 2cqi, 20px);
+  grid-column: 1 / -1;
+  margin-block: 4px 8px;
+  padding: var(--body-padding);
+  border-radius: calc(var(--control-radius) + var(--body-padding));
+  background: color-mix(in srgb, var(--studio-soft) 78%, transparent);
 }
-.structured-body .object-fields {
-  row-gap: 16px;
+.structured.nested .collapsible-item > .structured-body {
+  background: var(--studio-card);
+  box-shadow: inset 0 0 0 1px var(--studio-line);
 }
-.structured-body .advanced-field {
-  border-block-start: 1px solid var(--studio-line);
+.structured-body .object-fields { row-gap: 16px; }
+.compact-object > .form-input > input:not(:focus) {
+  text-overflow: ellipsis;
 }
+@container structured-list (max-width: 30rem) {
+  /* In narrow lists, wrap long names onto their own line based on text width.
+     Older browsers retain the stacked layout. */
+  @supports (field-sizing: content) {
+    .compact-object:has(> .form-input:nth-child(2) + .advanced-field:last-child) > .form-input {
+      flex-basis: auto;
+      min-inline-size: min(100%, 7.25rem);
+      max-inline-size: 100%;
+    }
+    .compact-object > .form-input > input[type='text'] {
+      field-sizing: content;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+  }
+  .structured .compact-item {
+    row-gap: 2px;
+    padding-block: 14px 8px;
+  }
+  .structured-body .compact-object { gap: 8px 12px; }
+  .structured-body .compact-object > .advanced-field { border-block-start: none; }
+}
+.object-fields > :is(.structured, .object-fields, .advanced-field, .field-stacked) {
+  grid-column: 1 / -1;
+}
+.structured-body .advanced-field { border-block-start: 1px solid var(--studio-line); }
 .advanced-field[open] > .row { margin-top: 2px; }
-@media (max-width: 480px) {
-  .collapsible-item > .item-actions:has(.icon-button:enabled)::before {
-    content: none;
+
+/* Keep a URL and its optional page picker together, with one shared row. */
+@container structured-list (min-width: 38rem) {
+  .object-fields > .field.form-input:has(> .choice-field) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+    column-gap: 20px;
+    align-items: start;
   }
-  .structured .collapsible-item > .item-actions:not(:has(.icon-button:enabled)) {
-    grid-row: 1;
+  .object-fields > .field.form-input > .choice-field {
     grid-column: 2;
+    grid-row: 1 / 4;
   }
-  .structured .collapsible-item:not(:has(> .item-actions > .icon-button:enabled)) {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .object-fields > .field.form-input > details { grid-column: 1 / -1; }
+}
+.structured-item > .item-actions .danger svg { display: none; }
+@container structured-list (max-width: 24rem) {
+  .structured-toggle .content-group-action,
+  .structured-item > .item-actions .danger span { display: none; }
+  .structured-item > .item-actions .danger svg { display: block; }
+  .structured-item > .item-actions .danger {
+    padding: 0;
+    width: var(--studio-touch-target, 40px);
+    min-width: 0;
+    color: var(--studio-danger-text);
   }
+  .structured .collapsible-item > .item-actions { gap: 0; }
+  .structured .structured-toggle { padding-inline: 0; gap: 6px; }
+  .structured-summary small { width: 100%; padding-inline-start: 24px; }
+  .structured-summary strong { flex: 1; }
+  .structured .collapsible-item > .structured-body { --body-padding: 10px; }
+}
+@container structured-list (max-width: 13rem) {
+  .structured .collapsible-item:has(> .item-actions .icon-button:enabled) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .structured .collapsible-item > .item-actions { justify-content: flex-end; }
+  .structured .collapsible-item > .structured-body { --body-padding: 8px; }
 }
 
 /* A file is one selectable path. Keep the exact text in source order. */

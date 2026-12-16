@@ -1,3 +1,4 @@
+import { Glass } from './glass/glass';
 import { Theme } from '@radix-ui/themes';
 import { Action } from './design/Controls';
 import {useTranslation} from '../i18n';
@@ -25,6 +26,8 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
   const trigger = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null);
   const id = useId();
   const context = saveContext.value;
+  const choices: SaveMode[] = ['local', 'branch'];
+  if (context.modes.includes('remote')) choices.push('remote');
   function selectMode(choice: SaveMode) {
     if (!allowed()) return false;
     onModeChange(choice);
@@ -56,8 +59,17 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
     const outside = (event: PointerEvent) => {
       if (allowed() && !panel.current?.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) setOpen(false);
     };
-    const escape = (event: KeyboardEvent) => { if (allowed() && event.key === 'Escape') { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } };
-    place(); if (allowed()) panel.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
+    const escape = (event: KeyboardEvent) => {
+      if (!allowed() || event.key !== 'Escape') return;
+      event.stopPropagation();
+      setOpen(false);
+      trigger.current?.focus({ preventScroll: true });
+    };
+    place();
+    if (allowed()) {
+      const currentMode = panel.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]');
+      currentMode?.focus({ preventScroll: true });
+    }
     const focusOutside = (event: FocusEvent) => {
       if (allowed() && !panel.current?.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -99,34 +111,111 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
         <Icon name="more" size={16} />
       </Action>
     )}
-    {open && showModes && !busy && createPortal(<Theme asChild><div id={id} className="save-mode-menu" role="dialog" aria-label={t('保存方式')} ref={panel} style={{ top: position.top, left: position.left }}
-      onKeyDown={event => {
-        if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented || !allowed() || !trigger.current) return;
-        if ((event.target as HTMLElement).closest('dialog:modal')) return;
-        const stops = tabStops(event.currentTarget);
-        if (event.target !== (event.shiftKey ? stops[0] : stops.at(-1))) return;
-        // Forward Tab continues natively from the opener. Backward Tab lands on it.
-        if (event.shiftKey) event.preventDefault();
-        setOpen(false);
-        trigger.current.focus({ preventScroll: true });
-      }}>
-      <div className="radio-options" role="radiogroup" aria-label={t('保存方式')} onKeyDown={event => {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !allowed() || !panel.current || !['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
-        event.preventDefault();
-        const items = [...panel.current!.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)')];
-        const current = items.indexOf(document.activeElement as HTMLButtonElement);
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (current + (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length;
-        const target = items[next];
-        if (!target) return;
-        const choice = context.modes.find(value => value === target.value);
-        if (choice && selectMode(choice)) target.focus();
-      }}>
-        {(['local', 'branch', ...(context.modes.includes('remote') ? ['remote'] : [])] as SaveMode[]).map(choice => <button type="button" key={choice} role="radio" value={choice} tabIndex={mode === choice ? 0 : -1} aria-checked={mode === choice} disabled={!context.modes.includes(choice)} title={!context.modes.includes(choice) ? t('当前连接不支持此保存方式') : undefined} onClick={() => { if (!selectMode(choice)) return; setOpen(false); trigger.current?.focus(); }}>
-          <span>{t(saveModeLabel[choice])}</span>{context.defaultMode === choice && <small>{t('默认')}</small>}
-        </button>)}
-      </div>
-      <button type="button" className="save-mode-default" disabled={mode === context.defaultMode} onClick={() => { if (!allowed()) return; const remembered = rememberPreference(); if (!allowed()) return; if (remembered) { setOpen(false); trigger.current?.focus(); } else setError(true); }}>{t('将当前方式设为默认')}</button>
-      {error && <ErrorNotice source="SaveButton" message="无法记住偏好，请检查本地存储权限" />}
-    </div></Theme>, document.body)}
+    {open &&
+      showModes &&
+      !busy &&
+      createPortal(
+        <Theme asChild>
+          <Glass
+            variant="liquid"
+            id={id}
+            className="save-mode-menu"
+            role="dialog"
+            aria-label={t('保存方式')}
+            ref={panel}
+            style={{ top: position.top, left: position.left }}
+            onKeyDown={(event) => {
+              if (
+                event.key !== 'Tab' ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.defaultPrevented ||
+                !allowed() ||
+                !trigger.current
+              )
+                return;
+              if ((event.target as HTMLElement).closest('dialog:modal')) return;
+              const stops = tabStops(event.currentTarget);
+              if (event.target !== (event.shiftKey ? stops[0] : stops.at(-1))) return;
+              // Forward Tab continues natively from the opener. Backward Tab lands on it.
+              if (event.shiftKey) event.preventDefault();
+              setOpen(false);
+              trigger.current.focus({ preventScroll: true });
+            }}
+          >
+            <div
+              className="radio-options"
+              role="radiogroup"
+              aria-label={t('保存方式')}
+              onKeyDown={(event) => {
+                if (
+                  event.altKey ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.shiftKey ||
+                  !allowed() ||
+                  !panel.current ||
+                  !['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)
+                )
+                  return;
+                event.preventDefault();
+                const items = [
+                  ...panel.current.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'),
+                ];
+                const current = items.indexOf(document.activeElement as HTMLButtonElement);
+                const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight';
+                const direction = forward ? 1 : -1;
+                let next = (current + direction + items.length) % items.length;
+                if (event.key === 'Home') next = 0;
+                if (event.key === 'End') next = items.length - 1;
+                const target = items[next];
+                if (!target) return;
+                const choice = context.modes.find((value) => value === target.value);
+                if (choice && selectMode(choice)) target.focus();
+              }}
+            >
+              {choices.map((choice) => (
+                <button
+                  type="button"
+                  key={choice}
+                  role="radio"
+                  value={choice}
+                  tabIndex={mode === choice ? 0 : -1}
+                  aria-checked={mode === choice}
+                  disabled={!context.modes.includes(choice)}
+                  title={!context.modes.includes(choice) ? t('当前连接不支持此保存方式') : undefined}
+                  onClick={() => {
+                    if (!selectMode(choice)) return;
+                    setOpen(false);
+                    trigger.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  <span>{t(saveModeLabel[choice])}</span>
+                  {context.defaultMode === choice && <small>{t('默认')}</small>}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="save-mode-default"
+              disabled={mode === context.defaultMode}
+              onClick={() => {
+                if (!allowed()) return;
+                const remembered = rememberPreference();
+                if (!allowed()) return;
+                if (remembered) {
+                  setOpen(false);
+                  trigger.current?.focus({ preventScroll: true });
+                } else setError(true);
+              }}
+            >
+              {t('将当前方式设为默认')}
+            </button>
+            {error && <ErrorNotice source="SaveButton" message="无法记住偏好，请检查本地存储权限" />}
+          </Glass>
+        </Theme>,
+        document.body,
+      )}
   </div></SaveBar>;
 }

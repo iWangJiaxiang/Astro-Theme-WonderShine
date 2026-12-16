@@ -1,3 +1,4 @@
+import { useStudioPrompt } from './design/Prompt';
 import { Action } from './design/Controls';
 import { Toast } from './Toast';
 import { ContentGroupSummary } from './ContentGroup';
@@ -20,6 +21,7 @@ type Props = {
 };
 export default function ThreadComposer(props: Props) {
   const t = useTranslation();
+  const { prompt, confirmLeave } = useStudioPrompt();
   const [languages, setLanguages] = useState<ContentLanguages>();
   const [document, setDocument] = useState<Draft>();
   const [working, setWorking] = useState(false);
@@ -89,15 +91,21 @@ export default function ThreadComposer(props: Props) {
   function flush() {
     editor.current?.flush();
   }
-  function canLeave() {
-    if (working) return false;
+  function leave(continueEditing: () => void) {
+    if (working) return;
     flush();
-    return (
-      !dirty.current || confirm(t('还有未保存的更改，确定离开吗？文章本地草稿会保留，配置表单不会自动保存。'))
-    );
+    if (!dirty.current) {
+      continueEditing();
+      return;
+    }
+    confirmLeave(() => {
+      if (activeDraft.current === document && !editor.current?.isBusy?.()) continueEditing();
+    });
   }
-  async function open(path: string, initial?: Record<string, Json>, initialBody?: string) {
-    if (!canLeave()) return;
+  function open(path: string, initial?: Record<string, Json>, initialBody?: string) {
+    leave(() => openDraft(path, initial, initialBody));
+  }
+  async function openDraft(path: string, initial?: Record<string, Json>, initialBody?: string) {
     setError('');
     setPublished(false);
     keepUnsaved();
@@ -115,9 +123,11 @@ export default function ThreadComposer(props: Props) {
     });
   }
   function create() {
-    if (!languages || !canLeave()) return;
-    keepUnsaved();
-    remember(newThread(firstLanguage || languages.defaultLanguage, languages.defaultLanguage));
+    if (!languages) return;
+    leave(() => {
+      keepUnsaved();
+      remember(newThread(firstLanguage || languages.defaultLanguage, languages.defaultLanguage));
+    });
   }
   function changeFirstLanguage(language: string) {
     setLanguage(language);
@@ -239,6 +249,7 @@ export default function ThreadComposer(props: Props) {
   useImperativeHandle(props.ref, () => ({ flush, open, forget, isBusy: () => working }), [working, document, languages, firstLanguage]);
   return (
     <section ref={host} aria-label={t('写动态')} className="card thread-composer">
+      {prompt}
       <div className="composer-heading">
         <div>
           <span className="composer-mark">

@@ -2,7 +2,8 @@ import { SwitchField } from './design/Controls';
 import { ContentGroupSummary } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
 import {
-  dateParts,
+  editorDateParts,
+  editorTimeZone,
   fieldChoices,
   fieldControl,
   isLinkField,
@@ -15,7 +16,8 @@ import { formContext } from '../form-context';
 import { languageName, useTranslation } from '../i18n';
 import { emojiChoices, glyphs, iconChoices, symbolChoices } from '../icons';
 import { classes } from '../ui';
-import { useContext, useId } from 'react';
+import { useContext, useId, type ReactNode } from 'react';
+import DateTimeInput from './DateTimeInput';
 import ImageField from './ImageField';
 import SelectionField from './SelectionField';
 type Props = {
@@ -28,6 +30,7 @@ type Props = {
   disabled?: boolean;
   required?: boolean;
   documentPath?: string;
+  imageAction?: ReactNode;
   sprite?: string;
 
   onChange?(value: Json): void;
@@ -67,7 +70,7 @@ export default function FormField(props: Props) {
           label: t(option.label),
         }));
   })();
-  const parts = dateParts(text);
+  const parts = control === 'date' ? editorDateParts(text) : null;
   const colorValid = !text || CSS.supports('color', text);
   const colorId = useId();
   const colorErrorId = colorId + '-error';
@@ -131,51 +134,37 @@ export default function FormField(props: Props) {
     <div data-field={props.name} className="field field-inline date-field">
       <span>{label}</span>
       <div className="date-inputs">
-        <label className="field">
+        <div className="field">
           <small>{t('日期')}</small>
-          <input
+          <DateTimeInput
             name={props.name}
-            aria-label={t('{p0}日期', {
-              p0: label,
-            })}
+            aria-label={t('{p0}日期', { p0: label })}
             type="date"
             required={props.required}
             value={parts?.date || ''}
             disabled={props.disabled}
-            onInput={($event) => {
-              set(updateDate(text, 'date', ($event.target as HTMLInputElement).value));
-            }}
+            onChange={(date) => set(updateDate(text, 'date', date))}
           />
-        </label>
-        <label className="field">
+        </div>
+        <div className="field">
           <small>{t('时间（可选）')}</small>
-          <input
+          <DateTimeInput
             name={`${props.name}-time`}
-            aria-label={t('{p0}时间', {
-              p0: label,
-            })}
+            aria-label={t('{p0}时间', { p0: label })}
             type="time"
-            step="0.001"
-            value={parts?.time.slice(0, 12) || ''}
+            value={parts?.time || ''}
             disabled={props.disabled || !parts?.date}
-            onInput={($event) => {
-              set(updateDate(text, 'time', ($event.target as HTMLInputElement).value));
-            }}
+            onChange={(time) => set(updateDate(text, 'time', time))}
           />
-        </label>
+        </div>
       </div>
-      {parts?.time && parts.time.length > 12 ? (
-        <small className="muted">{t('时间显示到毫秒；未修改时间时保留原有完整精度。')}</small>
-      ) : null}
-      {parts?.time ? (
+      {parts?.time && (
         <small className="muted">
-          {parts.zone
-            ? t('时区：{p0}', {
-                p0: parts.zone === 'Z' ? 'UTC' : parts.zone,
-              })
-            : t('未指定时区，按站点原有规则处理')}
+          {parts.zone === 'Z'
+            ? t('时区：跟随系统（{p0}）', { p0: editorTimeZone(text) })
+            : t('时区：{p0}', { p0: editorTimeZone(text) })}
         </small>
-      ) : null}
+      )}
       {text && !parts ? (
         <ErrorNotice
           source="FormField"
@@ -246,6 +235,7 @@ export default function FormField(props: Props) {
     </div>
   ) : isImageField(props.name) ? (
     <ImageField
+      action={props.imageAction}
       value={text}
       name={props.name}
       label={label}

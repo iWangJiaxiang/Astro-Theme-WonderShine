@@ -1,3 +1,4 @@
+import { answerStudioPrompt } from './studio-prompts.mjs';
 import { studioStyles } from './studio-styles.mjs';
 import { fixtureAssetPlugin } from './fixture-asset-plugin.mjs';
 import { appChildImport } from './app-child-import.mjs';
@@ -149,8 +150,8 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     assert.equal(await page.evaluate(() => window.originalEditor === document.querySelector('#test-editor')), true);
     assert.ok(await page.evaluate(() => window.fixture.requests.includes('/bootstrap?refresh=1')));
     // Dirty flag is retained, not merely the input DOM.
-    page.once('dialog', dialog => dialog.dismiss());
     await page.click('aside nav button');
+    await answerStudioPrompt(page, false);
     assert.notEqual(await page.$('#test-editor'), null);
 
     // Logout clears the dashboard and invalidates both late request channels.

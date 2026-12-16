@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.95fr) minmax(265px, 1fr);
   gap: 20px;
-  max-width: 1120px;
+  max-width: var(--studio-page-width);
   margin-inline: auto;
   container: dashboard / inline-size;
 }
@@ -176,11 +176,6 @@
   max-width: 540px;
   display: grid;
   gap: 6px;
-  border-radius: 28px;
-  --glass-opacity: 78%;
-  box-shadow: var(--studio-overlay-shadow), inset 0 1px 1px var(--glass-highlight);
-  background: color-mix(in srgb, var(--studio-card) var(--glass-opacity), transparent);
-  color: var(--wjx-fontcolor);
   padding: 0 14px 14px;
 }
 .sheet .grabber {

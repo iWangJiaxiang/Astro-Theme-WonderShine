@@ -1,3 +1,4 @@
+import Modal from '../src/components/Modal';
 import { Action } from '../src/components/design/Controls';
 import {useTranslation} from '../src/i18n';
 import { Toast } from "../src/components/Toast";
@@ -41,7 +42,6 @@ export function NativeUpdates({ children }: { children?: (controls: ReactNode) =
   const pending = useRef<AbortController | null>(null);
   const lastCheck = useRef(0);
   const dismissed = useRef('');
-  const dialog = useRef<HTMLDialogElement>(null);
   const live = useRef(true);
 
   async function install(offer: Offer) {
@@ -50,7 +50,6 @@ export function NativeUpdates({ children }: { children?: (controls: ReactNode) =
       return;
     }
     transition('installing');
-    dialog.current?.showModal();
     try {
       await installUpdate(offer.version, offer.apk);
     } catch (error) {
@@ -63,7 +62,7 @@ export function NativeUpdates({ children }: { children?: (controls: ReactNode) =
       }
       setMessage(code === 'PERMISSION' ? '请允许此来源安装应用，返回后再次点击安装' :
         code === 'CANCELLED' ? '已取消安装，可以稍后重试' : '安装失败，请重试或从发行页下载安装');
-    } finally { dialog.current?.close(); }
+    }
   }
 
   async function download(offer: Offer, background: boolean) {
@@ -158,7 +157,7 @@ export function NativeUpdates({ children }: { children?: (controls: ReactNode) =
     } else await download(release, false);
   }
   const feedback = message === '未发现可用更新' || message === '当前网络可能计费，可手动下载' ?
-    <Toast key={message} severity="info">{t(message)}</Toast> : message ? <ErrorNotice source="NativeUpdates" message={message} /> : null;
+    <Toast inline key={message} severity="info">{t(message)}</Toast> : message ? <ErrorNotice source="NativeUpdates" message={message} /> : null;
   const controls = <div className="native-update-controls">
     <span>Studio{version && ` ${version}`}</span>
     <button type="button" disabled={busy} onClick={() => void check(true)}>{t(phase === 'checking' ? '正在检查更新' : '检查 Studio 更新')}</button>
@@ -181,6 +180,10 @@ export function NativeUpdates({ children }: { children?: (controls: ReactNode) =
       <button type="button" disabled={busy} className="native-update-skip" onClick={() => dismiss(true)}>{t('跳过此版本')}</button>
       {supported && ['安装失败，请重试或从发行页下载安装', '下载更新失败，请检查网络后重试', '更新包校验失败，请重新下载'].includes(message) && <button type="button" disabled={busy} onClick={() => void openRelease()}>{t('查看更新')}</button>}
     </aside>}
-    <dialog ref={dialog} onCancel={event => event.preventDefault()} aria-label={t('正在安装更新')}><p role="status">{t('正在安装更新')}</p></dialog>
+    {phase === 'installing' && (
+      <Modal blocking label={t('正在安装更新')}>
+        <p role="status">{t('正在安装更新')}</p>
+      </Modal>
+    )}
   </>;
 }

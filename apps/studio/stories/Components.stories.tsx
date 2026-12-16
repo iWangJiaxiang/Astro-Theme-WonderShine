@@ -2,6 +2,7 @@ import {
   Action,
   ContentGroupSummary,
   ContentGroupToggle,
+  DateTimeInput,
   ErrorNotice,
   FormField,
   Glass,
@@ -16,6 +17,7 @@ import {
   TaskHeader,
   TaskRow,
   Toast,
+  useStudioPrompt,
   ValueEditor,
   WorkspaceFiles,
 } from '../src/components';
@@ -144,6 +146,24 @@ function SelectionExample() {
 }
 export const Selection: Story = { name: '多选与长标签', render: () => <SelectionExample /> };
 
+function DateInputsExample() {
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('09:45:12.345');
+  return (
+    <div className="date-inputs">
+      <div className="field">
+        <small>日期</small>
+        <DateTimeInput type="date" aria-label="日期" value={date} onChange={setDate} />
+      </div>
+      <div className="field">
+        <small>时间</small>
+        <DateTimeInput type="time" aria-label="时间" value={time} onChange={setTime} />
+      </div>
+    </div>
+  );
+}
+export const DateInputs: Story = { name: '日期与时间输入', render: () => <DateInputsExample /> };
+
 function DateExample() {
   const [date, setDate] = useState('2026-12-01T04:00:00Z');
   return <PublicationDateField value={date} onChange={setDate} />;
@@ -175,6 +195,16 @@ function SaveExample() {
 export const Save: Story = { name: '保存与脏状态', render: () => <SaveExample /> };
 
 function DeleteExample() {
+  const { prompt, showPrompt } = useStudioPrompt();
+  const [title, setTitle] = useState('河畔散步');
+  function rename() {
+    showPrompt({
+      title: '修改标题',
+      input: { label: '标题', value: title },
+      action: '确定',
+      onConfirm: setTitle,
+    });
+  }
   const [open, setOpen] = useState(false);
   const [removed, setRemoved] = useState(false);
   if (removed)
@@ -186,6 +216,9 @@ function DeleteExample() {
     );
   return (
     <>
+      {prompt}
+      <p>{title}</p>
+      <Action onClick={rename}>修改标题</Action>
       <Action tone="danger" onClick={() => setOpen(true)}>
         删除当前译文
       </Action>
@@ -194,12 +227,12 @@ function DeleteExample() {
           label="删除当前译文"
           className="spec-modal"
           onCancel={() => setOpen(false)}
-          initialFocus=".ws-secondary"
+          initialFocus=".cancel-delete"
         >
-          <h2>删除《河畔散步》的简体中文译文？</h2>
+          <h2>删除《{title}》的简体中文译文？</h2>
           <p>保留英文原文和媒体文件。</p>
           <div className="row">
-            <Action onClick={() => setOpen(false)}>取消</Action>
+            <Action className="cancel-delete" onClick={() => setOpen(false)}>取消</Action>
             <Action
               tone="danger"
               onClick={() => {

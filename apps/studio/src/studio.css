@@ -13,4 +13,6 @@
 @import './components/design/disclosure.css';
 @import './components/glass/glass.css';
 @import './styles/workbench.css';
+@import './components/glass/navigation.css';
+@import './components/glass/overlays.css';
 @import './accessibility.css';

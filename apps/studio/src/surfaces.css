@@ -90,54 +90,60 @@
   background: var(--studio-tint);
   color: var(--studio-choice-ink);
 }
-.topbar {
-  border-color: var(--studio-line);
-  background: var(--studio-card);
-  box-shadow: none;
-}
-.topbar .topbar-title {
-  font-size: 15px;
-}
-.topbar .page-back {
-  background: var(--studio-soft);
-  border-radius: var(--control-radius);
-}
-.topbar .visit-site {
-  color: var(--studio-choice-ink);
-  font-weight: 600;
+:root {
+  --studio-page-width: 1120px;
+  --studio-wide-width: 1336px;
+  --studio-reading-width: 1260px;
+  --studio-guide-width: 1000px;
 }
 .main-content {
-  max-width: 1336px;
+  max-width: var(--studio-wide-width);
   margin-inline: auto;
 }
 .settings-page,
 .content-library {
-  max-width: 1120px;
+  max-width: var(--studio-page-width);
   margin-inline: auto;
 }
 .thread-composer.card {
+  --composer-inset: clamp(14px, 2vw, 24px);
   border: 0;
   border-radius: var(--studio-radius);
   box-shadow: var(--studio-shadow);
 }
+.thread-composer .composer-heading {
+  padding: 14px var(--composer-inset) 10px;
+}
 .thread-composer .composer-mark {
+  border-radius: 10px;
   background: var(--studio-tint);
   color: var(--studio-choice-ink);
 }
-.thread-composer .writing-card {
+.thread-composer .embedded-editor .writing-card {
+  margin-inline: var(--composer-inset);
+  background: var(--form-surface);
   box-shadow: none;
-  border-radius: 0;
+  border: 1px solid var(--studio-line);
+  border-radius: var(--control-radius);
 }
-.thread-composer .markdown-source {
+.thread-composer .writing-card .markdown-source {
+  padding: 12px 14px;
+  border-radius: inherit;
   min-height: 94px;
   height: 94px;
   font-size: 16px;
 }
-.thread-composer .composer-send {
-  border-radius: var(--control-radius);
+.thread-composer .composer-tools .composer-send {
+  margin-inline-start: auto;
 }
 .thread-composer .composer-tools {
-  padding-block: 9px;
+  border: none;
+  padding-block: 10px;
+}
+@media (min-width: 601px) {
+  .thread-composer .composer-tools {
+    margin-inline: var(--composer-inset);
+  }
 }
 .composer-tools .composer-tool,
 .composer-tools .choice-trigger {
@@ -165,12 +171,15 @@
   color: var(--studio-choice-ink);
 }
 @media (max-width: 760px) {
-  .thread-composer .composer-tools {
-    padding-block: 5px;
+  .thread-composer .composer-heading {
+    padding-block: 8px;
   }
-  .thread-composer .markdown-source {
-    min-height: 70px;
-    height: 70px;
+  .thread-composer .composer-tools {
+    padding-block: 8px;
+  }
+  .thread-composer .writing-card .markdown-source {
+    min-height: 80px;
+    height: 80px;
   }
 }
 
@@ -190,47 +199,85 @@
 .field textarea[aria-invalid='true'] {
   border-color: var(--studio-danger-text);
 }
+/* A segmented control has one continuous inset, even when its labels wrap. */
 .field > .choice-options.radio-options,
-.settings-languages {
+.settings-languages:has(button),
+.language-version-tabs {
+  --segment-inset: 4px;
+  --segment-radius: var(--control-radius);
   display: flex;
   flex-wrap: wrap;
   width: fit-content;
   max-width: 100%;
-  background: var(--slate-3);
-  padding: 4px;
-  border-radius: 11px;
+  background: color-mix(in srgb, var(--studio-muted) 11%, var(--studio-card));
+  padding: var(--segment-inset);
+  border-radius: calc(var(--segment-radius) + var(--segment-inset));
   gap: 3px;
 }
 .field > .radio-options > .choice-tile,
-.settings-languages button {
+.settings-languages button,
+.language-version-tabs button {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 7px 13px;
   background: transparent;
   border: 0;
   color: var(--studio-muted);
-  border-radius: 8px;
+  border-radius: var(--segment-radius);
   font-size: 13px;
   font-weight: 500;
   min-height: var(--studio-touch-target, 34px);
 }
 .field > .radio-options > .choice-tile.selected,
-.settings-languages button.active,
+.language-version-tabs button.active,
 .settings-languages button[aria-pressed='true'] {
   background: var(--studio-card);
   color: var(--studio-choice-ink);
   box-shadow: 0 1px 4px #1525531c;
   font-weight: 650;
 }
+/* Long option sets need balanced rows even in a narrow desktop column. */
+.field.choice-field:has(> .radio-options > .choice-tile:nth-child(4)) {
+  container: choices / inline-size;
+}
+@container choices (max-width: 26rem) {
+  .field > .choice-options.radio-options {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .field > .radio-options:has(> .choice-tile:nth-child(5)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .field > .radio-options:has(> .choice-tile:nth-child(5)) > .choice-tile {
+    grid-column: span 2;
+    padding-inline: 4px;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .field > .radio-options:has(> .choice-tile:nth-child(5)) > .choice-tile:nth-child(n+4) {
+    grid-column: span 3;
+  }
+}
+[data-theme='dark'] :is(
+  .field > .radio-options > .choice-tile.selected,
+  .language-version-tabs button.active,
+  .settings-languages button[aria-pressed='true']
+) {
+  color: var(--wjx-fontcolor);
+  background: var(--accent-5);
+  box-shadow: inset 0 0 0 1px var(--accent-8);
+}
 .field > .radio-options > .choice-tile:hover,
+.language-version-tabs button:hover,
 .settings-languages button:hover {
   color: var(--wjx-fontcolor);
 }
 .settings-group-heading :is(h2, h3, h4) {
   font-weight: 700;
 }
-.settings-save-actions .save-button,
-.editor-save-actions .save-button {
-  border-radius: var(--control-radius);
-}
+.save-button { border-radius: var(--glass-radius-button); }
 .studio-save-bar:not([data-active]) .save-button .save-button-toggle {
   background: var(--studio-card);
   color: var(--wjx-fontcolor);
@@ -253,13 +300,6 @@
   border-radius: 6px;
   font-size: 12px;
   background: var(--slate-3);
-}
-.structured .structured-toggle {
-  font-size: 14px;
-}
-.structured.nested {
-  padding-inline-start: 14px;
-  border-inline-start: 2px solid var(--studio-line);
 }
 .advanced-field > .content-group-summary {
   min-height: var(--studio-touch-target, 42px);
@@ -335,18 +375,15 @@
   font-weight: 700;
   line-height: 1.4;
 }
-.writing-card .editor-tabs,
-.language-version-tabs {
+.writing-card .editor-tabs {
   gap: 4px;
 }
-.writing-card .editor-tabs button,
-.language-version-tabs button {
+.writing-card .editor-tabs button {
   border-radius: 8px;
   padding: 9px 12px;
   font-size: 13px;
 }
-.writing-card .editor-tabs button.active,
-.language-version-tabs button.active {
+.writing-card .editor-tabs button.active {
   background: var(--studio-tint);
   color: var(--studio-choice-ink);
 }
@@ -455,22 +492,12 @@
   .settings-page > .page-heading h1 {
     font-size: 20px;
   }
-  /* The app bar names the settings page. Keep the focus target and the
-     selected language in the accessible save status. */
   .studio-shell .settings-page[data-settings-group]:not(.embedded-settings) > .page-heading {
     flex-flow: row wrap;
     align-items: center;
     gap: 6px 10px;
   }
-  .studio-shell .settings-page[data-settings-group] > .page-heading h1:not(:focus-visible),
-  .studio-shell .settings-page:has(.settings-languages) .settings-current-language {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .studio-shell .settings-page[data-settings-group] > .page-heading > div:has(> h1:only-child) {
+  .studio-shell .settings-page[data-settings-group]:not(.embedded-settings) > .page-heading > div:has(> h1:only-child) {
     display: contents;
   }
   .studio-shell .settings-page[data-settings-group]:not(.embedded-settings) .settings-save-actions {
@@ -480,6 +507,43 @@
   }
   .studio-shell .settings-page .settings-save-actions .settings-state {
     flex-basis: auto;
+  }
+}
+@media (max-width: 480px) {
+  /* Give the language and save controls the first row. A pending change can
+     take the next row without making the two controls wrap independently. */
+  .studio-shell .settings-page:not(.embedded-settings) > .page-heading:has(.settings-languages) {
+    gap: 4px 6px;
+  }
+  .studio-shell .settings-page:not(.embedded-settings) .page-heading:has(.settings-languages) .settings-save-actions {
+    display: contents;
+  }
+  .settings-page .page-heading:has(.settings-languages) .studio-save-bar {
+    margin-inline-start: auto;
+  }
+  .studio-shell .page-heading:has(.settings-languages) .settings-state {
+    order: 1;
+    flex: none;
+  }
+  .studio-shell .page-heading:has(.settings-languages) .settings-state:not(.pending) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .settings-page .settings-languages button { padding-inline: 6px; }
+  .settings-page .save-button .save-button-main { min-width: 0; padding-inline: 10px; }
+}
+@media (max-width: 359px) {
+  .settings-page .settings-languages button {
+    min-width: var(--studio-touch-target, 44px);
+    padding-inline: 4px;
+    font-size: .75rem;
+  }
+  .settings-page .save-button .save-button-main {
+    padding-inline: 8px;
+    font-size: .8125rem;
   }
 }
 @media (max-width: 760px) {
@@ -500,9 +564,10 @@
   .thread-composer .composer-heading {
     padding-top: 8px;
   }
-  .thread-composer .markdown-source {
-    height: 56px;
-    min-height: 56px;
+  .thread-composer .writing-card .markdown-source {
+    height: 64px;
+    min-height: 64px;
+    padding-block: 8px;
   }
 }
 
@@ -539,11 +604,6 @@
 }
 .settings-page > .page-heading .settings-state.pending {
   color: var(--studio-choice-ink);
-}
-@media (min-width: 1181px) {
-  .main-shell:has(.has-page-back) .settings-page > .page-heading {
-    top: 70px;
-  }
 }
 @media (max-width: 760px) {
   html:lang(en) .thread-composer .composer-tools {

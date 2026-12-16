@@ -1,3 +1,4 @@
+import { answerStudioPrompt } from './studio-prompts.mjs';
 import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 
@@ -22,14 +23,11 @@ export async function checkViewTransitions({ page, click, fill, heading }) {
   await expandQuickThread(page);
   await page.waitForSelector('.thread-composer .markdown-source');
   await fill('.thread-composer .markdown-source', 'Keep this unsaved dashboard draft.');
-  page.removeAllListeners('dialog');
-  const dismissed = new Promise(resolve => page.once('dialog', async dialog => { await dialog.dismiss(); resolve(); }));
   await page.$eval('.home-grid .content-row', node => node.click());
-  await dismissed;
+  await answerStudioPrompt(page, false);
   await heading('今天，写点什么？');
   assert.equal(await page.$eval('.thread-composer .markdown-source', node => node.value), 'Keep this unsaved dashboard draft.');
   assert.deepEqual(await frames(), [], 'Cancelling navigation keeps the draft and starts no animation');
-  page.on('dialog', dialog => dialog.accept());
   await fill('.thread-composer .markdown-source', '');
   await page.$eval('.home-grid .content-row', node => node.click());
   await heading(dashboardTitle);

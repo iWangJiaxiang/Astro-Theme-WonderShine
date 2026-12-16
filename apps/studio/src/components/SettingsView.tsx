@@ -1,3 +1,4 @@
+import { useStudioPrompt } from './design/Prompt';
 import { StatusBadge } from './design/StatusBadge';
 import { ContentGroupSummary } from './ContentGroup';
 import { Action, SettingsSection } from './design/Controls';
@@ -71,6 +72,7 @@ const threadTitleGroup = {
 export default function SettingsView(props: Props) {
   useApiState();
   useTranslation();
+  const { prompt, showPrompt } = useStudioPrompt();
   const [initial] = useState(() => ({
     identityEpoch: identityEpoch.value,
     transport: apiTransportGeneration.value,
@@ -797,11 +799,19 @@ export default function SettingsView(props: Props) {
   function reload() {
     if (!canInteract() || live.current.busy) return;
     const authentication = authenticationEpoch.value;
-    if (
-      (derived.dirty || live.current.branchPending || live.current.unknownSaveObligation) &&
-      !window.confirm(t('重新加载会丢弃当前未保存修改，继续吗？'))
-    )
+    if (derived.dirty || live.current.branchPending || live.current.unknownSaveObligation) {
+      showPrompt({
+        title: t('有未保存的更改'),
+        message: t('重新加载会丢弃当前未保存修改，继续吗？'),
+        action: t('放弃更改并重新加载'),
+        destructive: true,
+        onConfirm: () => reloadSettings(authentication),
+      });
       return;
+    }
+    reloadSettings(authentication);
+  }
+  function reloadSettings(authentication: number) {
     if (!canInteract() || live.current.busy || authentication !== authenticationEpoch.value) return;
     try {
       sessionStorage.removeItem(storageKey);
@@ -1313,7 +1323,7 @@ export default function SettingsView(props: Props) {
       update({ pendingLanguage: '' });
     };
     return (
-      <Modal className="creation-modal" label={t('切换语言')} onCancel={cancel}>
+      <Modal className="creation-modal" label={t('切换语言')} initialFocus=".settings-switch-actions button" onCancel={cancel}>
         <div className="modal">
           <h2>{t('切换语言')}</h2>
           <p>
@@ -1368,6 +1378,7 @@ export default function SettingsView(props: Props) {
   const Heading = props.singleGroup ? 'h2' : props.embedded ? 'h3' : 'h1';
   return (
     <formContext.Provider value={form}>
+      {ownsInstance() && prompt}
       {!props.embedded && ownsInstance() && (
         <NavigationRefresh
           label="刷新页面"
@@ -1406,9 +1417,6 @@ export default function SettingsView(props: Props) {
                   pending: derived.dirty || snapshot.branchPending || snapshot.unknownSaveObligation,
                 })}
               >
-                {initialLanguage && props.languages && props.languages.languages.length > 1 && (
-                  <span className="settings-current-language">{languageLabel(initialLanguage)} · </span>
-                )}
                 <StatusBadge
                   status={
                     snapshot.busy && !snapshot.themeOperation
@@ -1474,7 +1482,7 @@ export default function SettingsView(props: Props) {
               </Action>
             </ErrorNotice>
           ) : null}
-          {snapshot.message ? <Toast key={t(snapshot.message)}>{t(snapshot.message)}</Toast> : null}
+          {snapshot.message ? <Toast inline key={t(snapshot.message)}>{t(snapshot.message)}</Toast> : null}
           {derived.dirty || snapshot.unknownSaveObligation || snapshot.branchPending ? (
             <Action tone="quiet"
               className="text-button settings-discard"

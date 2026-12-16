@@ -1,5 +1,5 @@
 import { IconButton } from '@radix-ui/themes';
-import { useCallback, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from '../../i18n';
 import Icon from '../../components/Icon';
 import styles from './MarkdownSource.module.css';
@@ -7,6 +7,7 @@ import styles from './MarkdownSource.module.css';
 type Props = {
   attach(field: HTMLTextAreaElement | null): void;
   value: string;
+  autoSize: boolean;
   label: string;
   placeholder: string;
   busy: boolean;
@@ -22,11 +23,38 @@ const formats = [
   ['link', '插入链接', '[', '](https://)'],
 ] as const;
 
-export function MarkdownSource({ attach, value, label, placeholder, busy, onChange, onImage }: Props) {
+function fitContent(field: HTMLTextAreaElement) {
+  if (!field.clientWidth) return;
+  field.style.height = 'auto';
+  field.style.height = `${field.scrollHeight}px`;
+}
+
+export function MarkdownSource({ attach, value, autoSize, label, placeholder, busy, onChange, onImage }: Props) {
   const t = useTranslation();
   const composing = useRef(false);
   const source = useRef<HTMLTextAreaElement | null>(null);
-  const connect = useCallback((field: HTMLTextAreaElement | null) => { source.current = field; attach(field); }, [attach]);
+  const connect = useCallback((field: HTMLTextAreaElement | null) => {
+    source.current = field;
+    attach(field);
+  }, [attach]);
+
+  // Older WebViews lack field-sizing. Reflow on edits and changes in line wrapping.
+  const needsMeasurement = autoSize && !CSS.supports('field-sizing', 'content');
+  useLayoutEffect(() => {
+    if (needsMeasurement && source.current) fitContent(source.current);
+  }, [value, needsMeasurement]);
+  useLayoutEffect(() => {
+    const field = source.current;
+    if (!needsMeasurement || !field) return;
+    let width = field.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (width === field.clientWidth) return;
+      width = field.clientWidth;
+      fitContent(field);
+    });
+    observer.observe(field);
+    return () => observer.disconnect();
+  }, [needsMeasurement]);
 
   function format(prefix: string, suffix: string) {
     const field = source.current;
@@ -53,6 +81,12 @@ export function MarkdownSource({ attach, value, label, placeholder, busy, onChan
       placeholder={placeholder}
       spellCheck={false}
       className="markdown-source"
+      onPointerDown={(event) => {
+        event.currentTarget.dataset.pointerFocus = '';
+      }}
+      onBlur={(event) => {
+        delete event.currentTarget.dataset.pointerFocus;
+      }}
       onCompositionStart={() => { composing.current = true; }}
       onCompositionEnd={() => { composing.current = false; }}
       onInput={event => onChange(event.currentTarget.value)}

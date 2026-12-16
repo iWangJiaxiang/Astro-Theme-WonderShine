@@ -1,3 +1,4 @@
+import { answerStudioPrompt } from './studio-prompts.mjs';
 import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 import {withExtraPage} from './ux-extra-page.mjs';
@@ -32,13 +33,9 @@ export async function captureExtraSettings(options) {
     await navigate('工作台');
     await expandQuickThread(page);
     await page.locator('.thread-composer textarea').fill('只属于首位测试编辑的未发布草稿');
-    const leave = async dialog => {
-      assert.equal(dialog.type(), 'confirm');
-      assert.match(dialog.message(), /未保存/);
-      await dialog.accept();
-    };
-    page.on('dialog', leave);
-    try { await navigate('文章'); } finally { page.off('dialog', leave); }
+    await navigate('文章');
+    const message = await answerStudioPrompt(page, true);
+    assert.match(message, /未保存/);
     await page.waitForSelector('.content-library');
     const session = await page.evaluate(async () => (await fetch('/api/auth/session')).json());
     assert.ok(session.identity.id && session.csrf);

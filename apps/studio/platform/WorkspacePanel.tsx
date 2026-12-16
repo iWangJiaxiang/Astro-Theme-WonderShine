@@ -1,3 +1,4 @@
+import { Dialog } from '../src/components/glass/dialog';
 import { Action } from '../src/components/design/Controls';
 import {useTranslation} from '../src/i18n';
 import {useApiState} from '../src/api';
@@ -42,6 +43,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
       const node = dialog.current!;
       node.showModal();
       const releaseFocus = containModalFocus(node);
+      node.querySelector<HTMLElement>('#publish-heading')?.focus();
       void review('publish');
       return () => { requestSequence.current++; releaseFocus(); node.close(); };
     }
@@ -178,9 +180,9 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
     : (pending === 'sync' && status?.dirty) || (pending === 'publish' && !status?.canPublish) ? '工作区已变化，请刷新并重新确认提交范围' : '';
   const operationNotice = notice && <Toast key={notice} severity={error ? "info" : "success"}>{t(notice)}</Toast>;
   if (publishing) {
-    return <dialog ref={dialog} className="publish-dialog" aria-labelledby="publish-heading"
+    return <Dialog ref={dialog} className="publish-dialog" aria-labelledby="publish-heading"
       onCancel={event => { if (event.target === event.currentTarget) { event.preventDefault(); if (!busy) onClose?.(pushed); } }}>
-      <h2 id="publish-heading">{t(publishWorkspace ? (pushed ? '更改已发送到仓库' : '发布更改') : (pushed ? '动态已发送到仓库' : '发布动态'))}</h2>
+      <h2 id="publish-heading" tabIndex={-1}>{t(publishWorkspace ? (pushed ? '更改已发送到仓库' : '发布更改') : (pushed ? '动态已发送到仓库' : '发布动态'))}</h2>
       {status && pending && !pushed && <>
         {pending === 'publish' ? <p>{t('将 {count} 个文件发布到 {branch}。', { count: status.changes, branch: status.branch })}
           {status.ahead > 0 && ' ' + t('同时发送此前保存的 {count} 个版本。', { count: status.ahead })}</p> : <p>{t('将 {count} 个已保存版本发送到 {branch}。', { count: status.ahead, branch: status.branch })}</p>}
@@ -201,7 +203,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
           : <Action tone="primary" className="primary" disabled={busy} onClick={() => pending && !blocked ? void action(pending) : void review('publish')}>
             {t(busy ? stage : blocked ? '刷新状态' : !pending ? '重试' : '确认发布')}</Action>}
       </div>
-    </dialog>;
+    </Dialog>;
   }
   return <section className="settings-page workspace-panel">
     <div className="page-heading"><div><h1>{t('工作区同步')}</h1></div><NavigationRefresh label="刷新状态" busy={busy} blocked={!!pending} onRefresh={() => void action('refresh')} /></div>
@@ -230,7 +232,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
         {status.canUncommit && <Action type="button" className="secondary danger workspace-discard" disabled={busy || !!pending || !status.ahead || !status.remoteHead} onClick={() => void review('uncommit')}>{t('清空待推送记录')}</Action>}
         {status.canDiscard && <Action type="button" className="secondary danger workspace-discard" disabled={busy || !!pending} onClick={() => void review('discard')}>{t('还原工作区')}</Action>}
         </div>
-        {pending && <dialog ref={dialog} className="publish-dialog workspace-confirm" aria-labelledby="workspace-confirm-heading"
+        {pending && <Dialog ref={dialog} className="publish-dialog workspace-confirm" aria-labelledby="workspace-confirm-heading"
           onCancel={event => { if (event.target === event.currentTarget) { event.preventDefault(); if (!busy) setPending(null); } }}>
           <h2 id="workspace-confirm-heading" tabIndex={-1}>{t(pending === 'uncommit' ? '清空待推送记录' : pending === 'merge' ? '处理合并冲突' : pending === 'discard' ? '还原工作区' : pending === 'commit' ? '本地保存' : pending === 'sync' ? '同步 Git' : '保存并同步')}</h2>
           <p><strong>{status.branch}</strong>{(pending === 'sync' || pending === 'publish') && <> {t('待推送提交')} {status.ahead}</>}</p>
@@ -258,7 +260,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
           {credentialField}
           <div className="publish-actions"><Action tone={pending === "discard" || pending === "uncommit" ? "danger" : "primary"} className={pending === 'discard' || pending === 'uncommit' ? "primary destructive" : "primary"} disabled={busy || (pending === 'merge' && Object.keys(choices).length !== status.mergeFiles?.length) || (!!blocked && (pending === 'sync' || pending === 'publish'))} onClick={() => void action(pending)}>{busy ? t('处理中…') : t(pending === 'merge' ? '提交本地合并' : '确认执行')}</Action>
           <Action className="secondary" disabled={busy} onClick={() => setPending(null)}>{t('取消')}</Action></div>
-        </dialog>}
+        </Dialog>}
     </div>}
   </section>;
 }

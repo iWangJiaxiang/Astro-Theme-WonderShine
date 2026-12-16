@@ -92,14 +92,19 @@
 }
 
 /* Publication controls are explicit actions, separate from the writing surface. */
-.thread-composer .thread-properties-panel { display: flex; flex-direction: column; gap: 8px; margin: 0 clamp(12px, 3vw, 24px); padding: 8px 0; border: 0; border-top: 1px solid var(--form-rule); background: transparent; border-radius: 0; }
+.thread-composer .thread-properties-panel {
+  display: flex;
+  flex-direction: column;
+  margin-inline: var(--composer-inset);
+  padding-inline: 0;
+  background: transparent;
+  border-radius: 0;
+}
 .thread-properties-heading { display: flex; align-items: center; gap: 10px; }
 .thread-properties-heading h3 { margin: 0; font-size: 13px; font-weight: 650; }
 .thread-properties-fields, .thread-properties-switches { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; }
 .thread-properties-panel .thread-title-field { grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: center; }
-.thread-composer .thread-properties-panel .field.thread-title-field input, .thread-date-trigger { min-height: 38px; border: 1px solid var(--studio-line); border-radius: 7px; background: var(--form-surface); box-shadow: none; }
-.thread-properties-panel .thread-title-field input { padding: 8px 11px; font-size: 12px; }
-.thread-composer .thread-properties-panel .field.thread-title-field input:focus { border-color: var(--wjx-theme); box-shadow: 0 0 0 3px color-mix(in srgb, var(--wjx-theme) 10%, transparent); }
+.thread-date-trigger { border: 1px solid var(--studio-input-line); border-radius: var(--control-radius); background: var(--studio-card); box-shadow: none; }
 .thread-properties-panel .thread-property-toggle { min-height: 44px; padding: 0; cursor: pointer; }
 .thread-property-toggle > span { display: flex; align-items: center; gap: 12px; }
 .thread-property-toggle em { font-size: 11px; font-style: normal; font-weight: 400; color: var(--studio-muted); }
@@ -120,8 +125,6 @@
 .publication-date-dialog h2 { font-size: var(--studio-dialog-title); }
 .publication-date-fields { grid-template-columns: minmax(0, 1fr); display: grid; gap: 16px; padding: 22px; }
 .publication-date-fields > .field { grid-template-columns: 48px minmax(0, 1fr); gap: 14px; margin: 0; }
-.publication-date-dialog .publication-date-fields .field input[type] { min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box; min-height: 40px; padding: 8px 11px; border: 1px solid var(--studio-line); border-radius: 7px; box-shadow: none; }
-.publication-date-dialog .publication-date-fields .field input[type]:focus { border-color: var(--wjx-theme); box-shadow: 0 0 0 3px color-mix(in srgb, var(--wjx-theme) 10%, transparent); }
 .date-shortcuts { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .publication-date-help { padding: 0 12px; border-radius: 8px; background: var(--form-surface); color: var(--studio-muted); font-size: 11px; }
 .publication-date-help summary { cursor: pointer; padding-block: 8px; align-content: center; }
@@ -173,7 +176,7 @@
   .thread-composer .composer-tools {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr)) var(--studio-touch-target) 28%;
-    margin-inline: 6px;
+    margin-inline: 10px;
     gap: 2px;
   }
   .thread-composer .composer-tools :is(.composer-tool, .choice-compact .choice-trigger) {
@@ -213,6 +216,7 @@
 @media (max-width: 359px) {
   .thread-composer .composer-tools {
     grid-template-columns: var(--studio-touch-target) repeat(2, minmax(0, 1fr)) var(--studio-touch-target) 26%;
+    margin-inline: 8px;
   }
   .thread-composer .composer-tools > .composer-tool:first-child .tool-label {
     position: absolute;

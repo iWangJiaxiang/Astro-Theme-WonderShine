@@ -1,4 +1,4 @@
-import { Theme } from '@radix-ui/themes';
+import { Dialog } from './glass/dialog';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { containModalFocus, createBusinessModal } from '../modal-layer';
@@ -63,13 +63,12 @@ export default function Modal(props: Props) {
     if (!blocking && !props.preventCancel) props.onCancel?.();
   }
   return createPortal(
-    <Theme asChild><dialog
+    <Dialog
       ref={dialog}
       tabIndex={-1}
       aria-label={props.label}
       aria-labelledby={props.labelledBy}
       aria-describedby={props.describedBy}
-      aria-modal="true"
       aria-busy={props.busy}
       className={`shared-modal ${props.className ?? ''}`}
       onClick={(event) => {
@@ -83,7 +82,7 @@ export default function Modal(props: Props) {
       }}
     >
       {props.children}
-    </dialog></Theme>,
+    </Dialog>,
     document.body,
   );
 }

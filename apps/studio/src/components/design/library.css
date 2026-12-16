@@ -33,33 +33,25 @@
   }
 }
 @media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
-  /* In the app the top bar already names this list. Keep its heading available for navigation focus. */
-  .studio-shell .library-heading h1:not(:focus-visible) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
   .studio-shell .library-heading {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
-    margin-bottom: 6px;
+    margin-bottom: 12px;
   }
   .studio-shell .library-heading .search-box {
     grid-column: 1;
-  }
-  .studio-shell .library-heading h1:focus-visible {
-    grid-column: 1 / -1;
   }
   .studio-shell .library-heading > .row {
     grid-row: auto;
   }
 }
-.main-content .library-heading h1[tabindex='-1']:focus-visible {
-  outline: 0;
-  text-decoration: underline var(--wjx-theme) 2px;
-  text-underline-offset: 6px;
+@media (max-width: 380px) {
+  .studio-shell .library-heading:lang(en) .primary {
+    padding-inline: 12px;
+  }
+  .studio-shell .library-heading:lang(en) .primary svg {
+    display: none;
+  }
 }
 .library-heading > .row {
   margin-inline-start: auto;
@@ -118,6 +110,7 @@
 .list-card .library-filters {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
   gap: 10px;
 }
 .list-card .library-filters label {
@@ -344,8 +337,8 @@
 }
 @container library (max-width: 620px) {
   .list-card .library-toolbar {
-    gap: 2px;
-    padding-block: 0 6px;
+    gap: 8px;
+    padding-block: 10px;
   }
   .list-card .library-filters {
     width: 100%;
@@ -359,6 +352,7 @@
     gap: 4px;
     font-size: 13px;
     text-align: center;
+    line-height: 1.35;
   }
   .list-card .result-summary {
     width: 100%;
@@ -389,15 +383,25 @@
     order: 0;
     width: 56px;
   }
-  .list-card .list-metadata {
-    order: 1;
-    gap: 4px 8px;
-  }
+  /* The date can stay beside the status even when the row has tags. */
+  .list-card .list-metadata { display: contents; }
   .list-card .list-metadata small {
+    order: 1;
+    font-size: 12px;
+  }
+  .list-card .list-metadata .tags {
+    order: 2;
+    display: block;
+    flex-basis: 100%;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    color: var(--studio-muted);
     font-size: 12px;
   }
   .list-card .tags > span {
     padding: 0;
+    margin-inline-end: 6px;
     background: transparent;
   }
   .list-card .library-item-actions {
@@ -421,6 +425,9 @@
   }
   .list-card .library-item-actions > .ws-action:last-of-type:nth-of-type(odd) {
     grid-column: -2;
+  }
+  .list-card .library-item-actions:has(> .ws-action:only-child) {
+    grid-template-columns: var(--studio-touch-target, 44px);
   }
   .list-card .library-footer {
     padding: 12px;

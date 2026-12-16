@@ -93,7 +93,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean): ApiTransport {
         return Response.json({ password: true, oidc: null });
       case '/bootstrap':
         return Response.json({
-          site: { title: '演示工作区' },
+          site: { title: '演示工作区', base_url: 'https://studio.example/' },
           groups: settingsSchemas.map(({ id, title }) => ({ id, title })),
           mode: 'local',
           workspace: true,
@@ -147,6 +147,29 @@ function exampleTransport(failSave: boolean, showMedia: boolean): ApiTransport {
     );
     if (schema) {
       const values = Object.fromEntries(schema.fields.map((field) => [field.path, field.default]));
+      if (schema.id === 'taxonomies') {
+        values['post.tags'] = [
+          { id: 'ferry', name: '渡船' },
+          { id: 'coast', name: '海岸线' },
+          { id: 'journal', name: '沿途记录与海边小镇的见闻 · FieldNotesFromTheCoast' },
+        ];
+        values['post.categories'] = [{ id: 'travel', name: '旅行' }];
+      }
+      if (schema.id === 'navigation') {
+        values['menu.nav_menu'] = [
+          {
+            name: '文章',
+            menus: [
+              { name: '全部文章', url: '/articles/', icon: 'article', target: '_self' },
+              { name: '分类', url: '/categories/', icon: 'folder', target: '_self' },
+              { name: '标签', url: '/tags/', icon: 'tag', target: '_self' },
+              { name: '专栏', url: '/collections/', icon: 'book', target: '_self' },
+            ],
+          },
+          { name: '动态', url: '/threads/', icon: 'note', target: '_self' },
+          { name: '关于', url: '/about/', icon: 'user', target: '_self' },
+        ];
+      }
       return Response.json({ ...schema, values, revision: String(revision) });
     }
     return Response.json({ error: '演示数据中没有这个资源。' }, { status: 404 });

@@ -1,3 +1,4 @@
+import { acceptStudioConfirmations } from './studio-prompts.mjs';
 import puppeteer from 'puppeteer-core';
 import { chooser } from './controls.mjs';
 import assert from 'node:assert/strict';
@@ -39,6 +40,7 @@ try {
   browser = await puppeteer.launch({ headless: true, executablePath });
   const page = await browser.newPage(), errors = [];
   page.on('pageerror', error => errors.push(error.message)); page.on('dialog', dialog => dialog.accept());
+  await acceptStudioConfirmations(page);
   await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await page.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'languages', { get: () => ['zh-CN'] }));
   const click = async text => {

@@ -1,3 +1,4 @@
+import { acceptStudioConfirmations } from './studio-prompts.mjs';
 import assert from 'node:assert/strict';
 import { prepareUxVariants, captureUxVariants } from './ux-variants.mjs';
 import { captureKeyboard } from './ux-keyboard.mjs';
@@ -38,6 +39,7 @@ try {
  const page=await browser.newPage(); page.setDefaultTimeout(15000);
  if (uxCapture) await prepareCapture(page);
  page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR:',e.message)}); page.on('dialog',d=>d.accept());
+ await acceptStudioConfirmations(page);
  await page.evaluateOnNewDocument(()=>Object.defineProperty(navigator,'languages',{get:()=>['zh-CN']}));
  let captureAuthConfig = uxCapture ? 'hold' : '', heldAuth;
  await page.setRequestInterception(true);

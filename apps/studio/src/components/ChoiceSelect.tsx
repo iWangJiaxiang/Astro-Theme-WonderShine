@@ -12,6 +12,7 @@ type Props = {
   createOption?: (title: string) => Promise<Choice>;
   createHint?: string;
   compact?: boolean;
+  inlineAction?: boolean;
   icon?: string;
   onChange(value: Json): void;
 };

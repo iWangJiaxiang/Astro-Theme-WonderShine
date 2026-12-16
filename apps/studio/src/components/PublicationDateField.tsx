@@ -1,7 +1,8 @@
 import { ContentGroupSummary } from './ContentGroup';
-import { dateParts } from '../../shared/form-fields';
+import { currentTimestamp, editorDateParts, editorTimeZone, timeToSeconds } from '../../shared/form-fields';
 import type { Json } from '../../shared/types';
 import { useTranslation } from '../i18n';
+import DateTimeInput from './DateTimeInput';
 import Modal from './Modal';
 import { publicationDateDraft, publicationDateValue } from '../publication-date';
 import { Action } from './design/Controls';
@@ -17,12 +18,12 @@ export default function PublicationDateField(props: Props) {
   const t = useTranslation();
   const [opened, setOpened] = useState(false);
   const [pending, setPending] = useState(() => publicationDateDraft(''));
-  const parts = dateParts(String(props.value || ''));
+  const value = String(props.value || '');
+  const parts = editorDateParts(value);
   const pendingValue = publicationDateValue(pending);
-  const zone = (value?: string) => (value && /^[zZ]$/.test(value) ? 'UTC' : value || '');
   function open() {
     if (props.disabled) return;
-    setPending(publicationDateDraft(String(props.value || '')));
+    setPending(publicationDateDraft(value));
     setOpened(true);
   }
   function close() {
@@ -56,7 +57,7 @@ export default function PublicationDateField(props: Props) {
             {parts.date.replaceAll('-', '/')}
             {parts.time ? (
               <small>
-                {parts.time.slice(0, 8).padEnd(8, ':00')} <span>{zone(parts.zone)}</span>
+                {timeToSeconds(parts.time)} <span>{editorTimeZone(value)}</span>
               </small>
             ) : null}
           </span>
@@ -95,33 +96,32 @@ export default function PublicationDateField(props: Props) {
               </Action>
             </div>
             <div className="publication-date-fields">
-              <label className="field field-inline">
+              <div className="field field-inline">
                 <span>{t('日期')}</span>
-                <input
-                  value={pending.date ?? ''}
+                <DateTimeInput
+                  value={pending.date}
                   type="date"
                   required
                   aria-label={t('发布日期')}
-                  onInput={(event) => setPending({ ...pending, date: event.currentTarget.value })}
+                  onChange={(date) => setPending({ ...pending, date })}
                 />
-              </label>
-              <label className="field field-inline">
+              </div>
+              <div className="field field-inline">
                 <span>{t('时间')}</span>
-                <input
+                <DateTimeInput
                   type="time"
                   required
-                  step="0.001"
                   aria-label={t('发布时间')}
-                  value={pending.time.slice(0, 12)}
-                  onInput={(event) => setPending({ ...pending, time: event.currentTarget.value })}
+                  value={pending.time}
+                  onChange={(time) => setPending({ ...pending, time })}
                 />
-              </label>
+              </div>
               <div className="date-shortcuts">
                 <Action
                   type="button"
                   className="secondary"
                   onClick={() => {
-                    setPending(publicationDateDraft(new Date().toISOString()));
+                    setPending(publicationDateDraft(currentTimestamp()));
                   }}
                 >
                   {t('使用当前时间')}
@@ -146,10 +146,9 @@ export default function PublicationDateField(props: Props) {
               <details className="publication-date-help">
                 <ContentGroupSummary>
                   {t('时间与时区说明')}
-                  <span>{zone(pending.zone)}</span>
+                  <span>{editorTimeZone(pendingValue || value)}</span>
                 </ContentGroupSummary>
-                <p>{t('修改日期时保留原时区与时间精度，修改时间时保留原时区。此设置不会自动定时发布。')}</p>
-                {parts && !parts.zone ? <p>{t('旧内容未指定时区，应用后使用 UTC。')}</p> : null}
+                <p>{t('时间默认跟随设备，已有的时区偏移会保留。此设置不会自动定时发布。')}</p>
               </details>
             </div>
             <div className="selection-footer">

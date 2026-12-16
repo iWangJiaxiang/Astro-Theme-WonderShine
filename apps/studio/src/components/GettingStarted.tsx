@@ -1,5 +1,6 @@
 import { Action } from './design/Controls';
 import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
+import Icon from './Icon';
 import { useTranslation } from '../i18n';
 import { useState } from 'react';
 type Props = {
@@ -115,7 +116,10 @@ function Guide(props: Props) {
               className="guide-step"
               onClick={() => props.onNavigate?.(step.view)}
             >
-              <strong>{t(step.title)}</strong>
+              <strong>
+                {t(step.title)}
+                <Icon name="chevron-right" size={16} />
+              </strong>
               <small>{t(step.description)}</small>
             </button>
           ))}

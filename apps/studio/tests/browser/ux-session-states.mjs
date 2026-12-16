@@ -1,3 +1,4 @@
+import { acceptStudioConfirmations } from './studio-prompts.mjs';
 import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 import { chooser } from './controls.mjs';
@@ -17,6 +18,7 @@ export async function captureSessionStates({ browser, origin, capture, password 
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('dialog', dialog => dialog.accept());
+    await acceptStudioConfirmations(page);
     await page.setRequestInterception(true);
     page.on('request', request => {
       const url = new URL(request.url());

@@ -168,7 +168,7 @@ export function LibraryRow(props: RowProps) {
           <span className="list-metadata">
             <small>{props.metadata}</small>
             {!!tags.length && (
-              <span className="tags">
+              <span className="tags" title={tags.join(' · ')}>
                 {tags.slice(0, 5).map((tag, index) => (
                   <span key={index}>#{tag}</span>
                 ))}

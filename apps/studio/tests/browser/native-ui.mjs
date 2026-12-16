@@ -1,3 +1,4 @@
+import { answerStudioPrompt } from './studio-prompts.mjs';
 import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -135,8 +136,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error' && /Content Security Policy|Refused to/.test(message.text())) cspErrors.push(message.text()); });
   page.on('response', response => { if (response.status() >= 400 && !response.url().endsWith('/favicon.ico')) failedResources.push(`${response.status()} ${response.url()}`); });
-  let dismissNextDialog = false;
-  page.on('dialog', dialog => { if (dismissNextDialog) { dismissNextDialog = false; void dialog.dismiss(); } else void dialog.accept(); });
+  page.on('dialog', dialog => dialog.accept());
   await page.setRequestInterception(true);
   page.on('request', request => request.url().startsWith(origin + '/') || request.url().startsWith('data:') || request.url().startsWith('blob:') ? request.continue() : request.abort());
   await page.exposeFunction('tauriInvoke', async (command, args, options) => {
@@ -509,6 +509,7 @@ try {
   await page.evaluate(key => localStorage.setItem(key, JSON.stringify({ body: 'Archive recovery fixture' })), recoveryKey);
   for (const id of ['a6347560-bbe9-4c35-9d89-b0429108882b', profile.id]) {
     await recordAction(id, '归档记录');
+    await answerStudioPrompt(page, true);
     await page.waitForSelector(`.archived-workspaces [data-workspace-id="${id}"]`);
     assert.equal(await page.$(`.workspace-chooser > .workspace-record[data-workspace-id="${id}"]`), null);
     await page.reload({waitUntil:'networkidle0'});
@@ -615,8 +616,8 @@ try {
   await heading('离线文章示例'); await page.waitForSelector('.markdown-source');
   await page.focus('.markdown-source'); await page.$eval('.markdown-source', element => element.select());
   await page.type('.markdown-source', '# Native UI saved\n\nOffline source editing.\n');
-  dismissNextDialog = true;
   await click('切换工作区');
+  await answerStudioPrompt(page, false);
   assert.ok(await page.$('.markdown-source'), 'cancelled dirty-workspace switch keeps the editor mounted');
   writeGate = new Promise(resolve => { releaseWrite = resolve; });
   await click('本地保存');
@@ -829,10 +830,11 @@ try {
   assert.ok(offlineRequests.length > 0, 'Opening the HTTPS checkout checks for updates');
   assert.deepEqual([...new Set(offlineRequests.map(([method, url]) => method + ' ' + url))],
     ['GET ' + profile.url + '/info/refs?service=git-upload-pack'], 'Offline startup only attempts read-only Git discovery');
-  dismissNextDialog = true;
   await recordAction(profile.id, '删除记录');
+  await answerStudioPrompt(page, false);
   assert.ok(await page.$(`.workspace-record[data-workspace-id="${profile.id}"]`), 'cancelling deletion keeps the record');
   await recordAction(profile.id, '删除记录');
+  await answerStudioPrompt(page, true);
   await page.waitForFunction(id => !document.querySelector(`[data-workspace-id="${id}"]`), {}, profile.id);
   assert.ok(await fs.stat(root), 'deleting the connection record preserves the checkout');
   assert.ok(await page.evaluate(key => localStorage.getItem(key), recoveryKey), 'deleting the record preserves drafts');

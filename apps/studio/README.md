@@ -109,7 +109,9 @@ Studio 默认使用海岸插画、玻璃面板和蓝色强调，深浅色跟随�
 
 复用规则见 [Studio 开发约定](AGENTS.md)。演示保存、上传和删除均不操作真实站点。示例中的草稿可能保留在当前浏览器。
 
-界面使用 React、[glasscn](https://github.com/TimMikeladze/glasscn) 和 Radix Themes。glasscn 按源码方式接入，位于 `src/components/glass/`，目录内保留上游 MIT 许可证。GlassEffects 和镜片计算来自上游，Glass、Button、Switch 和材质样式按 Studio 的 CSS 变量适配。在 **Components / Library / 玻璃材质与对比度** 可查看示例。
+界面使用 React、[glasscn](https://github.com/TimMikeladze/glasscn) 和 Radix Themes。glasscn 按源码方式接入，位于 `src/components/glass/`，目录内保留上游 MIT 许可证。GlassEffects 和镜片计算来自上游，Glass、Button、Switch、NavigationBar、GlassGroup 和 Dock 按 Studio 的 CSS 变量适配。工作台顶栏与页面共用宽度，手机 Dock 和浮动操作共用底部安全区。在 **Components / Library / 玻璃材质与对比度** 可查看示例。
+
+对话框由共享 `Dialog` 组合 Radix Dialog 与原生顶层，表单使用 `Modal`，确认、提醒和输入使用 `useStudioPrompt`。普通通知通过 `StudioTheme` 中的 Radix Toast 视口展示。需要保留在表单或弹窗内的反馈使用 `<Toast inline>` 和 Radix Callout，避免脱离原操作或被弹窗遮挡。
 
 页面复用 `Glass`、`Action` 和 `SwitchField`。正文和表单优先使用高不透明度的内容面板，浮动导航使用液态玻璃。设备主题与强调色仍由 `StudioTheme` 管理，降低透明度或增强对比度时关闭背景插画和折射。
 

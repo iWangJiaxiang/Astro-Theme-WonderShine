@@ -2,7 +2,7 @@
 .workspace-status-grid > div { display: flex; flex-direction: column; min-width: 0; }
 .workspace-status-grid dt { flex: 1; color: var(--studio-muted); font-size: .85rem; overflow-wrap: anywhere; }
 .workspace-status-grid dd { margin:.25rem 0 0;font-size:1.625rem;font-weight:650;font-variant-numeric:tabular-nums }
-.workspace-panel .field { margin:1.5rem 0;max-width:42rem }
+.workspace-panel .field { margin-block: 20px 12px; }
 .native-connect { min-height:100vh;display:grid;place-items:center;padding:2rem;background:var(--wjx-background) }
 .native-connect .card { width:min(100%,680px);padding:2rem }
 .native-connect h1 { margin:.5rem 0 }
@@ -54,7 +54,22 @@ section.native-ai-settings { max-width: 960px; }
 .workspace-discard { margin-top: 12px; border-color: currentColor; }
 .workspace-sync-card li { overflow-wrap: anywhere; }
 .workspace-sync-card ul { padding-inline-start: 1.25rem; }
-.workspace-sync-card .workspace-status-grid { padding-bottom: 24px; border-bottom: 1px solid var(--studio-line); }
+.workspace-sync-card .workspace-status-grid {
+  margin: 16px 0 0;
+  padding: 16px;
+  background: var(--studio-soft);
+  border-radius: var(--control-radius);
+}
+.workspace-status-grid > div + div {
+  border-inline-start: 1px solid var(--studio-line);
+  padding-inline-start: 16px;
+}
+.workspace-sync-actions + .muted {
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--studio-line);
+  line-height: 1.65;
+}
 .workspace-panel .workspace-sync-actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; }
 .account-login-buttons > button.ws-action,
 .workspace-panel .workspace-sync-actions > button.ws-action {
@@ -73,7 +88,8 @@ section.native-ai-settings { max-width: 960px; }
   .native-ai-credentials .native-key-note { margin-left: 0; }
   .native-ai-actions > span { flex-basis: 100%; }
   .native-ai-actions .primary { flex: 1; }
-  .workspace-status-grid { gap: 12px; }
+  .workspace-sync-card .workspace-status-grid { gap: 8px; padding: 12px 8px; }
+  .workspace-status-grid > div + div { padding-inline-start: 8px; }
   .workspace-status-grid dt { font-size: 12px; }
   .workspace-panel .workspace-sync-actions > button.ws-action { flex-grow: 1; }
 }

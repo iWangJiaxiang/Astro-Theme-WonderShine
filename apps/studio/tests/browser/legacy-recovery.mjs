@@ -1,3 +1,4 @@
+import { answerStudioPrompt } from './studio-prompts.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
@@ -42,14 +43,9 @@ window.ready = (async () => {
     assert.deepEqual(await snapshot(), seed, 'opening recovery must not copy data');
 
     for (const accept of [false, true]) {
-      let dialogType;
-      const handled = new Promise((resolve, reject) => page.once('dialog', dialog => {
-        dialogType = dialog.type();
-        (accept ? dialog.accept() : dialog.dismiss()).then(resolve, reject);
-      }));
       await page.click('.legacy-recovery button');
-      await handled;
-      assert.equal(dialogType, 'confirm');
+      const message = await answerStudioPrompt(page, accept);
+      assert.match(message, /确认将此账号的旧版草稿和设置复制到当前工作区/);
       if (!accept) {
         assert.deepEqual(await snapshot(), seed, 'cancelling must leave all storage unchanged');
         assert.equal(await page.$('.legacy-recovery [role="status"]'), null);

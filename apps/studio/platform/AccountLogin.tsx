@@ -1,3 +1,4 @@
+import { Dialog } from '../src/components/glass/dialog';
 import { Action } from '../src/components/design/Controls';
 import {useTranslation} from '../src/i18n';
 import { ErrorNotice } from "../src/components/ErrorNotice";
@@ -93,7 +94,7 @@ export default function AccountLogin({ onSelect, reauthorize, onAuthorized, disa
     <div className="account-login-buttons">
       {available.map(id => <Action key={id} type="button" className="secondary" disabled={disabled} onClick={() => void start(id)}>{t(reauthorize ? '使用 {provider} 重新登录' : '使用 {provider} 登录', { provider: providerNames[id] })}</Action>)}
     </div>
-    {provider && <dialog ref={dialog} className="selection-dialog oauth-dialog" aria-labelledby={headingId} onCancel={event => { event.preventDefault(); event.stopPropagation(); if (!saving) reset(); }}>
+    {provider && <Dialog ref={dialog} className="selection-dialog oauth-dialog" aria-labelledby={headingId} onCancel={event => { event.preventDefault(); event.stopPropagation(); if (!saving) reset(); }}>
       <section className="selection-panel"><header className="card-heading"><h2 id={headingId}>{account ? t('选择仓库') : t(reauthorize ? '使用 {provider} 重新登录' : '登录 {provider}', { provider: providerNames[provider] })}</h2><Action tone="quiet" type="button" className="text-button" disabled={saving} onClick={reset}>{t('取消')}</Action></header>
         {error && (typeof error === 'object' && error.key === '授权已过期，请重新登录（{diagnostics}）'
           ? <p role="status">{t('仓库授权已过期')}</p> : <ErrorNotice source="AccountLogin" message={error} />)}
@@ -105,6 +106,6 @@ export default function AccountLogin({ onSelect, reauthorize, onAuthorized, disa
         {busy && !grant && <p role="status" className="oauth-status">{t('正在连接…')}</p>}
         {!busy && error && providerClientId(provider) && <Action type="button" className="secondary" onClick={() => void start(provider)}>{t('重新登录')}</Action>}
       </section>
-    </dialog>}
+    </Dialog>}
   </div>;
 }

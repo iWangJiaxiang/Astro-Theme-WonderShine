@@ -1,3 +1,4 @@
+import { Dialog } from './glass/dialog';
 import { Action } from './design/Controls';
 import { Toast } from "./Toast";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -65,7 +66,7 @@ export function ErrorDetails({ message, source }: DetailsProps) {
   }
   return <>
     <Action tone="quiet" ref={trigger} type="button" className="text-button error-more" aria-haspopup="dialog" onClick={open}>{t('更多')}</Action>
-    {report && <dialog ref={dialog} className="error-dialog" aria-labelledby={title}
+    {report && <Dialog ref={dialog} className="error-dialog" aria-labelledby={title}
       onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation(); }}
       onCancel={event => { event.stopPropagation(); }}
       onClose={event => { event.stopPropagation(); setReport(''); trigger.current?.focus(); }}>
@@ -76,7 +77,7 @@ export function ErrorDetails({ message, source }: DetailsProps) {
         <Action type="button" className="secondary" onClick={() => dialog.current?.close()}>{t('关闭')}</Action>
         <Action tone="primary" type="button" className="primary" onClick={() => void copy()}>{t('复制详情')}</Action>
       </div>
-    </dialog>}
+    </Dialog>}
   </>;
 }
 
@@ -88,5 +89,5 @@ export function ErrorNotice({ message, source, prefix, children, className = 'no
     <span className="error-summary">{prefix}{redact(t(message))}</span>{children}{' '}<ErrorDetails message={message} source={source} />
   </>;
   if (className !== 'notice error' || !announce) return <div className={className} role={announce ? 'alert' : undefined}>{content}</div>;
-  return <Toast key={JSON.stringify(message)} severity="error">{content}</Toast>;
+  return <Toast inline key={JSON.stringify(message)} severity="error">{content}</Toast>;
 }

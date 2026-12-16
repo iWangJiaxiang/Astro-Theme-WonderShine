@@ -1,3 +1,4 @@
+import { answerStudioPrompt } from './studio-prompts.mjs';
 import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 async function waitForMobileNavigation(page) {
@@ -159,12 +160,12 @@ async function checkTouchNavigation(page, screenshots) {
     await phone.waitForSelector('[data-format=bold]', { hidden: true });
     await phone.tap(tab('home'));
     assert.equal(await phone.$eval(source, node => node.value), 'Keep **this** draft');
-    const cancelled = new Promise(resolve => phone.once('dialog', async dialog => { await dialog.dismiss(); resolve(); }));
-    await Promise.all([cancelled, phone.tap(tab('media'))]);
+    await phone.tap(tab('media'));
+    await answerStudioPrompt(phone, false);
     await active('home');
     assert.equal(await phone.$eval(source, node => node.value), 'Keep **this** draft');
-    phone.once('dialog', dialog => dialog.accept());
     await phone.tap(tab('article'));
+    await answerStudioPrompt(phone, true);
     await active('article');
     await phone.tap(tab('home'));
     await phone.waitForSelector('.composer-recovery');

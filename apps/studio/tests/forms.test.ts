@@ -21,7 +21,7 @@ test('native TOML dates retain their calendar day, timezone, and precision for e
   assert.equal(data.updated, '2026-10-25');
   const utc = '2026-10-23T16:30:00Z';
   for (const lang of ['en', 'zh-CN']) {
-    assert.match(publicationDateLabel(utc, lang), /00:30/);
+    assert.match(publicationDateLabel(utc, lang, 'Asia/Shanghai'), /00:30:00/);
     assert.equal(publicationDateLabel(utc, lang, 'Asia/Shanghai', 'date'), publicationDateLabel('2026-10-24', lang));
     assert.equal(publicationDateLabel('2026-10-24', lang, 'America/New_York'), publicationDateLabel('2026-10-24', lang));
   }

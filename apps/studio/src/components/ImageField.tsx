@@ -6,7 +6,7 @@ import { mediaURL, storedMediaPath, type MediaMode } from '../../shared/media';
 import { useTranslation } from '../i18n';
 import { media, useMediaState } from '../media-store';
 import { classes } from '../ui';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Icon from './Icon';
 import MediaPicker from './MediaPicker';
 type Props = {
@@ -18,6 +18,7 @@ type Props = {
   documentPath: string;
   disabled?: boolean;
   preview: boolean;
+  action?: ReactNode;
   className?: string;
   onChange(value: string): void;
 };
@@ -95,8 +96,10 @@ export default function ImageField(props: Props) {
             setOpened(true);
           }}
         >
+          {props.action && <Icon name="upload" size={15} />}
           {t('选择或上传')}
         </Action>
+        {props.action}
         {!props.preview && props.value ? <span className="muted small">{t('已选择图片')}</span> : null}
         {props.value ? (
           <Action tone="quiet"

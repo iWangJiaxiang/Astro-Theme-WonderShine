@@ -63,7 +63,7 @@ function blankItem(value: Json | undefined): Json {
   return typeof value === 'number' ? 0 : typeof value === 'boolean' ? false : '';
 }
 export function localDate(now = new Date()): string {
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return `${String(now.getFullYear()).padStart(4, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 export function isActivityTimestamp(value: string): boolean {
   const parts = dateParts(value);
@@ -74,7 +74,7 @@ export function isActivityTimestamp(value: string): boolean {
 export function publicationDateLabel(
   value: string | undefined,
   locale: string,
-  timeZone = defaultSiteTimeZone,
+  timeZone?: string,
   display: 'date' | 'datetime' = 'datetime',
 ) {
   if (!value) return '—';
@@ -84,15 +84,62 @@ export function publicationDateLabel(
   if (date.length === 10) {
     options.timeZone = 'UTC';
   } else if (display === 'datetime') {
-    options.timeStyle = 'short';
+    options.timeStyle = 'medium';
     options.hourCycle = 'h23';
   }
   return new Intl.DateTimeFormat(locale, options).format(new Date(date));
 }
 
+export function timeToSeconds(time: string) {
+  return time.length === 5 ? `${time}:00` : time.slice(0, 8);
+}
+
+export function currentTimestamp() {
+  return new Date().toISOString().slice(0, 19) + 'Z';
+}
+
+// Calendar dates and explicit offsets belong to the author. UTC instants
+// (including legacy timestamps read as UTC by the theme) use the device clock.
+export function editorDateParts(value: string) {
+  const parts = dateParts(value);
+  if (!parts?.time || /^[+-]/.test(parts.zone)) return parts;
+  const instant = new Date(`${parts.date}T${timeToSeconds(parts.time)}Z`);
+  return {
+    ...parts,
+    date: localDate(instant),
+    time: instant.toTimeString().slice(0, 8) + parts.time.slice(8),
+    zone: 'Z',
+  };
+}
+
+export function editorTimeZone(value: string) {
+  const offset = dateParts(value)?.zone;
+  if (offset && /^[+-]/.test(offset)) return 'UTC' + offset;
+  const instant = new Date(normalizedDate(value) ?? Date.now());
+  const minutes = -instant.getTimezoneOffset();
+  if (!minutes) return 'UTC';
+  const hours = String(Math.floor(Math.abs(minutes) / 60)).padStart(2, '0');
+  const remainder = String(Math.abs(minutes) % 60).padStart(2, '0');
+  return `UTC${minutes < 0 ? '-' : '+'}${hours}:${remainder}`;
+}
+
+export function editorDateValue(date: string, time: string, zone: string, separator = 'T') {
+  if (!time) return date;
+  if (zone && zone !== 'Z') return date + separator + time + zone;
+  // Derive the offset on the chosen day (including daylight-saving changes).
+  const instant = new Date(`${date}T${timeToSeconds(time)}`);
+  const utc = instant.toISOString();
+  return utc.slice(0, 10) + separator + utc.slice(11, 19) + time.slice(8) + 'Z';
+}
+
 export function updateDate(value: string, part: 'date' | 'time', next: string): string {
-  const current = dateParts(value);
-  if (part === 'date') return next ? next + (current?.time ? current.separator + current.time + current.zone : '') : '';
+  const current = editorDateParts(value);
+  if (part === 'date') {
+    if (!next || !current?.time) return next;
+    if (next === current.date) return value;
+    return editorDateValue(next, current.time, current.zone, current.separator);
+  }
   if (!current?.date) return value;
-  return next ? current.date + current.separator + next + current.zone : current.date;
+  if (next === timeToSeconds(current.time)) return value;
+  return editorDateValue(current.date, timeToSeconds(next), current.zone, current.separator);
 }
