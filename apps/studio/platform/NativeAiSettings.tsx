@@ -3,15 +3,16 @@ import {useTranslation} from '../src/i18n';
 import LoadingState from '../src/components/LoadingState';
 import SaveBar from "../src/components/SaveBar";
 import { Toast } from "../src/components/Toast";
-import { NavigationRefresh } from "../src/navigation-refresh";
+import { NavigationRefresh, PageActions } from "../src/navigation-refresh";
 import { ErrorNotice } from "../src/components/ErrorNotice";
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { api, errorMessage } from '../src/api';
 import { t, type Message } from '../src/i18n';
 import { imageSizes, type NativeAiConfiguration } from '../shared/native-ai';
 
 export function NativeAiSettings({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
   useTranslation();
+  const formId = useId();
   const [settings, setSettings] = useState<NativeAiConfiguration | null>(null);
   const [key, setKey] = useState('');
   const [loading, setLoading] = useState(true), [attempt, setAttempt] = useState(0);
@@ -42,7 +43,7 @@ export function NativeAiSettings({ onDirty }: { onDirty?: (dirty: boolean) => vo
     {!settings && !loading && (
       <button onClick={() => setAttempt(value => value + 1)}>{t('重试')}</button>
     )}
-    {settings && <form className="card native-ai-form" onSubmit={save}>
+    {settings && <form id={formId} className="card native-ai-form" onSubmit={save}>
       <fieldset disabled={busy || loading}>
         <legend className="sr-only">{t('接口与模型')}</legend>
         <div className="native-ai-credentials">
@@ -60,9 +61,19 @@ export function NativeAiSettings({ onDirty }: { onDirty?: (dirty: boolean) => vo
             {settings.hasKey ? t('当前连接已配置密钥') : t('尚未配置密钥')}
           </span>
           <Action tone="quiet" type="button" className="text-button" disabled={!settings.hasKey} onClick={() => void clearKey()}>{t('清除密钥')}</Action>
-          <SaveBar active={dirty} busy={busy}>
-            <Action tone="primary" type="submit" className="primary save-button-main" disabled={!dirty || busy}>{busy ? t('正在保存…') : t('保存 API 配置')}</Action>
-          </SaveBar>
+          <PageActions>
+            <SaveBar active={dirty} busy={busy}>
+              <Action
+                tone="primary"
+                type="submit"
+                form={formId}
+                className="primary save-api"
+                disabled={!dirty || busy || loading}
+              >
+                {busy ? t('正在保存…') : t('保存 API 配置')}
+              </Action>
+            </SaveBar>
+          </PageActions>
         </div>
       </fieldset>
       <p className="muted small native-ai-disclosure">{t('生成时，文章内容会发送到此接口。')}</p>

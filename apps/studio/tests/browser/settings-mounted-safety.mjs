@@ -77,7 +77,7 @@ async function stopChrome(child, settled) {
 }
 
 const title = '[data-settings-group] input[name="title"]';
-const save = '[data-settings-group] .settings-save-actions .save-button-main';
+const save = '.settings-save-actions .save-button-main';
 const retry = '[data-settings-group] .settings-card > .notice.error button';
 const chooser = '[data-settings-group] [data-field="post.today_recommend.post_path"] button.choice-trigger';
 const source = '.editor-page .markdown-source';
@@ -130,7 +130,7 @@ async function ready(page) {
   await wait(page, () => window.mountedSafety.observe().owners === 1);
 }
 async function openPortal(ctx, kind = 'chooser') {
-  await ctx.click(kind === 'save' ? '[data-settings-group] .save-button-toggle' : chooser);
+  await ctx.click(kind === 'save' ? '.settings-save-actions .save-button-toggle' : chooser);
   await wait(ctx.page, kind => !!document.querySelector(kind === 'save' ? '.save-mode-menu' : 'dialog.selection-dialog[open]'), kind);
   await ctx.page.evaluate(kind => window.mountedSafety.capturePortal(kind), kind);
 }
@@ -224,7 +224,7 @@ async function directCase(ctx, row, contract) {
     await page.evaluate(() => { window.mountedSafety.checkCurrentRelations(); window.mountedSafety.checkPreserved(); }); return;
   }
   if (row.id === 12) {
-    await ctx.click('[data-settings-group] .save-button-toggle');
+    await ctx.click('.settings-save-actions .save-button-toggle');
     await wait(page, () => !!document.querySelector('.save-mode-menu [role="radio"]:nth-child(2)'));
     await ctx.click('.save-mode-menu [role="radio"]:nth-child(2)');
     await wait(page, () => !document.querySelector('.save-mode-menu'));

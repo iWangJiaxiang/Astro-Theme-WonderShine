@@ -26,6 +26,7 @@ body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))
   --shell-gutter: clamp(18px, 2.5vw, 36px);
 }
 .sidebar.glass {
+  overflow: clip;
   inset: 16px auto 16px 16px;
   width: 224px;
   padding: 19px 12px 14px;
@@ -37,16 +38,17 @@ body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))
 }
 .sidebar .brand { padding-bottom: 4px; }
 .sidebar-navigation {
-  scrollbar-width: thin;
-  scrollbar-color: var(--studio-line) transparent;
+  scrollbar-width: none;
   overscroll-behavior: contain;
   padding-block: 12px;
+  margin-top: 4px;
   scroll-padding-block: 16px;
   mask-image: linear-gradient(transparent, black 14px, black calc(100% - 16px), transparent);
 }
 @media (forced-colors: active), (prefers-contrast: more) {
   .sidebar-navigation { mask-image: none; }
 }
+.sidebar-navigation::-webkit-scrollbar { display: none; }
 .sidebar-navigation .ws-search {
   margin: 4px 0;
   min-height: 39px;

@@ -1,9 +1,18 @@
-import { createContext, useContext, useLayoutEffect, useRef } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation, type Message } from "./i18n";
 import Icon from "./components/Icon";
 
 export const RefreshHost = createContext<HTMLElement | null | undefined>(undefined);
+// Standalone stories and nested forms keep their own actions in place.
+export const PageActionHost = createContext<HTMLElement | null | undefined>(undefined);
+
+export function PageActions({ children, inline = false }: { children: ReactNode; inline?: boolean }) {
+  const host = useContext(PageActionHost);
+  if (inline || host === undefined) return children;
+  return host && createPortal(children, host);
+}
+
 export type GitSyncAction = {
   busy: boolean;
   updates: boolean;

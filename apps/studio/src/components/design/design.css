@@ -63,6 +63,16 @@
   color: var(--studio-choice-ink);
 }
 .ws-menu [aria-current=page] { font-weight: 700; }
+/* Keep the input available to the filter reset and keyboard focus handlers. */
+.rt-TextFieldRoot.collapsed-search {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  pointer-events: none;
+}
+.collapsed-search input { position: absolute; }
 .ws-search { min-height: 44px; margin: 4px 0 12px; }
 @media (min-width: 761px) and (pointer: fine) {
   .ws-search { min-height: 32px; }

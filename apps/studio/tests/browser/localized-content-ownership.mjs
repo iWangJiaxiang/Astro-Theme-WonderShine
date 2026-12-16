@@ -16,7 +16,7 @@ const add = `${section} .language-version-bar > button`;
 const manual = `${section} .language-version-create button.secondary`;
 const ai = `${section} .language-version-create button.primary`;
 const source = '.editor-page .markdown-source';
-const save = '.editor-page .editor-save-actions .save-button-main';
+const save = '.topbar .editor-save-actions .save-button-main';
 
 // Observe actual function completion, including orphan request work after an
 // InflightQuery invalidation. No API, component, watcher or async outcome is

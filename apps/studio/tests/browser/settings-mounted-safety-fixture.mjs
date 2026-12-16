@@ -510,8 +510,8 @@ window.mountedSafety = {
     need(!value.error && !value.message && !value.branchPending && !value.savedBranch && !notifications.some(n => n.kind === 'saved'), 'adoption');
     need(!storage.slice(saved.storage).some(item => item.target === 'settings' || item.kind === 'clear'), 'draft');
   },
-  remember() { remembered = ['[data-settings-group]', '[data-settings-group] input[name="title"]', '[data-settings-group] .settings-save-actions .save-button-main'].map(s => document.querySelector(s)); need(remembered.every(Boolean), 'identity'); },
-  same() { need(remembered.every((n, i) => n.isConnected && n === document.querySelector(['[data-settings-group]', '[data-settings-group] input[name="title"]', '[data-settings-group] .settings-save-actions .save-button-main'][i])), 'identity'); },
+  remember() { remembered = ['[data-settings-group]', '[data-settings-group] input[name="title"]', '.settings-save-actions .save-button-main'].map(s => document.querySelector(s)); need(remembered.every(Boolean), 'identity'); },
+  same() { need(remembered.every((n, i) => n.isConnected && n === document.querySelector(['[data-settings-group]', '[data-settings-group] input[name="title"]', '.settings-save-actions .save-button-main'][i])), 'identity'); },
   checkSaveAdopted() {
     const value = model();
     need(caseID === 2 && value.revision === 'settings-r2' && value.dirty && !value.busy && !value.unknown && !value.error && !value.branchPending && !value.savedBranch && value.message === 'Synthetic saved', 'adoption');

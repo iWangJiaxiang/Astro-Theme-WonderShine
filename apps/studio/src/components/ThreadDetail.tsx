@@ -1,3 +1,4 @@
+import { PageActions } from '../navigation-refresh';
 import { Action } from './design/Controls';
 import { Glass } from './glass/glass';
 import { ContentStatus, StatusBadge } from './design/StatusBadge';
@@ -140,23 +141,27 @@ export default function ThreadDetail(props: Props) {
           <h1>{String(meta('title') || '').trim() || t('动态')}</h1>
         </div>
         {document && !loading && !error ? (
-          <div className="row">
-            {publicUrl ? (
-              <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="secondary">
-                {t('查看网站 ↗')}
-              </a>
-            ) : null}
-            <Action tone="primary"
-              disabled={busy}
-              className="primary"
-              onClick={() => {
-                props.onEdit?.(props.path);
-              }}
-            >
-              <Icon name="pen" size={16} />
-              {t('编辑动态')}
-            </Action>
-          </div>
+          <PageActions>
+            <div className="row detail-actions">
+              {publicUrl ? (
+                <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="secondary" aria-label={t('查看网站')}>
+                  <Icon name="external" size={16} />
+                  <span>{t('查看网站')}</span>
+                </a>
+              ) : null}
+              <Action tone="primary"
+                disabled={busy}
+                aria-label={t('编辑动态')}
+                className="primary"
+                onClick={() => {
+                  props.onEdit?.(props.path);
+                }}
+              >
+                <Icon name="pen" size={16} />
+                <span>{t('编辑动态')}</span>
+              </Action>
+            </div>
+          </PageActions>
         ) : null}
       </div>
       {loading ? (
@@ -262,12 +267,12 @@ export default function ThreadDetail(props: Props) {
                               }}
                             >
                               {reference.title}
-                              {' ↗'}
+                              <Icon name="external" size={14} />
                             </Action>
                           ) : reference.href ? (
                             <a href={reference.href} target="_blank" rel="noopener noreferrer">
                               {reference.title}
-                              {' ↗'}
+                              <Icon name="external" size={14} />
                             </a>
                           ) : (
                             <strong>{reference.title}</strong>

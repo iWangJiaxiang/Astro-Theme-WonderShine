@@ -162,9 +162,10 @@ export async function checkUploads({ page, base, theme, articleFolder, screensho
   await disclosureState(libraryDisclosure, true);
   await page.locator(`${libraryDisclosure} > summary`).click();
   await disclosureState(libraryDisclosure, false);
-  await fill('.media-library [aria-label="搜索仓库图片"]', 'public/');
+  await page.click('.topbar .search-trigger');
+  await fill('.topbar input[aria-label="搜索仓库图片"]', 'public/');
   await disclosureState(libraryDisclosure, false);
-  await fill('.media-library [aria-label="搜索仓库图片"]', '');
+  await fill('.topbar input[aria-label="搜索仓库图片"]', '');
   await page.setViewport({ width: 1440, height: 1000 });
   await disclosureState(libraryDisclosure, true);
   await page.locator(`${libraryDisclosure} .directory-choice[title="public"]`).click();
@@ -558,7 +559,7 @@ export async function checkUploads({ page, base, theme, articleFolder, screensho
       return response;
     };
   });
-  await page.locator('.topbar .navigation-refresh[aria-label="刷新仓库"][aria-disabled=false]').click();
+  await page.locator('.workspace-actions .navigation-refresh[aria-label="刷新仓库"][aria-disabled=false]').click();
   await revealUpload();
   await page.waitForFunction(() => document.querySelector('.upload-actions')?.textContent.includes('4 MB'));
   await writeFile(source + '/cloud-too-large.png', Buffer.alloc(4 * 1024 * 1024 + 1));
@@ -570,7 +571,7 @@ export async function checkUploads({ page, base, theme, articleFolder, screensho
   assert.deepEqual(uploadRequests, [], 'oversized cloud uploads must be rejected before sending');
   page.off('request', track);
   await page.evaluate(() => { window.fetch = window.originalUploadTestFetch; delete window.originalUploadTestFetch; });
-  await page.locator('.topbar .navigation-refresh[aria-label="刷新仓库"][aria-disabled=false]').click();
+  await page.locator('.workspace-actions .navigation-refresh[aria-label="刷新仓库"][aria-disabled=false]').click();
   await page.waitForFunction(() => document.querySelector('.upload-actions')?.textContent.includes('20 MB'));
   console.log('PASS: batch and drag uploads, mixed failures, duplicate renaming, public and bundle paths, picker cancel/confirm, responsive directory/filter disclosure defaults and focus, meaningful initial 320x568 previews, upload queue/node/result retention, 320/390px English layout, bidirectional browser wheel scrolling, nested compact chooser cancel/confirm and focus, and saved cover/Markdown.');
 }

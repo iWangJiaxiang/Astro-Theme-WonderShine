@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const library = '.content-library';
 const rows = `${library} .content-row`;
 const source = '.editor-page .markdown-source';
-const search = `${library} .search-box input`;
+const search = '.topbar .search-box input';
 const tile = '.media-card[data-media-path="public/img/navigation-context.png"]';
 
 async function clickText(page, selector, text) {
@@ -128,7 +128,7 @@ async function returnContext(page, origin, context, userInput = false) {
     assert.ok(await page.$(`${library} .loading-panel`), 'Exercise a genuinely delayed destination');
     let userY;
     if (userInput) {
-      await page.click(search);
+      await page.click('.topbar .search-trigger');
       await page.type(search, 'Navigation context');
       await frames(page);
       userY = await page.evaluate(() => scrollY);

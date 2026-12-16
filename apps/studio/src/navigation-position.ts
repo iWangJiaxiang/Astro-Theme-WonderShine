@@ -30,7 +30,7 @@ export function navigationPosition() {
       };
       const focusIntent = (event: FocusEvent) => {
         const target = event.target;
-        if (target instanceof HTMLElement && target.closest('.main-content') && !target.closest('[inert]') &&
+        if (target instanceof HTMLElement && target.closest('.main-content, .page-actions') && !target.closest('[inert]') &&
           (target.isContentEditable || target.matches('input, button, select, textarea, a[href], summary, [tabindex]'))) stop();
       };
       const place = () => {

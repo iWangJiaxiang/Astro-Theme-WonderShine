@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ArticleSummary } from '../../../shared/types';
 import { useTranslation } from '../../i18n';
-import { NavigationRefresh } from '../../navigation-refresh';
+import { NavigationRefresh, PageActions } from '../../navigation-refresh';
 import { ErrorDetails } from '../ErrorNotice';
 import Icon from '../Icon';
 import LibraryFilters, { ClearLibraryFilters, type FilterProps } from '../LibraryFilters';
@@ -31,21 +31,22 @@ export function LibraryHeader(props: HeaderProps) {
   return (
     <div className="page-heading library-heading">
       <h1>{props.title}</h1>
-      {props.kind !== 'thread' && <LibrarySearch {...props} />}
-      <div className="row">
-        <NavigationRefresh label="刷新内容" busy={props.loading} onRefresh={props.onRefresh} />
+      <NavigationRefresh label="刷新内容" busy={props.loading} onRefresh={props.onRefresh} />
+      <PageActions>
+        <LibrarySearch {...props} />
         {props.onCreate && (
           <Action
-            className="primary"
+            className="primary library-create"
+            aria-label={props.createLabel}
             tone="primary"
             icon="plus"
             disabled={props.loading || props.failed}
             onClick={props.onCreate}
           >
-            {props.createLabel}
+            <span>{props.createLabel}</span>
           </Action>
         )}
-      </div>
+      </PageActions>
       {props.description && <p className="muted">{props.description}</p>}
     </div>
   );
@@ -63,6 +64,7 @@ function LibrarySearch({ kind, searchId, search, onSearch }: LibrarySearchProps)
   const t = useTranslation();
   return (
     <SearchField
+      expandable
       id={searchId}
       className="search-box"
       label={t('搜索内容')}
@@ -94,7 +96,6 @@ export function LibraryList(props: ListProps) {
   return (
     <Glass intensity="strong" className="card list-card" aria-busy={loading}>
       <div className="library-toolbar">
-        {kind === 'thread' && <LibrarySearch {...props} />}
         <LibraryFilters {...props} />
         {!loading && !failed && (filtered || scope) && (
           <div className="result-summary">

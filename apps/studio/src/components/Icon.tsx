@@ -1,6 +1,8 @@
 import {
   PanelLeftOpen, PanelLeftClose, Maximize2, Minimize2,
   Bold, Italic, Heading2, List, KeyboardOff,
+  Save,
+  RotateCcw,
   ArrowDown,
   ArrowUp,
   ArrowLeftRight,
@@ -73,6 +75,8 @@ const icons: Record<string, LucideIcon> = {
   pen: PenLine,
   book: BookOpen,
   help: CircleHelp,
+  save: Save,
+  reset: RotateCcw,
   sync: RefreshCw,
   switchWorkspace: ArrowLeftRight,
   folder: Folder,

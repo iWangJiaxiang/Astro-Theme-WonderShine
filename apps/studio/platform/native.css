@@ -36,7 +36,7 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
 }
 
 /* Group credentials, models and actions without repeating section captions. */
-section.native-ai-settings { max-width: 960px; }
+
 .native-ai-settings .native-ai-form { padding: 28px; }
 .native-ai-settings fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .native-ai-settings .field { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 12px; margin: 0; }

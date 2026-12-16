@@ -2,7 +2,7 @@ import { useStudioPrompt } from './design/Prompt';
 import { StatusBadge } from './design/StatusBadge';
 import { ContentGroupSummary } from './ContentGroup';
 import { Action, SettingsSection } from './design/Controls';
-import { NavigationRefresh } from '../navigation-refresh';
+import { NavigationRefresh, PageActions } from '../navigation-refresh';
 import type { ReactNode } from 'react';
 import { Toast } from './Toast';
 import { ErrorNotice } from './ErrorNotice';
@@ -1410,51 +1410,53 @@ export default function SettingsView(props: Props) {
               {languageControls()}
               {switchDialog()}
             </div>
-            <div className="row settings-save-actions">
-              <span
-                role="status"
-                className={classes('settings-state', {
-                  pending: derived.dirty || snapshot.branchPending || snapshot.unknownSaveObligation,
-                })}
-              >
-                <StatusBadge
-                  status={
-                    snapshot.busy && !snapshot.themeOperation
-                      ? '正在保存…'
-                      : derived.dirty || snapshot.branchPending || snapshot.unknownSaveObligation
-                        ? '有未保存的更改'
-                        : '已保存'
+            <PageActions inline={props.embedded || props.singleGroup}>
+              <div className="row settings-save-actions">
+                <span
+                  role="status"
+                  className={classes('settings-state', {
+                    pending: derived.dirty || snapshot.branchPending || snapshot.unknownSaveObligation,
+                  })}
+                >
+                  <StatusBadge
+                    status={
+                      snapshot.busy && !snapshot.themeOperation
+                        ? '正在保存…'
+                        : derived.dirty || snapshot.branchPending || snapshot.unknownSaveObligation
+                          ? '有未保存的更改'
+                          : '已保存'
+                    }
+                  />
+                </span>
+                <SaveButton
+                  mode={snapshot.saveMode}
+                  label={
+                    props.embedded
+                      ? t(
+                          snapshot.saveMode === 'branch'
+                            ? '分支保存设置'
+                            : snapshot.saveMode === 'remote'
+                              ? '远端保存设置'
+                              : '本地保存设置',
+                        )
+                      : undefined
                   }
+                  onModeChange={(value: SaveMode) => {
+                    if (canInteract()) update({ saveMode: value });
+                  }}
+                  canInteract={canInteract}
+                  dirty={derived.dirty || snapshot.branchPending}
+                  busy={snapshot.busy}
+                  disabled={
+                    snapshot.unknownSaveObligation ||
+                    (!derived.dirty && !snapshot.branchPending && snapshot.saveMode !== 'branch')
+                  }
+                  onSave={() => {
+                    void save();
+                  }}
                 />
-              </span>
-              <SaveButton
-                mode={snapshot.saveMode}
-                label={
-                  props.embedded
-                    ? t(
-                        snapshot.saveMode === 'branch'
-                          ? '分支保存设置'
-                          : snapshot.saveMode === 'remote'
-                            ? '远端保存设置'
-                            : '本地保存设置',
-                      )
-                    : undefined
-                }
-                onModeChange={(value: SaveMode) => {
-                  if (canInteract()) update({ saveMode: value });
-                }}
-                canInteract={canInteract}
-                dirty={derived.dirty || snapshot.branchPending}
-                busy={snapshot.busy}
-                disabled={
-                  snapshot.unknownSaveObligation ||
-                  (!derived.dirty && !snapshot.branchPending && snapshot.saveMode !== 'branch')
-                }
-                onSave={() => {
-                  void save();
-                }}
-              />
-            </div>
+              </div>
+            </PageActions>
           </div>
           {snapshot.unknownSaveObligation ? (
             <p role="status" className="notice">

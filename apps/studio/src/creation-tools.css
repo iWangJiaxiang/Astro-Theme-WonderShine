@@ -33,6 +33,7 @@
 .ai-image-preview img { max-height: 180px; }
 
 /* One save action with an explicit destination and a workspace-scoped preference. */
+.save-button .save-icon { display: none; }
 .save-button { display: inline-flex; flex: 0 0 auto; align-items: stretch; max-width: 100%; }
 .save-button > .save-button-main { border-radius: 9px 0 0 9px; min-width: 96px; }
 .save-button > .save-button-toggle { border-radius: 0 9px 9px 0; border-left: 1px solid #ffffff40; min-width: 36px; padding-inline: 9px; }

@@ -2,7 +2,7 @@ import { Button, Glass } from '../glass/glass';
 import { Switch } from '../glass/switch';
 import { TextField } from '@radix-ui/themes';
 import { StatusBadge, type StatusLabel } from './StatusBadge';
-import { useId, useRef, type ComponentPropsWithRef, type ReactNode } from 'react';
+import { useId, useRef, useState, type ComponentPropsWithRef, type ReactNode } from 'react';
 import { useTranslation } from '../../i18n';
 import Icon from '../Icon';
 import './design.css';
@@ -46,6 +46,7 @@ export function Action({
 }
 
 interface SearchFieldProps {
+  expandable?: boolean;
   id?: string;
   className?: string;
   label: string;
@@ -54,16 +55,47 @@ interface SearchFieldProps {
   onChange(value: string): void;
 }
 
-export function SearchField({ id, className = 'ws-search', label, placeholder, value, onChange }: SearchFieldProps) {
+export function SearchField({
+  id,
+  className = 'ws-search',
+  label,
+  placeholder,
+  value,
+  onChange,
+  expandable = false,
+}: SearchFieldProps) {
   const t = useTranslation();
   const input = useRef<HTMLInputElement>(null);
+  const [editing, setEditing] = useState(false);
+  const expanded = !expandable || editing || !!value;
+  const trigger = useRef<HTMLButtonElement>(null);
   function clear() {
     onChange('');
     input.current?.focus();
   }
 
   return (
-    <TextField.Root className={className}
+    <>
+      {!expanded && (
+        <Action
+          ref={trigger}
+          tone="quiet"
+          className="search-trigger"
+          icon="search"
+          aria-label={label}
+          title={label}
+          aria-expanded={false}
+          onClick={() => input.current?.focus()}
+        />
+      )}
+      <TextField.Root
+        className={expanded ? className : className + ' collapsed-search'}
+        tabIndex={expanded ? undefined : -1}
+        aria-hidden={!expanded || undefined}
+        onFocus={() => expandable && setEditing(true)}
+        onBlur={event => {
+          if (expandable && !event.currentTarget.contains(event.relatedTarget)) setEditing(false);
+        }}
         ref={input}
         id={id}
         type="search"
@@ -72,17 +104,25 @@ export function SearchField({ id, className = 'ws-search', label, placeholder, v
         value={value}
         onInput={event => onChange(event.currentTarget.value)}
         onKeyDown={event => {
-          if (event.key !== 'Escape' || !value || event.nativeEvent.isComposing) return;
+          if (event.key !== 'Escape' || event.nativeEvent.isComposing || (!value && !expandable)) return;
           event.preventDefault();
           event.stopPropagation();
-          clear();
+          if (value) {
+            clear();
+          } else {
+            setEditing(false);
+            requestAnimationFrame(() => trigger.current?.focus());
+          }
         }}
-    >
-      <TextField.Slot><Icon name="search" size={16} /></TextField.Slot>
-      {value && <TextField.Slot side="right">
-        <Action tone="quiet" icon="close" aria-label={t('清空搜索')} onClick={clear} />
-      </TextField.Slot>}
-    </TextField.Root>
+      >
+        <TextField.Slot><Icon name="search" size={16} /></TextField.Slot>
+        {value && (
+          <TextField.Slot side="right">
+            <Action tone="quiet" icon="close" aria-label={t('清空搜索')} onClick={clear} />
+          </TextField.Slot>
+        )}
+      </TextField.Root>
+    </>
   );
 }
 

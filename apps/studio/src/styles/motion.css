@@ -29,3 +29,15 @@
   from { opacity: .68; }
   to { opacity: 1; }
 }
+
+/* Only snapshot the page while switching. A permanent transition name changes
+   the containing block for the fixed Markdown toolbar. */
+:root::view-transition { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :root { --studio-page-transition: studio-page; }
+  :root:active-view-transition { view-transition-name: none; }
+  ::view-transition-group(studio-page) { animation-duration: 0s; }
+  ::view-transition-old(studio-page) {
+    animation: studio-enter 140ms ease-in reverse both;
+  }
+}

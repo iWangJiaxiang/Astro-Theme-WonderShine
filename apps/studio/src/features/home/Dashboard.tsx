@@ -235,7 +235,7 @@ export function Dashboard({
           <div className={styles.heading}>
             <h2>{t('继续创作')}</h2>
             <Action data-open-library tone="quiet" onClick={() => onNavigate('article')}>
-              {t('全部文章 →')}
+              {t('全部文章')}
             </Action>
           </div>
           {cached && (

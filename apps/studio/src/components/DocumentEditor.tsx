@@ -1,3 +1,4 @@
+import { PageActions } from '../navigation-refresh';
 import { useTranslation } from '../i18n';
 import { useSaving } from '../save-preferences';
 import { useApiState } from '../api';
@@ -1633,7 +1634,11 @@ export default function DocumentEditor(props: Props) {
             </h1>
             {snapshot.pageTab === 'content' && publicationState()}
           </div>
-          {snapshot.pageTab === 'content' && <div className="row editor-save-actions">{saveAction()}</div>}
+          {snapshot.pageTab === 'content' && (
+            <PageActions>
+              <div className="row editor-save-actions">{saveAction()}</div>
+            </PageActions>
+          )}
         </div>
       ) : null}
       {snapshot.autosaveSeconds &&

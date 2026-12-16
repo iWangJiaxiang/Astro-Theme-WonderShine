@@ -16,7 +16,7 @@ function listStory(kind: LibraryKind, name: string, mode = 'normal'): StoryObj<t
   return { name, args: { kind }, parameters: { mode } };
 }
 
-export const Articles = listStory('article', '文章 · 搜索与分页');
+export const Articles = listStory('article', '文章 · 展开搜索、清空与分页');
 export const Threads = listStory('thread', '动态 · 快速发布和详情');
 export const Topics = listStory('topic', '话题 · 创建和更新时间');
 export const Collections = listStory('collection', '合集 · 目录与跨层级搜索');

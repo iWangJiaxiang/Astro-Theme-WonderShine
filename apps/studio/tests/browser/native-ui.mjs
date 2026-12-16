@@ -512,12 +512,13 @@ try {
   const recordAction = async (id, text) => {
     const record = `[data-workspace-id="${id}"]`;
     if (text !== '恢复记录' && !await page.$(`${record} .record-management[open]`)) {
-      await page.click(`${record} .record-management > summary`);
+      await page.locator(`${record} .record-management > summary`).click();
+      await page.waitForSelector(`${record} .record-management[open]`);
     }
     const buttons = await page.$$(`${record} button`);
     for (const button of buttons) {
       if (await button.evaluate((node, label) => node.textContent.trim() === label && !node.disabled, text)) {
-        await button.click();
+        await button.asLocator().click();
         return;
       }
     }
@@ -560,9 +561,11 @@ try {
   await setViewport({width:1440,height:1000});
   await click('打开工作区'); await heading('今天，写点什么？');
   assert.ok(runtimeChunks.some(name => loadedScripts.has(name)), 'Opening a workspace loads the deferred native runtime');
-  await click('动态'); await page.waitForSelector('.thread-composer textarea');
+  await click('动态');
+  const threadInput = '.thread-library .thread-composer textarea';
+  await page.waitForSelector(threadInput, { visible: true });
   const localThread = '本地发布状态验收';
-  await page.type('.thread-composer textarea', localThread);
+  await page.type(threadInput, localThread);
   await page.click('.thread-composer .studio-save-bar[data-active] .save-button-main');
   await page.click('.composer-tools > button[aria-expanded=false]');
   const expectThreadStatus = async status => {
