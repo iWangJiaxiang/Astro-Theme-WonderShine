@@ -24,6 +24,12 @@ export function chooser(page) {
     await page.waitForSelector(root);
     await revealField(page, root);
     await page.waitForFunction(root => { const el = document.querySelector(root); return el && !el.querySelector('fieldset:disabled, button.choice-trigger:disabled'); }, {}, root);
+    if (await page.$(`${root}[role="combobox"]`)) {
+      await page.locator(root).click();
+      await page.locator(`.library-filter-menu [role="option"][data-value="${value}"]`).click();
+      await page.waitForSelector('.library-filter-menu', { hidden: true });
+      return;
+    }
     if (await page.$(`${root} > select`)) {
       await page.select(`${root} > select`, value);
       return;
@@ -304,9 +310,8 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   await page.keyboard.press('Escape');
   await page.waitForSelector('.creation-dialog', { hidden: true });
   await page.setViewport({ width: 320, height: 568 });
-  await page.waitForSelector('.library-filters select[name="status"]', { visible: true });
   await choose('status', 'draft');
-  assert.equal(await page.$eval('.library-filters select[name="status"]', el => el.selectedOptions[0].text), '草稿');
+  assert.equal(await page.$eval('.library-filters [data-field="status"]', button => button.textContent), '草稿');
   await page.setViewport({ width: 1440, height: 1000 });
   await choose('status', 'all');
   await choose('library-language', 'zh-CN');
@@ -320,8 +325,13 @@ export async function checkControls({ page, click, heading, fill, base, screensh
     };
   });
   await page.locator('.workspace-actions .navigation-refresh[aria-label="刷新内容"][aria-disabled=false]').click();
-  await page.waitForSelector('select[name="library-language"] option[value="en"]:checked');
-  assert.equal(await page.$('select[name="library-language"] option[value="zh-CN"]'), null);
+  const languageFilter = '.library-filters [data-field="library-language"]';
+  await page.waitForFunction(selector => document.querySelector(selector)?.textContent === '英语', {}, languageFilter);
+  await page.locator(languageFilter).click();
+  await page.waitForSelector('.library-filter-menu [data-value="en"][data-state="checked"]');
+  assert.equal(await page.$('.library-filter-menu [data-value="zh-CN"]'), null);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.library-filter-menu', { hidden: true });
   await page.locator(createButton).click();
   assert.equal(await page.$('.creation-dialog [name="create-language"][value="zh-CN"]'), null);
   await page.waitForSelector('.creation-dialog .primary:disabled');

@@ -1,8 +1,8 @@
-import {useTranslation} from '../i18n';
-import {useSaving} from '../save-preferences';
-import { languageName, locale, t } from '../i18n';
+import { Select } from 'radix-ui';
+import { languageName, locale, t, useTranslation } from '../i18n';
+import { nonDraftStatusLabel, useSaving } from '../save-preferences';
 import type { LibraryKind, LibrarySort } from '../library-state';
-import { nonDraftStatusLabel } from '../save-preferences';
+import { Glass } from './glass/glass';
 import { Action } from './design/Controls';
 import Icon from './Icon';
 
@@ -37,27 +37,32 @@ interface SelectProps {
   onSelect(value: string): void;
 }
 
-// Let the selected label wrap without giving up the platform picker or its keyboard behavior.
 function FilterSelect({ name, label, icon, value, tone, options, onSelect }: SelectProps) {
   const selected = options.find((option) => option.value === value);
   return (
-    <label data-field={name} data-tone={tone}>
-      <Icon name={icon} size={16} />
-      <span aria-hidden="true">{selected?.label || label}</span>
-      <Icon name="chevron-down" size={14} />
-      <select
-        name={name}
-        aria-label={label}
-        value={value}
-        onChange={(event) => onSelect(event.currentTarget.value)}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Select.Root value={value} onValueChange={onSelect}>
+      <Select.Trigger data-field={name} data-tone={tone} aria-label={label} disabled={!options.length}>
+        <Icon name={icon} size={16} />
+        <Select.Value>{selected?.label || label}</Select.Value>
+        <Icon name="chevron-down" size={14} />
+      </Select.Trigger>
+      <Select.Portal>
+        <Glass asChild variant="liquid" className="library-filter-menu">
+          <Select.Content position="popper" align="start" sideOffset={6} collisionPadding={8}>
+            <Select.Viewport>
+              {options.map((option) => (
+                <Select.Item key={option.value} value={option.value} data-value={option.value}>
+                  <Select.ItemText>{option.label}</Select.ItemText>
+                  <Select.ItemIndicator>
+                    <Icon name="check" size={16} />
+                  </Select.ItemIndicator>
+                </Select.Item>
+              ))}
+            </Select.Viewport>
+          </Select.Content>
+        </Glass>
+      </Select.Portal>
+    </Select.Root>
   );
 }
 
