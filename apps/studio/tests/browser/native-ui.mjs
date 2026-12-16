@@ -729,7 +729,8 @@ try {
   await page.waitForSelector('.thread-composer .save-button-main');
   assert.equal(await page.$eval('.thread-composer .save-button-main', e => e.textContent), 'Git 分支保存', 'default persists across app restart');
   await page.evaluate(() => [...document.querySelectorAll('.content-row')].find(node => node.textContent.includes('离线文章示例')).click());
-  await page.waitForSelector('.markdown-source');
+  await heading('离线文章示例');
+  await page.waitForSelector('.editor-page:not(.embedded-editor) .markdown-source');
   await click('可视化编辑'); await page.waitForSelector('.vditor-ir [contenteditable="true"]', { timeout: 20000 });
   await page.waitForSelector('#vditor-icon-bold');
   await screenshot('rich-editor-desktop');
