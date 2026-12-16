@@ -326,7 +326,6 @@
   border-radius: var(--studio-radius) var(--studio-radius) 0 0;
 }
 .content-library .search-box,
-.library-filters select,
 .language-switcher select,
 .autosave-control select {
   border-radius: var(--control-radius);

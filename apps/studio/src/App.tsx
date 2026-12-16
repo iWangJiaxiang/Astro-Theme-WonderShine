@@ -892,7 +892,7 @@ function App(props: Props) {
         {data ? (
           <span className="connection">
             <span className="status-dot" />
-            {data?.mode === 'git' ? t('Git 内容仓库') : t('本地站点')}
+            {data?.mode === 'git' ? t('Git 仓库') : t('本地站点')}
           </span>
         ) : null}
         {!mobilePublish && visitSite()}

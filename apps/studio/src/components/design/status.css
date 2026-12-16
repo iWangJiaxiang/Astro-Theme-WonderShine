@@ -87,15 +87,11 @@
 .studio-save-bar[data-active] .save-bar-status {
   min-width: 0;
 }
-.library-filters label[data-tone] {
+.list-card .library-filters button[data-tone] {
   color: var(--status-ink);
   background-color: var(--status-fill);
   border-color: color-mix(in srgb, var(--status-ink) 34%, var(--status-fill));
   font-weight: 600;
-}
-.library-filters label[data-tone] option {
-  color: var(--wjx-fontcolor);
-  background: var(--studio-card);
 }
 @media (forced-colors: active) {
   .badge.status-badge[data-tone] {

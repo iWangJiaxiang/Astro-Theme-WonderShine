@@ -72,8 +72,11 @@
   align-items: stretch;
   gap: 10px;
 }
-.list-card .library-filters label {
-  position: relative;
+.list-card .library-filters button {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--wjx-fontcolor);
+  background: var(--studio-soft);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -81,11 +84,11 @@
   min-height: 44px;
   padding: 6px 8px;
   border: 1px solid transparent;
-  border-radius: var(--control-radius);
+  border-radius: var(--glass-radius-button);
   font-size: 14px;
   overflow-wrap: anywhere;
 }
-.list-card .library-filters label:focus-within {
+.list-card .library-filters button:focus-visible {
   outline: var(--studio-focus-ring);
   outline-offset: 2px;
 }
@@ -106,15 +109,40 @@
   color: var(--wjx-fontcolor);
   cursor: pointer;
 }
-.list-card .library-filters select {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  opacity: 0;
-  font-size: 16px;
+.list-card .library-filters button:is(:hover, [data-state='open']) {
+  border-color: var(--studio-input-line);
 }
-.list-card .library-filters label:hover {
+.library-filter-menu.glass {
+  --glass-liquid-opacity: 96%;
+  z-index: 20;
+  min-width: max(10rem, var(--radix-select-trigger-width));
+  max-width: var(--radix-select-content-available-width);
+  max-height: var(--radix-select-content-available-height);
+  padding: 5px;
+  border-radius: var(--control-radius);
+  box-shadow: var(--studio-overlay-shadow);
+  font-size: .875rem;
+}
+.library-filter-menu [role='option'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--studio-touch-target, 36px);
+  padding: 6px 10px;
+  border-radius: calc(var(--control-radius) - 4px);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.library-filter-menu [role='option'][data-state='checked'] {
+  background: var(--studio-tint);
+  color: var(--studio-choice-ink);
+  font-weight: 600;
+}
+.library-filter-menu [role='option'][data-highlighted] {
   background: var(--studio-soft);
+  outline: 2px solid var(--studio-input-line);
+  outline-offset: -2px;
 }
 .list-card select:hover,
 .content-library .search-box:hover {
@@ -303,7 +331,7 @@
   .list-card .library-filters svg:first-of-type {
     display: none;
   }
-  .list-card .library-filters label {
+  .list-card .library-filters button {
     padding-inline: 2px;
     gap: 4px;
     font-size: 13px;

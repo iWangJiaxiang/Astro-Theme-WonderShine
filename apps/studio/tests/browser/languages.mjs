@@ -1,3 +1,4 @@
+import { chooser } from './controls.mjs';
 import { acceptStudioConfirmations } from './studio-prompts.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
@@ -9,6 +10,7 @@ export async function checkLanguages({ browser, origin, screenshots, base }) {
   await writeFile(fixture + '/index.zh-CN.md', '+++\ntitle="中文版测试"\ndraft=false\n+++\nChinese translation.');
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
+  const choose = chooser(page);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('dialog', dialog => dialog.accept());
@@ -69,7 +71,7 @@ export async function checkLanguages({ browser, origin, screenshots, base }) {
     }
 
     await click('Posts'); await heading('Posts');
-    await page.select('select[name="status"]', 'published');
+    await choose('status', 'published');
     await page.waitForSelector('[data-path="content/articles/language-check/index.md"]'); await page.click('[data-path="content/articles/language-check/index.md"]');
     await page.waitForSelector('.markdown-source');
     assert.equal(await page.$eval('.page-heading h1', el => el.textContent), '标签与分类');

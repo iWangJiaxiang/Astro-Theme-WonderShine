@@ -131,10 +131,6 @@ body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))
 .list-card .library-toolbar {
   background: color-mix(in srgb, var(--studio-card) 38%, transparent);
 }
-.list-card .library-filters label {
-  background: var(--studio-soft);
-  border-radius: var(--glass-radius-button);
-}
 .list-card .content-icon, .media-directory-tree .active {
   background: var(--studio-tint);
   color: color-mix(in srgb, var(--wjx-theme) 70%, var(--wjx-fontcolor));

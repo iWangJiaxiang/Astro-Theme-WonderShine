@@ -1004,7 +1004,7 @@ export const english: Record<string, string> = {
   "主导航": "Main navigation",
   "打开导航": "Open navigation",
   "编辑内容": "Edit content",
-  "Git 内容仓库": "Git repository",
+  "Git 仓库": "Git repo",
   "本地站点": "Local site",
   "切换明暗模式": "Toggle light and dark mode",
   "访问主站": "View site",
