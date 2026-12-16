@@ -228,7 +228,8 @@ export class ContentService {
     }
     const isSection = /\/_index(?:\.[^.]+)?\.md$/.test(path);
     const isCollectionPage = path.startsWith('content/collections/');
-    const bundle = articleBundle(path);
+    const storedPath = current && isArticlePath(path) ? splitDocument(current.text).metadata.path : undefined;
+    const bundle = articleBundle(path, storedPath);
     if (bundle && (changes.path !== undefined || (changes.slug !== undefined && !path.endsWith('/index.md')))) {
       throw new StudioError(400, '不允许修改字段：{path}', { path: changes.path !== undefined ? 'path' : 'slug' });
     }

@@ -1,6 +1,14 @@
-export function articleBundle(path: string) {
+export function articleBundle(path: string, storedPath?: unknown) {
   const match = /^(?:content\/)?articles\/(\d{4})\/([^/]+)\/index(?:\.[A-Za-z0-9-]+)?\.md$/.exec(path);
-  return match ? { year: match[1], folder: match[2] } : undefined;
+  if (!match) return;
+  // Older sites may already organize files by year but use unrelated public URLs.
+  const year = match[1];
+  if (typeof storedPath === 'string' && storedPath) {
+    const route = /^\/?(?:[A-Za-z0-9-]+\/)?articles\/(\d{4})\/([a-z0-9][a-z0-9-]*)\/?$/.exec(storedPath);
+    if (!route || route[1] !== year) return;
+    return { year, folder: match[2], slug: route[2] };
+  }
+  return { year, folder: match[2] };
 }
 
 export function localizedArticlePath(year: string, slug: string, language: string, defaultLanguage: string) {

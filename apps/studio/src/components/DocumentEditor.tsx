@@ -479,7 +479,7 @@ export default function DocumentEditor(props: Props) {
   }
   const article = isArticlePath(props.path);
   const newArticle = props.path.startsWith(newArticleDirectory);
-  const yearlyArticle = newArticle || !!articleBundle(props.path);
+  const yearlyArticle = newArticle || !!articleBundle(props.path, snapshot.baseline.path);
   const defaultArticle = yearlyArticle && props.path.endsWith('/index.md');
   const series = newArticle ? collectionChoices(snapshot.topicItems, true, snapshot.documentLanguage) : [];
 
@@ -1930,7 +1930,7 @@ export default function DocumentEditor(props: Props) {
           <div aria-label={t('动态设置')} className="composer-tools">
             <ImageAction mode={snapshot.mode} compact busy={snapshot.busy} onImage={chooseImage} />
             <ChoiceSelect
-              compact
+              compact="toolbar"
               icon="tag"
               {...termCreation('taxonomies.tags')}
               value={snapshot.values['taxonomies.tags'] || []}
@@ -1950,7 +1950,7 @@ export default function DocumentEditor(props: Props) {
             <SelectionField
               {...derived.topicSelection}
               multiple
-              compact
+              compact="toolbar"
               icon="hash"
               value={snapshot.values['extra.topics'] || []}
               options={derived.topicChoices}
@@ -2318,7 +2318,7 @@ export default function DocumentEditor(props: Props) {
           title={String(snapshot.values.title || '')}
           text={snapshot.aiSource}
           language={snapshot.documentLanguage}
-          path={props.path}
+          path={destination()}
           onWorking={($event) => {
             update({ aiWorking: $event });
           }}

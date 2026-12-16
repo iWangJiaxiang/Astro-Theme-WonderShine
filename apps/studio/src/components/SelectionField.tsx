@@ -25,7 +25,7 @@ type Props = {
   disabled?: boolean;
   hint?: string;
   preview?: string;
-  compact?: boolean;
+  compact?: boolean | 'toolbar';
   inlineAction?: boolean;
   anchored?: boolean;
   icon?: string;
@@ -176,6 +176,7 @@ export default function SelectionField(props: Props) {
     setOpened(true);
   }
   const inlineAction = props.multiple && props.inlineAction;
+  const toolbar = props.compact === 'toolbar';
   const isInline = !inlineAction && !props.anchored && !props.compact && !props.createOption && options.length <= 5;
   function fieldTarget(confirmed?: string, index = 0) {
     let target: HTMLElement | null | undefined = trigger.current;
@@ -325,13 +326,13 @@ export default function SelectionField(props: Props) {
         'choice-inline-action': inlineAction,
         'choice-multiple': props.multiple,
         'choice-preview-field': props.preview,
-        'choice-compact': props.compact,
+        'choice-compact': !!props.compact,
       })}
     >
       <span
         id={`${id}-label`}
         className={classes({
-          'sr-only': props.compact,
+          'sr-only': !!props.compact,
         })}
       >
         {props.label}
@@ -385,7 +386,7 @@ export default function SelectionField(props: Props) {
               ? compactValues.map((value) => plainLabel(value)).join(t('、'))
               : undefined
           }
-          className={props.compact ? 'composer-tool choice-trigger' : 'secondary choice-trigger'}
+          className={toolbar ? 'composer-tool choice-trigger' : 'secondary choice-trigger'}
           onClick={() => {
             open();
           }}
@@ -401,7 +402,7 @@ export default function SelectionField(props: Props) {
             </span>
           ) : props.compact ? (
             <Fragment>
-              {props.icon ? <Icon name={props.icon} size={17} /> : null}
+              {props.icon ? <Icon name={props.icon} size={toolbar ? 17 : 16} /> : null}
               <span id={`${id}-value`} className="choice-value">
                 {compactValues.length
                   ? compactValues.map((value, index) => (
@@ -434,7 +435,7 @@ export default function SelectionField(props: Props) {
               {props.compact && props.multiple && selected.length > 0 && (
                 <span className="choice-count">{selected.length}</span>
               )}
-              {!props.compact && <Icon name="more" size={16} />}
+              {!toolbar && <Icon name="more" size={16} />}
             </span>
           )}
         </Action>

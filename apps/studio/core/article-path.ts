@@ -43,8 +43,9 @@ export async function articleRoutes(
   const { sourceLanguage, translationKey } = translationLocation(path, defaultLanguage, languages);
   const isDefault = sourceLanguage === defaultLanguage;
   const source = await repository.read(translationKey);
-  const previousSlug = source && splitDocument(source.text).metadata.slug;
-  const selected = isDefault ? requestedSlug : previousSlug;
+  const metadata = source && splitDocument(source.text).metadata;
+  const previousSlug = metadata?.slug ?? articleBundle(translationKey, metadata?.path)?.slug;
+  const selected = isDefault ? requestedSlug ?? previousSlug : previousSlug;
   const candidate = selected || slugify(bundle.folder).slice(0, 200).replace(/-+$/, '');
   if (!validArticleSlug(candidate)) {
     throw new StudioError(400, '请输入单个有效的网址标识，例如 first-song');
