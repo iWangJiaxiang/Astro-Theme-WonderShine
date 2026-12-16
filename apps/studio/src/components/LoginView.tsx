@@ -140,7 +140,7 @@ export default function LoginView({ expired = false }: { expired?: boolean }) {
               </a>
             </>
           ) : null}
-          {!methods && !error ? <LoadingState label="正在连接管理中心…" compact /> : null}
+          {!methods && !error ? <LoadingState label="正在连接管理中心…" layout="login" /> : null}
           <details className="login-help">
             <ContentGroupSummary>{t('首次使用或无法登录？')}</ContentGroupSummary>
             <DebugSettings />

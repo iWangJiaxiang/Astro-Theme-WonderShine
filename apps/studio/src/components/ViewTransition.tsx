@@ -20,10 +20,14 @@ export default function ViewTransition({ viewId, mode, children }: Props) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const offset = Math.sign(depth[mode] - depth[from.mode]) * 6;
-    const animation = animate(scope.current, {
-      opacity: [0.72, 1],
-      ...(offset && { transform: [`translateX(${offset}px)`, "none"] }),
-    }, { duration: 0.15, ease: "easeOut" });
+    const animation = animate(
+      scope.current,
+      {
+        opacity: [0.68, 1],
+        ...(offset && { transform: [`translateX(${offset}px)`, "none"] }),
+      },
+      { duration: offset ? 0.26 : 0.22, ease: [0.22, 0.75, 0.3, 1] },
+    );
     return () => animation.cancel();
   }, [viewId, mode, scope, animate]);
 

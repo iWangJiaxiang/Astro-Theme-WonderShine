@@ -106,7 +106,7 @@ export function LibraryList(props: ListProps) {
           </div>
         )}
       </div>
-      {loading && <LoadingState label="正在读取内容…" compact={false} />}
+      {loading && !total && <LoadingState label="正在读取内容…" layout="list" />}
       {!loading && !failed && !total && (
         <div className="empty-state">
           <Icon name={filtered ? 'search' : 'book'} size={32} />

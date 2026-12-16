@@ -250,6 +250,21 @@ function DeleteExample() {
 }
 export const Confirmation: Story = { name: '删除范围与确认', render: () => <DeleteExample /> };
 
+export const Loading = {
+  name: '启动页与骨架屏',
+  render: (args: React.ComponentProps<typeof LoadingState>) => <LoadingState {...args} />,
+  args: { layout: 'launch', label: '正在打开创作中心…', compact: false },
+  argTypes: {
+    layout: {
+      control: 'select',
+      options: [
+        'launch', 'menu', 'language', 'recent', 'list', 'media', 'editor',
+        'detail', 'text', 'settings', 'fields', 'workspace', 'login',
+      ],
+    },
+  },
+};
+
 function StatusExample() {
   const [state, setState] = useState('加载中');
   return (

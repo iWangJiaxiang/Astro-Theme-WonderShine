@@ -75,7 +75,7 @@ export default function LocalizedSettings(props: Props) {
         </Action>
       </>
     );
-  if (!languages) return <LoadingState label="正在加载站点…" compact />;
+  if (!languages) return <LoadingState label="正在加载站点…" layout="settings" />;
 
   return (
     <SettingsView

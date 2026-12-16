@@ -211,7 +211,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
     {!pending && operationNotice}
     {busy && (status
       ? <p role="status" className="muted small">{t(stage)}</p>
-      : <div className="card"><LoadingState label={stage} compact={false} /></div>)}
+      : <LoadingState label={stage} layout="workspace" />)}
     {status && <div className="card workspace-sync-card"><h2>{status.branch}</h2>
       <dl className="workspace-status-grid"><div><dt>{t('本地修改')}</dt><dd>{status.changes}</dd></div><div><dt>{t('待推送提交')}</dt><dd>{status.ahead}</dd></div><div><dt>{t('远端新提交（上次获取）')}</dt><dd>{status.behind}</dd></div></dl>
         {status.diverged && status.canMerge && <p>{t(mergeNotice)}</p>}

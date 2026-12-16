@@ -1,5 +1,6 @@
 import { Action } from '../src/components/design/Controls';
 import {useTranslation} from '../src/i18n';
+import LoadingState from '../src/components/LoadingState';
 import SaveBar from "../src/components/SaveBar";
 import { Toast } from "../src/components/Toast";
 import { NavigationRefresh } from "../src/navigation-refresh";
@@ -37,7 +38,11 @@ export function NativeAiSettings({ onDirty }: { onDirty?: (dirty: boolean) => vo
     <NavigationRefresh label="刷新页面" busy={loading || busy} blocked={dirty} onRefresh={() => setAttempt(value => value + 1)} />
     <div className="page-heading"><h1>{t('客户端 API 设置')}</h1></div>
     {error && <ErrorNotice source="NativeAiSettings" message={error} />}{notice && <Toast inline key={notice}>{t(notice)}</Toast>}
-    {!settings ? loading ? <p role="status">{t('正在读取内容…')}</p> : <button onClick={() => setAttempt(value => value + 1)}>{t('重试')}</button> : <form className="card native-ai-form" onSubmit={save}>
+    {!settings && loading && <LoadingState label="正在读取配置…" layout="fields" />}
+    {!settings && !loading && (
+      <button onClick={() => setAttempt(value => value + 1)}>{t('重试')}</button>
+    )}
+    {settings && <form className="card native-ai-form" onSubmit={save}>
       <fieldset disabled={busy || loading}>
         <legend className="sr-only">{t('接口与模型')}</legend>
         <div className="native-ai-credentials">

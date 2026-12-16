@@ -290,7 +290,13 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     }
     return false;
   }), [busy, resuming, connection, showForm, records.length]);
-  if (resuming) return <main className="native-connect"><LoadingState label="正在打开工作区…" compact /></main>;
+  if (resuming) {
+    return (
+      <main className="native-connect">
+        <LoadingState label="正在打开工作区…" layout="launch" />
+      </main>
+    );
+  }
   return <main className="native-connect">{prompt}<section className="card connection-card">
     <header className="connection-titlebar">
       <h1 ref={connectionHeading} tabIndex={-1}>{t('连接创作工作区')}</h1>

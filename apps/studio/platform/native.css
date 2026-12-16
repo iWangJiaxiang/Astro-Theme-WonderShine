@@ -26,7 +26,17 @@
 .native-connect .field { gap:.35rem;display:flex;flex-direction:column;align-items:stretch }
 .native-connect .field input,.native-connect .field select { width:100% }
 @media(max-width:600px) { .native-connect { padding:1rem }.native-connect .card{padding:1.25rem}.native-connect .connection-fields{grid-template-columns:1fr} }
-.native-change-connection { position:fixed;top:1rem;left:1rem;z-index:100 }
+.native-change-connection {
+  position: fixed;
+  top: max(1rem, env(safe-area-inset-top));
+  left: max(1rem, env(safe-area-inset-left));
+  z-index: 103;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .native-shell:has(.loading-panel[data-layout='launch']) .native-change-connection:not(:focus-visible) {
+    animation: studio-enter 160ms ease-out 500ms backwards;
+  }
+}
 
 /* Group credentials, models and actions without repeating section captions. */
 section.native-ai-settings { max-width: 960px; }

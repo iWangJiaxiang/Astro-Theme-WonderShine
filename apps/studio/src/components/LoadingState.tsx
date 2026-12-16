@@ -3,31 +3,184 @@ import { Skeleton, Spinner } from '@radix-ui/themes';
 import { useTranslation } from '../i18n';
 import './LoadingState.css';
 
-export default function LoadingState({ label, compact = false }: { label: string; compact?: boolean }) {
+type Layout =
+  | 'launch'
+  | 'recent'
+  | 'list'
+  | 'media'
+  | 'editor'
+  | 'detail'
+  | 'text'
+  | 'settings'
+  | 'fields'
+  | 'workspace'
+  | 'login'
+  | 'menu'
+  | 'language';
+
+interface Props {
+  label: string;
+  layout?: Layout;
+  compact?: boolean;
+}
+
+function Fields({ count }: { count: number }) {
+  return (
+    <div className="skeleton-fields">
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index}>
+          <Skeleton width="32%" height="12px" />
+          <Skeleton height="42px" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Placeholder({ layout }: { layout: Exclude<Layout, 'launch'> }) {
+  switch (layout) {
+    case 'language':
+      return <Skeleton className="skeleton-language" height="36px" />;
+    case 'menu':
+      return [68, 52, 76].map((width) => <Skeleton key={width} width={width + '%'} height="14px" />);
+    case 'login':
+      return (
+        <>
+          <Fields count={2} />
+          <Skeleton height="48px" />
+        </>
+      );
+    case 'workspace':
+      return (
+        <div className="card skeleton-card">
+          <Skeleton width="24%" height="20px" />
+          <div className="skeleton-stats">
+            {[1, 2, 3].map((index) => (
+              <div key={index}>
+                <Skeleton width="64%" height="12px" />
+                <Skeleton width="36%" height="28px" />
+              </div>
+            ))}
+          </div>
+          <Fields count={1} />
+        </div>
+      );
+    case 'settings':
+    case 'fields':
+      return (
+        <>
+          {layout === 'settings' && (
+            <div className="card skeleton-heading">
+              <Skeleton width="26%" height="21px" />
+              <Skeleton width="22%" height="36px" />
+            </div>
+          )}
+          <div className="card skeleton-card">
+            <Skeleton width="18%" height="18px" />
+            <Fields count={6} />
+            <Skeleton height="88px" />
+          </div>
+        </>
+      );
+    case 'media':
+      return (
+        <div className="media-grid">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div key={index}>
+              <Skeleton className="skeleton-thumbnail" />
+              <Skeleton width="72%" height="12px" />
+              <Skeleton width="38%" height="10px" mt="2" />
+            </div>
+          ))}
+        </div>
+      );
+    case 'editor':
+    case 'detail':
+      return (
+        <>
+          {layout === 'editor' && (
+            <div className="skeleton-heading">
+              <Skeleton width="46%" height="22px" />
+              <Skeleton width="18%" height="36px" />
+            </div>
+          )}
+          <Skeleton className="skeleton-language" height="36px" />
+          <div className="skeleton-columns">
+            <div className="card skeleton-card">
+              <Skeleton className="skeleton-intro" width="54%" height="24px" />
+              {layout === 'editor' && (
+                <>
+                  <Skeleton className="skeleton-intro" height="88px" />
+                  <Skeleton height="38px" />
+                </>
+              )}
+              <Placeholder layout="text" />
+            </div>
+            <div className="card skeleton-card">
+              <Skeleton width="45%" height="18px" />
+              <Fields count={3} />
+            </div>
+          </div>
+        </>
+      );
+    case 'text':
+      return (
+        <div className="skeleton-text">
+          {[84, 96, 73, 91, 46].map((width) => (
+            <Skeleton key={width} width={width + '%'} height="12px" />
+          ))}
+        </div>
+      );
+    case 'recent':
+    case 'list': {
+      const widths = layout === 'recent' ? [54, 78, 46] : [50, 71, 41, 62];
+      return widths.map((width) => (
+        <div className="skeleton-row" key={width}>
+          <Skeleton className="skeleton-icon" width="38px" height="40px" />
+          <div>
+            <Skeleton width={width + '%'} height="15px" />
+            <Skeleton width="34%" height="10px" />
+          </div>
+          <Skeleton width="48px" height="22px" />
+        </div>
+      ));
+    }
+  }
+}
+
+export default function LoadingState({ label, layout = 'list', compact = false }: Props) {
   const t = useTranslation();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), 8000);
     return () => clearTimeout(timer);
   }, []);
-  return (
-    <div className={compact ? 'loading-panel compact' : 'loading-panel'}>
-      <div role="status" aria-live="polite" className="loading-caption">
-        <Spinner className="loading-spinner" size="3" />
-        <div>
-          <strong>{t(label)}</strong>
-          <p>{t(slow ? '加载比平时久一些，仍在等待服务器响应。' : '首次打开可能需要稍等片刻。')}</p>
+
+  if (layout === 'launch') {
+    return (
+      <div className="loading-panel" data-layout="launch">
+        <div role="status" className={slow ? 'loading-caption' : 'sr-only'}>
+          {slow ? t('加载比平时久一些，仍在等待服务器响应。') : t(label)}
         </div>
       </div>
-      {!compact && <div aria-hidden="true" className="loading-skeleton">
-        {[1, 2, 3].map(row => <div className="skeleton-row" key={row}>
-          <Skeleton width="38px" height="38px" />
-          <div>
-            <Skeleton width="66%" height="12px" />
-            <Skeleton width="38%" height="9px" />
-          </div>
-        </div>)}
-      </div>}
+    );
+  }
+
+  const showCaption = compact || slow;
+  return (
+    <div className={compact ? 'loading-panel compact' : 'loading-panel'} data-layout={layout}>
+      <div role="status" className={showCaption ? 'loading-caption' : 'sr-only'}>
+        {showCaption && <Spinner className="loading-spinner" size="2" />}
+        <div>
+          <strong>{t(label)}</strong>
+          {slow && <p>{t('加载比平时久一些，仍在等待服务器响应。')}</p>}
+        </div>
+      </div>
+      {!compact && (
+        <div aria-hidden="true" className="loading-skeleton">
+          <Placeholder layout={layout} />
+        </div>
+      )}
     </div>
   );
 }

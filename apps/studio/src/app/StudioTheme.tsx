@@ -1,4 +1,5 @@
 import { Toaster } from '../components/glass/toaster';
+import { BrandMark } from '../components/design/BrandMark';
 import { GlassEffects } from '../components/glass/glass-effects';
 import { Theme } from '@radix-ui/themes';
 import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -93,6 +94,14 @@ function DeviceTheme({ children, preview }: { children: ReactNode; preview?: 'li
         radius="medium" panelBackground="solid" hasBackground={false}>
         <GlassEffects />
         <Toaster>{children}</Toaster>
+        {/* One continuous animation across lazy import, workspace restore and session check. */}
+        <div className="studio-launch" aria-hidden="true">
+          <div className="launch-brand">
+            <BrandMark />
+            <span>WonderShine <span>Studio</span></span>
+            <div className="launch-track" />
+          </div>
+        </div>
       </Theme>
     </AppearanceContext.Provider>
   );

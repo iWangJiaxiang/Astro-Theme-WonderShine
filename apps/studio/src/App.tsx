@@ -627,7 +627,7 @@ function App(props: Props) {
     return (
       <div className={more ? 'more-groups' : 'sidebar-navigation'}>
         <StudioMenu current={view} groups={studioMenuGroups(data)} more={more} onNavigate={navigate} />
-        {loadingSite && !data && <LoadingState label="正在加载站点…" compact />}
+        {loadingSite && !data && <LoadingState label="正在加载站点…" layout="menu" />}
         <div className="preference-group">
           <details className="studio-preferences" open={more || view === 'appearance' || undefined}>
             <ContentGroupSummary>{t('界面设置')}</ContentGroupSummary>
@@ -904,7 +904,7 @@ function App(props: Props) {
   return (
     <Fragment>
       {checking ? (
-        <LoadingState label="正在打开创作中心…" />
+        <LoadingState label="正在打开创作中心…" layout="launch" />
       ) : !session.value ? (
         <LoginView />
       ) : (
@@ -1019,7 +1019,10 @@ function App(props: Props) {
                     </ErrorNotice>
                   ) : null}
                   <RefreshHost.Provider value={refreshHost}>
-                    <ViewTransition viewId={document?.path ?? view} mode={document?.mode ?? 'section'}>
+                    <ViewTransition
+                      viewId={document?.path ?? (view === 'collection' ? collectionFolder : view)}
+                      mode={document?.mode ?? 'section'}
+                    >
                       {document?.mode === 'detail' ? (
                         <ThreadDetail
                           ref={attachEditor}

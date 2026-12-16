@@ -160,7 +160,7 @@ export default function ThreadDetail(props: Props) {
         ) : null}
       </div>
       {loading ? (
-        <LoadingState label="正在载入文稿…" />
+        <LoadingState label="正在载入文稿…" layout="detail" />
       ) : error ? (
         <ErrorNotice source="ThreadDetail" message={error}>
           {' '}
