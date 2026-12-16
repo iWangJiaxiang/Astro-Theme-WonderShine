@@ -4,6 +4,8 @@
    ======================================== */
 
 :root {
+    --layout-max-width: 1400px;
+    --layout-gutter: 1.5rem;
     --offset: 0px;
     --wjx-white: #fff;
     --wjx-white-op: rgba(255, 255, 255, 0.2);

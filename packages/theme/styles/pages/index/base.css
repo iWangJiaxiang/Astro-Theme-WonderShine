@@ -1,9 +1,9 @@
 /* 首页顶部banner区域 */
 #home_top {
-    max-width: 1400px;
+    max-width: var(--layout-max-width);
     margin: auto;
     margin-top: .5rem;
-    padding: 0 1.5rem
+    padding: 0 var(--layout-gutter);
 }
 
 @media screen and (max-width: 768px) {
@@ -297,7 +297,6 @@
 }
 .home-thread-meta time { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
 .home-thread-meta span { color: #ffffffbf; font-size: 12.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
-.home-thread-meta:hover span { color: white; }
 .home-threads .home-thread {
     display: block;
     margin-top: 8px;
