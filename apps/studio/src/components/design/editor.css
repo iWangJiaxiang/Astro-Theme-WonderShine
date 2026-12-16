@@ -48,16 +48,6 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
   flex-wrap: wrap;
   gap: 8px 12px;
 }
-.editor-page .language-add-toggle {
-  flex: 0 1 auto;
-  gap: 10px;
-  font-size: 13px;
-  padding-inline: 10px;
-  border-radius: var(--control-radius);
-}
-.editor-page .language-add-toggle:hover {
-  background: var(--studio-tint);
-}
 .editor-page .language-version-create {
   padding: 16px;
   background: var(--studio-card);

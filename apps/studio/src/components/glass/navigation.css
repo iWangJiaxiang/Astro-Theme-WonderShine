@@ -1,7 +1,7 @@
 /* Keep the safe area and the gap inside the sticky box. Its initial and pinned
    positions are identical, and the save heading shares the same clearance. */
 html:has(.topbar) {
-  --bar-inset: max(16px, env(safe-area-inset-top));
+  --bar-inset: max(16px, var(--native-window-inset, 0px), env(safe-area-inset-top));
   --bar-target: 38px;
   --bar-padding: 4px;
   --bar-gap: 10px;
@@ -133,7 +133,7 @@ body:has(.media-dialog[open]) .topbar .navigation-refresh { visibility: hidden; 
 @media (max-width: 1180px), (any-pointer: coarse) {
   html:has(.topbar) {
     --bar-target: max(44px, var(--studio-touch-target, 44px));
-    --bar-inset: max(8px, env(safe-area-inset-top));
+    --bar-inset: max(8px, var(--native-window-inset, 0px), env(safe-area-inset-top));
     --bar-gap: 6px;
   }
   .topbar .connection { display: none; }

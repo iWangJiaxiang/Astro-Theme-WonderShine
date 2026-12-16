@@ -3,29 +3,26 @@
 .workspace-status-grid dt { flex: 1; color: var(--studio-muted); font-size: .85rem; overflow-wrap: anywhere; }
 .workspace-status-grid dd { margin:.25rem 0 0;font-size:1.625rem;font-weight:650;font-variant-numeric:tabular-nums }
 .workspace-panel .field { margin-block: 20px 12px; }
-.native-connect { min-height:100vh;display:grid;place-items:center;padding:2rem;background:var(--wjx-background) }
-.native-connect .card { width:min(100%,680px);padding:2rem }
-.native-connect h1 { margin:.5rem 0 }
-.workspace-chooser { display:grid;gap:.75rem;margin:1rem 0 }
-.workspace-record { display:grid;gap:.5rem;padding:.75rem;border:1px solid var(--border,#ddd);border-radius:.75rem;min-width:0 }
-.workspace-record small { overflow-wrap:anywhere;color:var(--studio-muted) }
-.workspace-record .row { flex-wrap:wrap; gap:6px }
-.workspace-record > .row { align-items: flex-start; }
-.record-management { flex: 1 1 8rem; min-width: 0; }
-.record-management > summary { min-height: var(--studio-touch-target, 44px); align-content: center; padding-inline: 8px; color: var(--studio-muted); font-size: 13px; cursor: pointer; }
-.workspace-record strong { overflow-wrap:anywhere }
-.workspace-record button, .workspace-chooser > .secondary, .connection-footer .connection-service { padding:6px 12px; border:1px solid var(--studio-line); border-radius:6px; font-size:13px; background:var(--studio-card); }
-.workspace-record .secondary, .workspace-chooser > .secondary { color:var(--wjx-theme); background:var(--form-surface); }
-.workspace-record .danger { color:var(--wjx-danger, #b73443); }
-.archived-workspaces > summary, .connection-about > summary { align-content:center; min-height:36px; }
-.connection-about { flex: 1 1 max-content; min-width: 0; }
-.connection-about[open] .native-update-controls { justify-content:flex-start; }
-.workspace-record button { min-height:44px }
+/* The system window buttons sit over the WebView on macOS. */
+html[data-native-platform='macos'] {
+  --native-window-inset: 32px;
+  overscroll-behavior-y: none;
+}
+.native-window-drag {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 28px;
+  z-index: 50;
+  user-select: none;
+  -webkit-user-select: none;
+}
+html[data-native-platform='macos'] .sidebar.glass { top: var(--native-window-inset); }
+html[data-native-platform='macos'] .native-change-connection { top: var(--native-window-inset); }
+
 .native-connect form { display:grid;gap:1rem;margin-top:1.5rem }
 .native-connect .connection-fields { display:grid;grid-template-columns:1fr 1fr;gap:1rem }
-.native-connect .field { gap:.35rem;display:flex;flex-direction:column;align-items:stretch }
+.native-connect .field:not(.form-switch) { gap: .35rem; }
 .native-connect .field input,.native-connect .field select { width:100% }
-@media(max-width:600px) { .native-connect { padding:1rem }.native-connect .card{padding:1.25rem}.native-connect .connection-fields{grid-template-columns:1fr} }
 .native-change-connection {
   position: fixed;
   top: max(1rem, env(safe-area-inset-top));
@@ -50,9 +47,6 @@ section.native-ai-settings { max-width: 960px; }
 .native-ai-actions { border-top: 1px solid var(--studio-line); margin-top: 24px; padding-top: 20px; justify-content: flex-end; gap: 12px; }
 .native-ai-actions > span { margin-right: auto; }
 .native-ai-disclosure { margin: 16px 0 0; }
-.connection-modes { display: flex; gap: 4px; margin-top: 24px; padding: 4px; background: var(--form-surface); border-radius: 10px; }
-.connection-modes button { flex: 1; min-height: 40px; padding: 8px 12px; border-radius: 7px; font-size: 13px; }
-.connection-modes button[aria-pressed=true] { background: var(--studio-card); color: var(--studio-choice-ink); box-shadow: 0 1px 4px #0000000d; font-weight: 600; }
 .connection-storage-note { margin: 20px 0 0; }
 .workspace-panel .workspace-sync-card { padding: 28px; }
 /* Keep the heading from covering fields during reverse keyboard navigation. */
@@ -104,28 +98,159 @@ section.native-ai-settings { max-width: 960px; }
   .workspace-panel .workspace-sync-actions > button.ws-action { flex-grow: 1; }
 }
 
-/* Folder and URL are the primary actions; credentials stay in a disclosure. */
-.native-connect { padding: 32px 20px; align-items: center; }
-.native-connect .connection-card {
-  width: min(100%, 620px);
-  min-width: 0;
-  padding: 32px;
-  /* Keep the narrow launch-screen gutters the same color as the safe areas. */
-  box-shadow: inset 0 0 0 1px var(--studio-line);
+/* Keep the first-run controls and saved workspaces on the same material. */
+.native-connect {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 36px 20px;
 }
-.connection-brand { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; color: var(--studio-muted); font-size: 13px; }
-.native-connect h1 { margin: 24px 0 0; font-size: var(--studio-page-title); line-height: 1.3; }
-.native-connect .connection-modes { margin-top: 24px; }
-.connection-modes button { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.native-connect:has(> .loading-panel) { background: var(--wjx-background); }
+.connection-card {
+  width: min(100%, 560px);
+  min-width: 0;
+  padding: clamp(20px, 4vw, 30px);
+}
+.connection-brand {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  color: var(--studio-muted);
+}
+.connection-brand .brand-mark {
+  grid-area: 1 / 1;
+  margin-top: 3px;
+  pointer-events: none;
+}
+.connection-brand .language-switcher {
+  grid-area: 1 / 2;
+  justify-self: end;
+  margin-top: 2px;
+}
+.connection-brand .language-switcher select { border-radius: var(--glass-radius-button); }
+.connection-about {
+  grid-area: 1 / 1 / 2 / -1;
+  min-width: 0;
+}
+.connection-about > summary {
+  width: fit-content;
+  max-width: calc(100% - 122px);
+  padding-inline-start: 48px;
+  min-height: 44px;
+  gap: 5px;
+  color: var(--wjx-fontcolor);
+  font-weight: 600;
+}
+.connection-about .content-group-title { overflow-wrap: normal; }
+.connection-settings.glass {
+  margin-top: 12px;
+  padding: 12px 16px 6px;
+  border-radius: var(--control-radius);
+  box-shadow: none;
+}
+.connection-settings .native-update-controls { justify-content: start; background: transparent; }
+.connection-settings .debug-settings {
+  margin-top: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--studio-line);
+}
+.native-version {
+  display: block;
+  font-size: .75rem;
+  color: var(--studio-muted);
+}
+.connection-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block: 22px 16px;
+}
+.connection-titlebar h1 {
+  margin: 0;
+  font-size: var(--studio-page-title);
+  line-height: 1.35;
+  color: var(--wjx-fontcolor);
+}
+.connection-titlebar .page-back { min-width: 0; max-width: 40%; }
+.connection-modes {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--glass-radius-button);
+}
+.connection-modes .ws-action { flex: 1; min-width: 0; padding-inline: 6px; }
+.connection-modes [aria-pressed=false], .connection-footer .connection-service { color: var(--studio-muted); }
+
+.workspace-chooser { display: grid; gap: 12px; margin-top: 18px; }
+.workspace-record.glass {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 16px 16px 6px;
+  border-radius: 18px;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.workspace-record > svg { color: var(--studio-muted); }
+.record-description { display: grid; gap: 3px; }
+.record-description strong { font-size: .9375rem; }
+.record-description small { color: var(--studio-muted); }
+.record-management { grid-column: 2 / -1; min-width: 0; }
+.record-management > summary {
+  width: fit-content;
+  gap: 4px;
+  color: var(--studio-muted);
+  font-size: .8125rem;
+}
+.record-management .row { gap: 4px; }
+.archived-workspaces .workspace-record { margin-block-start: 8px; }
+.connection-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block-start: 6px;
+}
+.connection-card > .connection-footer { justify-content: center; margin-top: 12px; }
+@media (max-width: 490px) {
+  .workspace-record.glass {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 14px;
+    gap: 10px 12px;
+  }
+  .workspace-record > svg { display: none; }
+  .record-description { grid-column: 1 / -1; }
+  .record-management { grid-column: 2; }
+  .record-management[open] { grid-column: 1 / -1; }
+  .connection-footer { justify-content: center; }
+}
+@media (max-width: 410px) {
+  .connection-brand .brand-mark { display: none; }
+  .connection-about > summary { padding-inline-start: 0; font-size: .8125rem; }
+  .connection-modes .ws-action { font-size: .8125rem; }
+}
+@media (max-width: 370px) {
+  .workspace-record.glass { grid-template-columns: minmax(0, 1fr); row-gap: 6px; padding-bottom: 6px; }
+  .record-management { grid-column: 1; justify-self: center; }
+  .record-management summary { margin-inline: auto; }
+  .record-management .row { justify-content: center; }
+}
 .native-connect .connection-form-fields { display: grid; gap: 20px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .native-connect .field { min-width: 0; margin: 0; }
+.native-connect .form-switch { display: grid; }
 .native-connect .field > span { font-size: 13px; }
 .native-connect .field input, .native-connect .field select { min-width: 0; max-width: 100%; min-height: 42px; }
-.native-connect .checkbox-field { flex-direction: row; align-items: center; gap: 9px; min-height: 36px; cursor: pointer; }
-.native-connect .checkbox-field input { width: 17px; min-height: 0; padding: 0; }
 .connection-folder { min-width: 0; }
-.folder-picker { width: 100%; min-height: 154px; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; background: var(--form-surface); border: 1px dashed var(--studio-line); border-radius: 12px; color: var(--wjx-fontcolor); }
-.folder-picker:hover, .folder-picker:focus-visible { border-color: var(--wjx-theme); background: color-mix(in srgb, var(--wjx-theme) 5%, var(--studio-card)); }
+.connection-folder .folder-picker {
+  width: 100%;
+  min-height: 140px;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: var(--studio-radius);
+}
 .folder-picker > span { max-width: 100%; overflow-wrap: anywhere; }
 .folder-picker-action { font-size: 12px; color: var(--wjx-theme); }
 .selected-repository { display: flex; align-items: start; gap: 12px; margin-top: 12px; font-size: 12px; color: var(--studio-muted); }
@@ -134,13 +259,9 @@ section.native-ai-settings { max-width: 960px; }
 .connection-options { border-top: 1px solid var(--studio-line); padding-top: 14px; min-width: 0; }
 .connection-options summary { cursor: pointer; font-size: 13px; font-weight: 500; padding: 4px 0; }
 .connection-option-fields { display: grid; gap: 16px; margin-top: 16px; }
-.connection-footer { display: flex; justify-content: center; border-top: 1px solid var(--studio-line); margin-top: 24px; padding-top: 16px; }
-.connection-service { display: inline-flex; align-items: center; gap: 8px; color: var(--studio-muted); font-size: 13px; }
 @media (max-width: 600px) {
-  .native-connect { padding: 20px 16px; }
-  .native-connect .connection-card { padding: 24px 20px; }
+  .native-connect { padding: var(--native-window-inset, 20px) 16px 20px; }
   .native-connect .connection-fields { grid-template-columns: 1fr; gap: 16px; }
-  .native-connect h1 { margin-top: 20px; }
 }
 
 .connection-progress { display: grid; gap: 8px; min-width: 0; }
@@ -175,8 +296,6 @@ section.native-ai-settings { max-width: 960px; }
 
 .account-login-buttons > button:only-child { grid-column: 1 / -1; }
 
-.workspace-chooser .workspace-record { gap: 4px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--studio-line); border-radius: 0; }
-
 .workspace-confirm .destructive { color: #fff; background: #b7283c; }
 .workspace-file-list ul { font-size: .8125rem; line-height: 1.6; }
 .native-ai-settings .native-ai-disclosure, .legacy-recovery { color: var(--studio-muted); font-size: .8125rem; }
@@ -187,13 +306,3 @@ section.native-ai-settings { max-width: 960px; }
 .merge-file { display: grid; gap: 6px; margin-block: 14px; }
 .merge-file code { overflow-wrap: anywhere; }
 .merge-file select { width: 100%; min-height: var(--studio-touch-target, 44px); }
-
-.connection-titlebar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(52%) minmax(0, 1fr);
-  align-items: center;
-  gap: 6px;
-}
-.connection-titlebar h1 { grid-area: 1 / 2; margin: 0; text-align: center; color: var(--wjx-fontcolor); }
-.connection-titlebar .page-back { grid-area: 1 / 1; min-width: 0; max-width: 100%; justify-self: start; }
-.connection-utilities { margin-block: 12px; }

@@ -4,6 +4,8 @@
   min-height: var(--studio-touch-target, 40px);
   line-height: 1.5;
 }
+.content-group-summary > svg { color: var(--studio-muted); }
+details[open] > .content-group-summary > svg { transform: rotate(180deg); }
 .content-group-action {
   white-space: nowrap;
   font-weight: 500;

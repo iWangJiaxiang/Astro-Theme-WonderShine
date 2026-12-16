@@ -259,7 +259,6 @@ function measure({ name, action, target, targetText, ready, readyText }, done) {
 }
 
 const firstRun = [
-  ['workspace-open', { action: 'click', target: '.native-connect button[type=submit]', ready: 'main h1', readyText: '今天，写点什么？' }],
   ['dashboard-articles', { ready: 'main .content-row' }],
   ['article-list', { action: 'click', target: '#studio-navigation button', targetText: '文章', ready: '.content-library .content-row' }],
   ['article-open', { action: 'click', target: '.content-library .content-row', ready: '.markdown-source' }],
@@ -310,7 +309,25 @@ async function session(binary, kind, tag, body) {
     }
     try {
       await call(observe);
-      const startup = await step('connection-visible', { ready: '.native-connect h1' });
+      // Comparisons can include older binaries that still start at the chooser.
+      const startup = await step('connection-visible', { ready: '.native-connect h1, .studio-shell main h1' });
+      if (kind !== 'seed') {
+        const needsSelection = await call(() => !!document.querySelector('.workspace-record'));
+        if (needsSelection) {
+          await step('select-workspace', {
+            action: 'click',
+            target: '.workspace-record button',
+            targetText: '选择工作区',
+            ready: '.native-connect button[type=submit]',
+          });
+        }
+        await step('workspace-open', {
+          action: needsSelection ? 'click' : undefined,
+          target: '.native-connect button[type=submit]',
+          ready: 'main h1',
+          readyText: '今天，写点什么？',
+        });
+      }
       const result = await body({ call, step, sid });
       const page = await call(() => ({
         ...window.studioPerformance,
@@ -377,7 +394,6 @@ try {
           }, profile);
         });
         const cold = await session(binary, 'cold', run + '-cold-' + repeat, async ({ call, step, sid }) => {
-          await step('select-workspace', { action: 'click', target: '.workspace-record button', targetText: '选择工作区', ready: '.native-connect button[type=submit]' });
           for (const [name, input] of firstRun) await step(name, input);
           const document = readdirSync(join(root, 'content/articles')).flatMap(directory => {
             const file = join(root, 'content/articles', directory, 'index.md');
@@ -389,8 +405,7 @@ try {
           await call(() => window.scrollTo(0, 0));
         });
         const warm = await session(binary, 'warm', run + '-warm-' + repeat, async ({ step }) => {
-          await step('select-workspace', { action: 'click', target: '.workspace-record button', targetText: '选择工作区', ready: '.native-connect button[type=submit]' });
-          for (const [name, input] of firstRun.filter(([name]) => ['workspace-open', 'dashboard-articles',
+          for (const [name, input] of firstRun.filter(([name]) => ['dashboard-articles',
             'media-list', 'media-first-image', 'media-viewport', 'media-preview', 'media-preview-close'].includes(name))) await step(name, input);
         });
         results.push({ run, repeat, cold: [cold.startupMs, cold.resourceUsage], warm: [warm.startupMs, warm.resourceUsage] });

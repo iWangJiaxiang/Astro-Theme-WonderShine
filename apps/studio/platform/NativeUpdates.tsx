@@ -1,5 +1,5 @@
 import Modal from '../src/components/Modal';
-import { Action } from '../src/components/design/Controls';
+import { Action, SwitchField } from '../src/components/design/Controls';
 import {useTranslation} from '../src/i18n';
 import { Toast } from "../src/components/Toast";
 import { ErrorNotice } from '../src/components/ErrorNotice';
@@ -160,10 +160,20 @@ export function NativeUpdates({ children }: { children?: (controls: ReactNode) =
     <Toast inline key={message} severity="info">{t(message)}</Toast> : message ? <ErrorNotice source="NativeUpdates" message={message} /> : null;
   const controls = <div className="native-update-controls">
     <span>Studio{version && ` ${version}`}</span>
-    <button type="button" disabled={busy} onClick={() => void check(true)}>{t(phase === 'checking' ? '正在检查更新' : '检查 Studio 更新')}</button>
-    {platform !== 'ios' && <label><input type="checkbox" checked={automatic} onChange={event => {
-      auto.current = event.target.checked; setAutomatic(auto.current); write(modeKey, auto.current ? 'auto' : 'manual');
-    }} /> {t('自动下载更新，安装前确认')}</label>}
+    <Action tone="quiet" disabled={busy} onClick={() => void check(true)}>
+      {t(phase === 'checking' ? '正在检查更新' : '检查 Studio 更新')}
+    </Action>
+    {platform !== 'ios' && (
+      <SwitchField
+        label={t('自动下载更新，安装前确认')}
+        checked={automatic}
+        onChange={enabled => {
+          auto.current = enabled;
+          setAutomatic(enabled);
+          write(modeKey, enabled ? 'auto' : 'manual');
+        }}
+      />
+    )}
     {!release && feedback}
   </div>;
   return <>

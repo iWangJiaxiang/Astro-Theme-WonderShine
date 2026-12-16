@@ -48,7 +48,9 @@
   const heading = title => wait(() => [...document.querySelectorAll('h1')].some(node => node.textContent === title), title);
   let error;
   try {
-    await click('打开工作区'); await heading('今天，写点什么？'); results.push('offline-open'); await progress();
+    await heading('今天，写点什么？');
+    results.push('offline-open');
+    await progress();
     if (config.restoreOnly) {
       await click('媒体库');
       await wait(() => [...document.querySelectorAll('.media-thumbnail img')].some(img => img.naturalWidth > 0), 'persisted local asset permission');

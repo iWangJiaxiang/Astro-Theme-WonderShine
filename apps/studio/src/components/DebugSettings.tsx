@@ -1,4 +1,4 @@
-import { Action } from './design/Controls';
+import { Action, SwitchField } from './design/Controls';
 import {useTranslation} from '../i18n';
 import {useDebugLog} from '../debug-log';
 import { useState } from 'react';
@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import { ContentGroupSummary } from './ContentGroup';
 import { Toast } from './Toast';
 
-export default function DebugSettings() {
+export default function DebugSettings({ inline = false }: { inline?: boolean }) {
   useTranslation();
   useDebugLog();
   const [log, setLog] = useState<string | null>(null);
@@ -28,18 +28,18 @@ export default function DebugSettings() {
     } catch { setNotice('请选择日志文字手动复制'); }
   }
 
-  return <details className="debug-advanced">
-    <ContentGroupSummary>{t('高级设置')}</ContentGroupSummary>
+  const settings = (
     <div className="debug-settings">
-      <label className="field checkbox-field">
-        <input type="checkbox" checked={debugEnabled.value} disabled={debugBusy.value}
-          onChange={event => {
-            setLog(null);
-            setNotice('');
-            void setDebugEnabled(event.currentTarget.checked);
-          }} />
-        <span>{t('调试模式')}</span>
-      </label>
+      <SwitchField
+        label={t('调试模式')}
+        checked={debugEnabled.value}
+        disabled={debugBusy.value}
+        onChange={enabled => {
+          setLog(null);
+          setNotice('');
+          void setDebugEnabled(enabled);
+        }}
+      />
       {debugEnabled.value && (nativeDebug ? <>
         <small>{t('关闭调试模式会删除日志文件。')}</small>
         <div className="row">
@@ -52,5 +52,10 @@ export default function DebugSettings() {
       {debugError.value && <Toast key={debugError.value} severity="error">{t(debugError.value)}</Toast>}
       {notice && <Toast key={notice} severity={notice === '日志已复制' ? 'success' : 'error'}>{t(notice)}</Toast>}
     </div>
+  );
+  if (inline) return settings;
+  return <details className="debug-advanced">
+    <ContentGroupSummary chevron>{t('高级设置')}</ContentGroupSummary>
+    {settings}
   </details>;
 }

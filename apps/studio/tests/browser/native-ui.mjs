@@ -329,7 +329,14 @@ try {
   await page.evaluateOnNewDocument(profile => {
     if (location.href === 'about:blank') return;
     Object.defineProperty(navigator, 'languages', { get: () => ['zh-CN'] });
-    if (!localStorage.getItem('wondershine.native.workspaces.v1')) localStorage.setItem('wondershine.native.workspaces.v1', JSON.stringify([profile, { id: 'a6347560-bbe9-4c35-9d89-b0429108882b', source: 'service', label: 'Saved Studio', address: 'https://studio.example.test' }]));
+    const registry = 'wondershine.native.workspaces.v1';
+    if (!localStorage.getItem(registry)) {
+      // Keep Git archived until the chooser and lazy loading checks finish.
+      localStorage.setItem(registry, JSON.stringify([
+        { ...profile, archived: true },
+        { id: 'a6347560-bbe9-4c35-9d89-b0429108882b', source: 'service', label: 'Saved Studio', address: 'https://studio.example.test' },
+      ]));
+    }
     window.__TAURI_INTERNALS__ = {
       invoke: async (command, args = {}, options) => {
         const value = args instanceof Uint8Array ? Array.from(args) : args;
@@ -474,16 +481,14 @@ try {
   await fs.writeFile(join(screenshots, 'connection-brand.json'), JSON.stringify(connectionRows, null, 2));
   await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   const debugPath = join(appData, 'studio-debug.log');
-  const toggleDebug = '.debug-settings input[type=checkbox]';
+  const toggleDebug = '.connection-about .debug-settings [role=switch]';
   await page.click('.connection-about > summary');
-  await page.click('.debug-advanced > summary');
   await page.click(toggleDebug);
-  await page.waitForSelector(toggleDebug + ':checked:not(:disabled)');
+  await page.waitForSelector(toggleDebug + '[aria-checked="true"]:not(:disabled)');
   await page.reload({ waitUntil: 'networkidle0' });
   await heading('连接创作工作区');
   await page.click('.connection-about > summary');
-  await page.click('.debug-advanced > summary');
-  await page.waitForSelector(toggleDebug + ':checked');
+  await page.waitForSelector(toggleDebug + '[aria-checked="true"]');
   await click('查看日志');
   await page.waitForFunction(() => document.querySelector('.debug-settings textarea')?.value.includes('studio.start'));
   const debugText = await fs.readFile(debugPath, 'utf8');
@@ -491,12 +496,15 @@ try {
   assert.match(debugText, /studio\.start/);
   await screenshot('debug-log-native', false);
   await page.click(toggleDebug);
-  await page.waitForSelector(toggleDebug + ':not(:checked):not(:disabled)');
+  await page.waitForSelector(toggleDebug + '[aria-checked="false"]:not(:disabled)');
   await assert.rejects(fs.access(debugPath), { code: 'ENOENT' });
   await page.click('.connection-about > summary');
   assert.equal(runtimeChunks.some(name => loadedScripts.has(name)), false, 'Connection screen must not load the Git/content runtime before opening a workspace');
+  await page.click('.archived-workspaces summary');
+  await click('恢复记录');
+  await page.waitForSelector(`.workspace-chooser > .workspace-record[data-workspace-id="${profile.id}"]`);
   assert.equal(await page.$$('.workspace-record').then(records => records.length), 2, 'Git and service records share the initial chooser');
-  assert.equal(await page.$('.connection-form-fields'), null, 'saved workspaces start at the chooser');
+  assert.equal(await page.$('.connection-form-fields'), null, 'archived Git workspaces do not trigger automatic opening');
   await page.evaluate(() => [...document.querySelectorAll('.workspace-record')].find(record => record.textContent.includes('Saved Studio')).querySelector('button').click());
   assert.equal(await page.$eval('input[placeholder="https://studio.example.com"]', input => input.value), 'https://studio.example.test');
   await page.waitForSelector('.connection-form-fields button[type=submit]:focus');
@@ -523,6 +531,11 @@ try {
     await page.waitForSelector(`.archived-workspaces [data-workspace-id="${id}"]`);
     assert.equal(await page.$(`.workspace-chooser > .workspace-record[data-workspace-id="${id}"]`), null);
     await page.reload({waitUntil:'networkidle0'});
+    if (id !== profile.id) {
+      await heading('今天，写点什么？');
+      await click('切换工作区');
+    }
+    await heading('连接创作工作区');
     await page.click('.archived-workspaces summary');
     await recordAction(id, '恢复记录');
     await page.waitForSelector(`.workspace-chooser > .workspace-record[data-workspace-id="${id}"]`);
@@ -535,7 +548,7 @@ try {
   await page.waitForSelector('.connection-about .native-update-controls button', { visible: true });
   await page.click('.connection-about summary');
   await screenshot('connection-git-desktop'); await auditNativePage('git'); await noOverflow('desktop connection');
-  await click('本地文件夹'); await screenshot('connection-folder-desktop'); await auditNativePage('folder');
+  await click('添加工作区'); await screenshot('connection-folder-desktop'); await auditNativePage('folder');
   await page.click('.folder-picker');
   assert.equal(await page.$('.selected-repository'), null, 'cancelled picker does not select a folder');
   selectedFolder = localRoot; await page.click('.folder-picker'); await page.waitForSelector('.selected-repository');
@@ -604,7 +617,8 @@ try {
   await click('切换工作区'); await heading('连接创作工作区');
   assert.equal(await page.$('.studio-shell'), null, 'switch tears down the previous App before choosing another workspace');
   assert.equal(await page.$$('.workspace-record').then(records => records.length), 3, 'local, clone and service records coexist');
-  await click('远程仓库');
+  await page.click(`[data-workspace-id="${profile.id}"] > button`);
+  await page.waitForSelector('.connection-url input');
 
   await click('连接自建创作中心'); await page.waitForSelector('input[placeholder="https://studio.example.com"]'); await screenshot('connection-remote-desktop'); await auditNativePage('service');
   await setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }); await screenshot('connection-remote-mobile'); await noOverflow('mobile remote connection');
@@ -703,11 +717,12 @@ try {
   assert.equal(git(['rev-parse', 'HEAD']), originalHead);
   await click('站点信息'); await page.waitForSelector('.settings-grid');
   assert.equal(await page.$eval('.save-button-main', e => e.textContent), 'Git 分支保存', 'default persists across editors');
-  await page.reload({waitUntil:'networkidle0'}); await heading('连接创作工作区'); await click('打开工作区');
+  await page.reload({waitUntil:'networkidle0'});
   await heading('今天，写点什么？');
   assert.equal(reviewClaims.has(profile.id), true, 'Reload reuses the existing workspace claim');
   await screenshot('connection-reload-restored');
-  await restartNativeFixture(); await heading('连接创作工作区'); await click('打开工作区'); await heading('今天，写点什么？');
+  await restartNativeFixture();
+  await heading('今天，写点什么？');
   await page.waitForSelector('.thread-composer .save-button-main');
   assert.equal(await page.$eval('.thread-composer .save-button-main', e => e.textContent), 'Git 分支保存', 'default persists across app restart');
   await page.evaluate(() => [...document.querySelectorAll('.content-row')].find(node => node.textContent.includes('离线文章示例')).click());
@@ -756,8 +771,6 @@ try {
   try {
     const beforeMediaReopen = { directories: mediaDirectoryReads, sourceReads: thumbnailSourceReads };
     await restartNativeFixture();
-    await heading('连接创作工作区');
-    await click('打开工作区');
     await heading('今天，写点什么？');
     const beforeMediaVisit = thumbnailSourceStats;
     await click('媒体库'); await waitForThumbnail();
@@ -827,8 +840,8 @@ try {
   await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await page.select('.language-switcher select', 'zh-CN'); await heading('客户端 API 设置');
   await click('清除密钥'); await page.waitForFunction(() => document.querySelector('.native-ai-settings')?.textContent.includes('尚未配置密钥'));
-  await restartNativeFixture(); await heading('连接创作工作区');
-  await click('打开工作区'); await heading('今天，写点什么？');
+  await restartNativeFixture();
+  await heading('今天，写点什么？');
   await click('客户端 API 设置'); await page.waitForSelector('.native-ai-settings form');
   assert.equal(await page.$eval('.native-ai-settings input[type="url"]', input => input.value), 'http://127.0.0.1:18361/v1');
   assert.ok(await page.$eval('.native-ai-settings', node => node.textContent.includes('尚未配置密钥')));
@@ -961,8 +974,8 @@ try {
     await restartNativeFixture();
   }
   await page.waitForSelector('.connection-url input');
-  const submoduleOption = '.connection-form-fields input[type=checkbox]';
-  assert.equal(await page.$eval(submoduleOption, input => input.checked), false);
+  const submoduleOption = '.connection-options [role=switch]';
+  assert.equal(await page.$eval(submoduleOption, input => input.ariaChecked === 'true'), false);
   for (const [width, height, name] of [[390, 844, 'iphone'], [430, 932, 'iphone-large'], [768, 1024, 'ipad'], [844, 390, 'landscape'], [375, 667, 'compact']]) {
     await setViewport({ width, height, isMobile: true, hasTouch: true });
     await page.waitForFunction(height => Math.abs(parseFloat(document.documentElement.style.getPropertyValue('--native-visible-height')) - height) < 1, {}, height);
@@ -1007,7 +1020,7 @@ try {
   await page.click('.connection-options summary');
   await page.click(submoduleOption);
   await page.click('.connection-options summary');
-  assert.equal(await page.$eval(submoduleOption, input => input.checked), true);
+  assert.equal(await page.$eval(submoduleOption, input => input.ariaChecked === 'true'), true);
   downloadGate = new Promise(resolve => { releaseDownload = resolve; });
   checkoutGate = new Promise(resolve => { releaseCheckout = resolve; });
   await click('下载并开始创作'); await page.waitForSelector('.connection-progress progress');
@@ -1152,7 +1165,7 @@ try {
   await click('切换工作区'); await heading('连接创作工作区');
   assert.equal(await page.$('.studio-shell'), null, 'Explicit switching leaves the chooser open');
   await click('添加工作区');
-  assert.equal(await page.$eval(submoduleOption, input => input.checked), false);
+  assert.equal(await page.$eval(submoduleOption, input => input.ariaChecked === 'true'), false);
   await page.type('.connection-url input', mobile.url);
   await click('下载并开始创作'); await heading('今天，写点什么？');
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('wondershine.native.workspaces.v1')).map(item => item.id)), [saved[0].id], 'adding the same mobile repository reopens its original checkout');

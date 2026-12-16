@@ -1,5 +1,5 @@
 import { blogStyleFields } from '../../shared/settings';
-import { Action, FormField, Icon, SettingsSection, Toast } from '../components';
+import { Action, FormField, SettingsSection, Toast } from '../components';
 import { useTranslation } from '../i18n';
 import { schemePath } from './appearance';
 import { useAppearance } from './StudioTheme';
@@ -7,10 +7,10 @@ import { useAppearance } from './StudioTheme';
 export function ThemeSwitch() {
   const t = useTranslation();
   const { dark, change } = useAppearance();
-  return <button type="button" className="theme-switch" aria-pressed={dark}
+  return <Action tone="quiet" icon={dark ? 'sun' : 'moon'} className="theme-switch" aria-pressed={dark}
     onClick={() => change(schemePath, dark ? 'light' : 'dark')}>
-    <Icon name={dark ? 'sun' : 'moon'} size={18} />{t('切换明暗模式')}
-  </button>;
+    {t('切换明暗模式')}
+  </Action>;
 }
 
 export function AppearanceSettings() {

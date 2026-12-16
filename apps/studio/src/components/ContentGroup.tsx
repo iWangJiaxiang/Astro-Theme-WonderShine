@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import Icon from "./Icon";
 import { useTranslation } from "../i18n";
 
 function GroupLabel({ children, expanded }: { children: ReactNode; expanded?: boolean }) {
@@ -14,7 +15,13 @@ function GroupLabel({ children, expanded }: { children: ReactNode; expanded?: bo
   </>;
 }
 
-export function ContentGroupSummary({ children }: { children: ReactNode }) {
+export function ContentGroupSummary({ children, chevron }: { children: ReactNode; chevron?: boolean }) {
+  if (chevron) {
+    return <summary className="content-group-summary">
+      <span className="content-group-title">{children}</span>
+      <Icon name="chevron-down" size={16} />
+    </summary>;
+  }
   return <summary className="content-group-summary"><GroupLabel>{children}</GroupLabel></summary>;
 }
 

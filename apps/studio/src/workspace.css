@@ -244,8 +244,28 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 
 .studio-preferences { margin: 12px 0; }
 .studio-preferences summary { padding: 8px; cursor: pointer; }
-.sidebar .preference-controls > :is(button, label, .language-switcher) { display: flex; align-items: center; gap: 8px; margin: 6px 8px; }
-.sidebar .preference-controls > .appearance-link { width: 100%; margin-inline: 0; min-height: 36px; padding: 8px 12px; border-radius: 8px; font-size: 13px; }
+.sidebar .studio-preferences {
+  border-top: 1px solid var(--studio-line);
+  padding-top: 6px;
+}
+.sidebar .studio-preferences summary { padding-inline: 12px; font-size: .8125rem; }
+.sidebar .preference-controls { display: grid; gap: 2px; margin-bottom: 8px; }
+.sidebar .preference-controls > .ws-action {
+  width: 100%;
+  justify-content: start;
+  gap: 10px;
+  padding-inline: 12px;
+  font-size: .8125rem;
+  font-weight: 500;
+  text-align: start;
+}
+.sidebar .preference-controls .language-switcher { margin: 4px 12px; }
+.sidebar .preference-controls select { width: 100%; }
+.sidebar .studio-preferences :is(.native-version, .native-update-controls) {
+  padding: 4px 12px;
+  background: transparent;
+  justify-content: start;
+}
 .navigation-refresh { position: relative; }
 .navigation-refresh[aria-busy=true] svg { animation: sync-rotate 1s linear infinite; }
 @keyframes sync-rotate { to { transform: rotate(360deg); } }

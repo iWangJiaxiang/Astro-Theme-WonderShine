@@ -1,6 +1,6 @@
 import { Action } from './design/Controls';
 import {useApiState} from '../api';
-import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
+import { ContentGroupSummary } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
 import {
   translationLocation,
@@ -340,16 +340,16 @@ export default function LocalizedContentContext(props: Props) {
             )}
           </div>
           {!props.manageVersions && hasMissingVersion ? (
-            <ContentGroupToggle
+            <Action
               className="language-add-toggle"
+              tone="quiet"
+              icon={adding ? 'minus' : 'plus'}
               disabled={blocked}
-              expanded={adding}
-              onClick={() => {
-                setAdding(!adding);
-              }}
+              aria-expanded={adding}
+              onClick={() => setAdding(!adding)}
             >
               {t('添加语言')}
-            </ContentGroupToggle>
+            </Action>
           ) : null}
           {props.dirty || !props.revision ? (
             <span className="muted small">{t('保存后可添加或切换语言。')}</span>

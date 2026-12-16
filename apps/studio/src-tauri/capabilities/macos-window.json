@@ -1,0 +1,6 @@
+{
+  "identifier": "studio-macos-window",
+  "windows": ["main"],
+  "platforms": ["macOS"],
+  "permissions": ["core:window:allow-start-dragging"]
+}
