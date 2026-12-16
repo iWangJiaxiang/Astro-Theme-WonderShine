@@ -138,14 +138,16 @@ export default function SelectionField(props: Props) {
       const bounds = triggerButton.getBoundingClientRect();
       const width = viewport?.width ?? window.innerWidth;
       const height = viewport?.height ?? window.innerHeight;
-      menu.style.width = Math.min(bounds.width, width - 16) + 'px';
+      const left = viewport?.offsetLeft ?? 0;
+      const top = viewport?.offsetTop ?? 0;
+      // Switching to the narrow editor can hide the properties panel while
+      // its series picker is open. Keep the picker usable until it reattaches.
+      menu.style.width = Math.min(bounds.width || 360, width - 16) + 'px';
       menu.style.maxHeight = Math.max(1, height - 16) + 'px';
-      const position = overlayPosition(bounds, menu.getBoundingClientRect(), {
-        left: viewport?.offsetLeft ?? 0,
-        top: viewport?.offsetTop ?? 0,
-        width,
-        height,
-      });
+      const panel = menu.getBoundingClientRect();
+      const position = bounds.width
+        ? overlayPosition(bounds, panel, { left, top, width, height })
+        : { left: left + (width - panel.width) / 2, top: top + (height - panel.height) / 2 };
       menu.style.top = position.top + 'px';
       menu.style.left = position.left + 'px';
     }
