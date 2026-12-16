@@ -49,6 +49,7 @@ import { classes } from '../ui';
 import { useId, useLayoutEffect, useEffect, useState, useRef, useImperativeHandle, Fragment } from 'react';
 import { createOrFindTopic } from '../topic-selection';
 import AiAssistant from './AiAssistant';
+import CoverGenerator from './CoverGenerator';
 import ArticleReferences from './ArticleReferences';
 import ChoiceSelect from './ChoiceSelect';
 import DeleteContentDialog from './DeleteContentDialog';
@@ -147,8 +148,8 @@ export default function DocumentEditor(props: Props) {
     ready: false,
     imagePicker: false,
     deleteDialog: false,
-    aiDialog: undefined as 'summary' | 'cover' | undefined,
-    aiWorking: false,
+    assistantDialog: undefined as 'summary' | 'cover' | 'template' | undefined,
+    assistantWorking: false,
     aiSource: '',
     autosaving: false,
     autosaveSeconds: readAutosavePreference(),
@@ -370,23 +371,14 @@ export default function DocumentEditor(props: Props) {
     flush();
     update({
       aiSource: kind === 'summary' ? live.current.body : String(live.current.values.description || ''),
-      aiDialog: kind,
+      assistantDialog: kind,
     });
   }
-  function applyAiCover(field: string, value: string) {
-    update({
-      values: {
-        ...live.current.values,
-        [field]: value,
-      },
-    });
-    if (field === 'extra.global_cover')
-      update({
-        values: {
-          ...live.current.values,
-          ['extra.cover']: '',
-        },
-      });
+  function applyCover(field: string, value: string) {
+    const values = { ...live.current.values, [field]: value };
+    // The theme gives an article-relative cover priority over a public cover.
+    if (field === 'extra.global_cover') values['extra.cover'] = '';
+    update({ values });
   }
   async function autosave() {
     flush();
@@ -398,14 +390,14 @@ export default function DocumentEditor(props: Props) {
           live.current.busy ||
           live.current.translating ||
           live.current.creatingTopic ||
-          live.current.aiWorking,
+          live.current.assistantWorking,
         blocked:
           runtime.forgotten ||
           live.current.autosavePaused ||
           live.current.recovery ||
           derived.emptyThread ||
           (newArticle && (!destination() || live.current.choicesLoading)) ||
-          !!live.current.aiDialog ||
+          !!live.current.assistantDialog ||
           live.current.imagePicker ||
           live.current.deleteDialog ||
           live.current.settingsDirty ||
@@ -499,7 +491,7 @@ export default function DocumentEditor(props: Props) {
   const isLocalized = isThread || isTopic;
   const supportsTranslation = /^content\/(articles|pages|collections|threads|topics)\//.test(props.path);
   const working =
-    live.current.busy || live.current.translating || live.current.creatingTopic || live.current.aiWorking;
+    live.current.busy || live.current.translating || live.current.creatingTopic || live.current.assistantWorking;
   const wasWorking = useRef(false);
   useLayoutEffect(() => {
     if (wasWorking.current !== working) {
@@ -891,7 +883,7 @@ export default function DocumentEditor(props: Props) {
       hasUnsavedSettings: () => live.current.settingsDirty,
       save,
       isBusy: () =>
-        live.current.busy || live.current.translating || live.current.creatingTopic || live.current.aiWorking,
+        live.current.busy || live.current.translating || live.current.creatingTopic || live.current.assistantWorking,
       draft: () => {
         flush();
         return {
@@ -1033,7 +1025,7 @@ export default function DocumentEditor(props: Props) {
       live.current.busy ||
       live.current.translating ||
       live.current.creatingTopic ||
-      live.current.aiWorking
+      live.current.assistantWorking
     )
       return false;
     flush();
@@ -1374,7 +1366,7 @@ export default function DocumentEditor(props: Props) {
   }
 
   const groupProperties = !isThread && !isTopic && !props.embedded;
-  const coverAction = (
+  const aiCoverAction = (
     <Action
       type="button"
       disabled={
@@ -1396,6 +1388,26 @@ export default function DocumentEditor(props: Props) {
       {'✦ '}
       {t('AI 生成封面')}
     </Action>
+  );
+
+  const coverAction = (
+    <>
+      {aiCoverAction}
+      {article && (
+        <Action
+          icon="palette"
+          className="template-cover-action"
+          disabled={working}
+          aria-haspopup="dialog"
+          onClick={() => {
+            flush();
+            update({ assistantDialog: 'template' });
+          }}
+        >
+          {t('模板生成封面')}
+        </Action>
+      )}
+    </>
   );
 
   function renderMetadataField(field: Field) {
@@ -1983,7 +1995,7 @@ export default function DocumentEditor(props: Props) {
                 snapshot.busy ||
                 snapshot.translating ||
                 snapshot.creatingTopic ||
-                snapshot.aiWorking ||
+                snapshot.assistantWorking ||
                 snapshot.saveMode === 'branch'
               }
               title={t(derived.canPublishThread ? '发布动态' : '设为可发布')}
@@ -2311,15 +2323,23 @@ export default function DocumentEditor(props: Props) {
           </details>
         </div>
       ) : null}
-      {snapshot.aiDialog ? (
+      {snapshot.assistantDialog === 'template' ? (
+        <CoverGenerator
+          title={String(snapshot.values.title || '')}
+          path={destination()}
+          onWorking={(assistantWorking) => update({ assistantWorking })}
+          onApply={applyCover}
+          onClose={() => update({ assistantDialog: undefined, assistantWorking: false })}
+        />
+      ) : snapshot.assistantDialog ? (
         <AiAssistant
-          kind={snapshot.aiDialog}
+          kind={snapshot.assistantDialog}
           title={String(snapshot.values.title || '')}
           text={snapshot.aiSource}
           language={snapshot.documentLanguage}
           path={destination()}
           onWorking={($event) => {
-            update({ aiWorking: $event });
+            update({ assistantWorking: $event });
           }}
           onSummary={($event) => {
             update({
@@ -2329,11 +2349,11 @@ export default function DocumentEditor(props: Props) {
               },
             });
           }}
-          onCover={applyAiCover}
+          onCover={applyCover}
           onClose={() => {
             update({
-              aiDialog: undefined,
-              aiWorking: false,
+              assistantDialog: undefined,
+              assistantWorking: false,
             });
           }}
         />

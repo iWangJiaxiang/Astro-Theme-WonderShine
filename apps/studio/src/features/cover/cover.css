@@ -1,0 +1,83 @@
+.cover-dialog, .cover-workspace {
+  container-type: inline-size;
+  padding: clamp(14px, 2vw, 24px);
+}
+.cover-dialog { width: 980px; }
+.cover-dialog > .card-heading { padding: 0 0 14px; margin-bottom: 16px; }
+.cover-dialog h2 { margin: 0; font-size: var(--studio-dialog-title); }
+.cover-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 36%);
+  gap: 18px 24px;
+  align-items: start;
+}
+.cover-preview {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+}
+.cover-tool .cover-preview { top: 88px; }
+.cover-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  border-radius: var(--control-radius);
+}
+.cover-caption, .cover-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cover-caption {
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--studio-muted);
+}
+.cover-controls, .cover-export {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 12px;
+}
+.cover-controls { margin: 0; padding: 0; border: 0; }
+.cover-pair, .cover-layouts {
+  display: grid;
+  gap: 10px;
+  align-items: end;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cover-layouts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
+.cover-layouts .ws-action { padding-inline: 6px; }
+.cover-controls .field, .cover-controls input { min-width: 0; }
+.cover-image-control .ws-action.glass-button { width: 100%; min-height: var(--studio-touch-target, 42px); }
+.cover-slider {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) 3.5em;
+  gap: 10px;
+  font-size: 14px;
+  min-height: 40px;
+}
+.cover-slider input { width: 100%; accent-color: var(--wjx-theme); }
+.cover-slider output { text-align: end; font-variant-numeric: tabular-nums; }
+.cover-export {
+  grid-column: 1 / -1;
+  padding-top: 16px;
+  border-top: 1px solid var(--studio-line);
+  overflow-wrap: anywhere;
+}
+.cover-actions { justify-content: flex-end; }
+.cover-actions .field { margin-right: auto; }
+@container (max-width: 710px) {
+  .cover-panel { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .cover-panel .cover-preview { position: static; }
+  .cover-preview canvas { max-width: 548px; margin-inline: auto; }
+}
+@container (max-width: 310px) {
+  .cover-panel .cover-layouts .ws-action { padding-inline: 3px; font-size: 13px; }
+  .cover-pair:has(.color-inputs) { grid-template-columns: minmax(0, 1fr); }
+  .cover-actions > :last-child { flex-basis: 100%; }
+}

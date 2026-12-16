@@ -1,10 +1,9 @@
 import { Action } from './design/Controls';
 import { ErrorNotice } from './ErrorNotice';
 import type { AiCapabilities, AiImageResult } from '../../shared/ai';
-import { documentDirectory, supportsColocatedMedia } from '../../shared/media';
 import { api, errorMessage } from '../api';
 import { useTranslation, type Message } from '../i18n';
-import { uploadMedia, media, useMediaState } from '../media-store';
+import { uploadCover } from '../media-store';
 import Modal from './Modal';
 import { useState, useRef, useEffect, Fragment } from 'react';
 type Props = {
@@ -19,7 +18,6 @@ type Props = {
   onWorking?(value: boolean): void;
 };
 export default function AiAssistant(props: Props) {
-  useMediaState();
   const t = useTranslation();
   const alive = useRef(true);
   const [capabilities, setCapabilities] = useState<AiCapabilities>(),
@@ -106,22 +104,13 @@ export default function AiAssistant(props: Props) {
   async function applyCover() {
     const applied = await work(async () => {
       if (!image) return;
-      const bundled = supportsColocatedMedia(props.path);
-      const directory = bundled ? documentDirectory(props.path).replace(/\/$/, '') : 'public/uploads';
       const bytes = Uint8Array.from(atob(image.base64), (character) => character.charCodeAt(0));
-      const item = await uploadMedia(
-        directory,
+      const cover = await uploadCover(
+        props.path,
         `ai-cover-${crypto.randomUUID()}.${image.extension}`,
-        new Blob([bytes], {
-          type: image.mime,
-        }),
+        new Blob([bytes], { type: image.mime }),
       );
-      if (alive.current) {
-        props.onCover?.(
-          bundled ? 'extra.cover' : 'extra.global_cover',
-          bundled ? item.name : '/' + item.path.slice(7),
-        );
-      }
+      if (alive.current) props.onCover?.(cover.field, cover.value);
     });
     if (applied && alive.current) props.onClose?.();
   }

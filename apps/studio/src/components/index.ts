@@ -1,6 +1,7 @@
 // Application entry points and stories share this API. Components import siblings directly.
 export { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
 export { default as ContentLibrary } from './ContentLibrary';
+export { default as CoverGenerator } from './CoverGenerator';
 export { default as DebugSettings } from './DebugSettings';
 export { default as DocumentEditor } from './DocumentEditor';
 export { ErrorDetails, ErrorNotice } from './ErrorNotice';

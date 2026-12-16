@@ -1,6 +1,7 @@
 import { session, setApiTransport, type ApiTransport } from '../src/api';
 import { saveContext } from '../src/save-preferences';
 import { setMediaImageLoader } from '../src/components/MediaPreviewImage';
+import { setMediaResolver, type MediaItem } from '../shared/media';
 import { settingsSchemas } from '../shared/settings';
 import { pageSettingsSchemas } from '../shared/page-settings';
 import type { ArticleSummary } from '../shared/types';
@@ -61,7 +62,8 @@ const mediaItems = ['spring', 'summer', 'autumn', 'winter'].map((season) => {
   return { directory, name, path: directory + '/' + name, mime: 'image/svg+xml', size: 3768 };
 });
 
-function exampleTransport(failSave: boolean, showMedia: boolean): ApiTransport {
+function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<string, string>): ApiTransport {
+  const uploads: MediaItem[] = [];
   let revision = 1;
   return async (address, options) => {
     const url = new URL(address, 'https://studio.example');
@@ -84,6 +86,18 @@ function exampleTransport(failSave: boolean, showMedia: boolean): ApiTransport {
         canSync: true,
         canPublish: false,
       });
+    }
+    if (options.method === 'POST' && url.pathname === '/media/upload' && options.body instanceof Blob) {
+      if (failSave) return Response.json({ error: '保存失败，请保留当前更改并重试。' }, { status: 503 });
+      const directory = url.searchParams.get('directory')!;
+      const name = url.searchParams.get('filename')!;
+      const { type, size } = options.body;
+      const item = { directory, name, path: directory + '/' + name, mime: type, size };
+      const previous = images.get(item.path);
+      if (previous) URL.revokeObjectURL(previous);
+      else uploads.push(item);
+      images.set(item.path, URL.createObjectURL(options.body));
+      return Response.json({ item });
     }
     if (options.method !== 'GET') return Response.json({ error: '演示环境不执行此操作。' }, { status: 403 });
     switch (url.pathname) {
@@ -116,7 +130,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean): ApiTransport {
       case '/ai/config':
         return Response.json({ text: false, image: false });
       case '/media':
-        return Response.json({ items: showMedia ? mediaItems : [], truncated: false });
+        return Response.json({ items: showMedia ? [...mediaItems, ...uploads] : uploads, truncated: false });
       case '/document': {
         const item = content.find((entry) => entry.path === path);
         const body =
@@ -177,8 +191,10 @@ function exampleTransport(failSave: boolean, showMedia: boolean): ApiTransport {
 }
 
 export function prepareStudio(failSave = false, showMedia = false) {
-  setApiTransport(exampleTransport(failSave, showMedia));
-  if (showMedia) setMediaImageLoader(async () => landscape);
+  const images = new Map<string, string>();
+  setApiTransport(exampleTransport(failSave, showMedia, images));
+  setMediaResolver(path => images.get(path) ?? landscape);
+  if (showMedia) setMediaImageLoader(async item => images.get(item.path) ?? landscape);
   const previousSaveContext = saveContext.value;
   const previousSession = session.value;
   session.value = {
@@ -190,6 +206,8 @@ export function prepareStudio(failSave = false, showMedia = false) {
     session.value = previousSession;
     saveContext.value = previousSaveContext;
     if (showMedia) setMediaImageLoader();
+    setMediaResolver();
+    for (const url of images.values()) URL.revokeObjectURL(url);
     setApiTransport();
   };
 }

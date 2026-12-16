@@ -3,7 +3,14 @@ import { Notifications } from './notifications';
 import { subscribeConnection } from './api';
 import type { Message } from './i18n';
 import { api, ApiError, apiTransportGeneration, errorMessage, identityEpoch } from './api';
-import type { MediaItem, MediaListing, MediaUploadResult } from '../shared/media';
+import {
+  documentDirectory,
+  supportsColocatedMedia,
+  mediaValue,
+  type MediaItem,
+  type MediaListing,
+  type MediaUploadResult,
+} from '../shared/media';
 import { subscribeWorkspaceChanged } from './workspace-events';
 const changes = new Notifications();
 export const media = {
@@ -53,6 +60,16 @@ export async function uploadMedia(directory: string, filename: string, data: Blo
   invalidateMediaImages();
   return item;
 }
+
+export async function uploadCover(path: string, filename: string, data: Blob) {
+  const bundled = supportsColocatedMedia(path);
+  const directory = bundled ? documentDirectory(path).replace(/\/$/, '') : 'public/uploads';
+  const item = await uploadMedia(directory, filename, data);
+  const value = mediaValue(item, bundled ? 'colocated' : 'public', path);
+  if (!value) throw new Error('上传目录或文件名无效');
+  return { field: bundled ? 'extra.cover' : 'extra.global_cover', value };
+}
+
 export function hasLoadedMediaListing(): boolean {
   return loadedAt > 0;
 }

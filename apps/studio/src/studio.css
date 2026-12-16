@@ -9,6 +9,7 @@
 @import './styles/theme.css';
 @import './surfaces.css';
 @import './components/design/editor.css';
+@import './features/cover/cover.css';
 @import './components/design/library.css';
 @import './components/design/disclosure.css';
 @import './components/glass/glass.css';
