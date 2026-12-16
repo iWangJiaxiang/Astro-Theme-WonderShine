@@ -86,6 +86,10 @@ body:not(:has(.studio-shell, .login-page))::before {
   background-color: transparent;
   box-shadow: none;
 }
+.login-language .language-switcher select:focus-visible {
+  outline: var(--studio-focus-ring);
+  outline-offset: 2px;
+}
 .login-page .login-panel.glass {
   width: 100%;
   padding: clamp(22px, 4vw, 38px);

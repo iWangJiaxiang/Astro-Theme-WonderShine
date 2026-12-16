@@ -386,6 +386,7 @@ async function runCase(browser, row, script, contract, record) {
     else await directCase(ctx, row, contract);
     stage = 'completion'; await step(() => idle(page));
     await step(() => page.evaluate(row => window.mountedSafety.checkCounts(row), row));
+    need(await page.evaluate(() => !document.querySelector('dialog.studio-prompt[open]')), 'dialog');
     need(!record.page && !record.console && !record.resource && !record.secondary.length, 'page');
     record.status = 'passed';
   } catch (error) { record.primary = fixed(error, stage); }
@@ -413,7 +414,7 @@ async function runCase(browser, row, script, contract, record) {
       try {
         // Include RPCs emitted during cleanup/restoration and a final task turn.
         await drainSupplemental();
-        need(fixtureDrained && !uncertain && !record.page && !record.console && !record.resource && !record.secondary.length && !plannedDialog, 'drain');
+        need(fixtureDrained && !uncertain && !record.page && !record.console && !record.resource && !record.secondary.length, 'drain');
         record.drained = true;
       } catch { fault(record.secondary, 'resource'); uncertain = true; }
       supplementalClosed = true;

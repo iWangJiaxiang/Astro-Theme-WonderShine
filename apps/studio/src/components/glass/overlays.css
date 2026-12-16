@@ -11,6 +11,8 @@
 [data-theme='dark'] [data-slot='dialog-content']:not(.reauth-backdrop) {
   --glass-liquid-opacity: 98%;
 }
+/* Dialogs scroll. The decorative rim must stay inside their scrollport. */
+dialog[data-slot='dialog-content']::before { inset: 0; }
 dialog[data-slot='dialog-content']:focus-visible {
   outline: 2px solid var(--accent-8);
   outline-offset: 2px;
@@ -51,7 +53,7 @@ dialog[data-slot='dialog-content'].anchored-choice-menu { border-radius: var(--c
     animation: studio-materialize var(--glass-duration) ease-out;
   }
   @keyframes studio-materialize {
-    from { opacity: 0; scale: .98; }
+    from { opacity: 0; }
   }
 }
 

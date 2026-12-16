@@ -42,7 +42,7 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
   background: transparent;
   border: none;
 }
-.topbar::before {
+.topbar[data-slot='navigation-bar']::before {
   content: '';
   position: absolute;
   inset: 0 calc(-1 * var(--shell-gutter)) 0;
@@ -55,9 +55,9 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
   opacity: 0;
   transition: opacity var(--glass-duration);
 }
-.topbar[data-over-content]::before { opacity: 1; }
+.topbar[data-slot='navigation-bar'][data-over-content]::before { opacity: 1; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  .topbar::before {
+  .topbar[data-slot='navigation-bar']::before {
     background: var(--wjx-background);
     mask-image: none;
     -webkit-backdrop-filter: none;
