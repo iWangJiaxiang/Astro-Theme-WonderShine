@@ -35,6 +35,7 @@ let reviewEpoch, resumeGate;
 const reviewRestart = '创作窗口已重新加载，请完全退出并重启应用后重新确认工作区';
 let allowOAuthHttp = false, oauthApproved = false, oauthFailureStage = null;
 const themeTags = 'https://registry.npmjs.org/-/package/@wondershine%2ftheme/dist-tags';
+const githubRemote = 'https://github.com/fixture-writer/blog.git';
 const cnbRemote = 'https://cnb.cool/fixture-writer/blog.git';
 let reauthorizing = false, cnbUsername = 'fixture-writer';
 let accountGate = Promise.resolve(), releaseAccount = () => {};
@@ -295,8 +296,11 @@ try {
         } else throw new Error('Unexpected OAuth HTTP operation');
       } else if (command === 'mobile_git') {
         if (args.job.action === 'checkRemote' && args.profile.url === mobile.url) assert.equal(args.password, 'fixture-token');
-        if (args.profile.url === cnbRemote) {
-          if (['checkRemote', 'sync', 'publish'].includes(args.job.action)) assert.equal(args.password === 'oauth-fixture-token', true, 'Git uses the replacement grant');
+        if (args.profile.url === githubRemote || args.profile.url === cnbRemote) {
+          const cloning = args.job.action === 'open' && args.job.clone;
+          if (cloning || ['checkRemote', 'sync', 'publish'].includes(args.job.action)) {
+            assert.ok(args.password === 'oauth-fixture-token', 'Git uses the authorized account');
+          }
           args = { ...args, profile: { ...args.profile, url: mobile.url } };
         }
         mobile.setOnline(allowCloneHttp);
@@ -881,6 +885,7 @@ try {
     assert.ok(await page.$eval('.account-login button', node => node.getBoundingClientRect().height >= 44));
 
     allowOAuthHttp = true;
+    allowCloneHttp = true;
     for (const provider of ['GitHub', 'CNB']) {
       for (const stage of ['token', 'account', 'repos']) {
         oauthApproved = false; oauthFailureStage = stage;
@@ -928,16 +933,24 @@ try {
       assert.ok(await page.$eval('.oauth-dialog', node => node.getBoundingClientRect().bottom <= visualViewport.height + visualViewport.offsetTop + 1), 'Repository picker fits visible keyboard viewport');
       await screenshot('oauth-keyboard-' + provider.toLowerCase());
       await setViewport({width:390,height:844,isMobile:true,hasTouch:true});
-      await page.click('.oauth-repository'); await page.waitForFunction(() => !document.querySelector('.oauth-dialog'));
-      assert.equal(await page.$eval('.connection-url input', node => node.value), `https://${provider === 'GitHub' ? 'github.com' : 'cnb.cool'}/fixture-writer/blog.git`);
+      await page.click('.oauth-repository');
+      await heading('今天，写点什么？');
+      const [workspace] = await page.evaluate(() => JSON.parse(localStorage.getItem('wondershine.native.workspaces.v1')));
+      assert.equal(workspace.url, provider === 'GitHub' ? githubRemote : cnbRemote);
+      assert.equal(workspace.branch, provider === 'GitHub' ? 'main' : 'release/blog');
       assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('oauth-fixture-token')), false);
+      await click('切换工作区');
+      await heading('连接创作工作区');
+      await click('选择工作区');
     }
     allowOAuthHttp = false;
+    allowCloneHttp = false;
     const previousRepository = await page.$eval('.connection-url input', input => input.value);
     await click('连接自建创作中心');
     await page.click('.connection-titlebar .page-back');
     assert.equal(await page.$eval('.connection-url input', input => input.value), previousRepository);
     // The first-launch and clone scenarios start with a fresh connection form.
+    await page.evaluate(() => localStorage.setItem('wondershine.native.workspaces.v1', '[]'));
     await restartNativeFixture();
   }
   await page.waitForSelector('.connection-url input');
