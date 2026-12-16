@@ -171,6 +171,7 @@ export default function DocumentEditor(props: Props) {
     articleCollection: '',
     topicItems: [] as ArticleSummary[],
     documentLanguage: '',
+    siteTimeZone: undefined as string | undefined,
     pageTab: 'content' as 'content' | 'settings',
     settingsOpened: false,
     settingsDirty: false,
@@ -590,6 +591,7 @@ export default function DocumentEditor(props: Props) {
       ]);
       update({
         topicItems: items,
+        siteTimeZone: languages.timezone,
         documentLanguage: translationLocation(props.path, languages.defaultLanguage, languages)
           .sourceLanguage,
       });

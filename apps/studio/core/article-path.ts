@@ -45,11 +45,12 @@ export async function articleRoutes(
   const source = await repository.read(translationKey);
   const previousSlug = source && splitDocument(source.text).metadata.slug;
   const selected = isDefault ? requestedSlug : previousSlug;
-  const slug = selected || slugify(bundle.folder).slice(0, 200).replace(/-+$/, '');
-  if (!validArticleSlug(slug)) {
+  const candidate = selected || slugify(bundle.folder).slice(0, 200).replace(/-+$/, '');
+  if (!validArticleSlug(candidate)) {
     throw new StudioError(400, '请输入单个有效的网址标识，例如 first-song');
   }
 
+  const slug = candidate;
   const route = localizedArticlePath(bundle.year, slug, sourceLanguage, defaultLanguage);
   const entries: RepositoryWrite[] = [];
   const revisions = new Map<string, string | null>();

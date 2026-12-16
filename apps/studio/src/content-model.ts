@@ -34,7 +34,7 @@ export function contentLabel(body: string, title?: Json): string {
 export const newArticleDirectory = 'content/articles/.new/';
 export const newArticlePath = newArticleDirectory + 'index.md';
 
-export function articleFilePath(title: string, filename: string, timezone: string): string {
+export function articleFilePath(title: string, filename: string, timezone?: string): string {
   const year = calendarDay(new Date(), timezone).slice(0, 4);
   const safeTitle = title.normalize('NFC').trim()
     .replace(/[\\/<>:"|?*#%\u0000-\u001f\u007f]+/g, '-')
