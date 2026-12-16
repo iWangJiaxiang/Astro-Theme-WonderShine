@@ -194,8 +194,7 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 }
 
 .embedded-editor .rich-editor-loading .loading-panel { padding-block: 14px; }
-.embedded-editor .rich-editor-loading .loading-skeleton { gap: 10px; margin-top: 12px; }
-.embedded-editor .rich-editor-loading .skeleton-icon { width: 22px; height: 22px; }
+.embedded-editor .rich-editor-loading .skeleton-text { gap: 10px; padding-block: 0; }
 /* The four dashboard totals form a single navigation list. */
 @media (max-width: 760px) {
   .getting-started:not(.guide-page) .guide-heading { flex-direction: row; text-align: start; }

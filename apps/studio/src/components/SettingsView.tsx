@@ -1647,7 +1647,7 @@ export default function SettingsView(props: Props) {
           </button>
         </ErrorNotice>
       ) : (
-        <LoadingState label="正在读取配置…" />
+        <LoadingState label="正在读取配置…" layout={props.embedded ? 'fields' : 'settings'} />
       )}
     </formContext.Provider>
   );

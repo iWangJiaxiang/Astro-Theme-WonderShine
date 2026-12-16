@@ -51,6 +51,7 @@ export default function MediaBrowser(props: Props) {
       (props.mode === 'library' || mediaValue(item, props.mode, props.documentPath) !== null),
   );
   const tree = mediaDirectoryTree(eligible);
+  const scanning = !media.listing.items.length && !media.error && (media.loading || !hasLoadedMediaListing());
   const unsupportedLocalCover =
     props.mode === 'colocated' && !supportsColocatedMedia(props.documentPath);
   const [uploadExpanded, setUploadExpanded] = useState(!!props.startUploading);
@@ -237,7 +238,7 @@ export default function MediaBrowser(props: Props) {
               <Icon name="folder" size={18} />
               <span>
                 <strong title={folder || undefined}>{folder || t('图片目录')}</strong>
-                <small>{t('共 {count} 张图片', { count: filtered.length })}</small>
+                <small>{t('共 {count} 张图片', { count: scanning ? '—' : filtered.length })}</small>
               </span>
               <Icon name="chevron-right" size={16} />
             </ContentGroupSummary>
@@ -253,7 +254,7 @@ export default function MediaBrowser(props: Props) {
                 }}
               >
                 {t('全部图片')}
-                <small>{eligible.length}</small>
+                <small>{scanning ? '—' : eligible.length}</small>
               </button>
               <ul>
                 {tree.map((node) => (
@@ -269,7 +270,11 @@ export default function MediaBrowser(props: Props) {
                   />
                 ))}
               </ul>
-              {!tree.length ? <p className="muted small">{t('上传后显示图片目录')}</p> : null}
+              {scanning ? (
+                <LoadingState label="正在读取仓库图片…" layout="menu" />
+              ) : !tree.length && !media.error ? (
+                <p className="muted small">{t('上传后显示图片目录')}</p>
+              ) : null}
             </nav>
           </details>
         ) : null}
@@ -401,10 +406,9 @@ export default function MediaBrowser(props: Props) {
           {media.listing.truncated ? (
             <p className="notice">{t('图片或目录数量超过本次扫描上限，当前仅显示部分结果。')}</p>
           ) : null}
-          {media.loading ? (
-            <LoadingState label="正在读取仓库图片…" compact={!!media.listing.items.length} />
-          ) : null}
-          {!media.loading && !filtered.length && !media.error && !unsupportedLocalCover ? (
+          {scanning || (media.loading && !items.length) ? (
+            <LoadingState label="正在读取仓库图片…" layout="media" />
+          ) : !media.loading && !filtered.length && !media.error && !unsupportedLocalCover ? (
             <div className="empty-state">
               <Icon name="image" size={34} />
               <h3>{t('没有找到图片')}</h3>

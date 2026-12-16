@@ -748,26 +748,33 @@ try {
   } finally { clearTimeout(snapshotTimeout); }
   assert.ok(mediaDirectoryReads > 0 && thumbnailSourceReads > 0 && thumbnailSourceStats > 0,
     'The initial media visit scans, checks and reads the thumbnail source');
-  const beforeMediaReopen = { directories: mediaDirectoryReads, sourceReads: thumbnailSourceReads };
-  await restartNativeFixture(); await heading('连接创作工作区'); await click('打开工作区'); await heading('今天，写点什么？');
-  const beforeMediaVisit = thumbnailSourceStats;
-  await click('媒体库'); await waitForThumbnail();
-  assert.deepEqual({ directories: mediaDirectoryReads, sourceReads: thumbnailSourceReads }, beforeMediaReopen,
-    'Reopening the App reuses the media metadata and thumbnail without enumerating or reading the original');
-  assert.equal(thumbnailSourceStats, beforeMediaVisit, 'The cached thumbnail does not check the original');
-  await screenshot('media-desktop');
-  await page.click(firstTile);
-  await page.waitForFunction(() => {
-    const image = document.querySelector('.media-details[open] img');
-    return image?.src.includes('/__asset/') && image.complete && image.naturalWidth > 0;
-  });
-  assert.ok(thumbnailSourceStats > beforeMediaVisit, 'Opening the original still checks the current file');
-  await screenshot('media-preview-desktop');
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('.media-details[open]', { hidden: true });
+  // HeaderPublish starts a Git status walk when the workspace opens. Hold it
+  // at the repository root so only the media loader can enumerate public/.
+  // The cached thumbnail must be available while that walk is still pending.
   let releaseWorkspaceRead;
   workspaceReadGate = new Promise(resolve => { releaseWorkspaceRead = resolve; });
   try {
+    const beforeMediaReopen = { directories: mediaDirectoryReads, sourceReads: thumbnailSourceReads };
+    await restartNativeFixture();
+    await heading('连接创作工作区');
+    await click('打开工作区');
+    await heading('今天，写点什么？');
+    const beforeMediaVisit = thumbnailSourceStats;
+    await click('媒体库'); await waitForThumbnail();
+    assert.deepEqual({ directories: mediaDirectoryReads, sourceReads: thumbnailSourceReads }, beforeMediaReopen,
+      'Reopening the App reuses the media metadata and thumbnail without enumerating or reading the original');
+    assert.equal(thumbnailSourceStats, beforeMediaVisit, 'The cached thumbnail does not check the original');
+    await screenshot('media-desktop');
+    await page.click(firstTile);
+    await page.waitForFunction(() => {
+      const image = document.querySelector('.media-details[open] img');
+      return image?.src.includes('/__asset/') && image.complete && image.naturalWidth > 0;
+    });
+    assert.ok(thumbnailSourceStats > beforeMediaVisit, 'Opening the original still checks the current file');
+    await screenshot('media-preview-desktop');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.media-details[open]', { hidden: true });
+
     await click('工作区同步');
     await page.waitForSelector('.workspace-panel .loading-skeleton', { visible: true });
     assert.equal(await page.$('.workspace-status-grid'), null, 'Workspace counts are pending during the Git scan');

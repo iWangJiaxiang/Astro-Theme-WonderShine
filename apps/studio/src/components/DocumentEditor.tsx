@@ -766,9 +766,8 @@ export default function DocumentEditor(props: Props) {
     } catch (e) {
       update({ error: errorMessage(e) });
     } finally {
-      update({ loading: false });
-      await afterEditorPaint();
-      update({ ready: !live.current.error });
+      // Publish the result together so a successful read never renders the error branch.
+      update({ loading: false, ready: !live.current.error });
     }
   }
   function restore() {
@@ -1585,7 +1584,7 @@ export default function DocumentEditor(props: Props) {
     };
   }, []);
   return live.current.loading ? (
-    <LoadingState label="正在载入文稿…" />
+    <LoadingState label="正在载入文稿…" layout={props.embedded ? 'text' : 'editor'} />
   ) : !live.current.ready ? (
     <ErrorNotice source="DocumentEditor" message={snapshot.error}>
       {' '}
@@ -1896,7 +1895,7 @@ export default function DocumentEditor(props: Props) {
                     height: richEditorHeight,
                   }}
                 >
-                  <LoadingState label="正在加载可视化编辑器…" />
+                  <LoadingState label="正在加载可视化编辑器…" layout="text" />
                 </div>
               ) : null}
               <div

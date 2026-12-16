@@ -63,6 +63,7 @@ test('full releases retain optional TestFlight while push and PR cannot opt in',
     assert.equal(context.release, 'true');
     assert.equal(context.iosRelease, 'true');
     assert.equal(context.testflight, String(enabled));
+    assert.equal(context.macTestflight, 'false');
     const tag = releaseContext('release', { release: { tag_name: 'studio-v0.2.0', target_commitish: 'main' } }, '0.2.0', 'abc', enabled);
     assert.equal(tag.target, 'all');
     assert.equal(tag.testflight, String(enabled));
@@ -83,6 +84,9 @@ test('automatic TestFlight signs only main Studio changes and leaves public rele
   const context = releaseContext('push', main, '0.2.0', 'abc', true, code);
   assert.equal(context.iosRelease, 'true');
   assert.equal(context.testflight, 'true');
+  assert.equal(context.macTestflight, 'true');
+  assert.equal(buildPlan(context, code).macStoreChecks, true);
+  assert.equal(releaseContext('push', main, '0.2.0', 'abc', true, code, false).macTestflight, 'false');
   assert.equal(context.release, 'false');
   for (const [name, event, enabled, paths] of [
     ['push', feature, true, code], ['pull_request', main, true, code],
@@ -92,6 +96,7 @@ test('automatic TestFlight signs only main Studio changes and leaves public rele
     const skipped = releaseContext(name, event, '0.2.0', 'abc', enabled, paths);
     assert.equal(skipped.iosRelease, 'false');
     assert.equal(skipped.testflight, 'false');
+    assert.equal(skipped.macTestflight, 'false');
   }
   assert.throws(() => releaseContext('workflow_dispatch', { ...feature, inputs: { target: 'ios', publish: 'true' } }, '0.2.0', 'abc'), /from main/);
 });

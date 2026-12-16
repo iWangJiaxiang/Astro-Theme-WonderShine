@@ -1,0 +1,31 @@
+/* The launch layer fades out over the shell. Animating the shell's opacity
+   would isolate the glass cards from the background they need to blur. */
+@media (prefers-reduced-motion: no-preference) {
+  body::before {
+    transition: opacity 280ms ease-out, filter 280ms ease-out, transform 320ms ease-out;
+  }
+  .native-connect .connection-card {
+    animation: studio-enter 300ms ease-out;
+  }
+  .sidebar-navigation nav button, .more-groups nav button {
+    transition: background-color var(--glass-duration), color var(--glass-duration);
+  }
+  .studio-view > :is(.settings-page, .notice),
+  .thread-detail-layout, .workspace-sync-card, .native-ai-form, .language-version-bar,
+  .login-panel form, .media-card, .list-card .library-row,
+  .home-grid .content-row, .studio-view .empty-state {
+    animation: studio-reveal 230ms ease-out;
+  }
+  .native-connect :is(.connection-form-fields, .workspace-chooser),
+  .markdown-source, .media-image-slot img {
+    animation: studio-reveal 180ms ease-out;
+  }
+}
+@keyframes studio-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes studio-reveal {
+  from { opacity: .68; }
+  to { opacity: 1; }
+}

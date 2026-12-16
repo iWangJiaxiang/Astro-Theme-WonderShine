@@ -247,7 +247,7 @@ export function Dashboard({
               )}
             </p>
           )}
-          {loading && !ready && !cached && <LoadingState label="正在读取内容…" />}
+          {loading && !ready && !cached && <LoadingState label="正在读取内容…" layout="recent" />}
           {ready && !recent.length && <p className="empty-state muted">{t('创建第一篇文章，开始记录。')}</p>}
           {recent.map((item) => (
             <div key={item.path} className={styles.entry}>

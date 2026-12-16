@@ -59,7 +59,11 @@ GitHub Releases 是当前桌面/Android 的部署入口；Google Play 上架需�
 | `MACOS_INSTALLER_CERTIFICATE_PASSWORD` | 上述 `.p12` 的导出密码 |
 | `MACOS_PROVISION_PROFILE` | 为该 App ID 和 iOS 流水线使用的同一张 Apple Distribution 证书生成的 Mac App Store 分发描述文件（`.provisionprofile`）的 Base64 编码 |
 
-在 Studio 工作流选择 `target=macos`。不勾选 `publish` 时使用临时签名验证通用应用、沙盒和打包，不读取发布密钥。涉及发布脚本、原生工程、NativeShell 或工作流的 PR 也运行这项检查。从已验证的 `main` 勾选 `publish` 后，CI 使用分发证书签名并上传。仓库变量 `STUDIO_UPLOAD_MACOS_TESTFLIGHT=true` 可为 Studio 代码推送到 `main` 和全平台正式发行开启自动上传，默认关闭，与 iOS 开关独立。
+Studio 代码合入 `main` 后，Mac Canary 默认跟随 iOS 的 `STUDIO_UPLOAD_TESTFLIGHT` 开关。设置 `STUDIO_UPLOAD_MACOS_TESTFLIGHT=true` 或 `false` 可单独开启或关闭 Mac 自动上传。全平台正式发行仍仅在 Mac 开关显式为 `true` 时上传 Mac TestFlight。
+
+在 Studio 工作流选择 `target=macos`。不勾选 `publish` 时使用临时签名验证通用应用、沙盒和打包，不读取发布密钥。涉及发布脚本、原生工程、NativeShell 或工作流的 PR 也运行这项检查。从已验证的 `main` 勾选 `publish` 后，CI 使用分发证书签名并上传。
+
+Mac 和 iOS 共用 `src-tauri/Info.apple.plist` 中的加密声明。CI 检查实际应用包中的声明，上传后如 Apple 返回 `MISSING_EXPORT_COMPLIANCE`，内测任务会报错。应用的加密用途如有变化，需重新核对声明。
 
 Mac 构建号跨版本递增。CI 只查询 macOS 构建及待处理的上传记录，检查签名应用的标识、版本、构建号和两种架构，并等待 Apple 将对应的 macOS 构建标为 `VALID`。测试组沿用 App Store Connect 配置。首次分发时检查出口合规问题和测试组是否已获得该构建，外部测试可能需要 Beta 审核。
 

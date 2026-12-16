@@ -348,7 +348,7 @@ export default function ThreadComposer(props: Props) {
           onDeleted={deleted}
         />
       ) : !error ? (
-        <LoadingState label="正在载入文稿…" compact />
+        <LoadingState label="正在载入文稿…" layout="text" />
       ) : null}
     </section>
   );

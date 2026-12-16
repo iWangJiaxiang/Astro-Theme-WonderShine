@@ -41,7 +41,11 @@ export async function checkTestFlight(metadata, get, platform = 'IOS') {
       if (state === 'FAILED' || state === 'INVALID') throw new Error(`${label}: Apple processing ${state}.`);
       if (state === 'VALID') {
         const beta = related.find(rel => rel.type === 'buildBetaDetails' && rel.id === buildRecord.relationships?.buildBetaDetail?.data?.id);
-        console.log(`${label}: Apple processing VALID; internal testing ${beta?.attributes.internalBuildState || 'unreported'}.`);
+        const testing = beta?.attributes.internalBuildState || 'unreported';
+        if (testing === 'MISSING_EXPORT_COMPLIANCE') {
+          throw new Error(`${label}: MISSING_EXPORT_COMPLIANCE blocks internal testing. Check the packaged Info.plist and App Store Connect.`);
+        }
+        console.log(`${label}: Apple processing VALID; internal testing ${testing}.`);
         return;
       }
     }

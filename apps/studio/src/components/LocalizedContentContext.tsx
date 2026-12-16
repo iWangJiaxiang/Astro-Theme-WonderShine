@@ -263,7 +263,7 @@ export default function LocalizedContentContext(props: Props) {
   return (
     <section aria-label={t('语言版本')} className="language-versions">
       {loading ? (
-        <LoadingState label="正在读取内容…" compact />
+        <LoadingState label="正在读取内容…" layout="language" />
       ) : (
         <div className="language-version-bar">
           <span className="sr-only">{t('语言版本')}</span>

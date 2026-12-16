@@ -8,11 +8,14 @@ body::before {
   background: url('../assets/coast.webp') 72% top / cover no-repeat;
 }
 body:has(.studio-shell, .login-page) { background: transparent; }
-[data-theme='dark'] body::before { filter: brightness(.47) saturate(.82); }
+[data-theme='dark'] body::before {
+  --scene-lighting: brightness(.47) saturate(.82);
+  filter: var(--scene-lighting);
+}
 body:has(.studio-shell):not(:has(.home-grid))::before,
-body:not(:has(.studio-shell, .login-page))::before {
+body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))::before {
   opacity: .3;
-  filter: blur(14px);
+  filter: var(--scene-lighting, brightness(1)) blur(14px);
   transform: scale(1.06);
 }
 
