@@ -1,3 +1,6 @@
+html[data-pointer-focus] :focus {
+  outline: none !important;
+}
 /* Shared interaction contracts include body portals and first-run/login screens. */
 :where(input, textarea, select, summary, [contenteditable], [tabindex]):focus-visible {
   outline-color: var(--wjx-theme);

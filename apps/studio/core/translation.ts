@@ -1,8 +1,8 @@
 import { parse } from 'smol-toml';
 import { Lexer, Tokenizer } from 'marked';
 import type { Json } from '../shared/types.js';
-import { isArticlePath } from '../shared/library.js';
-import { generateArticlePath } from './article-path.js';
+import { articleBundle, isArticlePath } from '../shared/library.js';
+import { articleRoutes } from './article-path.js';
 import { translationLocation, type TranslationRequest, type TranslationResult, type TranslationSettings } from '../shared/translation.js';
 import { type Repository, validatePath } from '../shared/repository.js';
 import { getValue, splitDocument, removeTomlFields, updateDocument } from './content.js';
@@ -149,13 +149,32 @@ export class TranslationService {
     }
     const names = taxonomyNames(config, input.language);
     const removedTaxonomies = Object.keys(metadata.taxonomies || {}).filter(name => !names.has(name)).map(name => ['taxonomies', name]);
-    const header = removeTomlFields(doc.header, ['path', 'aliases', 'updated', 'extra.thread_root', 'extra.reply_to', ...(input.path.startsWith('content/threads/') ? ['extra.comment_path'] : []), ...removedTaxonomies]);
+    const bundle = articleBundle(target.path);
+    const header = removeTomlFields(doc.header, [
+      'path', 'aliases', 'updated', 'extra.thread_root', 'extra.reply_to',
+      ...(bundle ? ['slug'] : []),
+      ...(input.path.startsWith('content/threads/') ? ['extra.comment_path'] : []),
+      ...removedTaxonomies,
+    ]);
     const changes: Record<string, Json> = { title: translated.title, description: translated.description, draft: true };
     if (ai) Object.assign(changes, { 'extra.ai_translation': true, 'extra.translation_reviewed': false, 'extra.translation_source': input.path });
     else if (getValue(metadata, 'extra.ai_translation') === true || getValue(metadata, 'extra.translation_source')) Object.assign(changes, { 'extra.translation_reviewed': false, 'extra.translation_source': input.path });
+    let routes: Awaited<ReturnType<typeof articleRoutes>> | undefined;
     if (isArticlePath(target.path)) {
       changes.date = new Date().toISOString();
-      changes.path = await generateArticlePath(this.repository, changes.date, languages.timezone);
+      if (bundle) {
+        routes = await articleRoutes(this.repository, target.path, undefined, languages);
+        changes.path = routes.path;
+        if (routes.slug) changes.slug = routes.slug;
+      } else if (metadata.path) {
+        const original = await this.repository.read(target.translationKey);
+        const originalPath = original && splitDocument(original.text).metadata.path;
+        const route = String(originalPath || metadata.path).replace(/^\/+|\/+$/g, '');
+        const prefix = target.sourceLanguage + '/';
+        const base = !originalPath && route.startsWith(prefix) ? route.slice(prefix.length) : route;
+        if (input.language !== languages.defaultLanguage) changes.path = input.language + '/' + base;
+        else if (base !== route) changes.path = base;
+      }
     }
     if (input.path.startsWith('content/topics/')) changes.updated = new Date().toISOString();
     if (target.path.startsWith('content/threads/') && !/\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(target.path)) {
@@ -165,9 +184,10 @@ export class TranslationService {
     const sections = await localeSectionWrites(this.repository, target.path);
     const documents = [{ path: target.path, text, expectedRevision: null }, ...sections.entries];
     const terms = await prepareDocumentTerms(this.repository, documents);
-    const saved = await this.repository.writeBatch(documents, async repository => {
+    const saved = await this.repository.writeBatch([...documents, ...(routes?.entries ?? [])], async repository => {
       await terms.guard?.(repository);
       await sections.guard(repository);
+      await routes?.guard(repository);
       if ((await repository.read(input.path))?.revision !== input.revision) throw new StudioError(409, '原文已更新，请重新加载后翻译');
       const latestConfig = await repository.read('config.toml');
       if ((latestConfig?.revision ?? null) !== (configFile?.revision ?? null)) throw new StudioError(409, '站点语言配置已更新，请重新加载后翻译');

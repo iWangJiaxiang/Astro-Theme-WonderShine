@@ -138,6 +138,16 @@ export const MobileWriting: Story = {
 };
 export const Article = documentStory('article', '文章 · 正文与属性');
 export const QuickThread: Story = { name: '动态 · 快速发布', render: () => <ThreadComposer /> };
+export const MobileThread: Story = {
+  name: '动态 · 窄屏',
+  render: () => <div style={{ maxWidth: 320 }}><ThreadComposer /></div>,
+};
+export const ThreadSaveError: Story = {
+  name: '动态 · 保存失败',
+  parameters: { failSave: true },
+  render: () => <ThreadComposer />,
+};
+
 export const Thread = documentStory('thread', '动态 · 独立编辑');
 export const Detail: Story = { name: '动态 · 阅读与编辑', render: () => <ThreadPreview /> };
 export const Topic = documentStory('topic', '话题');

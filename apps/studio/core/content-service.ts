@@ -14,8 +14,8 @@ import { defaultThreadTitleLength } from '../../../packages/theme/src/lib/feed-c
 import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadata, removeTomlFields } from './content.js';
 import { type Repository, type RepositoryWrite, validatePath } from '../shared/repository.js';
 import { StudioError } from './errors.js';
-import { isArticlePath } from '../shared/library.js';
-import { generateArticlePath } from './article-path.js';
+import { articleBundle, isArticlePath } from '../shared/library.js';
+import { articleRoutes, generateArticlePath } from './article-path.js';
 import { dateParts } from '../shared/form-fields.js';
 import { isEquipmentImage } from '../shared/media.js';
 import { fillFieldDefaults } from '../shared/form-defaults.js';
@@ -228,7 +228,11 @@ export class ContentService {
     }
     const isSection = /\/_index(?:\.[^.]+)?\.md$/.test(path);
     const isCollectionPage = path.startsWith('content/collections/');
-    if (changes.slug !== undefined) {
+    const bundle = articleBundle(path);
+    if (bundle && (changes.path !== undefined || (changes.slug !== undefined && !path.endsWith('/index.md')))) {
+      throw new StudioError(400, '不允许修改字段：{path}', { path: changes.path !== undefined ? 'path' : 'slug' });
+    }
+    if (!bundle && changes.slug !== undefined) {
       if (!current || !isCollectionPage) {
         throw new StudioError(400, '不允许修改字段：{path}', { path: 'slug' });
       }
@@ -263,6 +267,7 @@ export class ContentService {
     if (!isThread && (!metadata.title || typeof metadata.title !== 'string')) throw new StudioError(400, '请填写标题');
     let articleDate: string | undefined;
     let articlePath: string | undefined;
+    let routes: Awaited<ReturnType<typeof articleRoutes>> | undefined;
     if (isArticlePath(path)) {
       const updates: Record<string, string> = {};
       const storedDate = metadata.date instanceof Date ? metadata.date.toISOString() : metadata.date;
@@ -274,13 +279,28 @@ export class ContentService {
         updates.date = now;
         metadata.date = now;
       }
-      if (metadata.path === undefined || (typeof metadata.path === 'string' && !metadata.path.trim())) {
-        const { timezone } = await this.languages();
-        articlePath = await generateArticlePath(this.repository, articleDate ?? String(storedDate), timezone);
-        updates.path = articlePath;
+      if (bundle) {
+        routes = await articleRoutes(this.repository, path, metadata.slug, await this.languages());
+        articlePath = routes.path;
+        updates.path = routes.path;
+        if (routes.slug) updates.slug = routes.slug;
+      } else if (metadata.path === undefined || (typeof metadata.path === 'string' && !metadata.path.trim())) {
+        const languages = await this.languages();
+        const locale = translationLocation(path, languages.defaultLanguage, languages);
+        const translated = locale.sourceLanguage !== languages.defaultLanguage;
+        const original = translated && await this.repository.read(locale.translationKey);
+        if (original) {
+          const route = splitDocument(original.text).metadata.path;
+          if (typeof route === 'string' && route) articlePath = locale.sourceLanguage + '/' + route.replace(/^\/+/, '');
+        } else {
+          const route = await generateArticlePath(this.repository, articleDate ?? String(storedDate), languages.timezone);
+          articlePath = translated ? locale.sourceLanguage + '/' + route : route;
+        }
+        if (articlePath) updates.path = articlePath;
       }
       if (Object.keys(updates).length) {
-        text = text.slice(0, start) + patchToml(header, updates) + text.slice(end);
+        const originalHeader = routes && !routes.slug ? removeTomlFields(header, ['slug']) : header;
+        text = text.slice(0, start) + patchToml(originalHeader, updates) + text.slice(end);
       }
     }
     const needsDate = (!isSection && !path.startsWith('content/pages/')) || ['post', 'collection-content'].includes(String(metadata.layout)) || (isSection && !!metadata.updated);
@@ -288,9 +308,10 @@ export class ContentService {
     const sections = await localeSectionWrites(this.repository, path);
     const documents = [{ path, text, expectedRevision: revision || null }, ...sections.entries];
     const terms = await prepareDocumentTerms(this.repository, documents, newTerms, saveMode === 'branch');
-    const saved = await saveBatch(this.repository, [...documents, ...terms.entries], async repository => {
+    const saved = await saveBatch(this.repository, [...documents, ...(routes?.entries ?? []), ...terms.entries], async repository => {
       await terms.guard?.(repository);
       await sections.guard(repository);
+      await routes?.guard(repository);
       if (!current && path.startsWith('content/collections/') && !/^content\/collections\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path)) {
         const parent = /\/(?:_?index)(?:\.[A-Za-z0-9-]+)?\.md$/.test(path) ? posix.dirname(posix.dirname(path)) : posix.dirname(path);
         const configuration = await repository.read('config.toml');
@@ -306,7 +327,7 @@ export class ContentService {
       }
       await validateContentRelations(repository, path, text);
     }, saveMode, terms.branchFiles);
-    return { ...saved, ...(articleDate && { articleDate }), ...(articlePath && { articlePath }) };
+    return { ...saved, ...(articleDate && { articleDate }), ...(articlePath && { articlePath }), ...(routes?.slug && { articleSlug: routes.slug }) };
   }
   async documentVersions(path: string, repository = this.repository): Promise<DocumentVersion[]> {
     documentPath(path);

@@ -417,6 +417,20 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.thread-composer .thread-properties-panel .article-references {
+  padding-inline: 0;
+}
+.thread-composer .article-references .reference-heading {
+  width: 100%;
+}
+.thread-composer .thread-properties-panel .thread-date-trigger {
+  justify-content: space-between;
+  background: var(--form-surface);
+  border: 1px solid var(--studio-input-line);
+  border-radius: var(--control-radius);
+  box-shadow: none;
+  padding: 8px 11px;
+}
 .thread-composer .composer-tools > .composer-more {
   flex: 0 0 auto;
   gap: 8px;
@@ -590,7 +604,9 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
   .thread-drawer-toggle,
   [data-thread-tab=body] > .editor-aside,
   [data-thread-tab=properties] > .writing-card,
-  .article-editor[data-article-tab=body] :is(.writing-card > .field, .editor-aside),
+  .article-editor[data-article-tab=body] .editor-aside,
+  .article-editor[data-article-tab=body] .writing-card > .field:not(.title-field),
+  .article-editor:not(.new-article)[data-article-tab=body] .writing-card > .title-field,
   .article-editor[data-article-tab=properties] .writing-card > :not(.field) {
     display: none;
   }

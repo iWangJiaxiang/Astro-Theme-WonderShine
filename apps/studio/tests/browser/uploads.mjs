@@ -5,7 +5,7 @@ import { splitDocument } from '../../server/content.ts';
 import { chooser, revealField } from './controls.mjs';
 import { openImagePicker } from './image-picker.mjs';
 
-export async function checkUploads({ page, base, theme, screenshots, click, heading, fill }) {
+export async function checkUploads({ page, base, theme, articleFolder, screenshots, click, heading, fill }) {
   const source = base + '/upload-fixtures'; await mkdir(source);
   await cp(theme + '/public/img/logo.webp', source + '/上传 配图.webp');
   await writeFile(source + '/invalid.webp', 'not an image');
@@ -460,15 +460,15 @@ export async function checkUploads({ page, base, theme, screenshots, click, head
   assert.equal(parse(await readFile(base + '/site/config.toml', 'utf8')).extra.site.logo, '/uploads/cover-upload.png');
 
   await click('文章'); await heading('文章');
-  await page.waitForSelector('[data-path="content/articles/studio-browser-test/index.md"]');
-  await page.click('[data-path="content/articles/studio-browser-test/index.md"]');
+  await page.waitForSelector(`[data-path="${articleFolder}/index.md"]`);
+  await page.click(`[data-path="${articleFolder}/index.md"]`);
   await page.waitForSelector('.markdown-source');
   await openImagePicker(page, 'extra.cover');
   await revealUpload();
   await page.waitForSelector('.upload-destination', { visible: true });
   assert.equal(await page.$eval('.upload-destination', el => el.textContent), '当前文稿目录');
   await upload(['cover-upload.png']); await finished();
-  assert.equal(await selected(), 'content/articles/studio-browser-test/cover-upload.png');
+  assert.equal(await selected(), `${articleFolder}/cover-upload.png`);
   await click('使用这张图片');
   assert.equal(await page.$eval('[name="extra.cover"]', el => el.value), 'cover-upload.png');
   await page.$eval('.markdown-source', el => { el.focus(); el.setSelectionRange(el.value.length, el.value.length); });
@@ -501,7 +501,7 @@ export async function checkUploads({ page, base, theme, screenshots, click, head
   await page.waitForFunction(() => !document.querySelector('.selection-dialog[open]'));
   assert.equal(await page.$eval('dialog.media-dialog[open] button[name="media-source"]', node => node === document.activeElement), true, 'ordinary source confirmation still restores its visible trigger');
   await page.setViewport({ width: 1440, height: 1000 });
-  const documentFolder = base + '/site/content/articles/studio-browser-test';
+  const documentFolder = base + `/site/${articleFolder}`;
   await Promise.all(Array.from({ length: 24 }, (_, i) => writeFile(documentFolder + '/00-page-' + i + '.png', png)));
   const refreshPicker = () => Promise.all([
     page.waitForResponse(response => response.url().includes('/api/media?refresh=1')),
@@ -512,7 +512,7 @@ export async function checkUploads({ page, base, theme, screenshots, click, head
   await chooser(page)('media-folder', 'public/img');
   assert.match(await page.$eval('dialog.media-dialog[open] .upload-destination', node => node.textContent), /当前文稿目录$/);
   await upload(['上传 配图.webp']); await finished();
-  const uploadedPath = 'content/articles/studio-browser-test/上传 配图.webp';
+  const uploadedPath = `${articleFolder}/上传 配图.webp`;
   assert.equal(await selected(), uploadedPath);
   assert.deepEqual(await readFile(base + '/site/' + uploadedPath), await readFile(source + '/上传 配图.webp'));
   const pickerFooter = 'dialog.media-dialog[open] .selection-footer .primary';
@@ -527,12 +527,12 @@ export async function checkUploads({ page, base, theme, screenshots, click, head
   await page.waitForSelector(pickerFooter + ':not(:disabled)');
   assert.equal(await selected(), uploadedPath, 'refresh keeps the staged image visible and confirmable');
   await click('使用这张图片'); await click('本地保存'); await page.waitForSelector('.editor-page > .notice.success');
-  const saved = splitDocument(await readFile(base + '/site/content/articles/studio-browser-test/index.md', 'utf8'));
+  const saved = splitDocument(await readFile(base + `/site/${articleFolder}/index.md`, 'utf8'));
   assert.equal(parse(saved.header).extra.cover, 'cover-upload.png');
   assert.match(saved.body, /!\[上传 配图.webp\]\(%E4%B8%8A%E4%BC%A0%20%E9%85%8D%E5%9B%BE.webp\)/);
-  assert.deepEqual(await readFile(base + '/site/content/articles/studio-browser-test/cover-upload.png'), png);
+  assert.deepEqual(await readFile(base + `/site/${articleFolder}/cover-upload.png`), png);
   await openImagePicker(page, 'extra.cover');
-  await page.waitForSelector('dialog.media-dialog[open] [data-media-path="content/articles/studio-browser-test/cover-upload.png"]');
+  await page.waitForSelector(`dialog.media-dialog[open] [data-media-path="${articleFolder}/cover-upload.png"]`);
   assert.equal(await page.$eval(pagination + ' button:first-child', button => button.disabled), false, 'stored cover opens on its later page');
   assert.equal(await page.$eval(pickerFooter, button => button.disabled), true, 'locating the current image does not stage it');
   await page.keyboard.press('Escape');
@@ -543,7 +543,7 @@ export async function checkUploads({ page, base, theme, screenshots, click, head
   await page.waitForSelector(coverField + ' button[aria-haspopup=dialog]:focus');
   await openImagePicker(page, 'extra.cover');
   await fill('dialog.media-dialog[open] [aria-label="搜索仓库图片"]', 'cover-upload.png');
-  await page.locator('dialog.media-dialog[open] [data-media-path="content/articles/studio-browser-test/cover-upload.png"]').click();
+  await page.locator(`dialog.media-dialog[open] [data-media-path="${articleFolder}/cover-upload.png"]`).click();
   await click('使用这张图片');
   // A cloud capability response must lower the client limit without changing the local server.
   await click('媒体库'); await heading('媒体库');

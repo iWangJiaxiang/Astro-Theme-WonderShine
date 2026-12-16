@@ -194,7 +194,13 @@ try {
      static now() { return new window.originalDate('2026-10-27T00:30:00+08:00').getTime(); }
    };
  });
- await click('文章');await heading('文章');await click('新建文章');await fill('.modal input[placeholder="给它取个名字"]','Browser test story');await fill('.modal input[placeholder="my-first-story"]','studio-browser-test');await click('进入编辑器');await heading('Browser test story');
+ await click('文章');
+ await heading('文章');
+ await click('新建文章');
+ await page.waitForSelector('.title-field input', { visible: true });
+ await fill('.title-field input', 'Browser test story');
+ await fill('input[name="slug"]', 'studio-browser-test');
+ await heading('Browser test story');
  assert.equal(await page.$eval('.metadata-card input[name=date]', input => input.value), '2026-10-27');
  assert.match(await page.$eval('.metadata-card input[name="date-time"]', input => input.value), /^00:30/);
  await page.evaluate(() => { window.Date = window.originalDate; delete window.originalDate; });
@@ -248,11 +254,13 @@ try {
  await page.screenshot({path:screenshots+'/article-rss-setting.png'});
  await page.$eval('.metadata-card [role=switch]',el=>el.click());
  const firstSaveStarted = Date.now();
+ const year = new Intl.DateTimeFormat('en', { timeZone: 'Asia/Shanghai', year: 'numeric' }).format(firstSaveStarted);
+ const articleFolder = `content/articles/${year}/Browser test story`;
  await click('本地保存');await page.waitForSelector('.notice.success');
- let source=await readFile(base+'/site/content/articles/studio-browser-test/index.md','utf8');assert.match(source,/draft = false/);assert.match(source,/# A new story/);
+ let source=await readFile(join(base, 'site', articleFolder, 'index.md'),'utf8');assert.match(source,/draft = false/);assert.match(source,/# A new story/);
  const savedDate = String(parse(splitDocument(source).header).date);
  const articlePath = splitDocument(source).metadata.path;
- assert.match(articlePath, /^\d{4}-\d{2}-\d{2}-[a-z]{5}$/);
+ assert.equal(articlePath, `articles/${year}/studio-browser-test`);
  assert.ok(Date.parse(savedDate) >= firstSaveStarted && Date.parse(savedDate) <= Date.now());
  const shanghaiDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date(savedDate));
  assert.equal(await page.$eval('.metadata-card input[name=date]', input => input.value), shanghaiDate);
@@ -280,9 +288,9 @@ try {
  await click('可视化编辑');await page.waitForSelector('.vditor-ir [contenteditable=true]',{timeout:15000});
  await page.screenshot({path:screenshots+'/editor-desktop.png'});
  await click('markdown');
- await writeFile(base+'/site/content/articles/studio-browser-test/index.md',source.replace('Browser test story','Changed externally'));
+ await writeFile(join(base, 'site', articleFolder, 'index.md'),source.replace('Browser test story','Changed externally'));
  await fill('.title-field input','My local edit');await click('本地保存');await page.waitForSelector('.notice.error');assert.match(await page.$eval('.notice.error',e=>e.textContent),/文件已更新/);
- assert.match(await readFile(base+'/site/content/articles/studio-browser-test/index.md','utf8'),/Changed externally/);
+ assert.match(await readFile(join(base, 'site', articleFolder, 'index.md'),'utf8'),/Changed externally/);
  await click('工作台');await heading('今天，写点什么？');
  await page.setViewport({width:390,height:844,deviceScaleFactor:1});await page.waitForFunction(() => document.querySelector('.sidebar').getBoundingClientRect().right <= 0);await page.screenshot({path:screenshots+'/dashboard-mobile.png',fullPage:true});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile overflow');
@@ -315,10 +323,11 @@ try {
 
   // The article flow can select an existing collection without typing a directory.
   await click('文章'); await heading('文章'); await click('新建文章');
-  await fill('.modal input[placeholder="给它取个名字"]', 'Selected collection story');
-  await fill('.modal input[placeholder="my-first-story"]', 'selected-story');
+  await page.waitForSelector('.title-field input', { visible: true });
+  await fill('.title-field input', 'Selected collection story');
+  await fill('input[name="slug"]', 'selected-story');
   await choose('article-collection', 'studio-column/studio-collection');
-  await click('进入编辑器'); await heading('Selected collection story');
+  await heading('Selected collection story');
   await click('本地保存'); await page.waitForSelector('.notice.success');
   assert.ok((await readFile(base + '/site/content/collections/studio-column/studio-collection/selected-story/index.md', 'utf8')).includes('collection-content'));
 
@@ -328,8 +337,8 @@ try {
   await page.$eval('.metadata-card [role=switch]', el => el.click()); await click('本地保存'); await page.waitForSelector('.notice.success');
   await checkPageManagement({ page, base, screenshots, click, heading, fill, delayNextDocumentSave });
   await checkControls({ page, click, heading, fill, base, screenshots, choose });
-  await checkMedia({ page, base, theme, screenshots, click, heading, fill });
-  await checkUploads({ page, base, theme, screenshots, click, heading, fill });
+  await checkMedia({ page, base, theme, articleFolder, screenshots, click, heading, fill });
+  await checkUploads({ page, base, theme, articleFolder, screenshots, click, heading, fill });
   await page.click('[aria-label="退出登录"]');await page.waitForSelector('[name=username]');
  assert.equal(await page.evaluate(async()=> (await fetch('/api/content')).status),401);
  assert.deepEqual(errors,[]);
@@ -381,7 +390,7 @@ try {
     assert.ok((await readFile(base + '/site/dist/img/媒体 配图.webp')).length > 0);
     assert.deepEqual(await readFile(base + '/site/dist/uploads/上传 配图.webp'), await readFile(base + '/site/public/uploads/上传 配图.webp'));
     const articleDirectory = join(base, 'site/dist', articlePath);
-    assert.deepEqual(await readFile(join(articleDirectory, 'cover-upload.png')), await readFile(base + '/site/content/articles/studio-browser-test/cover-upload.png'));
+    assert.deepEqual(await readFile(join(articleDirectory, 'cover-upload.png')), await readFile(join(base, 'site', articleFolder, 'cover-upload.png')));
     assert.ok((await readFile(join(articleDirectory, '封面 配图.webp'))).length > 0);
     assert.match(await html('equipment'), /Studio gear banner/);
     assert.match(await html('equipment'), /Studio laptop/);

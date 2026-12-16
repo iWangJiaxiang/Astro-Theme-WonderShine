@@ -1,5 +1,5 @@
 import {
-  PanelLeftOpen, PanelLeftClose,
+  PanelLeftOpen, PanelLeftClose, Maximize2, Minimize2,
   Bold, Italic, Heading2, List, KeyboardOff,
   ArrowDown,
   ArrowUp,
@@ -51,6 +51,7 @@ import {
 
 const icons: Record<string, LucideIcon> = {
   openSidebar: PanelLeftOpen, closeSidebar: PanelLeftClose,
+  maximize: Maximize2, minimize: Minimize2,
   bold: Bold, italic: Italic, heading: Heading2, list: List, keyboardHide: KeyboardOff,
   alert: CircleAlert,
   info: Info,

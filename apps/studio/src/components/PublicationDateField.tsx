@@ -43,6 +43,7 @@ export default function PublicationDateField(props: Props) {
       <Action
         type="button"
         disabled={props.disabled}
+        tone="quiet"
         aria-label={t('修改发布时间')}
         aria-describedby={`${id}-value`}
         aria-haspopup="dialog"

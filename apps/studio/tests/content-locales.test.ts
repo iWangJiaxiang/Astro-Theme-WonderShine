@@ -34,7 +34,7 @@ test('manual translations preserve full source metadata and create translated an
   assert.equal(translated.metadata.draft, true);
   assert.deepEqual(translated.metadata.extra, { custom: { nested: [1, 2] } });
   assert.deepEqual(translated.metadata.taxonomies, { tags: ['keep'] });
-  assert.match(String(translated.metadata.path), /^\d{4}-\d{2}-\d{2}-[a-z]{5}$/);
+  assert.equal(translated.metadata.path, 'en/custom');
   for (const key of ['aliases', 'updated']) assert.equal(translated.metadata[key], undefined);
   assert.match((await repo.read('content/articles/_index.en.md'))!.text, /paginate_by=12/);
   assert.doesNotMatch((await repo.read('content/articles/_index.en.md'))!.text, /Original section/);

@@ -2,6 +2,12 @@ import type { ArticleSummary } from './types.js';
 
 export const collectionRoot = 'content/collections/_index.md';
 export const isSection = (item: Pick<ArticleSummary, 'path'>) => /\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(item.path);
+export { articleBundle } from '../../../packages/theme/src/lib/article-paths.js';
+
+export function validArticleSlug(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 200 && /^[a-z0-9][a-z0-9-]*$/.test(value);
+}
+
 export function isArticlePath(path: string): boolean {
   return path.startsWith('content/articles/') && path.endsWith('.md') && !isSection({ path });
 }

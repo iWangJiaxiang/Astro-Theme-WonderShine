@@ -56,6 +56,24 @@ function DeviceTheme({ children, preview }: { children: ReactNode; preview?: 'li
     root.style.setProperty('--studio-font', font + ', system-ui, sans-serif');
   }, [accent, dark, font]);
 
+  // Text inputs match :focus-visible even after a tap. Include portaled dialogs.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    function pointer() {
+      root.dataset.pointerFocus = '';
+    }
+    function keyboard(event: KeyboardEvent) {
+      if (event.key === 'Tab' || event.key.startsWith('Arrow')) delete root.dataset.pointerFocus;
+    }
+    document.addEventListener('pointerdown', pointer, true);
+    document.addEventListener('keydown', keyboard, true);
+    return () => {
+      document.removeEventListener('pointerdown', pointer, true);
+      document.removeEventListener('keydown', keyboard, true);
+      delete root.dataset.pointerFocus;
+    };
+  }, []);
+
   function save(next: Preferences) {
     setPreferences(next);
     if (preview) return;

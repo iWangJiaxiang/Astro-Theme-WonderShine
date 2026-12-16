@@ -63,6 +63,7 @@ import {
   identityEpoch,
 } from './api';
 import { type PageBackAction } from './components/PageBackButton';
+import { newArticlePath } from './content-model';
 import { collectionRoot, isLibraryItem, isSection } from '../shared/library';
 type Props = {
   workspaceSwitcher?: boolean;
@@ -191,6 +192,7 @@ function App(props: Props) {
   const [articles, setArticles] = useState<ArticleSummary[]>([]),
     [document, setDocument] = useState<{
       path: string;
+      editorKey?: string;
       initial?: Record<string, Json>;
       initialBody?: string;
       mode: 'detail' | 'edit';
@@ -733,9 +735,12 @@ function App(props: Props) {
     openDocument(path, 'edit', initial, initialBody);
   }
   function saved(path: string) {
-    if (document?.path === path) {
+    if (document && (document.path === path || document.initial)) {
+      // Establish the real path without remounting the editor during a save.
       setDocument({
         ...document,
+        editorKey: document.editorKey ?? document.path,
+        path,
         initial: undefined,
         initialBody: undefined,
       });
@@ -1028,7 +1033,7 @@ function App(props: Props) {
                       ) : document ? (
                         <DocumentEditor
                           ref={attachEditor}
-                          key={`edit:${document.path}`}
+                          key={`edit:${document.editorKey ?? document.path}`}
                           path={document.path}
                           initial={document.initial}
                           initialBody={document.initialBody}
@@ -1064,7 +1069,11 @@ function App(props: Props) {
                           mobile={mobileNavigation}
                           blocked={reauthentication.value}
                           onNavigate={navigate}
-                          onCreate={(kind) => navigate(kind, true)}
+                          onCreate={(kind) => {
+                            if (kind === 'article') {
+                              open(newArticlePath, { draft: true });
+                            } else navigate(kind, true);
+                          }}
                           onOpen={open}
                           guide={
                             data && (
@@ -1104,10 +1113,6 @@ function App(props: Props) {
                           ref={setLibraryView}
                           key={view}
                           kind={contentKind}
-                          startCreating={createOnEntry}
-                          onStarted={() => {
-                            setCreateOnEntry(false);
-                          }}
                           folder={collectionFolder}
                           onWorking={($event) => {
                             setLibraryBusy($event);

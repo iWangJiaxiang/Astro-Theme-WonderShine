@@ -385,7 +385,7 @@ export default function SelectionField(props: Props) {
               ? compactValues.map((value) => plainLabel(value)).join(t('、'))
               : undefined
           }
-          className="secondary choice-trigger"
+          className={props.compact ? 'composer-tool choice-trigger' : 'secondary choice-trigger'}
           onClick={() => {
             open();
           }}
@@ -401,7 +401,7 @@ export default function SelectionField(props: Props) {
             </span>
           ) : props.compact ? (
             <Fragment>
-              {props.icon ? <Icon name={props.icon} size={16} /> : null}
+              {props.icon ? <Icon name={props.icon} size={17} /> : null}
               <span id={`${id}-value`} className="choice-value">
                 {compactValues.length
                   ? compactValues.map((value, index) => (
@@ -434,7 +434,7 @@ export default function SelectionField(props: Props) {
               {props.compact && props.multiple && selected.length > 0 && (
                 <span className="choice-count">{selected.length}</span>
               )}
-              <Icon name="more" size={16} />
+              {!props.compact && <Icon name="more" size={16} />}
             </span>
           )}
         </Action>

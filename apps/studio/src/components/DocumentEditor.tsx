@@ -20,7 +20,7 @@ import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
 import { WorkspacePanel } from '../../platform/WorkspacePanel';
 import SaveButton from './SaveButton';
-import { isArticlePath } from '../../shared/library';
+import { articleBundle, isArticlePath, validArticleSlug } from '../../shared/library';
 import { createDraftBackup } from '../draft-backup';
 import { createRichEditorSync } from '../rich-editor-sync';
 import { saveContext } from '../save-preferences';
@@ -34,7 +34,7 @@ import {
 import { documentChoices } from '../document-choices';
 import { markdownPreview, usePreviewImages } from '../markdown-preview';
 import type Vditor from 'vditor';
-import { stringValues, taxonomyChoices, type Choice } from '../../shared/choices';
+import { collectionChoices, stringValues, taxonomyChoices, type Choice } from '../../shared/choices';
 import { markdownImage, type MediaItem } from '../../shared/media';
 import { childLayoutChoices, pageProfile } from '../../shared/page-settings';
 import { documentFields } from '../../shared/settings';
@@ -42,7 +42,7 @@ import { translationLocation } from '../../shared/translation';
 import type { Article, ArticleSummary, Field, Json, SaveResult, Settings } from '../../shared/types';
 import { api, errorMessage, session, reauthentication } from '../api';
 import { canAutosave, readAutosavePreference, writeAutosavePreference } from '../autosave';
-import { contentLabel, topicOptions, type ContentLanguages } from '../content-model';
+import { articleFilePath, contentLabel, newArticleDirectory, topicOptions, type ContentLanguages } from '../content-model';
 import { languageName, locale, t, translateOptions, type Message } from '../i18n';
 import { richEditorBody, unsavedThreadChanged } from '../thread-session';
 import { classes } from '../ui';
@@ -112,6 +112,7 @@ export default function DocumentEditor(props: Props) {
   const runtime = useRef({
     autosaveTimer: undefined as ReturnType<typeof setInterval> | undefined,
     forgotten: false,
+    path: props.path,
     imageCursor: {
       start: 0,
       end: 0,
@@ -167,6 +168,7 @@ export default function DocumentEditor(props: Props) {
     translating: false,
     creatingTopic: false,
     articleTab: 'body' as EditorPanel,
+    articleCollection: '',
     topicItems: [] as ArticleSummary[],
     documentLanguage: '',
     pageTab: 'content' as 'content' | 'settings',
@@ -185,7 +187,8 @@ export default function DocumentEditor(props: Props) {
       ...patch,
     };
     const before = live.current;
-    const changed = next.body !== before.body || next.values !== before.values;
+    const changed = next.body !== before.body || next.values !== before.values ||
+      next.articleCollection !== before.articleCollection;
     if (before.ready && changed) {
       const translated = next.values['extra.ai_translation'] === true;
       const textChanged =
@@ -274,7 +277,9 @@ export default function DocumentEditor(props: Props) {
               'extra.in_feed',
               'extra.allow_crawling',
             ].includes(field.path)) &&
-          (field.path !== 'slug' || (isCollection && !!live.current.revision)) &&
+          (field.path !== 'path' || !yearlyArticle) &&
+          (field.path !== 'slug' || defaultArticle || (newArticle && !!live.current.articleCollection) ||
+            (isCollection && !!live.current.revision)) &&
           (field.path !== 'generate_feeds' || (isSection && isCollection)) &&
           (!isSection || field.path !== 'extra.in_feed') &&
           (isCollection || field.path !== 'extra.tags') &&
@@ -313,7 +318,7 @@ export default function DocumentEditor(props: Props) {
       );
     },
     get preview() {
-      return markdownPreview(live.current.body, props.path).body.innerHTML;
+      return markdownPreview(live.current.body, destination() || props.path).body.innerHTML;
     },
     get wordCount() {
       return live.current.body.replace(/\s/g, '').length;
@@ -398,6 +403,7 @@ export default function DocumentEditor(props: Props) {
           live.current.autosavePaused ||
           live.current.recovery ||
           derived.emptyThread ||
+          (newArticle && (!destination() || live.current.choicesLoading)) ||
           !!live.current.aiDialog ||
           live.current.imagePicker ||
           live.current.deleteDialog ||
@@ -445,7 +451,7 @@ export default function DocumentEditor(props: Props) {
     return () => {
       if (runtime.autosaveTimer) clearInterval(runtime.autosaveTimer);
     };
-  }, [snapshot.autosaveSeconds]);
+  }, [snapshot.autosaveSeconds, props.path]);
   function chooseImage() {
     flush();
     runtime.imageCursor = {
@@ -471,6 +477,22 @@ export default function DocumentEditor(props: Props) {
     );
   }
   const article = isArticlePath(props.path);
+  const newArticle = props.path.startsWith(newArticleDirectory);
+  const yearlyArticle = newArticle || !!articleBundle(props.path);
+  const defaultArticle = yearlyArticle && props.path.endsWith('/index.md');
+  const series = newArticle ? collectionChoices(snapshot.topicItems, true, snapshot.documentLanguage) : [];
+
+  function destination() {
+    if (!runtime.path.startsWith(newArticleDirectory)) return runtime.path;
+    const { values, articleCollection, siteTimeZone } = live.current;
+    const filename = runtime.path.split('/').at(-1)!;
+    if (articleCollection) {
+      if (!validArticleSlug(values.slug)) return '';
+      return `content/collections/${articleCollection}/${values.slug}/${filename}`;
+    }
+    return articleFilePath(String(values.title || ''), filename, siteTimeZone);
+  }
+
   const isThread = props.path.startsWith('content/threads/');
   const isTopic = props.path.startsWith('content/topics/');
   const isLocalized = isThread || isTopic;
@@ -592,9 +614,10 @@ export default function DocumentEditor(props: Props) {
       update({ choicesLoading: false });
     }
   }
-  const [storageKey] = useState(
-    () => `studio-draft:${session.value?.identity.method}:${session.value?.identity.id}:${props.path}`,
-  );
+  const [draftPrefix] = useState(() => `studio-draft:${session.value?.identity.method}:${session.value?.identity.id}:`);
+  function storageKey() {
+    return draftPrefix + runtime.path;
+  }
   function chooseAiLabel(keep: boolean) {
     update({
       values: {
@@ -626,6 +649,7 @@ export default function DocumentEditor(props: Props) {
       baseline: live.current.baseline,
       originalBody: live.current.originalBody,
       dateEdited: live.current.dateEdits > 0,
+      articleCollection: live.current.articleCollection,
       newTerms: live.current.newTerms,
       aiChoiceMade: live.current.aiChoiceMade,
       aiEditPrompt: live.current.aiEditPrompt,
@@ -648,7 +672,7 @@ export default function DocumentEditor(props: Props) {
     createDraftBackup(() => {
       if (runtime.forgotten || !live.current.ready || live.current.recovery || !derived.dirty) return;
       try {
-        localStorage.setItem(storageKey, serializeDraft());
+        localStorage.setItem(storageKey(), serializeDraft());
         update({ backupCurrent: true });
       } catch {
         update({
@@ -733,7 +757,7 @@ export default function DocumentEditor(props: Props) {
       }
       update({ pristineValues: JSON.stringify(live.current.values) });
       try {
-        update({ recovery: !!localStorage.getItem(storageKey) });
+        update({ recovery: !!localStorage.getItem(storageKey()) });
       } catch {
         /* Storage can be disabled. */
       }
@@ -751,7 +775,7 @@ export default function DocumentEditor(props: Props) {
       return;
     }
     try {
-      const draft = JSON.parse(localStorage.getItem(storageKey) || 'null');
+      const draft = JSON.parse(localStorage.getItem(storageKey()) || 'null');
       const terms = draft?.newTerms ?? {};
       if (
         typeof draft?.body !== 'string' ||
@@ -777,6 +801,7 @@ export default function DocumentEditor(props: Props) {
           aiEditPrompt: draft.aiEditPrompt === true,
           body: draft.body,
           values: draft.values,
+          articleCollection: typeof draft.articleCollection === 'string' ? draft.articleCollection : '',
           newTerms: draft.newTerms ?? {},
           revision: draft.revision,
           baseline: draft.baseline,
@@ -796,7 +821,7 @@ export default function DocumentEditor(props: Props) {
     update({ backupCurrent: false });
     backup.cancel();
     try {
-      localStorage.removeItem(storageKey);
+      localStorage.removeItem(storageKey());
     } catch {
       /* Optional local storage. */
     }
@@ -1044,6 +1069,30 @@ export default function DocumentEditor(props: Props) {
       error: '',
       message: '',
     });
+    const savePath = destination();
+    const addingChapter = newArticle && savePath.startsWith('content/collections/');
+    if (!savePath || (newArticle && !String(live.current.values.title || '').trim())) {
+      const missingSlug = !savePath && !!live.current.articleCollection;
+      update({
+        error: missingSlug ? '请输入单个有效的网址标识，例如 first-song' : '请填写标题',
+        articleTab: missingSlug ? 'properties' : 'body',
+      });
+      return false;
+    }
+    const changes = derived.changes;
+    if (defaultArticle && changes.slug && !validArticleSlug(changes.slug)) {
+      update({ error: '请输入单个有效的网址标识，例如 first-song', articleTab: 'properties' });
+      return false;
+    }
+    if (addingChapter) {
+      const choices = collectionChoices(live.current.topicItems, true, live.current.documentLanguage);
+      if (!choices.some(choice => choice.value === live.current.articleCollection)) {
+        update({ error: '请选择已有系列。' });
+        return false;
+      }
+      delete changes.slug;
+      changes.layout = 'collection-content';
+    }
     const submittedBody = live.current.body;
     const submittedValues = JSON.parse(JSON.stringify(live.current.values));
     // Keep the previous publication state in recovery backups until the write succeeds.
@@ -1064,15 +1113,16 @@ export default function DocumentEditor(props: Props) {
         SaveResult & {
           articleDate?: string;
           articlePath?: string;
+          articleSlug?: string;
         }
       >('/document', 'PUT', {
-        path: props.path,
+        path: savePath,
         body: submittedBody,
         ...(Object.keys(submittedTerms).length && {
           newTerms: submittedTerms,
         }),
         changes: {
-          ...derived.changes,
+          ...changes,
           ...(options.draft !== undefined && {
             draft: options.draft,
           }),
@@ -1129,6 +1179,17 @@ export default function DocumentEditor(props: Props) {
             date: submissionDate,
           },
         });
+      if (result.articleSlug) {
+        if (live.current.values.slug === submittedValues.slug) {
+          update({ values: { ...live.current.values, slug: result.articleSlug } });
+        }
+        submittedValues.slug = result.articleSlug;
+      }
+      if (addingChapter) {
+        submittedValues.layout = 'collection-content';
+        submittedValues.slug = '';
+        update({ values: { ...live.current.values, layout: submittedValues.layout, slug: '' } });
+      }
       if (result.articlePath) {
         // Keep any manual path entered while the save was in flight.
         if (live.current.values.path === submittedValues.path)
@@ -1192,11 +1253,16 @@ export default function DocumentEditor(props: Props) {
           update({ message: '内容已保存，但时间信息刷新失败。重新打开可查看。' });
         }
       }
-      if (!derived.dirty) {
+      const firstSave = runtime.path !== savePath;
+      if (firstSave) {
         if (!live.current.recovery) discardBackup();
+        runtime.path = savePath;
+      }
+      if (!derived.dirty) {
+        if (!firstSave && !live.current.recovery) discardBackup();
         update({ aiChoiceMade: false });
       } else backup.flush();
-      if (!result.branchPending) props.onSaved?.(props.path);
+      if (firstSave || !result.branchPending) props.onSaved?.(savePath);
       return true;
     } catch (e) {
       update({ error: errorMessage(e) });
@@ -1225,7 +1291,7 @@ export default function DocumentEditor(props: Props) {
       [
         JSON.stringify(
           {
-            path: props.path,
+            path: destination(),
             metadata: live.current.values,
             body: live.current.body,
           },
@@ -1272,7 +1338,7 @@ export default function DocumentEditor(props: Props) {
   function fileActions() {
     return (
       <EditorFiles
-        path={props.path}
+        path={destination() || t('填写标题后确定文件位置')}
         canDelete={!!live.current.revision}
         hidden={live.current.pageTab === 'settings' || (isThread && !live.current.threadAdvanced)}
         blocked={live.current.busy || live.current.translating || live.current.settingsDirty}
@@ -1386,7 +1452,11 @@ export default function DocumentEditor(props: Props) {
     }
 
     let hint = t(field.hint);
-    if (isSection && path === 'slug') {
+    if (yearlyArticle && path === 'slug') {
+      hint = t(snapshot.articleCollection
+        ? '以小写字母或数字开头，可用连字符。创建后无法在 Studio 更改此标识。'
+        : '留空时按标题生成。所有语言共用默认语言的网址标识。');
+    } else if (isSection && path === 'slug') {
       hint = t('只填写这一层的网址标识，例如 music。留空使用目录名。下级自动生成的网址也会变化，手动设置的 path 优先。');
     } else if (article && path === 'date') {
       hint = t('留空时，每次保存都会更新发布时间。');
@@ -1403,7 +1473,7 @@ export default function DocumentEditor(props: Props) {
         kind={field.kind}
         hint={hint}
         imageAction={path === 'extra.cover' && !isTopic ? coverAction : undefined}
-        documentPath={props.path}
+        documentPath={destination() || undefined}
         required={path === 'date' && !isSection && !article && !isPage}
         onChange={setValue}
       />
@@ -1532,6 +1602,7 @@ export default function DocumentEditor(props: Props) {
       className={classes('editor-page', {
         'thread-editor': isThread,
         'article-editor': articleTabs,
+        'new-article': newArticle,
         'editing-page-settings': isPage && snapshot.pageTab === 'settings',
         'embedded-editor': props.embedded,
       })}
@@ -1545,7 +1616,7 @@ export default function DocumentEditor(props: Props) {
                 : isTopic
                   ? String(snapshot.values.title || '').trim() ||
                     t(snapshot.revision ? '编辑话题' : '新建话题')
-                  : String(snapshot.values.title || t('未命名内容'))}
+                  : String(snapshot.values.title || t(newArticle ? '新建文章' : '未命名内容'))}
             </h1>
             {snapshot.pageTab === 'content' && publicationState()}
           </div>
@@ -1762,12 +1833,12 @@ export default function DocumentEditor(props: Props) {
           },
         )}
       >
-        <div className="card writing-card">
+        <div className={props.embedded ? 'writing-card' : 'card writing-card'}>
           {!isThread && (
             <DocumentIntro
               title={String(snapshot.values.title ?? '')}
               description={String(snapshot.values.description ?? '')}
-              required={isTopic}
+              required={isTopic || article}
               canSummarize={!snapshot.busy && !!snapshot.body.trim() && !!snapshot.documentLanguage}
               onTitle={(title) => {
                 update({
@@ -1803,8 +1874,8 @@ export default function DocumentEditor(props: Props) {
           ) : null}
           {snapshot.mode === 'source' ? (
             <MarkdownSource
+              embedded={props.embedded}
               attach={attachSource}
-              autoSize={!props.embedded}
               value={snapshot.body ?? ''}
               label={t(isThread ? '动态正文' : 'Markdown 正文')}
               placeholder={t(props.embedded ? '此刻，有什么想分享？' : '从这里开始书写…')}
@@ -1851,7 +1922,7 @@ export default function DocumentEditor(props: Props) {
               />
             </div>
           )}
-          <div className="list-footer">{saveState()}</div>
+          {!props.embedded && <div className="list-footer">{saveState()}</div>}
         </div>
         {props.embedded ? (
           <div aria-label={t('动态设置')} className="composer-tools">
@@ -1938,27 +2009,47 @@ export default function DocumentEditor(props: Props) {
           )}
         >
           <div
-            className={classes('card metadata-card', {
-              'thread-properties-panel': props.embedded,
-            })}
+            className={props.embedded ? 'metadata-card thread-properties-panel' : 'card metadata-card'}
           >
             {!props.embedded ? <h2>{t('内容属性')}</h2> : null}
             {!props.embedded && fileActions()}
             {!props.embedded && autosaveControl()}
-            {isLocalized && (!props.embedded || !snapshot.values.draft || derived.canPublishThread) && (
+            {newArticle && series.length > 0 && (
+              <SelectionField
+                value={snapshot.articleCollection}
+                allowCustomValues={false}
+                anchored
+                searchPlaceholder={t('搜索系列')}
+                name="article-collection"
+                label={t('所属系列')}
+                options={[{ value: '', label: t('独立文章（不加入系列）') }, ...series]}
+                disabled={snapshot.busy}
+                hint={t('加入系列后会作为章节显示。新系列请在「合集管理」中创建。')}
+                onChange={(value) => update({ articleCollection: String(value) })}
+              />
+            )}
+            {isLocalized && (
               <div className="row thread-status-actions">
-                <Action tone="quiet"
-                  type="button"
-                  className="text-button"
-                  disabled={snapshot.busy || derived.emptyThread}
-                  onClick={() =>
-                    void save({
-                      draft: live.current.values.draft === false,
-                    })
-                  }
-                >
-                  {t(snapshot.values.draft === false ? '转为草稿' : '设为可发布')}
-                </Action>
+                {props.embedded && (
+                  <div className="thread-properties-heading">
+                    <h3>{t('发布设置')}</h3>
+                    {publicationState()}
+                  </div>
+                )}
+                {(!props.embedded || !snapshot.values.draft || derived.canPublishThread) && (
+                  <Action tone="quiet"
+                    type="button"
+                    className="text-button"
+                    disabled={snapshot.busy || derived.emptyThread}
+                    onClick={() =>
+                      void save({
+                        draft: live.current.values.draft === false,
+                      })
+                    }
+                  >
+                    {t(snapshot.values.draft === false ? '转为草稿' : '设为可发布')}
+                  </Action>
+                )}
                 {isThread && !props.embedded && derived.canPublishThread && (
                   <Action tone="quiet"
                     type="button"
@@ -2019,10 +2110,6 @@ export default function DocumentEditor(props: Props) {
             ) : null}
             {props.embedded ? (
               <Fragment>
-                <div className="thread-properties-heading">
-                  <h3>{t('发布设置')}</h3>
-                  {publicationState()}
-                </div>
                 {snapshot.threadAdvanced && (
                   <ThreadPublishFields
                     title={String(snapshot.values.title ?? '')}
@@ -2189,6 +2276,7 @@ export default function DocumentEditor(props: Props) {
           className="composer-footer"
           hidden={!snapshot.threadAdvanced && !derived.dirty && !snapshot.busy && !snapshot.branchPending}
         >
+          {saveState()}
           <div className="composer-publish">
             {autosaveControl()}
             {saveAction()}
@@ -2197,7 +2285,6 @@ export default function DocumentEditor(props: Props) {
       ) : null}
       {props.embedded && snapshot.threadAdvanced ? (
         <div className="composer-secondary-actions">
-          <span className="muted small">{saveState()}</span>
           <Action tone="quiet"
             className="text-button"
             onClick={() => {
@@ -2281,7 +2368,7 @@ export default function DocumentEditor(props: Props) {
           selected=""
           svgOnly={false}
           mode="document"
-          documentPath={props.path}
+          documentPath={destination()}
           onSelect={insertImage}
           onClose={() => {
             update({ imagePicker: false });

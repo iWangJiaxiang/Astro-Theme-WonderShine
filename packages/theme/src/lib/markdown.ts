@@ -6,7 +6,7 @@ import footnote from 'markdown-it-footnote';
 import taskLists from 'markdown-it-task-lists';
 import {responsiveImage, responsiveSizes, contentImageSizes} from './image-assets';
 import { full as emoji } from 'markdown-it-emoji';
-import anyAscii from 'any-ascii';
+import { slugify } from './slugify';
 import { split as unicodeWords } from 'unicode-default-word-boundary';
 import Token from 'markdown-it/lib/token.mjs';
 import type { DataRecord, Document, TocEntry } from './types';
@@ -24,10 +24,8 @@ export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 }
 
-/** Generate stable ASCII heading links. */
-export function slugify(value: string): string {
-  return anyAscii(value.replace(/\p{Script=Han}/gu, character => ` ${anyAscii(character)} `)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-}
+export { slugify };
+
 
 function decode(value: string): string {
   try { return decodeURIComponent(value); } catch { return value; }
