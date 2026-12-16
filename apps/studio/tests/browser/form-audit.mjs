@@ -290,7 +290,9 @@ try {
  await page.waitForSelector('.metadata-card input[name="date-time"]');
  if(!await page.$eval('.metadata-card input[name="date-time"]',e=>e.value))throw new Error('New articles need a complete publication timestamp');
  await capture('new-article-editor',{expand:true});
- await click('动态');await page.waitForSelector('.thread-composer textarea');await capture('threads',{expand:true});
+ await click('动态');
+ await page.waitForSelector('.thread-library .thread-composer textarea', { visible: true });
+ await capture('threads', { expand: true });
  const saveThread = '.thread-composer .save-button-main';
  assert.equal(await page.$eval(saveThread, button => button.disabled), true);
  await page.click('.thread-composer button[name="extra.topics"]');await page.waitForSelector('dialog[open]');await capture('select-topics');await page.type('dialog[open] input[type=search]', '新话题');assert.equal(await page.$eval('.selection-dialog[open] .selection-footer button', button => button.disabled), true);await capture('create-topic-inline');await closeDialog();

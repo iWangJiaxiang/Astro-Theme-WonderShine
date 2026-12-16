@@ -33,14 +33,11 @@
 /* Only snapshot the page while switching. A permanent transition name changes
    the containing block for the fixed Markdown toolbar. */
 @media (prefers-reduced-motion: no-preference) {
+  :root { --studio-page-transition: studio-page; }
   :root:active-view-transition:has(.studio-view) { view-transition-name: none; }
-  :root:active-view-transition .studio-view { view-transition-name: studio-page; }
   :root:has(.studio-view)::view-transition { pointer-events: none; }
   ::view-transition-group(studio-page) { animation-duration: 0s; }
   ::view-transition-old(studio-page) {
     animation: studio-enter 140ms ease-in reverse both;
-  }
-  ::view-transition-new(studio-page) {
-    animation: studio-enter 180ms ease-out 70ms both;
   }
 }

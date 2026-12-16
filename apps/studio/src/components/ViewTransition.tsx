@@ -8,20 +8,29 @@ type Props = {
   children: ReactNode;
 };
 
-function reducedMotion() {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function pageTransitionName() {
+  return getComputedStyle(document.documentElement).getPropertyValue('--studio-page-transition').trim();
 }
 
 // Capture the outgoing page without keeping a second editor or its subscriptions alive.
 export function transitionPage(changePage: () => void) {
-  if (!document.startViewTransition || reducedMotion()) {
+  const outgoing = document.querySelector<HTMLElement>('.studio-view');
+  const name = pageTransitionName();
+  if (!outgoing || !document.startViewTransition || !name) {
     changePage();
     return;
   }
-  const transition = document.startViewTransition(() => flushSync(changePage));
-  // A second navigation can skip the first snapshot without cancelling the update.
+  // Snapshot only the old page. A named snapshot of the incoming page prevents
+  // hit testing its real controls until the animation finishes.
+  outgoing.style.viewTransitionName = name;
+  const transition = document.startViewTransition(() => {
+    outgoing.style.removeProperty('view-transition-name');
+    flushSync(changePage);
+  });
+  // Resizing, navigating again or missing the capture deadline skips the animation.
+  // The browser still runs the page update, so never retry that update here.
   void transition.ready.catch(error => {
-    if (error.name !== 'AbortError') throw error;
+    if (!['AbortError', 'InvalidStateError', 'TimeoutError'].includes(error.name)) throw error;
   });
 }
 
@@ -33,9 +42,8 @@ export default function ViewTransition({ viewId, mode, children }: Props) {
     const from = previous.current;
     previous.current = { viewId, mode };
     if (from.viewId === viewId && from.mode === mode) return;
-    if ('startViewTransition' in document || reducedMotion()) return;
+    if (!pageTransitionName()) return;
 
-    // Older WebViews have no snapshot API. Keep the live page interactive during entry.
     const animation = animate(scope.current, { opacity: [0, 1] }, { duration: 0.18, ease: 'easeOut' });
     return () => animation.cancel();
   }, [viewId, mode, scope, animate]);

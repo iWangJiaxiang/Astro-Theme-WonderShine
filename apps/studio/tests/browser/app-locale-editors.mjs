@@ -111,7 +111,8 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     await page.addScriptTag({ content: fixture.outputFiles[0].text });
     const settingsPage = '[data-settings-group="site"]';
     const settingsInput = `${settingsPage} input[name="title"]`;
-    const settingsSave = '.topbar .settings-save-actions .save-button-main';
+    const settingsActions = '.topbar .settings-save-actions';
+    const settingsSave = `${settingsActions} .save-button-main`;
     const documentInput = '.editor-page .markdown-source';
     const documentSave = '.topbar .editor-save-actions .save-button-main';
     const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -154,7 +155,7 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     assert.equal(await page.$eval(settingsInput, node => node.value), 'Fixture site');
     assert.equal(await count('/settings/site'), 1);
     await append(settingsInput, ' draft');
-    await page.waitForSelector(`${settingsPage} .settings-state.pending`);
+    await page.waitForSelector(`${settingsActions} .settings-state.pending`);
     await remember('settingsNodes', [settingsPage, settingsInput, settingsSave]);
     const firstDraft = await draft('settings');
     assert.deepEqual(firstDraft, { values: { title: 'Fixture site draft' }, baseline: { title: 'Fixture site' }, revision: 'settings-r1' });
@@ -165,7 +166,7 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     assert.deepEqual(await draft('settings'), firstDraft, 'locale does not rebase or discard the settings draft');
     assert.deepEqual(await requests(), beforeLocale, 'loaded locale change issues no settings GET/PUT or App reload');
     assert.equal(await unsavedGuard(), true, 'App retains the real child dirty notification');
-    assert.equal(await page.$eval(`${settingsPage} .settings-state`, node => node.textContent), await page.evaluate(() => window.localeEditors.translated('有未保存的更改')));
+    assert.equal(await page.$eval(`${settingsActions} .settings-state`, node => node.textContent), await page.evaluate(() => window.localeEditors.translated('有未保存的更改')));
     await page.click('aside nav button');
     await answerStudioPrompt(page, false);
     assert.equal(await same('settingsNodes', [settingsPage, settingsInput, settingsSave]), true, 'declining App leave keeps the settings draft');
@@ -175,14 +176,14 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     assert.deepEqual((await mutations('/settings/site'))[0], { path: '/settings/site', method: 'PUT', language: 'en', body: { revision: 'settings-r1', changes: { title: 'Fixture site draft' }, saveMode: 'local' } });
     await resolveSave('/settings/site', 'settings-r2');
     await idle();
-    await page.waitForSelector(`${settingsPage} .settings-state:not(.pending)`);
+    await page.waitForSelector(`${settingsActions} .settings-state:not(.pending)`);
     assert.equal(await draft('settings'), null, 'real successful save clears its tab draft');
     assert.equal(await unsavedGuard(), false);
 
     // A mutation is not a locale-scoped read: settle its actual HTTP 409 after
     // switching language, then retain the original baseline/revision for retry.
     await append(settingsInput, ' conflict');
-    await page.waitForSelector(`${settingsPage} .settings-state.pending`);
+    await page.waitForSelector(`${settingsActions} .settings-state.pending`);
     const conflictDraft = await draft('settings');
     assert.equal(conflictDraft.revision, 'settings-r2');
     assert.deepEqual(conflictDraft.baseline, { title: 'Fixture site draft' });
@@ -216,7 +217,7 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     ], '409 never advances the revision or baseline, and explicit retry retains the exact changes');
     await resolveSave('/settings/site', 'settings-r3');
     await idle();
-    await page.waitForSelector(`${settingsPage} .settings-state:not(.pending)`);
+    await page.waitForSelector(`${settingsActions} .settings-state:not(.pending)`);
     assert.equal(await draft('settings'), null);
     assert.equal(await page.$(`${settingsPage} [role="alert"]`), null);
     assert.equal(await count('/settings/site'), 1, 'no settings refetch throughout edits, locale changes or saves');
