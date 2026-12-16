@@ -34,7 +34,6 @@ dialog[data-slot='dialog-content'] :is(.card-heading, .selection-search, .select
 [data-slot='dialog-content'] .glass-button[data-variant='glass'] {
   background: var(--studio-soft);
   border-color: var(--studio-line);
-  border-radius: var(--glass-radius-button);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;

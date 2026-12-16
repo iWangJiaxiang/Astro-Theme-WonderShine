@@ -155,6 +155,11 @@ body:has(.media-dialog[open]) .topbar .navigation-refresh { visibility: hidden; 
 
 @media (max-width: 359px) {
   html:has(.topbar) { --bar-padding: 2px; }
+  .topbar[data-slot='navigation-bar'] {
+    /* Reserve two icon buttons, their gap and the glass border on either side. */
+    --bar-side: calc(2 * (var(--bar-target) + var(--bar-padding)) + 4px);
+    grid-template-columns: var(--bar-side) minmax(0, 1fr) var(--bar-side);
+  }
   .topbar .header-publish.glass-button {
     width: var(--bar-target);
     padding: 0;

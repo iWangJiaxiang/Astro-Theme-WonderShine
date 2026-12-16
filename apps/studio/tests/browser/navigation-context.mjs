@@ -267,14 +267,16 @@ async function cancelledDraftNavigation(page) {
   } finally { await page.keyboard.up('Shift'); }
   await page.waitForFunction(selector => {
     const node = document.querySelector(selector);
-    return node.value.includes('Unsaved navigation context marker.') && node.scrollTop > 0;
+    return node.value.includes('Unsaved navigation context marker.') && node.clientHeight > innerHeight;
   }, {}, source);
-  // Keep the window and the textarea independently scrolled. The gutter wheel
-  // targets the document, not the textarea's own scrollable content.
+  // The full editor grows with the draft. Scroll the document away from the
+  // caret, then check that cancelling navigation preserves both positions.
+  assert.ok(await page.$eval(source, node => node.scrollHeight <= node.clientHeight + 1),
+    'The entire draft must fit without a nested textarea scrollbar');
   await page.mouse.move(385, 700);
   const start = await page.evaluate(() => scrollY);
-  await page.mouse.wheel({ deltaY: 400 });
-  await page.waitForFunction(start => scrollY > start + 100, {}, start);
+  await page.mouse.wheel({ deltaY: start > 500 ? -400 : 400 });
+  await page.waitForFunction(start => scrollY > 100 && Math.abs(scrollY - start) > 100, {}, start);
   await frames(page);
   const textarea = await page.$(source);
   const before = await textarea.evaluate(node => ({ value: node.value, top: node.scrollTop, start: node.selectionStart, end: node.selectionEnd, y: scrollY }));

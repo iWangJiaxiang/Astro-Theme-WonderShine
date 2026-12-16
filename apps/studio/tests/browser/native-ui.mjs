@@ -346,6 +346,12 @@ try {
     await page.waitForFunction(text => [...document.querySelectorAll('button')].some(button => button.textContent.trim() === text && !button.disabled), {}, text);
     await page.evaluate(text => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === text && !button.disabled).click(), text);
   };
+  async function waitForToast(message) {
+    await page.waitForFunction(expected => {
+      const notifications = document.querySelectorAll('.studio-toaster [data-slot="toast"]');
+      return [...notifications].some(notification => notification.textContent.includes(expected));
+    }, {}, message);
+  }
   const heading = async text => {
     const dashboard = ['今天，写点什么？', 'What will you write today?'].includes(text);
     await page.waitForFunction((text, dashboard) => [...document.querySelectorAll('h1')].some(node => node.textContent.trim() === text)
@@ -1114,7 +1120,7 @@ try {
   execFileSync('git', ['-C', phoneRepo, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.org', 'commit', '-m', 'Quick sync fixture']);
   assert.equal(await page.$$eval('.topbar .navigation-refresh', buttons => buttons.length), 1);
   await page.locator('.topbar .navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]').click();
-  await page.waitForFunction(() => [...document.querySelectorAll('.studio-toast')].some(toast => toast.textContent.includes('分支已同步')));
+  await waitForToast('分支已同步');
   assert.equal(execFileSync('git', [...remoteArgs, 'log', '-1', '--format=%s', 'release/blog']).toString().trim(), 'Quick sync fixture');
   await page.waitForSelector('.quick-sync-progress', { hidden: true });
   await page.waitForFunction(() => document.querySelector('.home-grid')?.textContent.includes('Navigation sync article'));
@@ -1161,7 +1167,7 @@ try {
   await page.select(resolver + ' .merge-file select', 'remote');
   await screenshot('workspace-merge-review-mobile', false);
   await click('保存合并结果');
-  await page.waitForFunction(() => document.querySelector('.workspace-panel .notice')?.textContent.includes('冲突已合并到本地'));
+  await waitForToast('冲突已合并到本地');
   const mainRepo = join(appData, 'workspaces', mainProfile.id, 'repo');
   const parents = execFileSync('git', ['-C', mainRepo, 'log', '-1', '--format=%P']).toString().trim();
   assert.equal(parents, conflictRefs.head + ' ' + conflictRefs.remote);
@@ -1176,7 +1182,7 @@ try {
   assert.equal(execFileSync('git', ['-C', mainRepo, 'log', '-1', '--format=%P']).toString().trim(), parents);
   await click('清空待推送记录');
   await click('确认执行');
-  await page.waitForFunction(() => document.querySelector('.workspace-panel .notice')?.textContent.includes('待推送记录已清空'));
+  await waitForToast('待推送记录已清空');
   assert.equal(execFileSync('git', ['-C', mainRepo, 'rev-parse', 'HEAD']).toString().trim(), conflictRefs.remote);
   assert.equal(await fs.readFile(join(mainRepo, 'data.toml'), 'utf8'), 'title="remote change"');
 
@@ -1228,7 +1234,7 @@ try {
     await finishReauthorization();
     assert.notEqual(remoteHead(), 'CNB quick sync after reauthorization', 'Signing in alone does not push');
     await click('重试同步');
-    await page.waitForFunction(() => [...document.querySelectorAll('.studio-toast')].some(toast => toast.textContent.includes('分支已同步')));
+    await waitForToast('分支已同步');
     assert.equal(remoteHead(), 'CNB quick sync after reauthorization');
     const authLog = await fs.readFile(debugPath, 'utf8');
     const authEvents = authLog.trim().split('\n').map(line => JSON.parse(line));
@@ -1274,7 +1280,7 @@ try {
     await page.waitForSelector('.workspace-panel .workspace-confirm:modal .publish-actions .primary:not(:disabled)');
     assert.notEqual(remoteHead(), 'CNB workspace sync after reauthorization');
     await click('确认执行');
-    await page.waitForFunction(() => document.querySelector('.workspace-panel [role=status]')?.textContent.includes('已与 Git 远端同步'));
+    await waitForToast('已与 Git 远端同步');
     assert.equal(remoteHead(), 'CNB workspace sync after reauthorization');
     await reopenWithExpiredGrant();
     await click('主题维护'); await click('检查更新'); await click('请求重新构建');
