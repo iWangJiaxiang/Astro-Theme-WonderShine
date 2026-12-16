@@ -49,7 +49,9 @@ GitHub Releases 是当前桌面/Android 的部署入口；Google Play 上架需�
 
 首次启用时，在 App Store Connect 的 Studio 应用中添加 macOS 平台，确认团队和 API 密钥可以访问该应用。沿用 iOS 的 `APPLE_DEVELOPMENT_TEAM`、`APPLE_API_ISSUER`、`APPLE_API_KEY`、`APPLE_API_KEY_BASE64`，应用签名直接复用 `IOS_CERTIFICATE` 和 `IOS_CERTIFICATE_PASSWORD`，其中的身份必须是带私钥的 Apple Distribution。旧版 iOS Distribution 证书仅适用于 iOS。无需重新导出已有的 Apple Distribution 证书。
 
-在 GitHub Actions 中为 Mac 新增以下 Secrets。
+已配置 `MACOS_CERTIFICATES` 和 `MACOS_CERTIFICATES_PASSWORD` 的仓库可以继续使用原来的合并 P12 和密码，无需重新导出。CI 在独立钥匙串中只选取该文件里的 Mac Installer Distribution 身份来签名安装包。应用签名始终使用 iOS 证书。
+
+新配置可使用下表中的名称。如果两组都存在，优先使用 `MACOS_INSTALLER_CERTIFICATE` 及其对应密码。两种配置都需要 `MACOS_PROVISION_PROFILE`。
 
 | Secret | 内容 |
 | --- | --- |

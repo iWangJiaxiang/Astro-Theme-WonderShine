@@ -28,28 +28,21 @@ def security(*arguments):
     return result.stdout
 
 
-def import_identities(directory, keychain):
+def import_identity(keychain, secret, tool, prefixes):
     password = secrets.token_hex(32)
     security("create-keychain", "-p", password, keychain)
     security("unlock-keychain", "-p", password, keychain)
-    for secret, tool in [("IOS_CERTIFICATE", "codesign"), ("MACOS_INSTALLER_CERTIFICATE", "productbuild")]:
-        certificate = directory / f"{secret}.p12"
-        certificate.write_bytes(base64.b64decode(os.environ[secret]))
-        security("import", certificate, "-k", keychain, "-P", os.environ[f"{secret}_PASSWORD"],
-                 "-T", f"/usr/bin/{tool}")
+    certificate = keychain.with_suffix(".p12")
+    certificate.write_bytes(base64.b64decode(os.environ[secret]))
+    security("import", certificate, "-k", keychain, "-P", os.environ[f"{secret}_PASSWORD"],
+             "-T", f"/usr/bin/{tool}")
     security("set-key-partition-list", "-S", "apple-tool:,apple:", "-s", "-k", password, keychain)
     identities = security("find-identity", "-v", keychain).decode()
     team = os.environ["APPLE_DEVELOPMENT_TEAM"]
-
-    def identity(prefixes):
-        for fingerprint, name in re.findall(r'([0-9A-F]{40}) "([^"]+)"', identities):
-            if name.startswith(prefixes) and name.endswith(f"({team})"):
-                return fingerprint, name
-        raise SystemExit(f"Missing valid {prefixes} identity for the configured team")
-
-    application_hash, _ = identity("Apple Distribution:")
-    _, installer_name = identity(("3rd Party Mac Developer Installer:", "Mac Installer Distribution:"))
-    return application_hash, installer_name
+    for fingerprint, name in re.findall(r'([0-9A-F]{40}) "([^"]+)"', identities):
+        if name.startswith(prefixes) and name.endswith(f"({team})"):
+            return fingerprint, name
+    raise SystemExit(f"Missing valid {prefixes} identity for the configured team in {secret}")
 
 
 def embed_profile(entitlements, signing_identity):
@@ -74,7 +67,7 @@ def embed_profile(entitlements, signing_identity):
         entitlements["beta-reports-active"] = True
 
 
-def build_package(directory, keychain):
+def build_package(directory, app_keychain, installer_keychain):
     entitlements = {
         "com.apple.security.app-sandbox": True,
         "com.apple.security.network.client": True,
@@ -85,10 +78,15 @@ def build_package(directory, keychain):
     installer_options = []
     signing_options = []
     if distribution:
-        signing_identity, installer = import_identities(directory, keychain)
+        # A combined installer P12 may also contain the same application private key.
+        signing_identity, _ = import_identity(app_keychain, "IOS_CERTIFICATE", "codesign", "Apple Distribution:")
         embed_profile(entitlements, signing_identity)
-        signing_options = ["--keychain", keychain]
-        installer_options = ["--keychain", keychain, "--sign", installer]
+        _, installer = import_identity(
+            installer_keychain, "MACOS_INSTALLER_CERTIFICATE", "productbuild",
+            ("3rd Party Mac Developer Installer:", "Mac Installer Distribution:"),
+        )
+        signing_options = ["--keychain", app_keychain]
+        installer_options = ["--keychain", installer_keychain, "--sign", installer]
 
     permissions = directory / "Entitlements.plist"
     permissions.write_bytes(plistlib.dumps(entitlements))
@@ -124,12 +122,14 @@ if not {"arm64", "x86_64"}.issubset(architectures):
 output.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temporary:
     directory = Path(temporary)
-    keychain = directory / "mac-store.keychain-db"
+    app_keychain = directory / "application.keychain-db"
+    installer_keychain = directory / "installer.keychain-db"
     try:
-        build_package(directory, keychain)
+        build_package(directory, app_keychain, installer_keychain)
     finally:
-        if keychain.exists():
-            security("delete-keychain", keychain)
+        for keychain in (app_keychain, installer_keychain):
+            if keychain.exists():
+                security("delete-keychain", keychain)
 
 (output / "metadata.json").write_text(json.dumps(metadata))
 print(f"Verified universal macOS package for Studio {info['CFBundleShortVersionString']} ({expected_build})")
