@@ -126,13 +126,6 @@
   border: 1px solid var(--studio-line);
   border-radius: var(--control-radius);
 }
-.thread-composer .writing-card .markdown-source {
-  padding: 12px 14px;
-  border-radius: inherit;
-  min-height: 94px;
-  height: 94px;
-  font-size: 16px;
-}
 .thread-composer .composer-tools .composer-send {
   margin-inline-start: auto;
 }
@@ -176,10 +169,6 @@
   }
   .thread-composer .composer-tools {
     padding-block: 8px;
-  }
-  .thread-composer .writing-card .markdown-source {
-    min-height: 80px;
-    height: 80px;
   }
 }
 
@@ -563,11 +552,6 @@
 @media (max-width: 360px), (max-width: 760px) and (max-height: 640px) {
   .thread-composer .composer-heading {
     padding-top: 8px;
-  }
-  .thread-composer .writing-card .markdown-source {
-    height: 64px;
-    min-height: 64px;
-    padding-block: 8px;
   }
 }
 

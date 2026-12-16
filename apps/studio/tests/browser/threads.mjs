@@ -111,8 +111,9 @@ try {
   await page.screenshot({ path: join(screenshots, 'threads-editor-desktop.png'), fullPage: true });
 
   await click('文章'); await click('新建文章');
-  await fill('.modal input[placeholder="给它取个名字"]', '文章关联话题');
-  await fill('.modal input[placeholder="my-first-story"]', 'topic-browser-test'); await click('进入编辑器');
+  await page.waitForSelector('.title-field input', { visible: true });
+  await fill('.title-field input', '文章关联话题');
+  await fill('input[name="slug"]', 'topic-browser-test');
   await page.waitForSelector('.markdown-source'); await fill('.markdown-source', '文章也可以关联同一个话题。');
   await choose('extra.topics', initialTopic.extra.id); await click('本地保存'); await saved();
   assert.deepEqual((await metadata(await path())).extra.topics, [initialTopic.extra.id]);

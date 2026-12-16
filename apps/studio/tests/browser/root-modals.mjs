@@ -203,8 +203,8 @@ export async function checkRootModals({ page, origin, password, screenshots, out
   page.on('request', intercept);
   try {
     await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
-    await clickText(page, '.sidebar nav button', '文章');
-    await clickText(page, '.page-heading button', '新建文章');
+    await clickText(page, '.sidebar nav button', '页面');
+    await clickText(page, '.page-heading button', '新建页面');
     await page.waitForSelector(creation);
     assert.equal(await page.$eval(creation, node => node.matches(':modal') && !!document.getElementById(node.getAttribute('aria-labelledby'))), true);
     await page.waitForFunction(selector => document.activeElement?.matches(selector), {}, title);
@@ -226,11 +226,11 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     await page.mouse.click(2, 2);
     assert.ok(await page.$(creation));
     assert.equal(await page.$eval(title, node => node.value), 'Unfinished modal title');
-    const chooser = `${creation} [data-field="article-collection"] .choice-trigger`;
+    const chooser = `${creation} [data-field="page-template"] .choice-trigger`;
     await page.click(chooser);
     await page.waitForSelector('.selection-dialog[open]');
     await containsFocus(page, '.selection-dialog[open]');
-    await tabBoundary(page, '.selection-dialog[open]', '.card-heading button', '.series-option:last-child');
+    await tabBoundary(page, '.selection-dialog[open]', '.card-heading button', '.selection-footer .primary');
     // Parent native modality must not make its own key handler steal nested focus.
     await page.$eval(creation, node => node.querySelector('input')?.focus());
     await containsFocus(page, '.selection-dialog[open]');
@@ -241,7 +241,8 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     assert.ok(await page.$(creation), 'Nested Escape must leave the creation dialog open');
     await page.click(chooser);
     await page.waitForSelector('.selection-dialog[open]');
-    await page.click('.selection-dialog .series-option[value="modal-collection-0"]');
+    await page.click('.selection-dialog input[value="equipment"]');
+    await page.click('.selection-dialog .selection-footer .primary');
     await page.waitForSelector('.selection-dialog', { hidden: true });
     await page.$eval(creation, node => { window.closedCreationNode = node; });
     await page.keyboard.press('Escape');
@@ -250,15 +251,15 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     await page.waitForFunction(() => document.activeElement?.matches('.page-heading .primary'));
     await pressTab(page);
     assert.equal(await page.evaluate(() => document.hasFocus() && document.activeElement !== document.body && !window.closedCreationNode.contains(document.activeElement)), true, 'Disposed owner cannot trap background keyboard focus');
-    await clickText(page, '.page-heading button', '新建文章');
+    await clickText(page, '.page-heading button', '新建页面');
     await page.waitForSelector(creation);
     assert.equal(await page.$eval(title, node => node.value), 'Unfinished modal title');
     assert.equal(await page.$eval(slug, node => node.value), 'unfinished-modal-slug');
-    assert.match(await page.$eval(chooser, node => node.textContent), /Modal collection 0/);
+    assert.match(await page.$eval(chooser, node => node.textContent), /装备页/);
     // Explicit cancellation has exactly the same resume semantics as Escape.
     await clickText(page, `${creation} .card-heading button`, '取消');
     await page.waitForSelector(creation, { hidden: true });
-    await clickText(page, '.page-heading button', '新建文章');
+    await clickText(page, '.page-heading button', '新建页面');
     await page.waitForSelector(creation);
     assert.equal(await page.$eval(title, node => node.value), 'Unfinished modal title');
     // Owner state can disappear while a portalled child is in the top layer.
@@ -273,7 +274,7 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     await page.waitForFunction(() => !window.closedCreationNode.isConnected && !window.orphanedChoiceNode.isConnected);
     assert.equal(await page.evaluate(() => window.closedCreationNode.open || window.orphanedChoiceNode.open), false, 'Parent unmount must close both retained native nodes');
     await page.waitForFunction(() => document.activeElement?.matches('.page-heading .primary'));
-    await clickText(page, '.page-heading button', '新建文章');
+    await clickText(page, '.page-heading button', '新建页面');
     await page.waitForSelector(creation);
     assert.equal(await page.$eval(title, node => node.value), 'Unfinished modal title');
     await tabBoundary(page, creation, '.card-heading button', 'button.primary.wide');
@@ -295,6 +296,8 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     await page.keyboard.press('Escape');
     await page.waitForSelector(creation, { hidden: true });
 
+    await clickText(page, '.sidebar nav button', '文章');
+    await page.waitForSelector('.content-row[data-path="content/articles/example/index.md"]');
     await page.click('.content-row[data-path="content/articles/example/index.md"]');
     await page.waitForSelector('.editor-page .markdown-source');
     const draft = 'Unsaved editor body survives top-layer reauthentication.';

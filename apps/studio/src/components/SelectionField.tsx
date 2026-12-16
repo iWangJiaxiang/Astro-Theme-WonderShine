@@ -25,7 +25,7 @@ type Props = {
   disabled?: boolean;
   hint?: string;
   preview?: string;
-  compact?: boolean;
+  compact?: boolean | 'toolbar';
   inlineAction?: boolean;
   anchored?: boolean;
   icon?: string;
@@ -138,14 +138,16 @@ export default function SelectionField(props: Props) {
       const bounds = triggerButton.getBoundingClientRect();
       const width = viewport?.width ?? window.innerWidth;
       const height = viewport?.height ?? window.innerHeight;
-      menu.style.width = Math.min(bounds.width, width - 16) + 'px';
+      const left = viewport?.offsetLeft ?? 0;
+      const top = viewport?.offsetTop ?? 0;
+      // Switching to the narrow editor can hide the properties panel while
+      // its series picker is open. Keep the picker usable until it reattaches.
+      menu.style.width = Math.min(bounds.width || 360, width - 16) + 'px';
       menu.style.maxHeight = Math.max(1, height - 16) + 'px';
-      const position = overlayPosition(bounds, menu.getBoundingClientRect(), {
-        left: viewport?.offsetLeft ?? 0,
-        top: viewport?.offsetTop ?? 0,
-        width,
-        height,
-      });
+      const panel = menu.getBoundingClientRect();
+      const position = bounds.width
+        ? overlayPosition(bounds, panel, { left, top, width, height })
+        : { left: left + (width - panel.width) / 2, top: top + (height - panel.height) / 2 };
       menu.style.top = position.top + 'px';
       menu.style.left = position.left + 'px';
     }
@@ -176,6 +178,7 @@ export default function SelectionField(props: Props) {
     setOpened(true);
   }
   const inlineAction = props.multiple && props.inlineAction;
+  const toolbar = props.compact === 'toolbar';
   const isInline = !inlineAction && !props.anchored && !props.compact && !props.createOption && options.length <= 5;
   function fieldTarget(confirmed?: string, index = 0) {
     let target: HTMLElement | null | undefined = trigger.current;
@@ -325,13 +328,13 @@ export default function SelectionField(props: Props) {
         'choice-inline-action': inlineAction,
         'choice-multiple': props.multiple,
         'choice-preview-field': props.preview,
-        'choice-compact': props.compact,
+        'choice-compact': !!props.compact,
       })}
     >
       <span
         id={`${id}-label`}
         className={classes({
-          'sr-only': props.compact,
+          'sr-only': !!props.compact,
         })}
       >
         {props.label}
@@ -385,7 +388,7 @@ export default function SelectionField(props: Props) {
               ? compactValues.map((value) => plainLabel(value)).join(t('、'))
               : undefined
           }
-          className="secondary choice-trigger"
+          className={toolbar ? 'composer-tool choice-trigger' : 'secondary choice-trigger'}
           onClick={() => {
             open();
           }}
@@ -401,7 +404,7 @@ export default function SelectionField(props: Props) {
             </span>
           ) : props.compact ? (
             <Fragment>
-              {props.icon ? <Icon name={props.icon} size={16} /> : null}
+              {props.icon ? <Icon name={props.icon} size={toolbar ? 17 : 16} /> : null}
               <span id={`${id}-value`} className="choice-value">
                 {compactValues.length
                   ? compactValues.map((value, index) => (
@@ -434,7 +437,7 @@ export default function SelectionField(props: Props) {
               {props.compact && props.multiple && selected.length > 0 && (
                 <span className="choice-count">{selected.length}</span>
               )}
-              <Icon name="more" size={16} />
+              {!toolbar && <Icon name="more" size={16} />}
             </span>
           )}
         </Action>

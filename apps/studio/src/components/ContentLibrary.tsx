@@ -7,6 +7,7 @@ import { useLibrary, usePage } from '../library-session';
 import { mediaURL, storedMediaPath } from '../../shared/media';
 import { media, useMediaState } from '../media-store';
 import { ErrorNotice } from './ErrorNotice';
+import { newArticlePath } from '../content-model';
 import { collectionChoices } from '../../shared/choices';
 import {
   collectionRoot,
@@ -23,7 +24,7 @@ import type { ArticleSummary, ContentLanguages, Json } from '../../shared/types'
 import { publicationDateLabel } from '../../shared/form-fields';
 import { languageName, locale, useTranslation, translateOptions, type Message } from '../i18n';
 import { classes } from '../ui';
-import { useId, useState, useImperativeHandle, useRef, useEffect, Fragment } from 'react';
+import { useId, useState, useImperativeHandle, useRef, Fragment } from 'react';
 import DeleteContentDialog from './DeleteContentDialog';
 import Icon from './Icon';
 import Modal from './Modal';
@@ -31,8 +32,6 @@ import SelectionField from './SelectionField';
 type Props = {
   kind: 'article' | 'page' | 'collection';
   folder?: string;
-  startCreating?: boolean;
-  onStarted?(): void;
   ref?: React.Ref<unknown>;
   onOpen?(path: string): void;
   onCreate?(path: string, metadata: Record<string, Json>): void;
@@ -78,7 +77,6 @@ export default function ContentLibrary(props: Props) {
     [slug, setSlug] = useState(''),
     [parent, setParent] = useState(''),
     [subtype, setSubtype] = useState('collection'),
-    [articleCollection, setArticleCollection] = useState(''),
     [childLayout, setChildLayout] = useState('empty');
   const [createLanguage, setCreateLanguage] = useState('');
   const languageItems = items.filter((item) => !item.lang || item.lang === language);
@@ -87,7 +85,6 @@ export default function ContentLibrary(props: Props) {
     languages ? translationLocation(path, languages.defaultLanguage, languages).path : path;
   const atRoot = canonical(folder) === collectionRoot;
   const parents = collectionChoices(items, subtype === 'chapter', createLanguage);
-  const collections = collectionChoices(items, true, createLanguage);
   const creatingAlbum = parent === 'album' || parent.startsWith('album/');
   const createLabel = props.kind === 'article' ? '新建文章' : props.kind === 'page' ? '新建页面' : '新建内容';
   function creationHeading() {
@@ -176,6 +173,10 @@ export default function ContentLibrary(props: Props) {
     return [...ancestors, date, ...labels].filter(Boolean).join(' · ') || t('尚未设置日期与分类');
   }
   function startCreate() {
+    if (props.kind === 'article') {
+      if (languages) props.onCreate?.(translationLocation(newArticlePath, language, languages).path, { draft: true });
+      return;
+    }
     // Escape/Cancel pauses this form; reopening resumes all unfinished values.
     if (creationStarted.current) {
       setCreating(true);
@@ -185,30 +186,13 @@ export default function ContentLibrary(props: Props) {
     setCreateLanguage(language);
     setTitle('');
     setSlug('');
-    setArticleCollection('');
     setChildLayout('empty');
     setSubtype(atRoot ? 'column' : currentSection?.layout === 'collection-list' ? 'collection' : 'chapter');
     setParent(atRoot ? '' : sectionDirectory(folder).slice('content/collections/'.length, -1));
     setCreating(true);
   }
-  useEffect(() => {
-    if (
-      props.startCreating &&
-      props.kind === 'article' &&
-      languages &&
-      language &&
-      !loading &&
-      !error &&
-      !creationStarted.current
-    ) {
-      startCreate();
-      props.onStarted?.();
-    }
-  }, [props.startCreating, props.kind, languages, language, loading, error]);
   const validCreateLanguage = !languages || languages.languages.includes(createLanguage);
   const validLocation = (() => {
-    if (props.kind === 'article' && articleCollection)
-      return collections.some((option) => option.value === articleCollection);
     if (props.kind === 'collection' && subtype !== 'column')
       return parents.some((option) => option.value === parent);
     return true;
@@ -222,12 +206,6 @@ export default function ContentLibrary(props: Props) {
       draft: true,
     };
     let path = '';
-    if (props.kind === 'article') {
-      path = articleCollection
-        ? `content/collections/${articleCollection}/${slug}/index.md`
-        : `content/articles/${slug}/index.md`;
-      if (articleCollection) metadata.layout = 'collection-content';
-    }
     if (props.kind === 'page') {
       path = `content/pages/${slug}.md`;
       metadata.layout = childLayout;
@@ -496,32 +474,6 @@ export default function ContentLibrary(props: Props) {
                 options={translateOptions(childLayoutChoices)}
                 onChange={($event) => {
                   setChildLayout(String($event));
-                }}
-              />
-            ) : null}
-            {props.kind === 'article' ? (
-              <SelectionField
-                value={articleCollection}
-                allowCustomValues={false}
-                anchored
-                searchPlaceholder={t('搜索系列')}
-                name="article-collection"
-                label={t('所属系列')}
-                options={[
-                  {
-                    value: '',
-                    label: t('独立文章（不加入系列）'),
-                  },
-                  ...collections,
-                ]}
-                disabled={loading}
-                hint={
-                  validLocation
-                    ? t('加入系列后会作为章节显示。新系列请在「合集管理」中创建。')
-                    : t('请选择已有系列。')
-                }
-                onChange={($event) => {
-                  setArticleCollection(String($event));
                 }}
               />
             ) : null}

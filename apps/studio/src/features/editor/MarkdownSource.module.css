@@ -23,3 +23,51 @@
     visibility: hidden;
   }
 }
+
+.compact { position: relative; }
+.compact .expand {
+  position: absolute;
+  top: 4px;
+  right: max(4px, var(--composer-inset) - 12px);
+  width: 44px;
+  min-height: 44px;
+  color: var(--studio-muted);
+}
+dialog.fullscreen[open][data-slot='dialog-content'] {
+  inset: var(--native-visible-top, 0px) 0 auto;
+  margin: 0;
+  width: 100%;
+  height: var(--native-visible-height, 100dvh);
+  max-width: none;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  border: none;
+  border-radius: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--studio-card);
+  color: var(--wjx-fontcolor);
+}
+.fullscreen header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--studio-line);
+}
+.fullscreen .writing {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fullscreen .writing textarea {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  padding: 20px max(16px, (100% - 52rem) / 2);
+  font: 16px/1.85 var(--studio-font);
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+}
+.fullscreen .writing .tools { position: static; }

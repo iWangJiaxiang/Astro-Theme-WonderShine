@@ -263,29 +263,29 @@ try {
     assert.equal(await page.$eval(search, field => field.value), '');
     await capture('library-article-recovered');
   }
-  await click(newLabel);await page.waitForSelector('.modal');
-  assert.equal(await page.$eval('.creation-dialog h2', node => node.textContent), kind === '合集管理' ? '新建分组' : newLabel);
-  assert.equal(await page.$eval('.creation-dialog button.primary', button => button.disabled), true);
-  await capture('create-'+({'文章':'article','页面':'page','合集管理':'collection'}[kind]));
-  if (uxCapture && kind === '文章') {
-    await page.type('.creation-dialog input[name="creation-title"]', '格式校验');
-    await page.type('.creation-dialog input[placeholder="my-first-story"]', 'Invalid Slug');
-    await page.waitForSelector('.creation-dialog input[aria-invalid=true]');
-    assert.equal(await page.$eval('.creation-dialog button.primary', b => b.disabled), true);
-    await capture('create-article-invalid');
-  }
+  await click(newLabel);
   if (kind === '文章') {
-    await page.click('button[name="article-collection"]');
+    await page.waitForSelector('.title-field input', { visible: true });
+    await capture('create-article');
+    await page.locator('button[name="article-collection"]').click();
     await page.waitForSelector('.anchored-choice-menu[open]');
     await capture('article-series-menu');
     await page.keyboard.press('Escape');
     await page.waitForSelector('.anchored-choice-menu', { hidden: true });
+    continue;
   }
+  await page.waitForSelector('.modal');
+  assert.equal(await page.$eval('.creation-dialog h2', node => node.textContent), kind === '合集管理' ? '新建分组' : newLabel);
+  assert.equal(await page.$eval('.creation-dialog button.primary', button => button.disabled), true);
+  await capture(kind === '页面' ? 'create-page' : 'create-collection');
   if(kind==='页面'){await page.click('button[name="page-template"]');await page.waitForSelector('.selection-dialog[open]');await capture('select-template');await closeDialog();}
   await click('取消');
  }
- await click('文章');await click('新建文章');await page.waitForSelector('.modal');
- await page.type('.modal input[placeholder="给它取个名字"]','新文章发布时间');await page.type('.modal input[placeholder="my-first-story"]','publication-audit');await click('进入编辑器');
+ await click('文章');
+ await click('新建文章');
+ await page.waitForSelector('.title-field input', { visible: true });
+ await page.type('.title-field input', '新文章发布时间');
+ await page.type('input[name="slug"]', 'publication-audit');
  await page.waitForSelector('.metadata-card input[name="date-time"]');
  if(!await page.$eval('.metadata-card input[name="date-time"]',e=>e.value))throw new Error('New articles need a complete publication timestamp');
  await capture('new-article-editor',{expand:true});
