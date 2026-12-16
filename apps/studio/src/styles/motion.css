@@ -10,14 +10,14 @@
   .sidebar-navigation nav button, .more-groups nav button {
     transition: background-color var(--glass-duration), color var(--glass-duration);
   }
-  .studio-view > :is(.editor-page, .settings-page, .notice),
+  .studio-view > :is(.settings-page, .notice),
   .thread-detail-layout, .workspace-sync-card, .native-ai-form, .language-version-bar,
   .login-panel form, .media-card, .list-card .library-row,
   .home-grid .content-row, .studio-view .empty-state {
     animation: studio-reveal 230ms ease-out;
   }
   .native-connect :is(.connection-form-fields, .workspace-chooser),
-  .embedded-editor .writing-card, .media-image-slot img {
+  .markdown-source, .media-image-slot img {
     animation: studio-reveal 180ms ease-out;
   }
 }

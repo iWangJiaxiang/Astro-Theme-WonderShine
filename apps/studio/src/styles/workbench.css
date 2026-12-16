@@ -13,7 +13,7 @@ body:has(.studio-shell, .login-page) { background: transparent; }
   filter: var(--scene-lighting);
 }
 body:has(.studio-shell):not(:has(.home-grid))::before,
-body:not(:has(.studio-shell, .login-page))::before {
+body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))::before {
   opacity: .3;
   filter: var(--scene-lighting, brightness(1)) blur(14px);
   transform: scale(1.06);

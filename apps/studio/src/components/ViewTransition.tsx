@@ -19,16 +19,25 @@ export default function ViewTransition({ viewId, mode, children }: Props) {
     if (from.viewId === viewId && from.mode === mode) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
+    const view = scope.current;
     const offset = Math.sign(depth[mode] - depth[from.mode]) * 6;
     const animation = animate(
-      scope.current,
+      view,
       {
         opacity: [0.68, 1],
         ...(offset && { transform: [`translateX(${offset}px)`, "none"] }),
       },
       { duration: offset ? 0.26 : 0.22, ease: [0.22, 0.75, 0.3, 1] },
     );
-    return () => animation.cancel();
+    // A transform makes the fixed Markdown toolbar relative to the page instead of the viewport.
+    function focusEditor(event: FocusEvent) {
+      if (event.target instanceof HTMLTextAreaElement) animation.cancel();
+    }
+    view.addEventListener("focusin", focusEditor);
+    return () => {
+      view.removeEventListener("focusin", focusEditor);
+      animation.cancel();
+    };
   }, [viewId, mode, scope, animate]);
 
   return <div className="studio-view" ref={scope}>{children}</div>;
