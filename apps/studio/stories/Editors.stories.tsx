@@ -1,5 +1,6 @@
 import {
   Action,
+  CoverGenerator,
   DocumentEditor,
   MediaLibrary,
   RepositoryImage,
@@ -54,6 +55,20 @@ function PanelWidthExample() {
     </>
   );
 }
+
+export const Cover: Story = {
+  name: '封面生成 · 模板与导出',
+  render: () => <CoverGenerator />,
+};
+export const NarrowCover: Story = {
+  name: '封面生成 · 窄屏',
+  render: () => <div style={{ maxWidth: 320 }}><CoverGenerator /></div>,
+};
+export const CoverError: Story = {
+  name: '封面生成 · 上传失败',
+  parameters: { failSave: true },
+  render: () => <CoverGenerator />,
+};
 
 export const PanelWidth: Story = {
   name: '文章 · 编辑区宽度切换',

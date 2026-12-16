@@ -8,6 +8,7 @@ import {
   Glass,
   ContentGroupSummary,
   ContentLibrary,
+  CoverGenerator,
   DebugSettings,
   Dock,
   DocumentEditor,
@@ -1126,6 +1127,8 @@ function App(props: Props) {
                           onOpen={open}
                           onCreate={open}
                         />
+                      ) : view === 'cover-generator' ? (
+                        <CoverGenerator />
                       ) : view === 'media' ? (
                         <MediaLibrary
                           startUploading={createOnEntry}

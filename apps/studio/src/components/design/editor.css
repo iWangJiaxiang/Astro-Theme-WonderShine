@@ -278,7 +278,8 @@ html:has(.editor-save-actions .studio-save-bar[data-active]) {
   height: 100%;
   object-fit: cover;
 }
-.editor-aside .image-field > .row > :is(.secondary, .ai-cover-action) {
+.editor-aside .image-field > .row > .template-cover-action { grid-column: 1 / -1; }
+.editor-aside .image-field > .row > :is(.secondary, .ai-cover-action, .template-cover-action) {
   min-width: 0;
   min-height: var(--studio-touch-target, 38px);
   padding: 7px;
