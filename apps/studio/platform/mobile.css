@@ -18,6 +18,10 @@ html[data-native-mobile] .native-shell-connecting .native-connect {
   align-items: start;
   padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 20px max(16px, env(safe-area-inset-left));
 }
+/* Keep the glass highlight inside the card so the narrow gutters match the safe area. */
+html[data-native-mobile] .native-shell-connecting .connection-card {
+  box-shadow: inset 0 1px 0 var(--glass-border);
+}
 /* The iOS layout viewport excludes the system bars. Keep the form scroller between them. */
 html[data-native-platform=ios]:has(.native-shell-connecting) body {
   /* A fixed form alone leaves WKContentView at its smaller initial document height. */
