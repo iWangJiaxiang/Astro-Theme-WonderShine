@@ -17,12 +17,18 @@ const {lang,type,document}=route;
 const config=localizeConfig(site,lang);
 const tr=(key:string,count?:number)=>t(key,lang,site,'activity',count);
 const url=(p:string)=>localizeUrl(p,lang,site);
-const isDetail=type==='thread',isTopic=type==='topic',isTopics=type==='topics',isThreads=type==='threads',isTimeline=type==='timeline';
+const isDetail = type === 'thread';
+const isTopic = type === 'topic';
+const isTopics = type === 'topics';
+const isThreads = type === 'threads';
+const isTimeline = type === 'timeline';
 const items: Document[] = route.items ?? [];
 const views: ActivityView[] = route.activityViews ?? [];
 const stats = isTopic || isTopics ? activityIndex(site, lang).stats : undefined;
 const topicStats = isTopic ? stats?.get(document.extra.id) : undefined;
-const title=isTopic?`#${document.title}`:isDetail?(document.title||tr(type)):tr(type);
+const title = isTopic || isDetail ? document.title || tr(type) : tr(type);
+const topicCover = isTopic ? cover(document, site, false) : '';
+const timeZone = site.config.timezone;
 const introKey=`${type}_intro`;
 const configuredIntro=config.extra.activity?.[introKey];
 const intro=isTopic?document.description:typeof configuredIntro==='string'&&configuredIntro.trim()?configuredIntro:tr(introKey);
@@ -31,29 +37,77 @@ const topicCount = topicStats?.count ?? 0;
 const topicActivityDate=topicActivity?new Date(topicActivity*1000).toISOString():undefined;
 ---
 <main class:list={['layout', 'activity-layout', config.extra.sidebar.location]} id="content-inner">
-<div class="recent-posts activity-main" data-thread-surface={isThreads?'threads':isTimeline?'timeline':undefined}>
+<div class:list={['recent-posts', 'activity-main', {'topic-detail': isTopic}]}
+  data-thread-surface={isThreads ? 'threads' : isTimeline ? 'timeline' : undefined}>
 {isDetail ? <>
   <header class="activity-heading"><h1>{title}</h1></header>
   <ThreadCard site={site} document={document} lang={lang} detail/>
   <Comments site={site} document={document} lang={lang}/>
 </> : <>
-{isTopic&&<div class="activity-detail-top"><a href={url('/topics/')}>← {tr('topics')}</a></div>}
-<header class="activity-heading"><div>{isTopic&&<p class="activity-eyebrow">{tr('topic')}</p>}<h1>{title}</h1>{isTopic&&document.extra.ai_translation&&<span class="ai-translation-label">{tr('ai_translation')}</span>}{intro&&<p>{intro}</p>}</div></header>
-{isThreads ? <><nav class="activity-toolbar"><a class="is-active" aria-current="page" href={url('/threads/')}>{tr('threads')}</a><a href={url('/topics/')}>{tr('topics')}</a><a href={url('/timeline/')}>{tr('timeline')}</a>{siteFeedFilenames(site.config,lang).includes('threads.xml')&&<a class="activity-feed" href={`${localeHome(lang,site)}threads.xml`}>RSS ↗</a>}</nav>{items.length?items.map((thread)=><ThreadCard site={site} document={thread} lang={lang}/>):<div class="activity-empty">{tr('empty')}</div>}</> :
-isTopics ? <><div class="topic-grid">{items.map(topic=>{
-const { count, active } = stats?.get(topic.extra.id) ?? { count: 0, active: 0 };
-const activeDate=active?new Date(active*1000).toISOString():undefined;
-return <article class="topic-card" data-topic-id={topic.extra.id} data-count={count}><h2><a href={topic.url}>#{topic.title}</a></h2><p>{topic.description||plain(topic.html).slice(0,150)}</p><div class="topic-stats"><span>{count} {tr('entries', count)}</span><span>{activeDate?<>{tr('last_activity')} <time datetime={activeDate} title={dateTitle(activeDate, site.config.timezone)}>{formatDate(activeDate,lang, site.config.timezone)}</time></>:tr('no_activity')}</span></div><div class="topic-created">{tr('created')} <time datetime={topic.date} title={dateTitle(topic.date, site.config.timezone)}>{formatDate(topic.date,lang, site.config.timezone)}</time></div></article>;
-})}</div>{!items.length&&<div class="activity-empty">{tr('empty_topics')}</div>}</> :
-<>{isTopic&&<>{cover(document,site,false)&&<ResponsiveImage site={site} class="topic-cover" src={cover(document,site,false)} alt=""/>}<div class="thread-body topic-intro" set:html={document.html}/></>}
-<nav class="activity-toolbar" aria-label={tr('filter')}>
-  {views.map(view => <a href={view.base} class:list={{'is-active': view.base === route.base}}
-    aria-current={view.base === route.base ? 'true' : undefined}>{tr(view.kind)}</a>)}
-</nav>
-<div class:list={['timeline-list', {'timeline-list--connected': isTimeline}]}>
-  {items.map(item => <TimelineEvent site={site} document={item} lang={lang}/>)}
-</div>
-{!items.length && <div class="activity-empty">{tr('empty_timeline')}</div>}</>}
+<header class:list={['activity-heading', {'topic-heading': isTopic || isTopics}]}>
+  <div>
+    <h1>{isTopic && <span class="topic-hash">#</span>}{title}</h1>
+    {isTopic && document.extra.ai_translation && <span class="ai-translation-label">{tr('ai_translation')}</span>}
+    {intro && <p>{intro}</p>}
+  </div>
+</header>
+{isThreads && <>
+  <nav class="activity-toolbar">
+    <a class="is-active" aria-current="page" href={url('/threads/')}>{tr('threads')}</a>
+    <a href={url('/topics/')}>{tr('topics')}</a>
+    <a href={url('/timeline/')}>{tr('timeline')}</a>
+    {siteFeedFilenames(site.config, lang).includes('threads.xml') && (
+      <a class="activity-feed" href={`${localeHome(lang, site)}threads.xml`}>RSS ↗</a>
+    )}
+  </nav>
+  {items.map(thread => <ThreadCard site={site} document={thread} lang={lang}/>)}
+  {!items.length && <div class="activity-empty">{tr('empty')}</div>}
+</>}
+{isTopics && (
+  <div class="topic-grid">
+    {items.map(topic => {
+      const { count, active } = stats?.get(topic.extra.id) ?? { count: 0, active: 0 };
+      const activeDate = active ? new Date(active * 1000).toISOString() : undefined;
+      const summary = topic.description || plain(topic.html).slice(0, 150);
+      return (
+        <article class="topic-card" data-topic-id={topic.extra.id} data-count={count}>
+          <a href={topic.url} aria-label={`#${topic.title}`}>
+            <div class="topic-stats">
+              <h2><b class="topic-hash">#</b>{topic.title}</h2>
+              <span>{count} {tr('entries', count)}</span>
+            </div>
+            {summary && <p>{summary}</p>}
+            <div class="topic-card-dates">
+              <span>
+                {activeDate ? (
+                  <>{tr('last_activity')} <time datetime={activeDate} title={dateTitle(activeDate, timeZone)}>{formatDate(activeDate, lang, timeZone)}</time></>
+                ) : tr('no_activity')}
+              </span>
+              {topic.date && (
+                <span>{tr('created')} <time datetime={topic.date} title={dateTitle(topic.date, timeZone)}>{formatDate(topic.date, lang, timeZone)}</time></span>
+              )}
+            </div>
+          </a>
+        </article>
+      );
+    })}
+    {!items.length && <div class="activity-empty">{tr('empty_topics')}</div>}
+  </div>
+)}
+{(isTimeline || isTopic) && <>
+  {topicCover && <ResponsiveImage site={site} class="topic-cover" src={topicCover} alt=""/>}
+  {isTopic && document.html.trim() && <div class="thread-body topic-intro" set:html={document.html}/>}
+  <nav class="activity-toolbar" aria-label={tr('filter')}>
+    {views.map(view => (
+      <a href={view.base} class:list={{'is-active': view.base === route.base}}
+        aria-current={view.base === route.base ? 'true' : undefined}>{tr(view.kind)}</a>
+    ))}
+  </nav>
+  <div class="timeline-list timeline-list--connected">
+    {items.map(item => <TimelineEvent site={site} document={item} lang={lang}/>)}
+  </div>
+  {!items.length && <div class="activity-empty">{tr('empty_timeline')}</div>}
+</>}
 <Pagination {...route} site={site}/>
 </>}
 </div>
