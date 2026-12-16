@@ -117,7 +117,9 @@ for field, expected in metadata.items():
 if not info.get("LSApplicationCategoryType"):
     raise SystemExit("Missing Mac App Store category")
 executable = contents / "MacOS" / info["CFBundleExecutable"]
-subprocess.run(["lipo", executable, "-verify_arch", "arm64", "x86_64"], check=True)
+architectures = subprocess.check_output(["xcrun", "lipo", "-archs", executable], text=True).split()
+if not {"arm64", "x86_64"}.issubset(architectures):
+    raise SystemExit(f"Expected a universal Mac executable, found {architectures}")
 
 output.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temporary:
