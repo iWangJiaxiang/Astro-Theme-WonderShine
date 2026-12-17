@@ -10,7 +10,7 @@
     "check": "astro check"
   },
   "dependencies": {
-    "@wondershine/theme": "1.0.1-canary.49958662375",
+    "@wondershine/theme": "1.0.1-canary.49964130277",
     "astro": "7.5.0"
   }
 }
