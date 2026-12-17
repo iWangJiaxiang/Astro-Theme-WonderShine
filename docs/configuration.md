@@ -202,7 +202,7 @@ compact_paths = ["/about", "/zh-CN/about"]
 
 `config.toml` 的 `[extra.activity]` 下 `enable = true` 启用动态与话题；主题默认启用。首页第一页按有效更新时间展示最近的公开动态。点击日期时间或正文会在新标签页打开详情。「更多」打开完整列表；开启评论的条目链接到各自的评论区，内容溢出时底部淡出。关闭动态功能后，动态与话题内容不会进入公开查询，自动动态导航入口也不再添加。手写导航不会因此自动删除，请同步检查菜单。
 
-在 Studio 的「站点管理 → 动态页面 → 首页动态」中可以按语言设置是否禁止展开、显示数量和正文行数。以下是默认值，已有站点无需修改。若已有 `[extra.activity]`，把需要调整的字段添加到原表即可。
+在 Studio 的「页面与布局 → 动态页面 → 首页动态」中可以按语言设置是否禁止展开、显示数量和正文行数。以下是默认值，已有站点无需修改。若已有 `[extra.activity]`，把需要调整的字段添加到原表即可。
 
 ```toml
 [extra.activity]
@@ -219,7 +219,7 @@ home_other_lines = 3
 
 正文行数设为 `0` 时不限行数。默认首条显示六行完整正文，第七行渐隐。其余条目显示三行，第四行渐隐。话题显示在正文下方，评论图标位于日期行最右侧。
 
-在 Studio 的「站点管理 → 动态页面」可按内容语言编辑三个页面的说明。配置对应 `extra.activity.threads_intro`、`extra.activity.topics_intro` 和 `extra.activity.timeline_intro`。其他语言可在 `[extra.locale.<语言>.activity]` 覆盖，留空使用该语言的主题默认文案。
+在 Studio 的「页面与布局 → 动态页面 → 页面说明」可按内容语言编辑三个页面的说明。配置对应 `extra.activity.threads_intro`、`extra.activity.topics_intro` 和 `extra.activity.timeline_intro`。其他语言可在 `[extra.locale.<语言>.activity]` 覆盖，留空使用该语言的主题默认文案。
 
 推荐由 Studio 创建 UUID 和译文；手工维护时可参考 Starter 的 `content/threads/`。例如 `content/threads/11111111-2222-4333-8444-555555555555/index.md`：
 
