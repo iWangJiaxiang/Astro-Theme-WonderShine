@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024" fill="#FFFFFF">
+  <title>WonderShine Studio</title>
+  <defs>
+    <linearGradient id="sky" x1=".15" y1="0" x2=".77" y2="1">
+      <stop stop-color="#538BFF"/>
+      <stop offset=".57" stop-color="#2765F4"/>
+      <stop offset="1" stop-color="#1C4BDF"/>
+    </linearGradient>
+  </defs>
+  <rect width="100" height="100" rx="0" fill="url(#sky)"/>
+</svg>

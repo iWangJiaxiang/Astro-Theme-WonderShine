@@ -52,17 +52,12 @@
 }
 .launch-brand > span > span { font-weight: 420; color: var(--studio-muted); }
 .launch-brand .brand-mark {
-  display: grid;
-  place-items: center;
   width: 88px;
   height: 88px;
-  border-radius: 28px;
-  background-image: linear-gradient(145deg, var(--glass-sheen), transparent 65%);
   box-shadow: inset 0 2px 2px var(--glass-highlight),
     0 12px 26px -8px color-mix(in srgb, var(--wjx-theme) 42%, transparent),
     0 0 0 9px color-mix(in srgb, var(--wjx-theme) 6%, transparent);
 }
-.launch-brand svg { width: 68px; height: 68px; }
 .launch-track {
   width: 104px;
   height: 3px;
@@ -185,8 +180,7 @@
 }
 @media (max-height: 340px) {
   .launch-brand { gap: 14px; font-size: 18px; }
-  .launch-brand .brand-mark { width: 64px; height: 64px; border-radius: 20px; }
-  .launch-brand svg { width: 50px; height: 50px; }
+  .launch-brand .brand-mark { width: 64px; height: 64px; }
   .loading-panel[data-layout='launch'] .loading-caption { top: calc(50% + 78px); }
 }
 @media (forced-colors: active) {
