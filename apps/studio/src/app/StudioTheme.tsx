@@ -45,17 +45,19 @@ function DeviceTheme({ children, preview }: { children: ReactNode; preview?: 'li
   const values = { ...appearanceDefaults, ...preferences };
   const scheme = preferences[schemePath] ?? preview ?? 'system';
   const dark = scheme === 'dark' || (scheme === 'system' && systemDark);
-  const accent = values[dark ? 'extra.style.theme_dark_skin' : 'extra.style.theme_light_skin'];
+  const accentPath = dark ? 'extra.style.theme_dark_skin' : 'extra.style.theme_light_skin';
+  const accent = values[accentPath];
   const font = values['extra.style.font_family'];
 
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = dark ? 'dark' : 'light';
     root.classList.toggle('dark-theme', dark);
+    root.toggleAttribute('data-custom-accent', accent !== appearanceDefaults[accentPath]);
     root.style.setProperty('--wjx-theme', accent);
     root.style.setProperty('--studio-on-accent', accentForeground(accent));
     root.style.setProperty('--studio-font', font + ', system-ui, sans-serif');
-  }, [accent, dark, font]);
+  }, [accent, accentPath, dark, font]);
 
   // Text inputs match :focus-visible even after a tap. Include portaled dialogs.
   useLayoutEffect(() => {

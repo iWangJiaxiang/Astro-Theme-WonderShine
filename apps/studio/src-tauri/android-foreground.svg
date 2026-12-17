@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-25 -25 150 150" width="1024" height="1024" fill="#FFFFFF">
+  <title>WonderShine Studio</title>
+  <path d="M 13 29 Q 26 29 30 38 L 40 61 L 50 43 L 60 61 L 70 38 Q 74 29 87 29 L 70 79 Q 60 79 50 66 Q 40 79 30 79 Z"/>
+  <path d="M 30 79 L 50 43 L 70 79 Q 60 79 50 66 Q 40 79 30 79 Z" fill="#B5DAFF"/>
+  <path d="M 50 13 C 53 21 54 22 63 25 C 54 28 53 29 50 37 C 47 29 46 28 37 25 C 46 22 47 21 50 13 Z"/>
+</svg>
