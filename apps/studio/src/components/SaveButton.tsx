@@ -87,13 +87,24 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
     };
   }, [open]);
   useEffect(() => { if (busy || !showModes) setOpen(false); }, [busy, showModes]);
+  const hideSave = disabled && !dirty && !busy;
   return <SaveBar active={!!(dirty || busy)} busy={busy}><div className="save-button">
-    <Action tone="primary" type="button" className="primary save-button-main" disabled={disabled || busy} onClick={() => { if (allowed()) onSave(); }}>
-      <span className="save-icon"><Icon name="save" size={17} /></span>
+    <Action
+      tone="primary"
+      type="button"
+      className="primary save-button-main"
+      hidden={hideSave}
+      disabled={disabled || busy}
+      onClick={() => {
+        if (allowed()) onSave();
+      }}
+    >
+      <span className="save-icon"><Icon name={busy ? 'sync' : 'save'} size={17} /></span>
       <span className="save-label">{busy ? t('正在保存…') : label || t(saveModeLabel[mode])}</span>
     </Action>
     {showModes && (
-      <Action tone="primary"
+      <Action
+        tone={hideSave ? 'quiet' : 'primary'}
         type="button"
         className="primary save-button-toggle"
         ref={trigger}

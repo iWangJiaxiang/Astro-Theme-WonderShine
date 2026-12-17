@@ -976,9 +976,9 @@ function App(props: Props) {
                     </div>
                   </div>
                   {!mobileNavigation && (
-                    <Glass variant="liquid" className="workspace-actions" role="group">
+                    <div className="workspace-actions" role="group">
                       {workspaceActions()}
-                    </Glass>
+                    </div>
                   )}
                   {navigationGroups(false)}
                   {accountControls()}
