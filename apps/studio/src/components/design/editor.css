@@ -150,6 +150,10 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
 .editor-page .composer-publish [hidden] {
   display: none;
 }
+.writing-card > .editor-tabs:first-child {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
 .writing-card .editor-tabs button,
 .editor-page :is(.thread-tabs, .article-editor-tabs) button {
   display: inline-flex;
@@ -625,6 +629,11 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   .article-editor[data-article-tab=properties] .writing-card > :not(.field) {
     display: none;
   }
+  /* The toolbar becomes the first visible row when the title moves to Properties. */
+  .article-editor:not(.new-article)[data-article-tab=body] .writing-card > .editor-tabs {
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+  }
   .editor-page :is(.article-editor-tabs, .thread-tabs) {
     display: flex;
     align-items: center;
@@ -724,6 +733,15 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   .settings-page > .page-heading {
     position: static;
   }
+}
+
+/* Vditor prepends its icon sprite to body. WebViews can ignore its inline
+   styles, leaving a default-size SVG in front of the sticky navigation. */
+body > svg:has(#vditor-icon-bold) {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
 }
 
 /* Editing and preview share Studio's colors, including code and tables. */

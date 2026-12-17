@@ -38,7 +38,6 @@ body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))
 }
 .sidebar .brand { padding-bottom: 4px; }
 .sidebar-navigation {
-  scrollbar-width: none;
   overscroll-behavior: contain;
   padding-block: 12px;
   margin-top: 4px;
@@ -48,7 +47,6 @@ body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))
 @media (forced-colors: active), (prefers-contrast: more) {
   .sidebar-navigation { mask-image: none; }
 }
-.sidebar-navigation::-webkit-scrollbar { display: none; }
 .sidebar-navigation .ws-search {
   margin: 4px 0;
   min-height: 39px;

@@ -39,19 +39,14 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
 .topbar[data-slot='navigation-bar']::before {
   content: '';
   position: absolute;
-  inset: 0 calc(-1 * var(--shell-gutter)) -18px;
-  border-radius: 0 0 32px 32px;
+  inset: 0 calc(-1 * var(--shell-gutter));
+  /* Clip the blur itself at the lower corners, including in WebKit. */
+  clip-path: inset(0 round 0 0 32px 32px);
   z-index: -1;
   pointer-events: none;
   background: color-mix(in srgb, var(--wjx-background) 88%, transparent);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  --edge-fade: linear-gradient(to right, transparent, black var(--shell-gutter), black calc(100% - var(--shell-gutter)), transparent);
-  --bottom-fade: linear-gradient(black calc(100% - 30px), transparent);
-  -webkit-mask-image: var(--edge-fade), var(--bottom-fade);
-  -webkit-mask-composite: source-in;
-  mask-image: var(--edge-fade), var(--bottom-fade);
-  mask-composite: intersect;
   opacity: 0;
   transition: opacity var(--glass-duration);
 }
@@ -59,9 +54,6 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .topbar[data-slot='navigation-bar']::before {
     background: var(--wjx-background);
-    inset-block-end: 0;
-    -webkit-mask-image: none;
-    mask-image: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -69,7 +61,7 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
 .topbar-title {
   min-width: 0;
   text-align: center;
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 650;
   line-height: 1.35;
   overflow: hidden;
@@ -168,7 +160,7 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   .topbar[data-slot='navigation-bar'] { gap: 4px; }
   .topbar .header-publish.glass-button { padding-inline: 9px; }
   .topbar-title {
-    font-size: .9375rem;
+    font-size: 1rem;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -191,9 +183,9 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   }
   .topbar .header-publish svg { display: block; }
   .topbar .header-publish span { display: none; }
-  .topbar-title { font-size: .875rem; }
+  .topbar-title { font-size: .9375rem; }
   .topbar-title:lang(en) {
-    font-size: .8125rem;
+    font-size: .875rem;
     letter-spacing: -.015em;
   }
 }

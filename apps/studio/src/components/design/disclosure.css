@@ -234,7 +234,6 @@ details[open] > .content-group-summary > .content-group-title,
 .publish-dialog > details > .workspace-files {
   max-height: min(32dvh, 16rem);
   overflow: auto;
-  scrollbar-gutter: stable;
   padding-inline: 12px;
   border-radius: var(--control-radius);
   background: var(--studio-soft);
