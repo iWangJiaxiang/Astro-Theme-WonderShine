@@ -241,7 +241,7 @@ function initHomeHighlights() {
     const top = Math.max(0, clip.scrollTop);
     const reachedStart = previousFeedTop > 0.5 && top <= 0.5;
     previousFeedTop = top;
-    if (expanded && reachedStart) setExpanded(false);
+    if (expanded && reachedStart && window.scrollY <= 0.5) setExpanded(false);
     else updateFade();
   }, { passive: true });
 

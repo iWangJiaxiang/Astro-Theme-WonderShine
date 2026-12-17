@@ -4,7 +4,6 @@ interface FeedTouch {
   previousY: number;
   previousTime: number;
   speed: number;
-  atStart: boolean;
   canExpand: boolean;
 }
 
@@ -18,29 +17,36 @@ export function bindFeedScroll(
   const sidebar = clip.parentElement!;
   const passive = { passive: true, signal };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let previousPageTop = window.scrollY;
+  const pageAtTop = () => window.scrollY <= 0.5;
+  let wasAtTop = pageAtTop();
   let fractionalPixels = 0;
   let momentumFrame = 0;
 
   // The panel can open at page offset zero. Only a return to zero should close it.
   window.addEventListener('scroll', () => {
-    const top = Math.max(0, window.scrollY);
-    if (previousPageTop > 0.5 && top <= 0.5) setExpanded(false);
-    previousPageTop = top;
+    const atTop = pageAtTop();
+    if (atTop && !wasAtTop) setExpanded(false);
+    wasAtTop = atTop;
   }, passive);
 
   document.querySelectorAll('#site-name, #page-name-text, #nav-totop button, #go-up').forEach(button => {
     button.addEventListener('click', () => {
-      if (window.scrollY <= 0) setExpanded(false);
+      if (pageAtTop()) setExpanded(false);
     }, { signal });
   });
 
-  // Only live input after expansion can cross from the list to the page.
-  function scrollDown(pixels: number) {
+  // Scroll down through the feed first. On the way back, return the page
+  // to the top before consuming any upward movement inside the feed.
+  function scrollFeed(pixels: number) {
     const distance = pixels + fractionalPixels;
-    const wholePixels = Math.floor(distance);
+    const wholePixels = Math.trunc(distance);
     fractionalPixels = distance - wholePixels;
     if (!wholePixels) return;
+    if (wholePixels < 0) {
+      if (!pageAtTop()) window.scrollBy({ top: wholePixels, behavior: 'instant' });
+      else clip.scrollTop += wholePixels;
+      return;
+    }
 
     const remaining = Math.max(0, clip.scrollHeight - clip.clientHeight - clip.scrollTop);
     const listDistance = Math.min(remaining, wholePixels);
@@ -74,10 +80,9 @@ export function bindFeedScroll(
     const expanded = panel.hasAttribute('data-expanded');
     if (direction < 0) {
       if (!expanded) return;
-      if (clip.scrollTop > 0 && clip.contains(event.target as Node)) return;
       event.preventDefault();
-      if (clip.scrollTop > 0) clip.scrollTop -= pixels;
-      else setExpanded(false);
+      if (pageAtTop() && clip.scrollTop <= 0.5) setExpanded(false);
+      else scrollFeed(-pixels);
       return;
     }
 
@@ -120,12 +125,12 @@ export function bindFeedScroll(
     // scrollTop can be fractional even though the two heights are rounded.
     if (clip.scrollHeight - clip.clientHeight - clip.scrollTop <= 0.5) return;
     event.preventDefault();
-    scrollDown(pixels);
+    scrollFeed(pixels);
   }, { passive: false, signal });
 
   // An upward gesture at the page boundary generates no native scroll event.
   window.addEventListener('wheel', event => {
-    if (!panel.hasAttribute('data-expanded') || window.scrollY > 0 || event.ctrlKey) return;
+    if (!panel.hasAttribute('data-expanded') || !pageAtTop() || event.ctrlKey) return;
     if (event.target instanceof Element && event.target.closest('dialog')) return;
     if (event.deltaY < -Math.abs(event.deltaX) && !sidebar.contains(event.target as Node)) setExpanded(false);
   }, passive);
@@ -140,7 +145,7 @@ export function bindFeedScroll(
     if (event.target instanceof Element && event.target.closest('dialog')) return;
     const touch = event.touches[0];
     if (!sidebar.contains(event.target as Node)) {
-      if (panel.hasAttribute('data-expanded') && window.scrollY <= 0) pageTouchY = touch.clientY;
+      if (panel.hasAttribute('data-expanded') && pageAtTop()) pageTouchY = touch.clientY;
       return;
     }
     if (footer.hidden) return;
@@ -151,7 +156,6 @@ export function bindFeedScroll(
       previousY: touch.clientY,
       previousTime: event.timeStamp,
       speed: 0,
-      atStart: clip.scrollTop <= 0,
       canExpand: !panel.hasAttribute('data-expanded'),
     };
   }, passive);
@@ -184,21 +188,18 @@ export function bindFeedScroll(
       return;
     }
     if (!expanded) return;
-    if (vertical > 0) {
-      event.preventDefault();
-      const delta = gesture.previousY - touch.clientY;
-      const elapsed = Math.max(1, event.timeStamp - gesture.previousTime);
-      gesture.previousY = touch.clientY;
-      gesture.previousTime = event.timeStamp;
-      gesture.speed = delta / elapsed;
-      if (delta > 0) scrollDown(delta);
-      else clip.scrollTop += delta;
+    event.preventDefault();
+    const delta = gesture.previousY - touch.clientY;
+    const elapsed = Math.max(1, event.timeStamp - gesture.previousTime);
+    gesture.previousY = touch.clientY;
+    gesture.previousTime = event.timeStamp;
+    if (delta < 0 && pageAtTop() && clip.scrollTop <= 0.5) {
+      gesture.speed = 0;
+      if (vertical < -32) setExpanded(false);
       return;
     }
-    if (gesture.atStart && vertical < 0) {
-      event.preventDefault();
-      if (vertical < -32) setExpanded(false);
-    }
+    gesture.speed = delta / elapsed;
+    scrollFeed(delta);
   }, { passive: false, signal });
 
   window.addEventListener('touchcancel', () => {
@@ -206,24 +207,24 @@ export function bindFeedScroll(
     pageTouchY = undefined;
   }, passive);
   window.addEventListener('touchend', event => {
-    if (pageTouchY !== undefined && event.changedTouches[0].clientY - pageTouchY > 32 && window.scrollY <= 0) {
+    if (pageTouchY !== undefined && event.changedTouches[0].clientY - pageTouchY > 32 && pageAtTop()) {
       setExpanded(false);
     }
     const finished = gesture;
     gesture = undefined;
     pageTouchY = undefined;
-    if (!finished || !panel.hasAttribute('data-expanded') || finished.speed <= 0.1 || reducedMotion.matches) return;
+    if (!finished || !panel.hasAttribute('data-expanded') || Math.abs(finished.speed) <= 0.1 || reducedMotion.matches) return;
     if (event.timeStamp - finished.previousTime > 80) return;
 
-    let speed = Math.min(finished.speed, 3);
+    let speed = Math.max(-3, Math.min(finished.speed, 3));
     let previousTime = performance.now();
     function coast(now: number) {
       if (!panel.hasAttribute('data-expanded')) return;
       const elapsed = Math.min(32, Math.max(0, now - previousTime));
       previousTime = now;
-      scrollDown(speed * elapsed);
+      scrollFeed(speed * elapsed);
       speed *= Math.exp(-elapsed / 210);
-      if (speed > 0.04) momentumFrame = requestAnimationFrame(coast);
+      if (Math.abs(speed) > 0.04) momentumFrame = requestAnimationFrame(coast);
     }
     momentumFrame = requestAnimationFrame(coast);
   }, passive);
@@ -232,12 +233,28 @@ export function bindFeedScroll(
   document.addEventListener('keydown', event => {
     if (!panel.hasAttribute('data-expanded') || event.defaultPrevented) return;
     if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], dialog')) return;
-    if (event.key === 'Escape' || event.key === 'Home' || (event.metaKey && event.key === 'ArrowUp')) {
+    if (event.key === 'Escape') {
       setExpanded(false);
       return;
     }
+    const goToTop = event.key === 'Home' || (event.metaKey && event.key === 'ArrowUp');
     const upward = event.key === 'PageUp' || event.key === 'ArrowUp' || (event.key === ' ' && event.shiftKey);
-    if (!upward || (clip.contains(event.target as Node) && clip.scrollTop > 0)) return;
-    if (window.scrollY <= 0) setExpanded(false);
+    if (!goToTop && !upward) return;
+    const insideFeed = clip.contains(event.target as Node);
+    if (pageAtTop()) {
+      if (goToTop || !insideFeed || clip.scrollTop <= 0.5) setExpanded(false);
+      return;
+    }
+
+    // With focus in a long list, the browser would scroll only that list.
+    if (!insideFeed) return;
+    event.preventDefault();
+    cancelAnimationFrame(momentumFrame);
+    if (goToTop) {
+      window.scrollTo({ top: 0 });
+    } else {
+      const step = event.key === 'ArrowUp' ? 40 : window.innerHeight;
+      window.scrollBy({ top: -step, behavior: 'instant' });
+    }
   }, { signal });
 }
