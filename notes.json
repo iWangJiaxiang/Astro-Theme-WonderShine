@@ -10,20 +10,8 @@
     {
       "area": "ci",
       "checked_at": "2026-12-17",
-      "result": "Run 49964130321 on 964753a stopped before upload: b17cd06 changed five theme/CLI version fields in package-lock.json. checkCanarySource treats the entire lockfile as a Web input.",
-      "follow_up": "Check for a newer successful main Web Canary before further action. Do not repeat #127 guidance or exempt the lockfile wholesale."
-    },
-    {
-      "area": "docs",
-      "checked_at": "2026-12-16",
-      "result": "Draft #107 matches main navigation; no reviews or checks. Docs-only changes excluded from ci.yml and studio.yml. December report #63 closed by maintainer.",
-      "follow_up": "Do not duplicate #107 or reopen #63."
-    },
-    {
-      "area": "qa",
-      "checked_at": "2026-12-16",
-      "result": "Maintainer PR #81 conflicts after #114. Main positions the toaster above the visible dock, not 12px above its wrapper. Sent comparison and test guidance.",
-      "follow_up": "Avoid duplicate PR or comment. Check for maintainer decision on spacing and keyboard visibility before further work."
+      "result": "eef417c run 50012234856 attempt 2: Makers link exited 1 before upload without parseable JSON. Not the #127 source guard. #107 merged (docs only); #63 closed by maintainer.",
+      "follow_up": "Check the next main Canary result. If link still fails, seek a sanitized Makers error category; do not expose raw CLI output or bypass project ID verification."
     }
   ],
   "completed_actions": [],
