@@ -129,6 +129,7 @@ async function checkTouchNavigation(page, screenshots) {
     const active = id => phone.waitForSelector(tab(id) + '[aria-current="page"]');
     async function expandDock(currentTab) {
       await phone.tap('.mobile-menu');
+      await phone.waitForSelector('.mobile-tabbar:not([data-collapsed])');
       await active(currentTab);
       await phone.waitForFunction(() => !document.querySelector('[data-slot="dock-bar"]').getAnimations().length);
     }

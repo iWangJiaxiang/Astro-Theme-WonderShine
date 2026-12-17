@@ -111,7 +111,7 @@ export function Dock({ hidden, items, current, onNavigate }: DockProps) {
             data-destination={item.id}
             inert={collapsed && item.id !== 'more'}
             aria-label={collapsed && item.id === 'more' ? t('更多，展开主导航') : undefined}
-            aria-current={!collapsed && index === selectedIndex ? (index === activeIndex ? 'page' : 'true') : undefined}
+            aria-current={index === selectedIndex ? (index === activeIndex ? 'page' : 'true') : undefined}
             onClick={() => {
               if (collapsed) setCollapsed(false);
               else onNavigate(item.id);
