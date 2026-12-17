@@ -300,6 +300,8 @@ export async function checkNavigationAccessibility({ page, screenshots }) {
     await page.screenshot({ path: `${screenshots}/navigation-more-${imageSize}.png`, fullPage: true });
     await page.click('.mobile-tabbar [data-destination="home"]');
     await page.waitForSelector('.more-page', { hidden: true });
+    // Let the dashboard restore focus before the next viewport focuses More.
+    await page.waitForSelector('.main-content h1:focus');
   }
   await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await waitForDesktopNavigation(page);
