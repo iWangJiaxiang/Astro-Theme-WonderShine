@@ -87,8 +87,33 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
   justify-self: start;
 }
 .topbar .topbar-actions { justify-self: end; }
-.topbar [data-slot='glass-group']:not(:has(button, a, input, .connection)) {
+.topbar [data-slot='glass-group']:not(:has(button:not([hidden]), a, input, .connection)) {
   visibility: hidden;
+}
+/* The group owns the glass surface, including actions portaled from the page. */
+.topbar [data-slot='glass-group'] :is(.glass-button[data-variant], .detail-actions a) {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: var(--glass-radius-button);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.topbar [data-slot='glass-group'] .glass-button::before,
+.topbar [data-slot='glass-group'] .glass-button:active:enabled::after {
+  content: none;
+}
+.topbar [data-slot='glass-group'] :is(button:enabled, a):hover {
+  background: var(--studio-soft);
+}
+.topbar [data-slot='glass-group'] :is(button:enabled, a):active,
+.topbar [data-slot='glass-group'] button.save-button-toggle[aria-expanded='true'] {
+  background: var(--studio-tint);
+}
+.topbar [data-slot='glass-group'] :is(button.glass-button:disabled, button[aria-disabled='true']) {
+  background: transparent;
+  color: var(--studio-muted);
 }
 .topbar [data-slot='glass-group'] :is(.sidebar-toggle, .page-back, .navigation-refresh, .visit-site) {
   display: inline-flex;
@@ -107,7 +132,6 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
   text-align: center;
   font-weight: 600;
 }
-.topbar .visit-site:hover { background-color: var(--studio-soft); }
 .topbar .connection {
   margin-inline: 8px;
   font-size: 12px;
@@ -118,7 +142,6 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
 .topbar .header-publish.glass-button {
   min-height: var(--bar-target);
   padding-inline: 12px;
-  background: var(--studio-tint);
 }
 @media (min-width: 1025px) {
   .topbar [data-slot='glass-group'] .visit-site {
@@ -139,7 +162,7 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
     --bar-gap: 6px;
   }
   .topbar .connection { display: none; }
-  .topbar .topbar-actions:not(:has(button, a, input)) { visibility: hidden; }
+  .topbar .topbar-actions:not(:has(button:not([hidden]), a, input)) { visibility: hidden; }
 }
 @media (max-width: 480px) {
   .topbar[data-slot='navigation-bar'] { gap: 4px; }
@@ -182,7 +205,6 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   flex: none;
   margin-top: 8px;
   padding: 2px;
-  border-radius: var(--glass-radius-button);
   font-size: 12px;
 }
 .workspace-actions :is(.navigation-refresh, .visit-site, .header-publish) {
@@ -232,18 +254,10 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   border-radius: var(--glass-radius-button);
   white-space: nowrap;
 }
-.page-actions .library-create {
-  /* Offset the optical weight of the lower edge inside the glass group. */
-  translate: 0 -1px;
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--wjx-theme) 18%, transparent);
+.topbar .page-actions .primary:enabled:not(.save-button-toggle) {
+  color: color-mix(in srgb, var(--wjx-theme) 35%, var(--wjx-fontcolor));
+  font-weight: 650;
 }
-.topbar .page-actions .library-create.glass-button:disabled {
-  background: transparent;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.page-actions .library-create:disabled::before { display: none; }
 .search-trigger.glass-button {
   width: var(--bar-target, 44px);
   padding: 0;
@@ -270,11 +284,19 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
 .page-actions .studio-save-bar[data-active] .primary { min-height: var(--bar-target); }
 .page-actions .save-api { padding-inline: 10px; }
 .page-actions .save-button-toggle { min-width: var(--bar-target); }
-.page-actions .save-button-main:not(:only-child) { border-start-end-radius: 0; border-end-end-radius: 0; }
-.page-actions .save-button-main:enabled + .save-button-toggle { border-start-start-radius: 0; border-end-start-radius: 0; }
+.page-actions .save-button { gap: 2px; }
 .page-actions .save-button-main:enabled + .save-button-toggle .save-mode-label { display: none; }
 .page-actions .settings-save-actions .save-bar-status { display: none; }
 .page-actions .detail-actions a { display: inline-flex; align-items: center; gap: 6px; }
+
+/* The button already names the pending save. Keep the live status for screen readers. */
+.page-actions:has(.studio-save-bar[data-busy]) :is(.save-bar-status, .settings-state) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 
 /* A visible sidebar leaves less room for actions than a full-width tablet. */
 @media (max-width: 1024px) {

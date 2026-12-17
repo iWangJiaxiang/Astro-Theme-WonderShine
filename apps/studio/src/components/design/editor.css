@@ -56,10 +56,20 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   border-radius: 12px;
 }
 .editor-page > .editor-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
   margin: 0 0 16px;
   padding: 0;
+  background: transparent;
+  color: var(--wjx-fontcolor);
   font-size: 13px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.editor-page > .editor-hint svg {
+  margin-top: calc((1lh - 16px) / 2);
 }
 .editor-page .thread-view-controls {
   margin: 0 0 12px;

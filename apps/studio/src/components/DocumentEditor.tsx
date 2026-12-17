@@ -1582,6 +1582,12 @@ export default function DocumentEditor(props: Props) {
     );
   }
 
+  let editorHint: string | undefined;
+  if (isPage && snapshot.pageTab === 'content') {
+    editorHint = t(pageProfile(String(snapshot.values.layout || ''), snapshot.body).description);
+  } else if (isLocalized && !props.embedded) {
+    editorHint = t('保存写入仓库，完成网站构建与部署后才会上线。');
+  }
   const preview = snapshot.mode === 'preview' ? derived.preview : '';
   const previewImages = usePreviewImages(preview);
   const richEditorHeight = props.embedded ? 180 : 'auto';
@@ -1805,13 +1811,11 @@ export default function DocumentEditor(props: Props) {
           )}
         </div>
       ) : null}
-      {isPage && snapshot.pageTab === 'content' ? (
+      {editorHint ? (
         <p className="editor-hint">
-          {t(pageProfile(String(snapshot.values.layout || ''), snapshot.body).description)}
+          <Icon name="info" size={16} />
+          <span>{editorHint}</span>
         </p>
-      ) : null}
-      {isLocalized && !props.embedded ? (
-        <p className="editor-hint">{t('保存写入仓库，完成网站构建与部署后才会上线。')}</p>
       ) : null}
       {isLocalized && !props.embedded && props.initialBody !== undefined && !snapshot.revision ? (
         <p className="notice">{t('这是译文草稿，已复制原文。请完成翻译后再发布。')}</p>
