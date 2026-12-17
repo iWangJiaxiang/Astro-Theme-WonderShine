@@ -1108,6 +1108,7 @@ export const english: Record<string, string> = {
   "更多": "More",
   "媒体": "Media",
   "主导航": "Main navigation",
+  "更多，展开主导航": "More, expand main navigation",
   "打开导航": "Open navigation",
   "编辑内容": "Edit content",
   "Git 仓库": "Git repo",

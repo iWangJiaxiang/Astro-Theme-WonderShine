@@ -127,6 +127,13 @@ async function checkTouchNavigation(page, screenshots) {
     await waitForMobileNavigation(phone);
     const tab = id => `.mobile-tabbar [data-destination="${id}"]`;
     const active = id => phone.waitForSelector(tab(id) + '[aria-current="page"]');
+    async function expandDock(currentTab) {
+      await phone.tap('.mobile-menu');
+      await phone.waitForSelector('.mobile-tabbar:not([data-collapsed])');
+      await active(currentTab);
+      await phone.waitForFunction(() => !document.querySelector('[data-slot="dock-bar"]').getAnimations().length);
+    }
+
     await active('home');
     const source = '.thread-composer .markdown-source';
     await phone.waitForSelector('[data-quick-thread][aria-expanded=false]');
@@ -208,6 +215,11 @@ async function checkTouchNavigation(page, screenshots) {
     await phone.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     assert.ok(await phone.evaluate(() => document.querySelector('.studio-footer').getBoundingClientRect().bottom <=
       document.querySelector('.mobile-tabbar').getBoundingClientRect().top + 1), 'The final page content clears the bar');
+    // Restore the tabs before tapping Media to return to the top of a long gallery.
+    if (await phone.evaluate(() => scrollY >= 32)) {
+      await phone.waitForSelector('.mobile-tabbar[data-collapsed]');
+      await expandDock('media');
+    }
     await phone.tap(tab('media'));
     await phone.waitForFunction(() => scrollY === 0);
     await phone.tap('.mobile-menu');
@@ -224,6 +236,8 @@ async function checkTouchNavigation(page, screenshots) {
     await phone.screenshot({ path: `${screenshots}/phone-navigation-dark.png` });
     await phone.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true, isLandscape: true });
     await waitForMobileNavigation(phone);
+    // Reaching the theme switch can scroll the More page far enough to collapse the dock.
+    if (await phone.$('.mobile-tabbar[data-collapsed]')) await expandDock('more');
     await phone.tap(tab('media'));
     await active('media');
     await phone.tap('.topbar .search-trigger');
@@ -286,6 +300,8 @@ export async function checkNavigationAccessibility({ page, screenshots }) {
     await page.screenshot({ path: `${screenshots}/navigation-more-${imageSize}.png`, fullPage: true });
     await page.click('.mobile-tabbar [data-destination="home"]');
     await page.waitForSelector('.more-page', { hidden: true });
+    // Let the dashboard restore focus before the next viewport focuses More.
+    await page.waitForSelector('.main-content h1:focus');
   }
   await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await waitForDesktopNavigation(page);
