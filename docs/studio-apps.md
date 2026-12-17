@@ -43,7 +43,17 @@ App-managed clones keep two bounded, private snapshots per workspace. The media 
 
 A desktop folder that can change outside Studio shows the last display snapshot while it reads the current files. A saved snapshot cannot prove that an external file is unchanged. The media grid requests images on approach to the viewport and creates small raster thumbnails on the device. In private clones, the media index can serve a matching cached thumbnail without checking or reading the original. A cache miss checks the current file, as does opening the original in a dialog.
 
-Git downloads the selected branch at depth 1. When creating a remote workspace, select **Download submodules** to check out its direct HTTPS submodules at the commits recorded by that branch. The option starts unchecked. Synchronization can fetch older history when needed.
+Git downloads the selected branch at depth 1. When creating a remote workspace, select **Download submodules** to check out its direct HTTPS submodules at the commits recorded by that branch. The option starts unchecked. Desktop downloads first request each pinned commit at depth 1. If the server rejects direct requests for older commits, Studio searches progressively deeper history, starting with the default branch. This can increase disk usage. Desktop sync keeps the original shallow boundary and adds new commits. Mobile sync can fetch older history when needed.
+
+### Reduce local Git storage
+
+In a desktop or mobile workspace downloaded by Studio, open **Tools and help → Reduce local Git storage**. Check the branch, commit and current Git object size. The workspace must be clean and its current commit must match both the tracking ref and the live remote branch. Other branches, tags, stashes, recovery refs and unsupported Git layouts block cleanup. The tool is unavailable for folders opened directly and for Web workspaces.
+
+After confirmation, Studio builds a pack from the current commit and its files on this device. Keep the app open and allow temporary space and memory for repacking. Studio verifies the objects, checks the branch again and installs the pack and shallow boundary before removing old objects and reflogs. If repacking would not save space, the existing history stays intact. The displayed sizes cover Git object files only.
+
+Cleanup is a one-time operation. It preserves the commit ID, checked-out files, drafts, submodule contents and remote history. Later commits and syncs can increase local storage again.
+
+### Drafts and Git confirmation
 
 Old SHA-based drafts and expired/evicted baseline tokens are not silently upgraded to the latest revision. Keep the draft, reload the actual document and merge changes before saving. Draft form values alone cannot reconstruct the complete original document or inherited settings dependencies.
 

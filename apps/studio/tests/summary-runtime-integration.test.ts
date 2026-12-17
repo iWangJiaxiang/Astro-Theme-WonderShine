@@ -238,6 +238,7 @@ test('online Git bootstrap shares checkout; explicit refresh and mutation requir
   online.read = name => checkout.use(repo => repo.read(name));
   online.listForSummary = () => checkout.use(repo => repo.listForSummary());
   online.clearReadCache = () => checkout.clear();
+  online.readKey = () => checkout.readKey();
   online.writeBatch = (entries, guard) => repository.writeBatch(entries, guard);
   const { app, headers } = await server(root, online);
   await Promise.all(['/api/bootstrap', '/api/content-languages', '/api/content'].map(route => app.request(route, { headers })));

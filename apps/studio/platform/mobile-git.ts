@@ -2,7 +2,7 @@ import { uncommitWorkspace } from '../shared/workspace-uncommit.js';
 import { discardState } from '../shared/workspace-discard';
 import { requireWorkspaceConfirmation } from '../shared/workspace-confirmation';
 import { Channel, invoke } from '@tauri-apps/api/core';
-import type { GitProgressEvent, ProgressCallback } from 'isomorphic-git';
+import type { GitProgressEvent, HttpClient, ProgressCallback } from 'isomorphic-git';
 import { StudioError } from '../core/errors';
 import { validateMediaPath } from '../core/media-validation';
 import { validateRepositoryPath } from '../shared/repository';
@@ -12,6 +12,7 @@ import type { WorkspaceStatus, MergeFile, MergeChoices } from '../shared/workspa
 import type { ThemeCommit } from '../shared/theme-update';
 import { missingFile, type WorkspaceFiles } from './filesystem';
 import type { WorkspaceProfile } from './hosting';
+import { createGitMaintenance } from './git-maintenance';
 import { withWorkspaceLock } from './queue';
 
 type Inspection = Pick<WorkspaceStatus, 'head' | 'remoteHead' | 'ahead' | 'behind'> & { rows: ReviewRow[] };
@@ -29,7 +30,7 @@ function gitError(reason: unknown) {
 }
 
 export function mobileGit(files: WorkspaceFiles, root: string, state: string, profile: WorkspaceProfile,
-  password: () => string | Promise<string>, reviews: WorkspaceReviewAdapter) {
+  password: () => string | Promise<string>, reviews: WorkspaceReviewAdapter, http: HttpClient) {
   const owner = {};
   let handoff: { after: 'review' | 'commit'; paths: string[] } | undefined;
   async function command<T>(action: string, args: Record<string, unknown> = {}, progress?: ProgressCallback): Promise<T> {
@@ -112,6 +113,11 @@ export function mobileGit(files: WorkspaceFiles, root: string, state: string, pr
     });
   }
   return {
+    maintenance: createGitMaintenance({
+      files, root, profile, reviews, http,
+      onAuth: async () => ({ username: profile.username || 'oauth2', password: await password() }),
+      inspect: () => inspect(undefined, true),
+    }),
     reviewMerge: () => mergeChanges(),
     resolveMerge: (confirmation: string, choices: MergeChoices) => mergeChanges({ confirmation: requireWorkspaceConfirmation(confirmation), choices }),
     reviewUncommit: () => clearPending(),

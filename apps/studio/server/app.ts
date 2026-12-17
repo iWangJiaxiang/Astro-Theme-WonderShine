@@ -26,14 +26,14 @@ import { applyThemeUpdate, checkThemeUpdate } from '../core/theme-update.js';
 export interface AppOptions { config: StudioConfig; repository: Repository; state: StateStore; mediaLimit?: number; translationFetch?: typeof fetch; aiFetch?: typeof fetch; themeFetch?: typeof fetch; oidcDiscover?: () => Promise<Configuration>; summaryRuntime?: SummaryRuntime; summaryStore?: SummaryIndexStore; summaryScope?: string }
 export function createApp(options: AppOptions) {
   const app = new Hono<{ Variables: { session: Session } }>();
-  const onlineGit = options.repository instanceof GitRepository;
+  const onlineGit = options.repository instanceof GitRepository ? options.repository : undefined;
   const auth = new Authentication(options.config, options.state);
   const oidc = new OidcAuthentication(auth, options.oidcDiscover);
   const runtime = options.summaryRuntime ? requireSummaryRuntime(options.repository, options.summaryRuntime) : createSummaryRuntime(options.repository, {
     scope: options.summaryScope ?? options.repository.saveScope ?? options.config.origin,
     store: options.summaryStore,
     // Online Git already enforces a bounded checkout lifetime shared by bootstrap.
-    preserveReadCacheOnScan: onlineGit,
+    preserveReadCacheOnScan: !!onlineGit,
   });
   // All services and workspace sync share exactly one observed repository.
   options = { ...options, repository: runtime.repository };
@@ -62,8 +62,16 @@ export function createApp(options: AppOptions) {
     console.error('Studio request failed:', error.name);
     return c.json({ error: '操作失败，请检查服务端连接和配置；未确认的更改请保留草稿' }, 500);
   });
-  app.get('/api/auth/config', c => c.json({ password: !!options.config.passwordHash,
-    oidc: options.config.oidc ? { label: options.config.oidc.label } : null }));
+  app.get('/api/auth/config', c => {
+    // Only the public login methods are independent of cookies and identity.
+    if (onlineGit && !new URL(c.req.url).search) {
+      c.header('Cache-Control', 'public, max-age=60, s-maxage=60');
+    }
+    return c.json({
+      password: !!options.config.passwordHash,
+      oidc: options.config.oidc ? { label: options.config.oidc.label } : null,
+    });
+  });
   app.post('/api/auth/login', async c => {
     auth.checkOrigin(c);
     if (!options.config.passwordHash) throw new StudioError(404, '未启用账号密码登录');
@@ -104,12 +112,40 @@ export function createApp(options: AppOptions) {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
       auth.checkCsrf(c, session);
       // Preflight revision checks must see fresh data even on a previously warm instance.
-      options.repository.clearReadCache?.();
+      if (!['/api/ai/text', '/api/ai/image', '/api/auth/logout'].includes(c.req.path)) {
+        options.repository.clearReadCache?.();
+      }
     }
     await next();
   });
   app.post('/api/auth/logout', async c => { await auth.revoke(c); return c.json({ ok: true }); });
-  async function bootstrap() {
+  // Only cache repository data after authentication. Responses, sessions and
+  // write preflights never enter this cache. Local folders may change at any time.
+  function snapshotRead<T>(load: (snapshot?: object) => Promise<T>) {
+    const results = new WeakMap<object, Promise<T>>();
+    return async (forced?: Promise<T>) => {
+      if (!onlineGit) return forced ?? load();
+      if (forced) {
+        const [value, key] = await Promise.all([forced, onlineGit.readKey()]);
+        results.set(key, forced);
+        return value;
+      }
+      const key = await onlineGit.readKey();
+      const cached = results.get(key);
+      if (cached) return cached;
+      const result = load(key);
+      results.set(key, result);
+      try {
+        return await result;
+      } catch (error) {
+        results.delete(key);
+        throw error;
+      }
+    };
+  }
+
+  const articles = snapshotRead(snapshot => runtime.list({ fresh: true, snapshot }));
+  const bootstrap = snapshotRead(async () => {
     const [site, appearance] = await Promise.all([content.settings('site'), content.settings('appearance')]);
     return {
       site: site.values,
@@ -121,7 +157,7 @@ export function createApp(options: AppOptions) {
       ...workspaceCapabilities(options.repository.workspace),
       groups: settingsSchemas.map(({ id, title, description }) => ({ id, title, description })),
     };
-  }
+  });
   app.get('/api/bootstrap', async c => {
     if (c.req.query('refresh') === '1') runtime.invalidate();
     return c.json(await bootstrap());
@@ -131,8 +167,8 @@ export function createApp(options: AppOptions) {
       const started = performance.now();
       // Start the forced read first. It invalidates the checkout synchronously,
       // so the configuration and summaries join the same new clone.
-      const articles = c.req.query('refresh') === '1' ? runtime.refresh() : runtime.list({ fresh: true });
-      const [listing, settings] = await Promise.allSettled([articles, bootstrap()]);
+      const summaries = articles(c.req.query('refresh') === '1' ? runtime.refresh() : undefined);
+      const [listing, settings] = await Promise.allSettled([summaries, bootstrap()]);
       c.header('Server-Timing', 'dashboard;dur=' + Math.round(performance.now() - started), { append: true });
       if (settings.status === 'rejected') throw settings.reason;
       if (listing.status === 'rejected') {
@@ -225,9 +261,19 @@ export function createApp(options: AppOptions) {
     return c.json(result, 201);
   });
   app.get('/api/media/file', async c => {
-    const image = await options.repository.readMedia(c.req.query('path') || '');
+    const path = c.req.query('path') || '';
+    const image = onlineGit
+      ? await onlineGit.mediaPreview(path, c.req.header('If-None-Match'))
+      : await options.repository.readMedia(path);
     if (!image) throw new StudioError(404, '仓库中未找到这张图片，请刷新媒体库');
-    if (image.data.byteLength > mediaLimit) throw new StudioError(413, '图片超过当前部署的预览限制，请压缩后使用');
+    if (image.data && image.data.byteLength > mediaLimit) throw new StudioError(413, '图片超过当前部署的预览限制，请压缩后使用');
+    if ('etag' in image) {
+      // The browser must authenticate and validate the blob on every reuse.
+      c.header('Cache-Control', 'private, no-cache, must-revalidate');
+      c.header('Vary', 'Cookie');
+      c.header('ETag', image.etag);
+      if (!image.data) return c.body(null, 304);
+    }
     c.header('Content-Type', image.mime);
     c.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
     c.header('Cross-Origin-Resource-Policy', 'same-origin');
@@ -243,9 +289,7 @@ export function createApp(options: AppOptions) {
   app.get('/api/content-languages', async c => c.json(await content.languages()));
   app.get('/api/content-preview', async c => c.json(await runtime.preview()));
   app.get('/api/content', async c => {
-    // Local files and other server workers may change without an observed write.
-    // Only in-flight work is shared; no completed server summary lease is assumed.
-    return c.json(await (c.req.query('refresh') === '1' ? runtime.refresh() : runtime.list({ fresh: true })));
+    return c.json(await articles(c.req.query('refresh') === '1' ? runtime.refresh() : undefined));
   });
   app.get('/api/document/versions', async c => c.json(await content.documentVersions(c.req.query('path') || '')));
   app.delete('/api/document/versions', async c => {

@@ -37,6 +37,7 @@ const directory = {
   ErrorNotice: ['components-library', 'Feedback', '异常提示与恢复'],
   FormField: ['components-library', 'Fields', '设置表单字段'],
   Glass: ['components-library', 'Material', '内容面板与浮动控制栏'],
+  GitMaintenance: ['design-application', 'Maintenance', '本地 Git 瘦身与确认'],
   GettingStarted: ['design-application', 'Workspace', '入门指引'],
   HeaderPublish: ['design-application', 'Workspace', '发布入口与确认'],
   Icon: ['components-library', 'Button', '按钮图标'],

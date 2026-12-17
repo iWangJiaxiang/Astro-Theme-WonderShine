@@ -28,7 +28,7 @@ export function createSummaryRuntime(rawRepository: Repository, options: Summary
     builder: createSummaryIndexBuilder(builderRepository, options.yieldToUI, options.managedOrder),
     scope: options.scope, store: options.store, yieldToUI: options.yieldToUI,
   });
-  let pending: Promise<ArticleSummary[]> | undefined;
+  let pending: { snapshot?: object; result: Promise<ArticleSummary[]> } | undefined;
   let refreshing: Promise<ArticleSummary[]> | undefined;
   const forgetFlights = () => { pending = undefined; refreshing = undefined; };
   const onMutation = async (event: RepositoryMutationEvent) => {
@@ -49,16 +49,24 @@ export function createSummaryRuntime(rawRepository: Repository, options: Summary
     index.invalidate();
     rawRepository.clearReadCache?.();
   };
-  const list = (options: { fresh?: boolean } = {}): Promise<ArticleSummary[]> => {
+  const list = (options: { fresh?: boolean; snapshot?: object } = {}): Promise<ArticleSummary[]> => {
+    // A media refresh or checkout expiry can replace the Git snapshot while
+    // the previous scan is still parsing. Never cache that scan under a new key.
+    if (pending && options.snapshot && pending.snapshot !== options.snapshot) {
+      forgetFlights();
+      index.invalidate();
+    }
     if (!pending) {
       // A fresh server request has a zero-duration summary lease. Only callers
       // arriving during this operation share work; settled rows are never reused.
       const flight = options.fresh ? index.listFresh() : index.list();
-      pending = flight;
-      void flight.finally(() => { if (pending === flight) pending = undefined; }).catch(() => {});
+      pending = { snapshot: options.snapshot, result: flight };
+      void flight.finally(() => {
+        if (pending?.result === flight) pending = undefined;
+      }).catch(() => {});
     }
     // Keep consumer ownership separate even when the underlying work is shared.
-    return pending.then(rows => structuredClone(rows));
+    return pending.result.then(rows => structuredClone(rows));
   };
   return {
     rawRepository, repository, index,

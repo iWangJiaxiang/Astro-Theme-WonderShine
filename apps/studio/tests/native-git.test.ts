@@ -130,6 +130,8 @@ test('native Git persists offline commits, fast-forwards safely, preserves rejec
   assert.match(await nodeFiles.readFile(join(withTheme, 'themes/wondershine', article), 'utf8'), /Original/);
   assert.equal((await optedIn.status()).dirty, false);
   assert.ok(submoduleRequests > 0);
+  run(['branch', 'studio/save-safety'], withTheme);
+  await assert.rejects(optedIn.maintenance!.review(), /其他分支/);
   const beforeCheck = uploads;
   assert.deepEqual(await engine.checkRemote!(), { ahead: 0, behind: 0 });
   assert.equal(uploads, beforeCheck, 'checking the shallow tip only discovers refs');
@@ -138,6 +140,7 @@ test('native Git persists offline commits, fast-forwards safely, preserves rejec
   await nodeFiles.writeFile(join(root, article), 'Offline writing');
   engine = create(); await engine.open(); assert.equal((await engine.status()).dirty, true);
   await assert.rejects(engine.sync(), /先提交/);
+  await assert.rejects(engine.maintenance!.review(), /先提交/);
   const ordinary = await engine.status();
   assert.equal(ordinary.confirmation, undefined);
   assert.equal(ordinary.confirmationExpiresAt, undefined);
@@ -158,6 +161,7 @@ test('native Git persists offline commits, fast-forwards safely, preserves rejec
   assert.equal(local.confirmationExpiresAt, undefined);
   await assert.rejects(engine.sync(preview.confirmation), /重新确认/);
   assert.equal(local.ahead, 1); assert.equal(requests, initialRequests);
+  await assert.rejects(engine.maintenance!.review(), /先同步/);
   await assert.rejects(engine.sync(), /本地文件和提交已保留/);
   assert.equal(run(['--git-dir=remote.git', 'rev-parse', 'main']), initialHead);
   offline = false;
@@ -165,10 +169,36 @@ test('native Git persists offline commits, fast-forwards safely, preserves rejec
   assert.ok(syncReview.confirmation);
   assert.notEqual(syncReview.confirmation, preview.confirmation);
   const synced = await engine.sync(syncReview.confirmation); assert.equal(synced.ahead, 0); assert.ok(synced.lastSync);
-  assert.equal(run(['rev-parse', '--is-shallow-repository'], root), 'false');
+  assert.equal(run(['rev-parse', '--is-shallow-repository'], root), 'true');
+  assert.equal(uploads, beforeCheck, 'pushing offline commits must not fetch earlier history');
   assert.equal(synced.confirmation, undefined);
   assert.match(run(['--git-dir=remote.git', 'show', `main:${article}`]), /Offline writing/);
   assert.equal(run(['--git-dir=remote.git', 'ls-tree', 'main', 'themes/wondershine']), `160000 commit ${themeCommit}\tthemes/wondershine`, 'native content commit must preserve the theme gitlink');
+
+  const maintenance = engine.maintenance!;
+  const cleanup = await maintenance.review();
+  assert.ok(cleanup.confirmation);
+  await assert.rejects(maintenance.compact(syncReview.confirmation), /重新确认/);
+  const interruptedCleanup = create({
+    ...files,
+    async rename(from, to) {
+      if (to === root + '/.git/shallow') throw new Error('Interrupted shallow update');
+      await files.rename(from, to);
+    },
+  });
+  await assert.rejects(interruptedCleanup.maintenance!.compact(cleanup.confirmation), /Interrupted shallow update/);
+  assert.equal(run(['rev-parse', 'HEAD^'], root), initialHead);
+  const compacted = await maintenance.compact(cleanup.confirmation);
+  assert.ok(compacted.afterBytes < compacted.beforeBytes);
+  assert.equal(run(['rev-parse', 'HEAD'], root), synced.head);
+  assert.equal(run(['rev-list', '--count', 'HEAD'], root), '1');
+  assert.throws(() => run(['cat-file', '-e', initialHead], root));
+  run(['fsck', '--full'], root);
+  assert.equal(run(['--git-dir=remote.git', 'rev-parse', 'main^']), initialHead);
+  assert.equal(await nodeFiles.readFile(join(root, article), 'utf8'), 'Offline writing');
+  assert.equal((await maintenance.review()).confirmation, undefined);
+  assert.equal(uploads, beforeCheck, 'compaction should not download objects');
+
   run(['clone', '--no-checkout', seed, join(root, 'themes/wondershine')]);
   run(['checkout', themeCommit], join(root, 'themes/wondershine'));
   run(['submodule', 'absorbgitdirs'], root);
@@ -180,6 +210,7 @@ test('native Git persists offline commits, fast-forwards safely, preserves rejec
   await nodeFiles.writeFile(join(seed, 'config.toml'), 'title="Other device"\n'); seedCommit('other device');
   await engine.sync(); assert.match(await nodeFiles.readFile(join(root, 'config.toml'), 'utf8'), /Other device/);
   assert.equal(run(['branch', '--show-current'], root), 'main');
+  assert.equal(run(['rev-parse', '--is-shallow-repository'], root), 'true', 'fast-forward keeps the original shallow boundary');
 
   await nodeFiles.writeFile(join(root, 'source.ts'), 'export {};'); run(['add', 'source.ts'], root);
   await nodeFiles.writeFile(join(root, article), 'More content');

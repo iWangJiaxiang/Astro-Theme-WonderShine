@@ -17,6 +17,7 @@ import { requireWorkspaceConfirmation, workspaceReviewUnavailable, type ReviewSt
 import { ensureDirectory, missingFile, parentPath, type WorkspaceFiles } from './filesystem.js';
 import { validateBranch, validateProfile, validateRemote, type WorkspaceProfile } from './hosting.js';
 import { withWorkspaceLock } from './queue.js';
+import { createGitMaintenance } from './git-maintenance.js';
 import { fetchWorkspace } from './fetch-workspace.js';
 import { downloadSubmodules } from './git-submodules.js';
 const git = { add, checkout, clone, commit, currentBranch, getConfig, listFiles, log, push, readCommit, remove, resolveRef, statusMatrix, writeRef };
@@ -274,16 +275,29 @@ export class NativeGitEngine implements WorkspaceControl {
     return git.commit({ ...this.options, message: message.trim(), author: { name: this.profile.authorName, email: this.profile.authorEmail } });
   }
 
-  private async fetchRemote(syncing = false) {
+  private async fetchRemote() {
     validateRemote(this.profile.url);
     try {
       await fetchWorkspace(this.files, { dir: this.root, http: this.http, url: this.profile.url,
-        branch: this.profile.branch, onAuth: this.credentials }, syncing);
+        branch: this.profile.branch, onAuth: this.credentials });
     } catch (error) { checkAuthError(error); throw new StudioError(502, '暂时无法连接 Git 远端，本地文件和提交已保留'); }
   }
   get canSync() {
     try { validateRemote(this.profile.url); return true; } catch { return false; }
   }
+  get maintenance() {
+    if (this.profile.source === 'local' || !this.canSync || !this.reviews) return undefined;
+    return createGitMaintenance({
+      files: this.files, root: this.root, profile: this.profile, reviews: this.reviews,
+      http: this.http, onAuth: this.credentials,
+      inspect: async () => {
+        await this.openUnlocked();
+        await this.assertWritable();
+        return { head: await this.head(), rows: await this.rows() };
+      },
+    });
+  }
+
   get checkRemote() {
     if (!this.canSync) return undefined;
     return () => withWorkspaceLock(this.root, async () => {
@@ -311,7 +325,7 @@ export class NativeGitEngine implements WorkspaceControl {
     try { validateRemote(this.profile.url); } catch { throw new StudioError(400, 'App 同步需要 HTTPS 远端；本地保存和提交仍可使用'); }
     const rows = await this.checkedRows(confirmation);
     if (rows.length) throw new StudioError(409, '请先提交本地修改，再同步远端；未保存到 Git 的内容不会被覆盖');
-    await this.fetchRemote(true);
+    await this.fetchRemote();
     const status = await this.branchStatus({});
     if (status.behind && status.remoteHead) {
       const target = status.diverged && status.head

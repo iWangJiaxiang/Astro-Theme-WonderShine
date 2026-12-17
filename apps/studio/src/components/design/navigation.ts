@@ -7,6 +7,7 @@ export const navigation = [
   { id: 'page', label: '页面', icon: 'file' },
   { id: 'media', label: '媒体库', icon: 'image' },
   { id: 'cover-generator', label: '封面生成', icon: 'palette' },
+  { id: 'git-maintenance', label: '本地 Git 瘦身', icon: 'layers' },
   { id: 'native-ai', label: '客户端 API 设置', icon: 'star' },
   { id: 'workspace', label: '工作区同步', icon: 'globe' },
   { id: 'help', label: '使用指南', icon: 'help' },
@@ -38,11 +39,13 @@ interface MenuOptions {
   groups: { id: string; title: string }[];
   workspace?: boolean;
   nativeAi?: boolean;
+  gitMaintenance?: boolean;
 }
 
 export function studioMenuGroups(options: MenuOptions | null): MenuGroup[] {
   const available = navigation.filter(item => {
     if (item.id === 'workspace') return options?.workspace;
+    if (item.id === 'git-maintenance') return options?.gitMaintenance;
     if (item.id === 'native-ai') return options?.nativeAi;
     return true;
   });
@@ -63,7 +66,7 @@ export function studioMenuGroups(options: MenuOptions | null): MenuGroup[] {
   const writing = take(['home', 'article', 'thread', 'topic', 'collection', 'taxonomies', 'media']);
   const pages = take(['page', 'recommendations', 'activity', 'about', 'friends', 'navigation']);
   const site = take(['site', 'robots', 'theme', 'workspace']);
-  const tools = take(['cover-generator', 'native-ai', 'help']);
+  const tools = take(['cover-generator', 'git-maintenance', 'native-ai', 'help']);
   // Newly introduced settings remain accessible before they have a dedicated group.
   return [
     { label: '创作空间', accessibleName: '内容导航', items: writing },

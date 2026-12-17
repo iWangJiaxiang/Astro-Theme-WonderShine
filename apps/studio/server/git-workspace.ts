@@ -248,10 +248,10 @@ export class GitWorkspaceRepository implements Repository {
     return git.commit({ ...this.gitOptions, message: message.trim(), author: { name: this.options.name, email: this.options.email } });
   }
 
-  private async fetchRemote(syncing = false) {
+  private async fetchRemote() {
     try {
       await fetchWorkspace(fs.promises, { dir: this.root, http: this.http, url: this.options.url,
-        branch: this.options.branch, onAuth: this.auth }, syncing);
+        branch: this.options.branch, onAuth: this.auth });
     } catch (error) {
       if (error instanceof StudioError) throw error;
       throw new StudioError(502, '暂时无法连接 Git 远端，本地文件和提交已保留');
@@ -264,7 +264,7 @@ export class GitWorkspaceRepository implements Repository {
     const rows = await this.rows();
     if (confirmation !== undefined) await this.validateReview(confirmation, rows);
     if (rows.length) throw new StudioError(409, '请先提交本地修改，再同步远端；未保存到 Git 的内容不会被覆盖');
-    await this.fetchRemote(true);
+    await this.fetchRemote();
     let status = await this.status();
     if (status.behind && status.remoteHead) {
       const target = status.diverged && status.head
