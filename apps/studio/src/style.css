@@ -188,7 +188,7 @@
 .settings-card .image-field-preview { grid-column: 2; grid-row: auto; height: 64px; }
 .choice-tile { padding: 7px 9px; }
 .choice-trigger { min-height: 36px; padding: 7px 10px; }
-.selected-choices { max-height: 116px; overflow: auto; padding: 2px; scrollbar-gutter: stable; }
+.selected-choices { max-height: 116px; overflow: auto; padding: 2px; }
 .path-label { overflow-wrap: anywhere; }
 
 /* Keep native fieldsets at natural height inside ordinary bounded scroll boxes. */
@@ -197,7 +197,7 @@
 .selection-dialog, .media-dialog { max-height: calc(100dvh - 48px); }
 .selection-panel > .card-heading, .selection-search, .selection-footer, .media-dialog-panel > .card-heading { flex: 0 0 auto; background: var(--studio-card, #fff); position: relative; z-index: 1; }
 .selection-search { display: grid; grid-template-columns: 80px minmax(0,1fr); align-items: center; gap: 12px; padding: 14px 20px; }
-.selection-results { display: block; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 16px; scrollbar-gutter: stable; }
+.selection-results { display: block; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 16px; }
 .selection-results .choice-tile { min-height: 40px; }
 .selection-footer { padding: 12px 20px; isolation: isolate; }
 .selection-footer > button { flex-shrink: 0; }
