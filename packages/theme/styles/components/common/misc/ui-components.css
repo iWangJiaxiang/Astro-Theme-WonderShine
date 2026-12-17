@@ -87,6 +87,10 @@
 
 /* -------------------- 右下角设置按钮 -------------------- */
 
+:root {
+    --rightside-button-size: 35px;
+}
+
 #rightside {
     position: fixed;
     right: -48px;
@@ -103,6 +107,11 @@
 }
 
 @media screen and (max-width: 768px) {
+    /* Keep the floating controls clear of article text without reflow on scroll. */
+    body:not(.read-mode) #body-wrap.post:has(~ #rightside) #post {
+        padding-right: calc(var(--layout-gutter, 1rem) + var(--rightside-button-size)) !important;
+    }
+
     #rightside #switch-commentBarrage {
         display: none
     }
@@ -148,14 +157,14 @@
 #rightside > div > a, #rightside > div > button {
     display: block;
     margin-bottom: 5px;
-    width: 35px;
-    height: 35px;
+    width: var(--rightside-button-size);
+    height: var(--rightside-button-size);
     border-radius: 5px;
     background-color: var(--wjx-main);
     color: var(--btn-color);
     text-align: center;
     font-size: 16px;
-    line-height: 35px
+    line-height: var(--rightside-button-size)
 }
 
 #rightside > div > a:hover, #rightside > div > button:hover {

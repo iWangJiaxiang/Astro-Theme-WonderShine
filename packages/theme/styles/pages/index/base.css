@@ -28,7 +28,7 @@
     --feed-near: color-mix(in srgb,var(--home-cover-color) 48%,#222);
     --feed-angle: 115deg;
     --hero-height: 350px;
-    --feed-height: 350px;
+    --feed-height: var(--hero-height);
     --expanded-height: 700px;
     display: grid;
     grid-template-columns: minmax(0, 7fr) minmax(320px, 3fr);
@@ -417,19 +417,34 @@
 }
 @media (max-width: 768px) {
     .home-highlights {
-        --feed-height: 340px;
+        --hero-height: clamp(213px, 52vw, 295px);
         --expanded-height: 540px;
         grid-template-columns: minmax(0,1fr);
         margin: 0 var(--layout-gutter, 12px);
     }
-    .home-featured { height: clamp(213px, 52vw, 295px); }
+    .home-featured { height: var(--hero-height); }
     .home-featured .home-carousel { height: 100%; }
     .home-related { display: none; }
     .home-slide-copy { left: 1rem; bottom: .8rem; }
     .home-carousel:has([data-page="4"]) .home-slide-copy { bottom: 3rem; }
-    .home-threads { height: auto; padding: 16px 18px 0; }
+    .home-carousel:has(.home-slide-controls:not([hidden])) .home-slide-copy small {
+        max-width: max(30%, 5rem);
+    }
+    .home-threads { padding: 16px 18px 0; }
+    .home-threads:only-child { --feed-height: 340px; }
+    .home-featured + .home-threads {
+        min-height: var(--hero-height);
+        height: auto;
+    }
     .home-feed-clip ol { padding-block: 12px 18px; }
     #home_top:has(.home-highlights) + #content-inner #aside-content .card-info { display: none; }
+
+    /* Match the first card's top margin on the other side of the category bar. */
+    #home_top:not(:empty) + #content-inner #category-bar { margin-top: .5rem; }
+    #home_top + #content-inner .category-bar-items {
+        padding-inline-end: 16px;
+        mask-image: linear-gradient(to right, black calc(100% - 22px), transparent);
+    }
 }
 
 .title-and-tips {
