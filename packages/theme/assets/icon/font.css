@@ -91,6 +91,7 @@
 .icon-zhanghao1:before {
   content: "\e696";
 }
+i.icon-user:before,
 .icon-zuozhe:before {
   content: "\e694";
 }
@@ -334,6 +335,7 @@
 .icon-paper-plane:before {
   content: "\e629";
 }
+i.icon-home:before,
 .icon-house-chimney:before {
   content: "\e62a";
 }
@@ -436,6 +438,7 @@
 .icon-caret-left:before {
   content: "\e64d";
 }
+i.icon-folder:before,
 .icon-folder-open:before {
   content: "\e64e";
 }

@@ -6,49 +6,6 @@
          微信卡片、商务广告、GitHub按钮等
    ======================================== */
 
-/* -------------------- 侧边栏菜单容器 -------------------- */
-
-#sidebar #sidebar-menus {
-    position: fixed;
-    top: 0px;
-    right: -300px;
-    z-index: 1001;
-    overflow: hidden auto;
-    width: 300px;
-    height: 100%;
-    background: var(--sidebar-bg);
-    transition: all 0.5s ease 0s;
-    padding-top: 30px;
-    border-left: var(--style-border-always);
-}
-
-/* -------------------- 返回菜单列表组 -------------------- */
-
-#sidebar #sidebar-menus .back-menu-list-groups {
-    padding: 0 16px;
-}
-
-#sidebar #sidebar-menus .back-menu-list-groups .back-menu-list-title {
-    font-size: 14px;
-    color: var(--wjx-secondtext);
-}
-
-#sidebar #sidebar-menus .back-menu-list-groups .back-menu-list {
-    width: calc(100% + 16px);
-    justify-content: flex-start;
-    margin: 0 -8px;
-}
-
-#sidebar #sidebar-menus .back-menu-list-groups .back-menu-list .back-menu-item {
-    background: var(--wjx-card-bg);
-    border: var(--style-border-always);
-    border-radius: 8px;
-}
-
-#sidebar #sidebar-menus .back-home-button {
-    display: none;
-}
-
 /* -------------------- 作者头像 -------------------- */
 
 #sidebar #sidebar-menus > .author-avatar {
@@ -91,126 +48,6 @@
 
 #sidebar #sidebar-menus hr {
     margin: 1rem auto;
-}
-
-/* -------------------- 菜单项 -------------------- */
-
-#sidebar #sidebar-menus .menus_items {
-    padding: 0 16px;
-}
-
-#sidebar #sidebar-menus .menus_items .site-page {
-    display: flex;
-    font-size: 12px;
-    position: relative;
-    padding-left: 0.3rem;
-    color: var(--anzhiyu-fontcolor, var(--wjx-fontcolor));
-}
-
-#sidebar #sidebar-menus .menus_items .site-page span:hover {
-    color: var(--wjx-fontcolor);
-}
-
-#sidebar #sidebar-menus .menus_item > .site-page {
-    display: flex;
-    font-size: 14px;
-    color: var(--wjx-secondtext);
-}
-
-#sidebar #sidebar-menus .menus_items .expand {
-    position: absolute;
-    top: 0.78em;
-    right: 0.4rem;
-    transition: transform 0.3s ease 0s;
-}
-
-#sidebar #sidebar-menus .menus_items .expand.hide {
-    transform: rotate(90deg) !important;
-}
-
-#sidebar #sidebar-menus .menus_items .menus_item_child {
-    margin: 0px -4px;
-    list-style: none;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-}
-
-#sidebar #sidebar-menus .menus_item_child .site-page.child {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 8px;
-    border-radius: 12px;
-    border: var(--style-border-always);
-    background: var(--wjx-card-bg);
-    font-size: 14px;
-    width: 100%;
-    justify-content: space-between;
-}
-
-#sidebar #sidebar-menus .menus_item_child li {
-    width: calc(50% - 8px);
-    margin: 4px;
-}
-
-#sidebar #sidebar-menus .menus_item_child .site-page.child span {
-    line-height: 1;
-    margin-top: 8px;
-    font-size: 14.3px;
-}
-
-/* -------------------- 标签云 -------------------- */
-
-#sidebar #sidebar-menus .card-tag-cloud {
-    padding: 0 16px;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    margin-bottom: 60px;
-}
-
-#sidebar #sidebar-menus .card-tag-cloud a {
-    color: var(--wjx-fontcolor) !important;
-    padding: 2px 8px 2px 12px;
-    margin: 4px;
-    border-radius: 8px;
-    border: var(--style-border-always);
-    background: var(--wjx-card-bg);
-    font-size: 14px;
-}
-
-#sidebar #sidebar-menus .card-tag-cloud a sup {
-    opacity: 0.6;
-    margin-left: 4px;
-}
-
-/* -------------------- 侧边栏菜单项标题 -------------------- */
-
-#sidebar #sidebar-menus span.sidebar-menu-item-title {
-    font-size: 14px;
-    color: var(--wjx-secondtext);
-    margin-left: 16px;
-}
-
-#sidebar #sidebar-menus .sidebar-menu-item {
-    display: flex;
-    flex-direction: column;
-    padding: 0 16px;
-}
-
-#sidebar #sidebar-menus .sidebar-menu-item .menu-child {
-    width: 100%;
-    background: var(--wjx-card-bg);
-    border-radius: 8px;
-    border: var(--style-border-always);
-    display: flex;
-    align-items: center;
-    font-size: 14.3px;
-}
-
-#sidebar #sidebar-menus .sidebar-menu-item .menu-child i {
-    margin: 0 8px;
 }
 
 /* -------------------- 网站信息 -------------------- */
@@ -954,10 +791,6 @@ span.post-meta-position {
 /* -------------------- max-width: 768px -------------------- */
 
 @media screen and (max-width: 768px) {
-    #sidebar #sidebar-menus .back-menu-list-groups .back-menu-list .back-menu-item {
-        width: calc(50% - 16px);
-    }
-
     #aside-content:not(.activity-layout > aside) .card-widget:not(#card-toc) {
         display: none;
     }

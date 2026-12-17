@@ -114,6 +114,7 @@ function initHomeHighlights() {
   if (!panel || panel.dataset.ready) return;
   panel.dataset.ready = 'true';
   const setCarouselExpanded = initCarousel(panel);
+  const featured = panel.querySelector<HTMLElement>('.home-featured');
   const sidebar = panel.querySelector<HTMLElement>('.home-threads')!;
   const clip = sidebar.querySelector<HTMLElement>('.home-feed-clip');
   if (!clip) return;
@@ -151,7 +152,10 @@ function initHomeHighlights() {
     } else {
       // Use the final height so closing the panel does not need to remeasure
       // every link on every frame. Short lists need no hint on their own.
-      const collapsedHeight = parseFloat(getComputedStyle(sidebar).getPropertyValue('--feed-height'));
+      // On mobile the cover resolves the responsive CSS height even during a transition.
+      const collapsedHeight = featured && !desktop.matches
+        ? featured.getBoundingClientRect().height
+        : parseFloat(getComputedStyle(sidebar).getPropertyValue('--feed-height'));
       const available = collapsedHeight - clip.offsetTop;
       if (footer) {
         const hasRelated = desktop.matches && !!setCarouselExpanded;
@@ -171,9 +175,11 @@ function initHomeHighlights() {
   const observer = new ResizeObserver(entries => {
     const resizedList = entries.some(entry => entry.target === list);
     if (resizedList) updateSpacing();
-    if (expanded || resizedList) updateClip();
+    const resizedCover = !desktop.matches && entries.some(entry => entry.target === featured);
+    if (expanded || resizedList || resizedCover) updateClip();
     else updateFade();
   });
+  if (featured) observer.observe(featured);
   observer.observe(clip);
   observer.observe(list);
   desktop.addEventListener('change', updateClip, { signal });
