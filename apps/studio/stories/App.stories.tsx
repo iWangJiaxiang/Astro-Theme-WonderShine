@@ -17,7 +17,7 @@ export const Workspace: Story = {
 
 export const Mobile: Story = {
   ...Workspace,
-  name: '手机导航与更多',
+  name: '手机导航 · 滚动收放与更多',
   globals: { viewport: { value: '390', isRotated: false } },
 };
 

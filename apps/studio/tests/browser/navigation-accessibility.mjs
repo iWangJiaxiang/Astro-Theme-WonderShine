@@ -208,6 +208,13 @@ async function checkTouchNavigation(page, screenshots) {
     await phone.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     assert.ok(await phone.evaluate(() => document.querySelector('.studio-footer').getBoundingClientRect().bottom <=
       document.querySelector('.mobile-tabbar').getBoundingClientRect().top + 1), 'The final page content clears the bar');
+    // Restore the tabs before tapping Media to return to the top of a long gallery.
+    if (await phone.evaluate(() => scrollY >= 32)) {
+      await phone.waitForSelector('.mobile-tabbar[data-collapsed]');
+      await phone.tap('.mobile-menu');
+      await active('media');
+      await phone.waitForFunction(() => !document.querySelector('[data-slot="dock-bar"]').getAnimations().length);
+    }
     await phone.tap(tab('media'));
     await phone.waitForFunction(() => scrollY === 0);
     await phone.tap('.mobile-menu');
