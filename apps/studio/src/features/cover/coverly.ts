@@ -1,6 +1,8 @@
 // Adapted from Mystic-Stars/Coverly, src/lib/cover-types.ts and cover-renderer.ts
 // (44c1f09, MIT, see Coverly.LICENSE). Work at Studio's full export resolution.
-import { drawMark, fontFamily, type CoverDesign } from './design';
+import { glyphs } from '../../icons';
+import { drawKeyboard, drawFloating } from './keyboard';
+import { fonts, type CoverDesign, type Layer } from './design';
 
 export const gradients = [
   { name: '极光紫', color: '#6d5dfc', gradientEnd: '#2cc6d6', angle: 135 },
@@ -23,126 +25,287 @@ export const gradients = [
   { name: '兰花紫雾', color: '#a855f7', gradientEnd: '#f0abfc', angle: 140 },
 ];
 
-export function drawGlass(context: CanvasRenderingContext2D, design: CoverDesign) {
-  const { width, height } = context.canvas;
-  const centerX = width / 2;
-  const centerY = height / 2;
+export class CoverAssets {
+  images = new Map<string, HTMLImageElement>();
+  fonts = new Map<string, FontFace>();
+
+  async load(design: CoverDesign) {
+    const images = new Set([design.background, ...design.layers.map((layer) => layer.image)]);
+    const fonts = new Set(design.layers.map((layer) => layer.fontData));
+    for (const data of images) {
+      if (!data || this.images.has(data)) continue;
+      const image = new Image();
+      image.src = data;
+      await image.decode();
+      if (!image.naturalWidth || !image.naturalHeight) throw new Error('请选择支持的图片格式');
+      this.images.set(data, image);
+    }
+    for (const data of fonts) {
+      if (!data || this.fonts.has(data)) continue;
+      const bytes = Uint8Array.from(atob(data.split(',')[1]), (character) => character.charCodeAt(0));
+      const font = new FontFace('cover-' + crypto.randomUUID(), bytes);
+      await font.load();
+      document.fonts.add(font);
+      this.fonts.set(data, font);
+    }
+    if (design.layers.some((layer) => layer.glyph)) await document.fonts.load('180px studio-icons');
+  }
+
+  retain(designs: CoverDesign[]) {
+    const images = new Set(designs.map((design) => design.background));
+    const fonts = new Set<string | undefined>();
+    for (const design of designs) {
+      for (const layer of design.layers) {
+        images.add(layer.image);
+        fonts.add(layer.fontData);
+      }
+    }
+    for (const data of this.images.keys()) {
+      if (!images.has(data)) this.images.delete(data);
+    }
+    for (const [data, font] of this.fonts) {
+      if (!fonts.has(data)) {
+        document.fonts.delete(font);
+        this.fonts.delete(data);
+      }
+    }
+  }
+
+  release() {
+    for (const font of this.fonts.values()) document.fonts.delete(font);
+    this.fonts.clear();
+    this.images.clear();
+  }
+}
+
+type Context = CanvasRenderingContext2D;
+
+function imageFilter(design: CoverDesign | Layer, scale: number) {
+  return (
+    'blur(' +
+    design.blur * scale +
+    'px) brightness(' +
+    design.brightness +
+    '%) saturate(' +
+    design.saturation +
+    '%)'
+  );
+}
+
+// A repeatable grain tile keeps the preview and every exported format identical.
+let grain: HTMLCanvasElement | undefined;
+function grainPattern(context: Context) {
+  if (!grain) {
+    grain = document.createElement('canvas');
+    grain.width = grain.height = 192;
+    const tile = grain.getContext('2d')!;
+    const pixels = tile.createImageData(grain.width, grain.height);
+    let seed = 42;
+    for (let offset = 0; offset < pixels.data.length; offset += 4) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const shade = seed >>> 24;
+      pixels.data.fill(shade, offset, offset + 3);
+      pixels.data[offset + 3] = 26;
+    }
+    tile.putImageData(pixels, 0, 0);
+  }
+  return context.createPattern(grain, 'repeat')!;
+}
+
+function background(context: Context, design: CoverDesign, assets: CoverAssets) {
+  if (design.transparent) return;
+  if (design.layout === 'keyboard') return drawKeyboard(context, design);
+  if (design.layout === 'floating') return drawFloating(context, design);
+
   const radians = (design.angle * Math.PI) / 180;
   const horizontal = Math.cos(radians);
   const vertical = Math.sin(radians);
-  const length = Math.abs(centerX * horizontal) + Math.abs(centerY * vertical);
+  const length = Math.abs(800 * horizontal) + Math.abs(500 * vertical);
   const gradient = context.createLinearGradient(
-    centerX - horizontal * length,
-    centerY - vertical * length,
-    centerX + horizontal * length,
-    centerY + vertical * length,
+    800 - horizontal * length,
+    500 - vertical * length,
+    800 + horizontal * length,
+    500 + vertical * length,
   );
   gradient.addColorStop(0, design.color);
   gradient.addColorStop(1, design.gradientEnd);
-  if (design.background) {
-    const { naturalWidth, naturalHeight } = design.background;
-    const scale = (Math.max(width / naturalWidth, height / naturalHeight) * design.zoom) / 100;
-    const drawWidth = naturalWidth * scale;
-    const drawHeight = naturalHeight * scale;
-    context.drawImage(
-      design.background,
-      (width - drawWidth) / 2,
-      (height - drawHeight) / 2,
-      drawWidth,
-      drawHeight,
-    );
-    context.globalAlpha = 0.35;
-  }
   context.fillStyle = gradient;
-  context.fillRect(0, 0, width, height);
-  context.globalAlpha = 1;
-  const glow = context.createRadialGradient(
-    width * 0.72,
-    height * 0.16,
-    0,
-    width * 0.72,
-    height * 0.16,
-    width * 0.55,
-  );
-  glow.addColorStop(0, 'rgba(255,255,255,.28)');
-  glow.addColorStop(0.45, 'rgba(255,255,255,.05)');
-  glow.addColorStop(1, 'rgba(255,255,255,0)');
-  context.fillStyle = glow;
-  context.fillRect(0, 0, width, height);
-
-  context.translate(centerX, centerY);
-  // Fit both halves at the same font size. Canvas maxWidth alone squeezes
-  // one half of a long title more than the other.
-  const size = 332;
-  const edge = size / 2 + 24;
-  const available = centerX - edge - 64;
-  const maxFontSize = 228;
-  context.font = '800 ' + maxFontSize + 'px ' + fontFamily;
-  const widest = Math.max(context.measureText(design.left).width, context.measureText(design.right).width);
-  const fontSize = maxFontSize * Math.min(1, available / Math.max(1, widest));
-  const textGlass = context.createLinearGradient(0, -fontSize * 0.55, 0, fontSize * 0.55);
-  textGlass.addColorStop(0, 'rgba(255,255,255,.98)');
-  textGlass.addColorStop(0.3, 'rgba(255,255,255,.87)');
-  textGlass.addColorStop(0.68, 'rgba(255,255,255,.54)');
-  textGlass.addColorStop(1, 'rgba(255,255,255,.9)');
-  context.save();
-  context.fillStyle = design.glass ? textGlass : '#ffffff';
-  context.textBaseline = 'middle';
-  context.font = '800 ' + fontSize + 'px ' + fontFamily;
-  context.shadowColor = 'rgba(45,24,35,.2)';
-  context.shadowBlur = fontSize * 0.05;
-  context.shadowOffsetY = fontSize * 0.025;
-  context.textAlign = 'right';
-  context.fillText(design.left, -edge, 0, available);
-  context.textAlign = 'left';
-  context.fillText(design.right, edge, 0, available);
-  context.restore();
-
-  if (design.glass) {
-    const radius = size / 2;
+  context.fillRect(0, 0, 1600, 1000);
+  const image = design.background && assets.images.get(design.background);
+  if (image) {
+    const ratio = (Math.max(1600 / image.naturalWidth, 1000 / image.naturalHeight) * design.zoom) / 100;
+    const width = image.naturalWidth * ratio;
+    const height = image.naturalHeight * ratio;
     context.save();
-    context.beginPath();
-    context.roundRect(-radius, -radius, size, size, 72);
-    // Draw the text and background beneath the lens back through its clip.
-    context.save();
-    context.clip();
-    context.filter = 'blur(15px) saturate(80%) brightness(110%)';
+    context.filter = imageFilter(design, context.canvas.width / 1600);
+    context.globalAlpha = 1 - design.overlay / 100;
     context.drawImage(
-      context.canvas,
-      centerX - radius + 10,
-      centerY - radius + 5,
-      size - 20,
-      size - 20,
-      -radius - 10,
-      -radius - 10,
-      size + 20,
-      size + 20,
+      image,
+      ((1600 - width) * (1 - design.offsetX / 100)) / 2,
+      ((1000 - height) * (1 - design.offsetY / 100)) / 2,
+      width,
+      height,
     );
-    context.restore();
-    context.shadowColor = 'rgba(75,35,35,.28)';
-    context.shadowBlur = size * 0.2;
-    context.shadowOffsetY = size * 0.08;
-    const tint = context.createLinearGradient(-radius, -radius, radius, radius);
-    tint.addColorStop(0, 'rgba(255,255,255,.56)');
-    tint.addColorStop(0.48, 'rgba(244,240,255,.32)');
-    tint.addColorStop(1, 'rgba(225,230,255,.24)');
-    context.fillStyle = tint;
-    context.fill();
-    context.shadowColor = 'transparent';
-    const shine = context.createRadialGradient(
-      -size * 0.25,
-      -size * 0.38,
-      0,
-      -size * 0.22,
-      -size * 0.32,
-      size * 0.72,
-    );
-    shine.addColorStop(0, 'rgba(255,255,255,.45)');
-    shine.addColorStop(0.36, 'rgba(255,255,255,.035)');
-    shine.addColorStop(1, 'rgba(255,255,255,0)');
-    context.fillStyle = shine;
-    context.fill();
     context.restore();
   }
-  drawMark(context, design, size * 0.56, '#ffffff');
+  if (design.glow) {
+    const glow = context.createRadialGradient(1152, 160, 0, 1152, 160, 880);
+    glow.addColorStop(0, 'rgba(255,255,255,.28)');
+    glow.addColorStop(0.45, 'rgba(255,255,255,.05)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    context.fillStyle = glow;
+    context.fillRect(0, 0, 1600, 1000);
+  }
+  if (design.noise) {
+    context.fillStyle = grainPattern(context);
+    context.fillRect(0, 0, 1600, 1000);
+  }
+}
+
+function drawText(context: Context, layer: Layer, assets: CoverAssets) {
+  const characters = Array.from(layer.text);
+  const middle = Math.ceil(characters.length / 2);
+  const lines =
+    layer.stacked && characters.length > 1
+      ? [characters.slice(0, middle).join(''), characters.slice(middle).join('')]
+      : layer.text.split('\n');
+  const family = layer.fontData ? assets.fonts.get(layer.fontData)?.family : fonts[layer.font];
+  context.font = layer.weight + ' ' + layer.fontSize + 'px ' + family;
+  context.letterSpacing = layer.spacing + 'px';
+  context.textAlign = 'center';
+  const lineHeight = layer.fontSize * 1.1;
+  const widest = Math.max(1, ...lines.map((line) => context.measureText(line).width));
+  const scale = Math.min(1, layer.width / widest, layer.height / (lineHeight * lines.length));
+  context.scale(scale, scale);
+  context.fillStyle = layer.color;
+  if (layer.glass) {
+    const gradient = context.createLinearGradient(0, -lineHeight / 2, 0, lineHeight / 2);
+    gradient.addColorStop(0, layer.color);
+    gradient.addColorStop(0.68, layer.color + Math.round(255 - layer.strength * 1.75).toString(16));
+    gradient.addColorStop(1, layer.color);
+    context.fillStyle = gradient;
+    context.shadowColor = 'rgba(45,24,35,.27)';
+    context.shadowBlur = layer.fontSize * 0.05;
+  }
+  lines.forEach((line, index) => {
+    const metrics = context.measureText(line);
+    const center = (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
+    context.fillText(line, 0, center + (index - (lines.length - 1) / 2) * lineHeight);
+  });
+}
+
+function glassPanel(context: Context, layer: Layer, backdrop: HTMLCanvasElement) {
+  const { width, height } = layer;
+  context.save();
+  context.clip();
+  context.resetTransform();
+  context.filter = 'blur(' + (layer.blur * backdrop.width) / 1600 + 'px) saturate(120%) brightness(110%)';
+  context.drawImage(backdrop, 0, 0);
+  context.restore();
+  context.save();
+  context.shadowColor = 'rgba(40,22,61,.32)';
+  context.shadowBlur = width * 0.15;
+  context.shadowOffsetY = height * 0.07;
+  context.globalAlpha *= layer.strength / 100;
+  const tint = context.createLinearGradient(-width / 2, -height / 2, width / 2, height / 2);
+  tint.addColorStop(0, layer.tint + 'ef');
+  tint.addColorStop(0.48, layer.tint + '77');
+  tint.addColorStop(1, layer.tint + '42');
+  context.fillStyle = tint;
+  context.fill();
+  context.strokeStyle = '#ffffffad';
+  context.lineWidth = 3;
+  context.stroke();
+  context.restore();
+}
+
+function drawLayer(context: Context, layer: Layer, assets: CoverAssets, backdrop: HTMLCanvasElement) {
+  context.translate(layer.x, layer.y);
+  context.rotate((layer.rotation * Math.PI) / 180);
+  context.scale(layer.scale / 100, layer.scale / 100);
+  context.globalAlpha = layer.opacity / 100;
+  if (layer.kind === 'text') return drawText(context, layer, assets);
+
+  const { width, height } = layer;
+  const radius = (Math.min(width, height) * layer.radius) / 200;
+  context.beginPath();
+  context.roundRect(-width / 2, -height / 2, width, height, radius);
+  if (layer.glass) glassPanel(context, layer, backdrop);
+  if (layer.kind === 'shape') {
+    if (!layer.glass) {
+      context.fillStyle = layer.color;
+      context.fill();
+    }
+    return;
+  }
+  const image = layer.image && assets.images.get(layer.image);
+  if (image) {
+    if (layer.kind === 'image') {
+      context.clip();
+      context.filter = imageFilter(layer, context.canvas.width / 1600);
+      const ratio =
+        (Math.max(width / image.naturalWidth, height / image.naturalHeight) * layer.cropZoom) / 100;
+      const drawWidth = image.naturalWidth * ratio;
+      const drawHeight = image.naturalHeight * ratio;
+      context.drawImage(
+        image,
+        -drawWidth / 2 + ((drawWidth - width) * layer.cropX) / 200,
+        -drawHeight / 2 + ((drawHeight - height) * layer.cropY) / 200,
+        drawWidth,
+        drawHeight,
+      );
+      return;
+    }
+    const ratio =
+      Math.min(width / image.naturalWidth, height / image.naturalHeight) * (layer.glass ? 0.74 : 1);
+    context.scale(ratio, ratio);
+    context.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+    return;
+  }
+  const text = glyphs.get(layer.glyph) ?? layer.text;
+  context.font = layer.glyph ? '180px studio-icons' : '800 180px ' + fonts.system;
+  context.textAlign = 'center';
+  const metrics = context.measureText(text);
+  const scale =
+    (Math.min(width, height) * (layer.glass ? 0.56 : 1)) /
+    Math.max(metrics.width, metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent, 1);
+  context.scale(scale, scale);
+  context.fillStyle = layer.color;
+  context.fillText(text, 0, (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2);
+}
+
+// Only the PSD exporter needs separate pixel buffers. Preview and raster export draw directly.
+export function render(
+  canvas: HTMLCanvasElement,
+  design: CoverDesign,
+  assets: CoverAssets,
+  capture?: (context: Context, layer?: Layer) => void,
+) {
+  const composite = canvas.getContext('2d');
+  if (!composite) throw new Error('无法绘制封面，请检查浏览器支持');
+  composite.clearRect(0, 0, canvas.width, canvas.height);
+  const surface = capture ? document.createElement('canvas') : canvas;
+  if (capture) {
+    surface.width = canvas.width;
+    surface.height = canvas.height;
+  }
+  const context = surface.getContext('2d', { willReadFrequently: !!capture });
+  if (!context) throw new Error('无法绘制封面，请检查浏览器支持');
+  for (const layer of [undefined, ...design.layers]) {
+    if (layer?.hidden && !capture) continue;
+    if (capture) context.clearRect(0, 0, surface.width, surface.height);
+    context.save();
+    try {
+      context.scale(canvas.width / 1600, canvas.height / 1000);
+      context.imageSmoothingQuality = 'high';
+      if (layer) drawLayer(context, layer, assets, canvas);
+      else background(context, design, assets);
+    } finally {
+      context.restore();
+    }
+    if (capture) {
+      capture(context, layer);
+      if (!layer?.hidden) composite.drawImage(surface, 0, 0);
+    }
+  }
 }

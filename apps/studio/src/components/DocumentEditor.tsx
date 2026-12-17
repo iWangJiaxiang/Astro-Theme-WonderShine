@@ -149,7 +149,7 @@ export default function DocumentEditor(props: Props) {
     ready: false,
     imagePicker: false,
     deleteDialog: false,
-    assistantDialog: undefined as 'summary' | 'cover' | 'template' | undefined,
+    assistantDialog: undefined as 'summary' | 'cover' | 'template' | 'public-template' | undefined,
     assistantWorking: false,
     aiSource: '',
     autosaving: false,
@@ -1391,10 +1391,13 @@ export default function DocumentEditor(props: Props) {
     </Action>
   );
 
-  const coverAction = (
-    <>
-      {aiCoverAction}
-      {article && (
+  function coverAction(path: string) {
+    const publicCover = path === 'extra.global_cover';
+    if (isTopic || (path !== 'extra.cover' && !publicCover)) return;
+    if (!article && !isCollection) return publicCover ? undefined : aiCoverAction;
+    return (
+      <>
+        {!publicCover && aiCoverAction}
         <Action
           icon="palette"
           className="template-cover-action"
@@ -1402,19 +1405,21 @@ export default function DocumentEditor(props: Props) {
           aria-haspopup="dialog"
           onClick={() => {
             flush();
-            update({ assistantDialog: 'template' });
+            update({ assistantDialog: publicCover ? 'public-template' : 'template' });
           }}
         >
           {t('模板生成封面')}
         </Action>
-      )}
-    </>
-  );
+      </>
+    );
+  }
 
   function renderMetadataField(field: Field) {
     const { path } = field;
     const value = snapshot.values[path];
-    const label = isTopic && path === 'extra.cover' ? t('话题封面') : t(field.label);
+    const label = path === 'extra.cover' && isTopic ? t('话题封面')
+      : path === 'extra.cover' && isCollection && isSection ? t('合集封面')
+      : t(field.label);
 
     function setValue(next: Json) {
       if (article && path === 'date') update({ dateEdits: live.current.dateEdits + 1 });
@@ -1486,7 +1491,7 @@ export default function DocumentEditor(props: Props) {
         label={label}
         kind={field.kind}
         hint={hint}
-        imageAction={path === 'extra.cover' && !isTopic ? coverAction : undefined}
+        imageAction={coverAction(path)}
         documentPath={destination() || undefined}
         required={path === 'date' && !isSection && !article && !isPage}
         onChange={setValue}
@@ -2328,10 +2333,12 @@ export default function DocumentEditor(props: Props) {
           </details>
         </div>
       ) : null}
-      {snapshot.assistantDialog === 'template' ? (
+      {snapshot.assistantDialog === 'template' || snapshot.assistantDialog === 'public-template' ? (
         <CoverGenerator
           title={String(snapshot.values.title || '')}
           path={destination()}
+          publicCover={snapshot.assistantDialog === 'public-template'}
+          applyLabel={isSection ? '应用到合集' : '应用到文章'}
           onWorking={(assistantWorking) => update({ assistantWorking })}
           onApply={applyCover}
           onClose={() => update({ assistantDialog: undefined, assistantWorking: false })}

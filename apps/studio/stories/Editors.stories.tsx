@@ -57,15 +57,15 @@ function PanelWidthExample() {
 }
 
 export const Cover: Story = {
-  name: '封面生成 · 模板与导出',
+  name: '封面生成 · 模板、图层与导出',
   render: () => <CoverGenerator />,
 };
 export const NarrowCover: Story = {
-  name: '封面生成 · 窄屏',
+  name: '封面生成 · 窄屏图层编辑',
   render: () => <div style={{ maxWidth: 320 }}><CoverGenerator /></div>,
 };
 export const CoverError: Story = {
-  name: '封面生成 · 上传失败',
+  name: '封面生成 · 上传失败与恢复',
   parameters: { failSave: true },
   render: () => <CoverGenerator />,
 };
