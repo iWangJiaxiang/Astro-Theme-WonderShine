@@ -25,7 +25,7 @@
   border-radius: 24%;
   box-shadow: none;
   color: white;
-  background: url('../src-tauri/brand-background.svg') center / cover;
+  background: linear-gradient(148.2deg, #538bff 5.74%, #2765f4 54.45%, #1c4bdf 91.2%);
 }
 .brand-fold { fill: #b5daff; }
 :root[data-custom-accent] .brand-mark {
