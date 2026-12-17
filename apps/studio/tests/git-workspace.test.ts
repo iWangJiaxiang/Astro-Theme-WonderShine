@@ -141,7 +141,7 @@ test('persistent workspaces retain offline edits, recover on reopen and synchron
   const synced = await reopened.workspace.sync(syncReview.confirmation);
   assert.equal(synced.confirmation, undefined);
   assert.equal(synced.ahead, 0);
-  assert.equal(run(['rev-parse', '--is-shallow-repository'], directory), 'false');
+  assert.equal(run(['rev-parse', '--is-shallow-repository'], directory), 'true');
   assert.equal(run(['--git-dir=repo.git', 'ls-tree', 'main', 'themes/wondershine']), `160000 commit ${themeCommit}\tthemes/wondershine`, 'content commits must preserve the pinned theme gitlink');
   assert.ok(synced.lastSync);
   assert.match(run(['--git-dir=repo.git', 'show', `main:${articlePath}`]), /Offline edit/);
@@ -182,6 +182,7 @@ test('persistent workspaces retain offline edits, recover on reopen and synchron
   assert.equal(remoteUpdated.branch, 'main');
   assert.match((await reopened.read('config.toml'))!.text, /Other device/);
   assert.equal(run(['branch', '--show-current'], directory), 'main');
+  assert.equal(run(['rev-parse', '--is-shallow-repository'], directory), 'true', 'fast-forward keeps the original shallow boundary');
 
   // User-staged implementation files must never enter a content commit.
   await writeFile(join(directory, 'unrelated.ts'), 'export const value = 1;');

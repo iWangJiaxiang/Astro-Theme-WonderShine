@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import App from '../src/App';
-import { LoginView, LocalizedSettings, SettingsView } from '../src/components';
+import { GitMaintenance, LoginView, LocalizedSettings, SettingsView } from '../src/components';
 import { prepareStudio } from './studio-fixture';
 
 const meta = {
@@ -19,6 +19,11 @@ export const Mobile: Story = {
   ...Workspace,
   name: '手机导航与更多',
   globals: { viewport: { value: '390', isRotated: false } },
+};
+
+export const Maintenance: Story = {
+  name: '本地 Git 瘦身',
+  render: () => <main className="main-content"><GitMaintenance /></main>,
 };
 
 export const Login: Story = {

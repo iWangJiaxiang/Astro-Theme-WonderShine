@@ -59,7 +59,7 @@ export async function connectNativeWorkspace(profile: WorkspaceProfile, token: s
   const reviews = { store: reviewStore, source: nativeReviewSource(root) };
   const credential = workspaceCredential(profile, grant || (token ? { token } : undefined));
   const git = appPlatform() !== 'desktop'
-    ? (await import('./mobile-git')).mobileGit(files, root, state, profile, credential.password, reviews)
+    ? (await import('./mobile-git')).mobileGit(files, root, state, profile, credential.password, reviews, http)
     : new (await import('./git-engine')).NativeGitEngine(files, root, state, profile, http,
       async () => ({ username: profile.username || 'oauth2', password: await credential.password() }), reviews, httpFor);
   const diagnostics = createLoadDiagnostics(localStorage);

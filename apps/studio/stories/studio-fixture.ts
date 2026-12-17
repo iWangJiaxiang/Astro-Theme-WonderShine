@@ -65,12 +65,23 @@ const mediaItems = ['spring', 'summer', 'autumn', 'winter'].map((season) => {
 function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<string, string>): ApiTransport {
   const uploads: MediaItem[] = [];
   let revision = 1;
+  let compacted = false;
   return async (address, options) => {
     const url = new URL(address, 'https://studio.example');
     const path = url.searchParams.get('path');
     if (options.method === 'PUT' && url.pathname === '/document') {
       if (failSave) return Response.json({ error: '保存失败，请保留当前更改并重试。' }, { status: 503 });
       return Response.json({ revision: String(++revision), message: '演示保存完成' });
+    }
+    if (url.pathname === '/workspace/compact/review') {
+      return Response.json({
+        branch: 'main', head: '45f2b5b033', beforeBytes: compacted ? 8491008 : 254803968,
+        confirmation: compacted ? undefined : 'demo',
+      });
+    }
+    if (url.pathname === '/workspace/compact') {
+      compacted = true;
+      return Response.json({ beforeBytes: 254803968, afterBytes: 8491008 });
     }
     if (url.pathname === '/workspace/check') return Response.json({ ahead: 0, behind: 0 });
     if (url.pathname === '/workspace' || url.pathname === '/workspace/review') {
@@ -112,6 +123,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
           mode: 'local',
           workspace: true,
           quickSync: true,
+          gitMaintenance: true,
           saveScope: 'storybook',
           saveCapabilities: { modes: ['local'] },
         });

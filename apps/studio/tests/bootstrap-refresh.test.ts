@@ -23,13 +23,17 @@ test('forced bootstrap refresh reads new config from a warm online checkout befo
     await repository.write('config.toml', `title="${title}"\ndefault_language="${language}"\nbase_url="https://example.com"\n`, null);
     await repository.write(path, `+++\ntitle="${title}"\n+++\nBody`, null);
   }
-  let remote = old, clones = 0;
+  let remote = old, clones = 0, scans = 0;
   const checkout = new MediaCheckout(async () => { clones++; return remote; }, async () => {}, 30_000);
   t.after(async () => checkout.clear());
   const online = new GitRepository({ url: 'https://git.example/site.git', branch: 'main', username: 'fixture', token: 'fixture', name: 'Fixture', email: 'fixture@example.com' });
   online.read = path => checkout.use(repository => repository.read(path));
-  online.listForSummary = () => checkout.use(repository => repository.listForSummary());
+  online.listForSummary = () => checkout.use(repository => {
+    scans++;
+    return repository.listForSummary();
+  });
   online.clearReadCache = () => checkout.clear();
+  online.readKey = () => checkout.readKey();
   const origin = 'http://localhost:5173';
   const app = createApp({ repository: online, state: new FileState(join(root, '.state')), config: {
     origin, secureCookies: false, sessionSecret: 's'.repeat(32), sessionSeconds: 3600,
@@ -47,6 +51,8 @@ test('forced bootstrap refresh reads new config from a warm online checkout befo
   };
   assert.equal((await get('/bootstrap')).site.title, 'Before');
   assert.equal((await get('/content'))[0].title, 'Before');
+  assert.equal((await get('/dashboard')).articles[0].title, 'Before');
+  assert.equal(scans, 1, 'the dashboard reuses the completed content scan of this checkout');
   const warmed = clones;
   remote = next;
   assert.equal((await get('/bootstrap')).site.title, 'Before', 'ordinary bootstrap can reuse the bounded warm checkout');

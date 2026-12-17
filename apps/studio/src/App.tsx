@@ -15,6 +15,7 @@ import {
   DocumentEditor,
   ErrorNotice,
   GettingStarted,
+  GitMaintenance,
   HeaderPublish,
   Icon,
   LanguageSwitcher,
@@ -83,6 +84,7 @@ function App(props: Props) {
     workspace?: boolean;
     workspaceCanSync?: boolean;
     quickSync?: boolean;
+    gitMaintenance?: boolean;
     saveScope: string;
     saveCapabilities: SaveCapabilities;
     nativeAi?: boolean;
@@ -1149,6 +1151,8 @@ function App(props: Props) {
                           onOpen={open}
                           onCreate={open}
                         />
+                      ) : view === 'git-maintenance' && data?.gitMaintenance ? (
+                        <GitMaintenance />
                       ) : view === 'cover-generator' ? (
                         <CoverGenerator />
                       ) : view === 'media' ? (

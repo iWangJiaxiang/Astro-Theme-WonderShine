@@ -306,3 +306,10 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
 .merge-file { display: grid; gap: 6px; margin-block: 14px; }
 .merge-file code { overflow-wrap: anywhere; }
 .merge-file select { width: 100%; min-height: var(--studio-touch-target, 44px); }
+
+.git-maintenance .git-branch { overflow-wrap: anywhere; }
+.git-maintenance .workspace-status-grid dd { font-size: 1.125rem; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .git-maintenance .workspace-status-grid { grid-template-columns: 1fr; }
+  .git-maintenance .workspace-status-grid > div { flex-direction: row; align-items: center; gap: 8px; border: none; padding: 0; }
+}

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import git, { type TreeEntry } from 'isomorphic-git';
 import { StudioError } from './errors.js';
 import { gitBlobRevision } from '../core/revision.js';
-import { imageMime, type MediaFile } from '../shared/media.js';
+import { imageMime, type MediaFile, type MediaListing } from '../shared/media.js';
 import type { FileSnapshot } from '../shared/types.js';
 import { validateRepositoryPath } from '../shared/repository.js';
 import { contentDirectories, decodeRepositoryText } from './repository.js';
@@ -13,11 +13,12 @@ import { scanMedia, MAX_MEDIA_SIZE } from './media-files.js';
 export class GitSnapshot {
   private trees = new Map<string, Promise<Map<string, TreeEntry>>>();
   private mediaSizes = new Map<string, number>();
+  private mediaListing?: Promise<MediaListing>;
   private config?: Promise<FileSnapshot | null>;
 
   constructor(
     readonly directory: string,
-    private head: string,
+    readonly head: string,
     private cache: object,
     private scope: string,
   ) {}
@@ -98,13 +99,21 @@ export class GitSnapshot {
     return files;
   }
 
-  async readMedia(path: string): Promise<MediaFile | null> {
+  async mediaPreview(path: string, ifNoneMatch?: string) {
     const entry = await this.file(path);
     if (!entry) return null;
+    const etag = `"${entry.oid}"`;
+    const mime = imageMime(path)!;
+    if (ifNoneMatch === etag) return { etag, mime, data: null };
     const data = await this.bytes(entry.oid);
     this.mediaSizes.set(entry.oid, data.byteLength);
     if (data.byteLength > MAX_MEDIA_SIZE) throw new StudioError(413, '图片超过 20 MB 预览限制');
-    return { data, mime: imageMime(path)! };
+    return { etag, mime, data };
+  }
+
+  async readMedia(path: string): Promise<MediaFile | null> {
+    const image = await this.mediaPreview(path);
+    return image?.data ? { data: image.data, mime: image.mime } : null;
   }
 
   private async mediaSize(oid: string) {
@@ -115,8 +124,8 @@ export class GitSnapshot {
     return size;
   }
 
-  listMedia() {
-    return scanMedia(async directory => {
+  async listMedia() {
+    this.mediaListing ??= scanMedia(async directory => {
       const entries = await this.entries(directory);
       return [...entries.values()].filter(entry => entry.mode !== '120000' && entry.type !== 'commit').map(entry => ({
         name: entry.path,
@@ -124,5 +133,6 @@ export class GitSnapshot {
         size: () => this.mediaSize(entry.oid),
       }));
     });
+    return structuredClone(await this.mediaListing);
   }
 }

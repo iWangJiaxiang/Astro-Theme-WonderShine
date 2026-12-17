@@ -84,6 +84,10 @@ test('HTTPS Git adapter clones, pushes only edited paths and rejects stale revis
   for (const picture of pictures) assert.deepEqual(Buffer.from(picture!.data), image);
   assert.equal(cloneRequests - before, 1, 'media list and thumbnails share a single Git checkout');
   await repo.listMedia(true); assert.equal(cloneRequests - before, 2, 'refresh fetches the remote again');
+  const preview = await repo.mediaPreview('public/img/git.png');
+  assert.ok(preview?.data);
+  const unchanged = await repo.mediaPreview('public/img/git.png', preview.etag);
+  assert.equal(unchanged?.data, null, 'a matching Git blob needs no response body');
   const readsBefore = cloneRequests;
   repo.clearReadCache();
   const [first, config, listing] = await Promise.all([
@@ -98,12 +102,22 @@ test('HTTPS Git adapter clones, pushes only edited paths and rejects stale revis
   assert.equal((await cold.read(first.path))!.revision, first.revision, 'cold checkouts retain existing blob identity');
   const blob = run(['--git-dir=repo.git', 'rev-parse', `main:${first.path}`]);
   assert.ok(first.revision.includes(blob), 'revision reuses Git object identity');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const beforeValidation = cloneRequests;
+  t.mock.timers.tick(30_001);
+  await Promise.all([repo.read(first.path), repo.listMedia()]);
+  assert.equal(cloneRequests, beforeValidation, 'an unchanged branch needs only ref discovery');
   // External commits remain protected even while readers have a cached snapshot.
   const oldConfig = await repo.read('config.toml');
   await writeFile(join(root, 'seed/config.toml'), 'title="External"\n');
   run(['add', 'config.toml'], join(root, 'seed'));
   run(['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'external change'], join(root, 'seed'));
   run(['push', '../repo.git', 'main'], join(root, 'seed'));
+  t.mock.timers.tick(30_001);
+  const afterUpdate = await cold.read('config.toml');
+  assert.equal(afterUpdate?.text, 'title="External"\n', 'revalidation discovers external commits');
+  assert.equal(cloneRequests, beforeValidation + 1);
+  t.mock.timers.reset();
   await assert.rejects(() => repo.write(first.path, first.text, first.revision, async checkout => {
     assert.equal(checkout.mode, 'local');
     assert.equal((await checkout.read('config.toml'))!.text, 'title="External"\n');

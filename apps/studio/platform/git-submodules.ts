@@ -1,5 +1,5 @@
 import { addRemote, checkout, fetch, init, readBlob, readCommit, readTree, resolveRef, type AuthCallback, type HttpClient, type ProgressCallback } from 'isomorphic-git';
-import { ensureDirectory, missingFile, type WorkspaceFiles } from './filesystem.js';
+import { ensureDirectory, type WorkspaceFiles } from './filesystem.js';
 import { validateRemote } from './hosting.js';
 
 export async function downloadSubmodules(files: WorkspaceFiles, dir: string, origin: string,
@@ -39,11 +39,24 @@ export async function downloadSubmodules(files: WorkspaceFiles, dir: string, ori
       await fetch({ ...network, remoteRef: pin, singleBranch: true, depth: 1 });
       await readCommit({ ...child, oid: pin });
     } catch {
-      // Some servers reject wants for unadvertised commits. Try advertised history.
-      const shallow = target + '/.git/shallow';
-      try { await files.unlink(shallow); } catch (error) { if (!missingFile(error)) throw error; }
-      await fetch({ ...network, remoteRef: 'HEAD', tags: true });
-      await readCommit({ ...child, oid: pin });
+      // Some servers only accept advertised tips. Search the default branch
+      // first, widening to other refs only for older or off-branch pins.
+      for (let depth = 2; ; depth *= 8) {
+        const defaultBranchOnly = depth <= 16;
+        await fetch({
+          ...network, ref: 'refs/remotes/origin/HEAD', remoteRef: 'HEAD', depth,
+          singleBranch: defaultBranchOnly, tags: !defaultBranchOnly,
+        });
+        try {
+          await readCommit({ ...child, oid: pin });
+          break;
+        } catch (error) {
+          if ((error as { code?: string }).code !== 'NotFoundError') throw error;
+          const canDeepen = (await files.readdir(target + '/.git')).includes('shallow');
+          if (!defaultBranchOnly && !canDeepen) throw error;
+          if (depth * 8 > 0x7fffffff) throw error; // Git depth is a signed 32-bit integer.
+        }
+      }
     }
     await checkout({ ...child, ref: pin, onProgress, nonBlocking: true, batchSize: 8 });
   }

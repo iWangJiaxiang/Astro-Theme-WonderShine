@@ -44,6 +44,15 @@ async function workspaceRequest(path: string, request: Request, workspace?: Work
   if (path === '/api/workspace' && request.method === 'GET') return json(await workspace.status());
   if (request.method !== 'POST') return json({ error: '未找到此接口' }, 404);
   switch (path) {
+    case '/api/workspace/compact/review':
+      if (workspace.maintenance) return json(await workspace.maintenance.review());
+      break;
+    case '/api/workspace/compact':
+      if (workspace.maintenance) {
+        const body = await input<{ confirmation?: string }>(request);
+        return json(await workspace.maintenance.compact(requireWorkspaceConfirmation(body?.confirmation)));
+      }
+      break;
     case '/api/workspace/check':
       if (workspace.checkRemote) return json(await workspace.checkRemote());
       break;
@@ -129,7 +138,8 @@ export function createContentTransport(repository: Repository, options: ContentT
       if (path === '/api/auth/logout' && method === 'POST') { options.ai?.dispose(); await options.onLogout?.(); runtime.dispose(); connected = false; return json({ ok: true }); }
       if (path === '/api/bootstrap' && method === 'GET') {
         const [site, appearance] = await Promise.all([content.settings('site'), content.settings('appearance')]);
-        return json({ site: site.values, contentLanguages: site.contentLanguages, appearance: appearance.values, saveScope: session.identity.id, saveCapabilities: saveCapabilities(repository), mode: repository.mode, ...workspaceCapabilities(repository.workspace), nativeAi: !!options.ai,
+        return json({ site: site.values, contentLanguages: site.contentLanguages, appearance: appearance.values, saveScope: session.identity.id, saveCapabilities: saveCapabilities(repository), mode: repository.mode, ...workspaceCapabilities(repository.workspace),
+          gitMaintenance: !!repository.workspace?.maintenance, nativeAi: !!options.ai,
           groups: settingsSchemas.map(({ id, title, description }) => ({ id, title, description })) });
       }
       if (path === '/api/workspace' || path.startsWith('/api/workspace/')) {

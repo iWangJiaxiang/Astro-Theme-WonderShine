@@ -80,6 +80,12 @@ export class GitRepository implements Repository {
       }
     } });
   }
+  private readonly auth = () => ({ username: this.options.username, password: this.options.token });
+
+  readKey() {
+    return this.readCheckout.readKey();
+  }
+
   private readCheckout = new MediaCheckout(async () => {
     const directory = await mkdtemp(join(tmpdir(), 'wondershine-read-'));
     const cache = {};
@@ -89,7 +95,7 @@ export class GitRepository implements Repository {
         fs, dir: directory, cache, http: this.http,
         url: this.options.url, ref: this.options.branch,
         singleBranch: true, depth: 1, noTags: true, noCheckout: true,
-        onAuth: () => ({ username: this.options.username, password: this.options.token }),
+        onAuth: this.auth,
       });
       const head = await git.resolveRef({ fs, dir: directory, ref: 'HEAD' });
       console.info('Studio Git snapshot ready', {
@@ -105,13 +111,30 @@ export class GitRepository implements Repository {
       await rm(directory, { recursive: true, force: true });
       throw new StudioError(502, 'Git 操作失败，请检查仓库连接、权限和分支；本次修改尚未确认发布');
     }
-  }, value => rm(value.directory, { recursive: true, force: true }), 30_000);
+  }, value => rm(value.directory, { recursive: true, force: true }), 5 * 60_000, {
+    interval: 30_000,
+    isCurrent: async snapshot => {
+      const ref = 'refs/heads/' + this.options.branch;
+      try {
+        const refs = await git.listServerRefs({
+          http: this.http, url: this.options.url, onAuth: this.auth, protocolVersion: 1, prefix: ref,
+        });
+        return refs.some(entry => entry.ref === ref && entry.oid === snapshot.head);
+      } catch {
+        throw new StudioError(502, 'Git 操作失败，请检查仓库连接、权限和分支；本次修改尚未确认发布');
+      }
+    },
+  });
   async listMedia(refresh = false): Promise<MediaListing> {
     return this.readCheckout.use(snapshot => snapshot.listMedia(), refresh);
   }
   async readMedia(path: string): Promise<MediaFile | null> {
     validateMediaPath(path);
     return this.readCheckout.use(snapshot => snapshot.readMedia(path));
+  }
+  mediaPreview(path: string, ifNoneMatch?: string) {
+    validateMediaPath(path);
+    return this.readCheckout.use(snapshot => snapshot.mediaPreview(path, ifNoneMatch));
   }
   clearReadCache() { this.readCheckout.clear(); }
   clearMediaCache() { this.clearReadCache(); }
@@ -124,7 +147,7 @@ export class GitRepository implements Repository {
         author: { name: this.options.name, email: this.options.email } });
       try {
         const pushed = await git.push({ fs, http: this.http, dir, remote: 'origin', ref: this.options.branch,
-          force: false, onAuth: () => ({ username: this.options.username, password: this.options.token }) });
+          force: false, onAuth: this.auth });
         if (!pushed.ok) throw new Error('push rejected');
       } catch { throw new StudioError(409, 'Git 推送未确认，请刷新媒体库检查图片是否已保存后再重试'); }
       finally { this.clearMediaCache(); }
@@ -136,7 +159,7 @@ export class GitRepository implements Repository {
     const cache = {};
     try {
       await git.clone({ fs, cache, http: this.http, dir: directory, url: this.options.url, ref: this.options.branch,
-        singleBranch: true, depth: 1, onAuth: () => ({ username: this.options.username, password: this.options.token }) });
+        singleBranch: true, depth: 1, noTags: true, onAuth: this.auth });
       return await operation(this.localRepository(directory, cache), directory);
     } catch (error) {
       if (error instanceof StudioError) throw error;
@@ -171,7 +194,7 @@ export class GitRepository implements Repository {
         author: { name: this.options.name, email: this.options.email } });
       try {
         const pushed = await git.push({ fs, http: this.http, dir, remote: 'origin', ref: this.options.branch,
-          force: false, onAuth: () => ({ username: this.options.username, password: this.options.token }) });
+          force: false, onAuth: this.auth });
         if (!pushed.ok) throw new Error('push rejected');
       } catch { throw new StudioError(409, 'Git 推送未确认，可能有新提交或分支保护。请重新加载检查，勿重复覆盖'); }
       const revision = entries[0].text === null ? '' : (await repo.read(entries[0].path))!.revision;

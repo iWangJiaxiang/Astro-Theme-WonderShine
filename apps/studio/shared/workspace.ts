@@ -27,10 +27,28 @@ export interface WorkspaceStatus {
   confirmationExpiresAt?: number;
 }
 
+export interface GitCompactionReview {
+  branch: string;
+  head: string;
+  beforeBytes: number;
+  confirmation?: string;
+}
+
+export interface GitCompactionResult {
+  beforeBytes: number;
+  afterBytes: number;
+}
+
+export interface GitMaintenance {
+  review(): Promise<GitCompactionReview>;
+  compact(confirmation: string): Promise<GitCompactionResult>;
+}
+
 /** Save, local commit, and remote synchronization are distinct operations. */
 export interface WorkspaceControl {
   /** False for a local checkout without a usable sync remote. */
   readonly canSync?: boolean;
+  readonly maintenance?: GitMaintenance;
   /** Commit the confirmed theme change on the configured branch, scoped to exact config blobs. */
   commitTheme?(change: ThemeCommit): Promise<string>;
   reviewMerge?(): Promise<WorkspaceStatus>;
