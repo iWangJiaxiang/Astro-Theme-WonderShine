@@ -10,6 +10,7 @@ import {
   isPostReference,
   updateDate,
 } from '../../shared/form-fields';
+import { isSection } from '../../shared/library';
 import { isBackupImageField, isImageField } from '../../shared/media';
 import type { Json } from '../../shared/types';
 import { formContext } from '../form-context';
@@ -44,7 +45,7 @@ export default function FormField(props: Props) {
   const control = fieldControl(props.name);
   const imageMode = (() => {
     if (/^equipment\.groups\.\d+\.items\.\d+\.img$/.test(props.name)) return 'equipment';
-    if (props.name === 'extra.cover' && props.documentPath && !props.documentPath.endsWith('/_index.md'))
+    if (props.name === 'extra.cover' && props.documentPath && !isSection({ path: props.documentPath }))
       return 'colocated';
     return 'public';
   })();

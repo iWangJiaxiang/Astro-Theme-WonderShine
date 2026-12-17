@@ -25,7 +25,7 @@ const directory = {
   ContentGroupToggle: ['components-library', 'Disclosure', '展开与收起'],
   ContentLibrary: ['lists-studio', 'Articles', '文章与合集列表'],
   ContentStatus: ['lists-studio', 'Articles', '稿件状态'],
-  CoverGenerator: ['editors-studio', 'Cover', '封面模板、画布与导出'],
+  CoverGenerator: ['editors-studio', 'Cover', '封面模板、图层与项目'],
   DebugSettings: ['design-application', 'Login', '调试选项'],
   Dialog: ['components-library', 'Confirmation', '原生顶层玻璃弹窗'],
   Dock: ['design-application', 'Mobile', '手机底部导航与当前页面'],
