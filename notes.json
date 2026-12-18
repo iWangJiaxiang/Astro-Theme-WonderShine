@@ -9,9 +9,9 @@
   "checks": [
     {
       "area": "ci",
-      "checked_at": "2026-12-17",
-      "result": "eef417c run 50012234856 attempt 2: Makers link exited 1 before upload without parseable JSON. Not the #127 source guard. #107 merged (docs only); #63 closed by maintainer.",
-      "follow_up": "Check the next main Canary result. If link still fails, seek a sanitized Makers error category; do not expose raw CLI output or bypass project ID verification."
+      "checked_at": "2026-12-18",
+      "result": "After #134, main 5c77982 passed deploy-canary including Deploy and verify Studio Canary (run 50342651879, job 155304456823).",
+      "follow_up": "No action unless Makers link fails again. Success alone does not establish that a timeout retry occurred."
     }
   ],
   "completed_actions": [],
