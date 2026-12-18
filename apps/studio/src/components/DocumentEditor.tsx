@@ -188,7 +188,7 @@ export default function DocumentEditor(props: Props) {
     settingsOpened: false,
     settingsDirty: false,
     newTerms: {} as Record<string, string[]>,
-    pristineValues: '',
+    pristineValues: '{}',
     aiEditPrompt: false,
     aiChoiceMade: false,
     backupCurrent: false,
@@ -812,6 +812,9 @@ export default function DocumentEditor(props: Props) {
         }
         update({ baseline: JSON.parse(JSON.stringify(live.current.values)) });
       }
+      // A workspace switch can happen while IndexedDB is reading draft photos.
+      // Record the form baseline first so an untouched composer stays clean.
+      update({ pristineValues: JSON.stringify(live.current.values) });
       if (isThread && typeof indexedDB !== 'undefined') {
         try {
           const photos = await draftPhotos(photoKey);
@@ -820,7 +823,6 @@ export default function DocumentEditor(props: Props) {
           update({ message: '未能读取本机照片，请检查浏览器存储权限' });
         }
       }
-      update({ pristineValues: JSON.stringify(live.current.values) });
       try {
         update({ recovery: !!localStorage.getItem(storageKey()) });
       } catch {
