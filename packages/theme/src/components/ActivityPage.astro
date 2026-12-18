@@ -61,6 +61,7 @@ const timeZone = site.config.timezone;
 ---
 <main class:list={['layout', 'activity-layout', config.extra.sidebar.location]} id="content-inner">
 <div class:list={['recent-posts', 'activity-main', {'topic-detail': isTopic}]}
+  data-ws-publication={isDetail ? document?.publicationDigest : undefined}
   data-thread-surface={isThreads ? 'threads' : isTimeline ? 'timeline' : undefined}>
 <header class="activity-heading">
   <h1>{isTopic && <span class="topic-hash">#</span>}{title}{total !== undefined && <sup>{total}</sup>}</h1>

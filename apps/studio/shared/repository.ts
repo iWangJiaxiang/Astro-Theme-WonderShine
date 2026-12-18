@@ -21,6 +21,8 @@ export interface Repository {
   readonly mode: 'local' | 'git';
   readonly saveScope?: string;
   readonly workspace?: WorkspaceControl;
+  publishSelection?(prepare: import('./publication.js').PreparePublication): Promise<import('./publication.js').PublicationReceipt>;
+  removeLocalPhoto?(path: string, guard: WriteGuard): Promise<void>;
   clearReadCache?(): void;
   read(path: string): Promise<FileSnapshot | null>;
   list(): Promise<FileSnapshot[]>;

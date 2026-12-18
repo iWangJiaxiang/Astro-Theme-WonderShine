@@ -13,6 +13,7 @@ export interface TocEntry {
 export interface Document {
   id: string;
   relativePath: string;
+  publicationDigest?: string;
   /** Canonical public pathname, with a leading and trailing slash. */
   path: string;
   url: string;

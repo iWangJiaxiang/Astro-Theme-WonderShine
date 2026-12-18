@@ -29,6 +29,7 @@ const pageSize = 24;
 type Props = {
   mode: MediaMode;
   startUploading?: boolean;
+  existingOnly?: boolean;
   documentPath: string;
   selected: string;
   current?: string;
@@ -284,7 +285,7 @@ export default function MediaBrowser(props: Props) {
           </details>
         ) : null}
         <div className="media-results">
-          <details
+          {!props.existingOnly && <details
             open={uploadExpanded}
             className="media-upload-disclosure"
             onToggle={($event) => {
@@ -307,7 +308,7 @@ export default function MediaBrowser(props: Props) {
               }}
               onUploaded={uploaded}
             />
-          </details>
+          </details>}
           {uploadStatus()}
           <div className="media-toolbar">
             {props.mode === 'library' && pageActionHost !== undefined ? (

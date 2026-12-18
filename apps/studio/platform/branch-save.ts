@@ -24,6 +24,14 @@ export async function commitBranchSnapshot(options: { fs: FsClient; dir: string;
     if ((error as { code?: string }).code !== 'NotFoundError') throw error;
     parent = await resolveRef({ ...options, ref: 'HEAD' }); existing = false;
   }
+  const { tree, original } = await buildSnapshotTree(options, parent, files);
+  if (tree === original && existing) return { branch, commit: parent };
+  const oid = await commit({ ...options, ref, tree, parent: [parent], message: `content: save ${key}` });
+  return { branch, commit: oid };
+}
+
+/** Construct exactly the requested tree without staging any working-copy files. */
+export async function buildSnapshotTree(options: { fs: FsClient; dir: string }, parent: string, files: BranchFile[]) {
   const original = (await readCommit({ ...options, oid: parent })).commit.tree;
   async function update(oid: string | undefined, entries: BranchFile[]): Promise<string> {
     const tree: TreeEntry[] = oid ? [...(await readTree({ ...options, oid })).tree] : [];
@@ -45,15 +53,16 @@ export async function commitBranchSnapshot(options: { fs: FsClient; dir: string;
         if (before && (before.type !== 'blob' || before.mode === '120000')) throw new StudioError(409, '分支中的路径类型冲突，请在 Git 工具中处理');
         next = { path: name, type: 'blob', mode: before?.mode ?? '100644', oid: await writeBlob({ ...options, blob: group[0].data }) };
       }
+      if (before?.mode === '120000' || (!group[0].path && before && before.type !== 'blob')) {
+        throw new StudioError(409, '分支中的路径类型冲突，请在 Git 工具中处理');
+      }
       if (index >= 0) tree.splice(index, 1);
       if (next) tree.push(next);
     }
     return writeTree({ ...options, tree });
   }
   const tree = await update(original, files);
-  if (tree === original && existing) return { branch, commit: parent };
-  const oid = await commit({ ...options, ref, tree, parent: [parent], message: `content: save ${key}` });
-  return { branch, commit: oid };
+  return { tree, original };
 }
 
 /** Must run under the same workspace lock as the branch commit. */

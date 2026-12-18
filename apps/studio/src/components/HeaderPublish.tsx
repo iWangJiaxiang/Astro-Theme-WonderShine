@@ -61,12 +61,12 @@ export default function HeaderPublish({ disabled }: { disabled: boolean }) {
         className="header-publish"
         icon="upload"
         disabled={disabled}
-        aria-label={t('发布')}
-        title={t('发布')}
+        aria-label={t('发布全部更改')}
+        title={t('发布全部更改')}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <span>{t('发布')}</span>
+        <span>{t('发布全部更改')}</span>
       </Action>
     )}
     {open && <WorkspacePanel publishWorkspace onClose={() => { setOpen(false); checkStatus.current(); }} />}

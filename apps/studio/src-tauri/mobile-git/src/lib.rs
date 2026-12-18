@@ -69,6 +69,11 @@ pub enum Job {
         head: String,
         paths: Vec<String>,
     },
+    PublishSelection {
+        head: String,
+        operation: String,
+        files: Vec<snapshot::Input>,
+    },
     Publish {
         head: String,
         paths: Vec<String>,
@@ -514,6 +519,9 @@ pub fn execute(
             }
             index.write().map_err(|_| WRITE)?;
             Ok(Value::Null)
+        }
+        Job::PublishSelection { head, operation, files } => {
+            snapshot::publish(&repo, &root, p, &state, password, &head, &operation, &files)
         }
         Job::Publish {
             head,

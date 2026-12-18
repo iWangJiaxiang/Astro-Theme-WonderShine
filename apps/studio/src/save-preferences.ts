@@ -9,13 +9,14 @@ import type { SaveCapabilities, SaveMode } from '../shared/save';
 export const saveContext = {
   value: {
     scope: '',
+    siteAddress: '',
     workspaceCanSync: false,
     modes: ['local'] as SaveMode[],
     defaultMode: 'local' as SaveMode,
   },
 };
 const key = (scope: string) => 'studio.save-default.v1:' + scope;
-export function configureSaving(scope: string, capabilities: SaveCapabilities, workspaceCanSync = false) {
+export function configureSaving(scope: string, capabilities: SaveCapabilities, workspaceCanSync = false, siteAddress = '') {
   let saved: string | null = null;
   try {
     saved = localStorage.getItem(key(scope));
@@ -25,6 +26,7 @@ export function configureSaving(scope: string, capabilities: SaveCapabilities, w
   const modes = capabilities.modes;
   saveContext.value = {
     scope,
+    siteAddress,
     workspaceCanSync,
     modes,
     defaultMode: modes.includes(saved as SaveMode) ? (saved as SaveMode) : modes[0],
@@ -42,9 +44,9 @@ export function rememberSaveMode(mode: SaveMode): boolean {
   changes.publish();
   return true;
 }
-export function nonDraftStatusLabel(isThread: boolean): '可发布' | '已发布' {
+export function nonDraftStatusLabel(isThread: boolean): '可发布' | '上线待确认' {
   const { modes, workspaceCanSync } = saveContext.value;
-  return isThread && modes.includes('local') && !workspaceCanSync ? '可发布' : '已发布';
+  return isThread && modes.includes('local') && !workspaceCanSync ? '可发布' : '上线待确认';
 }
 
 export const saveModeLabel: Record<SaveMode, string> = {

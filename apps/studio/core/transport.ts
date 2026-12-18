@@ -1,3 +1,5 @@
+import { publishThread } from '../core/publication.js';
+import { reviewPhoto, deletePhoto } from '../core/media-delete.js';
 import { workspaceCapabilities, type MergeChoices, type WorkspaceControl } from '../shared/workspace.js';
 import { requireWorkspaceConfirmation } from '../shared/workspace-confirmation.js';
 import { saveCapabilities } from './save.js';
@@ -203,6 +205,17 @@ export function createContentTransport(repository: Repository, options: ContentT
       if (path === '/api/ai/config' && method === 'GET') return json(options.ai?.capabilities() ?? { text: false, image: false });
       if (path === '/api/translation/manual' && method === 'POST') return json(await translation.createManual(await input<TranslationRequest>(request)), 201);
       if ((path === '/api/translation' || path.startsWith('/api/ai/')) && method === 'POST') throw new StudioError(503, '本地工作区尚未配置 AI 服务');
+      if (method === 'POST' && path === '/api/thread/publish') {
+        const bytes = await readUploadBody(request, MAX_UPLOAD_SIZE);
+        return json(await publishThread(repository, JSON.parse(new TextDecoder().decode(bytes))));
+      }
+      if (method === 'POST' && path === '/api/media/references') {
+        const body = await input<{ path: string }>(request);
+        return json(await reviewPhoto(repository, body.path, session.csrf));
+      }
+      if (method === 'POST' && path === '/api/media/delete') {
+        return json(await deletePhoto(repository, await input(request), session.csrf));
+      }
       if (path === '/api/media' && method === 'GET') {
         const listing = await repository.listMedia(url.searchParams.get('refresh') === '1');
         return json({ ...listing, maxFileSize: MAX_UPLOAD_SIZE });

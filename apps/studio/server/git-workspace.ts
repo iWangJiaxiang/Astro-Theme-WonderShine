@@ -1,3 +1,5 @@
+import type { PreparePublication } from '../shared/publication.js';
+import { publishSelection } from '../platform/publish-selection.js';
 import { uncommitWorkspace } from '../shared/workspace-uncommit.js';
 import { uncommitBranch } from '../platform/uncommit-branch.js';
 import { discardState } from '../shared/workspace-discard.js';
@@ -288,6 +290,18 @@ export class GitWorkspaceRepository implements Repository {
     return this.status();
   }
 
+  publishSelection(prepare: PreparePublication) {
+    return this.run(async () => {
+      await this.mutable();
+      await this.assertGitIdle();
+      await this.fetchRemote();
+      return publishSelection({
+        ...this.gitOptions, http: this.http, onAuth: this.auth,
+        url: this.options.url, branch: this.options.branch,
+        author: { name: this.options.name, email: this.options.email },
+      }, this.local, prepare);
+    });
+  }
   read(path: string) { return this.run(() => this.local.read(path)); }
   list() { return this.run(() => this.local.list()); }
   listForSummary() { return this.run(() => this.local.listForSummary()); }

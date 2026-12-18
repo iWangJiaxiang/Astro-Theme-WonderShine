@@ -1,0 +1,23 @@
+.thread-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  min-width: 0;
+  padding-block: .5rem;
+  overflow-wrap: anywhere;
+}
+.thread-photo {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  width: 8rem;
+}
+.thread-photo img {
+  grid-column: 1 / -1;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: .65rem;
+}
+.thread-attachments button { min-width: 0; }
+.thread-attachments small { max-width: 100%; }

@@ -1,5 +1,8 @@
 import { useStudioPrompt } from './design/Prompt';
 import { Action } from './design/Controls';
+import { usePublication } from '../publication';
+import { draftPhotos } from '../thread-photos';
+import { saveContext } from '../save-preferences';
 import { Toast } from './Toast';
 import { ContentGroupSummary } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
@@ -21,11 +24,15 @@ type Props = {
 };
 export default function ThreadComposer(props: Props) {
   const t = useTranslation();
-  const { prompt, confirmLeave } = useStudioPrompt();
+  const { prompt, confirmLeave, showPrompt } = useStudioPrompt();
   const [languages, setLanguages] = useState<ContentLanguages>();
   const [document, setDocument] = useState<Draft>();
   const [working, setWorking] = useState(false);
   const [published, setPublished] = useState(false);
+  const publication = usePublication();
+  const [copied, setCopied] = useState('');
+  const [photoCount, setPhotoCount] = useState(0);
+
   const [firstLanguage, setLanguage] = useState('');
   const [error, setError] = useState<Message>('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -264,7 +271,7 @@ export default function ThreadComposer(props: Props) {
               <span className="sr-only">{t('内容语言')}</span>
               <select
                 value={firstLanguage ?? ''}
-                disabled={working}
+                disabled={working || !!photoCount}
                 onChange={(event) => {
                   changeFirstLanguage(event.currentTarget.value);
                 }}
@@ -277,7 +284,7 @@ export default function ThreadComposer(props: Props) {
               </select>
             </label>
           ) : null}
-          {document && !document.initial ? (
+          {document && (!document.initial || dirty.current) ? (
             <Action tone="quiet"
               disabled={working}
               className="text-button"
@@ -290,7 +297,26 @@ export default function ThreadComposer(props: Props) {
           ) : null}
         </div>
       </div>
-      {published ? <Toast inline>{t('动态已发送到仓库')}</Toast> : null}
+      {publication && (
+        <div className="thread-attachments" role="status">
+          <span>{t(publication.live ? '最近一条动态已上线' : '已发送，尚未确认上线')}</span>
+          {publication.receipt.refreshRequired && <small>{t('已发送，本机内容待刷新')}</small>}
+          {publication.url && <>
+            <a href={publication.url} target="_blank" rel="noreferrer">{t('查看动态')}</a>
+            {publication.live ? (
+              <Action tone="quiet" onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(publication.url);
+                  setCopied(publication.url);
+                } catch { setError('请在浏览器中复制链接'); }
+              }}>
+                {t(copied === publication.url ? '已复制' : '复制链接')}
+              </Action>
+            ) : <Action tone="quiet" onClick={publication.check}>{t('重新检查')}</Action>}
+          </>}
+        </div>
+      )}
+      {published && !publication && <Toast inline>{t('已发送，尚未确认上线')}</Toast>}
       {drafts.some((item) => item.path !== document?.path) ? (
         <details className="composer-unsaved">
           <ContentGroupSummary>
@@ -338,6 +364,21 @@ export default function ThreadComposer(props: Props) {
             setWorking($event);
           }}
           onDirty={changed}
+          onPhotos={setPhotoCount}
+          onDiscard={() => {
+            const path = document.path;
+            showPrompt({
+              title: t('丢弃本机草稿？'),
+              message: t('仅删除这台设备上的草稿和临时照片，不影响已上线的内容。'),
+              action: t('丢弃草稿'),
+              destructive: true,
+              onConfirm: () => {
+                if (activeDraft.current?.path !== path) return;
+                void draftPhotos(JSON.stringify([saveContext.value.scope, path]), [])
+                  .then(() => forget(path)).catch(reason => setError(errorMessage(reason)));
+              },
+            });
+          }}
           onPublished={(path: string) => {
             if (path !== document?.path) return;
             forget(path);

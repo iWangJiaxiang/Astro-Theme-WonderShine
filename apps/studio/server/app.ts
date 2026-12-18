@@ -1,3 +1,5 @@
+import { publishThread } from '../core/publication.js';
+import { reviewPhoto, deletePhoto } from '../core/media-delete.js';
 import { workspaceCapabilities } from '../shared/workspace.js';
 import { revisionOf as scopeHash } from '../core/portable.js';
 import { requireWorkspaceConfirmation } from '../shared/workspace-confirmation.js';
@@ -46,7 +48,7 @@ export function createApp(options: AppOptions) {
   let attempts: number[] = [];
   let activePasswordCheck = false;
   app.use('/api/*', async (c, next) => c.req.path === '/api/media/upload' && c.req.method === 'POST' ? next()
-    : bodyLimit({ maxSize: 1024 * 1024, onError: c => c.json({ error: '请求超过 1 MB 限制' }, 413) })(c, next));
+    : bodyLimit({ maxSize: c.req.path === '/api/thread/publish' ? mediaLimit : 1024 * 1024, onError: c => c.json({ error: '请求超过 1 MB 限制' }, 413) })(c, next));
   app.use('/api/*', async (c, next) => {
     if (onlineGit && (c.req.path === '/api/auth/session' || c.req.path === '/api/auth/login')) {
       c.header('X-Studio-Dashboard', '1');
@@ -249,6 +251,16 @@ export function createApp(options: AppOptions) {
   app.put('/api/settings/:id', async c => {
     const input = await c.req.json<{ revision: string | null; changes: unknown; saveMode?: unknown; retryPackage?: unknown; resetFields?: unknown }>();
     return c.json(await content.saveSettings(c.req.param('id'), input.changes, input.revision, c.req.query('language'), input.saveMode, input.retryPackage, input.resetFields));
+  });
+  app.post('/api/thread/publish', async c => {
+    return c.json(await publishThread(options.repository, await c.req.json()));
+  });
+  app.post('/api/media/references', async c => {
+    const { path } = await c.req.json<{ path: string }>();
+    return c.json(await reviewPhoto(options.repository, path, c.get('session').csrf));
+  });
+  app.post('/api/media/delete', async c => {
+    return c.json(await deletePhoto(options.repository, await c.req.json(), c.get('session').csrf));
   });
   app.get('/api/media', async c => {
     const listing = await options.repository.listMedia(c.req.query('refresh') === '1');

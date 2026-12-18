@@ -1,3 +1,5 @@
+import type { PreparePublication } from '../shared/publication.js';
+import { publishSelection } from '../platform/publish-selection.js';
 import type { WriteGuard, RepositoryWrite } from './repository.js';
 import fs from 'node:fs';
 import { ReadableStream as NodeReadableStream } from 'node:stream/web';
@@ -138,6 +140,19 @@ export class GitRepository implements Repository {
   }
   clearReadCache() { this.readCheckout.clear(); }
   clearMediaCache() { this.clearReadCache(); }
+  publishSelection(prepare: PreparePublication) {
+    return this.checkout(async (repository, dir) => {
+      try {
+        return await publishSelection({
+          fs, dir, http: this.http, onAuth: this.auth,
+          url: this.options.url, branch: this.options.branch,
+          author: { name: this.options.name, email: this.options.email },
+        }, repository, prepare);
+      } finally {
+        this.clearMediaCache();
+      }
+    });
+  }
   async uploadMedia(directory: string, name: string, data: Uint8Array): Promise<MediaUploadResult> {
     validateUpload(directory, name, data);
     return this.checkout(async (repo, dir) => {

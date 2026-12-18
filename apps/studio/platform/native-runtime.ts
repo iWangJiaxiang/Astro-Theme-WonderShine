@@ -1,3 +1,7 @@
+import type { PreparePublication } from '../shared/publication.js';
+import { publishSelection } from '../platform/publish-selection.js';
+import { withWorkspaceLock } from './queue';
+import { fetchWorkspace } from './fetch-workspace';
 import { appPlatform } from './app-platform';
 import type { ProgressCallback } from 'isomorphic-git';
 import { NativeAiController } from './native-ai';
@@ -68,7 +72,23 @@ export async function connectNativeWorkspace(profile: WorkspaceProfile, token: s
   finally { progress.finish(); }
   const local = new FileRepository(files, root, state, () => git.assertWritable());
   await diagnostics.measure('recovery', () => local.recover());
-  const checkout = Object.assign(local, { mode: 'git' as const, workspace: git });
+  const checkout = Object.assign(local, {
+    mode: 'git' as const, workspace: git,
+    publishSelection: !httpsRemote ? undefined : (prepare: PreparePublication) => {
+      if ('sendSelection' in git) return git.sendSelection(local, prepare);
+      return withWorkspaceLock(root, async () => {
+        await git.assertWritable();
+        validateRemote(profile.url);
+        const target = {
+          fs: { promises: files }, dir: root, http, url: profile.url, branch: profile.branch,
+          onAuth: async () => ({ username: profile.username || 'oauth2', password: await credential.password() }),
+          author: { name: profile.authorName, email: profile.authorEmail },
+        };
+        await fetchWorkspace(files, target);
+        return publishSelection(target, local, prepare);
+      });
+    },
+  });
   // Bind persisted projections to the actual checkout, not merely a recent-list ID.
   const gitDirectory = profile.source === 'local' ? undefined : await files.lstat(root + '/.git').catch(() => undefined);
   const managed = !!gitDirectory?.isDirectory() && !gitDirectory.isSymbolicLink();
@@ -104,7 +124,7 @@ export async function connectNativeWorkspace(profile: WorkspaceProfile, token: s
     const endpoint = new URL(request.url).pathname;
     if (request.method === 'GET' && endpoint === '/api/content') return diagnostics.measure('content-request', () => transport(request));
     if (request.method === 'GET' && endpoint === '/api/media') return diagnostics.measure('media-request', () => transport(request));
-    if (request.method === 'POST' && ['/api/workspace/sync', '/api/workspace/publish', '/api/workspace/discard', '/api/workspace/merge'].includes(endpoint)) {
+    if (request.method === 'POST' && ['/api/thread/publish', '/api/media/delete', '/api/workspace/sync', '/api/workspace/publish', '/api/workspace/discard', '/api/workspace/merge'].includes(endpoint)) {
       return transport(request).finally(() => { if (!disposed) invalidateMediaListing(); });
     }
     return transport(request);

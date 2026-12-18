@@ -35,12 +35,42 @@ pub(super) fn save(
     let parent = repo
         .find_commit(existing.unwrap_or(head(repo)?))
         .map_err(|_| READ)?;
+    let tree_id = prepare_tree(repo, root, &parent, files, None)?;
+    let id = if existing.is_some() && tree_id == parent.tree_id() {
+        parent.id()
+    } else {
+        let next = repo.find_tree(tree_id).map_err(|_| READ)?;
+        let author = signature(profile)?;
+        repo.commit(
+            Some(&reference),
+            &author,
+            &author,
+            &format!("content: save {key}"),
+            &next,
+            &[&parent],
+        )
+        .map_err(|_| WRITE)?
+    };
+    Ok(json!({"branch":branch,"commit":id.to_string()}))
+}
+
+fn prepare_tree(
+    repo: &Repository,
+    root: &Path,
+    parent: &git2::Commit<'_>,
+    files: &[Input],
+    staged: Option<&Path>,
+) -> Result<Oid> {
     let tree = parent.tree().map_err(|_| READ)?;
     let mut index = Index::new().map_err(|_| WRITE)?;
     index.read_tree(&tree).map_err(|_| READ)?;
     let conflict = "分支中的路径类型冲突，请在 Git 工具中处理";
-    for input in files {
-        let file = checked_file(root, &input.path)?;
+    for (position, input) in files.iter().enumerate() {
+        let destination = checked_file(root, &input.path)?;
+        let file = match staged {
+            Some(folder) => folder.join(position.to_string()),
+            None => destination,
+        };
         let bytes = match fs::symlink_metadata(&file) {
             Ok(info) if info.is_file() && info.len() <= 20 * 1024 * 1024 => {
                 Some(fs::read(file).map_err(|_| READ)?)
@@ -102,20 +132,44 @@ pub(super) fn save(
         }
     }
     let tree_id = index.write_tree_to(repo).map_err(|_| WRITE)?;
-    let id = if existing.is_some() && tree_id == tree.id() {
-        parent.id()
-    } else {
-        let next = repo.find_tree(tree_id).map_err(|_| READ)?;
-        let author = signature(profile)?;
-        repo.commit(
-            Some(&reference),
-            &author,
-            &author,
-            &format!("content: save {key}"),
-            &next,
-            &[&parent],
-        )
-        .map_err(|_| WRITE)?
-    };
-    Ok(json!({"branch":branch,"commit":id.to_string()}))
+    Ok(tree_id)
+}
+
+// The staging folder is private app data. Only the exact bytes reviewed by
+// Studio can enter the temporary commit, never unrelated working-copy edits.
+pub(super) fn publish(
+    repo: &Repository,
+    root: &Path,
+    profile: &Profile,
+    state: &Path,
+    password: &str,
+    expected: &str,
+    operation: &str,
+    files: &[Input],
+) -> std::result::Result<Value, Value> {
+    if operation.len() != 32 || !operation.bytes().all(|b| b.is_ascii_hexdigit()) || files.is_empty() {
+        return Err(INVALID.into());
+    }
+    let folder = state.join(format!("send-{operation}"));
+    directory(&folder)?;
+    let before = head(repo)?;
+    if before.to_string() != expected || remote_tip(repo, &profile.branch)? != Some(before) {
+        return Err(CHANGED.into());
+    }
+    let parent = repo.find_commit(before).map_err(|_| READ)?;
+    let tree_id = prepare_tree(repo, root, &parent, files, Some(&folder))?;
+    if tree_id == parent.tree_id() {
+        return Ok(json!({"commit": expected}));
+    }
+    let author = signature(profile)?;
+    let tree = repo.find_tree(tree_id).map_err(|_| READ)?;
+    let oid = repo.commit(None, &author, &author, "content: publish selection", &tree, &[&parent])
+        .map_err(|_| WRITE)?;
+    let source = format!("refs/heads/studio-send-{operation}");
+    let mut temporary = repo.reference(&source, oid, false, "Studio publication").map_err(|_| WRITE)?;
+    let sent = network::push_source(repo, profile, password, &source);
+    let _ = temporary.delete();
+    sent?;
+    let refresh = network::checkout_merge(repo, profile, state, before, oid).is_err();
+    Ok(json!({"commit": oid.to_string(), "refreshRequired": refresh}))
 }

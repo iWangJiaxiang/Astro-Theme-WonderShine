@@ -170,7 +170,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
     const route = path.split('?')[0];
     if (
       mutation &&
-      (/^\/(document|settings|media|translation|theme-update)(?:\/|$)/.test(route) ||
+      (/^\/(document|thread|settings|media|translation|theme-update)(?:\/|$)/.test(route) ||
         /^\/workspace\/(publish|sync|discard|uncommit|merge|commit)$/.test(route))
     ) {
       workspaceWrite = { path: route };

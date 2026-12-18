@@ -1,3 +1,6 @@
+import { checkSelection } from './publish-selection';
+import type { PreparePublication } from '../shared/publication';
+import type { Repository } from '../shared/repository';
 import { uncommitWorkspace } from '../shared/workspace-uncommit.js';
 import { discardState } from '../shared/workspace-discard';
 import { requireWorkspaceConfirmation } from '../shared/workspace-confirmation';
@@ -35,7 +38,7 @@ export function mobileGit(files: WorkspaceFiles, root: string, state: string, pr
   let handoff: { after: 'review' | 'commit'; paths: string[] } | undefined;
   async function command<T>(action: string, args: Record<string, unknown> = {}, progress?: ProgressCallback): Promise<T> {
     const channel = progress && new Channel<GitProgressEvent>(progress);
-    const secret = action === 'checkRemote' || action === 'publish' || action === 'sync' || action === 'open' && args.clone ? await password() : null;
+    const secret = action === 'publishSelection' || action === 'checkRemote' || action === 'publish' || action === 'sync' || action === 'open' && args.clone ? await password() : null;
     try {
       return await invoke<T>('mobile_git', { profile, job: { action, ...args }, progress: channel ?? null,
         password: secret });
@@ -113,6 +116,39 @@ export function mobileGit(files: WorkspaceFiles, root: string, state: string, pr
     });
   }
   return {
+    sendSelection: (repository: Repository, prepare: PreparePublication) => run(null, async () => {
+      await command('checkRemote');
+      const current = await inspect(undefined, true);
+      if (!current.head || current.remoteHead !== current.head)
+        throw new StudioError(409, '站点有其他更新，请先同步。当前内容尚未发送。');
+      const plan = await prepare(repository);
+      checkSelection(current.rows, plan);
+      const operation = crypto.randomUUID().replaceAll('-', '');
+      const directory = state + '/send-' + operation;
+      await files.mkdir(directory);
+      const staged: string[] = [];
+      try {
+        const selected = [];
+        for (const file of plan.files) {
+          let digest: string | null = null;
+          if (file.data !== null) {
+            const hash = await crypto.subtle.digest('SHA-256', new Uint8Array(file.data));
+            digest = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+            const location = directory + '/' + selected.length;
+            staged.push(location);
+            await files.writeFile(location, file.data);
+          }
+          selected.push({ path: file.path, digest });
+        }
+        const result = await command<{ commit: string; refreshRequired?: boolean }>('publishSelection', {
+          head: current.head, operation, files: selected,
+        });
+        return { ...plan.receipt, ...result };
+      } finally {
+        for (const location of staged) await files.unlink(location).catch(() => {});
+        await files.rmdir(directory).catch(() => {});
+      }
+    }),
     maintenance: createGitMaintenance({
       files, root, profile, reviews, http,
       onAuth: async () => ({ username: profile.username || 'oauth2', password: await password() }),

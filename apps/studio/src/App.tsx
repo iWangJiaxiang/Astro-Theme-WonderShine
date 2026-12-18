@@ -289,6 +289,7 @@ function App(props: Props) {
         `${session.value?.identity.id}:${result.saveScope}`,
         result.saveCapabilities,
         result.workspaceCanSync ?? result.workspace,
+        String(result.site.base_url || ''),
       );
       setData(result);
     } catch (e) {

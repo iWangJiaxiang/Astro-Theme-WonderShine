@@ -1,6 +1,6 @@
 import type { MediaFile, MediaListing, MediaUploadResult } from '../shared/media.js';
 import { uploadMediaFile } from './media-upload.js';
-import { listMediaFiles, readMediaFile } from './media-files.js';
+import { listMediaFiles, readMediaFile, validateMediaPath } from './media-files.js';
 import type { FileSnapshot, SaveResult } from '../shared/types.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises';
@@ -98,6 +98,21 @@ export class LocalRepository implements Repository {
   }
   async listMedia(): Promise<MediaListing> { return listMediaFiles(this.root); }
   async readMedia(path: string): Promise<MediaFile | null> { return readMediaFile(this.root, path); }
+  async removeLocalPhoto(path: string, guard: WriteGuard) {
+    validateMediaPath(path);
+    const lock = join(this.root, '.studio-write-lock');
+    try { await mkdir(lock, { mode: 0o700 }); }
+    catch { throw new StudioError(423, '工作区正在保存或同步，请稍后重试'); }
+    try {
+      const file = await this.checkedLocation(path);
+      const history = await this.checkedLocation('.studio-history/deleted-media');
+      await mkdir(history, { recursive: true, mode: 0o700 });
+      await guard(this);
+      await rename(file, join(history, randomUUID() + '-' + path.split('/').pop()));
+    } finally {
+      await rmdir(lock);
+    }
+  }
   async uploadMedia(directory: string, name: string, data: Uint8Array): Promise<MediaUploadResult> { return uploadMediaFile(this.root, directory, name, data); }
   async write(path: string, text: string | null, expectedRevision: string | null, guard?: WriteGuard): Promise<SaveResult> {
     return this.writeBatch([{ path, text, expectedRevision }], guard);
