@@ -1,6 +1,7 @@
 export { formatDate, formatDateTime } from './date-display';
 import {archiveMonth, publicationDue} from './date-display';
-import type { Document, Site } from './types';
+import { filenameInfo } from './article-paths';
+import type { ArticleReference, Document, ReferenceIndex, Site } from './types';
 import { slugify } from './markdown';
 
 export const plain = (html: string) => html.replace(/<[^>]+>/g, '').trim();
@@ -68,6 +69,10 @@ export function documentAuthors(doc: Document, fallback?: string): string[] {
     if (names.length) return names;
   }
   return fallback ? [fallback] : [];
+}
+
+export function readingMinutes(doc: Document): number {
+  return doc.kind === 'article' && doc.lang === 'zh' ? Math.round(doc.readingTime / 1.88) : doc.readingTime;
 }
 
 export function cover(doc: Document, site: Site, fallback = true): string {
@@ -162,33 +167,97 @@ export function groupTaxonomyDocuments(documents: Document[], name: string): Map
   return groups;
 }
 
-export function internalReference(site: Site, source: string, lang: string): Document | undefined {
+type SourceLookup = (path: string) => Document | undefined;
+const maxThreadReferences = 12;
+
+export function internalReference(
+  site: Site,
+  source: string,
+  lang: string,
+  lookup: SourceLookup = path => site.documents.find(doc => doc.relativePath === path && isPublic(doc, site)),
+): Document | undefined {
   if (!source || source.includes('..') || source.includes('\\') || !/^(articles\/|collections\/(?!album\/))/.test(source) || !source.endsWith('.md')) return;
-  const sourceLocale = site.languages.find(code => source.endsWith(`.${code}.md`));
-  const canonical = sourceLocale ? `${source.slice(0, -(sourceLocale.length + 4))}.md` : source;
-  if (/(?:^|\/)\_index\.md$/.test(canonical)) return;
+  const { group, stem } = filenameInfo(source, site.languages, site.defaultLanguage);
+  if (stem.endsWith('/_index')) return;
   const languages = [...new Set([lang, site.defaultLanguage, ...site.languages])];
   for (const code of languages) {
-    const candidatePath = code === site.defaultLanguage ? canonical : `${canonical.slice(0, -3)}.${code}.md`;
-    const candidate = site.documents.find(doc => doc.relativePath === candidatePath && doc.lang === code && isPublic(doc, site));
-    if (candidate) return candidate;
+    const original = code === site.defaultLanguage ? lookup(group) : undefined;
+    const candidate = original ?? lookup(`${stem}.${code}.md`);
+    if (candidate?.lang === code) return candidate;
   }
 }
-export function articleReferences(site: Site, doc: Document, lang: string, limit = 12) {
-  const result: { url: string; title: string; chosen?: Document }[] = [];
-  if (!Array.isArray(doc.extra.references)) return result;
-  for (const ref of doc.extra.references.slice(0, limit)) {
+
+function resolveReferences(site: Site, doc: Document, lang: string, lookup?: SourceLookup) {
+  if (!Array.isArray(doc.extra.references)) return [];
+
+  // Preserve source positions: the homepage only considers the first authored slot.
+  const seen = new Set<string>();
+  return doc.extra.references.slice(0, maxThreadReferences).map((ref): ArticleReference | undefined => {
     if (ref?.kind === 'internal' && typeof ref.path === 'string') {
-      const chosen = internalReference(site, ref.path, lang);
-      if (chosen) result.push({ url: chosen.url, title: chosen.title || chosen.url, chosen });
-    } else if (ref?.kind === 'external' && typeof ref.url === 'string') {
+      const chosen = internalReference(site, ref.path, lang, lookup);
+      if (!chosen || seen.has(chosen.relativePath)) return;
+      seen.add(chosen.relativePath);
+      return { url: chosen.url, title: chosen.title || chosen.url, chosen };
+    }
+    if (ref?.kind === 'external' && typeof ref.url === 'string') {
       const url = URL.parse(ref.url);
-      if (url && ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) {
-        result.push({ url: url.href, title: typeof ref.title === 'string' && ref.title ? ref.title : ref.url });
+      if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) return;
+      if (seen.has(url.href)) return;
+      seen.add(url.href);
+      const title = typeof ref.title === 'string' ? ref.title.trim() : '';
+      return { url: url.href, title: title || url.href };
+    }
+  });
+}
+
+export function buildReferenceIndex(
+  site: Site,
+  bySource: ReadonlyMap<string, Document>,
+  publicSources: ReadonlySet<string>,
+): ReferenceIndex {
+  const referencesByThread: ReferenceIndex['referencesByThread'] = new Map();
+  const citations = new Map<string, Map<string, Document>>();
+  const lookup = (path: string) => publicSources.has(path) ? bySource.get(path) : undefined;
+
+  for (const thread of site.documents) {
+    if (thread.kind !== 'thread' || !publicSources.has(thread.relativePath) || !thread.extra.references?.length) continue;
+    const threadGroup = filenameInfo(thread.relativePath, site.languages, site.defaultLanguage).group;
+    const references = resolveReferences(site, thread, thread.lang, lookup);
+    referencesByThread.set(thread.relativePath, references);
+
+    for (const reference of references) {
+      const article = reference?.chosen;
+      if (!article) continue;
+
+      // Translations can fall back to the same article. Keep one citing version per thread.
+      let group = citations.get(article.relativePath);
+      if (!group) {
+        group = new Map();
+        citations.set(article.relativePath, group);
+      }
+      const previous = group.get(threadGroup);
+      const preferDefault = previous?.lang !== article.lang && thread.lang === site.defaultLanguage;
+      if (!previous || thread.lang === article.lang || preferDefault) {
+        group.set(threadGroup, thread);
       }
     }
   }
-  return result;
+
+  const threadsByArticle = new Map<string, Document[]>();
+  for (const [path, group] of citations) {
+    threadsByArticle.set(path, [...group.values()].sort(byDate));
+  }
+  return { referencesByThread, threadsByArticle };
+}
+
+export function articleReferences(site: Site, doc: Document, lang: string, limit = maxThreadReferences): ArticleReference[] {
+  const indexed = lang === doc.lang ? site.referenceIndex?.referencesByThread.get(doc.relativePath) : undefined;
+  const references = indexed ?? resolveReferences(site, doc, lang);
+  return references.slice(0, limit).filter(reference => reference !== undefined);
+}
+
+export function citingThreads(site: Site, article: Document): Document[] {
+  return site.referenceIndex?.threadsByArticle.get(article.relativePath) ?? [];
 }
 
 export function descendants(site: Site, section: Document) {

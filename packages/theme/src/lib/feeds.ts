@@ -140,6 +140,16 @@ export function visibleText(html: string): string {
   return readerText(parseFragment(html)).replace(/\s+/g, ' ').trim();
 }
 
+// A document can appear on multiple pages of the same build. Parse its excerpt once.
+const excerptTexts = new WeakMap<Document, string>();
+export function excerptText(doc: Document): string {
+  const cached = excerptTexts.get(doc);
+  if (cached !== undefined) return cached;
+  const text = visibleText(doc.excerpt ?? doc.html);
+  excerptTexts.set(doc, text);
+  return text;
+}
+
 function threadEntry(site: Site, doc: Document, config: Site['config'], fullText: boolean) {
   const references = articleReferences(site, doc, doc.lang).filter(ref => ref.chosen?.extra.in_feed !== false);
   const links = references.map(ref => {
