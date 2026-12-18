@@ -48,7 +48,11 @@ export function createApp(options: AppOptions) {
   let attempts: number[] = [];
   let activePasswordCheck = false;
   app.use('/api/*', async (c, next) => c.req.path === '/api/media/upload' && c.req.method === 'POST' ? next()
-    : bodyLimit({ maxSize: c.req.path === '/api/thread/publish' ? mediaLimit : 1024 * 1024, onError: c => c.json({ error: '请求超过 1 MB 限制' }, 413) })(c, next));
+    : bodyLimit({
+        maxSize: c.req.path === '/api/thread/publish' ? mediaLimit : 1024 * 1024,
+        onError: c => c.json({ error: c.req.path === '/api/thread/publish'
+          ? '照片过大，请压缩或减少照片' : '请求超过 1 MB 限制' }, 413),
+      })(c, next));
   app.use('/api/*', async (c, next) => {
     if (onlineGit && (c.req.path === '/api/auth/session' || c.req.path === '/api/auth/login')) {
       c.header('X-Studio-Dashboard', '1');

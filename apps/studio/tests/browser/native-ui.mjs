@@ -567,12 +567,12 @@ try {
   const localThread = '本地发布状态验收';
   await page.type(threadInput, localThread);
   await page.click('.thread-composer .studio-save-bar[data-active] .save-button-main');
-  await page.click('.composer-tools > button[aria-expanded=false]');
   const expectThreadStatus = async status => {
     await page.waitForFunction((text, expected) => [...document.querySelectorAll('.content-row')].some(row =>
       row.textContent.includes(text) && row.querySelector('.badge')?.textContent === expected), {}, localThread, status);
   };
   await expectThreadStatus('草稿');
+  await page.locator('.thread-composer .composer-more[aria-expanded=false]').click();
   await click('设为可发布');
   await expectThreadStatus('可发布');
   assert.match(await page.$eval('.thread-composer .notice.success', node => node.textContent), /已保存到本地工作区，站点构建并部署后可见/);
@@ -726,6 +726,8 @@ try {
   await screenshot('connection-reload-restored');
   await restartNativeFixture();
   await heading('今天，写点什么？');
+  await page.locator('.thread-composer .composer-more[aria-expanded=false]').click();
+  await expandQuickThread(page);
   await page.waitForSelector('.thread-composer .save-button-main');
   assert.equal(await page.$eval('.thread-composer .save-button-main', e => e.textContent), 'Git 分支保存', 'default persists across app restart');
   await page.evaluate(() => [...document.querySelectorAll('.content-row')].find(node => node.textContent.includes('离线文章示例')).click());
@@ -1103,7 +1105,7 @@ try {
     return icon.right <= label.left + 1 && Math.abs(icon.top + icon.height / 2 - label.top - label.height / 2) < 2;
   }), 'The mobile tag label is aligned to the right of its icon');
   await page.type('.thread-composer textarea', 'Phone publication fixture');
-  await page.click('.composer-tools > button[aria-expanded=false]');
+  await page.click('.composer-tools .composer-more[aria-expanded=false]');
   const inspectionsBeforeReview = gitInspections;
   await page.evaluate(() => {
     window.gitFrames = { count: 0, longest: 0 };
@@ -1119,7 +1121,7 @@ try {
   });
   await page.locator('.thread-composer .composer-send').click();
   await page.waitForSelector('dialog.publish-dialog[open] .publish-later');
-  assert.ok(await page.$('.composer-tools > button[aria-expanded=true]'), 'Review preserves the open properties');
+  assert.ok(await page.$('.composer-tools .composer-more[aria-expanded=true]'), 'Review preserves the open properties');
   assert.equal(await page.$('.thread-composer .notice.success'), null, 'The review is the active save feedback');
   await screenshot('phone-publish-review', false);
   assert.ok(await page.$eval('.publish-dialog', node => node.scrollWidth <= node.clientWidth));
@@ -1281,7 +1283,7 @@ try {
     await page.waitForSelector('.thread-composer textarea');
     await expandQuickThread(page);
     await page.type('.thread-composer textarea', 'CNB publication after reauthorization');
-    await page.click('.composer-tools > button[aria-expanded=false]');
+    await page.click('.composer-tools .composer-more[aria-expanded=false]');
     await page.locator('.thread-composer .composer-send').click();
     await click('确认发布');
     await page.waitForSelector('.thread-composer .account-reauthorize button');

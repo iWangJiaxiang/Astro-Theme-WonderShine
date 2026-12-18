@@ -1,5 +1,5 @@
 import type { PreparePublication } from '../shared/publication.js';
-import { publishSelection } from '../platform/publish-selection.js';
+import { publishSelection } from './publish-selection';
 import { withWorkspaceLock } from './queue';
 import { fetchWorkspace } from './fetch-workspace';
 import { appPlatform } from './app-platform';

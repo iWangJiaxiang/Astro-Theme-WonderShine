@@ -38,6 +38,7 @@ export default function ThreadComposer(props: Props) {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const editor = useRef<EditorHandle>(null);
   const dirty = useRef(false);
+  const [hasChanges, setHasChanges] = useState(false);
   const host = useRef<HTMLElement>(null);
   const alive = useRef(true);
   const activeDraft = useRef<Draft | undefined>(undefined);
@@ -93,6 +94,7 @@ export default function ThreadComposer(props: Props) {
   function changed(value: boolean) {
     if (value) setPublished(false);
     dirty.current = value;
+    setHasChanges(value);
     props.onDirty?.(value);
   }
   function flush() {
@@ -284,7 +286,7 @@ export default function ThreadComposer(props: Props) {
               </select>
             </label>
           ) : null}
-          {document && (!document.initial || dirty.current) ? (
+          {document && (!document.initial || hasChanges) ? (
             <Action tone="quiet"
               disabled={working}
               className="text-button"

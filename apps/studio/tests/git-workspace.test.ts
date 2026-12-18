@@ -1,3 +1,5 @@
+import { publishThread } from '../core/publication.js';
+import { deletePhoto, reviewPhoto } from '../core/media-delete.js';
 import test from 'node:test';
 import { StudioError } from '../core/errors.js';
 import { createContentTransport } from '../core/transport.js';
@@ -232,6 +234,31 @@ test('persistent workspaces retain offline edits, recover on reopen and synchron
   await reopened.workspace.publish!('feat(media): cover', publication.confirmation!);
   await assert.rejects(reopened.workspace.publish!('repeat', publication.confirmation!), /重新确认/);
   assert.deepEqual(execFileSync('git', ['--git-dir=repo.git', 'show', `main:${upload.item.path}`], { cwd: root }), png);
+
+  // A daily publication must not include an unrelated, private working-copy edit.
+  const article = (await reopened.read(articlePath))!;
+  await reopened.write(articlePath, article.text + '\nPrivate edit', article.revision);
+  const path = 'content/threads/day/index.md';
+  const name = 'ws-00000000-0000-4000-8000-000000000001.png';
+  const receipt = await publishThread(reopened, {
+    path, revision: null, body: '![](' + name + ')',
+    changes: { 'extra.kind': 'thread', 'extra.id': 'day', date: '2025-05-12T10:00:00Z' },
+    photos: [{ name, base64: png.toString('base64') }],
+  });
+  assert.equal(receipt.refreshRequired, undefined);
+  assert.equal(receipt.commit, run(['--git-dir=repo.git', 'rev-parse', 'main']));
+  assert.equal(run(['--git-dir=repo.git', 'show', 'main:' + articlePath]), article.text.trim());
+  assert.match((await reopened.read(articlePath))!.text, /Private edit/);
+  assert.deepEqual((await reopened.workspace.status()).managedChanges, [articlePath]);
+  const referenced = await reviewPhoto(reopened, 'content/threads/day/' + name, 'owner');
+  assert.deepEqual(referenced.references, [path]);
+  await assert.rejects(deletePhoto(reopened, referenced, 'owner'), /仍在使用/);
+  await reopened.write(articlePath, article.text, (await reopened.read(articlePath))!.revision);
+  const unused = await reviewPhoto(reopened, upload.item.path, 'owner');
+  await assert.rejects(deletePhoto(reopened, unused, 'other'), /重新检查/);
+  await deletePhoto(reopened, unused, 'owner');
+  assert.equal(await reopened.readMedia(upload.item.path), null);
+  assert.equal(run(['--git-dir=repo.git', 'diff', '--name-only', 'main~1', 'main']), upload.item.path);
 
   // Conflicting changes stay unresolved for the owner.
   const third = (await reopened.read(articlePath))!;

@@ -15,6 +15,9 @@ const root = folder + '/repo';
 // Bundle the actual orchestration source, replacing only its imported boundaries.
 // No native IPC, Git, real filesystem mutations or global window mocks are needed.
 const exportsByModule: Record<string, string[]> = {
+  './publish-selection': ['publishSelection'],
+  './queue': ['withWorkspaceLock'],
+  './fetch-workspace': ['fetchWorkspace'],
   './native-ai': ['NativeAiController'],
   '@tauri-apps/api/path': ['appDataDir'],
   '@tauri-apps/api/core': ['convertFileSrc'],
@@ -86,6 +89,9 @@ async function fixture(appData = base + '/', holdState = false, userAgent = 'Des
   const recovered = deferred<void>(), recoveryEntered = deferred<void>();
   let injected: { store: unknown; source: unknown } | undefined;
   const boundaries = {
+    './publish-selection': { publishSelection() { throw new Error('Unexpected publish'); } },
+    './queue': { withWorkspaceLock() { throw new Error('Unexpected write lock'); } },
+    './fetch-workspace': { fetchWorkspace() { throw new Error('Unexpected fetch'); } },
     './native-ai': { NativeAiController: class { dispose() {} } },
     '@tauri-apps/api/path': { appDataDir: async () => appData },
     '@tauri-apps/api/core': { convertFileSrc: (path: string) => path },

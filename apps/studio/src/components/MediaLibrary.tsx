@@ -1,5 +1,4 @@
 import { api, errorMessage, identityEpoch } from '../api';
-import { privateReferences } from '../media-references';
 import type { MediaReview } from '../../shared/publication';
 import type { Message } from '../i18n';
 import { invalidateMediaImages, invalidateMediaListing, loadMedia } from '../media-store';
@@ -30,6 +29,7 @@ export default function MediaLibrary(props: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const copiedField = useRef<HTMLInputElement>(null);
   const request = useRef(0);
+  const copyRequest = useRef(0);
   useEffect(() => {
     if (startUploading) props.onStarted?.();
   }, [startUploading]);
@@ -45,6 +45,7 @@ export default function MediaLibrary(props: Props) {
     setProblem('');
     setChecking(true);
     try {
+      const { privateReferences } = await import('../media-references');
       const result = await api<MediaReview>('/media/references', 'POST', { path });
       if (version !== request.current || owner !== identityEpoch.value) return;
       const references = [...new Set([...result.references, ...privateReferences(path)])];
@@ -61,6 +62,8 @@ export default function MediaLibrary(props: Props) {
     const owner = identityEpoch.value;
     setRemoving(true);
     try {
+      const { privateReferences } = await import('../media-references');
+      if (owner !== identityEpoch.value) return;
       const references = privateReferences(target.path);
       if (references.length) {
         setReview({ ...target, references });
@@ -87,6 +90,7 @@ export default function MediaLibrary(props: Props) {
     setProblem('');
     setChecking(false);
     request.current++;
+    copyRequest.current++;
     setSelected(undefined);
     if (!trigger.current?.isConnected || trigger.current.disabled) {
       queueMicrotask(() => browser.current?.focus({ preventScroll: true }));
@@ -109,7 +113,7 @@ export default function MediaLibrary(props: Props) {
   }, [copied]);
 
   async function copy(value: string) {
-    const owner = ++request.current;
+    const owner = ++copyRequest.current;
     setCopied('');
     let failure = false;
     try {
@@ -117,7 +121,7 @@ export default function MediaLibrary(props: Props) {
     } catch {
       failure = true;
     }
-    if (request.current !== owner) return;
+    if (copyRequest.current !== owner) return;
     setCopyFailed(failure);
     setCopied(value);
   }
