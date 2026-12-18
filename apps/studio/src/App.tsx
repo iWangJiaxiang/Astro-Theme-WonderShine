@@ -38,7 +38,8 @@ import {
 import { navigation, primaryNavigation, studioMenuGroups } from './components/design/navigation';
 import { NavigationGitSync, NavigationRefresh, PageActionHost, RefreshHost, type GitSyncAction } from './navigation-refresh';
 import { LegacyRecovery } from '../platform/LegacyRecovery';
-import { configureSaving } from './save-preferences';
+import { scopeThreadDrafts } from './thread-session';
+import { configureSaving, saveContext } from './save-preferences';
 import type { SaveCapabilities } from '../shared/save';
 import { NativeAiSettings } from '../platform/NativeAiSettings';
 import { WorkspacePanel } from '../platform/WorkspacePanel';
@@ -290,6 +291,7 @@ function App(props: Props) {
         result.saveCapabilities,
         result.workspaceCanSync ?? result.workspace,
         String(result.site.base_url || ''),
+        scopeThreadDrafts(`${session.value?.identity.method}:${session.value?.identity.id}`, result.saveScope),
       );
       setData(result);
     } catch (e) {
@@ -1081,7 +1083,7 @@ function App(props: Props) {
                       ) : view === 'home' ? (
                         <Dashboard
                           key={JSON.stringify([session.value.identity.method, session.value.identity.id])}
-                          identity={`${session.value.identity.method}:${session.value.identity.id}`}
+                          identity={saveContext.value.threadOwner}
                           deferComposer={hasGitDashboard}
                           recent={dashboardArticles}
                           timeZone={data?.contentLanguages?.timezone}

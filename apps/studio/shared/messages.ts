@@ -12,6 +12,12 @@ export const singularEnglish: Record<string, string> = {
 };
 
 export const english: Record<string, string> = {
+  "站点已关闭动态，请先启用动态再发布": "Enable posts on this site before publishing.",
+  "关联内容尚未公开，请先发布对应语言版本或移除引用：{path}": "Publish this reference in the same language first or remove it: {path}",
+  "照片检查已过期，请重新检查引用": "The photo review expired. Check usage again.",
+  "未能读取本机照片，请检查浏览器存储权限": "Unable to read local photos. Check browser storage permissions.",
+
+  "站点地址已变化，请刷新并重新确认发布目标": "The site address changed. Refresh and confirm the destination again.",
   "照片 {number}": "Photo {number}",
   "从设备添加照片": "Add photos from device",
   "前移": "Move up",

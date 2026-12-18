@@ -726,8 +726,8 @@ try {
   await screenshot('connection-reload-restored');
   await restartNativeFixture();
   await heading('今天，写点什么？');
-  await page.locator('.thread-composer .composer-more[aria-expanded=false]').click();
   await expandQuickThread(page);
+  await page.locator('.thread-composer .composer-more[aria-expanded=false]').click();
   await page.waitForSelector('.thread-composer .save-button-main');
   assert.equal(await page.$eval('.thread-composer .save-button-main', e => e.textContent), 'Git 分支保存', 'default persists across app restart');
   await page.evaluate(() => [...document.querySelectorAll('.content-row')].find(node => node.textContent.includes('离线文章示例')).click());

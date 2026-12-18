@@ -8,7 +8,7 @@ import { ContentGroupSummary } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
 import { translationLocation } from '../../shared/translation';
 import type { ContentLanguages, Json } from '../../shared/types';
-import { api, errorMessage, session } from '../api';
+import { api, errorMessage } from '../api';
 import { contentLabel, newThread } from '../content-model';
 import { languageName, useTranslation, type Message } from '../i18n';
 import { retainThreadDraft, retargetThreadDraft, type ThreadDraft as Draft } from '../thread-session';
@@ -43,7 +43,8 @@ export default function ThreadComposer(props: Props) {
   const alive = useRef(true);
   const activeDraft = useRef<Draft | undefined>(undefined);
   const recoverable = useRef<Draft[]>([]);
-  const storageKey = `studio-thread-session:${session.value?.identity.method}:${session.value?.identity.id}`;
+  const [threadOwner] = useState(() => saveContext.value.threadOwner);
+  const storageKey = `studio-thread-session:${threadOwner}`;
   const draftsKey = storageKey + ':unsaved';
   function rememberDrafts(next: Draft[]) {
     recoverable.current = next;
@@ -61,7 +62,7 @@ export default function ThreadComposer(props: Props) {
       try {
         const backup = JSON.parse(
           localStorage.getItem(
-            `studio-draft:${session.value?.identity.method}:${session.value?.identity.id}:${document.path}`,
+            `studio-draft:${threadOwner}:${document.path}`,
           ) || 'null',
         );
         if (backup?.values && typeof backup.body === 'string')
@@ -166,7 +167,7 @@ export default function ThreadComposer(props: Props) {
     rememberDrafts(recoverable.current.filter((item) => item.path !== path));
     try {
       localStorage.removeItem(
-        `studio-draft:${session.value?.identity.method}:${session.value?.identity.id}:${path}`,
+        `studio-draft:${threadOwner}:${path}`,
       );
     } catch {
       /* Optional storage. */
@@ -376,7 +377,7 @@ export default function ThreadComposer(props: Props) {
               destructive: true,
               onConfirm: () => {
                 if (activeDraft.current?.path !== path) return;
-                void draftPhotos(JSON.stringify([saveContext.value.scope, path]), [])
+                void draftPhotos(JSON.stringify([threadOwner, path]), [])
                   .then(() => forget(path)).catch(reason => setError(errorMessage(reason)));
               },
             });

@@ -7,6 +7,7 @@ export interface PhotoUpload {
 }
 
 export interface ThreadSubmission {
+  siteAddress: string;
   path: string;
   body: string;
   changes: Record<string, unknown>;
@@ -24,6 +25,7 @@ export interface PublicationReceipt {
 }
 
 export interface MediaReview {
+  expiresAt: number;
   path: string;
   fingerprint: string;
   references: string[];
@@ -33,6 +35,7 @@ export interface MediaReview {
 
 /** Only trusted content services can construct a write set. Never accept this from a client. */
 export interface Publication {
+  dependencies?: string[];
   files: BranchFile[];
   message: string;
   receipt: PublicationReceipt;

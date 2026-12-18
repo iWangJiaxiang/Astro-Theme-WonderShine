@@ -241,7 +241,7 @@ test('persistent workspaces retain offline edits, recover on reopen and synchron
   const path = 'content/threads/day/index.md';
   const name = 'ws-00000000-0000-4000-8000-000000000001.png';
   const receipt = await publishThread(reopened, {
-    path, revision: null, body: '![](' + name + ')',
+    path, siteAddress: '/', revision: null, body: '![](' + name + ')',
     changes: { 'extra.kind': 'thread', 'extra.id': 'day', date: '2025-05-12T10:00:00Z' },
     photos: [{ name, base64: png.toString('base64') }],
   });

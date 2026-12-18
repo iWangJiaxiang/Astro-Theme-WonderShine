@@ -1,5 +1,30 @@
 import type { Json } from '../shared/types';
 
+// Older releases used only the login for thread drafts. Move just those keys
+// once, before the composer mounts. A newer, scoped backup always wins.
+export function scopeThreadDrafts(owner: string, scope: string) {
+  const scoped = JSON.stringify([owner, scope]);
+  const session = 'studio-thread-session:';
+  const draft = 'studio-draft:';
+  try {
+    for (const key of Object.keys(localStorage)) {
+      let prefix: string;
+      if (key === session + owner || key === session + owner + ':unsaved') prefix = session;
+      else if (key.startsWith(draft + owner + ':content/threads/')) prefix = draft;
+      else continue;
+      const target = prefix + scoped + key.slice(prefix.length + owner.length);
+      const value = localStorage.getItem(key);
+      if (value === null || localStorage.getItem(target) !== null) continue;
+      localStorage.setItem(target, value);
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // The editor reports storage errors when saving a new backup.
+  }
+  return scoped;
+}
+
+
 export interface ThreadDraft { path: string; initial?: Record<string, Json>; initialBody?: string }
 export interface EditorDraft { initial: Record<string, Json>; initialBody: string }
 

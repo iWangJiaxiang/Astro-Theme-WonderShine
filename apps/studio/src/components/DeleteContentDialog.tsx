@@ -4,6 +4,7 @@ import { translationLocation } from '../../shared/translation';
 import type { Article, ContentLanguages, DocumentVersion } from '../../shared/types';
 import { api, ApiError, errorMessage, session } from '../api';
 import { contentLabel } from '../content-model';
+import { saveContext } from '../save-preferences';
 import { forgetDeletedContent } from '../deleted-content';
 import { languageName, useTranslation, type Message } from '../i18n';
 import Modal from './Modal';
@@ -33,6 +34,7 @@ export default function DeleteContentDialog(props: Props) {
     [versions, setVersions] = useState<DocumentVersion[]>([]);
   const path = props.path,
     expectedRevision = props.revision;
+  const [threadOwner] = useState(() => saveContext.value.threadOwner);
   const [deletionIdentity] = useState(() => session.value?.identity);
   const title = props.title?.trim() || loadedTitle || t('未命名内容');
   const busy = loading || deleting;
@@ -118,7 +120,7 @@ export default function DeleteContentDialog(props: Props) {
       }
       try {
         if (deletionIdentity) {
-          for (const removed of paths) forgetDeletedContent(localStorage, deletionIdentity, removed);
+          for (const removed of paths) forgetDeletedContent(localStorage, deletionIdentity, removed, threadOwner);
         }
       } catch {
         /* localStorage itself can be inaccessible. */

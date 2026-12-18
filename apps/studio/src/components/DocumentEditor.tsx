@@ -363,9 +363,10 @@ export default function DocumentEditor(props: Props) {
     />
   );
   const [scope] = useState(() => saveContext.value.scope);
+  const [threadOwner] = useState(() => saveContext.value.threadOwner);
   const siteAddress = saveContext.value.siteAddress;
-  const consentKey = 'studio.publish-consent:' + JSON.stringify([scope, siteAddress]);
-  const photoKey = JSON.stringify([scope, props.path]);
+  const consentKey = 'studio.publish-consent:' + JSON.stringify([threadOwner, siteAddress]);
+  const photoKey = JSON.stringify([threadOwner, props.path]);
   const publication = usePublication(props.embedded || !props.path.startsWith('content/threads/') ? '' : props.path);
   const photoInput = useRef<HTMLInputElement>(null);
 
@@ -664,7 +665,11 @@ export default function DocumentEditor(props: Props) {
       update({ choicesLoading: false });
     }
   }
-  const [draftPrefix] = useState(() => `studio-draft:${session.value?.identity.method}:${session.value?.identity.id}:`);
+  const [draftPrefix] = useState(() => {
+    const identity = session.value?.identity;
+    const key = isThread ? saveContext.value.threadOwner : identity?.method + ':' + identity?.id;
+    return 'studio-draft:' + key + ':';
+  });
   function storageKey() {
     return draftPrefix + runtime.path;
   }
@@ -806,8 +811,12 @@ export default function DocumentEditor(props: Props) {
         update({ baseline: JSON.parse(JSON.stringify(live.current.values)) });
       }
       if (isThread && typeof indexedDB !== 'undefined') {
-        const photos = await draftPhotos(photoKey);
-        if (runtime.alive) update({ photos });
+        try {
+          const photos = await draftPhotos(photoKey);
+          if (runtime.alive) update({ photos });
+        } catch {
+          update({ message: '未能读取本机照片，请检查浏览器存储权限' });
+        }
       }
       update({ pristineValues: JSON.stringify(live.current.values) });
       try {
@@ -942,8 +951,7 @@ export default function DocumentEditor(props: Props) {
       forget,
       hasUnsavedSettings: () => live.current.settingsDirty,
       save,
-      isBusy: () =>
-        live.current.busy || live.current.translating || live.current.creatingTopic || live.current.assistantWorking,
+      isBusy: () => working,
       draft: () => {
         flush();
         return {
@@ -1152,7 +1160,8 @@ export default function DocumentEditor(props: Props) {
       changes.layout = 'collection-content';
     }
     const submittedBody = live.current.body;
-    const submittedValues = JSON.parse(JSON.stringify(live.current.values));
+    const originalValues = JSON.stringify(live.current.values);
+    const submittedValues = JSON.parse(originalValues);
     // Keep the previous publication state in recovery backups until the write succeeds.
     if (options.draft !== undefined) submittedValues.draft = options.draft;
     const submittedTerms: Record<string, string[]> = {};
@@ -1171,26 +1180,31 @@ export default function DocumentEditor(props: Props) {
         const photos = live.current.photos;
         const images = photos.map(photo => '![](' + photo.name + ')').join('\n\n');
         const receipt = await api<PublicationReceipt>('/thread/publish', 'POST', {
-          path: savePath, photos, newTerms: submittedTerms, revision: live.current.revision,
+          path: savePath, siteAddress, photos, newTerms: submittedTerms, revision: live.current.revision,
           changes: { ...changes, draft: false, ...(submissionDate && { date: submissionDate }) },
           body: images ? [submittedBody, images].filter(Boolean).join('\n\n') : submittedBody,
         });
-        rememberPublication(scope, receipt);
+        rememberPublication(threadOwner, receipt);
         invalidateMediaListing();
         if (!runtime.alive || owner !== session.value?.identity.id || scope !== saveContext.value.scope) return true;
         if (live.current.body !== submittedBody || live.current.photos !== photos ||
+            JSON.stringify(live.current.values) !== originalValues ||
             submittedDateEdits !== live.current.dateEdits) {
           update({ message: '已发送上一版，新的修改仍在本机' });
           return true;
         }
         if (photos.length) await draftPhotos(photoKey, []).catch(() => {});
+        if (!runtime.alive || scope !== saveContext.value.scope) return true;
         update({ photos: [] });
         discardBackup();
         props.onSaved?.(savePath);
         if (props.onPublished) props.onPublished(savePath);
         else {
+          const restoreRich = live.current.mode === 'rich';
+          if (restoreRich) destroyEditor(false);
           await loadDocument(true);
-          update({ message: '已发送，尚未确认上线' });
+          if (runtime.alive && live.current.ready && restoreRich) await changeMode('rich');
+          update({ message: receipt.refreshRequired ? '已发送，本机内容待刷新' : '已发送，尚未确认上线' });
         }
         return true;
       }
@@ -1802,6 +1816,7 @@ export default function DocumentEditor(props: Props) {
         </GitFailure>
       ) : null}
       {snapshot.message && !snapshot.publishing ? (
+        snapshot.message === '未能读取本机照片，请检查浏览器存储权限' ||
         snapshot.message === '浏览器草稿备份不可用，请及时保存或下载。' ||
         snapshot.message === '内容已保存，但时间信息刷新失败。重新打开可查看。' ? (
           <ErrorNotice source="DocumentEditor" message={snapshot.message} />
