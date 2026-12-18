@@ -545,9 +545,11 @@ export default function DocumentEditor(props: Props) {
   const isTopic = props.path.startsWith('content/topics/');
   const isLocalized = isThread || isTopic;
   const supportsTranslation = /^content\/(articles|pages|collections|threads|topics)\//.test(props.path);
-  const working =
-    live.current.readingPhotos ||
-    live.current.busy || live.current.translating || live.current.creatingTopic || live.current.assistantWorking;
+  function isBusy() {
+    const state = live.current;
+    return state.readingPhotos || state.busy || state.translating || state.creatingTopic || state.assistantWorking;
+  }
+  const working = isBusy();
   useEffect(() => props.onPhotos?.(snapshot.photos.length), [snapshot.photos.length]);
   const wasWorking = useRef(false);
   useLayoutEffect(() => {
@@ -924,6 +926,28 @@ export default function DocumentEditor(props: Props) {
   function readRichSoon() {
     richSync.schedule();
   }
+  async function finishLocalDraft(discard: boolean) {
+    flush();
+    if (isBusy()) return false;
+    if (!discard) {
+      if (live.current.backupCurrent) return true;
+      update({ error: live.current.recovery ? '发现本地草稿备份。' : '浏览器草稿备份不可用，请及时保存或下载。' });
+      return false;
+    }
+    if (live.current.photos.length) {
+      update({ busy: true });
+      try {
+        await draftPhotos(photoKey, []);
+      } catch (error) {
+        update({ error: errorMessage(error) });
+        return false;
+      } finally {
+        update({ busy: false });
+      }
+    }
+    forget();
+    return true;
+  }
   function forget() {
     runtime.forgotten = true;
     destroyEditor(false);
@@ -951,7 +975,8 @@ export default function DocumentEditor(props: Props) {
       forget,
       hasUnsavedSettings: () => live.current.settingsDirty,
       save,
-      isBusy: () => working,
+      isBusy,
+      finishLocalDraft: isThread && derived.canPublishThread ? finishLocalDraft : undefined,
       draft: () => {
         flush();
         return {
@@ -960,7 +985,7 @@ export default function DocumentEditor(props: Props) {
         };
       },
     }),
-    [editorId, snapshot.choicesLoading, snapshot.loading, working, props.initial],
+    [editorId, snapshot.choicesLoading, snapshot.loading, working, props.initial, derived.canPublishThread],
   );
   function attachSource(field: HTMLTextAreaElement | null) {
     sourceElement.current = field;

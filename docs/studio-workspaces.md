@@ -144,7 +144,7 @@ The composer keeps text backups in local storage and new photos in IndexedDB on 
 
 Open the photo in the library and check its usage. Studio scans Markdown including drafts and translations, site configuration, configured language data, friend lists and this browser's document backups. External sites, custom templates and other devices' private drafts may also reference the image. The five-minute review from `POST /api/media/references` is checked again on `POST /api/media/delete`. A new reference or different file contents block deletion.
 
-Git sends only the selected deletion and retains the old file in history. Folder-only workspaces keep a backup under `.studio-history/deleted-media` on the server or `deleted-media` in the native workspace state directory. Keep server backups private and outside deployment artifacts. To recover, restore the image to its original path after checking for name conflicts. Update the published site separately. History, caches and external copies may persist.
+Git sends only the selected deletion and retains the old file in history. Folder-only workspaces keep a backup under `STUDIO_STATE_DIR/deleted-media/<id>/<original path>` on the server or `deleted-media` in the native workspace state directory. Keep server backups private and outside deployment artifacts. To recover, restore the image to its original path after checking for name conflicts. Update the published site separately. History, caches and external copies may persist.
 
 ## Mobile workspace synchronization
 

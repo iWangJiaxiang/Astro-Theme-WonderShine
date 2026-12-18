@@ -7,7 +7,7 @@ import { lstat, mkdir, readFile, readdir, realpath, rename, rm, rmdir, writeFile
 import { dirname, join, resolve } from 'node:path';
 import { StudioError } from './errors.js';
 import { contentRevisions, type RevisionRegistry, type SnapshotRevisionStrategy } from '../core/revision.js';
-import { DiskRevisionStore } from './revision-store.js';
+import { DiskRevisionStore, ensurePrivateDirectory } from './revision-store.js';
 
 export const revisionOf = (text: string) => createHash('sha256').update(text).digest('hex');
 export { validatePath, validateRepositoryPath } from '../shared/repository.js';
@@ -29,7 +29,12 @@ export function decodeRepositoryText(bytes: Uint8Array): string {
 
 export class LocalRepository implements Repository {
   readonly mode = 'local';
-  constructor(public root: string, private snapshotRevisions?: SnapshotRevisionStrategy, private revisions?: RevisionRegistry) {
+  constructor(
+    public root: string,
+    private snapshotRevisions?: SnapshotRevisionStrategy,
+    private revisions?: RevisionRegistry,
+    private readonly deletedMedia = resolve(root) + '.studio-deleted-media',
+  ) {
     // Explicit in-memory injection is reserved for adapters/tests. Node defaults
     // must work across workers and restarts, including direct constructor users.
     if (!snapshotRevisions && !revisions) this.snapshotRevisions = new DiskRevisionStore(root);
@@ -104,11 +109,17 @@ export class LocalRepository implements Repository {
     try { await mkdir(lock, { mode: 0o700 }); }
     catch { throw new StudioError(423, '工作区正在保存或同步，请稍后重试'); }
     try {
-      const file = await this.checkedLocation(path);
-      const history = await this.checkedLocation('.studio-history/deleted-media');
-      await mkdir(history, { recursive: true, mode: 0o700 });
       await guard(this);
-      await rename(file, join(history, randomUUID() + '-' + path.split('/').pop()));
+      const photo = await this.readMedia(path);
+      if (!photo) throw new StudioError(404, '仓库中未找到这张图片，请刷新媒体库');
+
+      // The private state and mounted site may live on different NAS volumes.
+      // Preserve the original relative path and flush before removing the source.
+      const backup = join(this.deletedMedia, randomUUID(), path);
+      await ensurePrivateDirectory(await realpath(this.root), dirname(backup));
+      await writeFile(backup, photo.data, { mode: 0o600, flag: 'wx', flush: true });
+      await guard(this);
+      await rm(await this.checkedLocation(path));
     } finally {
       await rmdir(lock);
     }

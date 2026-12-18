@@ -61,9 +61,7 @@ export default function ThreadComposer(props: Props) {
     if (!snapshot)
       try {
         const backup = JSON.parse(
-          localStorage.getItem(
-            `studio-draft:${threadOwner}:${document.path}`,
-          ) || 'null',
+          localStorage.getItem(`studio-draft:${threadOwner}:${document.path}`) || 'null',
         );
         if (backup?.values && typeof backup.body === 'string')
           snapshot = {
@@ -166,13 +164,12 @@ export default function ThreadComposer(props: Props) {
   function forget(path: string) {
     rememberDrafts(recoverable.current.filter((item) => item.path !== path));
     try {
-      localStorage.removeItem(
-        `studio-draft:${threadOwner}:${path}`,
-      );
+      localStorage.removeItem(`studio-draft:${threadOwner}:${path}`);
     } catch {
       /* Optional storage. */
     }
     if (document?.path !== path) return;
+    setWorking(false);
     // Suppress the old editor's unmount flush before replacing its session pointer.
     editor.current?.forget();
     changed(false);

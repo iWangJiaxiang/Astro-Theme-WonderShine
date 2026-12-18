@@ -44,6 +44,11 @@ async function directoryPath(path: string, create = false): Promise<void> {
     if (!info.isDirectory() || info.isSymbolicLink() || current === absolute && !privateMode(info)) throw unavailable();
   }
 }
+export async function ensurePrivateDirectory(checkout: string, directory: string) {
+  assertRevisionDirectoryOutside(checkout, directory);
+  await directoryPath(directory, true);
+}
+
 async function ordinaryFile(path: string): Promise<boolean> {
   try {
     const info = await lstat(path);

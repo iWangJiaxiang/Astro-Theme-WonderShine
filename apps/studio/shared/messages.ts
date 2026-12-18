@@ -12,6 +12,7 @@ export const singularEnglish: Record<string, string> = {
 };
 
 export const english: Record<string, string> = {
+  "存到本机并返回": "Save on device and go back",
   "站点已关闭动态，请先启用动态再发布": "Enable posts on this site before publishing.",
   "关联内容尚未公开，请先发布对应语言版本或移除引用：{path}": "Publish this reference in the same language first or remove it: {path}",
   "照片检查已过期，请重新检查引用": "The photo review expired. Check usage again.",

@@ -32,7 +32,11 @@ export default function HeaderPublish({ disabled }: { disabled: boolean }) {
       if (!document.querySelector('.publish-dialog[open]')) refresh();
     }
     checkStatus.current = refresh;
-    const stopWrites = subscribeWrites(() => { const write=workspaceWrite;
+    const stopWrites = subscribeWrites(() => {
+      const write = workspaceWrite;
+      // Isolated publications preserve unrelated pending edits. A second full
+      // checkout scan on the phone would only rediscover the same pending set.
+      if (write?.path === '/thread/publish' || write?.path === '/media/references') return;
       if (write?.path === '/workspace/publish' || write?.path === '/workspace/sync') {
         ++sequence;
         clearTimeout(timer);
