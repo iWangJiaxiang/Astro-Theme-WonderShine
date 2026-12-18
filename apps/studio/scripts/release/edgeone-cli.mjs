@@ -55,8 +55,9 @@ export function canRetryMakers(stage, details) {
   // Once creation may have started a timeout can mean a lost acknowledgement.
   if (!['link', 'project lookup', 'API validation', 'project resolved', 'COS upload', 'COS transfer'].includes(stage)) return false;
   if (details.some(detail => /rejected|mismatch|quota|not found|HTTP 40[13]/.test(detail))) return false;
+  // The Makers gateway can time out with HTTP 522 before link emits any JSON.
   return details.some(detail => transient.test(detail) ||
-    /network timeout|project lookup failed|HTTP (408|429|502|503|504)/.test(detail));
+    /network timeout|project lookup failed|HTTP (408|429|502|503|504|522|524)/.test(detail));
 }
 
 export async function runMakers(command, args) {

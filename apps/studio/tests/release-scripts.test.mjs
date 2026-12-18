@@ -398,4 +398,9 @@ test('Makers diagnostics never forward signed URLs, token values or arbitrary CL
   assert.equal(canRetryMakers('create deployment', details), false);
   assert.equal(canRetryMakers('poll deployment', details), false);
   assert.equal(canRetryMakers('link', ['HTTP 403', 'project lookup failed']), false);
+  const timeout = diagnoseMakersLine('Request failed with status code 522');
+  assert.deepEqual(timeout, ['HTTP 522']);
+  assert.equal(canRetryMakers('link', [...timeout, 'no JSON report']), true);
+  assert.equal(canRetryMakers('create deployment', timeout), false);
+  assert.equal(canRetryMakers('poll deployment', timeout), false);
 });
