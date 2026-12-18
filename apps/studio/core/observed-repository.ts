@@ -88,6 +88,11 @@ export function observeRepository(repository: Repository, listener: RepositoryMu
   }
 
   return new Proxy(repository, { get(target, property) {
+    if (property === 'publishSelection' && target.publishSelection) {
+      const publish = target.publishSelection.bind(target);
+      return (prepare: import('../shared/publication.js').PreparePublication) =>
+        mutate('sync', undefined, () => publish(prepare));
+    }
     if (property === 'write') return write;
     if (property === 'writeBatch') return writeBatch;
     const value = Reflect.get(target, property, target);

@@ -1,6 +1,7 @@
+import { reviewPhoto, deletePhoto } from '../core/media-delete.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, symlink, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { LocalRepository } from '../server/repository.js';
@@ -28,6 +29,32 @@ test('media scan and reads preserve binary images, isolate scope and reject syml
   await assert.rejects(() => repo.readMedia('public/img/linked.png'), /符号链接/);
   await assert.rejects(() => repo.readMedia('content/articles/linked/中文 配图.PNG'), /符号链接/);
   for (const path of ['.env', 'config.toml', '../secret.png', 'public/../config.png', 'public/.secrets.png', 'public/img/a%2f.png', 'public/img/a.svg?x=1', 'public/img/settings.json', 'other/image.png']) assert.throws(() => validateMediaPath(path));
+});
+
+test('folder deletion rechecks translated drafts and requires a private backup outside the site', async t => {
+  const base = await mkdtemp(join(tmpdir(), 'studio-photo-'));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const site = join(base, 'site');
+  const file = 'public/uploads/photo.png';
+  const draft = 'content/custom/index.en.md';
+  await mkdir(join(site, 'public/uploads'), { recursive: true });
+  await mkdir(join(site, 'content/custom'), { recursive: true });
+  await writeFile(join(site, 'config.toml'), 'default_language="zh"\n[languages.en]\n');
+  await writeFile(join(site, file), 'original');
+  const repository = new LocalRepository(site);
+  const review = await reviewPhoto(repository, file, 'owner');
+  await writeFile(join(site, draft), '+++\ndraft=true\n+++\n![](/uploads/photo.png?v=1)');
+  await assert.rejects(deletePhoto(repository, review, 'owner'), /仍在使用/);
+  await rm(join(site, draft));
+  const backups = site + '.studio-deleted-media';
+  await writeFile(backups, 'blocked');
+  await assert.rejects(deletePhoto(repository, review, 'owner'));
+  assert.equal(await readFile(join(site, file), 'utf8'), 'original');
+  await rm(backups);
+  await deletePhoto(repository, review, 'owner');
+  assert.equal(await repository.readMedia(file), null);
+  const [id] = await readdir(backups);
+  assert.equal(await readFile(join(backups, id, file), 'utf8'), 'original');
 });
 
 test('media paths respect global and colocated field semantics', () => {

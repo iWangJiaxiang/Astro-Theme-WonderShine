@@ -214,7 +214,7 @@ export class ContentService {
     const doc = splitDocument(file.text);
     return { ...file, body: doc.body, metadata: asJson(formDocumentMetadata(doc.header, doc.metadata)) as Record<string, Json> };
   }
-  async saveDocument(path: string, changes: unknown, body: string, revision: string | null, saveMode?: unknown, newTerms?: unknown) {
+  async saveDocument(path: string, changes: unknown, body: string, revision: string | null, saveMode?: unknown, newTerms?: unknown, persist: typeof saveBatch = saveBatch) {
     validateSaveMode(this.repository, saveMode);
     documentPath(path); validateChanges(changes, documentFields);
     if (typeof body !== 'string') throw new StudioError(400, '正文必须是文本');
@@ -309,7 +309,7 @@ export class ContentService {
     const sections = await localeSectionWrites(this.repository, path);
     const documents = [{ path, text, expectedRevision: revision || null }, ...sections.entries];
     const terms = await prepareDocumentTerms(this.repository, documents, newTerms, saveMode === 'branch');
-    const saved = await saveBatch(this.repository, [...documents, ...(routes?.entries ?? []), ...terms.entries], async repository => {
+    const saved = await persist(this.repository, [...documents, ...(routes?.entries ?? []), ...terms.entries], async repository => {
       await terms.guard?.(repository);
       await sections.guard(repository);
       await routes?.guard(repository);

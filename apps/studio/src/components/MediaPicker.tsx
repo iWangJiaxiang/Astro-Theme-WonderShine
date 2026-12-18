@@ -12,6 +12,7 @@ type Props = {
   selected: string;
   returnFocus?: HTMLElement;
   svgOnly: boolean;
+  existingOnly?: boolean;
   onSelect?(item: MediaItem, value: string): void;
   onClose?(): void;
 };
@@ -69,6 +70,7 @@ export default function MediaPicker(props: Props) {
             {
               <MediaBrowser
                 mode={props.mode}
+                existingOnly={props.existingOnly}
                 documentPath={props.documentPath}
                 selected={pending?.item.path || ''}
                 current={props.selected}

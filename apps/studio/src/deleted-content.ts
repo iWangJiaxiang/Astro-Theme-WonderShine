@@ -9,8 +9,8 @@ function matchesPath(value: unknown, path: string): boolean {
 
 // Run only after a successful repository deletion. Each operation is independent:
 // unavailable browser storage must not turn an already-completed deletion into an error.
-export function forgetDeletedContent(storage: DraftStorage, identity: DraftIdentity, path: string): void {
-  const owner = `${identity.method}:${identity.id}`;
+export function forgetDeletedContent(storage: DraftStorage, identity: DraftIdentity, path: string, threadOwner?: string): void {
+  const owner = path.startsWith('content/threads/') && threadOwner ? threadOwner : `${identity.method}:${identity.id}`;
   const sessionKey = `studio-thread-session:${owner}`;
   try { storage.removeItem(`studio-draft:${owner}:${path}`); } catch { /* Storage can be unavailable. */ }
   try {

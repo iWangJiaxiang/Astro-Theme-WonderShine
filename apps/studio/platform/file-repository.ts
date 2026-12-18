@@ -158,6 +158,20 @@ export class FileRepository implements Repository {
     validateMediaPath(path); const bytes = await this.bytes(path, MAX_UPLOAD_SIZE);
     return bytes ? { data: bytes, mime: imageMime(path)! } : null;
   }
+  async removeLocalPhoto(path: string, guard: WriteGuard) {
+    validateMediaPath(path);
+    return withWorkspaceLock(this.root, async () => {
+      await this.assertWritable();
+      await guard(this);
+      const photo = await this.readMedia(path);
+      if (!photo) throw new StudioError(404, '仓库中未找到这张图片，请刷新媒体库');
+      const backup = this.stateRoot + '/deleted-media';
+      await ensureDirectory(this.files, backup);
+      await this.files.writeFile(backup + '/' + crypto.randomUUID() + '-' + path.split('/').pop(), photo.data);
+      await guard(this);
+      await this.files.unlink(await this.safe(path));
+    });
+  }
   async uploadMedia(directory: string, name: string, data: Uint8Array): Promise<MediaUploadResult> {
     validateUpload(directory, name, data);
     return withWorkspaceLock(this.root, async () => {

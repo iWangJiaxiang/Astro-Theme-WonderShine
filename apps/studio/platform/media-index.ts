@@ -122,6 +122,20 @@ export function createNativeMediaIndex(repository: Repository & Pick<FileReposit
     repository: new Proxy(repository, {
       get(target, property) {
         if (property === 'workspace') return indexedWorkspace;
+        if (property === 'publishSelection' && target.publishSelection) {
+          const publish = target.publishSelection.bind(target);
+          return (prepare: import('../shared/publication').PreparePublication) => serialize(async () => {
+            await invalidate();
+            return publish(prepare);
+          });
+        }
+        if (property === 'removeLocalPhoto' && target.removeLocalPhoto) {
+          const remove = target.removeLocalPhoto.bind(target);
+          return (path: string, guard: import('../shared/repository').WriteGuard) => serialize(async () => {
+            await invalidate();
+            return remove(path, guard);
+          });
+        }
         if (property === 'listMedia') return listMedia;
         if (property === 'uploadMedia') return uploadMedia;
         const value = Reflect.get(target, property, target);

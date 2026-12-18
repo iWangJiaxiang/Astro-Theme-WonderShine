@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { articleBundle, filenameInfo, localizedArticlePath } from './article-paths';
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -201,14 +202,18 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
   const collectionSections: CollectionSections = new Map();
   const sources = await Promise.all(markdownFiles.map(async filename => {
     const relativePath = path.relative(contentRoot, filename).split(path.sep).join('/');
-    const { data: frontmatter, body } = parseFrontmatter(await readFile(filename, 'utf8'), relativePath);
+    const source = await readFile(filename, 'utf8');
+    const { data: frontmatter, body } = parseFrontmatter(source, relativePath);
+    const publicationDigest = relativePath.startsWith('threads/')
+      ? createHash('sha256').update(source.replace(/\r\n/g, '\n')).digest('hex')
+      : undefined;
     const info = filenameInfo(relativePath, languages, defaultLanguage);
     if (info.stem.startsWith('collections/') && info.stem.endsWith('/_index')) {
       collectionSections.set(relativePath, frontmatter);
     }
-    return { relativePath, frontmatter, body, info };
+    return { relativePath, frontmatter, body, info, publicationDigest };
   }));
-  const all: Document[] = sources.map(({ relativePath, frontmatter, body, info }) => {
+  const all: Document[] = sources.map(({ relativePath, frontmatter, body, info, publicationDigest }) => {
     const basename = path.posix.basename(info.stem);
     const isSection = basename === '_index';
     const isBundle = basename === 'index';
@@ -248,7 +253,7 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
       taxonomies[name] = Array.isArray(values) ? values.map(String) : [];
     }
     return {
-      id: String(frontmatter.extra?.id || info.group), relativePath, path: publicPath, url: publicPath,
+      id: String(frontmatter.extra?.id || info.group), relativePath, publicationDigest, path: publicPath, url: publicPath,
       lang: info.lang, title: String(frontmatter.title || ''), description: String(frontmatter.description || '').trim(),
       date, updated: dateValue(frontmatter.updated, 'updated', relativePath), draft: Boolean(frontmatter.draft),
       extra: frontmatter.extra || {}, taxonomies, body, html: '', toc: [], aliases: (frontmatter.aliases || []).map((alias: string) => {

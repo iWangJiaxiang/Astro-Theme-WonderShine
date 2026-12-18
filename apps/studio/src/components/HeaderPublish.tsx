@@ -32,7 +32,11 @@ export default function HeaderPublish({ disabled }: { disabled: boolean }) {
       if (!document.querySelector('.publish-dialog[open]')) refresh();
     }
     checkStatus.current = refresh;
-    const stopWrites = subscribeWrites(() => { const write=workspaceWrite;
+    const stopWrites = subscribeWrites(() => {
+      const write = workspaceWrite;
+      // Isolated publications preserve unrelated pending edits. A second full
+      // checkout scan on the phone would only rediscover the same pending set.
+      if (write?.path === '/thread/publish' || write?.path === '/media/references') return;
       if (write?.path === '/workspace/publish' || write?.path === '/workspace/sync') {
         ++sequence;
         clearTimeout(timer);
@@ -61,12 +65,12 @@ export default function HeaderPublish({ disabled }: { disabled: boolean }) {
         className="header-publish"
         icon="upload"
         disabled={disabled}
-        aria-label={t('发布')}
-        title={t('发布')}
+        aria-label={t('发布全部更改')}
+        title={t('发布全部更改')}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <span>{t('发布')}</span>
+        <span>{t('发布全部更改')}</span>
       </Action>
     )}
     {open && <WorkspacePanel publishWorkspace onClose={() => { setOpen(false); checkStatus.current(); }} />}

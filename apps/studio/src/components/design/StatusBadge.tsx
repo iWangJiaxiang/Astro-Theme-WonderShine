@@ -9,6 +9,8 @@ import './status.css';
 const colors = { success: 'green', draft: 'amber', ready: 'blue', review: 'purple', alert: 'red', neutral: 'gray' } as const;
 
 const statuses = {
+  上线待确认: { tone: 'neutral', icon: 'clock' },
+  已上线: { tone: 'success', icon: 'check' },
   已发布: { tone: 'success', icon: 'check' },
   草稿: { tone: 'draft', icon: 'pen' },
   可发布: { tone: 'ready', icon: 'upload' },
@@ -22,7 +24,7 @@ const statuses = {
   未保存: { tone: 'draft', icon: 'clock' },
   有未保存的更改: { tone: 'draft', icon: 'clock' },
   '保存后转为草稿': { tone: 'draft', icon: 'clock' },
-  '保存后设为已发布': { tone: 'ready', icon: 'clock' },
+  '保存后设为可发布': { tone: 'ready', icon: 'clock' },
   '已在此浏览器备份': { tone: 'neutral', icon: 'file' },
   '正在保存…': { tone: 'ready', icon: 'sync' },
 } as const;

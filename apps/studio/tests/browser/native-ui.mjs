@@ -298,7 +298,7 @@ try {
         if (args.job.action === 'checkRemote' && args.profile.url === mobile.url) assert.equal(args.password, 'fixture-token');
         if (args.profile.url === githubRemote || args.profile.url === cnbRemote) {
           const cloning = args.job.action === 'open' && args.job.clone;
-          if (cloning || ['checkRemote', 'sync', 'publish'].includes(args.job.action)) {
+          if (cloning || ['checkRemote', 'sync', 'publish', 'publishSelection'].includes(args.job.action)) {
             assert.ok(args.password === 'oauth-fixture-token', 'Git uses the authorized account');
           }
           args = { ...args, profile: { ...args.profile, url: mobile.url } };
@@ -567,16 +567,16 @@ try {
   const localThread = '本地发布状态验收';
   await page.type(threadInput, localThread);
   await page.click('.thread-composer .studio-save-bar[data-active] .save-button-main');
-  await page.click('.composer-tools > button[aria-expanded=false]');
   const expectThreadStatus = async status => {
     await page.waitForFunction((text, expected) => [...document.querySelectorAll('.content-row')].some(row =>
       row.textContent.includes(text) && row.querySelector('.badge')?.textContent === expected), {}, localThread, status);
   };
   await expectThreadStatus('草稿');
+  await page.locator('.thread-composer .composer-more[aria-expanded=false]').click();
   await click('设为可发布');
   await expectThreadStatus('可发布');
   assert.match(await page.$eval('.thread-composer .notice.success', node => node.textContent), /已保存到本地工作区，站点构建并部署后可见/);
-  assert.equal(await page.$eval('.thread-composer .save-button-main', button => button.textContent), '保存更改');
+  assert.equal(await page.$eval('.thread-composer .save-button-main', button => button.textContent), '保存到工作区');
   console.log('PASS: local thread draft, ready-to-publish badge and deployment notice.');
   await page.$$eval('.content-row', (rows, text) => rows.find(row => row.textContent.includes(text)).click(), localThread);
   await click('编辑动态');
@@ -726,6 +726,8 @@ try {
   await screenshot('connection-reload-restored');
   await restartNativeFixture();
   await heading('今天，写点什么？');
+  await expandQuickThread(page);
+  await page.locator('.thread-composer .composer-more[aria-expanded=false]').click();
   await page.waitForSelector('.thread-composer .save-button-main');
   assert.equal(await page.$eval('.thread-composer .save-button-main', e => e.textContent), 'Git 分支保存', 'default persists across app restart');
   await page.evaluate(() => [...document.querySelectorAll('.content-row')].find(node => node.textContent.includes('离线文章示例')).click());
@@ -1103,7 +1105,7 @@ try {
     return icon.right <= label.left + 1 && Math.abs(icon.top + icon.height / 2 - label.top - label.height / 2) < 2;
   }), 'The mobile tag label is aligned to the right of its icon');
   await page.type('.thread-composer textarea', 'Phone publication fixture');
-  await page.click('.composer-tools > button[aria-expanded=false]');
+  await page.click('.composer-tools .composer-more[aria-expanded=false]');
   const inspectionsBeforeReview = gitInspections;
   await page.evaluate(() => {
     window.gitFrames = { count: 0, longest: 0 };
@@ -1118,22 +1120,16 @@ try {
     requestAnimationFrame(tick);
   });
   await page.locator('.thread-composer .composer-send').click();
-  await page.waitForSelector('dialog.publish-dialog[open] ul li');
-  const frames = await page.evaluate(() => { const result = window.gitFrames; delete window.gitFrames; return result; });
-  assert.ok(gitInspections > inspectionsBeforeReview, 'The mobile review runs in the linked libgit2 engine');
-  assert.ok(frames.count >= 2 && frames.longest < 1000, 'The WebView must keep drawing frames during Git review: ' + JSON.stringify(frames));
-  console.log('Mobile Git review with 128 tracked assets:', JSON.stringify(frames));
-  assert.ok(await page.$('.composer-tools > button[aria-expanded=true]'), 'Review preserves the open properties');
+  await page.waitForSelector('dialog.publish-dialog[open] .publish-later');
+  assert.ok(await page.$('.composer-tools .composer-more[aria-expanded=true]'), 'Review preserves the open properties');
   assert.equal(await page.$('.thread-composer .notice.success'), null, 'The review is the active save feedback');
-  await page.$eval('.publish-dialog > details', node => { node.open = true; });
-  await page.$eval('.publish-credential', node => { node.open = true; });
   await screenshot('phone-publish-review', false);
   assert.ok(await page.$eval('.publish-dialog', node => node.scrollWidth <= node.clientWidth));
-  assert.ok(await page.$eval('.publish-credential input', node => node.getBoundingClientRect().height >= 44));
   await auditNativePage('publish-review');
   await click('稍后');
   assert.equal(await page.$('dialog.publish-dialog[open]'), null);
   assert.equal(await page.$eval('.thread-composer textarea', input => input.value), 'Phone publication fixture');
+  assert.equal(phoneGit('status', '--porcelain'), '', 'Postponing leaves the checkout untouched');
   const scansBeforePublish = worktreeScans;
   await page.locator('.thread-composer .composer-send').click();
   await page.waitForFunction(() => document.querySelector('.publish-actions .primary')?.textContent === '确认发布');
@@ -1141,12 +1137,13 @@ try {
   assert.equal(execFileSync('git', [...remoteArgs, 'log', '-1', '--format=%s', 'release/blog']).toString().trim(), 'initial');
   allowCloneHttp = true;
   await click('确认发布');
-  await page.waitForSelector('dialog.publish-dialog[open] [role=status]');
-  await page.waitForFunction(() => document.querySelector('.publish-dialog h2')?.textContent === '动态已发送到仓库');
+  await page.waitForFunction(() => document.querySelector('.thread-composer [role=status]')?.textContent.includes('已发送'));
+  const frames = await page.evaluate(() => { const result = window.gitFrames; delete window.gitFrames; return result; });
+  assert.ok(gitInspections > inspectionsBeforeReview, 'Mobile publishing inspects the native workspace');
+  assert.ok(frames.count >= 2 && frames.longest < 1000, 'Keep drawing during publication: ' + JSON.stringify(frames));
   assert.match(execFileSync('git', [...remoteArgs, 'grep', '-l', 'Phone publication fixture', 'release/blog', '--', 'content/threads']).toString(), /index.*\.md/);
   assert.equal(worktreeScans - scansBeforePublish, 1, 'An uninterrupted mobile publish visits unrelated tracked assets only during initial discovery');
   console.log('Mobile publish worktree scans:', worktreeScans - scansBeforePublish);
-  await click('完成');
   await page.waitForFunction(() => document.querySelector('.thread-composer textarea')?.value === '' && document.querySelector('.composer-initial-language'));
   await screenshot('phone-composer-after-publish', false);
   const syncArticle = 'content/articles/quick-sync-fixture/index.md';
@@ -1286,16 +1283,16 @@ try {
     await page.waitForSelector('.thread-composer textarea');
     await expandQuickThread(page);
     await page.type('.thread-composer textarea', 'CNB publication after reauthorization');
-    await page.click('.composer-tools > button[aria-expanded=false]');
+    await page.click('.composer-tools .composer-more[aria-expanded=false]');
     await page.locator('.thread-composer .composer-send').click();
     await click('确认发布');
-    await page.waitForSelector('.publish-dialog .account-reauthorize button');
+    await page.waitForSelector('.thread-composer .account-reauthorize button');
     await screenshot('cnb-publish-expired', false);
     await startReauthorization();
     await screenshot('cnb-publish-device-authorization', false);
     await page.keyboard.press('Escape');
     await page.waitForSelector('.oauth-dialog', { hidden: true });
-    assert.ok(await page.$('.publish-dialog[open]'), 'Canceling OAuth leaves the publication open');
+    assert.ok(await page.$('.thread-composer .account-reauthorize'), 'Canceling authorization keeps the draft recoverable');
     assert.equal(keyring.get(key) === expired, true, 'Canceling leaves the saved grant alone');
     await startReauthorization();
     await finishReauthorization();
@@ -1303,10 +1300,8 @@ try {
     await screenshot('cnb-publish-review-after-reauthorization', false);
     assert.equal(remoteHead(), 'CNB quick sync after reauthorization');
     await click('确认发布');
-    await page.waitForFunction(() => document.querySelector('.publish-dialog h2')?.textContent === '动态已发送到仓库');
+    await page.waitForFunction(() => document.querySelector('.thread-composer [role=status]')?.textContent.includes('已发送'));
     assert.match(execFileSync('git', [...remoteArgs, 'grep', '-l', 'CNB publication after reauthorization', cnb.branch, '--', 'content/threads']).toString(), /index.*\.md/);
-    await click('完成');
-
     await reopenWithExpiredGrant();
     commitOffline('CNB workspace sync after reauthorization');
     await click('工作区同步'); await page.waitForSelector('.workspace-status-grid');

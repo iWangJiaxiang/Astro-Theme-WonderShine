@@ -152,7 +152,7 @@ export const MobileWriting: Story = {
   globals: { viewport: { value: '320', isRotated: false } },
 };
 export const Article = documentStory('article', '文章 · 正文与属性');
-export const QuickThread: Story = { name: '动态 · 快速发布', render: () => <ThreadComposer /> };
+export const QuickThread: Story = { name: '动态 · 本机照片与单条发布', render: () => <ThreadComposer /> };
 export const MobileThread: Story = {
   name: '动态 · 窄屏',
   render: () => <div style={{ maxWidth: 320 }}><ThreadComposer /></div>,

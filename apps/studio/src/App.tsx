@@ -38,7 +38,8 @@ import {
 import { navigation, primaryNavigation, studioMenuGroups } from './components/design/navigation';
 import { NavigationGitSync, NavigationRefresh, PageActionHost, RefreshHost, type GitSyncAction } from './navigation-refresh';
 import { LegacyRecovery } from '../platform/LegacyRecovery';
-import { configureSaving } from './save-preferences';
+import { scopeThreadDrafts } from './thread-session';
+import { configureSaving, saveContext } from './save-preferences';
 import type { SaveCapabilities } from '../shared/save';
 import { NativeAiSettings } from '../platform/NativeAiSettings';
 import { WorkspacePanel } from '../platform/WorkspacePanel';
@@ -101,6 +102,7 @@ function App(props: Props) {
     flush: () => void;
     isBusy?: () => boolean;
     save?: () => Promise<boolean>;
+    finishLocalDraft?: (discard: boolean) => Promise<boolean>;
     hasUnsavedSettings?: () => boolean;
     forget?: () => void;
     refresh?: () => void;
@@ -289,6 +291,8 @@ function App(props: Props) {
         `${session.value?.identity.id}:${result.saveScope}`,
         result.saveCapabilities,
         result.workspaceCanSync ?? result.workspace,
+        String(result.site.base_url || ''),
+        scopeThreadDrafts(`${session.value?.identity.method}:${session.value?.identity.id}`, result.saveScope),
       );
       setData(result);
     } catch (e) {
@@ -803,7 +807,10 @@ function App(props: Props) {
     if (!editor || !parent || !canLeaveNow()) return;
     const currentSession = session.value;
     setReturnDialogParent(null);
-    if (discard) editor.forget?.();
+    if (editor.finishLocalDraft) {
+      // Returning from a thread editor must never invoke a remote document save.
+      if (!(await editor.finishLocalDraft(discard))) return;
+    } else if (discard) editor.forget?.();
     else if (!(await editor.save?.())) return;
     // Saving changes the busy flag and refreshes the imperative handle. Only
     // the same mounted document in the same session may finish this return.
@@ -811,7 +818,7 @@ function App(props: Props) {
     if (session.value !== currentSession || !activeEditor) return;
     if (editor !== activeEditor && (!editor.editorId || activeEditor.editorId !== editor.editorId)) return;
     activeEditor.flush();
-    if (!dirty.current && canLeaveNow()) restoreParent(parent);
+    if ((editor.finishLocalDraft || !dirty.current) && canLeaveNow()) restoreParent(parent);
   }
   useLayoutEffect(() => {
     setReturnDialogParent(null);
@@ -1080,7 +1087,7 @@ function App(props: Props) {
                       ) : view === 'home' ? (
                         <Dashboard
                           key={JSON.stringify([session.value.identity.method, session.value.identity.id])}
-                          identity={`${session.value.identity.method}:${session.value.identity.id}`}
+                          identity={saveContext.value.threadOwner}
                           deferComposer={hasGitDashboard}
                           recent={dashboardArticles}
                           timeZone={data?.contentLanguages?.timezone}
@@ -1234,7 +1241,7 @@ function App(props: Props) {
             </p>
             <div className="row">
               <Action tone="primary" type="button" className="primary" onClick={() => void finishEditorReturn(false)}>
-                {t('保存并返回')}
+                {t(editorView?.finishLocalDraft ? '存到本机并返回' : '保存并返回')}
               </Action>
               <Action
                 type="button"

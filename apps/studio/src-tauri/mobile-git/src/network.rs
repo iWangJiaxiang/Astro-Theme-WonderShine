@@ -347,7 +347,6 @@ pub(super) fn checkout_merge(repo: &Repository, p: &Profile, state: &Path, befor
 }
 
 pub(super) fn sync(repo: &Repository, p: &Profile, state: &Path, password: &str) -> std::result::Result<bool, Value> {
-    let no_progress = |_: &str, _: usize, _: usize| {};
     fetch_current(repo, p, state, password, true)?;
     let before = head(repo)?;
     let target = remote_tip(repo, &p.branch)?.ok_or(CONNECT)?;
@@ -382,28 +381,39 @@ pub(super) fn sync(repo: &Repository, p: &Profile, state: &Path, password: &str)
         checkout_merge(repo, p, state, before, target)?;
     }
     if ahead != 0 {
-        let accepted = Cell::new(None);
-        let mut cb = callbacks(p, password, &no_progress);
-        cb.push_update_reference(|_, error| {
-            accepted.set(Some(error.is_none()));
-            Ok(())
-        });
-        let mut options = PushOptions::new();
-        options
-            .follow_redirects(RemoteRedirect::None)
-            .remote_callbacks(cb);
-        let mut remote = repo.find_remote("origin").map_err(|_| READ)?;
-        remote
-            .push(
-                &[format!("refs/heads/{0}:refs/heads/{0}", p.branch)],
-                Some(&mut options),
-            )
-            .map_err(|error| network_error("push", error, PUSH))?;
-        match accepted.get() {
-            Some(true) => (),
-            Some(false) => return Err(REJECTED.into()),
-            None => return Err(PUSH.into()),
-        }
+        push_source(repo, p, password, &format!("refs/heads/{}", p.branch))?;
     }
     Ok(behind != 0)
+}
+
+pub(super) fn push_source(
+    repo: &Repository,
+    p: &Profile,
+    password: &str,
+    source: &str,
+) -> std::result::Result<(), Value> {
+    let no_progress = |_: &str, _: usize, _: usize| {};
+    let accepted = Cell::new(None);
+    let mut cb = callbacks(p, password, &no_progress);
+    cb.push_update_reference(|_, error| {
+        accepted.set(Some(error.is_none()));
+        Ok(())
+    });
+    let mut options = PushOptions::new();
+    options
+        .follow_redirects(RemoteRedirect::None)
+        .remote_callbacks(cb);
+    let mut remote = repo.find_remote("origin").map_err(|_| READ)?;
+    remote
+        .push(
+            &[format!("{source}:refs/heads/{}", p.branch)],
+            Some(&mut options),
+        )
+        .map_err(|error| network_error("push", error, PUSH))?;
+    match accepted.get() {
+        Some(true) => (),
+        Some(false) => return Err(REJECTED.into()),
+        None => return Err(PUSH.into()),
+    }
+    Ok(())
 }

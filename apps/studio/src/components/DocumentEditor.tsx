@@ -19,7 +19,13 @@ import { Toast } from './Toast';
 import { currentTimestamp, publicationDateLabel } from '../../shared/form-fields';
 import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
-import { WorkspacePanel } from '../../platform/WorkspacePanel';
+import { GitFailure } from '../../platform/GitFailure';
+import Modal from './Modal';
+import { draftPhotos, photoPreview, preparePhoto } from '../thread-photos';
+import { rememberPublication, usePublication } from '../publication';
+import { invalidateMediaListing } from '../media-store';
+import type { PhotoUpload, PublicationReceipt } from '../../shared/publication';
+import './thread-publication.css';
 import SaveButton from './SaveButton';
 import { articleBundle, isArticlePath, validArticleSlug } from '../../shared/library';
 import { createDraftBackup } from '../draft-backup';
@@ -103,6 +109,8 @@ type Props = {
   onExit?(): void;
   onDeleted?(paths: string[]): void;
   onSaved?(path: string): void;
+  onDiscard?(): void;
+  onPhotos?(count: number): void;
   onPublished?(path: string): void;
   onOpen?(path: string, initial?: Record<string, Json>, initialBody?: string): void;
 };
@@ -159,6 +167,8 @@ export default function DocumentEditor(props: Props) {
     saveMode: saveContext.value.defaultMode as SaveMode,
     branchPending: false,
     savedBranch: '',
+    photos: [] as PhotoUpload[],
+    readingPhotos: false,
     publishing: false,
     choices: {} as Record<string, Choice[]>,
     choicesLoading: true,
@@ -190,7 +200,7 @@ export default function DocumentEditor(props: Props) {
       ...patch,
     };
     const before = live.current;
-    const changed = next.body !== before.body || next.values !== before.values ||
+    const changed = next.photos !== before.photos || next.body !== before.body || next.values !== before.values ||
       next.articleCollection !== before.articleCollection;
     if (before.ready && changed) {
       const translated = next.values['extra.ai_translation'] === true;
@@ -227,7 +237,7 @@ export default function DocumentEditor(props: Props) {
       const refs = live.current.values['extra.references'];
       return (
         isThread &&
-        !live.current.body.trim() &&
+        !live.current.body.trim() && !live.current.photos.length &&
         !String(live.current.values.title || '').trim() &&
         !(Array.isArray(refs) && refs.length)
       );
@@ -304,6 +314,7 @@ export default function DocumentEditor(props: Props) {
       );
     },
     get dirty() {
+      if (live.current.photos.length) return true;
       return !live.current.revision && props.embedded
         ? unsavedThreadChanged(
             props.initialBody,
@@ -343,28 +354,66 @@ export default function DocumentEditor(props: Props) {
         derived.emptyThread ||
         (!derived.dirty && !live.current.branchPending && live.current.saveMode !== 'branch')
       }
-      label={isThread && live.current.saveMode === 'local' ? t('保存更改') : undefined}
+      label={isThread && live.current.saveMode !== 'branch'
+        ? t(live.current.saveMode === 'local' ? '保存到工作区' : '保存到远端仓库')
+        : undefined}
       onSave={() => {
         void save();
       }}
     />
   );
-  async function publishThread() {
-    if (!derived.canPublishThread || live.current.busy || live.current.publishing || derived.emptyThread)
-      return;
+  const [scope] = useState(() => saveContext.value.scope);
+  const [threadOwner] = useState(() => saveContext.value.threadOwner);
+  const siteAddress = saveContext.value.siteAddress;
+  const consentKey = 'studio.publish-consent:' + JSON.stringify([threadOwner, siteAddress]);
+  const photoKey = JSON.stringify([threadOwner, props.path]);
+  const publication = usePublication(props.embedded || !props.path.startsWith('content/threads/') ? '' : props.path);
+  const photoInput = useRef<HTMLInputElement>(null);
+
+  async function publishThread(confirmed = false) {
+    if (!derived.canPublishThread || live.current.busy || derived.emptyThread ||
+        live.current.readingPhotos || live.current.recovery || scope !== saveContext.value.scope) return;
     flush();
-    if (
-      (!live.current.revision || derived.dirty || live.current.values.draft) &&
-      !(await save({
-        draft: false,
-      }))
-    )
-      return;
-    if (!runtime.alive || live.current.branchPending || derived.dirty || session.value?.identity.id !== owner)
-      return;
-    if (live.current.saveMode === 'local') update({ publishing: true });
-    else if (live.current.saveMode === 'remote') props.onPublished?.(props.path);
+    if (!confirmed) {
+      let known = false;
+      try { known = localStorage.getItem(consentKey) === 'yes'; } catch { /* Require fresh consent. */ }
+      if (!known) {
+        update({ publishing: true });
+        return;
+      }
+    }
+    update({ publishing: false });
+    if (await save({ publish: true, draft: false })) {
+      try { localStorage.setItem(consentKey, 'yes'); } catch { /* Ask next time. */ }
+    }
   }
+
+  async function editPhotos(action: () => Promise<PhotoUpload[]>) {
+    if (live.current.busy || live.current.readingPhotos) return;
+    update({ readingPhotos: true, error: '' });
+    try {
+      const next = await action();
+      if (!runtime.alive || scope !== saveContext.value.scope) return;
+      await draftPhotos(photoKey, next);
+      update({ photos: next });
+      flush();
+    } catch (error) {
+      update({ error: errorMessage(error) });
+    } finally {
+      update({ readingPhotos: false });
+    }
+  }
+
+  async function addPhotos(files: File[]) {
+    const next = [...live.current.photos];
+    if (next.length + files.length > 20) throw new Error('每次最多选择 20 张图片');
+    const existingSize = next.reduce((sum, photo) => sum + photo.base64.length, 0);
+    const addedSize = files.reduce((sum, file) => sum + 4 * Math.ceil(file.size / 3), 0);
+    if (existingSize + addedSize > 20 * 1024 * 1024) throw new Error('照片过大，请压缩或减少照片');
+    for (const file of files) next.push(await preparePhoto(file));
+    return next;
+  }
+
   useLayoutEffect(() => {
     if (reauthentication.value) update({ publishing: false });
   }, [reauthentication.value]);
@@ -382,6 +431,11 @@ export default function DocumentEditor(props: Props) {
     update({ values });
   }
   async function autosave() {
+    // Background saves must never promote a draft or upload to an online Git service.
+    if (isThread) {
+      flush();
+      return;
+    }
     flush();
     if (
       !canAutosave({
@@ -491,8 +545,12 @@ export default function DocumentEditor(props: Props) {
   const isTopic = props.path.startsWith('content/topics/');
   const isLocalized = isThread || isTopic;
   const supportsTranslation = /^content\/(articles|pages|collections|threads|topics)\//.test(props.path);
-  const working =
-    live.current.busy || live.current.translating || live.current.creatingTopic || live.current.assistantWorking;
+  function isBusy() {
+    const state = live.current;
+    return state.readingPhotos || state.busy || state.translating || state.creatingTopic || state.assistantWorking;
+  }
+  const working = isBusy();
+  useEffect(() => props.onPhotos?.(snapshot.photos.length), [snapshot.photos.length]);
   const wasWorking = useRef(false);
   useLayoutEffect(() => {
     if (wasWorking.current !== working) {
@@ -609,7 +667,11 @@ export default function DocumentEditor(props: Props) {
       update({ choicesLoading: false });
     }
   }
-  const [draftPrefix] = useState(() => `studio-draft:${session.value?.identity.method}:${session.value?.identity.id}:`);
+  const [draftPrefix] = useState(() => {
+    const identity = session.value?.identity;
+    const key = isThread ? saveContext.value.threadOwner : identity?.method + ':' + identity?.id;
+    return 'studio-draft:' + key + ':';
+  });
   function storageKey() {
     return draftPrefix + runtime.path;
   }
@@ -653,7 +715,7 @@ export default function DocumentEditor(props: Props) {
   const previousDirty = useRef(false);
   function notifyDirty() {
     const changed =
-      !runtime.forgotten && !!(derived.dirty || live.current.settingsDirty || live.current.branchPending);
+      !runtime.forgotten && !!(live.current.readingPhotos || derived.dirty || live.current.settingsDirty || live.current.branchPending);
     if (previousDirty.current === changed) return;
     previousDirty.current = changed;
     props.onDirty?.(changed);
@@ -749,6 +811,14 @@ export default function DocumentEditor(props: Props) {
           });
         }
         update({ baseline: JSON.parse(JSON.stringify(live.current.values)) });
+      }
+      if (isThread && typeof indexedDB !== 'undefined') {
+        try {
+          const photos = await draftPhotos(photoKey);
+          if (runtime.alive) update({ photos });
+        } catch {
+          update({ message: '未能读取本机照片，请检查浏览器存储权限' });
+        }
       }
       update({ pristineValues: JSON.stringify(live.current.values) });
       try {
@@ -856,6 +926,28 @@ export default function DocumentEditor(props: Props) {
   function readRichSoon() {
     richSync.schedule();
   }
+  async function finishLocalDraft(discard: boolean) {
+    flush();
+    if (isBusy()) return false;
+    if (!discard) {
+      if (live.current.backupCurrent) return true;
+      update({ error: live.current.recovery ? '发现本地草稿备份。' : '浏览器草稿备份不可用，请及时保存或下载。' });
+      return false;
+    }
+    if (live.current.photos.length) {
+      update({ busy: true });
+      try {
+        await draftPhotos(photoKey, []);
+      } catch (error) {
+        update({ error: errorMessage(error) });
+        return false;
+      } finally {
+        update({ busy: false });
+      }
+    }
+    forget();
+    return true;
+  }
   function forget() {
     runtime.forgotten = true;
     destroyEditor(false);
@@ -883,8 +975,8 @@ export default function DocumentEditor(props: Props) {
       forget,
       hasUnsavedSettings: () => live.current.settingsDirty,
       save,
-      isBusy: () =>
-        live.current.busy || live.current.translating || live.current.creatingTopic || live.current.assistantWorking,
+      isBusy,
+      finishLocalDraft: isThread && derived.canPublishThread ? finishLocalDraft : undefined,
       draft: () => {
         flush();
         return {
@@ -893,7 +985,7 @@ export default function DocumentEditor(props: Props) {
         };
       },
     }),
-    [editorId, snapshot.choicesLoading, snapshot.loading, working, props.initial],
+    [editorId, snapshot.choicesLoading, snapshot.loading, working, props.initial, derived.canPublishThread],
   );
   function attachSource(field: HTMLTextAreaElement | null) {
     sourceElement.current = field;
@@ -1017,6 +1109,7 @@ export default function DocumentEditor(props: Props) {
   async function save(
     options: {
       draft?: boolean;
+      publish?: boolean;
     } = {},
   ): Promise<boolean> {
     if (
@@ -1030,6 +1123,10 @@ export default function DocumentEditor(props: Props) {
     )
       return false;
     flush();
+    if (live.current.readingPhotos || (live.current.photos.length && !options.publish)) {
+      update({ error: '照片仅保存在本机，请发布动态或先移除照片' });
+      return false;
+    }
     if (derived.emptyThread) {
       update({ error: '请填写动态正文、标题或引用文章' });
       return false;
@@ -1088,7 +1185,8 @@ export default function DocumentEditor(props: Props) {
       changes.layout = 'collection-content';
     }
     const submittedBody = live.current.body;
-    const submittedValues = JSON.parse(JSON.stringify(live.current.values));
+    const originalValues = JSON.stringify(live.current.values);
+    const submittedValues = JSON.parse(originalValues);
     // Keep the previous publication state in recovery backups until the write succeeds.
     if (options.draft !== undefined) submittedValues.draft = options.draft;
     const submittedTerms: Record<string, string[]> = {};
@@ -1103,6 +1201,38 @@ export default function DocumentEditor(props: Props) {
     if (submissionDate) submittedValues.date = submissionDate;
     update({ busy: true });
     try {
+      if (options.publish) {
+        const photos = live.current.photos;
+        const images = photos.map(photo => '![](' + photo.name + ')').join('\n\n');
+        const receipt = await api<PublicationReceipt>('/thread/publish', 'POST', {
+          path: savePath, siteAddress, photos, newTerms: submittedTerms, revision: live.current.revision,
+          changes: { ...changes, draft: false, ...(submissionDate && { date: submissionDate }) },
+          body: images ? [submittedBody, images].filter(Boolean).join('\n\n') : submittedBody,
+        });
+        rememberPublication(threadOwner, receipt);
+        invalidateMediaListing();
+        if (!runtime.alive || owner !== session.value?.identity.id || scope !== saveContext.value.scope) return true;
+        if (live.current.body !== submittedBody || live.current.photos !== photos ||
+            JSON.stringify(live.current.values) !== originalValues ||
+            submittedDateEdits !== live.current.dateEdits) {
+          update({ message: '已发送上一版，新的修改仍在本机' });
+          return true;
+        }
+        if (photos.length) await draftPhotos(photoKey, []).catch(() => {});
+        if (!runtime.alive || scope !== saveContext.value.scope) return true;
+        update({ photos: [] });
+        discardBackup();
+        props.onSaved?.(savePath);
+        if (props.onPublished) props.onPublished(savePath);
+        else {
+          const restoreRich = live.current.mode === 'rich';
+          if (restoreRich) destroyEditor(false);
+          await loadDocument(true);
+          if (runtime.alive && live.current.ready && restoreRich) await changeMode('rich');
+          update({ message: receipt.refreshRequired ? '已发送，本机内容待刷新' : '已发送，尚未确认上线' });
+        }
+        return true;
+      }
       const result = await api<
         SaveResult & {
           articleDate?: string;
@@ -1311,7 +1441,7 @@ export default function DocumentEditor(props: Props) {
     // A new file or an unsaved change to the draft switch cannot confirm publication.
     if (!live.current.revision && !live.current.values.draft) return <StatusBadge status="尚未保存" />;
     if (live.current.revision && live.current.baseline.draft !== live.current.values.draft) {
-      return <StatusBadge status={live.current.values.draft ? '保存后转为草稿' : '保存后设为已发布'} />;
+      return <StatusBadge status={live.current.values.draft ? '保存后转为草稿' : '保存后设为可发布'} />;
     }
     return (
       <ContentStatus
@@ -1652,7 +1782,7 @@ export default function DocumentEditor(props: Props) {
           )}
         </div>
       ) : null}
-      {snapshot.autosaveSeconds &&
+      {!isThread && snapshot.autosaveSeconds &&
       (snapshot.pageTab === 'content' || snapshot.autosavePaused) &&
       (!isThread || snapshot.threadAdvanced || snapshot.autosavePaused) ? (
         <p role="status" className="autosave-status">
@@ -1665,14 +1795,53 @@ export default function DocumentEditor(props: Props) {
               : t('自动保存已开启；新内容首次保存为草稿。')}
         </p>
       ) : null}
+      {isThread && (
+        <div className="thread-attachments">
+          <input type="file" hidden multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"
+            ref={photoInput}
+            onChange={event => {
+              const files = Array.from(event.currentTarget.files ?? []);
+              event.currentTarget.value = '';
+              if (files.length) void editPhotos(() => addPhotos(files));
+            }} />
+          {snapshot.photos.map((photo, index) => (
+            <div className="thread-photo" key={photo.name}>
+              <img src={photoPreview(photo)} alt={t('照片 {number}', { number: index + 1 })} />
+              <Action tone="quiet" disabled={snapshot.busy || snapshot.readingPhotos}
+                onClick={() => void editPhotos(async () => snapshot.photos.filter(item => item !== photo))}>
+                {t('移除')}
+              </Action>
+              {index > 0 && <Action tone="quiet" disabled={snapshot.busy || snapshot.readingPhotos}
+                onClick={() => void editPhotos(async () => {
+                  const next = [...snapshot.photos];
+                  next.splice(index, 1);
+                  next.splice(index - 1, 0, photo);
+                  return next;
+                })}>{t('前移')}</Action>}
+            </div>
+          ))}
+          {derived.canPublishThread && <Action disabled={snapshot.busy || snapshot.readingPhotos || snapshot.recovery}
+            onClick={() => photoInput.current?.click()}>{t('从设备添加照片')}</Action>}
+          <small className="muted">{derived.canPublishThread
+            ? t('公开到 {site} · 所有人可见', { site: siteAddress || t('当前站点') })
+            : t('当前模式不会直接发布')}</small>
+          {snapshot.photos.length > 0 && <small>{t('新照片仅存本机，发布时一起发送')}</small>}
+          {publication && !props.embedded && <p role="status">
+            {t(publication.live ? '已上线' : '已发送，尚未确认上线')}
+            {publication.url && <a href={publication.url} target="_blank" rel="noreferrer">{t('查看动态')}</a>}
+          </p>}
+        </div>
+      )}
       {snapshot.savedBranch ? <code className="saved-branch">{snapshot.savedBranch}</code> : null}
       {snapshot.error ? (
-        <ErrorNotice source="DocumentEditor" message={snapshot.error}>
+        <GitFailure source="DocumentEditor" message={snapshot.error} disabled={snapshot.busy}
+          onAuthorized={() => update({ error: '', publishing: isThread && derived.canPublishThread })}>
           {' '}
           {t('编辑内容已保留。如有版本冲突，请先下载备份，再重新打开文件合并。')}
-        </ErrorNotice>
+        </GitFailure>
       ) : null}
       {snapshot.message && !snapshot.publishing ? (
+        snapshot.message === '未能读取本机照片，请检查浏览器存储权限' ||
         snapshot.message === '浏览器草稿备份不可用，请及时保存或下载。' ||
         snapshot.message === '内容已保存，但时间信息刷新失败。重新打开可查看。' ? (
           <ErrorNotice source="DocumentEditor" message={snapshot.message} />
@@ -1703,6 +1872,7 @@ export default function DocumentEditor(props: Props) {
             className="text-button"
             disabled={snapshot.busy}
             onClick={() => {
+              if (isThread && snapshot.photos.length) void editPhotos(async () => []);
               discardBackup();
               scheduleBackup();
             }}
@@ -2005,6 +2175,7 @@ export default function DocumentEditor(props: Props) {
               tone="primary"
               className="primary composer-send"
               disabled={
+                snapshot.readingPhotos || snapshot.recovery ||
                 derived.emptyThread ||
                 snapshot.busy ||
                 snapshot.translating ||
@@ -2012,16 +2183,13 @@ export default function DocumentEditor(props: Props) {
                 snapshot.assistantWorking ||
                 snapshot.saveMode === 'branch'
               }
-              title={t(derived.canPublishThread ? '发布动态' : '设为可发布')}
+              title={t(derived.canPublishThread ? '发布动态' : '存到本机')}
               onClick={() => {
                 if (derived.canPublishThread) void publishThread();
-                else
-                  void save({
-                    draft: false,
-                  });
+                else flush();
               }}
             >
-              {t(derived.canPublishThread ? '发布' : '设为可发布')}
+              {t(derived.canPublishThread ? '发布' : '存到本机')}
             </Action>
           </div>
         ) : null}
@@ -2040,7 +2208,7 @@ export default function DocumentEditor(props: Props) {
           >
             {!props.embedded ? <h2>{t('内容属性')}</h2> : null}
             {!props.embedded && fileActions()}
-            {!props.embedded && autosaveControl()}
+            {!props.embedded && !isThread && autosaveControl()}
             {newArticle && series.length > 0 && (
               <SelectionField
                 value={snapshot.articleCollection}
@@ -2063,7 +2231,7 @@ export default function DocumentEditor(props: Props) {
                     {publicationState()}
                   </div>
                 )}
-                {(!props.embedded || !snapshot.values.draft || derived.canPublishThread) && (
+                {(!props.embedded || snapshot.threadAdvanced) && (
                   <Action tone="quiet"
                     type="button"
                     className="text-button"
@@ -2303,10 +2471,11 @@ export default function DocumentEditor(props: Props) {
           className="composer-footer"
           hidden={!snapshot.threadAdvanced && !derived.dirty && !snapshot.busy && !snapshot.branchPending}
         >
+          {props.onDiscard && derived.dirty && <Action tone="quiet" disabled={working}
+            onClick={props.onDiscard}>{t('丢弃草稿')}</Action>}
           {saveState()}
           <div className="composer-publish">
-            {autosaveControl()}
-            {saveAction()}
+            {(snapshot.threadAdvanced || !derived.canPublishThread) && saveAction()}
           </div>
         </div>
       ) : null}
@@ -2374,17 +2543,18 @@ export default function DocumentEditor(props: Props) {
           }}
         />
       ) : null}
-      {snapshot.publishing ? (
-        <WorkspacePanel
-          publishPath={props.path}
-          onClose={(pushed: boolean) => {
-            update({ publishing: false });
-            if (pushed && runtime.alive && !derived.dirty && session.value?.identity.id === owner)
-              props.onPublished?.(props.path);
-            update({ message: pushed ? '动态已发送到仓库' : '动态已保存在工作区。' });
-          }}
-        />
-      ) : null}
+      {snapshot.publishing && (
+        <Modal className="publish-dialog" label={t('发布动态')} initialFocus=".publish-later"
+          onCancel={() => update({ publishing: false })}>
+          <h2>{t('发布动态')}</h2>
+          <p>{t('这条动态和所选照片将公开到 {site}，所有访客可见。', { site: siteAddress || t('当前站点') })}</p>
+          <p>{t('下次在此站点点发布将直接发送。')}</p>
+          <div className="publish-actions">
+            <Action className="publish-later" onClick={() => update({ publishing: false })}>{t('稍后')}</Action>
+            <Action tone="primary" className="primary" onClick={() => void publishThread(true)}>{t('确认发布')}</Action>
+          </div>
+        </Modal>
+      )}
       {snapshot.deleteDialog ? (
         <DeleteContentDialog
           path={props.path}
@@ -2406,6 +2576,7 @@ export default function DocumentEditor(props: Props) {
           svgOnly={false}
           mode="document"
           documentPath={destination()}
+          existingOnly={isThread}
           onSelect={insertImage}
           onClose={() => {
             update({ imagePicker: false });

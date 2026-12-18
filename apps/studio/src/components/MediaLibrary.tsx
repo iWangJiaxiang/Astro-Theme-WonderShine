@@ -1,3 +1,7 @@
+import { api, errorMessage, identityEpoch } from '../api';
+import type { MediaReview } from '../../shared/publication';
+import type { Message } from '../i18n';
+import { invalidateMediaImages, invalidateMediaListing, loadMedia } from '../media-store';
 import { Toast } from './Toast';
 import { ErrorNotice } from './ErrorNotice';
 import { formatBytes, type MediaItem } from '../../shared/media';
@@ -25,11 +29,68 @@ export default function MediaLibrary(props: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const copiedField = useRef<HTMLInputElement>(null);
   const request = useRef(0);
+  const copyRequest = useRef(0);
   useEffect(() => {
     if (startUploading) props.onStarted?.();
   }, [startUploading]);
+  const [review, setReview] = useState<MediaReview>();
+  const [checking, setChecking] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [notice, setNotice] = useState<Message>('');
+  const [problem, setProblem] = useState<Message>('');
+
+  async function inspectPhoto(path: string) {
+    const version = ++request.current;
+    const owner = identityEpoch.value;
+    setProblem('');
+    setChecking(true);
+    try {
+      const { privateReferences } = await import('../media-references');
+      const result = await api<MediaReview>('/media/references', 'POST', { path });
+      if (version !== request.current || owner !== identityEpoch.value) return;
+      const references = [...new Set([...result.references, ...privateReferences(path)])];
+      setReview({ ...result, references });
+    } catch (error) {
+      if (version === request.current) setProblem(errorMessage(error));
+    } finally {
+      if (version === request.current) setChecking(false);
+    }
+  }
+
+  async function removePhoto(target: MediaReview) {
+    if (target.path !== selected?.path || removing || target.references.length) return;
+    const owner = identityEpoch.value;
+    setRemoving(true);
+    try {
+      const { privateReferences } = await import('../media-references');
+      if (owner !== identityEpoch.value) return;
+      const references = privateReferences(target.path);
+      if (references.length) {
+        setReview({ ...target, references });
+        return;
+      }
+      const result = await api<{ refreshRequired?: boolean }>('/media/delete', 'POST', target);
+      if (owner !== identityEpoch.value) return;
+      setNotice(target.localOnly ? '图片已从工作区删除，已保留备份' :
+        result.refreshRequired ? '已发送，本机内容待刷新' : '已发送删除请求，网站更新后生效');
+      close();
+      setPath('');
+      invalidateMediaListing();
+      invalidateMediaImages();
+      void loadMedia(true);
+    } catch (error) {
+      setReview(undefined);
+      setProblem(errorMessage(error));
+    } finally {
+      setRemoving(false);
+    }
+  }
   function close() {
+    setReview(undefined);
+    setProblem('');
+    setChecking(false);
     request.current++;
+    copyRequest.current++;
     setSelected(undefined);
     if (!trigger.current?.isConnected || trigger.current.disabled) {
       queueMicrotask(() => browser.current?.focus({ preventScroll: true }));
@@ -52,7 +113,7 @@ export default function MediaLibrary(props: Props) {
   }, [copied]);
 
   async function copy(value: string) {
-    const owner = ++request.current;
+    const owner = ++copyRequest.current;
     setCopied('');
     let failure = false;
     try {
@@ -60,7 +121,7 @@ export default function MediaLibrary(props: Props) {
     } catch {
       failure = true;
     }
-    if (request.current !== owner) return;
+    if (copyRequest.current !== owner) return;
     setCopyFailed(failure);
     setCopied(value);
   }
@@ -71,6 +132,7 @@ export default function MediaLibrary(props: Props) {
       <div className="page-heading">
         <h1>{t('媒体库')}</h1>
       </div>
+      {notice && <Toast inline>{t(notice)}</Toast>}
       <section className="media-library-browser" ref={browser} tabIndex={-1}>
         <MediaBrowser
           startUploading={startUploading}
@@ -95,6 +157,7 @@ export default function MediaLibrary(props: Props) {
           labelledBy={title}
           initialFocus=".media-details-close"
           returnFocus={trigger.current}
+          preventCancel={removing}
           onCancel={close}
           dismissOnBackdrop
         >
@@ -106,6 +169,7 @@ export default function MediaLibrary(props: Props) {
               <button
                 type="button"
                 className="icon-button media-details-close"
+                disabled={removing}
                 aria-label={t('关闭')}
                 onClick={close}
               >
@@ -138,7 +202,11 @@ export default function MediaLibrary(props: Props) {
                   </>
                 )}
               </dl>
-              <div className="row">
+              <div className="row" hidden={!!review}>
+                {!review && <Action className="danger" disabled={checking}
+                  onClick={() => void inspectPhoto(item.path)}>
+                  {t(checking ? '正在检查引用…' : '检查引用与删除')}
+                </Action>}
                 {publicPath && (
                   <Action tone="primary" className="primary" onClick={() => void copy(publicPath)}>
                     {t('复制站点路径')}
@@ -153,6 +221,27 @@ export default function MediaLibrary(props: Props) {
                   </Action>
                 )}
               </div>
+              {problem && <ErrorNotice source="MediaLibrary" message={problem} />}
+              {review && review.path === item.path && <div aria-live="polite">
+                {review.references.length > 0 ? (
+                  <>
+                    <strong>{t('这张照片仍在使用，请先移除引用')}</strong>
+                    <ul>{review.references.map(path => <li key={path}>{path}</li>)}</ul>
+                  </>
+                ) : (
+                  <>
+                    <strong>{t('删除这张照片？')}</strong>
+                    <p>{t('未发现站内引用。外部链接及其他设备的草稿可能仍在使用这张照片。')}</p>
+                    <p>{t(review.localOnly ? '只删除工作区中的文件，保留备份。' :
+                      '将单独发送删除操作，历史版本及缓存仍可能保留副本。')}</p>
+                  </>
+                )}
+                <div className="row">
+                  <Action disabled={removing} onClick={() => setReview(undefined)}>{t('取消')}</Action>
+                  {!review.references.length && <Action className="danger" disabled={removing}
+                    onClick={() => void removePhoto(review)}>{t('删除照片')}</Action>}
+                </div>
+              </div>}
               {copied && (
                 <>
                   <Toast severity={copyFailed ? 'error' : 'success'}>

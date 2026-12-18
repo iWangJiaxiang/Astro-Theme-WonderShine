@@ -52,7 +52,12 @@ export function inspectConfig(env: NodeJS.ProcessEnv = process.env): { config: S
   if (checkout) assertRevisionDirectoryOutside(checkout, revisionDirectory);
   const repository = env.STUDIO_GIT_URL
     ? env.STUDIO_GIT_WORKSPACE ? new GitWorkspaceRepository({ ...gitOptions, directory: env.STUDIO_GIT_WORKSPACE, revisionDirectory }) : new GitRepository(gitOptions)
-    : new LocalRepository(resolve(env.STUDIO_SITE_ROOT!), new DiskRevisionStore(env.STUDIO_SITE_ROOT!, { directory: revisionDirectory }));
+    : new LocalRepository(
+        resolve(env.STUDIO_SITE_ROOT!),
+        new DiskRevisionStore(env.STUDIO_SITE_ROOT!, { directory: revisionDirectory }),
+        undefined,
+        join(stateDirectory, 'deleted-media'),
+      );
   if (env.STUDIO_STATE === 'blob' && repository.mode !== 'git') throw new Error('Makers 部署必须配置 Git 仓库，不能保存到临时文件系统');
   if (env.STUDIO_STATE && !['file', 'blob'].includes(env.STUDIO_STATE)) throw new Error('STUDIO_STATE 必须是 file 或 blob');
   return { config: { origin: origin.origin, secureCookies: origin.protocol === 'https:', sessionSecret: secret,
