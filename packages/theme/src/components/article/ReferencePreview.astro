@@ -1,0 +1,89 @@
+---
+import { calendarDay, dateTitle } from '../../lib/date-display';
+import { limitThreadText, threadSummaryLength, usesEnglishWords } from '../../lib/feed-config';
+import { excerptText, visibleText } from '../../lib/feeds';
+import { languageName, localizeConfig, t } from '../../lib/locale';
+import { documentAuthors, readingMinutes, taxonomyName } from '../../lib/queries';
+import type { ArticleReference, Site } from '../../lib/types';
+import ResponsiveImage from '../ResponsiveImage.astro';
+import './reference-preview.css';
+
+interface Props {
+  id: string;
+  site: Site;
+  lang: string;
+  reference: ArticleReference;
+  image?: string;
+}
+
+const { id, site, lang, reference, image } = Astro.props;
+const { chosen: article, title, url } = reference;
+const tr = (key: string, count?: number) => t(key, lang, site, 'theme', count);
+const config = article && localizeConfig(site, article.lang);
+const authors = article ? documentAuthors(article, article.extra.reprint_url ? undefined : config?.author) : [];
+const avatar = authors.length === 1 && authors[0] === config?.author && config?.extra.site.author.avatar;
+const timeZone = site.config.timezone;
+const abstract = article?.extra.abstract;
+let summary = article?.description.trim() || (typeof abstract === 'string' ? visibleText(abstract) : '');
+if (article && !summary) {
+  const limit = usesEnglishWords(article.lang) ? threadSummaryLength : 160;
+  summary = limitThreadText(excerptText(article), limit, article.lang);
+}
+---
+<template id={id}>
+  <dialog class="reference-preview" aria-label={title} data-pagefind-ignore>
+    <button class="preview-close" type="button" aria-label={tr('close')} autofocus>
+      <i class="icon-xmark" aria-hidden="true"/>
+    </button>
+    <div class="preview-scroll">
+      <div class="preview-header">
+        {image && <ResponsiveImage site={site} src={image} class="preview-cover" alt="" sizes="(max-height: 480px) 78px, (max-width: 576px) 94vw, 544px"/>}
+        <div class="preview-byline">
+          {article ? <>
+            {authors.length > 0 && <span class="preview-author">
+              {avatar && <ResponsiveImage site={site} src={avatar} alt="" width="26" height="26" sizes="26px" pictureStyle="display:block"/>}
+              {authors.join(', ')}
+            </span>}
+            {article.date && <time datetime={article.date} title={dateTitle(article.date, timeZone)}>
+              {calendarDay(article.date, timeZone).replaceAll('-', '/')}
+            </time>}
+            {article.lang !== lang && <span>{languageName(article.lang, site)}</span>}
+            {article.extra.ai_translation && <span>{t('ai_translation', lang, site, 'activity')}</span>}
+          </> : <span><i class="icon-link" aria-hidden="true"/> {tr('external_article')}</span>}
+        </div>
+      </div>
+      <div class="preview-body">
+        <h2 lang={article?.lang}>{title}</h2>
+        {summary && summary !== title && <p lang={article?.lang}>{summary}</p>}
+        {!article && title !== url && <p>{url}</p>}
+        {article && <div class="preview-terms" lang={article.lang}>
+          {article.taxonomies.categories?.map(term => (
+            <span class="preview-category"><i class="icon-folder-open" aria-hidden="true"/>{taxonomyName(site, 'categories', term, article.lang)}</span>
+          ))}
+          {article.taxonomies.tags?.map(term => <span>#{taxonomyName(site, 'tags', term, article.lang)}</span>)}
+        </div>}
+      </div>
+    </div>
+    <div class="preview-footer">
+      <div class="preview-stats">
+        {article ? <>
+          {article.wordCount > 0 && <span>{article.wordCount.toLocaleString(lang)} {tr('words', article.wordCount)}</span>}
+          {article.readingTime > 0 && <span><i class="icon-clock" aria-hidden="true"/>{readingMinutes(article)} {tr('minutes')}</span>}
+          {config?.extra.post.update_time && article.updated && article.updated !== article.date && (
+            <time datetime={article.updated} title={tr('updated')}>
+              <i class="icon-pencil" aria-hidden="true"/>{calendarDay(article.updated, timeZone).replaceAll('-', '/')}
+            </time>
+          )}
+        </> : <span>{new URL(url).hostname}</span>}
+      </div>
+      <a class="preview-open" href={url} hreflang={article?.lang}
+         target={article ? undefined : '_blank'} rel={article ? undefined : 'noopener noreferrer external'}>
+        {tr(article ? 'read_more' : 'open_external')}
+        <i class={article ? 'icon-arrow-right' : 'icon-circle-arrow-up-right-1'} aria-hidden="true"/>
+      </a>
+    </div>
+  </dialog>
+</template>
+<script>
+  import '../../scripts/reference-preview';
+</script>

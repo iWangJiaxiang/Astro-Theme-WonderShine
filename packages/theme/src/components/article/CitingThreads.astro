@@ -1,0 +1,41 @@
+---
+import { t } from '../../lib/locale';
+import { citingThreads } from '../../lib/queries';
+import type { Document, Site } from '../../lib/types';
+import TimelineEvent from '../TimelineEvent.astro';
+import CitationMore from './CitationMore.astro';
+
+interface Props {
+  site: Site;
+  document: Document;
+  lang: string;
+}
+
+const { site, document: article, lang } = Astro.props;
+const threads = citingThreads(site, article);
+const visibleCount = 3;
+const remaining = threads.slice(visibleCount);
+---
+{threads.length > 0 && (
+  <section class="article-threads" aria-labelledby="citing-threads-title">
+    <h2 id="citing-threads-title">
+      <i class="icon-link" aria-hidden="true"></i>
+      {t('citing_threads', lang, site, 'activity')}
+      <small>{threads.length}</small>
+    </h2>
+    <div class="timeline-list--connected">
+      {threads.slice(0, visibleCount).map(thread => (
+        <TimelineEvent site={site} document={thread} lang={lang} citedArticle={article}/>
+      ))}
+    </div>
+    {remaining.length > 0 && (
+      <CitationMore site={site} lang={lang} count={remaining.length} label="more_citations">
+        <div class="timeline-list--connected">
+          {remaining.map(thread => (
+            <TimelineEvent site={site} document={thread} lang={lang} citedArticle={article}/>
+          ))}
+        </div>
+      </CitationMore>
+    )}
+  </section>
+)}

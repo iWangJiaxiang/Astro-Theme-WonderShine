@@ -1,3 +1,10 @@
+export function filenameInfo(relativePath: string, languages: string[], defaultLanguage: string) {
+  const name = relativePath.replace(/\.md$/i, '');
+  const language = languages.find(code => name.endsWith(`.${code}`));
+  const stem = language ? name.slice(0, -language.length - 1) : name;
+  return { stem, lang: language || defaultLanguage, group: `${stem}.md` };
+}
+
 export function articleBundle(path: string, storedPath?: unknown) {
   const match = /^(?:content\/)?articles\/(\d{4})\/([^/]+)\/index(?:\.[A-Za-z0-9-]+)?\.md$/.exec(path);
   if (!match) return;

@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { articleBundle, localizedArticlePath } from './article-paths';
+import { articleBundle, filenameInfo, localizedArticlePath } from './article-paths';
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { siteTimeZone } from './date-display';
-import { isPublic } from './queries';
+import { buildReferenceIndex, isPublic } from './queries';
 import { themePath } from './theme-paths';
 import { parse } from 'smol-toml';
 import { parseTOML, ParseError } from 'toml-eslint-parser';
@@ -94,13 +94,6 @@ function dateValue(value: unknown, field: string, relativePath: string): string 
   const date = typeof source === 'string' ? normalizedDate(source) : undefined;
   if (!date) throw new Error(`Invalid ${field} in content/${relativePath}: ${String(source)}`);
   return date;
-}
-
-function filenameInfo(relativePath: string, languages: string[], defaultLanguage: string): { stem: string; lang: string; group: string } {
-  const stem = relativePath.replace(/\.md$/i, '');
-  const language = languages.find(lang => stem.endsWith(`.${lang}`));
-  return { stem: language ? stem.slice(0, -language.length - 1) : stem, lang: language || defaultLanguage,
-    group: `${language ? stem.slice(0, -language.length - 1) : stem}.md` };
 }
 
 function pathSegment(value: string, config: DataRecord): string {
@@ -338,6 +331,12 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
     if (config.markdown?.strict_content_links === true) throw new Error(message);
     console.warn(message);
   }
-  return { root, config, data, localizedData, documents: visible.filter(doc => doc.kind !== 'section'), sections,
-    languages, defaultLanguage, assets };
+  const site: Site = {
+    root, config, data, localizedData, sections, languages, defaultLanguage, assets,
+    documents: visible.filter(doc => doc.kind !== 'section'),
+  };
+  if (renderBodies && config.extra.activity?.enable) {
+    site.referenceIndex = buildReferenceIndex(site, bySource, publicSources);
+  }
+  return site;
 }

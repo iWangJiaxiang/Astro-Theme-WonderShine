@@ -53,7 +53,19 @@ export interface ContentAsset {
   path: string;
 }
 
+export interface ArticleReference {
+  url: string;
+  title: string;
+  chosen?: Document;
+}
+
+export interface ReferenceIndex {
+  referencesByThread: Map<string, (ArticleReference | undefined)[]>;
+  threadsByArticle: Map<string, Document[]>;
+}
+
 export interface Site {
+  referenceIndex?: ReferenceIndex;
   root: string;
   config: DataRecord;
   data: DataRecord;

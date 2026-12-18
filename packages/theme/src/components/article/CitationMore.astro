@@ -1,0 +1,23 @@
+---
+import { t } from '../../lib/locale';
+import type { Site } from '../../lib/types';
+
+interface Props {
+  site: Site;
+  lang: string;
+  count: number;
+  label: 'more_citations' | 'more_references';
+}
+
+const { site, lang, count, label } = Astro.props;
+const collapseLabel = label === 'more_references' ? 'collapse_references' : 'collapse_citations';
+const expand = t(label, lang, site, 'activity', count).replace('{count}', String(count));
+---
+<details class="citation-more">
+  <summary>
+    <span class="expand-label">{expand}</span>
+    <span class="collapse-label">{t(collapseLabel, lang, site, 'activity')}</span>
+    <i class="icon-angle-down" aria-hidden="true"></i>
+  </summary>
+  <slot/>
+</details>
