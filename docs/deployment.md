@@ -115,6 +115,19 @@ npm run password -w @wondershine/studio
 
 在 Actions 检查 `canary-config`、`verify`、`deploy-canary` 结果。首次启用后应核对线上登录、刷新、退出及测试分支草稿保存。仅修改环境变量或需要强制重新上传时可从 main 选择 `target=studio`，不勾选 publish，其他文本输入留空。
 
+#### 6. 排查 Canary 部署失败
+
+在 `deploy-canary` 的 `Deploy and verify Studio Canary` 步骤查看最后阶段、耗时和错误类别。CLI 原文可能含签名地址，排查时不要直接打印输出、令牌或环境变量。
+
+| 最后阶段 | 排查方法 |
+| --- | --- |
+| `link`、`project lookup`、`API validation` | 尚未上传。HTTP 522 表示网关连接上游超时，即使没有 JSON 报告也可以识别。持续出现 401 或 403 时再核对工作空间和令牌权限。 |
+| `COS upload`、`COS transfer` | 尚未创建部署。区分临时凭证申请失败和文件传输失败，此时控制台可能没有部署记录。 |
+| `create deployment`、`poll deployment` | 先按时间或部署 ID 核对 Makers 记录，避免在结果未知时重复提交。 |
+| `Checking the Canary origin` | 核对线上版本标记的 digest 与日志中的产物摘要，以及认证配置接口。刚上线时短暂的版本差异会自动复查。 |
+
+脚本仅对创建部署前识别出的临时故障进行重试，每条命令最多尝试三次。持续超时时，记录失败时间、阶段和状态码供平台排查。
+
 **暂停与恢复**　把仓库变量 `STUDIO_DEPLOY_CANARY` 设为 `false` 暂停后续自动发布，手动入口仍可用。已开始的任务需在 Actions 中单独查看。若要回退，在 Makers 部署历史中选择上一次可用版本回滚，核对线上提交和登录。修复合入后手动验收，再开启自动发布。
 
 **排查**　项目关联失败时先核对项目类型、项目名、ID 和 Token 所属工作空间。摘要不匹配时检查域名指向和缓存，认证接口 503 时查生产环境变量，登录 403 时核对 `STUDIO_ORIGIN`，登录后无法保持会话时检查 Blob，保存失败时核对分支保护、仓库权限和云函数到 Git 服务的连通性。
