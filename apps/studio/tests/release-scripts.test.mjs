@@ -387,3 +387,15 @@ test('Apple CI selects build and interaction coverage from changed paths', () =>
   assert.equal(desktopMatrix(true).include.length, 6);
   assert.equal(desktopMatrix(false).include.length, 4);
 });
+
+test('Makers diagnostics never forward signed URLs, token values or arbitrary CLI text', async () => {
+  const { diagnoseMakersLine, canRetryMakers } = await import('../scripts/release/edgeone-cli.mjs');
+  const line = 'Error uploading to COS: ECONNRESET https://example.com/?signature=private\n::warning::token';
+  const details = diagnoseMakersLine(line);
+  assert.deepEqual(details, ['ECONNRESET', 'COS transfer failed']);
+  assert.deepEqual(diagnoseMakersLine('SECRET_12345678'), []);
+  assert.equal(canRetryMakers('COS upload', details), true);
+  assert.equal(canRetryMakers('create deployment', details), false);
+  assert.equal(canRetryMakers('poll deployment', details), false);
+  assert.equal(canRetryMakers('link', ['HTTP 403', 'project lookup failed']), false);
+});
