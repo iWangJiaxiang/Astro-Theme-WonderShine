@@ -1,5 +1,5 @@
 /* 文章details折叠 */
-:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name) {
+:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) {
     display: block;
     position: relative;
     margin-bottom: 1rem;
@@ -10,11 +10,11 @@
     transition: border 0.3s;
 }
 
-:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name):hover {
+:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more):hover {
     border: var(--style-border-hover-always);
 }
 
-:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name) summary {
+:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) summary {
     position: absolute;
     padding: 0.5rem 1rem;
     background: var(--wjx-card-bg);
@@ -30,21 +30,21 @@
     text-overflow: ellipsis; /* 超出部分用省略号表示 */
 }
 
-:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name) > *:nth-child(2) {
+:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) > *:nth-child(2) {
     margin-top: calc(54px + 1rem) !important;
 }
 
-:where(#content-inner) details[open]:not(.tk-admin-config-group):not(.card-friend-class-name) summary {
+:where(#content-inner) details[open]:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) summary {
     background: var(--wjx-main);
     color: var(--wjx-white);
 }
 
-:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name) summary::before {
+:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) summary::before {
     content: '';
     padding: 4px;
 }
 
-:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name) summary:hover {
+:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) summary:hover {
     cursor: pointer;
     background: var(--wjx-main);
     color: var(--wjx-white);
@@ -52,31 +52,31 @@
     box-shadow: var(--wjx-shadow-main);
 }
 
-:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name) summary:focus {
+:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) summary:focus {
     outline: none;
 }
 
-:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name) summary::marker {
+:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) summary::marker {
     color: var(--wjx-main);
     transition: 0.3s;
 }
 
-:where(#content-inner) details[open]:not(.tk-admin-config-group):not(.card-friend-class-name) summary::marker {
+:where(#content-inner) details[open]:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) summary::marker {
     color: var(--wjx-white);
 }
 
-:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name) summary:hover::marker {
+:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) summary:hover::marker {
     color: var(--wjx-white);
 }
 
-:where(#content-inner) details[open]:not(.tk-admin-config-group):not(.card-friend-class-name) {
+:where(#content-inner) details[open]:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) {
     border-radius: 12px;
     border: var(--style-border-hover-always);
     padding: 0 1.5rem;
     background: var(--wjx-card-bg);
 }
 
-:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name) summary:hover:after {
+:where(#content-inner) details:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) summary:hover:after {
     position: absolute;
     content: '+';
     text-align: center;
@@ -86,12 +86,12 @@
     line-height: 1;
 }
 
-:where(#content-inner) details[open]:not(.tk-admin-config-group):not(.card-friend-class-name) > summary:hover:after {
+:where(#content-inner) details[open]:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) > summary:hover:after {
     content: '-';
 }
 
 @media screen and (max-width: 768px) {
-    :where(#content-inner) details[open]:not(.tk-admin-config-group):not(.card-friend-class-name) {
+    :where(#content-inner) details[open]:not(.tk-admin-config-group):not(.card-friend-class-name, .citation-more) {
         padding: 0 16px;
     }
 }

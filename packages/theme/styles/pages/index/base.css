@@ -110,7 +110,11 @@
     position: absolute; z-index: 1; left: 1.5rem; right: 1.5rem; bottom: 1rem;
     display: grid; gap: .5rem; color: white; line-height: 1.4;
 }
-.home-slide-copy strong { font-size: clamp(1.2rem, 2.1vw, 1.8rem); overflow-wrap: anywhere; }
+.home-slide-copy strong {
+    font-size: clamp(1.2rem, 2.1vw, 1.8rem);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
 .home-slide-copy small { font-size: .75rem; }
 .home-slide-controls {
     position: absolute; z-index: 2; right: 1rem; bottom: .75rem; display: flex;
@@ -327,7 +331,7 @@
     -webkit-text-stroke: 1.1px currentColor;
     -webkit-text-fill-color: transparent;
 }
-.home-threads .content-topics, .home-threads .article-references {
+.home-threads .content-topics {
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
@@ -342,12 +346,6 @@
     color: var(--thread-accent);
 }
 .home-threads .content-topics a:hover { background: color-mix(in srgb, var(--thread-accent) 23%, transparent); }
-.home-threads .article-references { margin-top: 4px; font-size: 12px; }
-.home-feed-clip .article-references .article-reference { display: inline-flex; flex-direction: row; color: inherit; gap: .4rem; align-items: center; border-radius: 5px; padding: 2px 6px; background: rgb(0 0 0 / 20%); }
-.home-threads .article-reference strong { font-size: 12px; }
-.home-threads .reference-cover { aspect-ratio: 1; }
-.home-threads .reference-cover img { display: block; width: 22px; height: 22px; object-fit: cover; border-radius: 3px; }
-.home-threads :is(.reference-type,.reference-description,.reference-action) { display: none; }
 .home-feed-clip ol[data-compact] { --thread-gap: 12px; padding-top: 10px; }
 .home-feed-clip [data-compact] .home-thread { margin-top: 4px; }
 .home-feed-clip [data-compact] .home-thread-actions:has(a) { margin-top: 5px; }
@@ -445,6 +443,9 @@
         padding-inline-end: 16px;
         mask-image: linear-gradient(to right, black calc(100% - 22px), transparent);
     }
+}
+@media (max-width: 360px) {
+    .home-slide-controls { right: .5rem; }
 }
 
 .title-and-tips {

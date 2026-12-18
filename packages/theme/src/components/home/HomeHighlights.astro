@@ -142,7 +142,7 @@ const controlledIds = hasRelated ? 'home-feed home-related' : 'home-feed';
                   <div class="home-thread-actions">
                     <TopicLinks site={site} document={thread} lang={lang}/>
                   </div>
-                  <References site={site} document={thread} lang={lang} limit={1}/>
+                  <References site={site} document={thread} lang={lang} limit={1} compact/>
                 </li>
               );
             })}

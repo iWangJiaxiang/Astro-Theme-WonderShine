@@ -8,6 +8,7 @@ import {localizeConfig,t} from '../lib/locale';
 import Comments from './Comments.astro';
 import Sidebar from './Sidebar.astro';
 import ArticleCopyright from './article/ArticleCopyright.astro';
+import CitingThreads from './article/CitingThreads.astro';
 import Wave from './shell/Wave.astro';
 import CollectionTree from './collection/CollectionTree.astro';
 import CollectionBreadcrumb from './collection/CollectionBreadcrumb.astro';
@@ -43,7 +44,9 @@ const CollectionHeading = collection.render ? 'a' : 'div';
     </span></div></>}
     <div class="page-content"><article class:list={['post-content',{'line-numbers':config.extra.code.enable_line}]} id="article-container" data-pagefind-body set:html={doc.html}/>
       {!content&&<><hr style="display:block"/><div class="collection-tree"><CollectionTree site={site} section={collection} current={doc}/></div></>}
-      <ArticleCopyright site={site} document={doc} lang={lang}/><hr/><Comments site={site} document={doc} lang={lang}/>
+      <ArticleCopyright site={site} document={doc} lang={lang}/>
+      {content && config.extra.activity?.enable && <CitingThreads site={site} document={doc} lang={lang}/>}
+      <hr/><Comments site={site} document={doc} lang={lang}/>
     </div>
   </div>
   <aside class="aside-content left-content" id="collection-aside" style="order:-1"><div class="sticky_layout"><div class="card-widget wjx-right-widget card-collection-tree" id="card-collection-tree"><div class="card-content"><CollectionHeading href={collection.render ? collection.url : undefined}><div class="item-headline"><i class="icon-book-open"/><span>{collection.title}</span></div></CollectionHeading><div class="collection-tree"><CollectionTree site={site} section={collection} current={doc}/></div></div></div></div></aside>

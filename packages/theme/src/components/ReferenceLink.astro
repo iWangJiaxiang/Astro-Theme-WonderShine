@@ -1,0 +1,59 @@
+---
+import { t, languageName } from '../lib/locale';
+import { cover } from '../lib/queries';
+import type { ArticleReference, Site } from '../lib/types';
+import ResponsiveImage from './ResponsiveImage.astro';
+import ReferencePreview from './article/ReferencePreview.astro';
+
+interface Props {
+  site: Site;
+  lang: string;
+  reference: ArticleReference;
+  compact: boolean;
+}
+
+const { site, lang, reference, compact } = Astro.props;
+const { chosen, title, url } = reference;
+const image = chosen && cover(chosen, site, false);
+const language = chosen && chosen.lang !== lang ? languageName(chosen.lang, site) : '';
+const kind = chosen ? 'internal' : 'external';
+const description = chosen ? chosen.description : url;
+
+// Several threads on a page may cite the same article. Embed its preview only once.
+const page = Astro.locals as { referencePreviews?: Map<string, string> };
+page.referencePreviews ??= new Map();
+const key = chosen ? url : JSON.stringify([url, title]);
+const existingPreview = page.referencePreviews.get(key);
+const previewId = existingPreview ?? `reference-preview-${page.referencePreviews.size}`;
+if (!existingPreview) page.referencePreviews.set(key, previewId);
+---
+<a class="article-reference" href={url} data-reference-kind={kind} hreflang={chosen?.lang}
+   target={chosen ? undefined : '_blank'} rel={chosen ? undefined : 'noopener noreferrer external'}
+   data-reference-preview={previewId}>
+  {image && (
+    <span class="reference-cover">
+      <ResponsiveImage site={site} src={image} alt="" loading="lazy" sizes={compact ? '28px' : '160px'}/>
+    </span>
+  )}
+  <span class="reference-copy">
+    {!compact && (
+      <span class="reference-type">
+        {t(chosen ? 'internal_article' : 'external_article', lang, site)}{language && ` (${language})`}
+      </span>
+    )}
+    <strong lang={chosen?.lang}>{title}</strong>
+    {!compact && description && <span class="reference-description">{description}</span>}
+    {!compact && (
+      <span class="reference-action">
+        <span class="reference-preview-label">{t('preview_article', lang, site, 'activity')}</span>
+        <span class="reference-open-label">{t(chosen ? 'read_article' : 'open_external', lang, site)}</span>
+      </span>
+    )}
+  </span>
+  {compact && language && <span class="reference-language">{language}</span>}
+  {compact && <i class={chosen ? 'icon-eye-outline' : 'icon-link'} aria-hidden="true"/>}
+  {compact && !chosen && <span class="visually-hidden">{t('external_article', lang, site)}</span>}
+</a>
+{!existingPreview && (
+  <ReferencePreview id={previewId} site={site} lang={lang} reference={reference} image={image}/>
+)}

@@ -1,35 +1,53 @@
 ---
-import {dateTitle, formatClock, formatDate} from '../lib/date-display';
+import { dateTitle, formatClock, formatDate } from '../lib/date-display';
+import { limitThreadText, threadSummaryLength } from '../lib/feed-config';
+import { excerptText } from '../lib/feeds';
+import { cover, plain } from '../lib/queries';
+import { languageName, localizeConfig, t } from '../lib/locale';
+import { commentsEnabled } from '../lib/comments';
+import type { Document, Site } from '../lib/types';
 import ResponsiveImage from './ResponsiveImage.astro';
 import References from './References.astro';
 import TopicLinks from './TopicLinks.astro';
-import {cover, plain} from '../lib/queries';
-import {localizeConfig, t} from '../lib/locale';
-import {commentsEnabled} from '../lib/comments';
 
-const {site, document: item, lang, topicId} = Astro.props;
+interface Props {
+  site: Site;
+  document: Document;
+  lang: string;
+  topicId?: string;
+  citedArticle?: Document;
+}
+
+const { site, document: item, lang, topicId, citedArticle } = Astro.props;
 const thread = item.kind === 'thread';
 const kind = thread ? 'thread' : 'article';
 const image = thread ? '' : cover(item, site, false);
-const discussion = thread && commentsEnabled(localizeConfig(site, lang), item);
+const discussion = thread && !citedArticle && commentsEnabled(localizeConfig(site, lang), item);
 const tr = (key: string) => t(key, lang, site, 'activity');
 const timeZone = site.config.timezone;
 const clock = thread && formatClock(item.date, timeZone);
-const summary = item.description || plain(item.html);
+const summary = citedArticle
+  ? limitThreadText(item.description || excerptText(item), threadSummaryLength, item.lang)
+  : item.description || plain(item.html);
+const Heading = citedArticle ? 'h3' : 'h2';
 ---
 <article class="timeline-event" data-kind={kind} data-thread-id={thread ? item.extra.id : undefined}>
   <div class="timeline-date">
     <time datetime={item.date} title={dateTitle(item.date, timeZone)}>
       {formatDate(item.date, lang, timeZone)}{clock && <span>{clock}</span>}
     </time>
-    <span class="event-kind"><i class={thread ? 'icon-chat--fill' : 'icon-book-open'} aria-hidden="true"/>{tr(kind)}</span>
+    {!citedArticle && (
+      <span class="event-kind"><i class={thread ? 'icon-chat--fill' : 'icon-book-open'} aria-hidden="true"/>{tr(kind)}</span>
+    )}
+    {citedArticle && item.lang !== lang && <span class="event-kind">{languageName(item.lang, site)}</span>}
   </div>
   <div class:list={['timeline-content', {'timeline-content--covered': !!image}]}>
     <div class="timeline-copy">
       {item.extra.ai_translation && <span class="ai-translation-label">{tr('ai_translation')}</span>}
-      {item.title && <h2 class="timeline-title"><a href={item.url}>{item.title}</a></h2>}
-      {summary && <p class="timeline-summary" data-overflow-fade>{summary}</p>}
-      {thread && <References site={site} document={item} lang={lang}/>}
+      {item.title && <Heading class="timeline-title" lang={item.lang}><a href={item.url}>{item.title}</a></Heading>}
+      {summary && <p class="timeline-summary" lang={item.lang} data-overflow-fade={citedArticle ? undefined : true}>{summary}</p>}
+      {citedArticle && !item.title && !summary && <p class="timeline-summary">{tr('shared_article')}</p>}
+      {thread && <References site={site} document={item} lang={lang} citedArticle={citedArticle} compact/>}
       <div class="timeline-links">
         <a class={discussion ? 'timeline-detail' : 'timeline-read'} href={item.url}>
           {tr(thread ? 'read_thread' : 'read')}<i class="icon-arrow-right" aria-hidden="true"/>
@@ -37,7 +55,7 @@ const summary = item.description || plain(item.html);
         {discussion && <a class="timeline-read" href={`${item.url}#post-comment`}>
           <i class="icon-chat--fill" aria-hidden="true"/>{tr('join_discussion')}
         </a>}
-        <TopicLinks site={site} document={item} lang={lang} exclude={topicId}/>
+        {!citedArticle && <TopicLinks site={site} document={item} lang={lang} exclude={topicId}/>}
       </div>
     </div>
     {image && <a class="timeline-cover" href={item.url} aria-label={item.title || tr('read')}>
