@@ -3,7 +3,7 @@ import type { FileSnapshot, SaveResult } from '../shared/types';
 import { mediaDirectories, imageMime, MAX_UPLOAD_SIZE, type MediaFile, type MediaListing, type MediaUploadResult } from '../shared/media';
 import { isRepositoryPath } from '../shared/repository-path';
 import { StudioError } from '../core/errors';
-import { validateUpload, validateMediaPath } from '../core/media-validation';
+import { createUpload, validateUpload, validateMediaPath } from '../core/media-validation';
 import { ensureDirectory, missingFile, parentPath, type FileInfo, type WorkspaceFiles } from './filesystem';
 import { withWorkspaceLock } from './queue';
 import { withSnapshotLocks } from './snapshot-queue';
@@ -176,13 +176,15 @@ export class FileRepository implements Repository {
     validateUpload(directory, name, data);
     return withWorkspaceLock(this.root, async () => {
       await this.assertWritable();
-      const dot = name.lastIndexOf('.');
-      const filename = `${name.slice(0, dot)}-${crypto.randomUUID()}${name.slice(dot)}`;
-      const path = directory + '/' + filename;
-      const file = await this.safe(path);
-      await ensureDirectory(this.files, parentPath(file));
-      await this.files.writeFile(file, data);
-      return { item: { path, directory, name: filename, size: data.length, mime: imageMime(path)! }, message: '图片已保存到设备，提交并同步后可发布' };
+      await ensureDirectory(this.files, await this.safe(directory));
+      const item = await createUpload(directory, name, async path => {
+        const file = await this.safe(path);
+        await this.files.writeFile(file, data, { flag: 'wx' });
+      });
+      return {
+        item: { ...item, size: data.byteLength },
+        message: '图片已保存到设备，提交并同步后可发布',
+      };
     });
   }
   async recover(): Promise<void> {

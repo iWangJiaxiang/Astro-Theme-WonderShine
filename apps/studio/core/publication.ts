@@ -9,7 +9,7 @@ import { revisionOf } from './portable.js';
 import { threadLanguages, threadPath } from './threads.js';
 import { saveMediaValues } from './save-media.js';
 import { canonicalNativeThreadRoute } from '../shared/thread-routes.js';
-import { documentDirectory, storedMediaPath } from '../shared/media.js';
+import { documentDirectory, markdownImagePath, numberedImageName, storedMediaPath } from '../shared/media.js';
 import type { Repository } from '../shared/repository.js';
 import type { BranchFile } from '../shared/save.js';
 import type { ThreadSubmission } from '../shared/publication.js';
@@ -37,6 +37,26 @@ export async function publishThread(repository: Repository, input: ThreadSubmiss
       /* Old blogs may not have an absolute site address. */
     }
 
+    if (!Array.isArray(photos) || photos.length > 20)
+      throw new StudioError(400, '每次最多选择 20 张图片');
+    const directory = documentDirectory(path);
+    const attachments: BranchFile[] = [];
+    const images: string[] = [];
+    for (const photo of photos) {
+      if (typeof photo?.name !== 'string' || !/\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(photo.name))
+        throw new StudioError(400, '图片文件名无效');
+      const data = Uint8Array.from(atob(photo.base64), char => char.charCodeAt(0));
+      validateUpload(directory.slice(0, -1), photo.name, data);
+      let name = photo.name;
+      let suffix = 0;
+      while (attachments.some(file => file.path === directory + name) || await snapshot.readMedia(directory + name)) {
+        if (!input.appendPhotos) throw new StudioError(409, '照片已变化，请重新选择');
+        name = numberedImageName(photo.name, ++suffix);
+      }
+      attachments.push({ path: directory + name, data });
+      if (input.appendPhotos) images.push('![](' + markdownImagePath(name) + ')');
+    }
+    const body = images.length ? [input.body, ...images].filter(Boolean).join('\n\n') : input.body;
     const files: BranchFile[] = [];
     const dependencies = new Set<string>();
     const service = new ContentService(snapshot);
@@ -46,7 +66,7 @@ export async function publishThread(repository: Repository, input: ThreadSubmiss
     await service.saveDocument(
       path,
       { ...input.changes, draft: false },
-      input.body,
+      body,
       input.revision,
       undefined,
       input.newTerms,
@@ -104,21 +124,10 @@ export async function publishThread(repository: Repository, input: ThreadSubmiss
             .map((value) => storedMediaPath(value, 'document', path))
             .filter(Boolean),
         );
-        if (!Array.isArray(photos) || photos.length > 20)
-          throw new StudioError(400, '每次最多选择 20 张图片');
-        const directory = documentDirectory(path);
-        for (const photo of photos) {
-          if (
-            typeof photo.name !== 'string' ||
-            !/^ws-[a-f0-9-]{36}\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(photo.name)
-          )
-            throw new StudioError(400, '图片文件名无效');
-          const target = directory + photo.name;
-          if (!references.delete(target) || (await source.readMedia(target)))
+        for (const attachment of attachments) {
+          if (!references.delete(attachment.path) || (await source.readMedia(attachment.path)))
             throw new StudioError(409, '照片已变化，请重新选择');
-          const data = Uint8Array.from(atob(photo.base64), (char) => char.charCodeAt(0));
-          validateUpload(directory.slice(0, -1), photo.name, data);
-          files.push({ path: target, data });
+          files.push(attachment);
         }
         for (const target of references) {
           if (target && !(await source.readMedia(target)))

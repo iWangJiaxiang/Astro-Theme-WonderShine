@@ -1,14 +1,14 @@
 import { parse } from 'smol-toml';
 import { StudioError } from './errors.js';
-import { saveMediaValues } from './save-media.js';
+import { MediaReferences } from './media-references.js';
 import { validateMediaPath } from './media-validation.js';
 import { revisionOf } from './portable.js';
 import { threadLanguages } from './threads.js';
-import { storedMediaPath } from '../shared/media.js';
+import { MAX_UPLOAD_SIZE, type UnusedMedia } from '../shared/media.js';
 import type { MediaReview } from '../shared/publication.js';
 import type { Repository } from '../shared/repository.js';
 
-async function referencesTo(repository: Repository, target: string) {
+async function repositoryReferences(repository: Repository) {
   if (!repository.listContentForValidation) throw new StudioError(409, '无法完整检查图片引用');
   const sources = await repository.listContentForValidation();
   const config = await repository.read('config.toml');
@@ -22,37 +22,26 @@ async function referencesTo(repository: Repository, target: string) {
       if (source) sources.push(source);
     }
   }
-  const references = new Set<string>();
-  for (const source of sources) {
-    for (const value of saveMediaValues(source.path, source.text)) {
-      if (
-        storedMediaPath(value, 'document', source.path) === target ||
-        storedMediaPath(value, 'equipment') === target ||
-        value === target
-      ) {
-        references.add(source.path);
-        break;
-      }
-    }
-    // Include absolute URLs, shortcodes and inline CSS. When an image name is
-    // ambiguous prefer a possible reference over silently breaking a page.
-    const name = target.slice(target.lastIndexOf('/') + 1);
-    const decoded = source.text.replace(/(?:%[a-f0-9]{2})+/gi, (token) => {
-      try {
-        return decodeURIComponent(token);
-      } catch {
-        return token;
-      }
-    });
-    if (
-      decoded.includes(target.replace(/^public\//, '')) ||
-      (target.startsWith('content/') &&
-        source.path.slice(0, source.path.lastIndexOf('/')) === target.slice(0, target.lastIndexOf('/')) &&
-        decoded.includes(name))
-    )
-      references.add(source.path);
-  }
-  return [...references];
+  const references = new MediaReferences();
+  for (const source of sources) references.add(source.path, source.text);
+  return references;
+}
+
+// These paths can be selected by the theme or browser without a content reference.
+const implicitImages = /^public\/(?:favicon\.ico$|img\/(?:mbti\/|(?:404|avatar|default-cover|lazyload|logo|mail|rss|wechat)\.svg$))/i;
+
+export async function unusedMedia(repository: Repository, limit = MAX_UPLOAD_SIZE): Promise<UnusedMedia> {
+  const listing = await repository.listMedia(true);
+  const references = await repositoryReferences(repository);
+  const items = listing.items.filter(item =>
+    !item.unavailable && item.size <= limit && !implicitImages.test(item.path) && !references.uses(item.path),
+  );
+  return {
+    items,
+    truncated: listing.truncated,
+    localOnly: !repository.publishSelection,
+    canDelete: !!(repository.publishSelection || repository.removeLocalPhoto),
+  };
 }
 
 export async function reviewPhoto(
@@ -62,7 +51,8 @@ export async function reviewPhoto(
   expiresAt = Date.now() + 5 * 60_000,
 ): Promise<MediaReview> {
   validateMediaPath(path);
-  const references = await referencesTo(repository, path);
+  const index = await repositoryReferences(repository);
+  const references = [...new Set(index.referencesTo(path))].sort();
   const photo = await repository.readMedia(path);
   if (!photo) throw new StudioError(404, '仓库中未找到这张图片，请刷新媒体库');
   const hash = await crypto.subtle.digest('SHA-256', new Uint8Array(photo.data));

@@ -1,5 +1,5 @@
 import { publishThread } from '../core/publication.js';
-import { reviewPhoto, deletePhoto } from '../core/media-delete.js';
+import { reviewPhoto, deletePhoto, unusedMedia } from '../core/media-delete.js';
 import { workspaceCapabilities } from '../shared/workspace.js';
 import { revisionOf as scopeHash } from '../core/portable.js';
 import { requireWorkspaceConfirmation } from '../shared/workspace-confirmation.js';
@@ -259,6 +259,7 @@ export function createApp(options: AppOptions) {
   app.post('/api/thread/publish', async c => {
     return c.json(await publishThread(options.repository, await c.req.json()));
   });
+  app.get('/api/media/unused', async c => c.json(await unusedMedia(options.repository, mediaLimit)));
   app.post('/api/media/references', async c => {
     const { path } = await c.req.json<{ path: string }>();
     return c.json(await reviewPhoto(options.repository, path, c.get('session').csrf));

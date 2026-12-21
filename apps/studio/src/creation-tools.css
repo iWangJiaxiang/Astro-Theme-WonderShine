@@ -463,6 +463,20 @@
   overflow-wrap: anywhere;
 }
 
+.media-cleanup .media-grid {
+  margin-block: 18px;
+}
+
+.media-cleanup .media-card {
+  cursor: pointer;
+  gap: 4px;
+}
+
+.media-cleanup .media-card input {
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
+
 .media-card:focus-visible {
   outline: var(--studio-focus-ring);
   outline-offset: 3px;

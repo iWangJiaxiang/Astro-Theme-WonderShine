@@ -1,5 +1,9 @@
 export interface MediaItem { path: string; name: string; directory: string; mime: string; size: number; unavailable?: string }
 export interface MediaListing { items: MediaItem[]; truncated: boolean; maxFileSize?: number }
+export interface UnusedMedia extends MediaListing {
+  localOnly: boolean;
+  canDelete: boolean;
+}
 export interface MediaFile { data: Uint8Array; mime: string }
 export interface MediaUploadResult { item: MediaItem; message: string; commit?: string }
 export const MAX_UPLOAD_SIZE = 20 * 1024 * 1024;
@@ -18,6 +22,12 @@ export function isEquipmentImage(path: string): boolean {
     && equipmentImageExtensions.includes(imageExtension(path)) && isSafeMediaPath(path);
 }
 export const mediaTypes: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', svg: 'image/svg+xml', ico: 'image/x-icon', bmp: 'image/bmp' };
+export function numberedImageName(name: string, suffix: number): string {
+  if (suffix === 0) return name;
+  const extensionStart = name.lastIndexOf('.');
+  return name.slice(0, extensionStart) + suffix + name.slice(extensionStart);
+}
+
 export const imageExtension = (path: string) => path.split('.').at(-1)?.toLowerCase() || '';
 export const imageMime = (path: string) => Object.hasOwn(mediaTypes, imageExtension(path)) ? mediaTypes[imageExtension(path)] : undefined;
 export function isMediaPath(path: string): boolean {
@@ -71,4 +81,9 @@ let mediaResolver: ((path: string, version: number) => string) | undefined;
 export function setMediaResolver(resolver?: (path: string, version: number) => string): void { mediaResolver = resolver; }
 export const mediaURL = (path: string, version = 0) => mediaResolver ? mediaResolver(path, version) : `/api/media/file?path=${encodeURIComponent(path)}&v=${version}`;
 export function formatBytes(size: number): string { return size < 1024 ? `${size} B` : size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`; }
-export const markdownImage = (item: MediaItem, path: string) => `![${item.name.replace(/[\[\]\\\r\n]/g, '')}](${path.split('/').map(part => encodeURIComponent(part).replaceAll('(', '%28').replaceAll(')', '%29')).join('/')})`;
+export function markdownImagePath(path: string) {
+  return path.split('/').map(part =>
+    encodeURIComponent(part).replaceAll('(', '%28').replaceAll(')', '%29'),
+  ).join('/');
+}
+export const markdownImage = (item: MediaItem, path: string) => `![${item.name.replace(/[\[\]\\\r\n]/g, '')}](${markdownImagePath(path)})`;
