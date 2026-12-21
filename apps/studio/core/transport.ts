@@ -1,5 +1,5 @@
 import { publishThread } from '../core/publication.js';
-import { reviewPhoto, deletePhoto } from '../core/media-delete.js';
+import { reviewPhoto, deletePhoto, unusedMedia } from '../core/media-delete.js';
 import { workspaceCapabilities, type MergeChoices, type WorkspaceControl } from '../shared/workspace.js';
 import { requireWorkspaceConfirmation } from '../shared/workspace-confirmation.js';
 import { saveCapabilities } from './save.js';
@@ -208,6 +208,9 @@ export function createContentTransport(repository: Repository, options: ContentT
       if (method === 'POST' && path === '/api/thread/publish') {
         const bytes = await readUploadBody(request, MAX_UPLOAD_SIZE);
         return json(await publishThread(repository, JSON.parse(new TextDecoder().decode(bytes))));
+      }
+      if (method === 'GET' && path === '/api/media/unused') {
+        return json(await unusedMedia(repository));
       }
       if (method === 'POST' && path === '/api/media/references') {
         const body = await input<{ path: string }>(request);

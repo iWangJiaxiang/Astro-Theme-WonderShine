@@ -1205,11 +1205,11 @@ export default function DocumentEditor(props: Props) {
     try {
       if (options.publish) {
         const photos = live.current.photos;
-        const images = photos.map(photo => '![](' + photo.name + ')').join('\n\n');
         const receipt = await api<PublicationReceipt>('/thread/publish', 'POST', {
           path: savePath, siteAddress, photos, newTerms: submittedTerms, revision: live.current.revision,
           changes: { ...changes, draft: false, ...(submissionDate && { date: submissionDate }) },
-          body: images ? [submittedBody, images].filter(Boolean).join('\n\n') : submittedBody,
+          body: submittedBody,
+          appendPhotos: true,
         });
         rememberPublication(threadOwner, receipt);
         invalidateMediaListing();
@@ -1807,7 +1807,7 @@ export default function DocumentEditor(props: Props) {
               if (files.length) void editPhotos(() => addPhotos(files));
             }} />
           {snapshot.photos.map((photo, index) => (
-            <div className="thread-photo" key={photo.name}>
+            <div className="thread-photo" key={photo.name + index}>
               <img src={photoPreview(photo)} alt={t('照片 {number}', { number: index + 1 })} />
               <Action tone="quiet" disabled={snapshot.busy || snapshot.readingPhotos}
                 onClick={() => void editPhotos(async () => snapshot.photos.filter(item => item !== photo))}>

@@ -14,6 +14,8 @@ export interface ThreadSubmission {
   revision: string | null;
   newTerms?: unknown;
   photos?: PhotoUpload[];
+  // Older clients already include the photo Markdown in body.
+  appendPhotos?: boolean;
 }
 
 export interface PublicationReceipt {

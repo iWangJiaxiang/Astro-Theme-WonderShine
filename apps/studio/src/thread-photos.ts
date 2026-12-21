@@ -16,7 +16,7 @@ export async function preparePhoto(file: File): Promise<PhotoUpload> {
     reader.onload = () => resolve(String(reader.result).split(',')[1]);
     reader.readAsDataURL(file);
   });
-  return { name: 'ws-' + crypto.randomUUID() + '.' + extension, base64 };
+  return { name: file.name, base64 };
 }
 
 // Store binary attachments separately from the existing small, synchronous text backup.

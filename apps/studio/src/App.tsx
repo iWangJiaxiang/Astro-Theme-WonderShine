@@ -1,6 +1,7 @@
 import { transitionPage } from './components/ViewTransition';
 import { Action } from './components/design/Controls';
 import { listenForMobileBack } from './mobile-back';
+import { MediaCleanup } from './features/MediaCleanup';
 import { Dashboard } from './features/home/Dashboard';
 import { StudioTheme } from './app/StudioTheme';
 import { AppearanceSettings, ThemeSwitch } from './app/AppearanceSettings';
@@ -1162,6 +1163,8 @@ function App(props: Props) {
                         <GitMaintenance />
                       ) : view === 'cover-generator' ? (
                         <CoverGenerator />
+                      ) : view === 'media-cleanup' ? (
+                        <MediaCleanup key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value])} />
                       ) : view === 'media' ? (
                         <MediaLibrary
                           startUploading={createOnEntry}

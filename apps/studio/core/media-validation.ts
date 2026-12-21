@@ -1,5 +1,5 @@
 import { SaxesParser } from 'saxes';
-import { isMediaPath, imageExtension, MAX_UPLOAD_SIZE } from '../shared/media.js';
+import { numberedImageName, imageMime, isMediaPath, imageExtension, MAX_UPLOAD_SIZE } from '../shared/media.js';
 import { StudioError } from './errors.js';
 
 export function validateMediaPath(path: string): void {
@@ -80,6 +80,25 @@ function validateSvg(data: Uint8Array) {
     parser.write(new TextDecoder('utf-8', { fatal: true }).decode(data)).close();
     if (!root) fail();
   } catch (error) { if (error instanceof StudioError) throw error; fail(); }
+}
+
+// The writer must create exclusively so simultaneous uploads cannot overwrite each other.
+export async function createUpload(
+  directory: string,
+  name: string,
+  writeExclusive: (path: string) => Promise<void>,
+) {
+  for (let suffix = 0; ; suffix++) {
+    const filename = numberedImageName(name, suffix);
+    const path = `${directory}/${filename}`;
+    validateMediaPath(path);
+    try {
+      await writeExclusive(path);
+      return { path, directory, name: filename, mime: imageMime(path)! };
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'EEXIST') throw error;
+    }
+  }
 }
 
 export function validateUpload(directory: string, name: string, data: Uint8Array): void {
