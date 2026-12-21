@@ -336,7 +336,7 @@ async function runCase(browser, record, script, css, files) {
         need(!state.confirmationDisabled && !state.cancelDisabled, 'busy');
         // Split terminal cancel/confirm among the existing cases; never remount.
         const confirm = record.locale === 'en';
-        await pointer(page, confirm ? '.media-dialog .selection-footer > button' : '.media-dialog .card-heading > button');
+        await pointer(page, confirm ? '.media-dialog .selection-footer > button.primary' : '.media-dialog .card-heading > button');
         await wait(page, () => !window.uploadFeedback.observe().modal);
         const end = await observePage(page);
         need(end.closes === 1 && end.publications === (confirm ? 1 : 0) && end.fieldChanged === confirm

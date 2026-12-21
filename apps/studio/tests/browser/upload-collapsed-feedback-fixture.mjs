@@ -215,7 +215,7 @@ window.uploadFeedback = {
         return match ? Number(match[1]) : -3;
       })(),
       rows: inner?.querySelectorAll('.upload-results li').length || 0, successRows: inner?.querySelectorAll('.upload-results li > button').length || 0, errorRows: errors,
-      confirmationDisabled: host === 'picker' ? !!document.querySelector('.selection-footer > button')?.disabled : null,
+      confirmationDisabled: host === 'picker' ? !!document.querySelector('.selection-footer > button.primary')?.disabled : null,
       cancelDisabled: host === 'picker' ? !!document.querySelector('.media-dialog .card-heading > button')?.disabled : null,
       modal: !!document.querySelector('dialog.media-dialog[open]:modal'),
       otherEmpty: [...document.querySelectorAll('[data-upload-host="other"] .media-upload-feedback')].every(node => !node.textContent.trim()),
