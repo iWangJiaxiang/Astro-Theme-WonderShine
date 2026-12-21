@@ -74,13 +74,15 @@ try {
    await page.evaluate(async () => {
      window.scrollTo(0, 0);
      await document.fonts.ready;
+     // Match native-ui: a transition inside a closed disclosure can stay
+     // suspended indefinitely. Measure the final layout at each viewport.
+     for (const animation of document.getAnimations()) {
+       if (animation.timeline === document.timeline && animation.playbackRate !== 0 &&
+           Number.isFinite(animation.effect?.getComputedTiming().endTime)) {
+         animation.finish();
+       }
+     }
      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-     // Scroll-driven effects stay at the current viewport position until the next scroll.
-     const animations = document.getAnimations().filter(animation =>
-       animation.playState === 'running' && animation.timeline === document.timeline &&
-       Number.isFinite(animation.effect?.getComputedTiming().endTime)
-     );
-     await Promise.allSettled(animations.map(animation => animation.finished));
    });
    const issues=await page.evaluate(()=>{
     const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
