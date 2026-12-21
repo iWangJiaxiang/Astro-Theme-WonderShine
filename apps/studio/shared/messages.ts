@@ -959,7 +959,7 @@ export const english: Record<string, string> = {
   "连接失败时运行 npm run doctor；完整步骤见 docs/deployment.md。": "If the connection fails, run npm run doctor. Full instructions are in docs/deployment.md.",
   "备用图标": "Backup icon",
   "可填写图片链接或站内路径。启用「优先使用本地图标」时，仅在本地图标为空时使用此地址。": "Enter an image URL or site path. With Prefer local icons on, this address is used only if the local icon is empty.",
-  "上传图片或从链接导入": "Upload or import from URL",
+  "上传或导入": "Upload or import",
   "从链接导入": "Import from URL",
   "图片链接": "Image URL",
   "文件名（可选）": "Filename (optional)",

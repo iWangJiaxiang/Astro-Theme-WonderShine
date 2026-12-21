@@ -381,7 +381,7 @@ export default function MediaUpload(props: Props) {
               : t('请选择保存位置')}
           </small>
           <details className="media-url-import">
-            <ContentGroupSummary>{t('从链接导入')}</ContentGroupSummary>
+            <ContentGroupSummary chevron>{t('从链接导入')}</ContentGroupSummary>
             <label className="field">
               {t('图片链接')}
               <input
