@@ -374,9 +374,7 @@
   font-weight: 600;
 }
 
-.upload-settings > .choice-field,
-.upload-settings > .upload-directory-control,
-.media-filters > .media-filter-control {
+.upload-settings > .choice-field {
   display: flex;
   flex-direction: row;
   min-width: 0;
@@ -622,6 +620,15 @@
 
 .media-url-import > button.ws-action {
   min-height: var(--studio-touch-target, 42px);
+}
+
+@container media-results (min-width: 34rem) {
+  .upload-settings > .upload-directory-control,
+  .media-filters > .media-filter-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
 }
 
 @container upload (min-width: 34rem) {
