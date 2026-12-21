@@ -8,17 +8,20 @@ import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { LocalRepository } from '../server/repository.js';
 import { ContentService } from '../core/content-service.js';
-import { createContentTransport } from '../core/transport.js';
+import { createContentTransport, type ContentTransportOptions } from '../core/transport.js';
 import { revisionOf, isDeepStrictEqual, posix } from '../core/portable.js';
 import type { Article, Settings } from '../shared/types.js';
 
-async function fixture(t: { after(fn: () => Promise<void>): void }) {
+async function fixture(
+  t: { after(fn: () => Promise<void>): void },
+  downloadImage?: ContentTransportOptions['downloadImage'],
+) {
   const root = await mkdtemp(join(tmpdir(), 'studio-core-'));
   t.after(async () => { await rm(root, { recursive: true, force: true }); await rm(root + '.studio-revisions-v1', { recursive: true, force: true }); });
   const repository = new LocalRepository(root);
   await repository.write('config.toml', 'title="Portable studio"\nbase_url="https://example.com"\ndefault_language="zh-CN"\ntaxonomies=[{name="tags"},{name="categories"}]\n[languages.en]\ntaxonomies=[{name="tags"},{name="categories"}]\n', null);
   await repository.write('data.toml', '', null);
-  const transport = createContentTransport(repository, { identity: { id: 'workspace-a', name: 'My workspace' } });
+  const transport = createContentTransport(repository, { downloadImage, identity: { id: 'workspace-a', name: 'My workspace' } });
   const request = (path: string, method = 'GET', body?: unknown) => transport(new Request('http://studio.local/api' + path, {
     method, headers: { 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }));
@@ -93,8 +96,12 @@ test('in-process settings, capability flags, path rejection and disconnect are e
 });
 
 test('native media uses bounded bodies and the existing image validator', async t => {
-  const { request, transport } = await fixture(t);
   const image = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, ...Array(16).fill(0)]);
+  const { request, transport } = await fixture(t, async url => {
+    assert.equal(url.hostname, 'images.example.org');
+    if (url.pathname === '/redirect') return Response.redirect('https://127.0.0.1/private.png');
+    return new Response(image, { headers: { 'Content-Type': 'image/png' } });
+  });
   const upload = await transport(new Request('http://studio.local/api/media/upload?directory=public/uploads&filename=portable.png', { method: 'POST', body: image }));
   assert.equal(upload.status, 201);
   const listing = await (await request('/media')).json();
@@ -104,6 +111,17 @@ test('native media uses bounded bodies and the existing image validator', async 
   assert.deepEqual(new Uint8Array(await file.arrayBuffer()), image);
   const invalid = await transport(new Request('http://studio.local/api/media/upload?directory=public/uploads&filename=bad.png', { method: 'POST', body: 'not a png' }));
   assert.equal(invalid.status, 400);
+
+  const imported = await request('/media/import', 'POST', {
+    directory: 'public/uploads', url: 'https://images.example.org/portable?size=80',
+  });
+  assert.equal(imported.status, 201);
+  assert.equal((await imported.json()).item.path, 'public/uploads/portable1.png');
+  const blocked = await request('/media/import', 'POST', {
+    directory: 'public/img/friends', url: 'https://images.example.org/redirect',
+  });
+  assert.equal(blocked.status, 400);
+  assert.equal((await blocked.json()).error, '请填写公开的 HTTPS 图片链接');
 });
 
 // At 02:30 in Shanghai, the UTC calendar still shows the previous day.

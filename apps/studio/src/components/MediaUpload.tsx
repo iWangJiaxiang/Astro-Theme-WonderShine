@@ -1,5 +1,5 @@
 import { Action } from './design/Controls';
-import {useApiState} from '../api';
+import { ContentGroupSummary } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
 import {
   documentDirectory,
@@ -7,13 +7,14 @@ import {
   equipmentImageExtensions,
   imageExtension,
   imageMime,
+  isSafeMediaPath,
   MAX_UPLOAD_SIZE,
   mediaTypes,
   supportsColocatedMedia,
   type MediaItem,
   type MediaMode,
 } from '../../shared/media';
-import { ApiError, apiTransportGeneration, errorMessage, identityEpoch, session } from '../api';
+import { useApiState, ApiError, apiTransportGeneration, errorMessage, identityEpoch, session } from '../api';
 import { useTranslation, type Message } from '../i18n';
 import { uploadMedia, media, useMediaState, setUploading } from '../media-store';
 import { classes } from '../ui';
@@ -47,6 +48,9 @@ export default function MediaUpload(props: Props) {
     [directory, setDirectory] = useState('public/uploads'),
     [dragging, setDragging] = useState(false),
     [error, setError] = useState<Message>('');
+  const [customFolder, setCustomFolder] = useState('');
+  const [imageURL, setImageURL] = useState('');
+  const [filename, setFilename] = useState('');
   const [results, setResults] = useState<
       {
         name: string;
@@ -77,6 +81,9 @@ export default function MediaUpload(props: Props) {
   }, []);
   useLayoutEffect(() => {
     feedbackGeneration.current++;
+    setCustomFolder('');
+    setImageURL('');
+    setFilename('');
     setFeedback(emptyFeedback());
   }, [identityEpoch.value, session.value]);
   function publishFeedback(snapshot: MediaUploadFeedback) {
@@ -139,16 +146,26 @@ export default function MediaUpload(props: Props) {
     if (preferred && destinations.some((choice) => choice.value === preferred) && !media.uploading)
       setDirectory(preferred);
   }, [props.preferredDirectory]);
+  const publicAllowed = props.mode !== 'equipment' && props.mode !== 'colocated';
+  if (publicAllowed) {
+    destinations.push({ value: 'custom', label: t('指定公共目录…') });
+  }
+  const custom = publicAllowed && directory === 'custom';
+  const target = custom ? customFolder.trim().replace(/\/+$/, '') : directory;
+  const invalidFolder = custom && (
+    !target.startsWith('public/') || !isSafeMediaPath(target) ||
+    target.split('/').some(part => ['node_modules', 'processed_images', 'dist'].includes(part))
+  );
   const destination = destinations.find((choice) => choice.value === directory);
   const uploadTone = props.mode === 'library' ? 'primary' : 'secondary';
   const maxFileSize = media.listing.maxFileSize || MAX_UPLOAD_SIZE;
-  const disabled = media.uploading || media.loading || !destination;
+  const disabled = media.uploading || media.loading || !destination || invalidFolder;
   const accept = props.svgOnly
     ? '.svg'
     : (directory === equipmentImageDirectory ? equipmentImageExtensions : Object.keys(mediaTypes))
         .map((type) => '.' + type)
         .join(',');
-  async function upload(files: File[]) {
+  async function upload(files: (File | { url: string; name: string })[]) {
     if (media.uploading || disabled || !files.length) return;
     setError('');
     if (files.length > 20) {
@@ -160,8 +177,7 @@ export default function MediaUpload(props: Props) {
         });
       return;
     }
-    const target = directory,
-      identity = identityEpoch.value,
+    const identity = identityEpoch.value,
       transport = apiTransportGeneration.value,
       generation = ++feedbackGeneration.current;
     let uploaded = 0,
@@ -194,14 +210,23 @@ export default function MediaUpload(props: Props) {
         if (disposed.current || !ownsBatch()) break;
         let outcome: 'uploaded' | 'failed' | undefined;
         try {
-          if (!imageMime(file.name) || (props.svgOnly && imageExtension(file.name) !== 'svg'))
-            throw new Error(props.svgOnly ? '请选择 SVG 图片' : '请选择支持的图片格式');
-          if (!file.size) throw new Error('不能上传空文件');
-          if (file.size > maxFileSize)
-            throw new ApiError('每张图片不能超过 {limit} MB', 413, {
-              limit: maxFileSize / 1024 / 1024,
-            });
-          const item = await uploadMedia(target, file.name, file);
+          let item: MediaItem;
+          if ('url' in file) {
+            item = await uploadMedia(target, file.name, { url: file.url, svgOnly: props.svgOnly });
+            if (feedbackIsLive()) {
+              setImageURL('');
+              setFilename('');
+            }
+          } else {
+            if (!imageMime(file.name) || (props.svgOnly && imageExtension(file.name) !== 'svg'))
+              throw new Error(props.svgOnly ? '请选择 SVG 图片' : '请选择支持的图片格式');
+            if (!file.size) throw new Error('不能上传空文件');
+            if (file.size > maxFileSize)
+              throw new ApiError('每张图片不能超过 {limit} MB', 413, {
+                limit: maxFileSize / 1024 / 1024,
+              });
+            item = await uploadMedia(target, file.name, file);
+          }
           if (!ownsBatch()) break;
           setResults((previous) => [
             ...previous,
@@ -218,7 +243,7 @@ export default function MediaUpload(props: Props) {
           setResults((previous) => [
             ...previous,
             {
-              name: file.name,
+              name: file.name || t('图片链接'),
               error: errorMessage(reason),
             },
           ]);
@@ -328,9 +353,26 @@ export default function MediaUpload(props: Props) {
               }}
             />
           </div>
+          {custom && (
+            <label className="field upload-custom-folder">
+              {t('公共目录路径')}
+              <input
+                type="text"
+                value={customFolder}
+                placeholder="public/img/friends"
+                autoCapitalize="none"
+                spellCheck={false}
+                disabled={media.uploading}
+                onChange={event => setCustomFolder(event.currentTarget.value)}
+              />
+              <small className="muted">
+                {t(invalidFolder ? '请输入 public/ 下的有效目录' : '保存图片时会自动创建目录。')}
+              </small>
+            </label>
+          )}
           <small
             className="muted upload-destination"
-            hidden={props.mode === 'library' && destination?.label === directory}
+            hidden={custom || (props.mode === 'library' && destination?.label === directory)}
           >
             {destination
               ? props.mode === 'library'
@@ -338,6 +380,39 @@ export default function MediaUpload(props: Props) {
                 : destination.label
               : t('请选择保存位置')}
           </small>
+          <details className="media-url-import">
+            <ContentGroupSummary chevron>{t('从链接导入')}</ContentGroupSummary>
+            <label className="field">
+              {t('图片链接')}
+              <input
+                type="text"
+                inputMode="url"
+                placeholder="https://…"
+                spellCheck={false}
+                autoCapitalize="none"
+                value={imageURL}
+                disabled={media.uploading}
+                onChange={event => setImageURL(event.currentTarget.value)}
+              />
+            </label>
+            <label className="field">
+              {t('文件名（可选）')}
+              <input
+                type="text"
+                placeholder={t('留空时使用链接中的文件名')}
+                value={filename}
+                disabled={media.uploading}
+                onChange={event => setFilename(event.currentTarget.value)}
+              />
+            </label>
+            <Action
+              disabled={disabled || !imageURL.trim()}
+              tone={uploadTone}
+              onClick={() => void upload([{ url: imageURL.trim(), name: filename.trim() }])}
+            >
+              {t('导入图片')}
+            </Action>
+          </details>
           {media.uploading ? (
             <div role={props.feedbackMode === 'external' ? undefined : 'status'} className="upload-progress">
               <progress aria-label={t('图片上传进度')} max={total} value={completed} />

@@ -242,9 +242,11 @@ export default function SelectionField(props: Props) {
     if (style.visibility === 'hidden' || style.visibility === 'collapse') return;
     const activeModal = document.activeElement?.closest('dialog:modal');
     if (activeModal && !activeModal.contains(target)) return;
-    target.focus({
-      preventScroll: true,
-    });
+    target.focus({ preventScroll: true });
+    // A taller upload panel can push the folded filter below the dialog footer.
+    if (target.matches('summary')) {
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    }
   }
   function confirm() {
     if (!canConfirm) return;

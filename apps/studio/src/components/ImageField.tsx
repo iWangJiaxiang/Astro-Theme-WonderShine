@@ -18,6 +18,7 @@ type Props = {
   documentPath: string;
   disabled?: boolean;
   preview: boolean;
+  allowAddress?: boolean;
   action?: ReactNode;
   className?: string;
   onChange(value: string): void;
@@ -26,6 +27,7 @@ type Props = {
 export default function ImageField(props: Props) {
   useMediaState();
   const t = useTranslation();
+  const field = { id: `image-${props.name}`, name: props.name, value: props.value };
   const pickerTrigger = useRef<HTMLButtonElement>(null);
   const [opened, setOpened] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -50,7 +52,7 @@ export default function ImageField(props: Props) {
         'has-preview': props.preview && !!props.value && !failed,
       })}
     >
-      <label htmlFor={`image-${props.name}`}>{props.label}</label>
+      <label htmlFor={field.id}>{props.label}</label>
       {props.preview && props.value && !failed ? (
         <div className="image-field-preview">
           {src ? (
@@ -79,12 +81,22 @@ export default function ImageField(props: Props) {
         </div>
       ) : null}
       <div className="row">
+        {props.allowAddress && (
+          <input
+            {...field}
+            type="text"
+            inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="https://…"
+            disabled={props.disabled}
+            onChange={event => props.onChange(event.currentTarget.value)}
+          />
+        )}
         <Action
           type="button"
           disabled={props.disabled}
-          id={`image-${props.name}`}
-          name={props.name}
-          value={props.value}
+          {...(props.allowAddress ? {} : field)}
           ref={pickerTrigger}
           aria-haspopup="dialog"
           aria-expanded={opened}
@@ -100,7 +112,7 @@ export default function ImageField(props: Props) {
           {t('选择或上传')}
         </Action>
         {props.action}
-        {!props.preview && props.value ? <span className="muted small">{t('已选择图片')}</span> : null}
+        {!props.preview && !props.allowAddress && props.value ? <span className="muted small">{t('已选择图片')}</span> : null}
         {props.value ? (
           <Action tone="quiet"
             type="button"

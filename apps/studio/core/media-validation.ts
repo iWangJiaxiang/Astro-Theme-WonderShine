@@ -1,12 +1,12 @@
 import { SaxesParser } from 'saxes';
-import { numberedImageName, imageMime, isMediaPath, imageExtension, MAX_UPLOAD_SIZE } from '../shared/media.js';
+import { numberedImageName, imageMime, isMediaPath, isSafeMediaPath, imageExtension, MAX_UPLOAD_SIZE } from '../shared/media.js';
 import { StudioError } from './errors.js';
 
 export function validateMediaPath(path: string): void {
   if (!isMediaPath(path))
     throw new StudioError(400, '请选择仓库 public、content 或 src/assets/equipments 目录中的图片');
 }
-export async function readUploadBody(request: Request, maxSize = MAX_UPLOAD_SIZE): Promise<Uint8Array> {
+export async function readUploadBody(request: Request | Response, maxSize = MAX_UPLOAD_SIZE): Promise<Uint8Array> {
   const reader = request.body?.getReader();
   if (!reader) return new Uint8Array();
   const chunks: Uint8Array[] = []; let size = 0;
@@ -101,10 +101,16 @@ export async function createUpload(
   }
 }
 
-export function validateUpload(directory: string, name: string, data: Uint8Array): void {
+export function validateUploadDirectory(directory: string): void {
   if (typeof directory !== 'string' || !/^(?:(?:src\/assets\/equipments|public)(?:\/[^/]+)*|content\/(?:articles|pages|collections|threads|topics)\/.+)$/.test(directory)
     || directory.split('/').some(part => ['node_modules', 'processed_images', 'dist'].includes(part))
-    || typeof name !== 'string' || !name.trim() || new TextEncoder().encode(name).byteLength > 200 || /[/\\]/.test(name))
+    || !isSafeMediaPath(directory))
+    throw new StudioError(400, '上传目录或文件名无效');
+}
+
+export function validateUpload(directory: string, name: string, data: Uint8Array): void {
+  validateUploadDirectory(directory);
+  if (typeof name !== 'string' || !name.trim() || new TextEncoder().encode(name).byteLength > 200 || /[/\\]/.test(name))
     throw new StudioError(400, '上传目录或文件名无效');
   validateMediaPath(`${directory}/${name}`);
   if (!data.byteLength) throw new StudioError(400, '不能上传空文件');

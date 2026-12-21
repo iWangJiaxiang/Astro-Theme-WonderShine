@@ -8,7 +8,7 @@ import {
   localDate,
   newItem,
 } from '../../shared/form-fields';
-import { isImageField } from '../../shared/media';
+import { isBackupImageField, isImageField } from '../../shared/media';
 import { fieldLabels } from '../../shared/settings';
 import type { Json } from '../../shared/types';
 import { useTranslation } from '../i18n';
@@ -75,6 +75,11 @@ export default function ValueEditor(props: Props) {
   const depth = props.depth || 0;
   const object =
     props.value && !Array.isArray(props.value) && typeof props.value === 'object' ? props.value : {};
+  // Offer both icon fields without writing an empty local_logo into untouched entries.
+  const visibleFields = isBackupImageField(`${props.name}.logo`)
+    ? { ...object, local_logo: object.local_logo ?? '', logo: object.logo ?? '' }
+    : object;
+
   function compactObject(value: Json, path: string): boolean {
     if (!value || Array.isArray(value) || typeof value !== 'object') return false;
     const entries = Object.entries(value);
@@ -251,10 +256,10 @@ export default function ValueEditor(props: Props) {
   ) : props.value !== null && typeof props.value === 'object' ? (
     <div
       className={classes('object-fields', props.className, {
-        'compact-object': compactObject(props.value, props.name),
+        'compact-object': compactObject(visibleFields, props.name),
       })}
     >
-      {Object.entries(object).map(([key, value]) => (
+      {Object.entries(visibleFields).map(([key, value]) => (
         <ValueEditor
           key={key}
           value={value}

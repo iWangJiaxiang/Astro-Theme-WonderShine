@@ -1,3 +1,4 @@
+import { importMedia, type ImageDownload } from './media-import.js';
 import { publishThread } from '../core/publication.js';
 import { reviewPhoto, deletePhoto, unusedMedia } from '../core/media-delete.js';
 import { workspaceCapabilities, type MergeChoices, type WorkspaceControl } from '../shared/workspace.js';
@@ -22,6 +23,7 @@ export interface ContentTransportOptions {
   /** Use a workspace-specific identity to isolate local recovery drafts. */
   ai?: NativeAiGateway;
   themeFetch?: typeof fetch;
+  downloadImage?: ImageDownload;
   /** True only when this gateway writes exclusively through runtime.repository. */
   aiUsesObservedRepository?: boolean;
   externallyEditable?: boolean;
@@ -222,6 +224,9 @@ export function createContentTransport(repository: Repository, options: ContentT
       if (path === '/api/media' && method === 'GET') {
         const listing = await repository.listMedia(url.searchParams.get('refresh') === '1');
         return json({ ...listing, maxFileSize: MAX_UPLOAD_SIZE });
+      }
+      if (path === '/api/media/import' && method === 'POST' && options.downloadImage) {
+        return json(await importMedia(repository, await input(request), options.downloadImage, MAX_UPLOAD_SIZE), 201);
       }
       if (path === '/api/media/upload' && method === 'POST') {
         const bytes = await readUploadBody(request, MAX_UPLOAD_SIZE);

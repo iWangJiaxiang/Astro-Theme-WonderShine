@@ -41,7 +41,7 @@ export default function FormField(props: Props) {
   const context = useContext(formContext);
   const backupImage = isBackupImageField(props.name);
   const label = t(backupImage ? '备用图标' : props.label);
-  const hint = backupImage ? t('展示图片请使用「本地图标」。') : t(props.hint);
+  const hint = backupImage ? t('可填写图片链接或站内路径。启用「优先使用本地图标」时，仅在本地图标为空时使用此地址。') : t(props.hint);
   const control = fieldControl(props.name);
   const imageMode = (() => {
     if (/^equipment\.groups\.\d+\.items\.\d+\.img$/.test(props.name)) return 'equipment';
@@ -241,6 +241,7 @@ export default function FormField(props: Props) {
       name={props.name}
       label={label}
       hint={hint}
+      allowAddress={backupImage}
       preview={!backupImage && !props.name.endsWith('svg_sprite')}
       mode={imageMode}
       documentPath={props.documentPath ?? ''}

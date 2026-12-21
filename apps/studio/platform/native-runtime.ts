@@ -112,9 +112,21 @@ export async function connectNativeWorkspace(profile: WorkspaceProfile, token: s
     if (nativeGitCredential.current === credential) delete nativeGitCredential.current;
     setMediaImageLoader(); setMediaPreviewLoader(); setMediaResolver(); setApiTransport();
   };
-  const transport = createContentTransport(repository, { runtime, externallyEditable: !managed, ai, themeFetch: (input, init) => nativeFetch(input, { ...init, maxRedirections: 0 }), aiUsesObservedRepository: true, identity: { id: profile.id, name: profile.authorName || profile.label }, onLogout: () => {
-    dispose(); onDisconnect();
-  } });
+  const transport = createContentTransport(repository, {
+    downloadImage: (url, signal) => nativeFetch(url.href, {
+      signal, credentials: 'omit', maxRedirections: 0, headers: { Accept: 'image/*' },
+    }),
+    runtime,
+    externallyEditable: !managed,
+    ai,
+    themeFetch: (input, init) => nativeFetch(input, { ...init, maxRedirections: 0 }),
+    aiUsesObservedRepository: true,
+    identity: { id: profile.id, name: profile.authorName || profile.label },
+    onLogout: () => {
+      dispose();
+      onDisconnect();
+    },
+  });
   setMediaResolver((path, version) => { validateMediaPath(path); return convertFileSrc(root + '/' + path) + `?v=${version}`; });
   setMediaImageLoader(createNativeMediaImageLoader(files, root, JSON.stringify(scope), repository, managed, media.thumbnailSource));
   setMediaPreviewLoader(managed ? undefined : media.preview);

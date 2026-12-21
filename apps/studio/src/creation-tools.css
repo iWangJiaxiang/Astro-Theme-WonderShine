@@ -80,13 +80,13 @@
 
 /* Both native disclosures stay mounted when their contents take the full row. */
 @media (max-width: 760px) {
-  .has-directory-tree:not(:has(details[open])) {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .has-directory-tree:not(:has(.media-directory-disclosure[open], .media-upload-disclosure[open])) {
+    grid-template-columns: minmax(var(--studio-touch-target, 44px), 1fr) auto;
   }
-  .has-directory-tree:not(:has(details[open])) .media-results {
+  .has-directory-tree:not(:has(.media-directory-disclosure[open], .media-upload-disclosure[open])) .media-results {
     display: contents;
   }
-  .has-directory-tree:not(:has(details[open])) .media-upload-disclosure {
+  .has-directory-tree:not(:has(.media-directory-disclosure[open], .media-upload-disclosure[open])) .media-upload-disclosure {
     grid-column: 2;
   }
 }
@@ -345,6 +345,20 @@
   border-radius: var(--studio-radius);
   background: var(--studio-soft);
   overflow-wrap: anywhere;
+}
+
+.upload-custom-folder,
+.media-url-import > .field {
+  display: grid;
+  gap: 6px;
+  margin-block: 10px;
+  font-size: 13px;
+}
+
+.upload-custom-folder input,
+.media-url-import input {
+  min-width: 0;
+  width: 100%;
 }
 
 .media-upload.dragging {

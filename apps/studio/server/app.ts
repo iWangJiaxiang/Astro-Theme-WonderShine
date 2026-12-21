@@ -1,3 +1,5 @@
+import { importMedia } from '../core/media-import.js';
+import { downloadImage } from './media-download.js';
 import { publishThread } from '../core/publication.js';
 import { reviewPhoto, deletePhoto, unusedMedia } from '../core/media-delete.js';
 import { workspaceCapabilities } from '../shared/workspace.js';
@@ -271,6 +273,10 @@ export function createApp(options: AppOptions) {
     const listing = await options.repository.listMedia(c.req.query('refresh') === '1');
     return c.json({ ...listing, maxFileSize: mediaLimit, items: listing.items.map(item => ({ ...item,
       ...(item.size > mediaLimit ? { unavailable: '图片超过当前部署的预览限制，请压缩后使用' } : {}) })) });
+  });
+  app.post('/api/media/import', async c => {
+    const result = await importMedia(options.repository, await c.req.json(), downloadImage, mediaLimit);
+    return c.json(result, 201);
   });
   app.post('/api/media/upload', bodyLimit({ maxSize: mediaLimit, onError: c => c.json({ error: '每张图片不能超过 {limit} MB', messageKey: '每张图片不能超过 {limit} MB', params: { limit: mediaLimit / 1024 / 1024 } }, 413) }), async c => {
     const bytes = await readUploadBody(c.req.raw, mediaLimit);
