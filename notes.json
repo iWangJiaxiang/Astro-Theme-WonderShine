@@ -9,9 +9,9 @@
   "checks": [
     {
       "area": "ci",
-      "checked_at": "2026-12-18",
-      "result": "After #134, main 5c77982 passed deploy-canary including Deploy and verify Studio Canary (run 50342651879, job 155304456823).",
-      "follow_up": "No action unless Makers link fails again. Success alone does not establish that a timeout retry occurred."
+      "checked_at": "2026-12-21",
+      "result": "main 2243b42 job 156513488143 received a deployment ID then four HTTP 522 responses while polling, distinct from #134 link retries. Live status unknown.",
+      "follow_up": "Check repo-assist/canary-poll-timeout PR and Studio verify. Only a main push with poll timeout exercises live commit, digest and auth fallback. Do not redeploy blindly."
     }
   ],
   "completed_actions": [],
