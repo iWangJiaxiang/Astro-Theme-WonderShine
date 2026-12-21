@@ -75,7 +75,7 @@ export async function publishSelection(target: Target, repository: Repository, p
   });
   checkSelection(rows, plan);
 
-  const { tree, original } = await buildSnapshotTree(options, head, plan.files);
+  const { tree, original } = await buildSnapshotTree(options, head, plan.files, plan.move);
   if (tree === original) return { ...plan.receipt, commit: head };
   const ref = 'refs/heads/studio-send-' + crypto.randomUUID();
   try {

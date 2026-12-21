@@ -129,6 +129,13 @@ export function createNativeMediaIndex(repository: Repository & Pick<FileReposit
             return publish(prepare);
           });
         }
+        if (property === 'changeLocalPhoto' && target.changeLocalPhoto) {
+          const change = target.changeLocalPhoto.bind(target);
+          return (...args: Parameters<typeof change>) => serialize(async () => {
+            await invalidate();
+            return change(...args);
+          });
+        }
         if (property === 'removeLocalPhoto' && target.removeLocalPhoto) {
           const remove = target.removeLocalPhoto.bind(target);
           return (path: string, guard: import('../shared/repository').WriteGuard) => serialize(async () => {

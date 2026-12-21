@@ -158,7 +158,10 @@ export class FileRepository implements Repository {
     validateMediaPath(path); const bytes = await this.bytes(path, MAX_UPLOAD_SIZE);
     return bytes ? { data: bytes, mime: imageMime(path)! } : null;
   }
-  async removeLocalPhoto(path: string, guard: WriteGuard) {
+  removeLocalPhoto(path: string, guard: WriteGuard) {
+    return this.changeLocalPhoto(path, guard);
+  }
+  async changeLocalPhoto(path: string, guard: WriteGuard, replacement?: Uint8Array) {
     validateMediaPath(path);
     return withWorkspaceLock(this.root, async () => {
       await this.assertWritable();
@@ -169,7 +172,17 @@ export class FileRepository implements Repository {
       await ensureDirectory(this.files, backup);
       await this.files.writeFile(backup + '/' + crypto.randomUUID() + '-' + path.split('/').pop(), photo.data);
       await guard(this);
-      await this.files.unlink(await this.safe(path));
+      const original = await this.safe(path);
+      if (!replacement) return await this.files.unlink(original);
+      const temporary = parentPath(original) + '/.studio-photo-' + crypto.randomUUID();
+      await this.files.writeFile(temporary, replacement, { flag: 'wx' });
+      try {
+        await guard(this);
+        await this.files.rename(temporary, original);
+      } catch (error) {
+        await this.files.unlink(temporary).catch(() => {});
+        throw error;
+      }
     });
   }
   async uploadMedia(directory: string, name: string, data: Uint8Array): Promise<MediaUploadResult> {

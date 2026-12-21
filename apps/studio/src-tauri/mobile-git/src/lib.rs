@@ -108,19 +108,22 @@ fn managed(path: &str) -> bool {
     });
     relative(path)
         && ((path.encode_utf16().count() <= 500 && TEXT.is_match(path))
-            || (path.encode_utf16().count() <= 1000
-                && !path.contains(['?', '#'])
-                && path.rsplit_once('.').is_some_and(|(_, ext)| {
-                    let extension = ext.to_ascii_lowercase();
-                    if path.starts_with("src/assets/equipments/") {
-                        return matches!(extension.as_str(), "jpg" | "jpeg" | "png" | "webp" | "avif");
-                    }
-                    (path.starts_with("content/") || path.starts_with("public/"))
-                        && matches!(
-                            extension.as_str(),
-                            "jpg" | "jpeg" | "png" | "webp" | "avif" | "gif" | "svg" | "ico" | "bmp"
-                        )
-                })))
+            || media_path(path))
+}
+fn media_path(path: &str) -> bool {
+    path.encode_utf16().count() <= 1000
+        && !path.contains(['?', '#'])
+        && path.rsplit_once('.').is_some_and(|(_, ext)| {
+            let extension = ext.to_ascii_lowercase();
+            if path.starts_with("src/assets/equipments/") {
+                return matches!(extension.as_str(), "jpg" | "jpeg" | "png" | "webp" | "avif");
+            }
+            (path.starts_with("content/") || path.starts_with("public/"))
+                && matches!(
+                    extension.as_str(),
+                    "jpg" | "jpeg" | "png" | "webp" | "avif" | "gif" | "svg" | "ico" | "bmp"
+                )
+        })
 }
 fn checked_file(root: &Path, path: &str) -> Result<PathBuf> {
     if !managed(path) {
@@ -319,11 +322,33 @@ fn commit(
         }
     }
     let author = signature(p)?;
+    // Keep removed binary entries available even if the removal is staged first.
+    let mut removed = std::collections::HashMap::new();
+    for path in paths {
+        if media_path(path) && !checked_file(root, path)?.try_exists().map_err(|_| READ)? {
+            if let Some(entry) = index.get_path(Path::new(path), 0) {
+                if matches!(entry.mode, 0o100644 | 0o100755) {
+                    removed.insert(entry.id, entry);
+                }
+            }
+        }
+    }
     for path in paths {
         let file = checked_file(root, path)?;
         if file.try_exists().map_err(|_| READ)? {
             if !file.is_file() {
                 return Err(INVALID);
+            }
+            if !removed.is_empty() && media_path(path) && index.get_path(Path::new(path), 0).is_none() {
+                let oid = Oid::hash_file(git2::ObjectType::Blob, &file).map_err(|_| READ)?;
+                if let Some(mut entry) = removed.remove(&oid) {
+                    entry.path = path.as_bytes().to_vec();
+                    entry.flags = 0;
+                    entry.flags_extended = 0;
+                    entry.mtime = git2::IndexTime::new(0, 0);
+                    index.add(&entry).map_err(|_| WRITE)?;
+                    continue;
+                }
             }
             index.add_path(Path::new(path)).map_err(|_| WRITE)?;
         } else if index.get_path(Path::new(path), 0).is_some() {

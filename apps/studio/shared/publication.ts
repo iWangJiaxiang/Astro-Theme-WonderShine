@@ -37,6 +37,7 @@ export interface MediaReview {
 
 /** Only trusted content services can construct a write set. Never accept this from a client. */
 export interface Publication {
+  move?: { from: string; to: string };
   dependencies?: string[];
   files: BranchFile[];
   message: string;

@@ -1,3 +1,4 @@
+import { managePhoto, optimizePhoto } from '../core/photo-actions.js';
 import { importMedia, type ImageDownload } from './media-import.js';
 import { publishThread } from '../core/publication.js';
 import { reviewPhoto, deletePhoto, unusedMedia } from '../core/media-delete.js';
@@ -215,15 +216,22 @@ export function createContentTransport(repository: Repository, options: ContentT
         return json(await unusedMedia(repository));
       }
       if (method === 'POST' && path === '/api/media/references') {
-        const body = await input<{ path: string }>(request);
-        return json(await reviewPhoto(repository, body.path, session.csrf));
+        const body = await input<{ path: string; manage?: boolean }>(request);
+        const review = await reviewPhoto(repository, body.path, session.csrf);
+        return json(body.manage ? { ...review, localOnly: !!repository.changeLocalPhoto } : review);
+      }
+      if (method === 'POST' && path === '/api/media/manage') {
+        return json(await managePhoto(repository, await input(request), session.csrf));
+      }
+      if (method === 'POST' && path === '/api/media/optimize') {
+        return json(await optimizePhoto(repository, await input(request)));
       }
       if (method === 'POST' && path === '/api/media/delete') {
         return json(await deletePhoto(repository, await input(request), session.csrf));
       }
       if (path === '/api/media' && method === 'GET') {
         const listing = await repository.listMedia(url.searchParams.get('refresh') === '1');
-        return json({ ...listing, maxFileSize: MAX_UPLOAD_SIZE });
+        return json({ ...listing, localChanges: !!repository.changeLocalPhoto, maxFileSize: MAX_UPLOAD_SIZE });
       }
       if (path === '/api/media/import' && method === 'POST' && options.downloadImage) {
         return json(await importMedia(repository, await input(request), options.downloadImage, MAX_UPLOAD_SIZE), 201);

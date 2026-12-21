@@ -44,8 +44,10 @@
     "@tauri-apps/plugin-fs": "^2.8.0",
     "@tauri-apps/plugin-http": "^2.10.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
+    "@threenative/jspeg": "0.1.0",
     "ag-psd": "^31.0.3",
     "buffer": "^6.0.3",
+    "crc-32": "1.2.2",
     "dompurify": "3.5.1",
     "hono": "4.13.23",
     "idb-keyval": "^6.3.0",
@@ -55,6 +57,7 @@
     "marked": "18.4.0",
     "motion": "14.14.0",
     "openid-client": "6.9.1",
+    "pako": "2.2.0",
     "parse5": "8.1.1",
     "radix-ui": "1.8.4",
     "react": "^19.3.1",
@@ -68,6 +71,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/pako": "2.0.4",
     "@storybook/react-vite": "^11.0.5",
     "@tauri-apps/cli": "^2.13.0",
     "@types/node": "22.20.7",

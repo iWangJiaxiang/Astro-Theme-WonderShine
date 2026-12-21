@@ -120,7 +120,7 @@ export default function MediaBrowser(props: Props) {
     listing: media.listing,
     visible,
   });
-  const uploadedPath = useRef('');
+  const uploadedPath = useRef(props.mode === 'library' ? '' : props.selected);
   function pageContaining(path: string) {
     const index = filtered.findIndex((item) => item.path === path && !item.unavailable);
     return index < 0 ? undefined : Math.floor(index / pageSize) + 1;
@@ -144,7 +144,8 @@ export default function MediaBrowser(props: Props) {
       setPage(1);
       return;
     }
-    if (uploadedPath.current) {
+    if (uploadedPath.current && !media.loading) {
+      locateCurrent.current = false;
       setPage(pageContaining(uploadedPath.current) ?? 1);
       uploadedPath.current = '';
     } else if (locateCurrent.current) {
@@ -208,10 +209,15 @@ export default function MediaBrowser(props: Props) {
         )}
       </>
     );
+    // The expanded panel already shows the uploaded filename and save reminder.
+    const showFileResult = uploadExpanded && feedback?.total === 1 &&
+      feedback.uploaded === 1 && !feedback.active && !feedback.validation;
     const finished = feedback && !feedback.active && (feedback.validation || feedback.total > 0);
     return (
       <div className="media-upload-feedback" role="status" aria-atomic="true">
-        {finished ? (
+        {showFileResult ? (
+          <div className="sr-only">{summary}</div>
+        ) : finished ? (
           <Toast
             key={JSON.stringify(feedback)}
             severity={feedback.validation || feedback.failed ? 'error' : 'success'}

@@ -10,6 +10,7 @@ export function Slider({
   min = 0,
   max = 100,
   unit = '%',
+  disabled,
   onChange,
 }: {
   label: string;
@@ -17,6 +18,7 @@ export function Slider({
   min?: number;
   max?: number;
   unit?: string;
+  disabled?: boolean;
   onChange(value: number): void;
 }) {
   const t = useTranslation();
@@ -25,6 +27,7 @@ export function Slider({
       <span>{t(label)}</span>
       <input
         type="range"
+        disabled={disabled}
         min={min}
         max={max}
         value={value}

@@ -22,6 +22,7 @@ export interface Repository {
   readonly saveScope?: string;
   readonly workspace?: WorkspaceControl;
   publishSelection?(prepare: import('./publication.js').PreparePublication): Promise<import('./publication.js').PublicationReceipt>;
+  changeLocalPhoto?(path: string, guard: WriteGuard, replacement?: Uint8Array): Promise<void>;
   removeLocalPhoto?(path: string, guard: WriteGuard): Promise<void>;
   clearReadCache?(): void;
   read(path: string): Promise<FileSnapshot | null>;

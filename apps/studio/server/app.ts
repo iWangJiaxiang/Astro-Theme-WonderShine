@@ -1,3 +1,4 @@
+import { managePhoto, optimizePhoto } from '../core/photo-actions.js';
 import { importMedia } from '../core/media-import.js';
 import { downloadImage } from './media-download.js';
 import { publishThread } from '../core/publication.js';
@@ -263,15 +264,20 @@ export function createApp(options: AppOptions) {
   });
   app.get('/api/media/unused', async c => c.json(await unusedMedia(options.repository, mediaLimit)));
   app.post('/api/media/references', async c => {
-    const { path } = await c.req.json<{ path: string }>();
-    return c.json(await reviewPhoto(options.repository, path, c.get('session').csrf));
+    const { path, manage } = await c.req.json<{ path: string; manage?: boolean }>();
+    const review = await reviewPhoto(options.repository, path, c.get('session').csrf);
+    return c.json(manage ? { ...review, localOnly: !!options.repository.changeLocalPhoto } : review);
   });
+  app.post('/api/media/manage', async c =>
+    c.json(await managePhoto(options.repository, await c.req.json(), c.get('session').csrf, mediaLimit)));
+  app.post('/api/media/optimize', async c =>
+    c.json(await optimizePhoto(options.repository, await c.req.json(), mediaLimit)));
   app.post('/api/media/delete', async c => {
     return c.json(await deletePhoto(options.repository, await c.req.json(), c.get('session').csrf));
   });
   app.get('/api/media', async c => {
     const listing = await options.repository.listMedia(c.req.query('refresh') === '1');
-    return c.json({ ...listing, maxFileSize: mediaLimit, items: listing.items.map(item => ({ ...item,
+    return c.json({ ...listing, localChanges: !!options.repository.changeLocalPhoto, maxFileSize: mediaLimit, items: listing.items.map(item => ({ ...item,
       ...(item.size > mediaLimit ? { unavailable: '图片超过当前部署的预览限制，请压缩后使用' } : {}) })) });
   });
   app.post('/api/media/import', async c => {
