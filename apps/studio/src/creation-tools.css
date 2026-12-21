@@ -347,6 +347,7 @@
   overflow-wrap: anywhere;
 }
 
+.upload-custom-folder,
 .media-url-import > .field {
   display: grid;
   gap: 6px;
@@ -354,6 +355,7 @@
   font-size: 13px;
 }
 
+.upload-custom-folder input,
 .media-url-import input {
   min-width: 0;
   width: 100%;

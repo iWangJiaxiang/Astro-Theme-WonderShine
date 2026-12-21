@@ -48,6 +48,7 @@ export default function MediaUpload(props: Props) {
     [directory, setDirectory] = useState('public/uploads'),
     [dragging, setDragging] = useState(false),
     [error, setError] = useState<Message>('');
+  const [customFolder, setCustomFolder] = useState('');
   const [imageURL, setImageURL] = useState('');
   const [filename, setFilename] = useState('');
   const [results, setResults] = useState<
@@ -80,6 +81,7 @@ export default function MediaUpload(props: Props) {
   }, []);
   useLayoutEffect(() => {
     feedbackGeneration.current++;
+    setCustomFolder('');
     setImageURL('');
     setFilename('');
     setFeedback(emptyFeedback());
@@ -145,21 +147,19 @@ export default function MediaUpload(props: Props) {
       setDirectory(preferred);
   }, [props.preferredDirectory]);
   const publicAllowed = props.mode !== 'equipment' && props.mode !== 'colocated';
-  if (publicAllowed && directory.startsWith('public/') && !destinations.some(choice => choice.value === directory)) {
-    destinations.push({ value: directory, label: mediaFolderLabel(directory) });
+  if (publicAllowed) {
+    destinations.push({ value: 'custom', label: t('指定公共目录…') });
   }
-  async function publicFolder(path: string) {
-    const value = path.trim().replace(/\/+$/, '');
-    if (!value.startsWith('public/') || !isSafeMediaPath(value) ||
-        value.split('/').some(part => ['node_modules', 'processed_images', 'dist'].includes(part))) {
-      throw new Error('请输入 public/ 下的有效目录');
-    }
-    return { value, label: mediaFolderLabel(value) };
-  }
+  const custom = publicAllowed && directory === 'custom';
+  const target = custom ? customFolder.trim().replace(/\/+$/, '') : directory;
+  const invalidFolder = custom && (
+    !target.startsWith('public/') || !isSafeMediaPath(target) ||
+    target.split('/').some(part => ['node_modules', 'processed_images', 'dist'].includes(part))
+  );
   const destination = destinations.find((choice) => choice.value === directory);
   const uploadTone = props.mode === 'library' ? 'primary' : 'secondary';
   const maxFileSize = media.listing.maxFileSize || MAX_UPLOAD_SIZE;
-  const disabled = media.uploading || media.loading || !destination;
+  const disabled = media.uploading || media.loading || !destination || invalidFolder;
   const accept = props.svgOnly
     ? '.svg'
     : (directory === equipmentImageDirectory ? equipmentImageExtensions : Object.keys(mediaTypes))
@@ -177,8 +177,7 @@ export default function MediaUpload(props: Props) {
         });
       return;
     }
-    const target = directory,
-      identity = identityEpoch.value,
+    const identity = identityEpoch.value,
       transport = apiTransportGeneration.value,
       generation = ++feedbackGeneration.current;
     let uploaded = 0,
@@ -345,10 +344,6 @@ export default function MediaUpload(props: Props) {
               value={destination ? directory : ''}
               allowCustomValues={false}
               name="upload-directory"
-              createOption={publicAllowed ? publicFolder : undefined}
-              searchPlaceholder={publicAllowed ? t('搜索或输入 public/ 下的新目录') : undefined}
-              createLabel="使用目录「{title}」"
-              createHint={t('保存图片时会自动创建目录。')}
               label={t('保存位置')}
               compact
               options={destinations}
@@ -358,9 +353,26 @@ export default function MediaUpload(props: Props) {
               }}
             />
           </div>
+          {custom && (
+            <label className="field upload-custom-folder">
+              {t('公共目录路径')}
+              <input
+                type="text"
+                value={customFolder}
+                placeholder="public/img/friends"
+                autoCapitalize="none"
+                spellCheck={false}
+                disabled={media.uploading}
+                onChange={event => setCustomFolder(event.currentTarget.value)}
+              />
+              <small className="muted">
+                {t(invalidFolder ? '请输入 public/ 下的有效目录' : '保存图片时会自动创建目录。')}
+              </small>
+            </label>
+          )}
           <small
             className="muted upload-destination"
-            hidden={props.mode === 'library' && destination?.label === directory}
+            hidden={custom || (props.mode === 'library' && destination?.label === directory)}
           >
             {destination
               ? props.mode === 'library'
