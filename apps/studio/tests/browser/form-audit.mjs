@@ -71,7 +71,17 @@ try {
      await cdp.send('Emulation.setTouchEmulationEnabled', {enabled:touch, ...(touch ? {maxTouchPoints:5} : {})});
      await page.waitForFunction(touch => matchMedia('(pointer: coarse)').matches === touch, {}, touch);
    }
-   await page.evaluate(async()=>{window.scrollTo(0,0);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.allSettled(document.getAnimations().filter(a=>a.playState==='running'&&a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished));});
+   await page.evaluate(async () => {
+     window.scrollTo(0, 0);
+     await document.fonts.ready;
+     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+     // Scroll-driven effects stay at the current viewport position until the next scroll.
+     const animations = document.getAnimations().filter(animation =>
+       animation.playState === 'running' && animation.timeline === document.timeline &&
+       Number.isFinite(animation.effect?.getComputedTiming().endTime)
+     );
+     await Promise.allSettled(animations.map(animation => animation.finished));
+   });
    const issues=await page.evaluate(()=>{
     const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
     const bad=[];
