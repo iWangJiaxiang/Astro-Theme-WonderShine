@@ -112,6 +112,7 @@ function DisclosureExample() {
 export const Disclosure: Story = { name: '折叠区域', render: () => <DisclosureExample /> };
 
 function FieldExample() {
+  const [friend, setFriend] = useState<Json>({ logo: 'https://example.org/avatar.png' });
   const [values, setValues] = useState<Record<string, Json>>({});
   return (
     <div className="settings-groups">
@@ -126,6 +127,9 @@ function FieldExample() {
             onChange={(value) => setValues({ ...values, [field.path]: value })}
           />
         ))}
+      </SettingsSection>
+      <SettingsSection title="友链图标">
+        <ValueEditor name="groups.0.links.0" label="友链" value={friend} onChange={setFriend} />
       </SettingsSection>
     </div>
   );

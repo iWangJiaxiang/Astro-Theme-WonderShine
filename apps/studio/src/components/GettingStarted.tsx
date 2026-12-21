@@ -190,7 +190,7 @@ function Guide(props: Props) {
           </details>
           <details>
             <ContentGroupSummary>{t('友链图标为什么有两个地址？')}</ContentGroupSummary>
-            <p>{t('本地图标支持预览。备用图标仅在站点需要时使用。')}</p>
+            <p>{t('本地图标支持预览，备用图标可填写图片链接。开启「优先使用本地图标」时，站点先用本地图标，关闭时先用备用图标。首选地址为空时才使用另一个地址。')}</p>
           </details>
           <details>
             <ContentGroupSummary>{t('保存冲突或登录过期怎么办？')}</ContentGroupSummary>
