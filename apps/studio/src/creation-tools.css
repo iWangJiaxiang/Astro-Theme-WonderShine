@@ -347,6 +347,18 @@
   overflow-wrap: anywhere;
 }
 
+.media-url-import > .field {
+  display: grid;
+  gap: 6px;
+  margin-block: 10px;
+  font-size: 13px;
+}
+
+.media-url-import input {
+  min-width: 0;
+  width: 100%;
+}
+
 .media-upload.dragging {
   outline: 2px dashed var(--wjx-theme);
   outline-offset: -2px;

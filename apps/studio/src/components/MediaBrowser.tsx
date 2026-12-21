@@ -294,7 +294,7 @@ export default function MediaBrowser(props: Props) {
           >
             <ContentGroupSummary>
               <Icon name="upload" size={18} />
-              <strong>{t('上传图片')}</strong>
+              <strong>{t('上传图片或从链接导入')}</strong>
               <Icon name="chevron-right" size={16} />
             </ContentGroupSummary>
             <MediaUpload

@@ -39,14 +39,20 @@ function withUploads(listing: MediaListing, uploads: ReadonlyMap<string, MediaIt
   items.push(...uploads.values());
   return { ...listing, items: items.sort((a, b) => a.path.localeCompare(b.path)) };
 }
-export async function uploadMedia(directory: string, filename: string, data: Blob): Promise<MediaItem> {
+export async function uploadMedia(
+  directory: string,
+  filename: string,
+  data: Blob | { url: string; svgOnly: boolean },
+): Promise<MediaItem> {
   const identity = identityEpoch.value,
     transport = apiTransportGeneration.value;
-  const { item } = await api<MediaUploadResult>(
-    '/media/upload?' + new URLSearchParams({ directory, filename }),
-    'POST',
-    data,
-  );
+  const { item } = 'url' in data
+    ? await api<MediaUploadResult>('/media/import', 'POST', { directory, filename, ...data })
+    : await api<MediaUploadResult>(
+        '/media/upload?' + new URLSearchParams({ directory, filename }),
+        'POST',
+        data,
+      );
   // The write can finish after a session switch. Only its owner may apply the result.
   if (identity !== identityEpoch.value || transport !== apiTransportGeneration.value) {
     throw new ApiError('连接已更换，请重试', 409);
