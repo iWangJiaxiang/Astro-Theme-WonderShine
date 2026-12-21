@@ -388,6 +388,20 @@ test('Apple CI selects build and interaction coverage from changed paths', () =>
   assert.equal(desktopMatrix(false).include.length, 4);
 });
 
+test('Makers poll timeout requires an identified deployment and no conflicting diagnostics', async () => {
+  const { canVerifyAfterPollTimeout } = await import('../scripts/release/edgeone-cli.mjs');
+  const eligible = (details, report = {}, id = 'dp123456', stage = 'poll deployment') =>
+    canVerifyAfterPollTimeout(stage, new Set(details), id, report, 'project');
+  assert.equal(eligible(['HTTP 522']), true);
+  assert.equal(eligible(['HTTP 524']), true);
+  assert.equal(eligible(['HTTP 522'], {}, 'dp123456', 'create deployment'), false);
+  assert.equal(eligible(['HTTP 522'], {}, 'invalid'), false);
+  assert.equal(eligible(['HTTP 522'], { projectId: 'other' }), false);
+  assert.equal(eligible(['HTTP 522'], { deploymentId: 'dp654321' }), false);
+  assert.equal(eligible(['HTTP 522', 'platform deployment failed']), false);
+  assert.equal(eligible(['HTTP 403']), false);
+});
+
 test('Makers diagnostics never forward signed URLs, token values or arbitrary CLI text', async () => {
   const { diagnoseMakersLine, canRetryMakers } = await import('../scripts/release/edgeone-cli.mjs');
   const line = 'Error uploading to COS: ECONNRESET https://example.com/?signature=private\n::warning::token';
