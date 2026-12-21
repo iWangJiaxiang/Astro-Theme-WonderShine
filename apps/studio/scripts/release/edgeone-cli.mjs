@@ -60,6 +60,13 @@ export function canRetryMakers(stage, details) {
     /network timeout|project lookup failed|HTTP (408|429|502|503|504|522|524)/.test(detail));
 }
 
+export function canVerifyAfterPollTimeout(stage, details, createdId, report, projectId) {
+  return stage === 'poll deployment' && deploymentId.test(createdId) &&
+    details.size === 1 && (details.has('HTTP 522') || details.has('HTTP 524')) &&
+    (!report?.projectId || report.projectId === projectId) &&
+    (!report?.deploymentId || report.deploymentId === createdId);
+}
+
 export async function runMakers(command, args) {
   const { EDGEONE_PROJECT, EDGEONE_API_TOKEN, EDGEONE_PROJECT_ID, RUNNER_TEMP } = process.env;
   const cli = join(RUNNER_TEMP, 'eo/node_modules/.bin/edgeone');
@@ -68,6 +75,7 @@ export async function runMakers(command, args) {
     let stage = command;
     let started = Date.now();
     let report;
+    let createdId;
     let creationStarted = false;
     const details = new Set();
     console.log(`EdgeOne ${command} (attempt ${attempt}/3)`);
@@ -96,6 +104,7 @@ export async function runMakers(command, args) {
         }
         const created = line.match(/Created deployment with Deployment ID: (\S+)$/)?.[1];
         if (deploymentId.test(created)) {
+          createdId = created;
           console.log(`EdgeOne deployment ID: ${created}`);
         }
         const diagnostics = diagnoseMakersLine(line);
@@ -125,6 +134,11 @@ export async function runMakers(command, args) {
     if (!report) details.add('no JSON report');
     const reason = [...details].join(', ') || 'unrecognized CLI error (details withheld)';
     const message = `EdgeOne ${command} failed during ${stage}: ${reason}`;
+    if (command === 'deploy' && process.env.GITHUB_EVENT_NAME === 'push' &&
+        canVerifyAfterPollTimeout(stage, details, createdId, report, EDGEONE_PROJECT_ID)) {
+      console.warn(`${message}. Verifying the live build without redeploying.`);
+      return { status: 'unconfirmed', deploymentId: createdId };
+    }
     if (attempt === 3 || creationStarted || report?.deploymentId || !canRetryMakers(stage, [...details])) {
       throw new Error(message);
     }
