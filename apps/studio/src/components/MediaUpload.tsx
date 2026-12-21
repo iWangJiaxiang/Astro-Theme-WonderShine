@@ -1,5 +1,5 @@
 import { Action } from './design/Controls';
-import { ContentGroupSummary } from './ContentGroup';
+import Icon from './Icon';
 import { ErrorNotice } from './ErrorNotice';
 import {
   documentDirectory,
@@ -18,7 +18,7 @@ import { useApiState, ApiError, apiTransportGeneration, errorMessage, identityEp
 import { useTranslation, type Message } from '../i18n';
 import { uploadMedia, media, useMediaState, setUploading } from '../media-store';
 import { classes } from '../ui';
-import { useState, useLayoutEffect, useRef, Fragment } from 'react';
+import { useState, useLayoutEffect, useRef, useId } from 'react';
 import { mediaFolderLabel } from '../media-tree';
 import SelectionField from './SelectionField';
 export type MediaUploadFeedback = Readonly<{
@@ -49,6 +49,8 @@ export default function MediaUpload(props: Props) {
     [dragging, setDragging] = useState(false),
     [error, setError] = useState<Message>('');
   const [customFolder, setCustomFolder] = useState('');
+  const methodName = useId();
+  const [method, setMethod] = useState('file');
   const [imageURL, setImageURL] = useState('');
   const [filename, setFilename] = useState('');
   const [results, setResults] = useState<
@@ -92,52 +94,7 @@ export default function MediaUpload(props: Props) {
       ...snapshot,
     });
   }
-  const bundle = supportsColocatedMedia(props.documentPath)
-    ? documentDirectory(props.documentPath).replace(/\/$/, '')
-    : '';
-  const destinations = (() => {
-    if (props.mode === 'equipment')
-      return [
-        {
-          value: equipmentImageDirectory,
-          label: t('设备图片'),
-        },
-      ];
-    const choices =
-      props.mode === 'colocated'
-        ? []
-        : [
-            {
-              value: 'public/uploads',
-              label: t('公共图片（默认）'),
-            },
-            ...[
-              ...new Set(
-                media.listing.items
-                  .filter(
-                    (item) =>
-                      item.path.startsWith('public/') &&
-                      !item.directory
-                        .split('/')
-                        .some((part) => ['node_modules', 'processed_images', 'dist'].includes(part)),
-                  )
-                  .map((item) => item.directory),
-              ),
-            ]
-              .filter((path) => path !== 'public/uploads')
-              .sort()
-              .map((value) => ({
-                value,
-                label: props.mode === 'library' ? value : mediaFolderLabel(value),
-              })),
-          ];
-    if (bundle && ['document', 'colocated'].includes(props.mode))
-      choices.unshift({
-        value: bundle,
-        label: t('当前文稿目录'),
-      });
-    return choices;
-  })();
+  const destinations = uploadDestinations(props.mode, props.documentPath, t);
   useLayoutEffect(() => {
     setDirectory(destinations[0]?.value || '');
   }, [props.mode, props.documentPath]);
@@ -157,7 +114,9 @@ export default function MediaUpload(props: Props) {
     target.split('/').some(part => ['node_modules', 'processed_images', 'dist'].includes(part))
   );
   const destination = destinations.find((choice) => choice.value === directory);
-  const uploadTone = props.mode === 'library' ? 'primary' : 'secondary';
+  const fixedDirectory = destinations.length === 1 && !publicAllowed;
+  const showSaveNote = props.feedbackMode !== 'external' || !feedback.uploaded ||
+    (feedback.total === 1 && !feedback.validation);
   const maxFileSize = media.listing.maxFileSize || MAX_UPLOAD_SIZE;
   const disabled = media.uploading || media.loading || !destination || invalidFolder;
   const accept = props.svgOnly
@@ -307,8 +266,65 @@ export default function MediaUpload(props: Props) {
       }}
     >
       {destinations.length > 0 ? (
-        <Fragment>
-          <div className="upload-actions">
+        <>
+          <div className="upload-settings">
+            <SelectionField
+              name={methodName}
+              label={t('上传方式')}
+              value={method}
+              disabled={media.uploading}
+              options={[
+                { value: 'file', label: t('本地文件') },
+                { value: 'url', label: t('链接导入') },
+              ]}
+              onChange={value => setMethod(String(value))}
+            />
+            <div className="upload-directory-control">
+              <span aria-hidden={!fixedDirectory}>{t('保存位置')}</span>
+              {fixedDirectory ? (
+                <span className="upload-destination">
+                  <Icon name="folder" size={16} />
+                  {destination?.label}
+                </span>
+              ) : (
+                <SelectionField
+                  value={destination ? directory : ''}
+                  allowCustomValues={false}
+                  name="upload-directory"
+                  label={t('保存位置')}
+                  compact
+                  options={destinations}
+                  disabled={media.uploading || media.loading}
+                  onChange={value => setDirectory(String(value))}
+                />
+              )}
+            </div>
+          </div>
+          {custom && (
+            <label className="field upload-custom-folder">
+              {t('公共目录路径')}
+              <input
+                type="text"
+                value={customFolder}
+                placeholder="public/img/friends"
+                autoCapitalize="none"
+                spellCheck={false}
+                disabled={media.uploading}
+                onChange={event => setCustomFolder(event.currentTarget.value)}
+              />
+              <small className="muted">
+                {t(invalidFolder ? '请输入 public/ 下的有效目录' : '保存图片时会自动创建目录。')}
+              </small>
+            </label>
+          )}
+          {!fixedDirectory && (
+            <small className="muted upload-destination" hidden={!!destination}>
+              {destination
+                ? props.mode === 'library' ? directory : destination.label
+                : t('请选择保存位置')}
+            </small>
+          )}
+          <div className="upload-actions" hidden={method !== 'file'}>
             <p className="muted small">
               {t('拖拽上传，每张最多 {limit} MB', {
                 limit: maxFileSize / 1024 / 1024,
@@ -317,8 +333,8 @@ export default function MediaUpload(props: Props) {
             <Action
               type="button"
               disabled={disabled}
-              tone={uploadTone}
-              className={uploadTone}
+              tone="primary"
+              icon="upload"
               onClick={() => {
                 input.current?.click();
               }}
@@ -338,50 +354,7 @@ export default function MediaUpload(props: Props) {
               }}
             />
           </div>
-          <div className="upload-directory-control">
-            <span aria-hidden="true">{t('保存位置')}</span>
-            <SelectionField
-              value={destination ? directory : ''}
-              allowCustomValues={false}
-              name="upload-directory"
-              label={t('保存位置')}
-              compact
-              options={destinations}
-              disabled={media.uploading || media.loading}
-              onChange={($event) => {
-                setDirectory(String($event));
-              }}
-            />
-          </div>
-          {custom && (
-            <label className="field upload-custom-folder">
-              {t('公共目录路径')}
-              <input
-                type="text"
-                value={customFolder}
-                placeholder="public/img/friends"
-                autoCapitalize="none"
-                spellCheck={false}
-                disabled={media.uploading}
-                onChange={event => setCustomFolder(event.currentTarget.value)}
-              />
-              <small className="muted">
-                {t(invalidFolder ? '请输入 public/ 下的有效目录' : '保存图片时会自动创建目录。')}
-              </small>
-            </label>
-          )}
-          <small
-            className="muted upload-destination"
-            hidden={custom || (props.mode === 'library' && destination?.label === directory)}
-          >
-            {destination
-              ? props.mode === 'library'
-                ? t('文件位置') + '：' + directory
-                : destination.label
-              : t('请选择保存位置')}
-          </small>
-          <details className="media-url-import">
-            <ContentGroupSummary chevron>{t('从链接导入')}</ContentGroupSummary>
+          <div className="media-url-import" hidden={method !== 'url'}>
             <label className="field">
               {t('图片链接')}
               <input
@@ -407,12 +380,13 @@ export default function MediaUpload(props: Props) {
             </label>
             <Action
               disabled={disabled || !imageURL.trim()}
-              tone={uploadTone}
+              tone="primary"
+              icon="link"
               onClick={() => void upload([{ url: imageURL.trim(), name: filename.trim() }])}
             >
               {t('导入图片')}
             </Action>
-          </details>
+          </div>
           {media.uploading ? (
             <div role={props.feedbackMode === 'external' ? undefined : 'status'} className="upload-progress">
               <progress aria-label={t('图片上传进度')} max={total} value={completed} />
@@ -433,7 +407,9 @@ export default function MediaUpload(props: Props) {
               {results.map((result, index) => (
                 <li key={index}>
                   {result.item ? (
-                    <Action tone="quiet"
+                    <Action
+                      tone="quiet"
+                      icon="check"
                       type="button"
                       disabled={media.uploading}
                       className="text-button"
@@ -458,13 +434,47 @@ export default function MediaUpload(props: Props) {
               ))}
             </ul>
           ) : null}
-          <p className="muted small upload-note">
-            {t(props.mode === 'library' ? '上传即保存到仓库。' : '上传即保存到仓库，选用后请保存表单。')}
-          </p>
-        </Fragment>
+          {showSaveNote && (
+            <p className="muted small upload-note">
+              {t(props.mode === 'library' ? '上传即保存到仓库。' : '上传即保存到仓库，选用后请保存表单。')}
+            </p>
+          )}
+        </>
       ) : (
         <p className="muted small">{t('此文稿不支持同目录图片，请使用公共图片。')}</p>
       )}
     </section>
   );
+}
+
+export function uploadDestinations(mode: MediaMode, documentPath: string, t: ReturnType<typeof useTranslation>) {
+  const bundle = supportsColocatedMedia(documentPath)
+    ? documentDirectory(documentPath).replace(/\/$/, '')
+    : '';
+  if (mode === 'equipment')
+    return [
+      {
+        value: equipmentImageDirectory,
+        label: t('设备图片'),
+      },
+    ];
+  const choices: { value: string; label: string }[] = [];
+  if (mode !== 'colocated') {
+    choices.push({ value: 'public/uploads', label: t('公共图片（默认）') });
+    const directories = new Set<string>();
+    for (const item of media.listing.items) {
+      if (!item.path.startsWith('public/') || item.directory === 'public/uploads') continue;
+      if (item.directory.split('/').some(part => ['node_modules', 'processed_images', 'dist'].includes(part))) continue;
+      directories.add(item.directory);
+    }
+    for (const value of [...directories].sort()) {
+      choices.push({ value, label: mode === 'library' ? value : mediaFolderLabel(value) });
+    }
+  }
+  if (bundle && ['document', 'colocated'].includes(mode))
+    choices.unshift({
+      value: bundle,
+      label: t('当前文稿目录'),
+    });
+  return choices;
 }

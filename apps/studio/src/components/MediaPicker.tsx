@@ -1,10 +1,12 @@
 import { RefreshHost } from '../navigation-refresh';
-import type { MediaItem, MediaMode } from '../../shared/media';
+import { mediaValue, type MediaItem, type MediaMode } from '../../shared/media';
 import Modal from './Modal';
 import { useTranslation } from '../i18n';
 import { media, useMediaState } from '../media-store';
 import { useId, useState, useEffect } from 'react';
+import { Toast } from './Toast';
 import { Action } from './design/Controls';
+import PhotoManager from './PhotoManager';
 import MediaBrowser from './MediaBrowser';
 type Props = {
   mode: MediaMode;
@@ -22,6 +24,9 @@ export default function MediaPicker(props: Props) {
   const t = useTranslation();
   const [pending, setPending] = useState<{ item: MediaItem; value: string }>();
   const [refreshHost, setRefreshHost] = useState<HTMLElement | null>(null);
+  const [managing, setManaging] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [browserKey, setBrowserKey] = useState(0);
   const [visiblePath, setVisiblePath] = useState('');
   const visibleChoice = pending?.item.path === visiblePath ? pending : undefined;
   const canConfirm = !!visibleChoice && !media.loading && !media.uploading && !media.error;
@@ -66,9 +71,11 @@ export default function MediaPicker(props: Props) {
           </Action>
         </div>
         <div className="media-dialog-body">
+          {notice && <Toast inline>{notice}</Toast>}
           <RefreshHost.Provider value={refreshHost}>
             {
               <MediaBrowser
+                key={browserKey}
                 mode={props.mode}
                 existingOnly={props.existingOnly}
                 documentPath={props.documentPath}
@@ -98,6 +105,9 @@ export default function MediaPicker(props: Props) {
                 ? t('尚未更改；选择图片后确认')
                 : t('选中图片后确认，取消不会修改表单')}
           </small>
+          {visibleChoice && !props.existingOnly && (
+            <Action disabled={!canConfirm} onClick={() => setManaging(true)}>{t('管理图片')}</Action>
+          )}
           <Action
             type="button"
             disabled={!canConfirm}
@@ -111,6 +121,22 @@ export default function MediaPicker(props: Props) {
           </Action>
         </div>
       </div>
+      {managing && pending && (
+        <PhotoManager
+          item={pending.item}
+          current={pending.item.path === props.selected}
+          mode={props.mode}
+          documentPath={props.documentPath}
+          onClose={() => setManaging(false)}
+          onComplete={item => {
+            setManaging(false);
+            setNotice(item ? t('已保存到 {path}', { path: item.path }) : t('已删除图片'));
+            const value = item && mediaValue(item, props.mode, props.documentPath);
+            setPending(item && value ? { item, value } : undefined);
+            setBrowserKey(previous => previous + 1);
+          }}
+        />
+      )}
     </Modal>
   );
 }

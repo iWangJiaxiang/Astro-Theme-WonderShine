@@ -1,0 +1,100 @@
+import { MAX_UPLOAD_SIZE, imageMime, numberedImageName, type MediaItem } from '../shared/media.js';
+import type { MediaReview } from '../shared/publication.js';
+import type { Repository } from '../shared/repository.js';
+import { StudioError } from './errors.js';
+import { checkRemoval, deletePhoto, photoFingerprint } from './media-delete.js';
+import { validateMediaPath, validateUpload } from './media-validation.js';
+
+async function readPhoto(repository: Repository, path: string, limit: number) {
+  validateMediaPath(path);
+  const photo = await repository.readMedia(path);
+  if (!photo) throw new StudioError(404, '仓库中未找到这张图片，请刷新媒体库');
+  if (photo.data.length > limit) throw new StudioError(413, '图片超过当前部署的预览限制，请压缩后使用');
+  return photo.data;
+}
+
+type PhotoAction = { action: 'move' | 'copy' | 'delete'; directory: string; review: MediaReview };
+
+export async function managePhoto(repository: Repository, input: PhotoAction, authority: string, limit = MAX_UPLOAD_SIZE) {
+  const { action, directory, review } = input;
+  const path = review?.path;
+  validateMediaPath(path);
+  if (action === 'delete') return deletePhoto(repository, review, authority, true);
+  if (action !== 'move' && action !== 'copy') throw new StudioError(400, '操作失败');
+  const name = path.split('/').pop()!;
+  if (action === 'move' && path === directory + '/' + name) throw new StudioError(400, '请选择其他目录');
+  const data = await readPhoto(repository, path, limit);
+  validateUpload(directory, name, data);
+  if (await photoFingerprint(data) !== review.fingerprint)
+    throw new StudioError(409, '照片已变化，请重新检查');
+  if (action === 'copy') return repository.uploadMedia(directory, name, data);
+
+  if (repository.changeLocalPhoto) {
+    await checkRemoval(repository, review, authority);
+    const saved = await repository.uploadMedia(directory, name, data);
+    try {
+      await repository.changeLocalPhoto(path, async snapshot => {
+        await checkRemoval(snapshot, review, authority);
+        const copy = await readPhoto(snapshot, saved.item.path, limit);
+        if (await photoFingerprint(copy) !== review.fingerprint) throw new StudioError(409, '照片已变化，请重新检查');
+      });
+    } catch {
+      throw new StudioError(409, '已复制，但未能移除原图，请刷新后检查两个位置');
+    }
+    return saved;
+  }
+  if (!repository.publishSelection) throw new StudioError(409, '当前工作区不支持移动图片');
+  let item: MediaItem | undefined;
+  const receipt = await repository.publishSelection(async snapshot => {
+    await checkRemoval(snapshot, review, authority);
+    for (let suffix = 0; ; suffix++) {
+      const filename = numberedImageName(name, suffix);
+      const destination = directory + '/' + filename;
+      validateMediaPath(destination);
+      if (await snapshot.readMedia(destination)) continue;
+      item = { path: destination, directory, name: filename, size: data.length, mime: imageMime(filename)! };
+      // One tree change, with the same blob at the new path.
+      return {
+        move: { from: path, to: destination },
+        files: [{ path, data: null }, { path: destination, data }],
+        message: 'media: move ' + path + ' to ' + destination,
+        receipt: { path: destination, url: '', fingerprint: review.fingerprint },
+      };
+    }
+  });
+  return { ...receipt, item };
+}
+
+export async function optimizePhoto(repository: Repository, input: { path: string; size: number; quality?: number }, limit = MAX_UPLOAD_SIZE) {
+  const { path, size } = input;
+  const original = await readPhoto(repository, path, limit);
+  if (original.length !== size) throw new StudioError(409, '照片已变化，请重新检查');
+  const mime = imageMime(path)!;
+  const separator = path.lastIndexOf('/');
+  const directory = path.slice(0, separator);
+  const filename = path.slice(separator + 1);
+  validateUpload(directory, filename, original);
+  const { compressPhoto } = await import('./photo-compression.js');
+  const data = await compressPhoto(original, mime, input.quality);
+  if (data.length >= size) return { size };
+  validateUpload(directory, filename, data);
+  const fingerprint = await photoFingerprint(original);
+  async function guard(snapshot: Repository) {
+    const current = await readPhoto(snapshot, path, limit);
+    if (await photoFingerprint(current) !== fingerprint) throw new StudioError(409, '照片已变化，请重新检查');
+  }
+  if (repository.changeLocalPhoto) {
+    await repository.changeLocalPhoto(path, guard, data);
+    return { size: data.length };
+  }
+  if (!repository.publishSelection) throw new StudioError(409, '当前工作区不支持照片优化');
+  const receipt = await repository.publishSelection(async snapshot => {
+    await guard(snapshot);
+    return {
+      files: [{ path, data }],
+      message: 'media: optimize ' + path,
+      receipt: { path, url: '', fingerprint: await photoFingerprint(data) },
+    };
+  });
+  return { size: data.length, refreshRequired: receipt.refreshRequired };
+}

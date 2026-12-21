@@ -103,7 +103,10 @@ export class LocalRepository implements Repository {
   }
   async listMedia(): Promise<MediaListing> { return listMediaFiles(this.root); }
   async readMedia(path: string): Promise<MediaFile | null> { return readMediaFile(this.root, path); }
-  async removeLocalPhoto(path: string, guard: WriteGuard) {
+  removeLocalPhoto(path: string, guard: WriteGuard) {
+    return this.changeLocalPhoto(path, guard);
+  }
+  async changeLocalPhoto(path: string, guard: WriteGuard, replacement?: Uint8Array) {
     validateMediaPath(path);
     const lock = join(this.root, '.studio-write-lock');
     try { await mkdir(lock, { mode: 0o700 }); }
@@ -119,7 +122,16 @@ export class LocalRepository implements Repository {
       await ensurePrivateDirectory(await realpath(this.root), dirname(backup));
       await writeFile(backup, photo.data, { mode: 0o600, flag: 'wx', flush: true });
       await guard(this);
-      await rm(await this.checkedLocation(path));
+      const original = await this.checkedLocation(path);
+      if (!replacement) return await rm(original);
+      const temporary = join(dirname(original), '.studio-photo-' + randomUUID());
+      await writeFile(temporary, replacement, { mode: 0o600, flag: 'wx', flush: true });
+      try {
+        await guard(this);
+        await rename(temporary, original);
+      } finally {
+        await rm(temporary, { force: true });
+      }
     } finally {
       await rmdir(lock);
     }

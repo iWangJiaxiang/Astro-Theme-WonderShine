@@ -1163,8 +1163,8 @@ function App(props: Props) {
                         <GitMaintenance />
                       ) : view === 'cover-generator' ? (
                         <CoverGenerator />
-                      ) : view === 'media-cleanup' ? (
-                        <MediaCleanup key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value])} />
+                      ) : view === 'media-cleanup' || view === 'photo-optimize' ? (
+                        <MediaCleanup optimize={view === 'photo-optimize'} key={JSON.stringify([view, identityEpoch.value, apiTransportGeneration.value])} />
                       ) : view === 'media' ? (
                         <MediaLibrary
                           startUploading={createOnEntry}

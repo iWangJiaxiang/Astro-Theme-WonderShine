@@ -1,7 +1,7 @@
 import { session, setApiTransport, type ApiTransport } from '../src/api';
 import { saveContext } from '../src/save-preferences';
 import { setMediaImageLoader } from '../src/components/MediaPreviewImage';
-import { setMediaResolver, type MediaItem } from '../shared/media';
+import { numberedImageName, setMediaResolver, type MediaItem } from '../shared/media';
 import { settingsSchemas } from '../shared/settings';
 import { pageSettingsSchemas } from '../shared/page-settings';
 import type { ArticleSummary } from '../shared/types';
@@ -62,8 +62,22 @@ const mediaItems = ['spring', 'summer', 'autumn', 'winter'].map((season) => {
   return { directory, name, path: directory + '/' + name, mime: 'image/svg+xml', size: 3768 };
 });
 
-function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<string, string>): ApiTransport {
-  const uploads: MediaItem[] = [];
+function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<string, string>, photos: boolean): ApiTransport {
+  const uploads: MediaItem[] = showMedia ? [...mediaItems] : [];
+  if (photos) {
+    for (const name of ['spring.jpg', 'summer.png', 'autumn.jpeg']) {
+      uploads.push({ name, directory: 'public/img', path: 'public/img/' + name,
+        size: 248000, mime: name.endsWith('.png') ? 'image/png' : 'image/jpeg' });
+    }
+  }
+  function uniqueName(directory: string, name: string) {
+    let candidate = name;
+    let suffix = 0;
+    while (uploads.some(item => item.path === directory + '/' + candidate)) {
+      candidate = numberedImageName(name, ++suffix);
+    }
+    return candidate;
+  }
   let revision = 1;
   let compacted = false;
   return async (address, options) => {
@@ -97,6 +111,36 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
         canSync: true,
         canPublish: false,
       });
+    }
+    if (options.method === 'POST' && url.pathname === '/media/references') {
+      const { path } = JSON.parse(String(options.body));
+      return Response.json({ path, references: [], localOnly: true });
+    }
+    if (options.method === 'POST' && url.pathname === '/media/manage') {
+      const { action, directory, review } = JSON.parse(String(options.body));
+      const index = uploads.findIndex(item => item.path === review.path);
+      if (index < 0) return Response.json({ error: '操作失败' }, { status: 404 });
+      const source = uploads[index];
+      if (action !== 'copy') uploads.splice(index, 1);
+      if (action === 'delete') return Response.json({});
+      const name = uniqueName(directory, source.name);
+      const item = { ...source, directory, name, path: directory + '/' + name };
+      images.set(item.path, images.get(source.path) ?? landscape);
+      uploads.push(item);
+      return Response.json({ item });
+    }
+    if (options.method === 'POST' && url.pathname === '/media/optimize') {
+      const { size } = JSON.parse(String(options.body));
+      return Response.json({ size: Math.floor(size * 0.85) });
+    }
+    if (options.method === 'POST' && url.pathname === '/media/import') {
+      const input = JSON.parse(String(options.body));
+      const name = uniqueName(input.directory, input.filename || 'hills.svg');
+      const path = input.directory + '/' + name;
+      const item = { directory: input.directory, name, path, mime: 'image/svg+xml', size: 3768 };
+      uploads.push(item);
+      images.set(path, landscape);
+      return Response.json({ item });
     }
     if (options.method === 'POST' && url.pathname === '/media/upload' && options.body instanceof Blob) {
       if (failSave) return Response.json({ error: '保存失败，请保留当前更改并重试。' }, { status: 503 });
@@ -142,7 +186,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
       case '/ai/config':
         return Response.json({ text: false, image: false });
       case '/media':
-        return Response.json({ items: showMedia ? [...mediaItems, ...uploads] : uploads, truncated: false });
+        return Response.json({ items: uploads, truncated: false, localChanges: true });
       case '/document': {
         const item = content.find((entry) => entry.path === path);
         const body =
@@ -202,9 +246,9 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
   };
 }
 
-export function prepareStudio(failSave = false, showMedia = false) {
+export function prepareStudio(failSave = false, showMedia = false, photos = false) {
   const images = new Map<string, string>();
-  setApiTransport(exampleTransport(failSave, showMedia, images));
+  setApiTransport(exampleTransport(failSave, showMedia, images, photos));
   setMediaResolver(path => images.get(path) ?? landscape);
   if (showMedia) setMediaImageLoader(async item => images.get(item.path) ?? landscape);
   const previousSaveContext = saveContext.value;

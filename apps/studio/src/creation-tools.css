@@ -188,7 +188,7 @@
   background: transparent;
   border: 0;
   padding: 0;
-  min-height: var(--studio-touch-target, 36px);
+  min-height: var(--studio-touch-target, 32px);
   border-radius: var(--control-radius);
   color: inherit;
   font-size: 14px;
@@ -338,27 +338,322 @@
 }
 
 .media-upload {
+  container: upload / inline-size;
   display: grid;
-  gap: 10px;
-  margin-top: 8px;
-  padding: 12px;
-  border-radius: var(--studio-radius);
-  background: var(--studio-soft);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--studio-line);
+  border-radius: var(--control-radius);
+  background: var(--studio-card);
   overflow-wrap: anywhere;
+}
+
+.media-upload [hidden] {
+  display: none;
+}
+
+.upload-settings,
+.media-url-import {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 14px;
+  align-items: end;
 }
 
 .upload-custom-folder,
 .media-url-import > .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
-  margin-block: 10px;
+  margin: 0;
+  min-width: 0;
+  color: var(--form-label);
   font-size: 13px;
+  font-weight: 600;
+}
+
+.upload-settings > .choice-field {
+  display: flex;
+  flex-direction: row;
+  min-width: 0;
+  margin: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.upload-settings > .choice-field > span,
+.upload-directory-control > span:first-child,
+.media-filter-control > span {
+  flex: none;
+  font-size: 13px;
+}
+
+.upload-directory-control > .choice-compact,
+.media-filter-control > .choice-compact,
+.upload-settings > .choice-field > .radio-options {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.upload-settings > .choice-field > .radio-options > .choice-tile {
+  flex: 1 1 0;
+  min-height: var(--studio-touch-target, 32px);
+  padding-inline: 4px;
+}
+
+.upload-settings .upload-directory-control .choice-trigger,
+.upload-settings .upload-directory-control > .upload-destination {
+  min-height: calc(var(--studio-touch-target, 32px) + 8px);
+}
+
+.upload-settings .upload-directory-control > .upload-destination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--studio-choice-ink);
 }
 
 .upload-custom-folder input,
 .media-url-import input {
   min-width: 0;
   width: 100%;
+}
+
+.media-dialog .media-url-import > button.ws-action,
+.media-dialog .selection-footer > button.ws-action,
+.photo-manager .prompt-actions > button.ws-action,
+.media-cleanup button.ws-action {
+  box-shadow: none;
+}
+
+.studio-prompt .modal.photo-manager {
+  gap: 12px;
+}
+
+.photo-manager .field {
+  margin: 0;
+}
+
+.photo-manager .field > .choice-options.radio-options {
+  width: 100%;
+}
+
+.photo-manager .radio-options > .choice-tile {
+  flex: 1;
+}
+
+.media-cleanup[data-optimize] {
+  container-type: inline-size;
+}
+
+.photo-compression {
+  display: grid;
+  gap: 10px 20px;
+  align-items: center;
+  padding: 14px;
+  margin-block: 12px;
+  border-radius: var(--control-radius);
+  background: var(--studio-card);
+  border: 1px solid var(--studio-line);
+}
+
+.photo-compression > .field,
+.photo-help p,
+.photo-toolbar p {
+  min-width: 0;
+  margin: 0;
+}
+
+.photo-help {
+  line-height: 1.55;
+}
+
+.photo-help p:first-child {
+  color: var(--wjx-fontcolor);
+  font-weight: 500;
+}
+
+.photo-help span {
+  display: inline-block;
+}
+
+.photo-compression .field > .choice-options.radio-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  max-width: none;
+}
+
+.photo-compression .radio-options > .choice-tile {
+  padding-inline: 3px;
+  text-align: center;
+}
+
+.photo-compression .cover-slider {
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  font-weight: 600;
+}
+
+.photo-compression input[type=range] {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  min-height: var(--studio-touch-target, 42px);
+  margin: 0;
+}
+
+.photo-toolbar,
+.photo-toolbar p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.photo-toolbar {
+  margin-block: 16px 12px;
+}
+
+.photo-toolbar p {
+  font-weight: 600;
+}
+
+.photo-toolbar .muted {
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.media-cleanup .photo-toolbar + .media-grid {
+  margin-block-start: 12px;
+  row-gap: 2px;
+}
+
+.media-cleanup[data-optimize] .media-card {
+  /* Align the thumbnail, filename, directory, size and optional status across a row. */
+  display: grid;
+  grid-row: span 5;
+  margin-bottom: 10px;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  background: var(--studio-card);
+  border-radius: var(--control-radius);
+  padding-bottom: 8px;
+  gap: 2px;
+}
+
+.media-cleanup[data-optimize] .media-thumbnail {
+  border-radius: var(--control-radius);
+  margin-bottom: 6px;
+}
+
+.media-cleanup[data-optimize] .media-card > :not(.media-thumbnail) {
+  margin: 0 10px;
+  padding: 0;
+}
+
+.media-cleanup[data-optimize] .photo-select {
+  font-weight: 600;
+}
+
+@container (min-width: 42rem) {
+  .photo-compression {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .photo-compression > .field + .field + .photo-help,
+  .photo-compression > .cover-slider + .photo-help {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (width < 42rem) {
+  .photo-toolbar > * {
+    width: 100%;
+  }
+
+  .photo-toolbar .row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .photo-toolbar .row button.ws-action {
+    min-width: 0;
+    padding-inline: 6px;
+    white-space: normal;
+  }
+}
+
+.media-cleanup .photo-select {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.media-cleanup .photo-select input {
+  flex: none;
+  margin: 3px 0 0;
+}
+
+.media-cleanup .photo-select span {
+  min-width: 0;
+}
+
+.media-cleanup .row {
+  flex-wrap: wrap;
+}
+
+.media-cleanup .media-card:has(input:disabled:not(:checked)) {
+  cursor: default;
+}
+
+.media-cleanup .media-card:has(input:disabled:not(:checked)) .media-thumbnail {
+  opacity: 0.65;
+}
+
+.media-url-import > button.ws-action {
+  min-height: var(--studio-touch-target, 42px);
+}
+
+@container media-results (min-width: 34rem) {
+  .upload-settings > .upload-directory-control,
+  .media-filters > .media-filter-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+@container upload (min-width: 34rem) {
+  .upload-settings {
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+  }
+
+  .media-url-import {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .media-url-import > button {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+@container upload (min-width: 48rem) {
+  .media-url-import {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+  }
+
+  .media-url-import > button {
+    grid-column: auto;
+  }
 }
 
 .media-upload.dragging {
@@ -374,7 +669,14 @@
 }
 
 .upload-actions {
-  justify-content: space-between;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 8px;
+  text-align: center;
+  border: 1px dashed var(--studio-input-line);
+  border-radius: var(--control-radius);
+  background: var(--studio-soft);
 }
 
 .upload-actions > button {
@@ -406,6 +708,10 @@
 }
 
 .upload-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--studio-line);
   max-height: 180px;
   overflow: auto;
 }
@@ -415,7 +721,14 @@
 }
 
 .upload-results button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-align: start;
+}
+
+.upload-results + .upload-note {
+  margin-top: -4px;
 }
 
 .upload-results button.ws-action:focus-visible {
@@ -484,11 +797,6 @@
 .media-cleanup .media-card {
   cursor: pointer;
   gap: 4px;
-}
-
-.media-cleanup .media-card input {
-  margin-inline-end: 6px;
-  vertical-align: middle;
 }
 
 .media-card:focus-visible {
@@ -637,7 +945,8 @@ dialog.media-details {
     flex-basis: 100%;
   }
   .media-dialog .selection-footer > .primary {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
   }
 }
 

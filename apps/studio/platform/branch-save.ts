@@ -1,5 +1,6 @@
 import './buffer.js';
-import { commit, currentBranch, readCommit, readTree, resolveRef, writeBlob, writeTree, type FsClient, type TreeEntry } from 'isomorphic-git';
+import { trackedPhoto } from './stage-workspace.js';
+import { commit, hashBlob, currentBranch, readCommit, readTree, resolveRef, writeBlob, writeTree, type FsClient, type TreeEntry } from 'isomorphic-git';
 import { revisionOf } from '../core/portable.js';
 import { StudioError } from '../core/errors.js';
 import { validateRepositoryPath } from '../shared/repository.js';
@@ -31,11 +32,27 @@ export async function commitBranchSnapshot(options: { fs: FsClient; dir: string;
 }
 
 /** Construct exactly the requested tree without staging any working-copy files. */
-export async function buildSnapshotTree(options: { fs: FsClient; dir: string }, parent: string, files: BranchFile[]) {
+export async function buildSnapshotTree(
+  options: { fs: FsClient; dir: string },
+  parent: string,
+  files: BranchFile[],
+  move?: { from: string; to: string },
+) {
   const original = (await readCommit({ ...options, oid: parent })).commit.tree;
-  async function update(oid: string | undefined, entries: BranchFile[]): Promise<string> {
+  type TreeChange = BranchFile & { reuse?: TreeEntry };
+  let changes: TreeChange[] = files;
+  if (move) {
+    const source = await trackedPhoto(options, parent, move.from);
+    const target = files.find(file => file.path === move.to);
+    if (!target?.data || !files.some(file => file.path === move.from && file.data === null) ||
+        (await hashBlob({ object: target.data })).oid !== source.oid) {
+      throw new StudioError(409, '照片已变化，请重新检查');
+    }
+    changes = files.map(file => file === target ? { ...file, reuse: source } : file);
+  }
+  async function update(oid: string | undefined, entries: TreeChange[]): Promise<string> {
     const tree: TreeEntry[] = oid ? [...(await readTree({ ...options, oid })).tree] : [];
-    const groups = new Map<string, BranchFile[]>();
+    const groups = new Map<string, TreeChange[]>();
     for (const entry of entries) {
       const [name, ...rest] = entry.path.split('/');
       const group = groups.get(name) ?? [];
@@ -47,6 +64,9 @@ export async function buildSnapshotTree(options: { fs: FsClient; dir: string }, 
       if (group[0].path) {
         if (before && before.type !== 'tree') throw new StudioError(409, '分支中的路径类型冲突，请在 Git 工具中处理');
         next = { path: name, type: 'tree', mode: '040000', oid: await update(before?.oid, group) };
+      } else if (group[0].reuse) {
+        if (before) throw new StudioError(409, '工作区已变化，请刷新并重新确认提交范围');
+        next = { ...group[0].reuse, path: name };
       } else if (before && group[0].onlyIfMissing) {
         continue;
       } else if (group[0].data !== null) {
@@ -61,7 +81,7 @@ export async function buildSnapshotTree(options: { fs: FsClient; dir: string }, 
     }
     return writeTree({ ...options, tree });
   }
-  const tree = await update(original, files);
+  const tree = await update(original, changes);
   return { tree, original };
 }
 

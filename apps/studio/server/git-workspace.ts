@@ -1,3 +1,4 @@
+import { stageWorkspace } from '../platform/stage-workspace.js';
 import type { PreparePublication } from '../shared/publication.js';
 import { publishSelection } from '../platform/publish-selection.js';
 import { uncommitWorkspace } from '../shared/workspace-uncommit.js';
@@ -243,10 +244,7 @@ export class GitWorkspaceRepository implements Repository {
     if (!entries.length) throw new StudioError(409, '没有可提交的内容修改');
     for (const [path] of entries) await safeMediaPath(this.root, path);
     if (theme) await assertThemeCommit(this.gitOptions, theme, path => readFile(join(this.root, path)));
-    for (const [path, , worktree] of entries) {
-      if (!worktree) await git.remove({ ...this.gitOptions, filepath: path });
-      else await git.add({ ...this.gitOptions, filepath: path });
-    }
+    await stageWorkspace(this.gitOptions, entries, path => readFile(join(this.root, path)));
     return git.commit({ ...this.gitOptions, message: message.trim(), author: { name: this.options.name, email: this.options.email } });
   }
 
@@ -308,6 +306,12 @@ export class GitWorkspaceRepository implements Repository {
   listContentForValidation() { return this.run(() => this.local.listContentForValidation()); }
   listMedia() { return this.run(() => this.local.listMedia()); }
   readMedia(path: string) { return this.run(() => this.local.readMedia(path)); }
+  changeLocalPhoto(path: string, guard: WriteGuard, replacement?: Uint8Array) {
+    return this.run(async () => {
+      await this.mutable();
+      await this.local.changeLocalPhoto(path, guard, replacement);
+    });
+  }
   uploadMedia(directory: string, name: string, data: Uint8Array) {
     validateUpload(directory, name, data);
     return this.run(async () => { await this.mutable(); return this.local.uploadMedia(directory, name, data); });

@@ -71,7 +71,19 @@ try {
      await cdp.send('Emulation.setTouchEmulationEnabled', {enabled:touch, ...(touch ? {maxTouchPoints:5} : {})});
      await page.waitForFunction(touch => matchMedia('(pointer: coarse)').matches === touch, {}, touch);
    }
-   await page.evaluate(async()=>{window.scrollTo(0,0);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));await Promise.allSettled(document.getAnimations().filter(a=>a.playState==='running'&&a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished));});
+   await page.evaluate(async () => {
+     window.scrollTo(0, 0);
+     await document.fonts.ready;
+     // Match native-ui: a transition inside a closed disclosure can stay
+     // suspended indefinitely. Measure the final layout at each viewport.
+     for (const animation of document.getAnimations()) {
+       if (animation.timeline === document.timeline && animation.playbackRate !== 0 &&
+           Number.isFinite(animation.effect?.getComputedTiming().endTime)) {
+         animation.finish();
+       }
+     }
+     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+   });
    const issues=await page.evaluate(()=>{
     const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
     const bad=[];

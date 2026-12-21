@@ -1,8 +1,10 @@
+import { MediaCleanup } from '../src/features/MediaCleanup';
 import {
   Action,
   CoverGenerator,
   DocumentEditor,
   MediaLibrary,
+  FormField,
   RepositoryImage,
   ThreadComposer,
   ThreadDetail,
@@ -17,7 +19,7 @@ import './studio.css';
 const meta = {
   title: 'Editors/Studio',
   beforeEach(context) {
-    return prepareStudio(context.parameters.failSave === true, context.parameters.showMedia === true);
+    return prepareStudio(context.parameters.failSave === true, context.parameters.showMedia === true, context.parameters.photos === true);
   },
   decorators: [
     (Story) => (
@@ -74,6 +76,30 @@ export const PanelWidth: Story = {
   name: '文章 · 编辑区宽度切换',
   render: () => <PanelWidthExample />,
 };
+function ImagePickerExample() {
+  const [value, setValue] = useState('');
+  return (
+    <FormField
+      name="groups.0.links.0.local_logo"
+      label="本地图标"
+      value={value}
+      onChange={next => setValue(String(next))}
+    />
+  );
+}
+
+export const ImagePicker: Story = {
+  name: '图片选择 · 本地上传与链接导入',
+  parameters: { showMedia: true },
+  render: () => <ImagePickerExample />,
+};
+
+export const PhotoOptimization: Story = {
+  name: '照片优化 · 多选与压缩',
+  parameters: { showMedia: true, photos: true },
+  render: () => <MediaCleanup optimize />,
+};
+
 export const MediaFolders: Story = {
   name: '媒体库 · 多级目录与缩略图',
   parameters: { showMedia: true },

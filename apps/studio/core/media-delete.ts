@@ -55,24 +55,36 @@ export async function reviewPhoto(
   const references = [...new Set(index.referencesTo(path))].sort();
   const photo = await repository.readMedia(path);
   if (!photo) throw new StudioError(404, '仓库中未找到这张图片，请刷新媒体库');
-  const hash = await crypto.subtle.digest('SHA-256', new Uint8Array(photo.data));
-  const fingerprint = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const fingerprint = await photoFingerprint(photo.data);
   const confirmation = await revisionOf(
     JSON.stringify([authority, path, fingerprint, references, expiresAt]),
   );
   return { path, fingerprint, confirmation, references, expiresAt, localOnly: !repository.publishSelection };
 }
 
-export async function deletePhoto(repository: Repository, input: MediaReview, authority: string) {
+export async function photoFingerprint(data: Uint8Array) {
+  const hash = await crypto.subtle.digest('SHA-256', new Uint8Array(data));
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function checkRemoval(snapshot: Repository, input: MediaReview, authority: string) {
   const path = input.path;
-  async function guard(snapshot: Repository) {
-    if (!Number.isSafeInteger(input.expiresAt) || input.expiresAt <= Date.now()) {
-      throw new StudioError(409, '照片检查已过期，请重新检查引用');
-    }
-    const current = await reviewPhoto(snapshot, path, authority, input.expiresAt);
-    if (current.references.length) throw new StudioError(409, '这张照片仍在使用，请先移除引用');
-    if (input.confirmation !== current.confirmation || current.fingerprint !== input.fingerprint)
-      throw new StudioError(409, '照片已变化，请重新检查后再删除');
+  if (implicitImages.test(path)) throw new StudioError(409, '这张照片仍在使用，请先移除引用');
+  if (!Number.isSafeInteger(input.expiresAt) || input.expiresAt <= Date.now()) {
+    throw new StudioError(409, '照片检查已过期，请重新检查引用');
+  }
+  const current = await reviewPhoto(snapshot, path, authority, input.expiresAt);
+  if (current.references.length) throw new StudioError(409, '这张照片仍在使用，请先移除引用');
+  if (input.confirmation !== current.confirmation || current.fingerprint !== input.fingerprint)
+    throw new StudioError(409, '照片已变化，请重新检查后再删除');
+}
+
+export async function deletePhoto(repository: Repository, input: MediaReview, authority: string, workspaceOnly = false) {
+  const path = input.path;
+  const guard = (snapshot: Repository) => checkRemoval(snapshot, input, authority);
+  if (workspaceOnly && repository.changeLocalPhoto) {
+    await repository.changeLocalPhoto(path, guard);
+    return { path, localOnly: true };
   }
   if (repository.publishSelection) {
     return repository.publishSelection(async (snapshot) => {

@@ -1,3 +1,4 @@
+import { stageWorkspace } from '../platform/stage-workspace.js';
 import { uncommitWorkspace } from '../shared/workspace-uncommit.js';
 import { uncommitBranch } from './uncommit-branch.js';
 import { discardState } from '../shared/workspace-discard.js';
@@ -8,7 +9,7 @@ import type { ThemeCommit } from '../shared/theme-update.js';
 import { commitBranchSnapshot, assertBranchSnapshot } from './branch-save.js';
 import type { BranchFile, BranchSave } from '../shared/save.js';
 import './buffer.js';
-import { add, checkout, clone, commit, currentBranch, getConfig, listFiles, log, push, readCommit, remove, resolveRef, statusMatrix, writeRef, type HttpClient, type ProgressCallback, type StatusRow } from 'isomorphic-git';
+import { checkout, clone, commit, currentBranch, getConfig, listFiles, log, push, readCommit, resolveRef, statusMatrix, writeRef, type HttpClient, type ProgressCallback, type StatusRow } from 'isomorphic-git';
 import { StudioError } from '../core/errors.js';
 import { validateMediaPath } from '../core/media-validation.js';
 import { validateRepositoryPath } from '../shared/repository.js';
@@ -20,7 +21,7 @@ import { withWorkspaceLock } from './queue.js';
 import { createGitMaintenance } from './git-maintenance.js';
 import { fetchWorkspace } from './fetch-workspace.js';
 import { downloadSubmodules } from './git-submodules.js';
-const git = { add, checkout, clone, commit, currentBranch, getConfig, listFiles, log, push, readCommit, remove, resolveRef, statusMatrix, writeRef };
+const git = { checkout, clone, commit, currentBranch, getConfig, listFiles, log, push, readCommit, resolveRef, statusMatrix, writeRef };
 
 const internal = (path: string) => path === '.studio-history' || path.startsWith('.studio-history/') || path === '.studio-write-lock' || path.startsWith('.studio-write-lock/');
 function managed(path: string): boolean {
@@ -268,10 +269,7 @@ export class NativeGitEngine implements WorkspaceControl {
     if (!entries.length) throw new StudioError(409, '没有可提交的内容修改');
     for (const [path] of entries) await this.safeFile(path);
     if (theme) await assertThemeCommit(this.options, theme, path => this.files.readFile(this.root + '/' + path));
-    for (const [path, , worktree] of entries) {
-      if (worktree) await git.add({ ...this.options, filepath: path });
-      else await git.remove({ ...this.options, filepath: path });
-    }
+    await stageWorkspace(this.options, entries, path => this.files.readFile(this.root + '/' + path) as Promise<Uint8Array>);
     return git.commit({ ...this.options, message: message.trim(), author: { name: this.profile.authorName, email: this.profile.authorEmail } });
   }
 
