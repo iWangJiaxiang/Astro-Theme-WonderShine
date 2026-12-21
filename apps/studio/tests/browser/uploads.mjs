@@ -182,8 +182,9 @@ export async function checkUploads({ page, base, theme, articleFolder, screensho
   assert.equal(await selected(), 'public/uploads/上传 配图.webp');
   assert.deepEqual(await readFile(base + '/site/public/uploads/上传 配图.webp'), await readFile(source + '/上传 配图.webp'));
   await upload(['上传 配图.webp']); await finished();
-  await page.waitForFunction(() => document.querySelector('.upload-results')?.textContent.includes('上传 配图-'));
-  const renamed = await selected(); assert.match(renamed, /^public\/uploads\/上传 配图-[a-f0-9]+\.webp$/);
+  await page.waitForFunction(() => document.querySelector('.upload-results')?.textContent.includes('上传 配图1.webp'));
+  const renamed = await selected();
+  assert.equal(renamed, 'public/uploads/上传 配图1.webp');
   assert.deepEqual(await readFile(base + '/site/' + renamed), await readFile(source + '/上传 配图.webp'));
   await page.screenshot({ path: screenshots + '/upload-library.png', fullPage: true });
 
