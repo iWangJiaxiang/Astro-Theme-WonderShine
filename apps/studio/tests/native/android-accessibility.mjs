@@ -28,6 +28,7 @@ function restore(group, key, value) {
   else adb('shell', 'settings', 'put', group, key, value);
 }
 const rows = [];
+const failures = [];
 try {
   adb('install', '-r', join(artifacts, readdirSync(artifacts).find(name => name.endsWith('.apk'))));
   adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
@@ -109,15 +110,24 @@ try {
       await delay(900);
       assert.equal(imeState(), 'mInputShown=false', 'System keyboard must dismiss');
       await capture('dismissed');
+    } catch (error) {
+      failures.push(error);
+      break;
     } finally { await browser.disconnect(); }
   }
+} catch (error) {
+  failures.push(error);
 } finally {
-  if (adb('devices').split('\n').some(line => /\sdevice$/.test(line))) {
-    restore('system', 'font_scale', oldScale);
-    restore('secure', 'show_ime_with_hard_keyboard', oldKeyboard);
-    adb('shell', 'am', 'force-stop', app);
+  for (const cleanup of [
+    () => restore('system', 'font_scale', oldScale),
+    () => restore('secure', 'show_ime_with_hard_keyboard', oldKeyboard),
+    () => adb('shell', 'am', 'force-stop', app),
+  ]) {
+    try { cleanup(); } catch (error) { failures.push(error); }
   }
 }
+if (failures.length === 1) throw failures[0];
+if (failures.length > 1) throw new AggregateError(failures, 'Android accessibility check and cleanup errors');
 
 for (const scale of ['1.0', '1.5']) {
   const [initial, , editing, dismissed] = rows.filter(row => row.scale === scale);
