@@ -32,6 +32,7 @@ export interface WorkspaceProfile {
   id: string; label: string; provider: HostingKind; url: string; branch: string;
   username: string; authorName: string; authorEmail: string;
   source?: 'local' | 'clone'; localPath?: string;
+  authMode?: 'oauth' | 'manual';
 }
 export function validateProfile(profile: WorkspaceProfile, options: { allowAutomaticBranch?: boolean } = {}): WorkspaceProfile {
   if (!/^[0-9a-f-]{36}$/.test(profile.id) || !hostingProviders.some(item => item.id === profile.provider)) throw new Error('工作区设置无效');

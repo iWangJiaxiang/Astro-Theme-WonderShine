@@ -14,8 +14,24 @@ struct Owner {
     // Never unlock on IPC completion/cancellation. Drop only at process shutdown.
     file: Option<File>,
     epoch: Option<String>,
+    navigation: u64,
+    authorized_navigation: u64,
     claimed: HashSet<String>,
 }
+
+pub fn on_page_load(webview: &tauri::Webview, payload: &tauri::webview::PageLoadPayload<'_>) {
+    use tauri::webview::PageLoadEvent;
+
+    if webview.label() != "main" || payload.event() != PageLoadEvent::Started {
+        return;
+    }
+    if let Some(ownership) = webview.try_state::<ReviewOwnership>() {
+        if let Ok(mut owner) = ownership.0.lock() {
+            owner.navigation += 1;
+        }
+    }
+}
+
 #[cfg(mobile)]
 impl ReviewOwnership {
     pub fn owns_workspace(&self, id: &str) -> bool {
@@ -72,12 +88,28 @@ fn acquire(base: &Path) -> Result<File, &'static str> {
 impl Owner {
     fn authorize(&mut self, base: &Path, workspace: &str, epoch: &str, claim: bool) -> Result<bool, &'static str> {
         if !is_canonical_uuid(workspace) || !is_canonical_uuid(epoch) { return Err(INVALID); }
-        if let Some(current) = &self.epoch { if current != epoch { return Err(RESTART); } }
+        // Only a real navigation of the local main WebView can replace a
+        // document. A retry, stale operation or lost response cannot do so.
+        let replacing = self.epoch.as_deref().is_some_and(|current| current != epoch);
+        if replacing {
+            if !claim || self.authorized_navigation == self.navigation {
+                return Err(RESTART);
+            }
+            // Keep the process lock. The new document has a new JS queue
+            // and may recover an interrupted, validated empty review lock.
+            self.claimed.clear();
+        }
         if !claim {
             return if self.claimed.contains(workspace) { Ok(false) } else { Err(INVALID) };
         }
         if self.claimed.len() >= 4096 && !self.claimed.contains(workspace) { return Err(UNAVAILABLE); }
-        if self.file.is_none() { self.file = Some(acquire(base)?); self.epoch = Some(epoch.to_owned()); }
+        if self.file.is_none() {
+            self.file = Some(acquire(base)?);
+        }
+        if self.epoch.is_none() || replacing {
+            self.epoch = Some(epoch.to_owned());
+            self.authorized_navigation = self.navigation;
+        }
         // Set BEFORE responding; lost responses never grant a second recovery.
         Ok(self.claimed.insert(workspace.to_owned()))
     }
@@ -92,10 +124,17 @@ pub async fn native_review_owner(
     claim_recovery: bool,
 ) -> Result<bool, &'static str> {
     if webview.label() != "main" { return Err(INVALID); }
+    // A queued claim from a prior navigation must not consume the new
+    // document's recovery grant when the worker pool is busy.
+    let navigation = app.try_state::<ReviewOwnership>().ok_or(UNAVAILABLE)?
+        .0.lock().map_err(|_| UNAVAILABLE)?.navigation;
     tauri::async_runtime::spawn_blocking(move || {
         let base = app.path().app_data_dir().map_err(|_| UNAVAILABLE)?;
         let ownership = app.try_state::<ReviewOwnership>().ok_or(UNAVAILABLE)?;
         let mut owner = ownership.0.lock().map_err(|_| UNAVAILABLE)?;
+        if navigation != owner.navigation {
+            return Err(RESTART);
+        }
         owner.authorize(&base, &workspace_id, &epoch, claim_recovery)
     })
     .await
@@ -126,7 +165,7 @@ mod tests {
         assert!(include_str!("../permissions/native-review.toml").contains("commands.allow = [\"native_review_owner\"]"));
     }
     #[test]
-    fn recovery_once_and_reload_requires_process_restart() {
+    fn recovery_once_per_main_document_keeps_process_lock() {
         let _isolation = PROCESS_TEST_GATE.lock().unwrap();
         let base = directory();
         let mut owner = Owner::default();
@@ -137,6 +176,13 @@ mod tests {
         assert_eq!(owner.authorize(&base, EPOCH, ID, true), Err(RESTART));
         assert_eq!(owner.authorize(&base, EPOCH, EPOCH, false), Err(INVALID));
         assert_eq!(owner.authorize(&base, EPOCH, EPOCH, true), Ok(true));
+        owner.navigation += 1;
+        assert_eq!(owner.authorize(&base, ID, ID, false), Err(RESTART));
+        assert_eq!(owner.authorize(&base, ID, EPOCH, true), Ok(false));
+        assert_eq!(owner.authorize(&base, ID, ID, true), Ok(true));
+        assert_eq!(owner.authorize(&base, ID, ID, true), Ok(false));
+        assert_eq!(owner.authorize(&base, EPOCH, ID, false), Err(INVALID));
+        assert_eq!(owner.authorize(&base, ID, EPOCH, true), Err(RESTART));
         assert!(acquire(&base).is_err());
         drop(owner);
         let mut restarted = Owner::default();

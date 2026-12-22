@@ -34,7 +34,13 @@ export function cleanWorkspace(record: SavedWorkspace): SavedWorkspace {
   if (record.source === 'service') return { ...archived, id: record.id, label: record.label.trim(), source: 'service', address: serviceAddress(record.address) };
   validateProfile(record);
   const { id, label, provider, url, branch, username, authorName, authorEmail, source, localPath } = record;
-  return { ...archived, id, label, provider, url, branch, username, authorName, authorEmail, ...(source ? { source } : {}), ...(source === 'local' ? { localPath } : {}) };
+  const { authMode } = record;
+  return {
+    ...archived, id, label, provider, url, branch, username, authorName, authorEmail,
+    ...(source ? { source } : {}),
+    ...(source === 'local' ? { localPath } : {}),
+    ...(source !== 'local' && (authMode === 'oauth' || authMode === 'manual') ? { authMode } : {}),
+  };
 }
 export function readWorkspaces(storage: Pick<Storage, 'getItem'>): SavedWorkspace[] {
   const data: unknown = JSON.parse(storage.getItem(workspaceStorageKey) || '[]');

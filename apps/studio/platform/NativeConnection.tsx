@@ -21,8 +21,8 @@ import { t, type Message } from '../src/i18n';
 import { errorMessage } from '../src/api';
 import './native.css';
 import { forgetRemoteAi, writeAiSecret } from './ai-vault';
-import { forgetGitGrant } from './git-vault';
-import type { AccountRepository, GitGrant, ProviderAccount } from './provider-auth';
+import { forgetGitGrant, usesAccountLogin } from './git-vault';
+import { isOAuthRemote, type AccountRepository, type GitGrant, type ProviderAccount } from './provider-auth';
 import AccountLogin from './AccountLogin';
 import { matchWorkspace, readWorkspaces, writeWorkspaces, serviceAddress, type SavedWorkspace, type ServiceWorkspace } from './workspace-registry';
 function savedProfiles(): { records: SavedWorkspace[]; error: string } {
@@ -166,6 +166,8 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     if (connection === 'remote') {
       setConnection(parentConnection.current.mode);
       setShowForm(parentConnection.current.form);
+    } else if (accountRepository && !records.length) {
+      setProfile(blank());
     } else {
       setShowForm(false);
     }
@@ -188,8 +190,25 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   const [progress, setProgress] = useState<GitProgressEvent | null>(null);
   const progressLabel = progress ? progressLabels[progress.phase] || '下载仓库' : '正在连接仓库';
   const progressValue = progress?.total && progress.total > 0 ? Math.min(100, Math.max(0, Math.floor(progress.loaded / progress.total * 100))) : undefined;
-  const existing = profiles.some(item => item.id === profile.id);
+  const savedProfile = profiles.find(item => item.id === profile.id);
+  const existing = !!savedProfile;
   const local = connection === 'local';
+  const [manualProfile, setManualProfile] = useState<WorkspaceProfile | null>(null);
+  const savedAccount = connection === 'clone' && savedProfile?.username
+    && isOAuthRemote(savedProfile.provider, savedProfile.url) ? savedProfile : null;
+  // Keep the form read-only until the stored credential type is known.
+  const accountRepository = savedAccount ? manualProfile !== savedAccount
+    : connection === 'clone' && profile.authMode === 'oauth';
+  useEffect(() => {
+    if (!showForm || !savedAccount || resuming) return;
+    let cancelled = false;
+    void usesAccountLogin(savedAccount).then(authorized => {
+      if (!cancelled) setManualProfile(authorized ? null : savedAccount);
+    }).catch(reason => {
+      if (!cancelled) setError(errorMessage(reason));
+    });
+    return () => { cancelled = true; };
+  }, [showForm, savedAccount, resuming]);
   function field(key: keyof WorkspaceProfile, value: string) { if (key === 'url' || key === 'provider' || key === 'username') setToken(''); setProfile(current => ({ ...current, [key]: value })); }
   function switchConnection(value: Connection, adding = false) {
     if (value === 'local' && !folderAvailable) value = 'clone';
@@ -222,6 +241,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   function openAccountRepository(account: ProviderAccount, repository: AccountRepository) {
     const selected: WorkspaceProfile = {
       ...blank(),
+      authMode: 'oauth',
       provider: account.provider,
       url: repository.url,
       branch: repository.branch,
@@ -238,7 +258,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       username: selected.username,
     };
     setProfile(selected);
-    updateToken(token);
+    updateToken('');
     // Git fills in the default branch during cloning. Keep the retry form independent.
     void openWorkspace({ ...selected }, token);
   }
@@ -249,8 +269,20 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       if (match?.archived) throw new Error('此工作区已归档，请先从已归档工作区恢复记录。');
       if (match && match.id !== item.id) {
         if (match.source !== 'service' && item.source !== 'service') {
-          item = { ...match, provider: item.provider, username: item.username || match.username,
-            authorName: item.authorName || match.authorName, authorEmail: item.authorEmail || match.authorEmail };
+          // Adding a URL already bound to an account must never overwrite
+          // the saved identity or replace its grant with a typed token.
+          if (match.source !== 'local' && item.authMode !== 'oauth' && await usesAccountLogin(match)) {
+            selectWorkspace({ ...match, authMode: 'oauth' });
+            return;
+          }
+          item = {
+            ...match,
+            authMode: item.authMode,
+            provider: item.provider,
+            username: item.username || match.username,
+            authorName: item.authorName || match.authorName,
+            authorEmail: item.authorEmail || match.authorEmail,
+          };
         } else item = match;
       }
       let dispose: () => void;
@@ -264,7 +296,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
         const { connectNativeWorkspace } = await import('./native-runtime');
         const selected = login.current;
         const grant = selected && selected.url === item.url && selected.provider === item.provider && selected.username === item.username && selected.grant.token === credential ? selected.grant : undefined;
-        const downloadSubmodules = !resume && !match && item.source !== 'local' && includeSubmodules;
+        const downloadSubmodules = !resume && !match && item.source !== 'local' && item.authMode !== 'oauth' && includeSubmodules;
         dispose = await connectNativeWorkspace(item, credential, onDisconnect, progress => { if (mounted.current) setProgress(progress); },
           undefined, !resume, grant, downloadSubmodules);
       }
@@ -288,8 +320,17 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
         const origin = serviceAddress(address.trim());
         void openWorkspace({ id: service?.id || crypto.randomUUID(), source: 'service', address: origin, label: service?.label || origin }, '');
       } catch (reason) { setError((reason as Error).message); }
+    } else if (accountRepository) {
+      void openWorkspace({ ...profile }, login.current?.grant.token ?? '');
     } else {
-      void openWorkspace({ ...profile, url: profile.url.trim(), branch: profile.branch.trim(), label: profile.label.trim() || profile.url.trim().split('/').at(-1)?.replace(/\.git$/, '') || 'Blog' }, token);
+      const url = profile.url.trim();
+      void openWorkspace({
+        ...profile,
+        authMode: local ? undefined : 'manual',
+        url,
+        branch: profile.branch.trim(),
+        label: profile.label.trim() || url.split('/').at(-1)?.replace(/\.git$/, '') || 'Blog',
+      }, token);
     }
   }
   function addWorkspace() {
@@ -372,11 +413,11 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     () =>
       listenForMobileBack(() => {
         if (busy || resuming) return true;
-        if (!showForm || (connection !== 'remote' && !records.length)) return false;
+        if (!showForm || (connection !== 'remote' && !records.length && !accountRepository)) return false;
         returnToConnection();
         return true;
       }),
-    [busy, resuming, connection, showForm, records.length],
+    [busy, resuming, connection, showForm, records.length, accountRepository],
   );
   if (resuming) {
     return (
@@ -410,14 +451,14 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
             <LanguageSwitcher />
           </div>
           <header className="connection-titlebar">
-            {showForm && (connection === 'remote' || records.length > 0) && (
+            {showForm && (connection === 'remote' || records.length > 0 || accountRepository) && (
               <PageBackButton disabled={busy} onClick={returnToConnection} label={t(backLabel)} />
             )}
             <h1 ref={connectionHeading} tabIndex={-1}>
               {t('连接创作工作区')}
             </h1>
           </header>
-          {showForm && folderAvailable && (
+          {showForm && folderAvailable && !accountRepository && (
             <Glass variant="liquid" className="connection-modes" role="group" aria-label={t('连接方式')}>
               <Action
                 tone={local ? 'secondary' : 'quiet'}
@@ -442,7 +483,9 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
           {(error || initial.error) && <ErrorNotice source="NativeConnection" message={error || initial.error} />}
           {showForm && (
             <>
-              {connection === 'clone' && <AccountLogin disabled={busy} onSelect={openAccountRepository} />}
+              {connection === 'clone' && (!accountRepository || error) && (
+                <AccountLogin disabled={busy} onSelect={openAccountRepository} />
+              )}
               <form onSubmit={connect}>
                 <fieldset disabled={busy} className="connection-form-fields">
                   {connection === 'remote' ? (
@@ -457,6 +500,11 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
                         onChange={(event) => setAddress(event.target.value)}
                       />
                     </label>
+                  ) : accountRepository ? (
+                    <div className="connection-repository record-description">
+                      <strong dir="auto">{profile.label}</strong>
+                      <small dir="ltr">{profile.url}</small>
+                    </div>
                   ) : (
                     <>
                       {matchingProfiles.length > 0 && (
@@ -631,8 +679,8 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
               </form>
             </>
           )}
-          {showForm && serviceSwitch && <div className="connection-footer">{serviceSwitch}</div>}
-          {records.length > 0 && (
+          {showForm && !accountRepository && serviceSwitch && <div className="connection-footer">{serviceSwitch}</div>}
+          {records.length > 0 && !(showForm && accountRepository) && (
             <section className="workspace-chooser" aria-label={t('工作区')}>
               {activeRecords.map(renderRecord)}
               {archivedRecords.length > 0 && (
