@@ -844,15 +844,19 @@ try {
   await click('保存 API 配置'); await page.waitForSelector('.native-ai-settings .notice.success');
   assert.equal(await page.$eval('.native-ai-settings input[type="password"]', input => input.value), '');
   assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('browser-fixture-secret')), false);
-  await screenshot('api-settings-desktop'); await auditNativePage('api-settings');
-  await setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }); await screenshot('api-settings-mobile'); await noOverflow('mobile API settings');
-  await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
+  // Verify the live translation before the viewport audit can outlast the toast.
   await page.select('.language-switcher select', 'en'); await heading('Settings');
   assert.match(await page.$eval('.native-ai-settings .notice.success', node => node.textContent), /Local configuration saved/, 'existing feedback follows the selected language');
   await screenshot('api-settings-en-desktop'); await noOverflow('English API settings');
   await setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }); await screenshot('api-settings-en-mobile'); await noOverflow('English mobile API settings');
   await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await page.select('.language-switcher select', 'zh-CN'); await heading('设置');
+  await screenshot('api-settings-desktop');
+  await auditNativePage('api-settings');
+  await setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+  await screenshot('api-settings-mobile');
+  await noOverflow('mobile API settings');
+  await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await click('清除密钥'); await page.waitForFunction(() => document.querySelector('.native-ai-settings')?.textContent.includes('尚未配置密钥'));
   await restartNativeFixture();
   await heading('今天，写点什么？');
