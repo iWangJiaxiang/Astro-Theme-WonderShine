@@ -746,7 +746,15 @@ export async function checkBrowser(options = demo) {
         const width = await emoji.evaluate(node => node.querySelector('svg').getBoundingClientRect().width);
         assert.ok(width > 0 && width <= 32, `${route}: emoji icon width is ${width}px`);
         assert.equal(await page.$eval('#twikoo .OwO-body', node => getComputedStyle(node).display), 'none');
-        assert.equal(await page.$eval('#twikoo .tk-submit', node => getComputedStyle(node).display), 'flex');
+        const aligned = await page.$eval('#twikoo .tk-submit', form => {
+          const fields = form.querySelector('.tk-meta-input').getBoundingClientRect();
+          const send = form.querySelector('.tk-send').getBoundingClientRect();
+          return fields.width > 0 && send.width > 0 && send.height > 0
+            && send.left >= fields.right
+            && Math.abs(send.top - fields.top) < 1
+            && Math.abs(send.bottom - fields.bottom) < 1;
+        });
+        assert.ok(aligned, `${route}: send button must align with the mobile comment fields`);
         await emoji.click();
         await page.waitForSelector('#twikoo .OwO-item', {visible:true});
         if (index === 0) await page.screenshot({path:path.join(screenshots,'blog-thread-comment-emoji-mobile.png')});
