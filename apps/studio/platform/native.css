@@ -181,6 +181,18 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
 .record-description { display: grid; gap: 3px; }
 .record-description strong { font-size: .9375rem; }
 .record-description small { color: var(--studio-muted); }
+.connection-card:has(.connection-repository) { align-self: safe center; }
+.connection-repository.record-description {
+  min-width: 0;
+  gap: 6px;
+  padding: 16px;
+  border-radius: var(--control-radius);
+  background: var(--studio-soft);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.connection-repository strong { font-size: 1rem; }
+.connection-repository small { line-height: 1.5; }
 .record-management { grid-column: 2 / -1; min-width: 0; }
 .record-management > summary {
   width: fit-content;
@@ -212,11 +224,13 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
   .connection-footer { justify-content: center; }
 }
 @media (max-width: 410px) {
-  .connection-brand .brand-mark { display: none; }
-  .connection-about > summary { padding-inline-start: 0; font-size: .8125rem; }
+  .connection-brand .brand-mark { width: 32px; height: 32px; margin-top: 6px; }
+  .connection-about > summary { padding-inline-start: 40px; font-size: .8125rem; }
   .connection-modes .ws-action { font-size: .8125rem; }
 }
 @media (max-width: 370px) {
+  .connection-brand .brand-mark { display: none; }
+  .connection-about > summary { padding-inline-start: 0; }
   .workspace-record.glass { grid-template-columns: minmax(0, 1fr); row-gap: 6px; padding-bottom: 6px; }
   .record-management { grid-column: 1; justify-self: center; }
   .record-management summary { margin-inline: auto; }

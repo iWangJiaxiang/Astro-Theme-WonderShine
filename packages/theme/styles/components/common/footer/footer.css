@@ -320,7 +320,6 @@ div#footer_deal {
     background: var(--wjx-secondbg);
     display: flex;
     overflow: hidden;
-    z-index: 999;
     transition: 0.3s;
     border-top: var(--style-border-always);
 }

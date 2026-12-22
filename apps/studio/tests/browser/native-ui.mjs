@@ -32,6 +32,7 @@ const gestureFindings = () => nativeGestureRecords.flatMap(record => (record.fin
 const commands = new Set();
 const reviewClaims = new Set();
 let reviewEpoch, resumeGate;
+let mainLoadStarted = false;
 const reviewRestart = '创作窗口已重新加载，请完全退出并重启应用后重新确认工作区';
 let allowOAuthHttp = false, oauthApproved = false, oauthFailureStage = null;
 const themeTags = 'https://registry.npmjs.org/-/package/@wondershine%2ftheme/dist-tags';
@@ -151,8 +152,12 @@ try {
         const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
         assert.match(args.workspaceId, uuid); assert.match(args.epoch, uuid);
         assert.equal(typeof args.claimRecovery, 'boolean');
-        if (reviewEpoch !== undefined && reviewEpoch !== args.epoch) throw new Error(reviewRestart);
-        reviewEpoch ??= args.epoch;
+        if (reviewEpoch !== args.epoch) {
+          if (!args.claimRecovery || (reviewEpoch && !mainLoadStarted)) throw new Error(reviewRestart);
+          reviewEpoch = args.epoch;
+          mainLoadStarted = false;
+          reviewClaims.clear();
+        }
         if (args.claimRecovery) {
           assert.ok(reviewClaims.size < 4096 || reviewClaims.has(args.workspaceId));
           value = !reviewClaims.has(args.workspaceId);
@@ -326,6 +331,9 @@ try {
       return { error: error.gitDetail ? { message: error.message, gitDetail: error.gitDetail } : error.message };
     }
   });
+  page.on('framenavigated', frame => {
+    if (frame === page.mainFrame()) mainLoadStarted = true;
+  });
   await page.evaluateOnNewDocument(profile => {
     if (location.href === 'about:blank') return;
     Object.defineProperty(navigator, 'languages', { get: () => ['zh-CN'] });
@@ -370,8 +378,7 @@ try {
     if (dashboard) assert.equal(await page.$eval('body', node => node.querySelector('.native-connect [role="alert"]')?.textContent ?? null), null, 'Workspace connection failed before dashboard');
   };
   const restartNativeFixture = async () => {
-    // Destroy the old WebView before simulating process exit. Plain reload must
-    // retain the owner; only this explicit restart grants a fresh epoch/recovery.
+    // Destroy the old WebView before simulating process exit.
     await page.goto('about:blank');
     reviewEpoch = undefined; reviewClaims.clear();
     await page.goto(origin, { waitUntil: 'networkidle0' });
@@ -723,7 +730,7 @@ try {
   assert.equal(await page.$eval('.save-button-main', e => e.textContent), 'Git 分支保存', 'default persists across editors');
   await page.reload({waitUntil:'networkidle0'});
   await heading('今天，写点什么？');
-  assert.equal(reviewClaims.has(profile.id), true, 'Reload reuses the existing workspace claim');
+  assert.equal(reviewClaims.has(profile.id), true, 'Reload claims the restored workspace');
   await screenshot('connection-reload-restored');
   await restartNativeFixture();
   await heading('今天，写点什么？');
@@ -837,15 +844,19 @@ try {
   await click('保存 API 配置'); await page.waitForSelector('.native-ai-settings .notice.success');
   assert.equal(await page.$eval('.native-ai-settings input[type="password"]', input => input.value), '');
   assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('browser-fixture-secret')), false);
-  await screenshot('api-settings-desktop'); await auditNativePage('api-settings');
-  await setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }); await screenshot('api-settings-mobile'); await noOverflow('mobile API settings');
-  await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
+  // Verify the live translation before the viewport audit can outlast the toast.
   await page.select('.language-switcher select', 'en'); await heading('Settings');
   assert.match(await page.$eval('.native-ai-settings .notice.success', node => node.textContent), /Local configuration saved/, 'existing feedback follows the selected language');
   await screenshot('api-settings-en-desktop'); await noOverflow('English API settings');
   await setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }); await screenshot('api-settings-en-mobile'); await noOverflow('English mobile API settings');
   await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await page.select('.language-switcher select', 'zh-CN'); await heading('设置');
+  await screenshot('api-settings-desktop');
+  await auditNativePage('api-settings');
+  await setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+  await screenshot('api-settings-mobile');
+  await noOverflow('mobile API settings');
+  await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await click('清除密钥'); await page.waitForFunction(() => document.querySelector('.native-ai-settings')?.textContent.includes('尚未配置密钥'));
   await restartNativeFixture();
   await heading('今天，写点什么？');
@@ -969,13 +980,14 @@ try {
       await click('设置'); await click('切换工作区');
       await heading('连接创作工作区');
       await click('选择工作区');
+      await page.waitForSelector('.connection-repository');
+      assert.equal(await page.$eval('.connection-repository small', node => node.textContent), workspace.url);
+      assert.equal(await page.$('.connection-form-fields :is(input, select, details)'), null);
+      await page.click('.connection-titlebar .page-back');
+      await click('添加工作区');
     }
     allowOAuthHttp = false;
     allowCloneHttp = false;
-    const previousRepository = await page.$eval('.connection-url input', input => input.value);
-    await click('连接自建创作中心');
-    await page.click('.connection-titlebar .page-back');
-    assert.equal(await page.$eval('.connection-url input', input => input.value), previousRepository);
     // The first-launch and clone scenarios start with a fresh connection form.
     await page.evaluate(() => localStorage.setItem('wondershine.native.workspaces.v1', '[]'));
     await restartNativeFixture();
@@ -1071,11 +1083,11 @@ try {
   assert.equal(await page.$eval('html', node => node.dataset.theme), 'dark', 'The restored workspace keeps the startup appearance');
   assert.equal(await page.$('.native-connect'), null, 'A cold phone launch reopens the last checkout offline');
   await page.evaluate(() => localStorage.removeItem('studio-appearance'));
-  const claimsBeforeReload = [...reviewClaims];
+  const epochBeforeReload = reviewEpoch;
   await page.reload({ waitUntil: 'networkidle0' });
   await heading('今天，写点什么？');
   await page.waitForSelector('.thread-composer textarea');
-  assert.deepEqual([...reviewClaims], claimsBeforeReload, 'Mobile reload resumes without new recovery claims');
+  assert.notEqual(reviewEpoch, epochBeforeReload, 'Mobile reload resumes in a fresh document');
   await page.click('.visit-site');
   await page.waitForFunction(() => !!document.querySelector('.topbar button.navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]'));
   await Promise.race([openedSite, new Promise((_, reject) => { const deadline = setTimeout(() => reject(new Error('Native URL handler did not receive the site URL')), 5000); deadline.unref(); })]);

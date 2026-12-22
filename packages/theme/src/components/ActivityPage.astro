@@ -38,6 +38,7 @@ const sections = Object.fromEntries(Object.keys(sectionIcons).map(key => [
   key, pageRoutes(site).find(page => page.lang === lang && page.type === key && page.page === 1)?.path,
 ]));
 const parentUrl = isTopic ? sections.topics : sections.threads;
+const backLabel = tr(isTopic ? 'all_topics' : 'back');
 const destinations = Object.entries(sectionIcons).filter(([key]) => key !== type && sections[key]);
 const feeds = siteFeedFilenames(site.config, lang);
 const selected = views.find(view => view.base === route.base)?.kind;
@@ -63,15 +64,14 @@ const timeZone = site.config.timezone;
 <div class:list={['recent-posts', 'activity-main', {'topic-detail': isTopic}]}
   data-ws-publication={isDetail ? document?.publicationDigest : undefined}
   data-thread-surface={isThreads ? 'threads' : isTimeline ? 'timeline' : undefined}>
-<header class="activity-heading">
+<header class:list={['activity-heading', {'activity-heading--detail': isDetail || isTopic}]}>
+  {(isDetail || isTopic) && parentUrl && (
+    <a class="activity-back" href={parentUrl} aria-label={backLabel} title={backLabel}>
+      <i class="icon-arrow-left" aria-hidden="true"/>
+    </a>
+  )}
   <h1>{isTopic && <span class="topic-hash">#</span>}{title}{total !== undefined && <sup>{total}</sup>}</h1>
-  {(isTopic || isDetail) ? (
-    parentUrl && (
-      <a class="activity-back" href={parentUrl}>
-        <i class="icon-arrow-left" aria-hidden="true"/>{tr(isTopic ? 'all_topics' : 'back')}
-      </a>
-    )
-  ) : (
+  {!isTopic && !isDetail && (
     (destinations.length > 0 || showFeed) && <nav class="activity-shortcuts" aria-label={tr('overview')}>
       {destinations.map(([key, icon]) => <a href={sections[key]}><i class={icon} aria-hidden="true"/>{tr(key)}</a>)}
       {showFeed && (

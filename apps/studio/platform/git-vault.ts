@@ -15,6 +15,25 @@ async function vault<T>(command: string, args: Record<string, unknown>) {
   try { return await invoke<T>('plugin:keyring-store|' + command, args); }
   catch { throw new StudioError(409, '无法访问系统凭据存储，请解锁设备后重试。'); }
 }
+async function savedGrant(account: string) {
+  const [saved] = await vault<(string | null)[]>('get_passwords', { accounts: [account] });
+  if (!saved) return undefined;
+  try {
+    return JSON.parse(saved) as GitGrant;
+  } catch {
+    // A parse error can include fragments of the stored credential.
+    throw new StudioError(409, '无法访问系统凭据存储，请解锁设备后重试。');
+  }
+}
+
+// A reauthorization or token change can happen after the record was saved.
+// Consult the vault only for account-capable remotes, never expose its contents.
+export async function usesAccountLogin(profile: WorkspaceProfile) {
+  if (!profile.username || !isOAuthRemote(profile.provider, profile.url)) return false;
+  const grant = await savedGrant(await accountKey(profile));
+  return grant ? !!grant.clientId : profile.authMode === 'oauth';
+}
+
 export async function forgetGitGrant(profile: WorkspaceProfile) {
   await vault('delete_passwords', { accounts: [await accountKey(profile)] });
 }
@@ -55,8 +74,7 @@ export function workspaceCredential(profile: WorkspaceProfile, initial?: GitGran
       if (rotated) await store(rotated, 'refresh');
       const operation = loaded ? 'memory' : 'keyring_read';
       if (!loaded) {
-        const [saved] = await vault<(string | null)[]>('get_passwords', { accounts: [await account] });
-        if (saved) current = JSON.parse(saved) as GitGrant;
+        current = await savedGrant(await account);
         loaded = true;
       }
       debugLog('git.credential', { provider, operation, reason: current ? 'available' : 'missing', ...grantDebugFields(current) });

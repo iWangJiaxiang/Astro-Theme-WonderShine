@@ -9,7 +9,11 @@ mod mobile_git;
 mod native_smoke;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default().on_page_load(|webview, payload| {
+        native_review::on_page_load(webview, payload);
+        #[cfg(all(debug_assertions, feature = "native-smoke", target_os = "macos"))]
+        native_smoke::on_page_load(webview, payload);
+    });
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
         use tauri::Manager;
@@ -20,7 +24,7 @@ pub fn run() {
         }
     }));
     #[cfg(all(debug_assertions, feature = "native-smoke", target_os = "macos"))]
-    let builder = builder.on_page_load(native_smoke::on_page_load).setup(native_smoke::setup);
+    let builder = builder.setup(native_smoke::setup);
     let context = tauri::generate_context!();
     #[cfg(all(debug_assertions, feature = "native-smoke", target_os = "macos"))]
     let context = native_smoke::configure(context);

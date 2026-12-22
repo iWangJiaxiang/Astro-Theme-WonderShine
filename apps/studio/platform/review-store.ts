@@ -54,19 +54,9 @@ async function openReader(path: string, privateEntry = false, boundary = path) {
  */
 const restart = '创作窗口已重新加载，请完全退出并重启应用后重新确认工作区';
 const ownerUnavailable = '工作区确认所有权不可用，请完全退出其他 Studio 实例后重启应用';
-// sessionStorage follows this browsing context across document reloads. A different
-// window must still pass the native main-webview check and the process owner lock.
-function windowEpoch() {
-  const key = 'wondershine.native.review-window.v1';
-  const fresh = crypto.randomUUID();
-  try {
-    const previous = window.sessionStorage.getItem(key);
-    if (previous && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(previous)) return previous;
-    window.sessionStorage.setItem(key, fresh);
-  } catch { /* Keep document-only ownership when storage is unavailable. */ }
-  return fresh;
-}
-let epoch: string | undefined;
+// Each document owns its queue. Rust permits a new identity only after the
+// main WebView starts a navigation, even if sessionStorage was lost or copied.
+const epoch = crypto.randomUUID();
 const queues = new Map<string, Promise<unknown>>();
 function serialized<T>(id: string, action: () => Promise<T>): Promise<T> {
   // Separate from the outer workspace mutation queue to avoid reentrant deadlock.
@@ -76,7 +66,6 @@ function serialized<T>(id: string, action: () => Promise<T>): Promise<T> {
   return next;
 }
 async function authorize(workspaceId: string, claimRecovery: boolean): Promise<boolean> {
-  epoch ??= windowEpoch();
   try {
     const result = await invoke<unknown>('native_review_owner', { workspaceId, epoch, claimRecovery });
     if (typeof result !== 'boolean') throw unavailable();
@@ -150,7 +139,7 @@ export function nativeReviewSource(checkout: string): ReviewSource {
  * Await after creating stateRoot and BEFORE exposing the runtime. Both arguments
  * come from trusted native runtime paths, not content or an IPC caller. Rust uses
  * its own AppData path; only the validated workspace UUID crosses the boundary.
- * Recovery is claimed once per workspace per process, including failed attempts.
+ * Recovery is claimed once per workspace per main document, including failed attempts.
  */
 export async function openNativeWorkspaceReviews(
   stateRoot: string, authorizationRoot: string, options?: ReviewLimits,

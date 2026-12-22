@@ -11,6 +11,7 @@
 
 div#post-comment {
     margin-top: 2rem;
+    scroll-margin-top: 75px;
 }
 
 #post-comment > div.comment-head > div.comment-privacy {
@@ -42,12 +43,28 @@ div#post-comment {
     font-weight: bold;
 }
 
-#post-comment::before {
-    content: '';
-    display: block;
-    height: 75px;
-    margin-top: -75px;
-    visibility: hidden;
+#post-comment .tk-comments-container:has(> .tk-comments-no) {
+    min-height: 5rem;
+}
+
+#post-comment .tk-comments-no {
+    color: var(--wjx-secondtext);
+    font-size: 14px;
+    padding-bottom: 12px;
+}
+
+@media (max-width: 768px) {
+    /* Match article spacing in collections without hiding content dividers. */
+    .collection-layout .page-content > hr:has(+ #post-comment) {
+        display: none;
+    }
+
+    div#post-comment:not(.activity-comments) {
+        margin-block: 20px;
+    }
+
+    /* Keep the credit clear of the floating toolbar on narrow screens. */
+    #post-comment .tk-footer { text-align: center; }
 }
 
 /* -------------------- 评论标题 -------------------- */
