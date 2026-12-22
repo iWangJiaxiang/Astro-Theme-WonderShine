@@ -1,4 +1,5 @@
 import { chooser } from './controls.mjs';
+import { openEditorImageLibrary } from './image-picker.mjs';
 import { acceptStudioConfirmations } from './studio-prompts.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
@@ -114,7 +115,8 @@ export async function checkLanguages({ browser, origin, screenshots, base }) {
     assert.match(await page.$eval('.markdown-source', el => el.value), /I18N-RICH-TAIL/);
     assert.match(await page.$eval('.markdown-source', el => el.value), /I18N unsaved source/);
     await language('en');
-    await click('Image'); await page.waitForSelector('dialog.media-dialog[open]');
+    assert.equal(await page.$eval('.editor-image', button => button.textContent.trim()), 'Image');
+    await openEditorImageLibrary(page);
     assert.match(await page.$eval('dialog.media-dialog[open] h2', el => el.textContent), /^Choose image$/);
     await page.keyboard.press('Escape');
     assert.deepEqual(errors, []);

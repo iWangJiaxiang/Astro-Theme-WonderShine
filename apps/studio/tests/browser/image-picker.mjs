@@ -1,5 +1,11 @@
 import { revealField } from './controls.mjs';
 
+export async function openEditorImageLibrary(page) {
+  await page.locator('.editor-image').click();
+  await page.locator('.image-source-menu [role=menuitem]:first-child').click();
+  await page.waitForSelector('dialog.media-dialog[open]');
+}
+
 export async function openImagePicker(page, name) {
   const field = `[data-image-field="${name}"]`, selector = `${field} .secondary`;
   const key = `__studioImagePickerTrace_${Date.now()}_${Math.random().toString(36).slice(2)}`;

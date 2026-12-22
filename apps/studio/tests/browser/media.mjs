@@ -3,7 +3,7 @@ import { mkdir, cp, readFile, unlink, writeFile } from 'node:fs/promises';
 import { parse } from 'smol-toml';
 import { patchToml, splitDocument } from '../../server/content.ts';
 import { chooser } from './controls.mjs';
-import { openImagePicker } from './image-picker.mjs';
+import { openEditorImageLibrary, openImagePicker } from './image-picker.mjs';
 
 export async function checkMedia({ page, base, theme, articleFolder, screenshots, click, heading, fill }) {
   const shared = 'public/img/媒体 配图.webp', local = `${articleFolder}/封面 配图.webp`;
@@ -123,9 +123,7 @@ export async function checkMedia({ page, base, theme, articleFolder, screenshots
   await chooseImage('extra.global_cover', shared);
   assert.equal(await page.$eval('[name="extra.global_cover"]', el => el.value), '/img/媒体 配图.webp');
   await page.$eval('.markdown-source', el => { el.focus(); el.setSelectionRange(el.value.length, el.value.length); });
-  await page.click('.editor-image');
-  await page.locator('.image-source-menu [role=menuitem]:first-child').click();
-  await page.waitForSelector('dialog.media-dialog[open]');
+  await openEditorImageLibrary(page);
   await fill('dialog.media-dialog[open] [aria-label="搜索仓库图片"]', '媒体 配图');
   await page.waitForSelector(`dialog.media-dialog[open] [data-media-path="${shared}"]`);
   await page.click(`dialog.media-dialog[open] [data-media-path="${shared}"]`); await click('使用这张图片');
