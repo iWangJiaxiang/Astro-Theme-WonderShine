@@ -9,9 +9,9 @@
   "checks": [
     {
       "area": "ci",
-      "checked_at": "2026-12-21",
-      "result": "main 2243b42 job 156513488143 received a deployment ID then four HTTP 522 responses while polling, distinct from #134 link retries. Live status unknown.",
-      "follow_up": "#136 db00af9 Studio run 50738053233 action_required; maintainer notified, do not repeat unless status changes. Main ea6afb2 Studio run 50807527886 succeeded without this patch. Only a main push with poll timeout exercises live fallback; do not redeploy to test."
+      "checked_at": "2026-12-22",
+      "result": "c8519cf run 51058836237: Android lost ADB during font restore; initial cause unknown. Canary stopped before upload after 366c1fa changed five lockfile versions, unlike 2243b42 job 156513488143 (polling HTTP 522, live status unknown).",
+      "follow_up": "Check Android diagnostics PR and next main Canary. #136 db00af9 run 50738053233 required approval; maintainer notified. Do not repeat or redeploy to test."
     }
   ],
   "completed_actions": [],
