@@ -42,12 +42,6 @@
     z-index: 999;
 }
 
-.tk-meta-input .el-input .el-input-group__prepend {
-    -webkit-user-select: none;
-    border-radius: 10px 0 0 10px;
-    border-right: var(--style-border-always)
-}
-
 @media screen and (min-width: 768px) {
     .post-reward:hover > .reward-main {
         display: flex !important;
@@ -73,30 +67,7 @@
     a.reward-main-btn {
         margin: 4px auto;
     }
-
-    .tk-meta-input .el-input .el-input-group__prepend {
-        padding: 0 8px !important
-    }
-
-    .tk-meta-input {
-        display: flex;
-        flex-direction: column;
-        top: 0px;
-        position: inherit !important;
-    }
-
-    .tk-meta-input .el-input {
-        margin-left: 0px !important;
-        width: 100% !important;
-        margin-bottom: 8px;
-    }
-
-    .tk-icon {
-        /* position: absolute;
-        right: 0; */
-    }
 }
-
 
 .post-reward .reward-main .reward-all:after {
     display: none;

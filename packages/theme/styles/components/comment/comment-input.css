@@ -37,8 +37,28 @@
     box-shadow: var(--wjx-shadow-border);
 }
 
-#twikoo .tk-row .tk-col {
-    flex-direction: column-reverse !important;
+#twikoo .tk-meta-input {
+    gap: 8px;
+    margin: 0;
+    min-width: 0;
+}
+
+#twikoo .tk-meta-input .el-input {
+    min-width: 0;
+    margin: 0;
+}
+
+.tk-meta-input .el-input .el-input-group__prepend {
+    user-select: none;
+    border-radius: 10px 0 0 10px;
+    border-right: var(--style-border-always);
+}
+
+@media (max-width: 768px) {
+    #twikoo .tk-meta-input { flex-direction: column; }
+    #twikoo .tk-meta-input .el-input { width: 100%; }
+    #twikoo .tk-meta-input .el-input__inner { min-height: 40px; padding-inline: 10px; }
+    #twikoo .tk-meta-input .el-input-group__prepend { padding-inline: 8px; }
 }
 
 .el-input--small .el-input__inner {

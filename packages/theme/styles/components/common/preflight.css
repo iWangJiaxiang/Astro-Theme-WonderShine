@@ -231,6 +231,27 @@ body {
     margin: 0px;
 }
 
+/* WebKit lifts full preview links onto an opaque plate during a long press.
+   Limit the opt-out to card navigation, keeping text links and keyboard focus. */
+@media (any-pointer: coarse) {
+    :is(
+        .home-thread, .home-thread-meta, .home-slide, .todayCard, .recommendation-link,
+        .article-reference, .timeline-cover, .timeline-title a, .thread-title a,
+        .topic-stats a, .topic-latest, .more-topics a, .activity-recent a, .activity-topic-counts a,
+        .post_cover > a, .recent-post-info .article-title, .article-sort-item-img, .article-sort-item-title,
+        .collections-grid > a, .pagination-post a, .relatedPosts-list a,
+        .aside-list-item a, a.card-widget, .card-music .music-content, .steam-content > a,
+        .flink-list-item .friend-link, .site-card > a, a.search-result, a.barrageContent
+    ) {
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+
+        &:active {
+            opacity: .82;
+        }
+    }
+}
+
 input::placeholder {
     color: var(--wjx-fontcolor);
 }

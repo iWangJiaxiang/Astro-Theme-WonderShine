@@ -6,7 +6,7 @@
 }
 .activity-main {
   min-width: 0;
-  margin-bottom: 20px;
+  padding-bottom: 20px;
   overflow-wrap: anywhere;
 }
 .activity-layout [hidden] { display: none !important; }
@@ -28,6 +28,30 @@
   font-size: clamp(28px, 3vw, 36px);
   line-height: 1.35;
 }
+/* Keep the return target beside the title even when a title wraps. */
+.activity-heading.activity-heading--detail {
+  justify-content: flex-start;
+  gap: 12px;
+  padding-top: 8px;
+  margin-bottom: 16px;
+}
+.activity-heading--detail h1 { flex: 1 1 0; min-width: 0; }
+.activity-main .activity-back {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 22px;
+  height: 22px;
+  font-size: 20px;
+  line-height: 1;
+}
+/* Expand the touch target to 44px without enlarging the arrow or title row. */
+.activity-back::after {
+  content: "";
+  position: absolute;
+  inset: -11px;
+}
+.activity-back:is(:hover, :active) { color: var(--wjx-theme); }
 .activity-heading sup {
   margin-inline-start: 6px;
   font-size: 15px;
@@ -46,7 +70,7 @@
   flex-wrap: wrap;
 }
 .activity-shortcuts { gap: 4px; }
-.activity-main :is(.activity-shortcuts a, .activity-back, .activity-toolbar a, .timeline-links > a,
+.activity-main :is(.activity-shortcuts a, .activity-toolbar a, .timeline-links > a,
   .thread-card footer > *, .activity-empty a, .more-topics a) {
   display: inline-flex;
   align-items: center;
@@ -57,13 +81,13 @@
   line-height: 1.5;
   min-height: 40px;
 }
-.activity-shortcuts a, .activity-back, .activity-toolbar a {
+.activity-shortcuts a, .activity-toolbar a {
   padding: 6px 12px;
   border-radius: 8px;
   color: var(--activity-muted);
 }
-.activity-shortcuts i, .activity-back i { color: var(--wjx-theme); }
-.activity-shortcuts a:hover, .activity-back:hover, .activity-toolbar a:not(.is-active):hover {
+.activity-shortcuts i { color: var(--wjx-theme); }
+.activity-shortcuts a:hover, .activity-toolbar a:not(.is-active):hover {
   color: var(--wjx-theme);
   background: var(--wjx-theme-op);
 }
@@ -195,14 +219,19 @@
   border-top:1px solid var(--activity-line);
   font-size:13px
 }
-.activity-comments{
-  padding:28px 32px;
+.activity-main > .thread-card:last-child,
+.activity-main > .thread-card:has(+ .activity-comments) { margin-bottom: 0; }
+#post-comment.activity-comments {
+  margin-top: 20px;
+  padding: 22px 26px;
   background:var(--wjx-card-bg,#fff);
   border:1px solid var(--activity-line);
   border-radius:16px
 }
-.activity-comments h2{
-  font-size:20px
+.activity-comments h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  line-height: 1.4;
 }
 
 .activity-main .thread-card:has(footer) { padding-bottom: 10px; }
@@ -438,15 +467,18 @@
   .activity-heading { gap: 4px 8px; margin-bottom: 16px; }
   .activity-heading p { font-size: 14px; }
   .activity-shortcuts { gap: 0; }
-  .activity-shortcuts a, .activity-back { padding-inline: 7px; }
+  .activity-shortcuts a { padding-inline: 7px; }
   .activity-main .activity-shortcuts a { gap: 4px; font-size: 13px; }
   .activity-stream, .topic-card, .thread-card { padding-inline: 16px; }
   .topic-card, .thread-card { padding-block: 16px; }
+  #post-comment.activity-comments { padding: 16px; }
+  .activity-heading.activity-heading--detail { margin-bottom: 12px; }
+  .activity-layout .thread-body { line-height: 1.75; }
   .topic-stats h2 { font-size: 18px; }
   .topic-dates { gap: 4px 12px; font-size: 12px; }
   .activity-toolbar { padding-block: 8px; }
   .activity-main .activity-toolbar a { padding-inline: 8px; font-size: 13px; gap: 4px; }
-  .activity-layout .thread-author { grid-template-columns: 36px minmax(0, 1fr); row-gap: 0; }
+  .activity-layout .thread-author { grid-template-columns: 36px minmax(0, 1fr); row-gap: 0; line-height: 1.55; margin-bottom: 12px; }
   .activity-layout .thread-author > picture { grid-row: 1 / 3; }
   .activity-layout .thread-author > time { grid-column: 2; margin: 0; white-space: normal; }
   .timeline-list--connected { padding-inline-start: 18px; }

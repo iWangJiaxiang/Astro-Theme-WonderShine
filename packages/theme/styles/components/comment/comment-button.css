@@ -46,12 +46,6 @@ button.el-button.tk-cancel.el-button--default.el-button--small {
     border-radius: 12px !important;
     box-shadow: var(--wjx-shadow-black);
     transition: .3s;
-    width: 5rem;
-    position: absolute;
-    top: -43px;
-    right: 0;
-    margin-left: .5rem !important;
-    height: 32px
 }
 
 /* -------------------- 发送按钮禁用状态 -------------------- */
@@ -60,28 +54,75 @@ button.el-button.tk-cancel.el-button--default.el-button--small {
 .tk-comments .el-button--primary.is-disabled:active,
 .tk-comments .el-button--primary.is-disabled:focus,
 .tk-comments .el-button--primary.is-disabled:hover {
-    opacity: 0.2;
+    opacity: 0.48;
 }
 
-.tk-row-actions-start {
-    position: absolute;
-    top: -84px;
-    left: 17px
+/* Twikoo puts the fields and actions in separate flex rows. Make the
+   metadata and send button share a grid track, including in inline replies. */
+#twikoo .tk-submit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
 }
 
-.tk-submit {
-    margin-top: .8rem !important
+#twikoo .tk-comments > .tk-submit {
+    margin-top: 0;
 }
 
-@media screen and (max-width: 768px) {
-    .tk-submit .el-button--primary {
-        width: 5rem;
-        height: 122px;
-        top: -132px
-    }
+#twikoo .tk-submit > .tk-row,
+#twikoo .tk-submit > .tk-row > .tk-col {
+    display: contents;
+}
 
-    .tk-row-actions-start {
-        top: -176px
+#twikoo .tk-submit .tk-input {
+    grid-area: 1 / 1 / 2 / -1;
+}
+
+#twikoo .tk-submit .tk-row-actions-start {
+    grid-area: 1 / 1 / 2 / -1;
+    place-self: end start;
+    position: relative;
+    margin: 0 0 12px 14px;
+    max-width: calc(100% - 90px);
+}
+
+#twikoo .tk-row-actions-start:has(.tk-error-message:not(:empty)) {
+    grid-area: auto / 1 / auto / -1;
+    max-width: 100%;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+#twikoo .tk-submit .tk-meta-input {
+    grid-area: 2 / 1;
+}
+
+#twikoo .tk-submit .tk-send {
+    grid-area: 2 / 2;
+    min-width: 4rem;
+    margin: 0 !important;
+    align-self: stretch;
+    height: auto;
+    min-height: 32px;
+}
+
+#twikoo .tk-submit .tk-cancel {
+    grid-column: 1 / -1;
+    justify-self: end;
+}
+
+#twikoo .tk-submit > :not(.tk-row) {
+    grid-column: 1 / -1;
+}
+
+#twikoo .tk-comments-container {
+    margin-top: 12px;
+}
+
+@media (max-width: 768px) {
+    #twikoo .tk-submit .tk-send {
+        min-width: clamp(64px, 20vw, 80px);
+        min-height: 40px;
     }
 }
 
@@ -92,17 +133,4 @@ button.el-button.tk-cancel.el-button--default.el-button--small {
 
 .tk-icon.__comments:first-child {
     width: 0.6em
-}
-
-.tk-row.actions {
-    margin-bottom: 0 !important;
-    margin-left: 0 !important;
-    margin-top: 0 !important;
-    justify-content: space-around !important
-}
-
-.tk-meta-input {
-    position: relative !important;
-    margin-top: 8px;
-    width: calc(100% - 5.5rem);
 }
