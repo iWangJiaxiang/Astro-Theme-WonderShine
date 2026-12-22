@@ -303,6 +303,6 @@ thread_title_length = 30
 
 `/rss.xml`、`/atom.xml`、`/threads.xml` 和 `/timeline.xml` 共用动态标题规则。动态条目的纯文本摘要写入 RSS 的 `atom:summary` 和 Atom 的 `summary`，不含前缀或引用链接。RSS 动态条目省略 `description`，只读取该字段的阅读器可能不显示摘要。带格式的内容和引用链接仍放在 RSS 的 `content:encoded` 和 Atom 的 `content` 中。动态含有 `<!-- more -->` 且未开启全文时，综合订阅只从分隔符前取内容和摘要。
 
-纯图片动态可用图片的替代文本作为标题。没有可读文字时，先取第一条允许订阅的文章引用标题。没有可用引用时，就用「动态」和站点时区的发布时间，例如「动态 · 2026-01-01 16:00:00」。
+纯图片动态可用图片的替代文本作为标题。没有可读文字时，先取第一条允许订阅的文章引用标题。没有可用引用时，就用「动态」和站点时区的发布时间，例如「动态 2026-01-01 16:00:00」。
 
 RSS 频道用 `dc:creator` 标注站点的 `author`，动态频道优先用 `extra.site.author.avatar` 作为图标。每条内容优先使用 frontmatter 顶层的 `authors` 数组，未填写时使用站点作者。Atom 用 `author` 元素提供署名。

@@ -20,6 +20,7 @@ import Icon from '../src/components/Icon';
 import { t, type Message } from '../src/i18n';
 import { errorMessage } from '../src/api';
 import './native.css';
+import { forgetRemoteAi, writeAiSecret } from './ai-vault';
 import { forgetGitGrant } from './git-vault';
 import type { AccountRepository, GitGrant, ProviderAccount } from './provider-auth';
 import AccountLogin from './AccountLogin';
@@ -137,7 +138,15 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   async function deleteRecord(item: SavedWorkspace) {
     setBusy(true);
     try {
-      if (item.source !== 'service' && item.url.startsWith('https://')) await forgetGitGrant(item);
+      if (item.source === 'service') {
+        await forgetRemoteAi(item.id);
+      } else {
+        if (item.url.startsWith('https://')) await forgetGitGrant(item);
+        if (localStorage.getItem('wondershine.native.ai.v1:' + item.id)) {
+          await writeAiSecret('ai-' + item.id, null);
+          localStorage.removeItem('wondershine.native.ai.v1:' + item.id);
+        }
+      }
       const next = records.filter(record => record.id !== item.id);
       persist(next);
       if (profile.id === item.id || service?.id === item.id || !next.length) {

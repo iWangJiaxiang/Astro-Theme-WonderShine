@@ -138,10 +138,10 @@ if (process.argv[1]?.endsWith('/context.mjs')) {
   if (plan.macStoreChecks) platforms.push('macos');
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
-      `### Studio ${context.version} · ${context.target}`,
+      `### Studio ${context.version} / ${context.target}`,
       `Commit ${sha}`,
       `Platforms: ${platforms.join(', ') || 'verification only'}`,
-      `Full matrix: ${plan.full} · iOS TestFlight: ${context.testflight} · Mac TestFlight: ${context.macTestflight} · Release: ${context.release}`,
+      `Full matrix: ${plan.full} / iOS TestFlight: ${context.testflight} / Mac TestFlight: ${context.macTestflight} / Release: ${context.release}`,
     ].join('\n\n') + '\n');
   }
 }

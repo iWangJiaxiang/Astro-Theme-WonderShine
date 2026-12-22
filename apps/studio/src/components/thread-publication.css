@@ -7,10 +7,18 @@
   padding-block: .5rem;
   overflow-wrap: anywhere;
 }
+.thread-photo-strip {
+  display: flex;
+  gap: 10px;
+  flex-basis: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
 .thread-photo {
+  flex: none;
   display: grid;
   grid-template-columns: repeat(2, auto);
-  width: 8rem;
+  width: min(8rem, 100%);
 }
 .thread-photo img {
   grid-column: 1 / -1;
@@ -19,5 +27,11 @@
   object-fit: cover;
   border-radius: .65rem;
 }
+.thread-photo > button:only-of-type { grid-column: 1 / -1; }
 .thread-attachments button { min-width: 0; }
 .thread-attachments small { max-width: 100%; }
+
+.thread-composer .thread-attachments {
+  padding-inline: var(--composer-inset);
+  padding-block: 0 .5rem;
+}

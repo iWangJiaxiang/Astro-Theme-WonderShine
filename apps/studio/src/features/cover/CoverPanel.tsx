@@ -311,7 +311,7 @@ export default function CoverPanel({
             {t('重做')}
           </Action>
           <Action icon="layers" aria-pressed={tab === '图层'} onClick={() => setTab('图层')}>
-            {t('图层')} · {design.layers.length}
+            {t('图层')} {design.layers.length}
           </Action>
         </div>
         <CanvasEditor

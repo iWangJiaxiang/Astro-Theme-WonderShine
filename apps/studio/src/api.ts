@@ -1,3 +1,4 @@
+import type { ClientAiScope } from './client-ai';
 import { debugLog } from './debug-log';
 import { StudioError } from '../core/errors';
 import { useSyncExternalStore } from 'react';
@@ -45,7 +46,16 @@ let transportGeneration = 0;
 // Only a negotiated online Git service supports the combined dashboard.
 export let hasGitDashboard = false;
 let scopeGeneration = 0;
+let clientAiScope: ClientAiScope | undefined;
+let nativeAiTransport = false;
+export function configureClientAi(saveScope: string, app: boolean) {
+  const identity = session.value?.identity;
+  clientAiScope = identity && !nativeAiTransport ? {
+    app, account: JSON.stringify(['studio-ai', identity.method, identity.id, saveScope]),
+  } : undefined;
+}
 function invalidateSessionScope() {
+  clientAiScope = undefined;
   scopeGeneration++;
   contentQueries.invalidate();
 }
@@ -79,11 +89,13 @@ subscribeLocale(() => {
   scopeGeneration++;
   contentQueries.invalidate();
 });
-export function setApiTransport(next?: ApiTransport) {
+export function setApiTransport(next?: ApiTransport, nativeAi = false) {
   if (transportGeneration === Number.MAX_SAFE_INTEGER) throw new Error('Transport generation exhausted');
   connectionTransaction(() => {
     transport = next || ((path, init) => fetch(`/api${path}`, init));
     transportGeneration++;
+    clientAiScope = undefined;
+    nativeAiTransport = nativeAi;
     hasGitDashboard = false;
     try {
       contentQueries.invalidate();
@@ -166,7 +178,25 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
         throw error;
       }
     }
-    const result = await request<T>(path, method, body);
+    let result: T;
+    const scope = clientAiScope;
+    if (endpoint === '/native-ai' && !scope && !nativeAiTransport) {
+      throw new ApiError('连接已更换，请重试', 409);
+    }
+    if (scope && ['/native-ai', '/native-ai?device=1', '/ai/config', '/translation/config', '/ai/text', '/ai/image', '/translation'].includes(path)) {
+      const generation = authenticationEpoch.value;
+      const assertCurrent = () => {
+        if (generation !== authenticationEpoch.value || scope.account !== clientAiScope?.account || reauthentication.value) {
+          throw new ApiError('连接已更换，请重试', 409);
+        }
+      };
+      const { clientAiRequest } = await import('./client-ai');
+      assertCurrent();
+      result = await clientAiRequest(scope, path, method, body, request, assertCurrent) as T;
+      assertCurrent();
+    } else {
+      result = await request<T>(path, method, body);
+    }
     const route = path.split('?')[0];
     if (
       mutation &&

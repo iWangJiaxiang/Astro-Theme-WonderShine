@@ -121,7 +121,7 @@ test('AI translation invalidates even when a gateway partially writes then fails
   const { repository } = await fixture(t);
   const configuration = () => ({ baseUrl: '', model: '', imageModel: '', imageSize: 'auto', hasKey: false });
   const request = client(repository, { ai: {
-    configuration, configure: configuration, clearKey: configuration,
+    configuration, configure: async () => configuration(), clearKey: async () => configuration(), restore: async () => {},
     capabilities: () => ({ text: false, image: false }),
     translationCapabilities: () => ({ enabled: false }),
     text: async () => { throw new Error('Unused'); },

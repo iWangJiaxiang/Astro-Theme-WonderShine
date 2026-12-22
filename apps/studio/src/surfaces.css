@@ -83,8 +83,7 @@
 .more-groups nav button:hover {
   background: var(--studio-soft);
 }
-.sidebar nav button.active,
-.studio-preferences .appearance-link[aria-current='page'] {
+.sidebar nav button.active {
   background: var(--studio-tint);
   color: var(--studio-choice-ink);
   font-weight: 700;

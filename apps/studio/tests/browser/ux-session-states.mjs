@@ -73,9 +73,7 @@ export async function captureSessionStates({ browser, origin, capture, password 
     await page.locator('.guide-page .guide-step').click();
     await page.waitForSelector('.settings-page[data-settings-group=site] .settings-grid');
 
-    const prefs = '.sidebar .studio-preferences';
-    if (!await page.$eval(prefs, node => node.open)) await page.locator(prefs + ' summary').click();
-    await page.locator(prefs + ' .appearance-link').click();
+    await navigate('设置');
     await page.waitForSelector('.settings-page[data-settings-group=appearance]');
     const choose = chooser(page);
     await choose('extra.style.color_scheme', 'dark');
@@ -84,9 +82,11 @@ export async function captureSessionStates({ browser, origin, capture, password 
     await page.reload({ waitUntil: 'networkidle0' });
     await page.waitForSelector(source);
     assert.equal(await page.$eval('html', node => node.dataset.theme), 'dark');
-    if (!await page.$eval(prefs, node => node.open)) await page.locator(prefs + ' summary').click();
-    await page.locator(prefs + ' .theme-switch').click();
+    await navigate('设置');
+    await choose('extra.style.color_scheme', 'system');
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+    await navigate('工作台');
+    await page.waitForSelector(source);
 
     const draft = '傍晚整理了三张照片，想留到明天再写。';
     await expandQuickThread(page);
@@ -105,7 +105,6 @@ export async function captureSessionStates({ browser, origin, capture, password 
     await page.locator('.content-row[data-path="content/articles/welcome/index.md"]').click();
     const editor = '.editor-page .markdown-source';
     await page.locator(editor).fill(draft);
-    await page.locator('.editor-file-location > summary').click();
     await page.locator('.editor-file-actions .danger').click();
     const deletion = '.delete-content-dialog[open]';
     await page.waitForSelector(deletion + ' .delete-content-confirm:enabled');

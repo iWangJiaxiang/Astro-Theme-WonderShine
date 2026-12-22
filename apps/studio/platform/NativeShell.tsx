@@ -37,7 +37,7 @@ export default function NativeShell() {
       <div className="native-window-drag" data-tauri-drag-region="" aria-hidden="true" />
     )}
     {import.meta.env.VITE_STUDIO_MAC_APP_STORE === 'true'
-      ? renderWorkspace(<span className="native-version">Studio {version} · TestFlight</span>)
+      ? renderWorkspace(<span className="native-version">Studio {version} (TestFlight)</span>)
       : <NativeUpdates>{renderWorkspace}</NativeUpdates>}
   </div>;
 }

@@ -1,5 +1,8 @@
+import { useRef, useState, type ChangeEvent } from 'react';
+import { DropdownMenu } from 'radix-ui';
+import { IconButton } from '@radix-ui/themes';
+import { Glass } from '../glass/glass';
 import { useTranslation } from '../../i18n';
-import { ContentGroupSummary } from '../ContentGroup';
 import Icon from '../Icon';
 import PublicationDateField from '../PublicationDateField';
 import { Action, SwitchField } from './Controls';
@@ -8,35 +11,114 @@ import type { Json } from '../../../shared/types';
 export type WritingMode = 'source' | 'rich' | 'preview';
 export type EditorPanel = 'body' | 'properties';
 
-type ToolbarProps = {
+type ImageProps = {
+  busy: boolean;
+  attachPhotos?: boolean;
+  onImage(files?: File[]): void;
+};
+
+type ToolbarProps = ImageProps & {
   mode: WritingMode;
   onModeChange(mode: WritingMode): void;
   count: number;
   shortcode: boolean;
-  busy: boolean;
   compact: boolean;
   hidden: boolean;
-  onImage(): void;
 };
 
-export function ImageAction({
-  mode,
-  busy,
-  onImage,
-  compact,
-}: Pick<ToolbarProps, 'mode' | 'busy' | 'onImage' | 'compact'>) {
+type ImageActionProps = ImageProps & {
+  mode: WritingMode;
+  compact?: boolean;
+  keyboard?: boolean;
+};
+
+export function ImageAction({ mode, compact, keyboard, busy, attachPhotos, onImage }: ImageActionProps) {
   const t = useTranslation();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const deviceInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
+  const canCapture = navigator.maxTouchPoints > 0 || window.matchMedia('(any-pointer: coarse)').matches;
+  // Thread attachments are independent of the Markdown insertion cursor.
+  const canInsert = mode === 'source';
+  const disabled = busy || (!canInsert && !attachPhotos);
+
+  function selectFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = '';
+    if (files.length && !disabled) onImage(files);
+  }
+
   return (
-    <button
-      type="button"
-      className={compact ? 'composer-tool' : 'editor-image'}
-      disabled={busy || mode !== 'source'}
-      onClick={onImage}
-      title={t(mode === 'source' ? '从仓库选择图片插入正文' : '切换到 Markdown 源码后插入图片')}
+    <DropdownMenu.Root
+      modal={false}
+      onOpenChange={open => {
+        if (open) setDialog(trigger.current?.closest('dialog') ?? null);
+      }}
     >
-      <Icon name="image" size={17} />
-      <span className="tool-label">{t('图片')}</span>
-    </button>
+      <DropdownMenu.Trigger
+        asChild
+        disabled={disabled}
+        ref={trigger}
+        title={t(canInsert || attachPhotos ? '图片来源' : '切换到 Markdown 源码后插入图片')}
+      >
+        {keyboard ? (
+          <IconButton type="button" color="gray" variant="ghost" aria-label={t('图片')}>
+            <Icon name="image" size={19} />
+          </IconButton>
+        ) : (
+          <button type="button" className={compact ? 'composer-tool' : 'editor-image'}>
+            <Icon name="image" size={17} />
+            <span className="tool-label">{t('图片')}</span>
+          </button>
+        )}
+      </DropdownMenu.Trigger>
+      <input
+        type="file"
+        ref={deviceInput}
+        hidden
+        multiple={attachPhotos}
+        accept={attachPhotos ? 'image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp' : 'image/*'}
+        onChange={selectFiles}
+      />
+      {canCapture && (
+        <input type="file" ref={cameraInput} hidden capture="environment" accept="image/*" onChange={selectFiles} />
+      )}
+      <DropdownMenu.Portal container={dialog}>
+        <Glass asChild variant="liquid" className="image-source-menu">
+          <DropdownMenu.Content
+            aria-label={t('图片来源')}
+            align={keyboard ? 'end' : 'start'}
+            sideOffset={compact ? 14 : 8}
+            collisionPadding={14}
+            onEscapeKeyDown={() => trigger.current?.focus({ preventScroll: true })}
+            loop
+          >
+            <DropdownMenu.Item
+              disabled={!canInsert}
+              title={canInsert ? undefined : t('切换到 Markdown 源码后插入图片')}
+              onSelect={() => {
+                trigger.current?.focus({ preventScroll: true });
+                onImage();
+              }}
+            >
+              <Icon name="image" size={18} />
+              {t('从媒体库选择')}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={() => deviceInput.current?.click()}>
+              <Icon name="folder" size={18} />
+              {t('从设备选择')}
+            </DropdownMenu.Item>
+            {canCapture && (
+              <DropdownMenu.Item onSelect={() => cameraInput.current?.click()}>
+                <Icon name="camera" size={18} />
+                {t('拍照')}
+              </DropdownMenu.Item>
+            )}
+          </DropdownMenu.Content>
+        </Glass>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 
@@ -72,7 +154,9 @@ export function WritingToolbar(props: ToolbarProps) {
           <span className="tool-label">{item.label}</span>
         </button>
       ))}
-      {!compact && <ImageAction mode={mode} busy={props.busy} compact={false} onImage={props.onImage} />}
+      {!compact && (
+        <ImageAction mode={mode} busy={props.busy} attachPhotos={props.attachPhotos} onImage={props.onImage} />
+      )}
       <span className="muted small">{t('{count} 字符', { count: props.count })}</span>
     </div>
   );
@@ -152,7 +236,6 @@ export function DocumentIntro(props: IntroProps) {
 }
 
 type FileProps = {
-  path: string;
   canDelete: boolean;
   blocked: boolean;
   hidden: boolean;
@@ -162,26 +245,24 @@ type FileProps = {
 
 export function EditorFiles(props: FileProps) {
   const t = useTranslation();
+  if (props.hidden) return null;
   return (
-    <details className="editor-file-location" hidden={props.hidden}>
-      <ContentGroupSummary>{t('文件操作')}</ContentGroupSummary>
-      <p className="muted path-label">{props.path}</p>
-      <div className="row editor-file-actions">
-        <Action tone="quiet" type="button" className="text-button" onClick={props.onDownload}>
-          {t('下载备份')}
+    <div className="row editor-file-actions">
+      <Action tone="quiet" className="text-button" onClick={props.onDownload}>
+        {t('下载备份')}
+      </Action>
+      {props.canDelete && (
+        <Action
+          tone="quiet"
+          icon="trash"
+          className="text-button danger"
+          disabled={props.blocked}
+          onClick={props.onDelete}
+        >
+          {t('删除内容')}
         </Action>
-        {props.canDelete && (
-          <Action tone="quiet"
-            type="button"
-            className="text-button danger"
-            disabled={props.blocked}
-            onClick={props.onDelete}
-          >
-            {t('删除内容')}
-          </Action>
-        )}
-      </div>
-    </details>
+      )}
+    </div>
   );
 }
 

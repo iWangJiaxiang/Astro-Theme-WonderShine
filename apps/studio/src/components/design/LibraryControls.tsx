@@ -100,7 +100,7 @@ export function LibraryList(props: ListProps) {
         {!loading && !failed && (filtered || scope) && (
           <div className="result-summary">
             <span role="status">
-              {scope && scope + ' · '}
+              {scope && scope + ' '}
               {t(filtered ? '找到 {count} 项' : '共 {count} 项', { count: total })}
             </span>
             {filtered && total > 0 && <ClearLibraryFilters searchId={searchId} onClear={onClear} />}
@@ -169,7 +169,7 @@ export function LibraryRow(props: RowProps) {
           <span className="list-metadata">
             <small>{props.metadata}</small>
             {!!tags.length && (
-              <span className="tags" title={tags.join(' · ')}>
+              <span className="tags" title={tags.join('、')}>
                 {tags.slice(0, 5).map((tag, index) => (
                   <span key={index}>#{tag}</span>
                 ))}
@@ -178,9 +178,10 @@ export function LibraryRow(props: RowProps) {
             )}
           </span>
         </span>
-        <ContentStatus item={item} />
+        {item.kind !== 'article' && <ContentStatus item={item} />}
       </button>
       <div className="library-item-actions">
+        {item.kind === 'article' && <ContentStatus item={item} />}
         {item.error && <ErrorDetails message={item.error} source={source} />}
         <Action
           tone="quiet"

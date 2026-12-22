@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
@@ -10,6 +10,10 @@ const contextHistory = execFileSync('git', [
   'rev-list', '-1', '--full-history', 'HEAD', '--', 'artifacts/agent-context',
 ], { encoding: 'utf8' }).trim();
 assert.equal(contextHistory, '', 'Agent context found in commit history: ' + contextHistory);
+
+// Search tracked text only. Binary assets can contain the same byte sequence by chance.
+const middleDot = spawnSync('git', ['grep', '-IlF', String.fromCodePoint(0x00b7)], { encoding: 'utf8' });
+assert.equal(middleDot.status, 1, middleDot.stderr || 'Remove U+00B7 from these files:\n' + middleDot.stdout);
 
 const lockfiles = new Set(['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb']);
 assert.deepEqual(files.filter(file => lockfiles.has(basename(file))), ['package-lock.json'], 'Keep one npm workspace lockfile');

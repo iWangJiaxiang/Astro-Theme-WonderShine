@@ -143,31 +143,20 @@ async function checkColor(page, directory, rows, name) {
   rows.at(-1).corrected = await state();
 }
 
-async function switchTheme(page, theme) {
-  if (await page.evaluate(() => document.documentElement.dataset.theme) === theme) return;
-  await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
-  const summary = '.sidebar .studio-preferences > summary';
-  await page.waitForSelector(summary, { visible: true });
-  const open = await page.$eval(summary, node => node.parentElement.open);
-  if (!open) await page.click(summary);
-  await page.click('.sidebar .theme-switch');
-  await page.waitForFunction(theme => document.documentElement.dataset.theme === theme, {}, theme);
-  if (!open) await page.click(summary);
-}
-
 export async function captureKeyboard(page, directory, scenario) {
   assert.ok(['dashboard', 'article-editor', 'new-article-editor', 'settings-theme'].includes(scenario), 'Unknown keyboard scenario: ' + scenario);
-  const pageSize = page.viewport(), initialTheme = await page.evaluate(() => document.documentElement.dataset.theme);
+  const pageSize = page.viewport();
   const baseFeatures = [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }];
   const session = await page.createCDPSession();
   const rows = [], failures = [];
   const modes = scenario === 'settings-theme' ? ['light'] : ['light', 'dark', 'forced'];
   try {
     for (const mode of modes) {
-      await switchTheme(page, mode === 'dark' ? 'dark' : 'light');
+      const scheme = mode === 'dark' ? 'dark' : 'light';
       await session.send('Emulation.setEmulatedMedia', {
-        features: [...baseFeatures, { name: 'forced-colors', value: mode === 'forced' ? 'active' : 'none' }],
+        features: [{ ...baseFeatures[0], value: scheme }, baseFeatures[1], { name: 'forced-colors', value: mode === 'forced' ? 'active' : 'none' }],
       });
+      if (scenario !== 'settings-theme') await page.waitForFunction(expected => document.documentElement.dataset.theme === expected, {}, scheme);
       for (const { width, height } of uxViewports) {
         await page.setViewport({ width, height, deviceScaleFactor: 1 });
         await page.evaluate(async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); });
@@ -204,7 +193,6 @@ export async function captureKeyboard(page, directory, scenario) {
   } finally {
     await session.send('Emulation.setEmulatedMedia', { features: baseFeatures });
     await session.detach();
-    await switchTheme(page, initialTheme);
     await page.setViewport(pageSize);
     for (const { width } of uxViewports) {
       const samples = rows.filter(row => row.viewport[0] === width);

@@ -28,7 +28,9 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   await page.click('.page-editor-tabs button:last-child');
   assert.equal(await page.$eval('[name="extra.equipment.big_title"]', input => input.value), 'Studio gear banner');
   await saveSettings(); assert.equal((await config()).extra.equipment.big_title, 'Studio gear banner');
-  await click('设备清单'); await page.waitForSelector('[name="equipment.groups.0.items.0.name"]');
+  await click('设备清单');
+  await page.locator('[data-edit-entry="equipment.groups.0.items.0"]').click();
+  await page.waitForSelector('[name="equipment.groups.0.items.0.name"]');
   await fill('[name="equipment.groups.0.items.0.name"]', 'Studio laptop');
   const field = 'equipment.groups.0.items.0.img';
   const source = 'src/assets/equipments/logo.webp';
@@ -45,10 +47,12 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   assert.equal(await page.$eval('.media-dialog .media-pending', node => node.textContent), '已选：logo.webp');
   await click('使用这张图片');
   await page.waitForFunction(field => document.querySelector(`[data-image-field="${field}"] img`)?.naturalWidth > 0, {}, field);
-  await click('＋ 添加设备分组');
+  await click('应用更改');
+  await click('添加分组');
   await page.waitForSelector('[name="equipment.groups.2.name"]');
   assert.equal(await page.$('[name="equipment.groups.2.display_name"]'), null, 'equipment groups must use equipment schema');
   await fill('[name="equipment.groups.2.name"]', 'Extra devices');
+  await click('应用更改');
   await saveSettings(); assert.equal((await data()).equipment.groups[0].items[0].name, 'Studio laptop');
   assert.equal((await data()).equipment.groups[0].items[0].img, source);
   assert.deepEqual(await readFile(base + '/site/' + source), await readFile(base + '/site/public/img/logo.webp'));
@@ -116,10 +120,11 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   await openPage('content/pages/friends.md');
   await page.waitForSelector('.embedded-settings .settings-grid');
   await click('静态友链清单'); await page.waitForSelector('.embedded-settings .settings-grid');
-  await click('＋ 添加友链分组');
+  await click('添加分组');
   await page.waitForSelector('[name="friend.groups.0.display_name"]');
   await fill('[name="friend.groups.0.display_name"]', 'Studio friends');
-  await click('＋ 添加清单');
+  await click('应用更改');
+  await click('添加友链');
   await fill('[name="friend.groups.0.items.0.display_name"]', 'Example');
   await fill('[name="friend.groups.0.items.0.url"]', 'https://example.com');
   await openImagePicker(page, 'friend.groups.0.items.0.logo');
@@ -127,6 +132,7 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   await click('使用这张图片');
   assert.equal(await page.$('[data-image-field="friend.groups.0.items.0.logo"] .image-field-preview'), null, 'TOML backup icons must not render previews');
   assert.equal(await page.$eval('[data-image-field="friend.groups.0.items.0.logo"] label', el => el.textContent), '备用图标');
+  await click('应用更改');
   await saveSettings(); assert.equal((await data()).friend.groups[0].items[0].display_name, 'Example');
 
   await click('文章'); await heading('文章'); await page.waitForSelector('.content-row');

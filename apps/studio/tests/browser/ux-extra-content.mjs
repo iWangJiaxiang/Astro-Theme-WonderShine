@@ -39,7 +39,7 @@ async function checkComposer(page, capture, bare) {
   const composer = '.thread-composer';
   await expandQuickThread(page);
   await page.waitForSelector(composer+' .markdown-source');
-  await page.locator(composer+' .composer-tools > button[aria-expanded=false]').click();
+  await page.locator(composer+' .composer-tools > .composer-more[aria-expanded=false]').click();
   await clickButton(page, composer+' .metadata-card button','添加引用');
   await clickButton(page,'.reference-dialog button','外部文章');
   const url = '.reference-dialog input[type=url]';

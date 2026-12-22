@@ -280,7 +280,7 @@ export default function SettingsView(props: Props) {
       const source = live.current.postItems.find((item) => item.path === 'content/' + path);
       if (!source) {
         notes.push(
-          t('找不到推荐内容 · {path}', {
+          t('找不到推荐内容 {path}', {
             path,
           }),
         );
@@ -294,13 +294,13 @@ export default function SettingsView(props: Props) {
             );
       if (!target) {
         notes.push(
-          t('缺少当前语言的译文 · {path}', {
+          t('缺少当前语言的译文 {path}', {
             path,
           }),
         );
       } else if (!isPublishedContent(target, Date.now(), props.languages?.timezone)) {
         notes.push(
-          t('当前语言版本尚未发布 · {path}', {
+          t('当前语言版本尚未发布 {path}', {
             path,
           }),
         );
@@ -483,7 +483,7 @@ export default function SettingsView(props: Props) {
             </option>
             {presets.map((preset) => (
               <option key={preset.id} value={preset.id}>
-                {t(preset.label)} · {lengthLabel(preset.length)}
+                {t(preset.label)} {lengthLabel(preset.length)}
               </option>
             ))}
           </select>
@@ -501,7 +501,7 @@ export default function SettingsView(props: Props) {
         </div>
         <details className="full-width summary-preview">
           <ContentGroupSummary>
-            {t('摘要预览')} · {lengthLabel(threadSummaryLength)}
+            {t('摘要预览')} {lengthLabel(threadSummaryLength)}
           </ContentGroupSummary>
           <p className="small">{limitThreadText(example, threadSummaryLength, threadLanguage)}</p>
         </details>
@@ -1365,7 +1365,7 @@ export default function SettingsView(props: Props) {
         <Action tone="quiet"
           type="button"
           className="text-button"
-          aria-label={t(field.label) + ' · ' + action}
+          aria-label={t(field.label) + ' ' + action}
           onClick={() => toggleOverride(field.path)}
         >
           {action}

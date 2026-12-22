@@ -74,7 +74,7 @@ async function checkBreakpointFocus(page) {
 
 async function checkWorkspaceLayout(page, screenshots) {
   const sizes = [[320, 568], [390, 844], [768, 1024], [844, 390], [1024, 768], [1440, 900], [1920, 1080]];
-  await page.select('.studio-preferences select', 'en');
+  await page.select('.language-switcher select', 'en');
   try {
     for (const [width, height] of sizes) {
       await page.setViewport({ width, height });
@@ -109,7 +109,7 @@ async function checkWorkspaceLayout(page, screenshots) {
       await page.screenshot({ path: `${screenshots}/workspace-${width}x${height}-en.png` });
     }
   } finally {
-    await page.select('.studio-preferences select', 'zh-CN');
+    await page.select('.language-switcher select', 'zh-CN');
   }
 }
 
@@ -230,8 +230,8 @@ async function checkTouchNavigation(page, screenshots) {
     await phone.tap(tab('article'));
     await phone.tap('.mobile-menu');
     await openMore(phone);
-    if (!await phone.$eval('.more-page .studio-preferences', el => el.open)) await phone.tap('.more-page .studio-preferences summary');
-    await phone.tap('.more-page .theme-switch');
+    await phone.locator('.more-page [data-view=appearance]').click();
+    await phone.locator('.studio-settings .choice-tile:has(input[value=dark])').click();
     await phone.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
     await phone.screenshot({ path: `${screenshots}/phone-navigation-dark.png` });
     await phone.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true, isLandscape: true });
@@ -248,9 +248,10 @@ async function checkTouchNavigation(page, screenshots) {
     await phone.screenshot({ path: `${screenshots}/phone-navigation-landscape.png` });
     await phone.tap('.mobile-menu');
     await openMore(phone);
-    if (!await phone.$eval('.more-page .studio-preferences', el => el.open)) await phone.tap('.more-page .studio-preferences summary');
-    await phone.tap('.more-page .theme-switch');
-    await phone.select('.more-page .studio-preferences select', 'zh-CN');
+    await phone.locator('.more-page [data-view=appearance]').click();
+    await phone.locator('.studio-settings .choice-tile:has(input[value=light])').click();
+    await phone.select('.studio-settings .language-switcher select', 'zh-CN');
+    await phone.tap('.topbar .page-back');
     await phone.waitForSelector('.more-page nav[aria-label="站点设置"]');
     await phone.$eval('.more-page nav[aria-label="站点设置"]', nav => [...nav.querySelectorAll('button')].find(button => button.textContent.trim() === '站点信息').click());
     await phone.waitForSelector('.settings-card input');

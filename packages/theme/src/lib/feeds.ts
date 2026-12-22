@@ -165,7 +165,7 @@ function threadEntry(site: Site, doc: Document, config: Site['config'], fullText
     let text = intro || references[0]?.title;
     if (!text) {
       const label = t('thread', doc.lang, site, 'activity');
-      text = [label, dateTitle(doc.date, config.timezone)].filter(Boolean).join(' · ');
+      text = [label, dateTitle(doc.date, config.timezone)].filter(Boolean).join(' ');
     }
     const settings = config.extra?.feed;
     const prefix = typeof settings?.thread_title_prefix === 'string' ? settings.thread_title_prefix : '';

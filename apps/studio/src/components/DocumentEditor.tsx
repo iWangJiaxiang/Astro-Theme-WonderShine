@@ -17,7 +17,7 @@ import {
 } from './design/EditorControls';
 import { Toast } from './Toast';
 import { currentTimestamp, publicationDateLabel } from '../../shared/form-fields';
-import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
+import { ContentGroupToggle } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
 import { GitFailure } from '../../platform/GitFailure';
 import Modal from './Modal';
@@ -30,7 +30,7 @@ import SaveButton from './SaveButton';
 import { articleBundle, isArticlePath, validArticleSlug } from '../../shared/library';
 import { createDraftBackup } from '../draft-backup';
 import { createRichEditorSync } from '../rich-editor-sync';
-import { saveContext } from '../save-preferences';
+import { nonDraftStatusLabel, saveContext } from '../save-preferences';
 import type { SaveMode } from '../../shared/save';
 import {
   activateEditorLanguage,
@@ -42,7 +42,7 @@ import { documentChoices } from '../document-choices';
 import { markdownPreview, usePreviewImages } from '../markdown-preview';
 import type Vditor from 'vditor';
 import { collectionChoices, stringValues, taxonomyChoices, type Choice } from '../../shared/choices';
-import { markdownImage, type MediaItem } from '../../shared/media';
+import { markdownImage, mediaValue, type MediaItem } from '../../shared/media';
 import { childLayoutChoices, pageProfile } from '../../shared/page-settings';
 import { documentFields } from '../../shared/settings';
 import { translationLocation } from '../../shared/translation';
@@ -64,6 +64,7 @@ import FormField from './FormField';
 import Icon from './Icon';
 import LoadingState from './LoadingState';
 import LocalizedContentContext from './LocalizedContentContext';
+import MediaUpload from './MediaUpload';
 import MediaPicker from './MediaPicker';
 import PageSettings from './PageSettings';
 import PublicationDateField from './PublicationDateField';
@@ -155,7 +156,7 @@ export default function DocumentEditor(props: Props) {
     richLoading: false,
     recovery: false,
     ready: false,
-    imagePicker: false,
+    imagePicker: null as 'library' | File | null,
     deleteDialog: false,
     assistantDialog: undefined as 'summary' | 'cover' | 'template' | 'public-template' | undefined,
     assistantWorking: false,
@@ -368,7 +369,6 @@ export default function DocumentEditor(props: Props) {
   const consentKey = 'studio.publish-consent:' + JSON.stringify([threadOwner, siteAddress]);
   const photoKey = JSON.stringify([threadOwner, props.path]);
   const publication = usePublication(props.embedded || !props.path.startsWith('content/threads/') ? '' : props.path);
-  const photoInput = useRef<HTMLInputElement>(null);
 
   async function publishThread(confirmed = false) {
     if (!derived.canPublishThread || live.current.busy || derived.emptyThread ||
@@ -453,7 +453,7 @@ export default function DocumentEditor(props: Props) {
           derived.emptyThread ||
           (newArticle && (!destination() || live.current.choicesLoading)) ||
           !!live.current.assistantDialog ||
-          live.current.imagePicker ||
+          !!live.current.imagePicker ||
           live.current.deleteDialog ||
           live.current.settingsDirty ||
           live.current.aiEditPrompt,
@@ -500,13 +500,17 @@ export default function DocumentEditor(props: Props) {
       if (runtime.autosaveTimer) clearInterval(runtime.autosaveTimer);
     };
   }, [snapshot.autosaveSeconds, props.path]);
-  function chooseImage() {
+  function chooseImage(files?: File[]) {
+    if (files && attachPhotos) {
+      void editPhotos(() => addPhotos(files));
+      return;
+    }
     flush();
     runtime.imageCursor = {
       start: sourceElement.current?.selectionStart ?? live.current.body.length,
       end: sourceElement.current?.selectionEnd ?? live.current.body.length,
     };
-    update({ imagePicker: true });
+    update({ imagePicker: files?.[0] ?? 'library' });
   }
   async function insertImage(item: MediaItem, value: string) {
     const snippet = '\n' + markdownImage(item, value) + '\n';
@@ -515,7 +519,7 @@ export default function DocumentEditor(props: Props) {
         live.current.body.slice(0, runtime.imageCursor.start) +
         snippet +
         live.current.body.slice(runtime.imageCursor.end),
-      imagePicker: false,
+      imagePicker: null,
     });
     await afterEditorPaint();
     sourceElement.current?.focus();
@@ -542,6 +546,12 @@ export default function DocumentEditor(props: Props) {
   }
 
   const isThread = props.path.startsWith('content/threads/');
+  const attachPhotos = isThread && derived.canPublishThread;
+  const imageActions = {
+    busy: snapshot.busy || snapshot.readingPhotos || (isThread && snapshot.recovery),
+    attachPhotos,
+    onImage: chooseImage,
+  };
   const isTopic = props.path.startsWith('content/topics/');
   const isLocalized = isThread || isTopic;
   const supportsTranslation = /^content\/(articles|pages|collections|threads|topics)\//.test(props.path);
@@ -1443,7 +1453,9 @@ export default function DocumentEditor(props: Props) {
     // A new file or an unsaved change to the draft switch cannot confirm publication.
     if (!live.current.revision && !live.current.values.draft) return <StatusBadge status="尚未保存" />;
     if (live.current.revision && live.current.baseline.draft !== live.current.values.draft) {
-      return <StatusBadge status={live.current.values.draft ? '保存后转为草稿' : '保存后设为可发布'} />;
+      if (live.current.values.draft) return <StatusBadge status="保存后转为草稿" />;
+      const ready = nonDraftStatusLabel(isThread) === '可发布';
+      return <StatusBadge status={ready ? '保存后设为可发布' : '保存后设为已发布'} />;
     }
     return (
       <ContentStatus
@@ -1464,7 +1476,6 @@ export default function DocumentEditor(props: Props) {
   function fileActions() {
     return (
       <EditorFiles
-        path={destination() || t('填写标题后确定文件位置')}
         canDelete={!!live.current.revision}
         hidden={live.current.pageTab === 'settings' || (isThread && !live.current.threadAdvanced)}
         blocked={live.current.busy || live.current.translating || live.current.settingsDirty}
@@ -1799,35 +1810,32 @@ export default function DocumentEditor(props: Props) {
       ) : null}
       {isThread && (
         <div className="thread-attachments">
-          <input type="file" hidden multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"
-            ref={photoInput}
-            onChange={event => {
-              const files = Array.from(event.currentTarget.files ?? []);
-              event.currentTarget.value = '';
-              if (files.length) void editPhotos(() => addPhotos(files));
-            }} />
-          {snapshot.photos.map((photo, index) => (
-            <div className="thread-photo" key={photo.name + index}>
-              <img src={photoPreview(photo)} alt={t('照片 {number}', { number: index + 1 })} />
-              <Action tone="quiet" disabled={snapshot.busy || snapshot.readingPhotos}
-                onClick={() => void editPhotos(async () => snapshot.photos.filter(item => item !== photo))}>
-                {t('移除')}
-              </Action>
-              {index > 0 && <Action tone="quiet" disabled={snapshot.busy || snapshot.readingPhotos}
-                onClick={() => void editPhotos(async () => {
-                  const next = [...snapshot.photos];
-                  next.splice(index, 1);
-                  next.splice(index - 1, 0, photo);
-                  return next;
-                })}>{t('前移')}</Action>}
-            </div>
-          ))}
-          {derived.canPublishThread && <Action disabled={snapshot.busy || snapshot.readingPhotos || snapshot.recovery}
-            onClick={() => photoInput.current?.click()}>{t('从设备添加照片')}</Action>}
           <small className="muted">{derived.canPublishThread
-            ? t('公开到 {site} · 所有人可见', { site: siteAddress || t('当前站点') })
+            ? t('公开到 {site}', { site: siteAddress || t('当前站点') })
             : t('当前模式不会直接发布')}</small>
-          {snapshot.photos.length > 0 && <small>{t('新照片仅存本机，发布时一起发送')}</small>}
+          {snapshot.photos.length > 0 && (
+            <>
+              <div className="thread-photo-strip">
+                {snapshot.photos.map((photo, index) => (
+                  <div className="thread-photo" key={photo.name + index}>
+                    <img src={photoPreview(photo)} alt={t('照片 {number}', { number: index + 1 })} />
+                    <Action tone="quiet" disabled={snapshot.busy || snapshot.readingPhotos}
+                      onClick={() => void editPhotos(async () => snapshot.photos.filter(item => item !== photo))}>
+                      {t('移除')}
+                    </Action>
+                    {index > 0 && <Action tone="quiet" disabled={snapshot.busy || snapshot.readingPhotos}
+                      onClick={() => void editPhotos(async () => {
+                        const next = [...snapshot.photos];
+                        next.splice(index, 1);
+                        next.splice(index - 1, 0, photo);
+                        return next;
+                      })}>{t('前移')}</Action>}
+                  </div>
+                ))}
+              </div>
+              <small className="muted">{t('新照片仅存本机，发布时一起发送')}</small>
+            </>
+          )}
           {publication && !props.embedded && <p role="status">
             {t(publication.live ? '已上线' : '已发送，尚未确认上线')}
             {publication.url && <a href={publication.url} target="_blank" rel="noreferrer">{t('查看动态')}</a>}
@@ -2061,12 +2069,11 @@ export default function DocumentEditor(props: Props) {
           <WritingToolbar
             mode={snapshot.mode}
             count={derived.wordCount}
-            busy={snapshot.busy}
+            {...imageActions}
             compact={!!props.embedded}
             shortcode={derived.shortcode}
-            hidden={isThread && !snapshot.threadAdvanced && snapshot.mode === 'source'}
+            hidden={!!props.embedded && !snapshot.threadAdvanced && snapshot.mode === 'source'}
             onModeChange={changeMode}
-            onImage={chooseImage}
           />
           {derived.shortcode ? (
             <p className="editor-hint">{t('包含 shortcode，使用源码编辑以保留原始结构。')}</p>
@@ -2078,11 +2085,10 @@ export default function DocumentEditor(props: Props) {
               value={snapshot.body ?? ''}
               label={t(isThread ? '动态正文' : 'Markdown 正文')}
               placeholder={t(props.embedded ? '此刻，有什么想分享？' : '从这里开始书写…')}
-              busy={snapshot.busy}
+              {...imageActions}
               onChange={(value) => {
                 update({ body: value });
               }}
-              onImage={chooseImage}
             />
           ) : snapshot.mode === 'rich' ? (
             <div>
@@ -2125,7 +2131,7 @@ export default function DocumentEditor(props: Props) {
         </div>
         {props.embedded ? (
           <div aria-label={t('动态设置')} className="composer-tools">
-            <ImageAction mode={snapshot.mode} compact busy={snapshot.busy} onImage={chooseImage} />
+            <ImageAction mode={snapshot.mode} compact {...imageActions} />
             <ChoiceSelect
               compact="toolbar"
               icon="tag"
@@ -2482,31 +2488,7 @@ export default function DocumentEditor(props: Props) {
         </div>
       ) : null}
       {props.embedded && snapshot.threadAdvanced ? (
-        <div className="composer-secondary-actions">
-          <Action tone="quiet"
-            className="text-button"
-            onClick={() => {
-              download();
-            }}
-          >
-            {t('下载备份')}
-          </Action>
-          {snapshot.revision ? (
-            <Action tone="quiet"
-              disabled={snapshot.busy || snapshot.translating}
-              className="text-button danger"
-              onClick={() => {
-                remove();
-              }}
-            >
-              {t('删除内容')}
-            </Action>
-          ) : null}
-          <details className="composer-file">
-            <ContentGroupSummary>{t('文件位置')}</ContentGroupSummary>
-            <p className="muted path-label">{props.path}</p>
-          </details>
-        </div>
+        <div className="composer-secondary-actions">{fileActions()}</div>
       ) : null}
       {snapshot.assistantDialog === 'template' || snapshot.assistantDialog === 'public-template' ? (
         <CoverGenerator
@@ -2572,7 +2554,7 @@ export default function DocumentEditor(props: Props) {
           onDeleted={deleted}
         />
       ) : null}
-      {snapshot.imagePicker ? (
+      {snapshot.imagePicker === 'library' ? (
         <MediaPicker
           selected=""
           svgOnly={false}
@@ -2581,10 +2563,34 @@ export default function DocumentEditor(props: Props) {
           existingOnly={isThread}
           onSelect={insertImage}
           onClose={() => {
-            update({ imagePicker: false });
+            update({ imagePicker: null });
           }}
         />
-      ) : null}
+      ) : snapshot.imagePicker && (
+        <Modal
+          className="creation-modal studio-prompt"
+          label={t('上传图片')}
+          onCancel={() => update({ imagePicker: null })}
+          dismissOnBackdrop
+          preventCancel={snapshot.busy}
+        >
+          <div className="modal image-insert">
+            <h2>{t('上传图片')}</h2>
+            <MediaUpload
+              mode="document"
+              documentPath={destination()}
+              svgOnly={false}
+              selectedFile={snapshot.imagePicker}
+              onUploaded={item => {
+                const value = mediaValue(item, 'document', destination());
+                if (value) void insertImage(item, value);
+              }}
+              onFeedback={feedback => update({ busy: feedback.active })}
+              onCancel={() => update({ imagePicker: null })}
+            />
+          </div>
+        </Modal>
+      )}
     </section>
   );
 }

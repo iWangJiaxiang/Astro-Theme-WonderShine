@@ -72,7 +72,7 @@ export function Dashboard({
   const t = useTranslation();
   function metadata(item: ArticleSummary) {
     const date = item.date && publicationDateLabel(item.date, locale.value, timeZone, 'date');
-    return [date, item.tags.join(t('、'))].filter(Boolean).join(' · ');
+    return [date, item.tags.join(t('、'))].filter(Boolean).join(' ');
   }
 
   const [expanded, setExpanded] = useState(() => hasDraft(identity));

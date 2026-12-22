@@ -112,7 +112,7 @@ export function Projects({ open, draftKey, title, design, edited, valid, onLoad,
         <div key={project.id} className="cover-project">
           <strong>{project.name}</strong>
           <small className="muted">
-            {t(project.id.startsWith('draft-') ? '自动草稿' : '自定义模板')} ·{' '}
+            {t(project.id.startsWith('draft-') ? '自动草稿' : '自定义模板')}{' '}
             {new Date(project.updated).toLocaleString()}
           </small>
           <div className="cover-row">

@@ -32,7 +32,7 @@ function ScopeExample() {
       <div className="row">
         <Action tone="primary" disabled={!dirty} onClick={() => setSaved(values)}>保存页面说明</Action>
         <Action disabled={!dirty} onClick={() => setValues(saved)}>撤销修改</Action>
-        <small role="status">{dirty ? '有未保存的更改' : '演示数据 · 仅本次有效'}</small>
+        <small role="status">{dirty ? '有未保存的更改' : '演示数据 / 仅本次有效'}</small>
       </div>
     </div>
   </main>;

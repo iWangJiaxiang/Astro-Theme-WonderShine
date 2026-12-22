@@ -170,7 +170,7 @@ export default function ContentLibrary(props: Props) {
     const ancestors =
       props.kind === 'collection' ? sectionTrail(item.path, languageItems).map(displayTitle) : [];
     const date = item.date ? publicationDateLabel(item.date, locale.value, languages?.timezone, 'date') : '';
-    return [...ancestors, date, ...labels].filter(Boolean).join(' · ') || t('尚未设置日期与分类');
+    return [...ancestors, date, ...labels].filter(Boolean).join(' ') || t('尚未设置日期与分类');
   }
   function startCreate() {
     if (props.kind === 'article') {
@@ -266,7 +266,7 @@ export default function ContentLibrary(props: Props) {
   function metadata(item: ArticleSummary) {
     const versions = item.availableLanguages?.filter((code) => code !== item.lang) || [];
     const languages = versions.length ? [item.lang || language, ...versions].map(listLanguage) : [];
-    return [summary(item), languages.join(' / ')].filter(Boolean).join(' · ');
+    return [summary(item), languages.join(' / ')].filter(Boolean).join(' ');
   }
   return (
     <section

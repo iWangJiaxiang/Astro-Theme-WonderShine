@@ -121,4 +121,4 @@ for (let attempt = 1; attempt <= 12; attempt++) {
   }
 }
 appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-  `[Studio Canary](${origin.origin}) · ${process.env.GITHUB_SHA} · EdgeOne ${deployment.deploymentId}\n`);
+  `[Studio Canary](${origin.origin}) / ${process.env.GITHUB_SHA} / EdgeOne ${deployment.deploymentId}\n`);

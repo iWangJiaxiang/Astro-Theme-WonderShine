@@ -65,14 +65,14 @@ export function pageMetadata(site: Site, route: Route, config: DataRecord, descr
     title = t(title, lang, site);
   } else if (isThread && !title) {
     const fallback = [t('thread', lang, site, 'activity'), dateTitle(document?.date, config.timezone)];
-    title = description ? limitThreadText(description, 60, '') : fallback.filter(Boolean).join(' · ');
+    title = description ? limitThreadText(description, 60, '') : fallback.filter(Boolean).join(' — ');
   }
   title ||= config.title;
   const view = route.activityViews?.find(item => item.base === route.base);
   const qualifiers: string[] = [];
   if (view && view.kind !== 'all') qualifiers.push(t(view.kind, lang, site, 'activity'));
   if (page > 1) qualifiers.push(t('page_number', lang, site).replace('{number}', String(page)));
-  const heading = [title, ...qualifiers].join(' · ');
+  const heading = [title, ...qualifiers].join(' — ');
   const pageTitle = homeListing || title === config.title ? heading : heading + ' | ' + config.title;
 
   const listing = route.items !== undefined || (type.startsWith('collection-') && !isArticle);
@@ -85,7 +85,7 @@ export function pageMetadata(site: Site, route: Route, config: DataRecord, descr
         if (examples.length === 3) break;
       }
     }
-    description = limitThreadText([heading, ...examples].join(' · '), 160, '');
+    description = limitThreadText([heading, ...examples].join(' — '), 160, '');
   }
   description ||= siteDescription || config.description || heading;
 

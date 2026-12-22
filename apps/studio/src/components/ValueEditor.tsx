@@ -3,18 +3,24 @@ import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
 import {
   fieldChoices,
   fieldControl,
+  isFriendGroup,
+  isFriendLink,
   isLinkField,
   isPostReference,
   localDate,
   newItem,
 } from '../../shared/form-fields';
-import { isBackupImageField, isImageField } from '../../shared/media';
+import { isImageField } from '../../shared/media';
 import { fieldLabels } from '../../shared/settings';
 import type { Json } from '../../shared/types';
 import { useTranslation } from '../i18n';
 import { classes } from '../ui';
+import { followChoiceChange } from '../choice-focus';
 import { useState, useId } from 'react';
 import Icon from './Icon';
+import Modal from './Modal';
+import { useStudioPrompt } from './design/Prompt';
+import SelectionField from './SelectionField';
 import FormField from './FormField';
 type Props = {
   value: Json;
@@ -23,6 +29,7 @@ type Props = {
   depth?: number;
   sprite?: string;
   className?: string;
+  childListKey?: string;
   onChange(value: Json): void;
 };
 
@@ -75,10 +82,19 @@ export default function ValueEditor(props: Props) {
   const depth = props.depth || 0;
   const object =
     props.value && !Array.isArray(props.value) && typeof props.value === 'object' ? props.value : {};
-  // Offer both icon fields without writing an empty local_logo into untouched entries.
-  const visibleFields = isBackupImageField(`${props.name}.logo`)
-    ? { ...object, local_logo: object.local_logo ?? '', logo: object.logo ?? '' }
-    : object;
+  // Defaults are only for display. Keep optional keys absent until a field is edited.
+  const friend = isFriendLink(props.name);
+  const visibleFields: Entry = friend
+    ? { display_name: '', url: '', description: '', local_logo: '', logo: '', ...object }
+    : { ...object };
+  if (friend || isFriendGroup(props.name)) {
+    visibleFields.display_name = object.display_name ?? object.name ?? '';
+    delete visibleFields.name;
+  }
+  if (props.childListKey === 'menus' && !Object.hasOwn(object, 'url')) {
+    visibleFields.href = object.href ?? '';
+  }
+  if (props.childListKey) delete visibleFields[props.childListKey];
 
   function compactObject(value: Json, path: string): boolean {
     if (!value || Array.isArray(value) || typeof value !== 'object') return false;
@@ -132,12 +148,20 @@ export default function ValueEditor(props: Props) {
   function addKey() {
     const key = newKey.trim();
     if (!/^[A-Za-z_][\w-]*$/.test(key) || ['__proto__', 'constructor', 'prototype'].includes(key)) return;
-    if (Object.hasOwn(object, key)) return;
+    if (key === props.childListKey || Object.hasOwn(object, key)) return;
     props.onChange({
       ...object,
       [key]: '',
     });
     setNewKey('');
+  }
+  const list = groupedLists[props.name];
+  if (list && Array.isArray(props.value) && props.value.every(isRecord)) {
+    const supported = props.value.every((group) => {
+      const children = group[list.key];
+      return children === undefined || (Array.isArray(children) && children.every(isRecord));
+    });
+    if (supported) return <GroupedList {...props} label={label} groups={props.value} list={list} />;
   }
   return Array.isArray(props.value) ? (
     <div
@@ -320,5 +344,274 @@ export default function ValueEditor(props: Props) {
         props.onChange($event);
       }}
     />
+  );
+}
+
+type Entry = Record<string, Json>;
+type ListSpec = { key: string; add: string; edit: string };
+
+const submenu = { key: 'menus', add: '添加子菜单', edit: '编辑子菜单' };
+const groupedLists: Record<string, ListSpec> = {
+  groups: { key: 'links', add: '添加友链', edit: '编辑友链' },
+  'friend.groups': { key: 'items', add: '添加友链', edit: '编辑友链' },
+  'equipment.groups': { key: 'items', add: '添加设备', edit: '编辑设备' },
+  'menu.nav_menu': submenu,
+  'menu.nav_left_menu': submenu,
+  'menu.footer_menu': submenu,
+};
+
+function isRecord(value: Json): value is Entry {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function entryTitle(entry: Entry) {
+  return String(entry.display_name || entry.name || entry.url || entry.href || '');
+}
+
+type ListDraft = {
+  parent?: number;
+  index: number;
+  position: number;
+  value: Entry;
+};
+
+function GroupedList({
+  groups,
+  list,
+  name,
+  label,
+  sprite,
+  onChange,
+}: Props & { groups: Entry[]; list: ListSpec }) {
+  const t = useTranslation();
+  const { prompt, showPrompt } = useStudioPrompt();
+  const [draft, setDraft] = useState<ListDraft | null>(null);
+  const menu = list.key === 'menus';
+  const friends = name === 'groups' || name === 'friend.groups';
+  const addGroup = t(menu ? '添加菜单' : '添加分组');
+  const editGroup = t(menu ? '编辑菜单' : '编辑分组');
+
+  function childrenOf(group: Entry): Entry[] {
+    return (group[list.key] as Entry[]) ?? [];
+  }
+
+  function listPath(parent?: number) {
+    return parent === undefined ? name : `${name}.${parent}.${list.key}`;
+  }
+
+  function openEntry(index: number, parent?: number) {
+    const entries = parent === undefined ? groups : childrenOf(groups[parent]);
+    const value = entries[index] ?? newItem(listPath(parent), localDate(), entries[0]);
+    if (!isRecord(value)) return;
+    setDraft({ parent, index, position: index, value });
+  }
+
+  function close() {
+    setDraft(null);
+  }
+
+  function apply(change: ListDraft, remove = false) {
+    const { parent, index, position, value } = change;
+    const entries = parent === undefined ? [...groups] : [...childrenOf(groups[parent])];
+    if (!remove && entries[index] === value && index === position) {
+      close();
+      return;
+    }
+    entries.splice(index, 1);
+    if (!remove) entries.splice(position, 0, value);
+    if (parent === undefined) {
+      onChange(entries);
+    } else {
+      const updated = [...groups];
+      updated[parent] = { ...groups[parent], [list.key]: entries };
+      onChange(updated);
+    }
+    close();
+  }
+
+  function moveButtons(entries: Entry[], index: number, title: string, parent?: number) {
+    if (!friends || entries.length < 2) return null;
+    function move(button: HTMLButtonElement, direction: number) {
+      const position = index + direction;
+      const listRoot = button.closest('.grouped-list');
+      const target = listPath(parent) + '.' + position;
+      followChoiceChange(button, () => {
+        const row = listRoot?.querySelector(`[data-edit-entry="${target}"]`)?.parentElement;
+        return (
+          row?.querySelector<HTMLButtonElement>(`[data-move="${direction}"]:enabled`) ??
+          row?.querySelector<HTMLButtonElement>('[data-move]:enabled')
+        );
+      });
+      apply({ parent, index, position, value: entries[index] });
+    }
+
+    return (
+      <div className="friend-order">
+        <Action
+          tone="quiet"
+          icon="moveUp"
+          data-move="-1"
+          aria-label={t('上移「{title}」', { title })}
+          disabled={index === 0}
+          onClick={(event) => move(event.currentTarget, -1)}
+        />
+        <Action
+          tone="quiet"
+          icon="moveDown"
+          data-move="1"
+          aria-label={t('下移「{title}」', { title })}
+          disabled={index === entries.length - 1}
+          onClick={(event) => move(event.currentTarget, 1)}
+        />
+      </div>
+    );
+  }
+
+  function editor(change: ListDraft) {
+    const { parent, index, value } = change;
+    const isGroup = parent === undefined;
+    const entries = isGroup ? groups : childrenOf(groups[parent]);
+    const original = entries[index];
+    const path = listPath(parent) + '.' + index;
+    const count = entries.length + (original ? 0 : 1);
+    const title = isGroup ? (original ? editGroup : addGroup) : t(original ? list.edit : list.add);
+    const childCount = original && isGroup ? childrenOf(original).length : 0;
+    const hasName = Boolean(String(value.display_name ?? value.name ?? '').trim());
+    let error = '';
+    if (isFriendLink(path) && (!hasName || !String(value.url ?? '').trim())) {
+      error = t('请填写友链名称和地址。');
+    } else if (!original && !hasName) {
+      error = t('请填写名称。');
+    }
+    function confirmDelete() {
+      showPrompt({
+        title: t('删除「{title}」？', { title: entryTitle(original) || title }),
+        message: childCount ? t('同时删除其中的 {count} 项内容。', { count: childCount }) : undefined,
+        action: t('删除'),
+        destructive: true,
+        onConfirm: () => apply(change, true),
+      });
+    }
+    return (
+      <Modal
+        className="creation-modal entry-dialog"
+        label={title}
+        initialFocus="header button"
+        onCancel={close}
+      >
+        <header>
+          <h2>{title}</h2>
+          <Action tone="quiet" onClick={close}>
+            {t('取消')}
+          </Action>
+        </header>
+        <div className="entry-fields">
+          <ValueEditor
+            value={value}
+            name={path}
+            label={title}
+            childListKey={isGroup ? list.key : undefined}
+            sprite={sprite}
+            onChange={(updated) => {
+              if (isRecord(updated)) setDraft({ ...change, value: updated });
+            }}
+          />
+          {!friends && count > 1 && (
+            <SelectionField
+              name={'order-' + path}
+              label={t('顺序')}
+              value={String(change.position)}
+              options={Array.from({ length: count }, (_, position) => ({
+                value: String(position),
+                label: String(position + 1),
+              }))}
+              onChange={(position) => setDraft({ ...change, position: Number(position) })}
+            />
+          )}
+        </div>
+        <footer>
+          <small role="status">{error || t('应用后请在页面保存更改。')}</small>
+          {original && (
+            <Action tone="quiet" className="danger" icon="trash" onClick={confirmDelete}>
+              {t('删除')}
+            </Action>
+          )}
+          <Action tone="primary" className="apply-entry" disabled={!!error} onClick={() => apply(change)}>
+            {t('应用更改')}
+          </Action>
+        </footer>
+      </Modal>
+    );
+  }
+
+  return (
+    <div className={classes('structured grouped-list', { 'friend-list': friends })} data-structured={name}>
+      <div className="structured-heading">
+        <span>{label}</span>
+        <span className="count">{groups.length}</span>
+        <Action aria-haspopup="dialog" icon="plus" onClick={() => openEntry(groups.length)}>
+          {addGroup}
+        </Action>
+      </div>
+      {!groups.length && <p className="muted small">{t('暂未添加内容')}</p>}
+      {groups.map((group, groupIndex) => {
+        const items = childrenOf(group);
+        const groupTitle = entryTitle(group) || label + ' ' + (groupIndex + 1);
+        return (
+          <section key={groupIndex} className="entry-group" aria-label={groupTitle}>
+            <div className="entry-heading">
+              <Action
+                tone="quiet"
+                aria-haspopup="dialog"
+                aria-label={editGroup + ' ' + groupTitle}
+                data-edit-entry={name + '.' + groupIndex}
+                onClick={() => openEntry(groupIndex)}
+              >
+                <strong>{groupTitle}</strong>
+                <span className="count">{items.length}</span>
+                <Icon name="pen" size={16} />
+              </Action>
+              <Action
+                aria-haspopup="dialog"
+                tone="quiet"
+                icon="plus"
+                className="add-entry"
+                aria-label={t(list.add)}
+                onClick={() => openEntry(items.length, groupIndex)}
+              >
+                <span>{t(list.add)}</span>
+              </Action>
+              {moveButtons(groups, groupIndex, groupTitle)}
+            </div>
+            {items.map((item, index) => {
+              const itemName = entryTitle(item) || t('未命名内容');
+              const detail = String(item.url || item.href || item.model || item.description || '');
+              return (
+                <div key={index} className="entry-line">
+                  <Action
+                    tone="quiet"
+                    className="entry-row"
+                    data-edit-entry={listPath(groupIndex) + '.' + index}
+                    aria-haspopup="dialog"
+                    aria-label={t(list.edit) + ' ' + itemName}
+                    onClick={() => openEntry(index, groupIndex)}
+                  >
+                    <span className="entry-info">
+                      <strong>{itemName}</strong>
+                      {detail && detail !== itemName && <small>{detail}</small>}
+                    </span>
+                    <Icon name="pen" size={16} />
+                    <span className="entry-edit-label">{t('编辑')}</span>
+                  </Action>
+                  {moveButtons(items, index, itemName, groupIndex)}
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
+      {draft && editor(draft)}
+      {prompt}
+    </div>
   );
 }

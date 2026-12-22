@@ -314,6 +314,10 @@ export function createApp(options: AppOptions) {
   app.post('/api/ai/text', async c => c.json(await ai.text(await c.req.json())));
   app.post('/api/ai/image', async c => c.json(await ai.image(await c.req.json())));
   app.post('/api/translation', async c => c.json(await translation.create(await c.req.json<TranslationRequest>()), 201));
+  app.post('/api/translation/client', async c => {
+    const { source, fields } = await c.req.json();
+    return c.json(await translation.createFromClient(source, fields), 201);
+  });
   app.post('/api/translation/manual', async c => c.json(await translation.createManual(await c.req.json<TranslationRequest>()), 201));
   app.get('/api/content-languages', async c => c.json(await content.languages()));
   app.get('/api/content-preview', async c => c.json(await runtime.preview()));

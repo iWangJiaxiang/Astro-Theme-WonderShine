@@ -38,7 +38,7 @@ function webManifest(site: Pick<Site, 'config'>) {
   const config = localeConfig(site, language);
   const name = config.title || config.author || 'WonderShine';
   const byline = language.startsWith('zh') ? `作者：${config.author}` : `By ${config.author}`;
-  const description = [config.author && byline, config.description].filter(Boolean).join(' · ');
+  const description = [config.author && byline, config.description].filter(Boolean).join(' — ');
   const logo = config.extra.site.logo || '/img/logo.svg';
   const icon = /\.svg(?:[?#]|$)/i.test(logo)
     ? { src: logo, sizes: 'any', type: 'image/svg+xml' }

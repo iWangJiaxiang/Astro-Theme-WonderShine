@@ -16,30 +16,39 @@ async function fixture(t: { after(fn: () => Promise<void>): void }, fetcher: typ
   await repository.write('config.toml', 'title="Native AI"\ndefault_language="zh-CN"\n[languages.en]\n', null);
   const saved = new Map<string, string>();
   const storage = { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => { saved.set(key, value); } };
-  const ai = new NativeAiController(repository, fetcher, storage, 'workspace-one');
+  const secrets = new Map<string, string>();
+  const vault = {
+    async read(account: string) { return secrets.get(account) ?? null; },
+    async write(account: string, secret: string | null) {
+      if (secret) secrets.set(account, secret);
+      else secrets.delete(account);
+    },
+  };
+  const ai = new NativeAiController(repository, fetcher, storage, 'workspace-one', vault);
   const transport = createContentTransport(repository, { ai });
   const request = (path: string, method = 'GET', body?: unknown) => transport(new Request('https://studio.local/api' + path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
-  return { ai, saved, storage, repository, request };
+  return { ai, saved, storage, vault, repository, request };
 }
 
-test('native API configuration persists only non-secret fields and isolates workspaces', async t => {
-  const { ai, saved, storage, repository, request } = await fixture(t, async () => { throw new Error('unexpected network'); });
+test('native API configuration separates credentials from preferences and isolates workspaces', async t => {
+  const { ai, saved, storage, vault, repository, request } = await fixture(t, async () => { throw new Error('unexpected network'); });
   assert.equal((await (await request('/bootstrap')).json()).nativeAi, true);
   assert.equal((await request('/native-ai', 'PUT', settings)).status, 200);
   assert.deepEqual(await (await request('/ai/config')).json(), { text: true, image: true });
   assert.equal(ai.configuration().hasKey, true);
   assert.equal(JSON.stringify([...saved.values()]).includes(settings.apiKey), false);
   assert.equal(JSON.stringify(ai.configuration()).includes(settings.apiKey), false);
-  const reopened = new NativeAiController(repository, fetch, storage, 'workspace-one');
+  const reopened = new NativeAiController(repository, fetch, storage, 'workspace-one', vault);
+  await reopened.restore();
   assert.equal(reopened.configuration().model, 'fixture-text');
-  assert.equal(reopened.configuration().hasKey, false);
+  assert.equal(reopened.configuration().hasKey, true);
   assert.equal(new NativeAiController(repository, fetch, storage, 'workspace-two').configuration().model, '');
   for (const baseUrl of ['http://example.com/v1', 'https://secret@example.com/v1', 'https://example.com/v1?key=x', 'https://example.com/v1#key', 'file:///etc/passwd']) {
-    assert.throws(() => ai.configure({ ...settings, baseUrl }));
+    await assert.rejects(ai.configure({ ...settings, baseUrl }));
   }
-  ai.configure({ ...settings, apiKey: '' });
+  await ai.configure({ ...settings, apiKey: '' });
   assert.equal(ai.configuration().hasKey, true);
-  ai.configure({ ...settings, baseUrl: 'https://another.example/v1', apiKey: '' });
+  await ai.configure({ ...settings, baseUrl: 'https://another.example/v1', apiKey: '' });
   assert.equal(ai.configuration().hasKey, false, 'changing endpoints must not forward the previous key');
   assert.equal((await request('/ai/text', 'POST', { task: 'summary', text: 'hello', title: '', language: 'en' })).status, 503);
 });
@@ -54,7 +63,7 @@ test('native AI text, cover and translation share existing validation and draft 
       ? JSON.stringify({ title: 'Translated', description: '', body: 'Translated body.' }) : 'Generated summary.';
     return Response.json({ choices: [{ finish_reason: 'stop', message: { content } }] });
   });
-  ai.configure(settings);
+  await ai.configure(settings);
   const summary = await request('/ai/text', 'POST', { task: 'summary', title: '标题', text: '正文', language: 'en' });
   assert.equal(summary.status, 200); assert.deepEqual(await summary.json(), { text: 'Generated summary.' });
   const image = await request('/ai/image', 'POST', { prompt: 'A cover' });
@@ -71,11 +80,11 @@ test('logout cancels AI and never writes a late translation; updates cannot race
   let started!: () => void;
   const pending = new Promise<void>(resolve => { started = resolve; });
   const { ai, repository, request } = await fixture(t, async () => { started(); return new Promise(resolve => { release = resolve; }); });
-  ai.configure(settings);
+  await ai.configure(settings);
   const source = await repository.write('content/articles/example/index.md', '+++\ntitle="标题"\n+++\n正文\n', null);
   const result = request('/translation', 'POST', { path: 'content/articles/example/index.md', revision: source.revision, language: 'en' });
   await pending;
-  assert.throws(() => ai.configure(settings), /正在生成/);
+  await assert.rejects(ai.configure(settings), /正在生成/);
   await request('/auth/logout', 'POST');
   release(Response.json({ choices: [{ message: { content: JSON.stringify({ title: 'Late', description: '', body: 'Late body' }) } }] }));
   assert.notEqual((await result).status, 201);

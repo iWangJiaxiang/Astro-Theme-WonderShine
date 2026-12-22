@@ -6,6 +6,7 @@ import {
   editorTimeZone,
   fieldChoices,
   fieldControl,
+  isFriendLink,
   isLinkField,
   isPostReference,
   updateDate,
@@ -95,6 +96,18 @@ export default function FormField(props: Props) {
     const next = String(value);
     set(emoji ? text.replace(emoji, next) : `${next}${text ? ' ' + text : ''}`);
   }
+  const friendAddress = props.name.endsWith('.url') && isFriendLink(props.name.slice(0, props.name.lastIndexOf('.')));
+  const sitePicker = isLinkField(props.name) && context ? (
+    <SelectionField
+      value={text}
+      options={context.links}
+      name={`${props.name}-site-link`}
+      label={t('选择站内页面')}
+      disabled={props.disabled || context.loading}
+      hint={t('可选择站内页面，也可直接填写外部链接。')}
+      onChange={set}
+    />
+  ) : null;
   return props.kind === 'boolean' || typeof props.value === 'boolean' ? (
     <SwitchField
       name={props.name}
@@ -360,17 +373,12 @@ export default function FormField(props: Props) {
           }}
         />
       )}
-      {isLinkField(props.name) && context ? (
-        <SelectionField
-          value={text}
-          options={context.links}
-          name={`${props.name}-site-link`}
-          label={t('选择站内页面')}
-          disabled={props.disabled || context.loading}
-          hint={t('可选择站内页面，也可直接填写外部链接。')}
-          onChange={set}
-        />
-      ) : null}
+      {sitePicker && friendAddress ? (
+        <details className="advanced-field">
+          <ContentGroupSummary chevron>{t('选择站内页面')}</ContentGroupSummary>
+          {sitePicker}
+        </details>
+      ) : sitePicker}
       {isLinkField(props.name) && context?.unresolved.length ? (
         <details className="advanced-field">
           <ContentGroupSummary>{t('部分内容需要手动填写地址')}</ContentGroupSummary>

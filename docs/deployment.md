@@ -51,7 +51,7 @@ Studio 位于 `apps/studio`，与主题及个人内容分离。
 4. `npm run start -w @wondershine/studio` 启动服务，默认监听配置的服务端端口。
 5. 反向代理的公开地址与 `STUDIO_ORIGIN` 一致，非本机部署使用 HTTPS。
 
-会话密钥、管理员密码哈希、OIDC、Git token 和 AI 密钥只属于 Studio 服务端环境，不放入主题包、站点公共资源或 VITE_ 变量。在线 Git 模式会推送保存结果；配置持久工作区后改为显式提交与同步，见 [工作区说明](studio-workspaces.md)。静态托管平台需监听内容仓库变更并重新构建。
+会话密钥、管理员密码哈希、OIDC、Git token 和服务端 AI 密钥只属于 Studio 服务端环境，不放入主题包、站点公共资源或 VITE_ 变量。在线 Git 模式会推送保存结果；配置持久工作区后改为显式提交与同步，见 [工作区说明](studio-workspaces.md)。静态托管平台需监听内容仓库变更并重新构建。
 
 ### Web Canary 自动发布到腾讯 EdgeOne Makers 国内版
 
@@ -143,6 +143,16 @@ npm run password -w @wondershine/studio
 
 ## 桌面与移动 App
 
-App 使用同一套 React 编辑界面。直连 Git 模式在设备上保存工作区，不需要另起 Node 服务；其 API key 通过客户端设置输入，仅保留在当前连接。连接自建 Studio 时，认证、Git 和 AI 仍由该服务处理。
+App 使用同一套 React 编辑界面。直连 Git 时，App 在设备上保存工作区和 AI 配置。连接自建 Studio 时，认证和 Git 由服务端处理，AI 密钥来源可自行选择。
 
 构建命令、原生工具链要求与已验证范围见 [Studio apps](studio-apps.md)。目前不提供已发布的应用商店安装步骤，移动端仍需开发者准备工具链及签名环境。
+
+## AI 密钥
+
+在「设置 → AI 接口」选择密钥来源，点击「保存 API 配置」生效。切换来源会保留原有本地密钥。如需删除，切回设备或浏览器选项，点击「清除密钥」。
+
+- **环境变量**是 Web、云函数和 App 远程连接的默认选项。部署时在服务端设置 `STUDIO_AI_BASE_URL`、`STUDIO_AI_MODEL` 和 `STUDIO_AI_API_KEY`，重启服务或重新部署。生图可另设 `STUDIO_AI_IMAGE_MODEL`、`STUDIO_AI_IMAGE_BASE_URL`、`STUDIO_AI_IMAGE_API_KEY` 和 `STUDIO_AI_IMAGE_SIZE`。图片接口和密钥默认复用文本配置。页面仅显示可用状态。请勿使用 `VITE_` 前缀。
+- **此浏览器**适用于可信的个人设备。通过 HTTPS 或本机地址访问 Studio，在浏览器内填写兼容 OpenAI 的接口、模型与密钥。浏览器直连模型服务，需允许 Studio 来源跨域请求及 Authorization 请求头。服务端只接收生成后需要保存的内容。若提供商不支持跨域请求，请使用环境变量。
+- **此设备**使用 App 的系统凭据库。直连 Git 时按工作区隔离，连接远程服务时还区分登录账号。重启后自动恢复。更换服务地址请重新输入密钥。
+
+浏览器使用 Web Crypto 的 AES-GCM 加密配置，密文和不可导出的 CryptoKey 保存在该站点的 IndexedDB 中，按登录方式、账号和工作区隔离。清除站点数据会移除密钥。此方式可避免明文落盘，但同源恶意脚本仍能调用解密操作。共享设备建议选用环境变量。退出登录会结束会话，本地保存的密钥会保留。

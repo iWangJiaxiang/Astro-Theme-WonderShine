@@ -4,14 +4,12 @@ import { listenForMobileBack } from './mobile-back';
 import { MediaCleanup } from './features/MediaCleanup';
 import { Dashboard } from './features/home/Dashboard';
 import { StudioTheme } from './app/StudioTheme';
-import { AppearanceSettings, ThemeSwitch } from './app/AppearanceSettings';
+import { AppearanceSettings } from './app/AppearanceSettings';
 import {
   BrandMark,
   Glass,
-  ContentGroupSummary,
   ContentLibrary,
   CoverGenerator,
-  DebugSettings,
   Dock,
   DocumentEditor,
   ErrorNotice,
@@ -42,7 +40,6 @@ import { LegacyRecovery } from '../platform/LegacyRecovery';
 import { scopeThreadDrafts } from './thread-session';
 import { configureSaving, saveContext } from './save-preferences';
 import type { SaveCapabilities } from '../shared/save';
-import { NativeAiSettings } from '../platform/NativeAiSettings';
 import { WorkspacePanel } from '../platform/WorkspacePanel';
 import '../platform/native.css';
 import { useState, useRef, useEffect, useEffectEvent, useLayoutEffect, useCallback, Fragment } from 'react';
@@ -58,6 +55,7 @@ import { translationLocation } from '../shared/translation';
 import { supportsLanguageSettings } from '../shared/settings';
 import {
   api,
+  configureClientAi,
   ApiError,
   hasGitDashboard,
   session,
@@ -288,6 +286,7 @@ function App(props: Props) {
     try {
       const result = await (combined ?? api<Bootstrap>('/bootstrap' + (refresh ? '?refresh=1' : '')));
       if (!isCurrent()) return;
+      configureClientAi(result.saveScope, !!props.workspaceSwitcher);
       configureSaving(
         `${session.value?.identity.id}:${result.saveScope}`,
         result.saveCapabilities,
@@ -546,7 +545,7 @@ function App(props: Props) {
     const name =
       navigation.find((item) => item.id === section)?.label ??
       tabs.find((item) => item.id === section)?.label ??
-      (section === 'appearance' ? '外观样式' : data?.groups.find((group) => group.id === section)?.title);
+      data?.groups.find((group) => group.id === section)?.title;
     return t(name);
   }
   function parentPage(): Destination | null {
@@ -640,51 +639,21 @@ function App(props: Props) {
       <div className={more ? 'more-groups' : 'sidebar-navigation'}>
         <StudioMenu current={view} groups={studioMenuGroups(data)} more={more} onNavigate={navigate} />
         {loadingSite && !data && <LoadingState label="正在加载站点…" layout="menu" />}
-        <div className="preference-group">
-          <details className="studio-preferences" open={more || view === 'appearance' || undefined}>
-            <ContentGroupSummary chevron>{t('界面设置')}</ContentGroupSummary>
-            <div className="preference-controls">
-              <LanguageSwitcher />
-              <Action
-                tone="quiet"
-                icon="palette"
-                className="appearance-link"
-                aria-current={view === 'appearance' ? 'page' : undefined}
-                onClick={() => navigate('appearance')}
-              >
-                {t('外观样式')}
-              </Action>
-              <ThemeSwitch />
-              {props.workspaceSwitcher && (
-                <Action tone="quiet" icon="switchWorkspace" disabled={pendingMutations.value > 0} onClick={() => void logout()}>
-                  {t('切换工作区')}
-                </Action>
-              )}
-            </div>
-            {!more && (
-              <>
-                <DebugSettings />
-                {props.updateControls}
-              </>
-            )}
-          </details>
-          {more && (
-            <>
-              <DebugSettings />
-              {props.updateControls}
-            </>
-          )}
-        </div>
       </div>
     );
   }
-  function accountControls() {
+  function accountControls(more = false) {
     const identity = session.value!.identity;
     return (
       <Fragment>
         <LegacyRecovery />
         <div className="sidebar-bottom">
-          <span className="avatar">{identity.name.slice(0, 1).toUpperCase()}</span>
+          {more || view === 'appearance' ? <span className="avatar">{identity.name.slice(0, 1).toUpperCase()}</span> : (
+            <div className="account-language">
+              <Icon name="globe" size={18} />
+              <LanguageSwitcher />
+            </div>
+          )}
           <div>
             <strong>{identity.name}</strong>
             <small>{t(identity.method === 'oidc' ? 'OIDC 管理员' : '站点管理员')}</small>
@@ -692,6 +661,7 @@ function App(props: Props) {
           <button
             type="button"
             aria-label={t('退出登录')}
+            disabled={pendingMutations.value > 0}
             className="icon-button"
             onClick={() => void logout()}
           >
@@ -876,7 +846,7 @@ function App(props: Props) {
             onRefresh={() => editorRef.current?.refresh?.()}
           />
         )}
-        {!document && ['home', 'more', 'help', 'appearance'].includes(view) && (
+        {!document && ['home', 'more', 'help'].includes(view) && (
           <NavigationRefresh
             label="刷新页面"
             followsWorkspace
@@ -1083,7 +1053,7 @@ function App(props: Props) {
                       ) : view === 'more' ? (
                         <section className="more-page">
                           {navigationGroups(true)}
-                          {accountControls()}
+                          {accountControls(true)}
                         </section>
                       ) : view === 'home' ? (
                         <Dashboard
@@ -1180,16 +1150,16 @@ function App(props: Props) {
                           workspace={data?.workspace}
                           onNavigate={navigate}
                         />
-                      ) : view === 'native-ai' ? (
-                        <NativeAiSettings
-                          onDirty={(value: boolean) => {
-                            dirty.current = value;
-                          }}
-                        />
                       ) : view === 'workspace' ? (
                         <WorkspacePanel />
-                      ) : view === 'appearance' ? (
-                        <AppearanceSettings />
+                      ) : view === 'appearance' || view === 'native-ai' ? (
+                        <AppearanceSettings
+                          ready={!!data}
+                          nativeAi={!!data?.nativeAi}
+                          updateControls={props.updateControls}
+                          onSwitchWorkspace={props.workspaceSwitcher ? logout : undefined}
+                          onDirty={(value) => { dirty.current = value; }}
+                        />
                       ) : supportsLanguageSettings(view) ? (
                         <LocalizedSettings
                           onBackAction={setLocalBack}

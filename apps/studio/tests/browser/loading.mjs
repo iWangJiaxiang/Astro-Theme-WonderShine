@@ -107,7 +107,7 @@ export async function checkLoading({ browser, origin, screenshots }) {
     await expandQuickThread(page);
     const optionsError = '.thread-composer .metadata-card > .notice.error';
     await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('选项载入失败：连接已更换，请重试'), {}, optionsError);
-    await page.click('.thread-composer .composer-tools > button[aria-expanded="false"]');
+    await page.click('.thread-composer .composer-tools > .composer-more[aria-expanded="false"]');
     await page.waitForSelector(optionsError + ' > button:not([aria-haspopup]):not(.toast-dismiss)', { visible: true });
     const [optionsContent, optionsTaxonomies] = await Promise.all([
       page.waitForResponse(response => response.url() === origin + '/api/content?refresh=1'),
@@ -144,7 +144,7 @@ export async function checkLoading({ browser, origin, screenshots }) {
     await page.click('.reference-dialog[open] .card-heading button');
     await page.waitForSelector('.reference-dialog[open]', { hidden: true });
     await page.click('.thread-composer .reference-chips li:last-child button');
-    await page.click('.thread-composer .composer-tools > button[aria-expanded="true"]');
+    await page.click('.thread-composer .composer-tools > .composer-more[aria-expanded="true"]');
     failContent = true;
     const [failedLibrary] = await Promise.all([
       page.waitForResponse(response => response.url() === origin + '/api/content'),
