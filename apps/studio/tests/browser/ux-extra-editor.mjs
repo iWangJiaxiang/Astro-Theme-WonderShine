@@ -75,8 +75,7 @@ export async function captureExtraEditor({ browser, base, studio, capture, passw
     await page.waitForSelector('.thread-composer .markdown-source');
 
     const settings = '.settings-page[data-settings-group=appearance]';
-    await page.locator('.sidebar .studio-preferences > summary').click();
-    await page.locator('.sidebar .appearance-link').click();
+    await page.locator('.sidebar [data-view=appearance]').click();
     await page.waitForSelector(settings);
     const beforeConfig = await readFile(join(site, 'config.toml'), 'utf8');
     const previous = await page.evaluate(() => localStorage.getItem('studio-appearance'));
@@ -94,8 +93,9 @@ export async function captureExtraEditor({ browser, base, studio, capture, passw
     assert.equal(await page.evaluate(() => localStorage.getItem('studio-appearance')), previous);
     await shot('appearance-storage-failed');
     await page.evaluate(() => window.restoreAppearanceStorage());
-    await page.locator('.topbar .page-actions > button').click();
-    await page.waitForSelector('.topbar .page-actions > button:disabled');
+    await page.locator('.studio-preferences > summary').click();
+    await page.locator('.appearance-fields .ws-action').click();
+    await page.waitForSelector('.appearance-fields .ws-action:disabled');
     await page.waitForSelector(settings + ' [role=alert]', { hidden:true });
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('studio-appearance'))), {});
     assert.equal(await readFile(join(site, 'config.toml'), 'utf8'), beforeConfig);
@@ -134,7 +134,6 @@ export async function captureExtraEditor({ browser, base, studio, capture, passw
     await page.keyboard.press('Escape');
     await page.waitForSelector(dialog, { hidden:true });
 
-    await page.locator('.editor-file-location > summary').click();
     await page.locator('.editor-file-actions .danger').click();
     const deletion = '.delete-content-dialog[open]';
     await page.locator(deletion + ' .delete-content-confirm:enabled').click();

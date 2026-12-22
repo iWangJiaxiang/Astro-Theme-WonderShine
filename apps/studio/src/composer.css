@@ -68,11 +68,7 @@
 .thread-composer .composer-save { padding: 8px 3px; font-size: 12px; color: var(--studio-muted); white-space: nowrap; }
 .thread-composer .composer-publish .primary { min-height: 37px; padding: 9px 15px; font-size: 12px; box-shadow: none; white-space: nowrap; }
 .thread-composer .loading-panel.compact { padding-inline: clamp(16px, 3vw, 24px); }
-.thread-composer .composer-secondary-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding: 0 24px 16px; }
-.thread-composer .composer-secondary-actions .text-button { font-size: 11px; }
-.thread-composer .composer-secondary-actions > .small { font-size: 10px; margin-right: auto; }
-.thread-composer .composer-file { padding: 0; flex-basis: 100%; }
-.thread-composer .composer-file .path-label { margin: 0; line-height: 1.4; }
+.thread-composer .composer-secondary-actions { padding: 0 24px 16px; }
 @media(min-width:1600px) {
   .thread-composer .composer-heading { padding-top: 22px; }
 }

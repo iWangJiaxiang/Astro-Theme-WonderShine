@@ -54,7 +54,6 @@ body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))
   box-shadow: inset 0 0 0 1px var(--studio-line);
 }
 .sidebar .sidebar-navigation nav button[aria-current='page'],
-.sidebar .studio-preferences .appearance-link[aria-current='page'],
 .more-groups nav button[aria-current='page'] {
   background: var(--wjx-theme);
   color: var(--studio-on-accent);

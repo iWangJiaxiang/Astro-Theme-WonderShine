@@ -251,8 +251,8 @@ try {
    await page.locator('.mobile-tabbar .mobile-menu').click();
    await page.waitForSelector('.more-page');
    await capture('more');
-   await page.waitForSelector('.more-page .appearance-link', {visible:true});
-   await page.locator('.more-page .appearance-link').click();
+   await page.waitForSelector('.more-page [data-view=appearance]', {visible:true});
+   await page.locator('.more-page [data-view=appearance]').click();
    await page.waitForSelector('.settings-page[data-settings-group="appearance"]');
    await capture('appearance');
  }
@@ -308,7 +308,7 @@ try {
  const saveThread = '.thread-composer .save-button-main';
  assert.equal(await page.$eval(saveThread, button => button.disabled), true);
  await page.click('.thread-composer button[name="extra.topics"]');await page.waitForSelector('dialog[open]');await capture('select-topics');await page.type('dialog[open] input[type=search]', '新话题');assert.equal(await page.$eval('.selection-dialog[open] .selection-footer button', button => button.disabled), true);await capture('create-topic-inline');await closeDialog();
- await page.click('.composer-tools > button[aria-expanded=false]');
+ await page.click('.composer-tools > .composer-more[aria-expanded=false]');
  await click('添加引用');await page.waitForSelector('dialog[open]');await capture('reference-internal');await click('外部文章');
  const addExternal = '.reference-dialog .selection-footer button';
  assert.equal(await page.$eval(addExternal, button => button.disabled), true);

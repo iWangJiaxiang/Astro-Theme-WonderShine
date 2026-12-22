@@ -72,9 +72,9 @@ export async function checkControls({ page, click, heading, fill, base, screensh
     });
     return response.json();
   }
-  await page.$eval('.studio-preferences', node => { node.open = true; });
   const beforeAppearance = await readFile(configFile, 'utf8');
-  await click('外观样式'); await heading('外观样式');
+  await click('设置'); await heading('设置');
+  await page.click('.studio-preferences > summary');
   assert.equal(await page.$('[data-field="extra.theme.channel"]'), null);
   assert.equal(await page.$('[data-field="extra.style.universe"]'), null);
   await choose('extra.style.color_scheme', 'dark');
@@ -101,7 +101,7 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   for (const [accent, foreground] of [['#222222', 'rgb(255, 255, 255)'], ['#eeeeee', 'rgb(0, 0, 0)']]) {
     await fill('[name="extra.style.theme_dark_skin"]', accent);
     await page.waitForFunction(color => getComputedStyle(document.querySelector('.brand-mark')).color === color, {}, foreground);
-    const ratio = await page.$eval('.studio-preferences [aria-current=page]', button => {
+    const ratio = await page.$eval('.sidebar nav [aria-current=page]', button => {
       const ctx = document.createElement('canvas').getContext('2d');
       function luminance(colors) {
         for (const color of colors) { ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1); }
@@ -194,6 +194,7 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   assert.equal(parse(await readFile(configFile, 'utf8')).extra.style.font_family, 'PingFang SC');
 
   await click('导航菜单'); await heading('导航菜单');
+  await page.locator('[data-edit-entry="menu.nav_menu.0.menus.0"]').click();
   const name = 'menu.nav_menu.0.menus.0.icon';
   await page.waitForSelector(`button[name="${name}"]`);
   await revealField(page, `button[name="${name}"]`);
@@ -263,6 +264,7 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   await choose(name, 'icon-github');
   await page.evaluate(() => document.fonts.ready);
   assert.ok(await page.$eval(`[data-field="${name}"] .studio-glyph`, el => el.textContent.length > 0 && getComputedStyle(el).fontFamily.includes('studio-icons')));
+  await click('应用更改');
   await click('本地保存'); await page.waitForSelector('.notice.success');
   assert.equal(parse(await readFile(base + '/site/data.toml', 'utf8')).menu.nav_menu[0].menus[0].icon, 'icon-github');
 

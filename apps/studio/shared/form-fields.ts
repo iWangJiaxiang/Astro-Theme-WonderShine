@@ -33,6 +33,14 @@ export function fieldControl(path: string): 'color' | 'date' | 'icon' | 'symbol'
 export const isPostReference = (path: string) => path === 'post.today_recommend.post_path' || /^post\.recommend_posts\.\d+$/.test(path);
 export const isLinkField = (path: string) => /(?:^|\.)(?:href|url|link|button_url|btn_url|wechat_url|follow_url)$/.test(path);
 
+export function isFriendGroup(path: string): boolean {
+  return /^(?:friend\.)?groups\.\d+$/.test(path);
+}
+
+export function isFriendLink(path: string): boolean {
+  return /^(?:groups\.\d+\.links|friend\.groups\.\d+\.items)\.\d+$/.test(path);
+}
+
 // Only fill absent keys. Explicit false, zero and empty values always win.
 export function mergeDefaults(value: Json | undefined, defaults: Json): Json {
   if (value === undefined || value === null) return structuredClone(defaults);

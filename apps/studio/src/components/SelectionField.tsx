@@ -645,7 +645,7 @@ export default function SelectionField(props: Props) {
                           ? t('已选：{label}', {
                               label: visibleChoice.label,
                             })
-                          : t('单选')} ·{' '}
+                          : t('单选')}{' '}
                       {t('共 {count} 项', {
                         count: options.length,
                       })}

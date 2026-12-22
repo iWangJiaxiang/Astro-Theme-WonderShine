@@ -184,10 +184,13 @@ export function createContentTransport(repository: Repository, options: ContentT
           return json(await content.removeDocument(body.path, body.revision));
         }
       }
+      if (options.ai && method !== 'DELETE' && ['/api/native-ai', '/api/ai/config', '/api/ai/text', '/api/ai/image', '/api/translation/config', '/api/translation'].includes(path)) {
+        await options.ai.restore();
+      }
       if (path === '/api/native-ai' && options.ai) {
         if (method === 'GET') return json(options.ai.configuration());
-        if (method === 'PUT') return json(options.ai.configure(await input(request)));
-        if (method === 'DELETE') return json(options.ai.clearKey());
+        if (method === 'PUT') return json(await options.ai.configure(await input(request)));
+        if (method === 'DELETE') return json(await options.ai.clearKey());
       }
       if (path === '/api/ai/text' && method === 'POST' && options.ai) {
         const body = await input<AiTextRequest>(request);

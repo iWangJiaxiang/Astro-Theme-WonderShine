@@ -10,7 +10,7 @@ export const navigation = [
   { id: 'photo-optimize', label: '照片优化', icon: 'image' },
   { id: 'media-cleanup', label: '清理未引用图片', icon: 'image' },
   { id: 'git-maintenance', label: '本地 Git 瘦身', icon: 'layers' },
-  { id: 'native-ai', label: '客户端 API 设置', icon: 'star' },
+  { id: 'appearance', label: '设置', icon: 'sliders' },
   { id: 'workspace', label: '工作区同步', icon: 'globe' },
   { id: 'help', label: '使用指南', icon: 'help' },
 ];
@@ -40,7 +40,6 @@ export interface MenuGroup<Id extends string = string> {
 interface MenuOptions {
   groups: { id: string; title: string }[];
   workspace?: boolean;
-  nativeAi?: boolean;
   gitMaintenance?: boolean;
 }
 
@@ -48,7 +47,6 @@ export function studioMenuGroups(options: MenuOptions | null): MenuGroup[] {
   const available = navigation.filter(item => {
     if (item.id === 'workspace') return options?.workspace;
     if (item.id === 'git-maintenance') return options?.gitMaintenance;
-    if (item.id === 'native-ai') return options?.nativeAi;
     return true;
   });
   for (const group of options?.groups ?? []) {
@@ -68,7 +66,7 @@ export function studioMenuGroups(options: MenuOptions | null): MenuGroup[] {
   const writing = take(['home', 'article', 'thread', 'topic', 'collection', 'taxonomies', 'media']);
   const pages = take(['page', 'recommendations', 'activity', 'about', 'friends', 'navigation']);
   const site = take(['site', 'robots', 'theme', 'workspace']);
-  const tools = take(['cover-generator', 'photo-optimize', 'media-cleanup', 'git-maintenance', 'native-ai', 'help']);
+  const tools = take(['cover-generator', 'photo-optimize', 'media-cleanup', 'git-maintenance', 'help', 'appearance']);
   // Newly introduced settings remain accessible before they have a dedicated group.
   return [
     { label: '创作空间', accessibleName: '内容导航', items: writing },

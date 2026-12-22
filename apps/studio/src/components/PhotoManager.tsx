@@ -120,7 +120,7 @@ export default function PhotoManager(props: Props) {
                 options={folders} disabled={busy} onChange={value => setFolder(String(value))} />
             </div>
             {folder === 'custom' && <label className="field">
-              {t('目录路径')} · {customRoot}/
+              {t('目录路径')} {customRoot}/
               <input aria-invalid={invalidCustom} value={custom} disabled={busy} spellCheck={false} autoCapitalize="none"
                 onChange={event => setCustom(event.currentTarget.value)} />
             </label>}

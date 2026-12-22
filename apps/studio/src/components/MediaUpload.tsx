@@ -37,6 +37,8 @@ type Props = {
   documentPath: string;
   svgOnly: boolean;
   preferredDirectory?: string;
+  selectedFile?: File;
+  onCancel?(): void;
   onUploaded?(item: MediaItem): void;
   onFeedback?(feedback: MediaUploadFeedback): void;
 };
@@ -49,6 +51,14 @@ export default function MediaUpload(props: Props) {
     [dragging, setDragging] = useState(false),
     [error, setError] = useState<Message>('');
   const [customFolder, setCustomFolder] = useState('');
+  const selectedFile = props.selectedFile;
+  const [preview, setPreview] = useState('');
+  useLayoutEffect(() => {
+    if (!selectedFile) return;
+    const url = URL.createObjectURL(selectedFile);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
   const methodName = useId();
   const [method, setMethod] = useState('file');
   const [imageURL, setImageURL] = useState('');
@@ -253,7 +263,7 @@ export default function MediaUpload(props: Props) {
       })}
       onDragOver={($event) => {
         $event.preventDefault();
-        setDragging(!disabled);
+        setDragging(!disabled && !selectedFile);
       }}
       onDragLeave={($event) => {
         if ($event.target !== $event.currentTarget) return;
@@ -262,23 +272,30 @@ export default function MediaUpload(props: Props) {
       onDrop={($event) => {
         $event.preventDefault();
         $event.stopPropagation();
-        drop($event as never);
+        if (!selectedFile) drop($event as never);
       }}
     >
       {destinations.length > 0 ? (
         <>
           <div className="upload-settings">
-            <SelectionField
-              name={methodName}
-              label={t('上传方式')}
-              value={method}
-              disabled={media.uploading}
-              options={[
-                { value: 'file', label: t('本地文件') },
-                { value: 'url', label: t('链接导入') },
-              ]}
-              onChange={value => setMethod(String(value))}
-            />
+            {selectedFile ? (
+              <figure className="image-insert-preview">
+                {preview && <img src={preview} alt="" />}
+                <figcaption className="muted small">{selectedFile.name}</figcaption>
+              </figure>
+            ) : (
+              <SelectionField
+                name={methodName}
+                label={t('上传方式')}
+                value={method}
+                disabled={media.uploading}
+                options={[
+                  { value: 'file', label: t('本地文件') },
+                  { value: 'url', label: t('链接导入') },
+                ]}
+                onChange={value => setMethod(String(value))}
+              />
+            )}
             <div className="upload-directory-control">
               <span aria-hidden={!fixedDirectory}>{t('保存位置')}</span>
               {fixedDirectory ? (
@@ -324,7 +341,20 @@ export default function MediaUpload(props: Props) {
                 : t('请选择保存位置')}
             </small>
           )}
-          <div className="upload-actions" hidden={method !== 'file'}>
+          {selectedFile && (
+            <div className="row prompt-actions">
+              <Action onClick={props.onCancel} disabled={media.uploading}>{t('取消')}</Action>
+              <Action
+                tone="primary"
+                icon="upload"
+                disabled={disabled}
+                onClick={() => void upload([selectedFile])}
+              >
+                {media.uploading ? t('上传中…') : t('上传并插入')}
+              </Action>
+            </div>
+          )}
+          <div className="upload-actions" hidden={!!selectedFile || method !== 'file'}>
             <p className="muted small">
               {t('拖拽上传，每张最多 {limit} MB', {
                 limit: maxFileSize / 1024 / 1024,
@@ -436,7 +466,7 @@ export default function MediaUpload(props: Props) {
           ) : null}
           {showSaveNote && (
             <p className="muted small upload-note">
-              {t(props.mode === 'library' ? '上传即保存到仓库。' : '上传即保存到仓库，选用后请保存表单。')}
+              {t(selectedFile || props.mode === 'library' ? '上传即保存到仓库。' : '上传即保存到仓库，选用后请保存表单。')}
             </p>
           )}
         </>

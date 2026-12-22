@@ -17,7 +17,7 @@ export const Workspace: Story = {
 
 export const Mobile: Story = {
   ...Workspace,
-  name: '手机导航 · 滚动收放与更多',
+  name: '手机导航 / 滚动收放与更多',
   globals: { viewport: { value: '390', isRotated: false } },
 };
 
@@ -39,4 +39,10 @@ export const Site: Story = {
 export const Activity: Story = {
   name: '动态设置与语言覆盖',
   render: () => <main className="main-content"><LocalizedSettings group="activity" /></main>,
+};
+
+export const AppSettings: Story = {
+  name: '设置 / 设备外观与 AI 接口',
+  beforeEach: () => prepareStudio(false, true, false, true),
+  render: () => <App workspaceSwitcher updateControls={<span className="native-version">Studio 1.0.0 (TestFlight)</span>} />,
 };

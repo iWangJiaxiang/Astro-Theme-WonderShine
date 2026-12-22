@@ -37,6 +37,7 @@ export function StudioMenu<Id extends string>({ current, groups, more, onNavigat
               {group.items.map(item => (
                 <button
                   key={item.id}
+                  data-view={item.id}
                   type="button"
                   aria-current={current === item.id ? 'page' : undefined}
                   className={current === item.id ? 'active' : undefined}

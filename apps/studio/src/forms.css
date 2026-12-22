@@ -381,3 +381,67 @@
   opacity: 0;
   pointer-events: none;
 }
+
+/* Device preferences and AI configuration share one route, with separate save scopes. */
+.sidebar-bottom .account-language {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  flex: none;
+}
+.account-language .language-switcher, .account-language select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+.account-language:focus-within { outline: var(--studio-focus-ring); border-radius: var(--control-radius); }
+.studio-settings .settings-groups { gap: 14px; }
+.studio-settings .settings-grid, .native-ai-form fieldset, .appearance-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+.studio-settings .settings-groups .settings-form-group.has-heading {
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(16px, 3vw, 24px);
+  gap: 14px;
+}
+.studio-settings .settings-group-heading { border-bottom: 1px solid var(--form-rule); padding-bottom: 12px; }
+.studio-settings .settings-language, .server-ai-status dl > div, .native-ai-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  font-size: .875rem;
+}
+.studio-settings .settings-language > span { font-weight: 600; }
+.studio-settings .language-switcher select { min-width: 128px; font-size: .875rem; }
+.studio-settings .studio-preferences { border-top: 1px solid var(--form-rule); padding-top: 6px; }
+.studio-settings .studio-preferences summary { min-height: 44px; font-size: .875rem; font-weight: 600; }
+.studio-settings .appearance-fields { padding-top: 8px; }
+.studio-settings .debug-settings { padding: 0; }
+.studio-settings .settings-grid > .ws-action { justify-self: start; }
+.native-ai-settings { min-width: 0; }
+.native-ai-form fieldset { padding: 0; margin: 0; border: 0; }
+.native-ai-form .field { min-width: 0; gap: 6px; }
+.native-ai-form small { line-height: 1.6; }
+.native-ai-form #native-key-lifetime { margin-top: -10px; }
+.native-ai-form .settings-save-actions { display: flex; justify-content: end; }
+.server-ai-status dl { display: grid; gap: 14px; margin: 16px 0 0; }
+.server-ai-status dd { margin: 0; color: var(--studio-muted); font-size: .8125rem; }
+@media (min-width: 1080px) {
+  .studio-settings .settings-groups {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 20px;
+  }
+  .studio-settings .native-ai-settings { grid-column: 2; grid-row: 1 / span 2; }
+}

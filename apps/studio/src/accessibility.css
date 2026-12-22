@@ -1,6 +1,10 @@
 html[data-pointer-focus] :focus {
   outline: none !important;
 }
+/* Disabled controls must stay flat across button variants, including those in dialogs. */
+button:is(:disabled, [aria-disabled='true']) {
+  box-shadow: none !important;
+}
 /* Shared interaction contracts include body portals and first-run/login screens. */
 :where(input, textarea, select, summary, [contenteditable], [tabindex]):focus-visible {
   outline-color: var(--wjx-theme);
@@ -253,40 +257,12 @@ html:has(.studio-shell[data-swipe-back]) { overscroll-behavior-x: contain; }
   color: var(--studio-muted);
 }
 .more-groups > nav > button:is(:focus-visible, :active) { background: var(--form-surface); outline-offset: -3px; }
-.more-page .studio-preferences {
-  margin: 12px 0 6px; background: var(--studio-card);
-  border: 1px solid var(--studio-line); border-radius: 12px; overflow: hidden;
-}
-.more-page .studio-preferences > summary { padding: 12px; font-size: .8125rem; font-weight: 600; }
-.more-page .preference-controls {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr));
-  gap: 4px;
-  padding: 6px;
-  border-block: 1px solid var(--studio-line);
-}
-.more-page .preference-controls > * {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  margin: 0;
-  padding: 4px 8px;
-  min-width: 0;
-  min-height: var(--studio-touch-target, 44px);
-  border-radius: 10px;
-  font-size: .8125rem;
-  text-align: start;
-}
-.more-page .preference-controls .language-switcher { padding-block: 0; }
-.more-page .preference-group > .native-version { padding: 0 12px 12px; }
-.more-page .preference-controls > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (max-width: 480px) {
   .more-groups > nav > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .more-groups > nav > button { gap: 7px; padding-inline: 6px; }
 }
 .more-page .language-switcher select { min-width: 0; max-width: 100%; }
-.more-page .preference-controls svg { color: var(--studio-muted); }
+
 .more-page .sidebar-bottom { padding-inline: 0; color: inherit; }
 .sidebar-bottom > div {
   min-width: 0;

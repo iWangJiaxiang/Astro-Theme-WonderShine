@@ -140,6 +140,6 @@ export async function connectNativeWorkspace(profile: WorkspaceProfile, token: s
       return transport(request).finally(() => { if (!disposed) invalidateMediaListing(); });
     }
     return transport(request);
-  });
+  }, true);
   return dispose;
 }

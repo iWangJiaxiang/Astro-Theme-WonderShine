@@ -256,6 +256,32 @@
   background: color-mix(in srgb, currentColor 8%, transparent);
   box-shadow: none;
 }
+/* Article rows reserve space for named actions, including on touch screens. */
+.article-library .list-card .library-item-actions {
+  --article-chip-height: 34px;
+  gap: 8px;
+}
+.article-library .library-item-actions > .badge.status-badge {
+  min-height: var(--article-chip-height);
+  align-self: center;
+  align-items: center;
+  font-size: 13px;
+}
+.article-library .list-card .library-item-actions > :is(.list-open, .content-delete) {
+  width: auto;
+  /* Keep a 44px touch target while aligning the visible fill with the status. */
+  border-block: calc((44px - var(--article-chip-height)) / 2) solid transparent;
+  padding: 3px clamp(8px, 3cqi, 16px);
+  color: var(--accent-8);
+  background: color-mix(in srgb, currentColor 10%, transparent) padding-box;
+  font-weight: 600;
+}
+.article-library .list-card .library-item-actions > .content-delete {
+  color: var(--studio-danger-text);
+}
+.article-library .list-card .library-item-actions > :is(.list-open, .content-delete):enabled:hover {
+  background: color-mix(in srgb, currentColor 17%, transparent) padding-box;
+}
 .list-card .library-footer,
 .list-card .library-footer nav {
   display: flex;
@@ -363,10 +389,6 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  .list-card .content-row .article-cover:not([hidden]) {
-    order: 0;
-    width: 56px;
-  }
   /* The date can stay beside the status even when the row has tags. */
   .list-card .list-metadata { display: contents; }
   .list-card .list-metadata small {
@@ -412,6 +434,51 @@
   }
   .list-card .library-item-actions:has(> .ws-action:only-child) {
     grid-template-columns: var(--studio-touch-target, 44px);
+  }
+  .article-library .list-card .library-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-block: 14px 5px;
+  }
+  .article-library .library-row .content-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px 12px;
+    padding-block: 0;
+  }
+  .article-library .library-row .content-row:has(.article-cover:not([hidden])) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .article-library .content-row .article-cover {
+    grid-row: 1 / 3;
+    align-self: start;
+    margin-top: 3px;
+    width: clamp(68px, 22cqi, 96px);
+  }
+  .article-library .content-title {
+    align-self: end;
+  }
+  .article-library .content-description {
+    align-self: start;
+    -webkit-line-clamp: 2;
+  }
+  .article-library .list-metadata {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    word-spacing: 3px;
+  }
+  .article-library .list-metadata .tags {
+    flex-basis: auto;
+  }
+  .article-library .list-card .library-item-actions {
+    display: flex;
+  }
+  .article-library .library-item-actions .status-badge {
+    margin-inline-end: auto;
+  }
+  .article-library .list-card .library-item-actions > .ws-action > span {
+    display: inline;
   }
   .list-card .library-footer {
     padding: 12px;

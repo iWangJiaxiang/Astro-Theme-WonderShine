@@ -154,11 +154,8 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 
 /* Headings establish hierarchy; secondary context stays close to its control. */
 .page-heading h1, .page-heading h3 { margin-bottom: 0; }
-.editor-file-location { margin-top: 8px; font-size: 12px; color: var(--studio-muted); }
 .editor-file-actions { gap: 12px; margin-top: 4px; }
 .editor-file-actions .text-button { padding-inline: 0; }
-.editor-file-location summary:focus-visible { outline: 2px solid var(--wjx-theme); outline-offset: 4px; border-radius: 3px; }
-.editor-file-location .path-label { margin-bottom: 0; overflow-wrap: anywhere; }
 .metadata-card > .form-switch { padding-block: 4px; }
 .language-version-bar { gap: 12px; }
 
@@ -242,30 +239,6 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
   border-radius: var(--control-radius);
 }
 
-.studio-preferences { margin: 12px 0; }
-.studio-preferences summary { padding: 8px; cursor: pointer; }
-.sidebar .studio-preferences {
-  border-top: 1px solid var(--studio-line);
-  padding-top: 6px;
-}
-.sidebar .studio-preferences summary { padding-inline: 12px; font-size: .8125rem; }
-.sidebar .preference-controls { display: grid; gap: 2px; margin-bottom: 8px; }
-.sidebar .preference-controls > .ws-action {
-  width: 100%;
-  justify-content: start;
-  gap: 10px;
-  padding-inline: 12px;
-  font-size: .8125rem;
-  font-weight: 500;
-  text-align: start;
-}
-.sidebar .preference-controls .language-switcher { margin: 4px 12px; }
-.sidebar .preference-controls select { width: 100%; }
-.sidebar .studio-preferences :is(.native-version, .native-update-controls) {
-  padding: 4px 12px;
-  background: transparent;
-  justify-content: start;
-}
 .navigation-refresh { position: relative; }
 .navigation-refresh[aria-busy=true] svg,
 .studio-save-bar[data-busy] .save-icon svg { animation: sync-rotate 1s linear infinite; }
@@ -414,26 +387,6 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
 .thread-composer .composer-send { padding-inline: 15px; border-radius: 999px; }
 .thread-composer .composer-tools { border-bottom: 0; }
 .thread-composer .composer-footer[hidden] { display: none; }
-.more-page .preference-group {
-  margin-block: 12px 8px;
-  border: 1px solid var(--studio-line);
-  background: var(--studio-card);
-  border-radius: 12px;
-  overflow: hidden;
-}
-.more-page .preference-group .studio-preferences { margin: 0; border: 0; border-radius: 0; }
-.more-page .preference-group > details > summary {
-  padding: 12px;
-  min-height: 44px;
-  font-size: .875rem;
-  font-weight: 600;
-}
-.more-page .preference-group .native-update-controls {
-  border-top: 1px solid var(--studio-line);
-  padding: 12px;
-  justify-content: space-between;
-}
-
 @media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
   .thread-composer .composer-more { flex: 0 0 auto; }
   .thread-composer .composer-more .content-group-action {

@@ -1,6 +1,5 @@
 import { Action } from './design/Controls';
 import {useApiState} from '../api';
-import { ContentGroupSummary } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
 import {
   translationLocation,
@@ -116,9 +115,10 @@ export default function LocalizedContentContext(props: Props) {
   function exists(language: string) {
     return items.some((item) => item.path === targetPath(language));
   }
-  const hasMissingVersion = languages?.languages.some((target) => target !== language && !exists(target));
+  const versions = languages?.languages.filter((target) => target === language || exists(target)) ?? [];
   const missingLanguages =
     languages?.languages.filter((target) => target !== language && !exists(target)) || [];
+  const hasMissingVersion = missingLanguages.length > 0;
   const blocked =
     !contextActive || props.dirty || props.busy || !props.revision || loading || preparing || !!error;
   async function load(refresh = false) {
@@ -266,7 +266,7 @@ export default function LocalizedContentContext(props: Props) {
         <LoadingState label="正在读取内容…" layout="language" />
       ) : (
         <div className="language-version-bar">
-          <span className="sr-only">{t('语言版本')}</span>
+          {props.manageVersions && <span>{t('内容语言')}</span>}
           {props.switchMenu && language ? (
             <label className="language-select">
               <span className="sr-only">{t('切换语言')}</span>
@@ -277,68 +277,70 @@ export default function LocalizedContentContext(props: Props) {
                   void translate(event.currentTarget.value);
                 }}
               >
-                {languages?.languages
-                  .filter((code) => code === language || exists(code))
-                  .map((code) => (
-                    <option key={code} value={code}>
-                      {languageName(code)}
-                    </option>
-                  ))}
+                {versions.map((code) => (
+                  <option key={code} value={code}>
+                    {languageName(code)}
+                  </option>
+                ))}
               </select>
             </label>
           ) : null}
-          <div
-            role="tablist"
-            onBlur={(event) => {
-              if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null))
-                setFocusedLanguage('');
-            }}
-            aria-label={t('语言版本')}
-            className="language-version-tabs"
-            onKeyDown={(event) => {
-              const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
-              if (altKey || ctrlKey || metaKey || shiftKey) return;
-              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return;
-              const tabs = [
-                ...(event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>(
-                  'button:not(:disabled)',
+          {props.manageVersions && versions.length === 1 ? (
+            <strong className="language-current">{languageName(language)}</strong>
+          ) : (
+            <div
+              role="tablist"
+              onBlur={(event) => {
+                if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null))
+                  setFocusedLanguage('');
+              }}
+              aria-label={t('语言版本')}
+              className="language-version-tabs"
+              onKeyDown={(event) => {
+                const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
+                if (altKey || ctrlKey || metaKey || shiftKey) return;
+                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return;
+                const tabs = [
+                  ...(event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>(
+                    'button:not(:disabled)',
+                  ),
+                ];
+                const index = tabs.indexOf(event.target as HTMLButtonElement);
+                if (index < 0) return;
+                event.preventDefault();
+                const next =
+                  key === 'Home'
+                    ? 0
+                    : key === 'End'
+                      ? tabs.length - 1
+                      : (index + (key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+                tabs[next].focus();
+              }}
+            >
+              {versions.map(
+                (target) => (
+                  <button
+                    key={target}
+                    role="tab"
+                    tabIndex={target === ((!blocked && focusedLanguage) || language) ? 0 : -1}
+                    onFocus={() => {
+                      setFocusedLanguage(target);
+                    }}
+                    aria-selected={target === language}
+                    disabled={target !== language && blocked}
+                    className={classes({
+                      active: target === language,
+                    })}
+                    onClick={() => {
+                      target !== language && translate(target);
+                    }}
+                  >
+                    {languageName(target)}
+                  </button>
                 ),
-              ];
-              const index = tabs.indexOf(event.target as HTMLButtonElement);
-              if (index < 0) return;
-              event.preventDefault();
-              const next =
-                key === 'Home'
-                  ? 0
-                  : key === 'End'
-                    ? tabs.length - 1
-                    : (index + (key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-              tabs[next].focus();
-            }}
-          >
-            {(languages?.languages.filter((value) => value === language || exists(value)) ?? []).map(
-              (target) => (
-                <button
-                  key={target}
-                  role="tab"
-                  tabIndex={target === ((!blocked && focusedLanguage) || language) ? 0 : -1}
-                  onFocus={() => {
-                    setFocusedLanguage(target);
-                  }}
-                  aria-selected={target === language}
-                  disabled={target !== language && blocked}
-                  className={classes({
-                    active: target === language,
-                  })}
-                  onClick={() => {
-                    target !== language && translate(target);
-                  }}
-                >
-                  {languageName(target)}
-                </button>
-              ),
-            )}
-          </div>
+              )}
+            </div>
+          )}
           {!props.manageVersions && hasMissingVersion ? (
             <Action
               className="language-add-toggle"
@@ -390,14 +392,19 @@ export default function LocalizedContentContext(props: Props) {
             </label>
             <Action
               disabled={blocked || !targetLanguage}
+              tone={capabilities.enabled ? 'secondary' : 'primary'}
               className="secondary"
+              icon="pen"
               onClick={() => {
                 translate(targetLanguage);
               }}
             >
               {t('创建译文')}
             </Action>
-            <Action tone="primary"
+            <Action
+              tone={capabilities.enabled ? 'primary' : 'secondary'}
+              icon="star"
+              title={capabilities.enabled ? undefined : t('AI 翻译未配置')}
               disabled={blocked || !capabilities.enabled || !targetLanguage}
               className="primary"
               onClick={() => {
@@ -411,23 +418,11 @@ export default function LocalizedContentContext(props: Props) {
             <p role="status" className="notice">
               {t('正在生成译文，请稍候…')}
             </p>
-          ) : (
-            <p className="muted small">{t('手动译文会复制原文为草稿，请翻译后发布。')}</p>
-          )}
-          {!capabilities.enabled ? (
-            <details className="translation-setup">
-              <ContentGroupSummary>{t('AI 翻译未配置')}</ContentGroupSummary>
-              <p className="muted small">
-                {t(
-                  'AI 翻译未配置。请在服务端设置 STUDIO_AI_BASE_URL、STUDIO_AI_MODEL 和 STUDIO_AI_API_KEY，然后重启。',
-                )}
-              </p>
-            </details>
-          ) : (
+          ) : capabilities.enabled ? (
             <p className="muted small">
               {t('生成时会将已保存的标题、摘要和正文发送给配置的 AI 服务。译文存为草稿，审核后才可发布。')}
             </p>
-          )}
+          ) : null}
         </div>
       ) : null}
       {languages?.languages.length === 1 ? (

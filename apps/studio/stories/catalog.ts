@@ -24,7 +24,7 @@ for (const group of [...settingsSchemas, ...pageSettingsSchemas]) {
       ? ['title', 'description', 'extra.site.seo'].includes(field.path)
       : group.id.startsWith('page-') || supportsLanguageSettings(group.id);
     const key = group.file + '/' + field.path;
-    const source = group.title + (localized ? ' · 可按语言覆盖' : ' · 全站');
+    const source = group.title + (localized ? ' / 可按语言覆盖' : ' / 全站');
     const existing = entries.get(key);
     if (existing) {
       existing.sources.push(source);

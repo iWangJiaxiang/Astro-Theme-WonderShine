@@ -3,7 +3,6 @@ import { Action } from './design/Controls';
 import { Glass } from './glass/glass';
 import { ContentStatus, StatusBadge } from './design/StatusBadge';
 import { publicationDateLabel } from '../../shared/form-fields';
-import { ContentGroupSummary } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
 import { markdownPreview, usePreviewImages } from '../markdown-preview';
 import { stringValues, taxonomyChoices } from '../../shared/choices';
@@ -354,19 +353,17 @@ export default function ThreadDetail(props: Props) {
                     ) : null}
                   </dl>
                 </section>
-                <details className="detail-file">
-                  <ContentGroupSummary>{t('文件操作')}</ContentGroupSummary>
-                  <p>{props.path}</p>
-                  <Action tone="quiet"
+                <div className="detail-delete">
+                  <Action
+                    tone="quiet"
+                    icon="trash"
                     disabled={busy}
                     className="text-button danger"
-                    onClick={() => {
-                      setDeleting(true);
-                    }}
+                    onClick={() => setDeleting(true)}
                   >
                     {t('删除')}
                   </Action>
-                </details>
+                </div>
               </aside>
             </Glass>
           </div>

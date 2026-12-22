@@ -351,7 +351,6 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     await page.keyboard.press('Escape');
     await page.waitForSelector('.ai-assistant-dialog', { hidden: true });
 
-    await page.click('.editor-file-location > summary');
     await clickText(page, '.editor-file-actions button', '删除内容');
     await page.waitForSelector('.delete-content-dialog[open] .delete-content-confirm:not(:disabled)');
     await expireSession(page);

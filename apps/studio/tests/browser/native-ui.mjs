@@ -534,7 +534,7 @@ try {
     await page.reload({waitUntil:'networkidle0'});
     if (id !== profile.id) {
       await heading('今天，写点什么？');
-      await click('切换工作区');
+      await click('设置'); await click('切换工作区');
     }
     await heading('连接创作工作区');
     await page.click('.archived-workspaces summary');
@@ -617,7 +617,7 @@ try {
   console.log('PASS: thread return, continue editing, save and return, discard and return.');
   await click('工作区同步'); await page.waitForSelector('.workspace-status-grid');
   assert.equal(await page.$$eval('button', buttons => buttons.find(b => b.textContent.trim() === '同步 Git').disabled), true, 'local repository without a remote disables sync');
-  await click('切换工作区'); await heading('连接创作工作区');
+  await click('设置'); await click('切换工作区'); await heading('连接创作工作区');
   assert.equal(await page.$('.studio-shell'), null, 'switch tears down the previous App before choosing another workspace');
   assert.equal(await page.$$('.workspace-record').then(records => records.length), 3, 'local, clone and service records coexist');
   await page.click(`[data-workspace-id="${profile.id}"] > button`);
@@ -643,12 +643,13 @@ try {
   await heading('离线文章示例'); await page.waitForSelector('.markdown-source');
   await page.focus('.markdown-source'); await page.$eval('.markdown-source', element => element.select());
   await page.type('.markdown-source', '# Native UI saved\n\nOffline source editing.\n');
-  await click('切换工作区');
+  const switchAccount = '.sidebar-bottom button[aria-label="退出登录"]';
+  await page.click(switchAccount);
   await answerStudioPrompt(page, false);
   assert.ok(await page.$('.markdown-source'), 'cancelled dirty-workspace switch keeps the editor mounted');
   writeGate = new Promise(resolve => { releaseWrite = resolve; });
   await click('本地保存');
-  await page.waitForFunction(() => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === '切换工作区')?.disabled);
+  await page.waitForSelector(switchAccount + ':disabled');
   assert.ok(await page.$('.markdown-source'), 'pending writes block switching without unmounting the editor');
   releaseWrite(); await page.waitForSelector('.notice.success');
   const savedArticle = await fs.readFile(join(root, 'content/articles/example/index.md'), 'utf8');
@@ -809,7 +810,7 @@ try {
   await screenshot('workspace-desktop'); await auditNativePage('workspace'); await noOverflow('desktop workspace');
   await setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }); await screenshot('workspace-mobile'); await noOverflow('mobile workspace');
   await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
-  await click('客户端 API 设置'); await heading('客户端 API 设置');
+  await click('设置'); await heading('设置');
   await page.waitForSelector('.native-ai-settings form');
   const fillSetting = async (label, value) => {
     const input = await page.evaluateHandle(label => [...document.querySelectorAll('.native-ai-settings label')].find(node => node.querySelector('span')?.textContent === label)?.querySelector('input'), label);
@@ -839,16 +840,16 @@ try {
   await screenshot('api-settings-desktop'); await auditNativePage('api-settings');
   await setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }); await screenshot('api-settings-mobile'); await noOverflow('mobile API settings');
   await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
-  await page.select('.language-switcher select', 'en'); await heading('Client API settings');
+  await page.select('.language-switcher select', 'en'); await heading('Settings');
   assert.match(await page.$eval('.native-ai-settings .notice.success', node => node.textContent), /Local configuration saved/, 'existing feedback follows the selected language');
   await screenshot('api-settings-en-desktop'); await noOverflow('English API settings');
   await setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }); await screenshot('api-settings-en-mobile'); await noOverflow('English mobile API settings');
   await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
-  await page.select('.language-switcher select', 'zh-CN'); await heading('客户端 API 设置');
+  await page.select('.language-switcher select', 'zh-CN'); await heading('设置');
   await click('清除密钥'); await page.waitForFunction(() => document.querySelector('.native-ai-settings')?.textContent.includes('尚未配置密钥'));
   await restartNativeFixture();
   await heading('今天，写点什么？');
-  await click('客户端 API 设置'); await page.waitForSelector('.native-ai-settings form');
+  await click('设置'); await page.waitForSelector('.native-ai-settings form');
   assert.equal(await page.$eval('.native-ai-settings input[type="url"]', input => input.value), 'http://127.0.0.1:18361/v1');
   assert.ok(await page.$eval('.native-ai-settings', node => node.textContent.includes('尚未配置密钥')));
   const logout = '#studio-navigation .sidebar-bottom button[aria-label="退出登录"]';
@@ -965,7 +966,7 @@ try {
       assert.equal(workspace.url, provider === 'GitHub' ? githubRemote : cnbRemote);
       assert.equal(workspace.branch, provider === 'GitHub' ? 'main' : 'release/blog');
       assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('oauth-fixture-token')), false);
-      await click('切换工作区');
+      await click('设置'); await click('切换工作区');
       await heading('连接创作工作区');
       await click('选择工作区');
     }
@@ -1163,7 +1164,7 @@ try {
   await page.waitForFunction(() => document.querySelector('.home-grid')?.textContent.includes('Local refresh without a commit'));
   assert.equal(phoneGit('log', '-1', '--format=%s'), 'Quick sync fixture');
   await fs.writeFile(join(phoneRepo, syncArticle), syncBody);
-  await click('切换工作区'); await heading('连接创作工作区');
+  await click('设置'); await click('切换工作区'); await heading('连接创作工作区');
   assert.equal(await page.$('.studio-shell'), null, 'Explicit switching leaves the chooser open');
   await click('添加工作区');
   assert.equal(await page.$eval(submoduleOption, input => input.ariaChecked === 'true'), false);

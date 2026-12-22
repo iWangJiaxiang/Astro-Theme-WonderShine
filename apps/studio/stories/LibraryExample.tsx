@@ -6,6 +6,8 @@ import {
 } from '../src/components';
 import { useState } from 'react';
 import type { ArticleSummary } from '../shared/types';
+import { setMediaResolver } from '../shared/media';
+import { articleExamples, exampleImage } from './studio-fixture';
 import { session, setApiTransport } from '../src/api';
 import { locale, setLocale } from '../src/i18n';
 import type { LibraryKind } from '../src/library-state';
@@ -38,7 +40,7 @@ function examples(kind: LibraryKind, longTitle: boolean) {
           kind === 'collection'
             ? folder + '/_index' + suffix
             : 'content/' + kind + 's/note-' + number + '/index' + suffix,
-        title: title + ' · ' + number,
+        title: title + ' / ' + number,
         kind,
         lang,
         draft: index % 4 === 1,
@@ -48,8 +50,17 @@ function examples(kind: LibraryKind, longTitle: boolean) {
         updated: index === 2 ? '2026-11-29' : undefined,
         weight: number,
       };
+      const article = articleExamples[index];
+      if (kind === 'article' && article) {
+        item.title = title;
+        item.cover = article.cover;
+        item.availableLanguages = ['zh-CN', 'en'];
+        item.tags = article.tags;
+        item.categories = article.categories;
+        if (lang === 'zh-CN') item.description = article.description;
+      }
       if (longTitle && !index) {
-        item.title = '多语言站点迁移手记 · 从旧版目录整理到新的内容结构，以及保留历史链接的几个细节';
+        item.title = '多语言站点迁移手记 / 从旧版目录整理到新的内容结构，以及保留历史链接的几个细节';
         item.tags = ['设计', 'a-tag-with-an-unusually-long-unbroken-name', '摄影', '旅行', '书', '日记'];
       }
       if (index === 3) item.error = '内容格式异常，请打开检查';
@@ -59,7 +70,7 @@ function examples(kind: LibraryKind, longTitle: boolean) {
         entries.push({
           ...item,
           path: folder + '/one' + suffix,
-          title: '第一章 · 初见',
+          title: '第一章 / 初见',
           layout: 'collection-content',
           render: true,
         });
@@ -75,6 +86,7 @@ export function prepareLibrary(kind: LibraryKind, mode = 'normal') {
   const previousSession = session.value;
   const previousSaving = saveContext.value;
   const previousLocale = locale.value;
+  setMediaResolver(exampleImage);
   if (mode === 'english') setLocale('en');
   setApiTransport(async (address, options) => {
     const url = new URL(address, 'https://studio.example');
@@ -130,6 +142,7 @@ export function prepareLibrary(kind: LibraryKind, mode = 'normal') {
     session.value = previousSession;
     setLocale(previousLocale);
     setApiTransport();
+    setMediaResolver();
   };
 }
 

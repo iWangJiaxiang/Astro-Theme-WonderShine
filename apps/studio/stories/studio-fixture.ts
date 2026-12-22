@@ -25,14 +25,51 @@ const titles: Record<keyof typeof paths, string> = {
   topic: '沿途见闻',
   collection: '旅行笔记',
   series: '岛屿日记',
-  chapter: '第一章 · 码头',
+  chapter: '第一章 / 码头',
   page: '关于我',
   shortcode: '订阅更新',
-  long: '长标题与窄屏检查 · 从码头到旧灯塔的完整路线 ' + 'CoastalWalkingJournal'.repeat(4),
+  long: '长标题与窄屏检查 / 从码头到旧灯塔的完整路线 ' + 'CoastalWalkingJournal'.repeat(4),
   review: 'The first ferry at daybreak',
 };
 
 const date = '2026-06-01T08:30:00+08:00';
+export const articleExamples: ArticleSummary[] = [
+  {
+    title: '在潮水退去之前',
+    path: 'content/articles/tide/index.md',
+    date: '2026-11-27',
+    cover: '/img/coast.webp',
+    description: '跟着渔船走到港口尽头，记下清晨海岸的第一缕光。',
+    categories: ['旅行'],
+    tags: ['海边', '摄影'],
+    kind: 'article',
+    lang: 'zh-CN',
+    draft: false,
+  },
+  {
+    title: '旧城的公共空间',
+    path: 'content/articles/old-town/index.md',
+    date: '2026-11-26',
+    cover: '/img/hills.svg',
+    description: '从河堤到街角，重新认识老街区里的公园与广场。',
+    categories: ['观察'],
+    tags: ['城市', '设计'],
+    kind: 'article',
+    lang: 'zh-CN',
+    draft: true,
+  },
+  {
+    title: '一人工作室的周末',
+    path: 'content/articles/weekend/index.md',
+    date: '2026-11-25',
+    description: '周六整理照片，周日出门散步。',
+    categories: ['生活'],
+    tags: ['工作室'],
+    kind: 'article',
+    lang: 'zh-CN',
+    draft: false,
+  },
+];
 const content = Object.entries(paths).map(([key, path]): ArticleSummary => {
   const kind =
     key === 'thread' || key === 'topic'
@@ -52,17 +89,31 @@ const content = Object.entries(paths).map(([key, path]): ArticleSummary => {
     categories: [],
     lang: key === 'review' ? 'en' : 'zh-CN',
     id: key === 'topic' ? 'field-notes' : undefined,
+    description: key === 'article' ? '一段关于早班渡船、旧灯塔和海边小镇的记录。' : undefined,
+    availableLanguages: key === 'article' || key === 'review' ? ['zh-CN', 'en'] : undefined,
   };
-});
+}).concat(articleExamples);
 
 export const landscape = new URL('../src/assets/hills.svg', import.meta.url).href;
+const coast = new URL('../src/assets/coast.webp', import.meta.url).href;
+export function exampleImage(path: string) {
+  return path === 'public/img/coast.webp' ? coast : landscape;
+}
 const mediaItems = ['spring', 'summer', 'autumn', 'winter'].map((season) => {
   const directory = 'public/img/city/' + season;
   const name = season + '-hills.svg';
   return { directory, name, path: directory + '/' + name, mime: 'image/svg+xml', size: 3768 };
 });
 
-function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<string, string>, photos: boolean): ApiTransport {
+mediaItems.unshift({
+  directory: 'public/img',
+  name: 'coast.webp',
+  path: 'public/img/coast.webp',
+  mime: 'image/webp',
+  size: 458836,
+});
+
+function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<string, string>, photos: boolean, nativeAi: boolean): ApiTransport {
   const uploads: MediaItem[] = showMedia ? [...mediaItems] : [];
   if (photos) {
     for (const name of ['spring.jpg', 'summer.png', 'autumn.jpeg']) {
@@ -80,9 +131,21 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
   }
   let revision = 1;
   let compacted = false;
+  let configuration = {
+    baseUrl: 'https://api.example.com/v1', model: 'gpt-4.1', imageModel: 'gpt-image-1', imageSize: 'auto', hasKey: true,
+  };
   return async (address, options) => {
     const url = new URL(address, 'https://studio.example');
     const path = url.searchParams.get('path');
+    if (nativeAi && url.pathname === '/native-ai') {
+      if (options.method === 'DELETE') configuration.hasKey = false;
+      if (options.method === 'PUT') {
+        const { baseUrl, model, imageModel, imageSize, apiKey } = JSON.parse(String(options.body));
+        const hasKey = !!apiKey || (configuration.baseUrl === baseUrl && configuration.hasKey);
+        configuration = { baseUrl, model, imageModel, imageSize, hasKey };
+      }
+      return Response.json(configuration);
+    }
     if (options.method === 'PUT' && url.pathname === '/document') {
       if (failSave) return Response.json({ error: '保存失败，请保留当前更改并重试。' }, { status: 503 });
       return Response.json({ revision: String(++revision), message: '演示保存完成' });
@@ -167,6 +230,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
           mode: 'local',
           workspace: true,
           quickSync: true,
+          nativeAi,
           gitMaintenance: true,
           saveScope: 'storybook',
           saveCapabilities: { modes: ['local'] },
@@ -203,9 +267,9 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
           body,
           metadata: {
             title: item?.title,
-            description: '一段关于早班渡船、旧灯塔和海边小镇的记录。',
-            date,
-            draft: true,
+            description: item?.description || '一段关于早班渡船、旧灯塔和海边小镇的记录。',
+            date: item?.date ?? date,
+            draft: item?.draft ?? true,
             layout: path === paths.page ? 'about' : 'empty',
             extra: path === paths.review ? { ai_translation: true, translation_reviewed: false } : {},
           },
@@ -221,23 +285,46 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
         values['post.tags'] = [
           { id: 'ferry', name: '渡船' },
           { id: 'coast', name: '海岸线' },
-          { id: 'journal', name: '沿途记录与海边小镇的见闻 · FieldNotesFromTheCoast' },
+          { id: 'journal', name: '沿途记录与海边小镇的见闻 / FieldNotesFromTheCoast' },
         ];
         values['post.categories'] = [{ id: 'travel', name: '旅行' }];
+      }
+      if (schema.id === 'friends') {
+        values.groups = [
+          {
+            display_name: '独立博客',
+            description: '记录日常和旅行的朋友们',
+            display_style: 'beautify',
+            links: [
+              { display_name: '潮汐笔记', url: 'https://tide.example.com', description: '记录海边生活与旅行见闻。' },
+              { display_name: '山间来信', url: 'https://hills.example.com', description: '山野、植物与四季。' },
+              { display_name: '木棉与风', url: 'https://kapok.example.com', description: '写给城市的散文。' },
+            ],
+          },
+          {
+            display_name: '设计与开发',
+            description: '',
+            display_style: 'default',
+            links: [
+              { display_name: '留白工作室', url: 'https://space.example.com', description: '产品设计手记。' },
+              { display_name: '前端开发与开源工具实践周刊', url: 'https://tools.example.com/notes/weekly', description: '' },
+            ],
+          },
+        ];
       }
       if (schema.id === 'navigation') {
         values['menu.nav_menu'] = [
           {
             name: '文章',
             menus: [
-              { name: '全部文章', url: '/articles/', icon: 'article', target: '_self' },
-              { name: '分类', url: '/categories/', icon: 'folder', target: '_self' },
-              { name: '标签', url: '/tags/', icon: 'tag', target: '_self' },
-              { name: '专栏', url: '/collections/', icon: 'book', target: '_self' },
+              { name: '全部文章', href: '/articles/', icon: 'icon-book', target: '_self' },
+              { name: '分类', href: '/categories/', icon: 'icon-folder', target: '_self' },
+              { name: '标签', href: '/tags/', icon: 'icon-tag', target: '_self' },
+              { name: '专栏', href: '/collections/', icon: 'icon-book', target: '_self' },
             ],
           },
-          { name: '动态', url: '/threads/', icon: 'note', target: '_self' },
-          { name: '关于', url: '/about/', icon: 'user', target: '_self' },
+          { name: '动态', href: '/threads/', icon: 'icon-home', target: '_self' },
+          { name: '关于', href: '/about/', icon: 'icon-user', target: '_self' },
         ];
       }
       return Response.json({ ...schema, values, revision: String(revision) });
@@ -246,11 +333,11 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
   };
 }
 
-export function prepareStudio(failSave = false, showMedia = false, photos = false) {
+export function prepareStudio(failSave = false, showMedia = false, photos = false, nativeAi = false) {
   const images = new Map<string, string>();
-  setApiTransport(exampleTransport(failSave, showMedia, images, photos));
-  setMediaResolver(path => images.get(path) ?? landscape);
-  if (showMedia) setMediaImageLoader(async item => images.get(item.path) ?? landscape);
+  setApiTransport(exampleTransport(failSave, showMedia, images, photos, nativeAi), nativeAi);
+  setMediaResolver(path => images.get(path) ?? exampleImage(path));
+  if (showMedia) setMediaImageLoader(async item => images.get(item.path) ?? exampleImage(item.path));
   const previousSaveContext = saveContext.value;
   const previousSession = session.value;
   session.value = {

@@ -2,6 +2,7 @@ import { IconButton } from '@radix-ui/themes';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../i18n';
 import { Action } from '../../components/design/Controls';
+import { ImageAction } from '../../components/design/EditorControls';
 import Modal from '../../components/Modal';
 import Icon from '../../components/Icon';
 import styles from './MarkdownSource.module.css';
@@ -14,7 +15,8 @@ type Props = {
   placeholder: string;
   busy: boolean;
   onChange(value: string): void;
-  onImage(): void;
+  attachPhotos?: boolean;
+  onImage(files?: File[]): void;
 };
 
 const formats = [
@@ -33,7 +35,7 @@ function fitContent(field: HTMLTextAreaElement) {
   field.scrollTop = scrollTop;
 }
 
-export function MarkdownSource({ attach, value, embedded, label, placeholder, busy, onChange, onImage }: Props) {
+export function MarkdownSource({ attach, value, embedded, label, placeholder, busy, attachPhotos, onChange, onImage }: Props) {
   const t = useTranslation();
   const composing = useRef(false);
   const source = useRef<HTMLTextAreaElement | null>(null);
@@ -126,10 +128,7 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
           aria-label={t(title)} onClick={() => format(prefix, suffix)}>
           <Icon name={icon} size={19} />
         </IconButton>)}
-      <IconButton type="button" color="gray" variant="ghost" disabled={busy}
-        aria-label={t('从仓库选择图片插入正文')} onClick={onImage}>
-        <Icon name="image" size={19} />
-      </IconButton>
+      <ImageAction mode="source" keyboard busy={busy} attachPhotos={attachPhotos} onImage={onImage} />
       <IconButton data-dismiss-keyboard type="button" variant="ghost" aria-label={t('收起键盘')}
         onClick={event => { source.current?.blur(); event.currentTarget.blur(); }}>
         <Icon name="keyboardHide" size={19} />

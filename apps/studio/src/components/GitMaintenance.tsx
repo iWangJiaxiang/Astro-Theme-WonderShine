@@ -67,7 +67,7 @@ export default function GitMaintenance() {
         <p className="muted small">{t('需要联网核对分支，且所有修改都已提交并推送。重新打包需要临时磁盘空间。')}</p>
         {review && (
           <>
-            <p className="git-branch">{t('分支')} <strong>{review.branch}</strong> · <code>{review.head.slice(0, 10)}</code></p>
+            <p className="git-branch">{t('分支')} <strong>{review.branch}</strong> <code>{review.head.slice(0, 10)}</code></p>
             {result ? (
               <dl className="workspace-status-grid">
                 <div><dt>{t('瘦身前')}</dt><dd>{formatBytes(result.beforeBytes)}</dd></div>

@@ -80,8 +80,11 @@ function MenuExample() {
 export const Menu: Story = { name: '菜单与搜索', render: () => <MenuExample /> };
 
 function DisclosureExample() {
+  const [groups, setGroups] = useState<Json>([
+    { display_name: '独立博客', links: [{ display_name: '潮汐笔记', url: 'https://tide.example.com' }] },
+  ]);
   const [menu, setMenu] = useState<Json>([
-    { name: '探索', menus: [{ name: '时间线', url: '/timeline/' }] },
+    { name: '探索', menus: [{ name: '时间线', href: '/timeline/' }] },
   ]);
   const [open, setOpen] = useState(false);
   return (
@@ -103,6 +106,7 @@ function DisclosureExample() {
       <ContentGroupToggle expanded={open} aria-controls="sample-panel" onClick={() => setOpen(!open)}>
         更多属性
       </ContentGroupToggle>
+      <ValueEditor name="groups" label="友链分组" value={groups} onChange={setGroups} />
       <div id="sample-panel" hidden={!open}>
         <ValueEditor name="menu.nav_menu" label="顶部导航" value={menu} onChange={setMenu} />
       </div>
@@ -185,7 +189,7 @@ function SaveExample() {
   const [draft, setDraft] = useState('我的博客');
   return (
     <div className="spec-stack">
-      <TaskHeader title="基本信息" scope="示例 · 变更仅保存在本次演示中" />
+      <TaskHeader title="基本信息" scope="示例 / 变更仅保存在本次演示中" />
       <label className="field">
         站点名称
         <input value={draft} onChange={(event) => setDraft(event.target.value)} />
@@ -197,7 +201,7 @@ function SaveExample() {
         disabled={!draft.trim() || draft === saved}
         onSave={() => setSaved(draft)}
       />
-      <p role="status">{draft === saved ? '已保存到演示工作区' : '尚未保存'} · 线上内容没有变化</p>
+      <p role="status">{draft === saved ? '已保存到演示工作区' : '尚未保存'} / 线上内容没有变化</p>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { configureSaving } from '../src/save-preferences';
 import { MediaCleanup } from '../src/features/MediaCleanup';
 import {
   Action,
@@ -19,12 +20,20 @@ import './studio.css';
 const meta = {
   title: 'Editors/Studio',
   beforeEach(context) {
-    return prepareStudio(context.parameters.failSave === true, context.parameters.showMedia === true, context.parameters.photos === true);
+    const cleanup = prepareStudio(
+      context.parameters.failSave === true,
+      context.parameters.showMedia === true,
+      context.parameters.photos === true,
+    );
+    if (context.parameters.publishThread) {
+      configureSaving('storybook', { modes: ['local'] }, true, 'https://studio.example', 'storybook');
+    }
+    return cleanup;
   },
   decorators: [
     (Story) => (
       <main className="main-content editor-example">
-        <p className="muted">演示工作区 · 保存仅模拟响应，草稿可能留在此浏览器。</p>
+        <p className="muted">演示工作区 / 保存仅模拟响应，草稿可能留在此浏览器。</p>
         <Story />
       </main>
     ),
@@ -34,7 +43,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 function documentStory(key: keyof typeof paths, name: string): Story {
-  return { name, render: () => <DocumentEditor key={key} path={paths[key]} /> };
+  return {
+    name,
+    parameters: { showMedia: true, publishThread: key === 'thread' },
+    render: () => <DocumentEditor key={key} path={paths[key]} />,
+  };
 }
 
 function PanelWidthExample() {
@@ -59,21 +72,21 @@ function PanelWidthExample() {
 }
 
 export const Cover: Story = {
-  name: '封面生成 · 模板、图层与导出',
+  name: '封面生成 / 模板、图层与导出',
   render: () => <CoverGenerator />,
 };
 export const NarrowCover: Story = {
-  name: '封面生成 · 窄屏图层编辑',
+  name: '封面生成 / 窄屏图层编辑',
   render: () => <div style={{ maxWidth: 320 }}><CoverGenerator /></div>,
 };
 export const CoverError: Story = {
-  name: '封面生成 · 上传失败与恢复',
+  name: '封面生成 / 上传失败与恢复',
   parameters: { failSave: true },
   render: () => <CoverGenerator />,
 };
 
 export const PanelWidth: Story = {
-  name: '文章 · 编辑区宽度切换',
+  name: '文章 / 编辑区宽度切换',
   render: () => <PanelWidthExample />,
 };
 function ImagePickerExample() {
@@ -89,19 +102,19 @@ function ImagePickerExample() {
 }
 
 export const ImagePicker: Story = {
-  name: '图片选择 · 本地上传与链接导入',
+  name: '图片选择 / 本地上传与链接导入',
   parameters: { showMedia: true },
   render: () => <ImagePickerExample />,
 };
 
 export const PhotoOptimization: Story = {
-  name: '照片优化 · 多选与压缩',
+  name: '照片优化 / 多选与压缩',
   parameters: { showMedia: true, photos: true },
   render: () => <MediaCleanup optimize />,
 };
 
 export const MediaFolders: Story = {
-  name: '媒体库 · 多级目录与缩略图',
+  name: '媒体库 / 多级目录与缩略图',
   parameters: { showMedia: true },
   render: () => (
     <div style={{ maxWidth: 490 }}>
@@ -138,14 +151,14 @@ function LazyImagesExample() {
   );
 }
 export const LazyImages: Story = {
-  name: '媒体库 · 滚动加载图片',
+  name: '媒体库 / 滚动加载图片',
   render: () => <LazyImagesExample />,
 };
 const articleCover = new URL('../src/assets/coast.webp', import.meta.url).href;
 
 function LongArticle() {
   const sections = Array.from({ length: 16 }, (_, index) =>
-    `## 航程记录 · ${index + 1}
+    `## 航程记录 / ${index + 1}
 
 船缓缓驶入港口，第一班渡船正要离岸。
 
@@ -169,38 +182,48 @@ function LongArticle() {
 }
 
 export const LongArticleBody: Story = {
-  name: '长文 · 正文与属性联动滚动',
+  name: '长文 / 正文与属性联动滚动',
   render: () => <LongArticle />,
 };
 export const MobileWriting: Story = {
-  name: '手机写作 · 长文与格式工具栏',
+  name: '手机写作 / 长文与格式工具栏',
   render: () => <LongArticle />,
   globals: { viewport: { value: '320', isRotated: false } },
 };
-export const Article = documentStory('article', '文章 · 正文与属性');
-export const QuickThread: Story = { name: '动态 · 本机照片与单条发布', render: () => <ThreadComposer /> };
+export const Article = documentStory('article', '文章 / 正文与属性');
+export const QuickThread: Story = {
+  name: '动态图片来源与单条发布',
+  parameters: { showMedia: true, publishThread: true },
+  render: () => <ThreadComposer />,
+};
 export const MobileThread: Story = {
-  name: '动态 · 窄屏',
+  name: '窄屏动态图片菜单',
+  parameters: { showMedia: true, publishThread: true },
   render: () => <div style={{ maxWidth: 320 }}><ThreadComposer /></div>,
 };
+export const ImageUploadError: Story = {
+  name: '文章图片上传失败与重试',
+  parameters: { showMedia: true, failSave: true },
+  render: () => <DocumentEditor path={paths.article} />,
+};
 export const ThreadSaveError: Story = {
-  name: '动态 · 保存失败',
+  name: '动态 / 保存失败',
   parameters: { failSave: true },
   render: () => <ThreadComposer />,
 };
 
-export const Thread = documentStory('thread', '动态 · 独立编辑');
-export const Detail: Story = { name: '动态 · 阅读与编辑', render: () => <ThreadPreview /> };
+export const Thread = documentStory('thread', '动态 / 独立编辑');
+export const Detail: Story = { name: '动态 / 阅读与编辑', render: () => <ThreadPreview /> };
 export const Topic = documentStory('topic', '话题');
-export const Collection = documentStory('collection', '合集 · 栏目');
-export const Series = documentStory('series', '合集 · 系列');
-export const Chapter = documentStory('chapter', '合集 · 章节');
-export const Page = documentStory('page', '页面 · 正文和模板');
-export const Shortcode = documentStory('shortcode', '页面 · shortcode 保护');
+export const Collection = documentStory('collection', '合集 / 栏目');
+export const Series = documentStory('series', '合集 / 系列');
+export const Chapter = documentStory('chapter', '合集 / 章节');
+export const Page = documentStory('page', '页面 / 正文和模板');
+export const Shortcode = documentStory('shortcode', '页面 / shortcode 保护');
 export const LongTitle = documentStory('long', '长标题与窄屏');
 export const Translation = documentStory('review', '译文审核');
 export const SaveError: Story = {
-  name: '长文保存失败 · 保留输入',
+  name: '长文保存失败 / 保留输入',
   render: () => <LongArticle />,
   parameters: { failSave: true },
 };
@@ -236,4 +259,4 @@ function ToolbarExample() {
   );
 }
 
-export const Toolbar: Story = { name: '编辑工具栏 · 模式与字数', render: () => <ToolbarExample /> };
+export const Toolbar: Story = { name: '编辑工具栏 / 模式与字数', render: () => <ToolbarExample /> };

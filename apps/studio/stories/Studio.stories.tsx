@@ -24,7 +24,7 @@ const content = {
   thread: ['动态', 'content/threads/', '编辑短文、关联话题与文章。标题可选，发布前检查时间。'],
   topic: ['话题', 'content/topics/', '话题有独立介绍。关联时匹配文稿语言，与文章分类分开管理。'],
   collection: ['合集', 'content/collections/', '依次进入栏目、系列和章节。先选择父级，再创建下一级。'],
-  media: ['媒体库', 'public/ · src/assets/ · 文稿目录', '上传会单独保存文件。选择图片后，仍需保存使用它的文稿。'],
+  media: ['媒体库', 'public/ / src/assets/ / 文稿目录', '上传会单独保存文件。选择图片后，仍需保存使用它的文稿。'],
   page: ['全部页面', 'content/pages/', '普通页面编辑正文。选择模板页面后进入对应的共享组件设置。'],
   workspace: ['工作区与发布', 'Git 工作区', '先保存到工作区，再核对待发送文件和目标分支。推送成功后还需等待部署。'],
   account: ['账号与调试', '当前会话', '查看身份、打开调试日志或退出登录。'],
@@ -45,7 +45,7 @@ function FieldList({ fields }: { fields: CatalogEntry[] }) {
       return <details key={entry.file + entry.path}>
         <ContentGroupSummary>
           <strong>{entry.label}</strong>
-          <span className="spec-scope">{entry.file === 'Markdown' ? '内容编辑器' : parent?.label} · {fieldScope(entry)}</span>
+          <span className="spec-scope">{entry.file === 'Markdown' ? '内容编辑器' : parent?.label} / {fieldScope(entry)}</span>
           <code>{entry.path}</code>
         </ContentGroupSummary>
         <p>{entry.hint}</p>
@@ -68,7 +68,7 @@ function Catalog() {
       .join(' ').toLowerCase().includes(query.trim().toLowerCase());
   });
   return <main className="spec-page">
-    <TaskHeader title="配置索引" scope="新菜单归属 · 展开查看现有入口和文件" />
+    <TaskHeader title="配置索引" scope="新菜单归属 / 展开查看现有入口和文件" />
     <p>共 {studioFields.length} 个独立表单字段，{metadata.length} 个文稿属性。结构化列表按容器计，文件配置取自主题默认值、演示站和渲染器。</p>
     <SearchField
       label="搜索配置"
@@ -126,16 +126,16 @@ function Studio({ start = 'home' }: { start?: Destination }) {
       </div>
       <main ref={focus} tabIndex={-1} className="spec-page">
         {current === 'home' ? <>
-          <TaskHeader title="工作台" scope="个人博客 · 简体中文">
+          <TaskHeader title="工作台" scope="个人博客 / 简体中文">
             <Action tone="primary" icon="plus" onClick={() => setCreating(true)}>新建内容</Action>
           </TaskHeader>
           <div className="spec-grid">
             <section>
               <h2>继续创作</h2>
               <div className="card">
-                <TaskRow title="留一个地方，安放想法" detail="文章 · 今天 10:32" status="草稿" onClick={() => navigate('article')} />
-                <TaskRow title="河畔散步" detail="动态 · 昨天 16:45" status="需要检查" onClick={() => navigate('thread')} />
-                <TaskRow title="使用手册" detail="合集 · 3 个章节" onClick={() => navigate('collection')} />
+                <TaskRow title="留一个地方，安放想法" detail="文章 / 今天 10:32" status="草稿" onClick={() => navigate('article')} />
+                <TaskRow title="河畔散步" detail="动态 / 昨天 16:45" status="需要检查" onClick={() => navigate('thread')} />
+                <TaskRow title="使用手册" detail="合集 / 3 个章节" onClick={() => navigate('collection')} />
               </div>
             </section>
             <section>
@@ -153,7 +153,7 @@ function Studio({ start = 'home' }: { start?: Destination }) {
             <TaskRow title="博客外观" detail="为读者设置主题色、字体和显示效果" onClick={() => navigate('style')} />
           </div>
         </> : <>
-          <TaskHeader title={destination.label} scope={task?.[1] || '菜单方案 · 归属与影响范围'} />
+          <TaskHeader title={destination.label} scope={task?.[1] || '菜单方案 / 归属与影响范围'} />
           {task && <p>{task[2]}</p>}
           {current === 'page' && <div className="card">{destinations.filter(item =>
             ['about', 'friends', 'equipment', 'music', 'wechat', 'sidebar'].includes(item.id)).map(item =>
@@ -180,6 +180,6 @@ function Studio({ start = 'home' }: { start?: Destination }) {
 export const Workbench: Story = { name: '工作台与菜单方案', render: () => <Studio /> };
 export const Inventory: Story = { name: '主题与内容配置索引', render: () => <Catalog /> };
 export const Mobile: Story = {
-  name: '手机 · 页面与布局', globals: { viewport: { value: '390', isRotated: false } },
+  name: '手机 / 页面与布局', globals: { viewport: { value: '390', isRotated: false } },
   render: () => <Studio start="page" />,
 };

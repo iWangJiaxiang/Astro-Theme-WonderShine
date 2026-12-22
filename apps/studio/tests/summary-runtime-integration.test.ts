@@ -94,8 +94,8 @@ test('injected runtime shares one observer with native AI and content transport'
   t.after(async () => runtime.dispose());
   const ai = new NativeAiController(runtime.repository, async () => Response.json({ choices: [{ finish_reason: 'stop', message: {
     content: JSON.stringify({ title: 'AI translated', description: '', body: 'Translated body' }),
-  } }] }), { getItem: () => null, setItem: () => {} }, scope);
-  ai.configure({ baseUrl: 'https://ai.example/v1', model: 'fixture', imageModel: '', imageSize: '1024x1024', apiKey: 'fixture' });
+  } }] }), { getItem: () => null, setItem: () => {} }, scope, { read: async () => null, write: async () => {} });
+  await ai.configure({ baseUrl: 'https://ai.example/v1', model: 'fixture', imageModel: '', imageSize: '1024x1024', apiKey: 'fixture' });
   const request = native(repository, runtime, ai);
   await request('/content');
   const source = (await repository.read(path))!;
@@ -123,8 +123,8 @@ test('real native AI partial repository failure cannot retain a stale summary', 
   t.after(async () => runtime.dispose());
   const ai = new NativeAiController(runtime.repository, async () => Response.json({ choices: [{ finish_reason: 'stop', message: {
     content: JSON.stringify({ title: 'Persisted before failure', description: '', body: 'Translated body' }),
-  } }] }), { getItem: () => null, setItem: () => {} }, scope);
-  ai.configure({ baseUrl: 'https://ai.example/v1', model: 'fixture', imageModel: '', imageSize: '1024x1024', apiKey: 'fixture' });
+  } }] }), { getItem: () => null, setItem: () => {} }, scope, { read: async () => null, write: async () => {} });
+  await ai.configure({ baseUrl: 'https://ai.example/v1', model: 'fixture', imageModel: '', imageSize: '1024x1024', apiKey: 'fixture' });
   const request = native(repository, runtime, ai);
   await request('/content');
   const write = repository.writeBatch.bind(repository);

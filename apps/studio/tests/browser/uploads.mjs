@@ -474,7 +474,9 @@ export async function checkUploads({ page, base, theme, articleFolder, screensho
   await click('使用这张图片');
   assert.equal(await page.$eval('[name="extra.cover"]', el => el.value), 'cover-upload.png');
   await page.$eval('.markdown-source', el => { el.focus(); el.setSelectionRange(el.value.length, el.value.length); });
-  await click('图片'); await page.waitForSelector('dialog.media-dialog[open]');
+  await page.click('.editor-image');
+  await page.locator('.image-source-menu [role=menuitem]:first-child').click();
+  await page.waitForSelector('dialog.media-dialog[open]');
   await disclosureState(filterDisclosure, true);
   await revealField(page, 'dialog.media-dialog[open] button[name="media-source"]');
   assert.match(await page.$eval(`${filterDisclosure} > summary`, node => node.textContent), /图片来源.*全部.*文件夹.*全部文件夹/, 'document picker summary describes both active source and folder');

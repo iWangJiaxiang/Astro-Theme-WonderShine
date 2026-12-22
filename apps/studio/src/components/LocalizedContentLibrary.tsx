@@ -82,7 +82,7 @@ export default function LocalizedContentLibrary(props: Props) {
     const parts = [props.kind === 'topic' ? t('创建于') + ' ' + date : date];
     if (props.kind === 'topic' && item.updated && displayDate(item.updated) !== date)
       parts.push(t('资料更新于') + ' ' + displayDate(item.updated));
-    return parts.filter(Boolean).join(' · ');
+    return parts.filter(Boolean).join(' ');
   }
   function displayDate(value: string) {
     return publicationDateLabel(value, locale.value, languages?.timezone);

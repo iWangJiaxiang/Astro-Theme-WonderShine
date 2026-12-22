@@ -1,35 +1,85 @@
-import { PageActions } from '../navigation-refresh';
+import type { ReactNode } from 'react';
 import { blogStyleFields } from '../../shared/settings';
-import { Action, FormField, SettingsSection, Toast } from '../components';
+import { NativeAiSettings } from '../../platform/NativeAiSettings';
+import { pendingMutations } from '../api';
+import {
+  Action,
+  ContentGroupSummary,
+  DebugSettings,
+  FormField,
+  LanguageSwitcher,
+  SettingsSection,
+  Toast,
+} from '../components';
 import { useTranslation } from '../i18n';
 import { schemePath } from './appearance';
 import { useAppearance } from './StudioTheme';
 
-export function ThemeSwitch() {
-  const t = useTranslation();
-  const { dark, change } = useAppearance();
-  return <Action tone="quiet" icon={dark ? 'sun' : 'moon'} className="theme-switch" aria-pressed={dark}
-    onClick={() => change(schemePath, dark ? 'light' : 'dark')}>
-    {t('切换明暗模式')}
-  </Action>;
-}
+type Props = {
+  ready: boolean;
+  nativeAi: boolean;
+  updateControls?: ReactNode;
+  onSwitchWorkspace?: () => void;
+  onDirty: (dirty: boolean) => void;
+};
 
-export function AppearanceSettings() {
+export function AppearanceSettings({ ready, nativeAi, updateControls, onSwitchWorkspace, onDirty }: Props) {
   const t = useTranslation();
   const { values, failed, customized, reset, change } = useAppearance();
-  return <section className="settings-page" data-settings-group="appearance">
-    <div className="page-heading">
-      <div><h1>{t('外观样式')}</h1><p className="muted">{t('仅应用于此设备上的 Studio。')}</p></div>
-      <PageActions>
-        <Action type="button" icon="reset" aria-label={t('恢复 Studio 默认外观')} disabled={!customized} onClick={reset}>
-          <span>{t('恢复 Studio 默认外观')}</span>
-        </Action>
-      </PageActions>
-    </div>
-    {failed && <Toast severity="error">{t('无法保存设备外观设置。当前会话仍可使用。')}</Toast>}
-    <SettingsSection>
-      {blogStyleFields.map(field => <FormField key={field.path} name={field.path} label={field.label}
-        value={values[field.path]} onChange={value => change(field.path, String(value))} />)}
-    </SettingsSection>
-  </section>;
+  function renderAppearanceField(field: (typeof blogStyleFields)[number]) {
+    return (
+      <FormField
+        key={field.path}
+        name={field.path}
+        label={field.label}
+        value={values[field.path]}
+        onChange={(value) => change(field.path, String(value))}
+      />
+    );
+  }
+  return (
+    <section className="settings-page studio-settings" data-settings-group="appearance">
+      <div className="page-heading">
+        <h1>{t('设置')}</h1>
+      </div>
+      <div className="settings-groups">
+        <SettingsSection title={t('界面设置')}>
+          <div className="settings-language">
+            <span>{t('界面语言')}</span>
+            <LanguageSwitcher />
+          </div>
+          {blogStyleFields.filter((field) => field.path === schemePath).map(renderAppearanceField)}
+          <details className="studio-preferences">
+            <ContentGroupSummary chevron>{t('外观样式')}</ContentGroupSummary>
+            <div className="appearance-fields">
+              {blogStyleFields.filter((field) => field.path !== schemePath).map(renderAppearanceField)}
+              <Action tone="quiet" icon="reset" disabled={!customized} onClick={reset}>
+                {t('恢复 Studio 默认外观')}
+              </Action>
+            </div>
+          </details>
+          {failed && (
+            <Toast inline severity="error">
+              {t('无法保存设备外观设置。当前会话仍可使用。')}
+            </Toast>
+          )}
+        </SettingsSection>
+        {ready && <NativeAiSettings nativeAi={nativeAi} app={!!onSwitchWorkspace} onDirty={onDirty} />}
+        <SettingsSection title={t('高级设置')}>
+          {onSwitchWorkspace && (
+            <Action
+              tone="quiet"
+              icon="switchWorkspace"
+              disabled={pendingMutations.value > 0}
+              onClick={onSwitchWorkspace}
+            >
+              {t('切换工作区')}
+            </Action>
+          )}
+          <DebugSettings inline />
+          {updateControls}
+        </SettingsSection>
+      </div>
+    </section>
+  );
 }

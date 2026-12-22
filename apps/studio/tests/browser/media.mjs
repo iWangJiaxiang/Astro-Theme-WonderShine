@@ -96,6 +96,7 @@ export async function checkMedia({ page, base, theme, articleFolder, screenshots
   const trackBackup = request => { if (request.url().startsWith('https://backup-icon.invalid/')) backupRequests.push(request.url()); };
   page.on('request', trackBackup);
   await click('友链管理'); await heading('友链管理');
+  await page.locator('[data-edit-entry="groups.0.links.0"]').click();
   await page.$eval('[name="groups.0.links.0.logo"]', el => el.scrollIntoView());
   await page.waitForFunction(() => document.querySelector('[data-image-field="groups.0.links.0.local_logo"] img')?.naturalWidth > 0);
   assert.equal(await page.$eval('[data-image-field="groups.0.links.0.logo"] label', el => el.textContent), '备用图标');
@@ -105,6 +106,7 @@ export async function checkMedia({ page, base, theme, articleFolder, screenshots
   page.off('request', trackBackup);
   await chooseImage('groups.0.links.0.logo', shared);
   assert.equal(await page.$('[data-image-field="groups.0.links.0.logo"] .image-field-preview'), null);
+  await click('应用更改');
   await click('本地保存'); await page.waitForSelector('.notice.success');
   assert.equal(JSON.parse(await readFile(base + '/site/public/data/friends.json', 'utf8')).groups[0].links[0].logo, '/img/媒体 配图.webp');
   await click('关于页设置'); await heading('关于页设置');
@@ -121,7 +123,9 @@ export async function checkMedia({ page, base, theme, articleFolder, screenshots
   await chooseImage('extra.global_cover', shared);
   assert.equal(await page.$eval('[name="extra.global_cover"]', el => el.value), '/img/媒体 配图.webp');
   await page.$eval('.markdown-source', el => { el.focus(); el.setSelectionRange(el.value.length, el.value.length); });
-  await click('图片'); await page.waitForSelector('dialog.media-dialog[open]');
+  await page.click('.editor-image');
+  await page.locator('.image-source-menu [role=menuitem]:first-child').click();
+  await page.waitForSelector('dialog.media-dialog[open]');
   await fill('dialog.media-dialog[open] [aria-label="搜索仓库图片"]', '媒体 配图');
   await page.waitForSelector(`dialog.media-dialog[open] [data-media-path="${shared}"]`);
   await page.click(`dialog.media-dialog[open] [data-media-path="${shared}"]`); await click('使用这张图片');
