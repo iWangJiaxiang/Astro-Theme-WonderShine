@@ -9,9 +9,9 @@
   "checks": [
     {
       "area": "ci",
-      "checked_at": "2026-12-22",
-      "result": "c8519cf run 51058836237: Android lost ADB during font restore; initial cause unknown. Canary stopped before upload after 366c1fa changed five lockfile versions, unlike 2243b42 job 156513488143 (polling HTTP 522, live status unknown).",
-      "follow_up": "Check Android diagnostics PR and next main Canary. #136 db00af9 run 50738053233 required approval; maintainer notified. Do not repeat or redeploy to test."
+      "checked_at": "2026-12-23",
+      "result": "21bcd64 Studio run 51229815761 succeeded without Web Canary (no web inputs changed). c8519cf run 51058836237 lost ADB during font restore and stopped Canary before upload after lockfile drift, unlike 2243b42 job 156513488143 (polling HTTP 522).",
+      "follow_up": "Check next actual Canary and PR checks. Studio action_required: #141 f469cc9 run 51148964890 and #136 db00af9 run 50738053233. Approval reminders requested; do not repeat or redeploy to test."
     }
   ],
   "completed_actions": [],
