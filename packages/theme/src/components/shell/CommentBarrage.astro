@@ -1,9 +1,10 @@
 ---
+import stylesheets from 'virtual:wondershine/stylesheets';
 import {t} from '../../lib/locale';
 const {site, lang} = Astro.props;
 const label = (key: string) => t(key, lang, site);
 ---
-<link rel="stylesheet" href="/css/commentBarrage.css"/>
+<link rel="stylesheet" href={stylesheets['/css/commentBarrage.css']}/>
 <div class="comment-barrage needEndHide" hidden
   data-show={label('ui_show_featured_comments')} data-hide={label('hide_featured_comments')}
   data-author={label('barrage_author')} data-image={label('barrage_image')} data-code={label('barrage_code')}></div>
