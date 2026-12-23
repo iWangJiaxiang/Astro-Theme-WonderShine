@@ -624,7 +624,7 @@ export async function checkBrowser(options = demo) {
       assert.deepEqual(broken, [], route);
       if (options === demo && ['home', 'timeline'].includes(name)) {
         assert.deepEqual(requests.filter(url => /\/libs\/(prism\/.*\.js|katex\/|qrcode\/)/.test(url)), [], 'Reading libraries must not load on '+name);
-        assert.ok(!requests.some(url => url.endsWith('/dist/css/global.css')), 'Split styles must not also request all-page global.css');
+        assert.ok(!requests.some(url => /\/dist\/css\/global(?:\.[a-f0-9]+)?\.css$/.test(new URL(url).pathname)), 'Split styles must not also request all-page global.css');
       }
       if (options === demo && ['home', 'chinese', 'category', 'tags'].includes(name)) {
         for (const width of [375, 390, 768]) {
@@ -710,6 +710,28 @@ export async function checkBrowser(options = demo) {
         assert.equal(html.includes('id="to_comment"'), expected, route + ': static HTML jump');
         await page.goto(origin + route, {waitUntil:'networkidle0'}); await settled();
         await checkCommentJump(route, expected);
+        if (route.startsWith('/zh-CN/threads/')) {
+          await page.setViewport({width: 390, height: 844});
+          await finishLayout();
+          const activityCss = await page.$eval('link[rel="stylesheet"][href^="/css/activity."]', link => new URL(link.href).pathname);
+          assert.match(activityCss, /^\/css\/activity\.[a-f0-9]+\.css$/);
+          const aligned = await page.$eval('.activity-heading', header => {
+            const title = header.querySelector('h1').getBoundingClientRect();
+            const back = header.querySelector('.activity-back')?.getBoundingClientRect();
+            if (back) {
+              return back.right <= title.left && title.left - back.right <= 16
+                && Math.abs(back.top + back.height / 2 - title.top - title.height / 2) < 1;
+            }
+            const shortcuts = header.querySelector('.activity-shortcuts').getBoundingClientRect();
+            const intro = header.querySelector('p').getBoundingClientRect();
+            return title.right <= shortcuts.left && title.height <= shortcuts.height
+              && intro.top >= Math.max(shortcuts.bottom, title.bottom);
+          });
+          assert.ok(aligned, route + ': mobile heading layout');
+          const view = route === '/zh-CN/threads/' ? 'threads' : 'thread';
+          await page.screenshot({path: path.join(screenshots, 'blog-' + view + '-zh-mobile.png')});
+          await page.setViewport({width: 1440, height: 900});
+        }
       }
       await page.evaluate(() => {window.__commentNavigationProbe = true;});
       for (const [route, expected] of commentRoutes) {

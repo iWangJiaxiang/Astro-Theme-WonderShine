@@ -1,4 +1,5 @@
 ---
+import stylesheets from 'virtual:wondershine/stylesheets';
 import {ClientRouter} from 'astro:transitions';
 import ResponsiveImage from '../components/ResponsiveImage.astro';
 import Navigation from '../components/shell/Navigation.astro';
@@ -33,7 +34,7 @@ const {pageTitle, heading, canonical, description, image, authors, isPosting, ta
 const indexable = pageType !== '404' && canIndex(site, route);
 const structuredData = indexable ? structuredDataForPage(site, route, config, metadata) : undefined;
 const alternates = indexable ? searchAlternates(site, route) : [];
-const clientConfig=browserConfig(site,lang,pageType,title);
+const clientConfig=browserConfig(site,lang,pageType,title,stylesheets['/dist/css/fancybox.css']);
 const safeJSON=(value:unknown)=>JSON.stringify(value).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
 const themeColors=`[data-theme=light]{--wjx-theme:${e.style.theme_light_skin};--wjx-theme-op:${e.style.theme_light_skin}23;--wjx-theme-op-deep:${e.style.theme_light_skin}dd;--wjx-theme-none:${e.style.theme_light_skin}00}[data-theme=dark]{--wjx-theme:${e.style.theme_dark_skin};--wjx-theme-op:${e.style.theme_dark_skin}23;--wjx-theme-op-deep:${e.style.theme_dark_skin}dd;--wjx-theme-none:${e.style.theme_dark_skin}00}:root{--wjx-main:var(--wjx-theme)!important;--wjx-main-op:var(--wjx-theme-op)!important;--wjx-main-op-deep:var(--wjx-theme-op-deep)!important;--wjx-main-none:var(--wjx-theme-none)!important}`;
 // Accept family names and fallback lists, never arbitrary CSS or a closing style tag.
@@ -112,21 +113,21 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
     />
   )))}
   <link rel="manifest" href="/manifest.json"/><link rel="icon" href={e.site.favicon||e.site.logo}/><link rel="apple-touch-icon" href={e.site.logo}/>
-  <link rel="stylesheet" href={splitStyles?'/dist/css/base.css':'/dist/css/global.css'}/><link rel="stylesheet" href="/icon/font.css"/>
-  {splitStyles&&styles.map(name=><link rel="stylesheet" href={`/dist/css/${name}.css`}/>)}
-  {pageType==='wechat'&&<link rel="stylesheet" href="/dist/css/wechat.css"/>}
+  <link rel="stylesheet" href={stylesheets[splitStyles ? '/dist/css/base.css' : '/dist/css/global.css']}/><link rel="stylesheet" href={stylesheets['/icon/font.css']}/>
+  {splitStyles&&styles.map(name=><link rel="stylesheet" href={stylesheets[`/dist/css/${name}.css`]}/>)}
+  {pageType==='wechat'&&<link rel="stylesheet" href={stylesheets['/dist/css/wechat.css']}/>}
   {pageType==='music'&&<><link rel="stylesheet" href="/libs/aplayer/music.css"/><link data-site-vendor rel="stylesheet" href="/libs/aplayer/APlayer.min.css"/></>}
-  <link rel="stylesheet" href="/css/i18n.css"/><link rel="stylesheet" href="/css/custom.css"/>
-  {e.activity?.enable&&needsActivityStyles&&<link rel="stylesheet" href="/css/activity.css"/>}
+  <link rel="stylesheet" href={stylesheets['/css/i18n.css']}/><link rel="stylesheet" href={stylesheets['/css/custom.css']}/>
+  {e.activity?.enable&&needsActivityStyles&&<link rel="stylesheet" href={stylesheets['/css/activity.css']}/>}
   <link rel="stylesheet" href="/libs/snackbar/snackbar.min.css"/>
-  {isPost&&e.tool.rightside?.readmode&&<link rel="stylesheet" media="not all" id="read-mode-styles" href="/css/read-mode.css"/>}
+  {isPost&&e.tool.rightside?.readmode&&<link rel="stylesheet" media="not all" id="read-mode-styles" href={stylesheets['/css/read-mode.css']}/>}
   {hasToc&&<link rel="stylesheet" href="/libs/tocbot/4.18.2/tocbot.css"/>}
   {hasMath&&<link rel="stylesheet" href="/libs/katex/katex.min.css"/>}
   {hasCode && <>
     <link rel="stylesheet" href="/libs/prism/prism.min.css"/>
     {e.code.enable_line && <link rel="stylesheet" href="/libs/prism/line-numbers.min.css"/>}
     <link rel="stylesheet" href="/libs/prism/code.css"/>
-    <link rel="stylesheet" href="/css/code-tools.css"/>
+    <link rel="stylesheet" href={stylesheets['/css/code-tools.css']}/>
     <link rel="stylesheet" data-code-theme={e.code.theme_light !== e.code.theme_dark ? 'light' : undefined}
       href={`/libs/prism/themes/prism-${e.code.theme_light}.css`}/>
     {e.code.theme_light !== e.code.theme_dark &&

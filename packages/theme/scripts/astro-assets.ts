@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { copyBrowserAssets } from './browser-assets';
 import { loadSiteAssets, localeConfig } from '../src/lib/content';
 import type { Site } from '../src/lib/types';
@@ -57,6 +57,25 @@ function webManifest(site: Pick<Site, 'config'>) {
   };
 }
 
+// Hash the prepared files so site overrides keep their precedence. Keep the
+// original paths available for existing links and relative URLs inside CSS.
+async function publishStylesheets(staging: string) {
+  const stylesheets: Record<string, string> = {};
+  for (const directory of ['css', 'dist/css', 'icon']) {
+    const source = themePath('assets', directory);
+    for (const name of await fs.readdir(source)) {
+      if (!name.endsWith('.css')) continue;
+      const file = path.join(staging, directory, name);
+      const content = await fs.readFile(file);
+      const digest = createHash('sha256').update(content).digest('hex').slice(0, 16);
+      const versioned = path.basename(name, '.css') + '.' + digest + '.css';
+      await fs.writeFile(path.join(staging, directory, versioned), content);
+      stylesheets['/' + directory + '/' + name] = '/' + directory + '/' + versioned;
+    }
+  }
+  return stylesheets;
+}
+
 /** Prepare only static resources; Astro owns all page generation. */
 export async function prepareAssets(root: string, destination: string) {
   root = path.resolve(root);
@@ -93,6 +112,7 @@ export async function prepareAssets(root: string, destination: string) {
       if (!stat.isFile()) throw new Error(`Expected a regular file at ${source}`);
       await fs.copyFile(source, path.join(staging, name));
     }
+    const stylesheets = await publishStylesheets(staging);
     const images = await prepareResponsiveImages(root, staging, { avif: site.config.extra?.other?.avif_enable !== false });
     await publishImageManifest(root, images, path.join(staging, '_images/manifest.json'));
     // Publish a complete snapshot only after all reads succeed, including deletions.
@@ -103,6 +123,7 @@ export async function prepareAssets(root: string, destination: string) {
     catch (error) { if (movedPrevious) await fs.rename(previous, destination); throw error; }
     if (movedPrevious) await fs.rm(previous, { recursive: true, force: true });
     await publishImageManifest(root, images);
+    return stylesheets;
   } finally {
     await fs.rm(staging, { recursive: true, force: true });
   }

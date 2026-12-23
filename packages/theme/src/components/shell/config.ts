@@ -4,7 +4,7 @@ import { localizeConfig,t } from '../../lib/locale';
 import type { Site } from '../../lib/types';
 
 /** Public browser configuration only; editor/provider credentials never enter this object. */
-export function browserConfig(site:Site,lang:string,pageType:string,title:string) {
+export function browserConfig(site:Site,lang:string,pageType:string,title:string,fancyboxCss = '/dist/css/fancybox.css') {
   const config=localizeConfig(site,lang), e=config.extra, tr=(key:string)=>t(key,lang,site);
   const comments=e.comments || {}, code=e.code || {}, search=e.search || {};
   // Collection chapters use the same TOC and reading controls as standalone articles.
@@ -28,7 +28,7 @@ export function browserConfig(site:Site,lang:string,pageType:string,title:string
     search:{engine:e.nav?.right?.search_engine||'meilisearch',algolia:{appId:search.algolia?.app_id,apiKey:search.algolia?.app_key,indexName:search.algolia?.index_name},meilisearch:{host:search.meilisearch?.host,apiKey:search.meilisearch?.key,indexName:search.meilisearch?.index_name},hits:{per_page:6},languages:{input_placeholder:tr('search_input'),hits_empty:tr('search_empty'),hits_stats:tr('search_stats')}},
     source:{
       power:e.sidebar?.power||{},links:{linksUrl:e.friend?.links_url,dataUrl:friends,linksNum:e.footer?.footer_group?.num||3},jQuery:'/libs/jquery/jquery-3.7.1.min.js',
-      justifiedGallery:{js:'/libs/justified-gallery/fjGallery.min.js',css:'/libs/justified-gallery/fjGallery.css'},fancybox:{js:'/libs/fancybox/jquery.fancybox.min.js',css:'/dist/css/fancybox.css'},
+      justifiedGallery:{js:'/libs/justified-gallery/fjGallery.min.js',css:'/libs/justified-gallery/fjGallery.css'},fancybox:{js:'/libs/fancybox/jquery.fancybox.min.js',css:fancyboxCss},
       comments: {
         maxBarrage: comments.barrage?.max_barrage, barrageTime: comments.barrage?.barrage_time,
         mailMd5: comments.barrage?.mail_md5, lazyload: comments.lazy_load, textarea: 'el-textarea__inner',

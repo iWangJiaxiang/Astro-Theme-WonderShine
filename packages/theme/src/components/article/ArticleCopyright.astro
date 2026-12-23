@@ -1,4 +1,5 @@
 ---
+import stylesheets from 'virtual:wondershine/stylesheets';
 import ResponsiveImage from '../ResponsiveImage.astro';
 import ArticleTools from './ArticleTools.astro';
 import ArticleTags from './ArticleTags.astro';
@@ -16,5 +17,5 @@ const style=config.extra.post.copyrightsStyle,license=config.extra.post.copyrigh
     {license.enable&&<div class="post-copyright__notice"><span class="post-copyright-info" set:html={original?license.content:license.reprintContent}/></div>}
   </div>
   {style==='one'&&<ArticleTags site={site} document={doc} lang={lang}/>}
-  <link rel="stylesheet" href={style==='one'?'/css/post-copyright-one.css':'/css/post-copyright.css'}/>
+  <link rel="stylesheet" href={stylesheets[style === 'one' ? '/css/post-copyright-one.css' : '/css/post-copyright.css']}/>
 </div>}

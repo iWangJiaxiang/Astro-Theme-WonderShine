@@ -24,6 +24,16 @@ function equipmentImageImports(siteRoot) {
 /** Theme assets and routes are package-owned; authored files always remain in siteRoot. */
 export default function wondershine(options = {}) {
   let root, files, user, publicDir, timer, closed = false, refresh = Promise.resolve();
+  let stylesheets = {};
+  const stylesheetModule = {
+    name: 'wondershine:stylesheets',
+    resolveId(id) {
+      if (id === 'virtual:wondershine/stylesheets') return '\0' + id;
+    },
+    load(id) {
+      if (id === '\0virtual:wondershine/stylesheets') return 'export default ' + JSON.stringify(stylesheets);
+    },
+  };
   return { name: '@wondershine/theme', hooks: {
     'astro:config:setup': async ({ config, command, updateConfig, addWatchFile, injectRoute }) => {
       root = path.resolve(options.siteRoot || process.env.ASTRO_SITE_ROOT || fileURLToPath(config.root));
@@ -37,7 +47,7 @@ export default function wondershine(options = {}) {
       files = siteConfigurationFiles(root, user.extra?.i18n?.catalog_path, user.extra?.i18n?.activity_catalog_path);
       updateConfig({ site: process.env.ASTRO_SITE_URL || user.base_url, output: 'static', trailingSlash: 'ignore',
         publicDir: pathToFileURL(publicDir + path.sep), outDir: pathToFileURL(output + path.sep),
-        devToolbar: { enabled: false }, vite: { plugins: [equipmentImageImports(root)], server: { fs: { allow: [root, fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(config.root)] },
+        devToolbar: { enabled: false }, vite: { plugins: [equipmentImageImports(root), stylesheetModule], server: { fs: { allow: [root, fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(config.root)] },
           watch: { ignored: ['**/.astro-assets/**'] } } } });
       for (const file of files) addWatchFile(file);
       for (const [pattern, component] of [['/[...path]', '[...path].astro'], ['/[...feed].xml', '[...feed].xml.ts'],
@@ -45,7 +55,7 @@ export default function wondershine(options = {}) {
         ['/robots.txt', 'robots.txt.ts'], ['/robot.txt', 'robot.txt.ts'], ['/404', '404.astro']]) {
         injectRoute({ pattern, entrypoint: fileURLToPath(new URL('./src/pages/' + component, import.meta.url)), prerender: true });
       }
-      if (command === 'dev' || command === 'build') await prepareAssets(root, publicDir);
+      if (command === 'dev' || command === 'build') stylesheets = await prepareAssets(root, publicDir);
     },
     'astro:server:setup': ({ server, logger }) => {
       closed = false;
@@ -56,7 +66,7 @@ export default function wondershine(options = {}) {
         clearTimeout(timer);
         timer = setTimeout(() => { refresh = refresh.then(async () => {
           if (closed) return;
-          await prepareAssets(root, publicDir);
+          stylesheets = await prepareAssets(root, publicDir);
           if (!closed) await server.restart();
         }).catch(error => logger.error('Content reload failed: ' + error.message)); }, 150);
       });
