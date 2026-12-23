@@ -56,7 +56,7 @@ test('published articles with empty categories build while categorized recommend
     assert.ok(related, `related posts still render in ${mode} mode`);
     assert.match(related, /href="[^"]*\/articles\/category-two\/"/);
     assert.doesNotMatch(related, /href="[^"]*\/articles\/category-one\/"/);
-    assert.match(related, new RegExp(`related-posts-${mode}\\.css`));
+    assert.match(related, new RegExp(`related-posts-${mode}\\.[a-f0-9]{16}\\.css`));
   }
 });
 
