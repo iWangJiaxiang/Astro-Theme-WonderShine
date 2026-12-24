@@ -13,8 +13,12 @@ final class ConnectionTests: XCTestCase {
         let field = webView.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 30))
         XCTAssertEqual(field.label, "仓库地址")
-        let main = app.webViews.descendants(matching: .other).matching(identifier: "main").firstMatch
-        XCTAssertTrue(main.exists)
+        // WebKit exposes the localized role name for the unnamed <main> landmark.
+        let main = webView.descendants(matching: .other).matching(identifier: "主要").firstMatch
+        guard main.exists else {
+            XCTFail("Missing the main landmark in the Chinese connection screen")
+            return
+        }
         // WebKit can report its entire accessibility tree at 1/deviceScale on
         // the simulator. UIKit keyboard coordinates are always in screen points.
         func screenFrame(_ element: XCUIElement) -> CGRect {
