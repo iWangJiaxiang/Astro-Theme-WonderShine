@@ -2,13 +2,8 @@
 @reference "tailwindcss/utilities";
 
 /* 404页面 */
-#error-wrap .error-content {
-    box-shadow: none !important;
-    border-radius: 12px;
-    background: var(--wjx-card-bg) !important;
-}
-
 #body-wrap.page .errors {
+    --error-card-radius: 12px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -18,20 +13,20 @@
     position: relative;
 }
 
+#error-wrap,
 #body-wrap.page .errors .aside-list {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    margin: 1rem;
-    max-width: 100%;
+    width: 100%;
+    max-width: 800px;
+}
+
+#body-wrap.page .errors .aside-list {
+    margin-block: 1rem;
 }
 
 #body-wrap.page .errors .aside-list .aside-list-group {
     display: flex;
     flex-direction: row;
     flex-wrap: wrap;
-    max-width: 800px;
-    margin: 0 auto;
     justify-content: space-between;
 }
 
@@ -42,8 +37,8 @@
 
 #body-wrap.page .errors .aside-list .aside-list-item img {
     width: 100%;
+    height: 100%;
     object-fit: cover;
-    border-radius: 12px;
 }
 
 #body-wrap.page .errors .aside-list .aside-list-item .thumbnail {
@@ -52,7 +47,7 @@
     height: 200px;
     background: var(--wjx-card-bg);
     display: flex;
-    border-radius: 12px;
+    border-radius: var(--error-card-radius);
 }
 
 #body-wrap.page .errors .aside-list .aside-list-item .content .title {
@@ -89,68 +84,35 @@
 }
 
 
-#error-wrap {
-    display: flex;
-    justify-content: center;
-    margin: 0 1rem;
-    width: 100%;
-    position: relative;
-}
-
 #error-wrap .error-content {
     display: flex;
-    -webkit-box-orient: horizontal;
-    flex-direction: row;
-    -webkit-box-pack: center;
-    justify-content: center;
-    -webkit-box-align: center;
     align-items: center;
-    margin: 0px 1rem;
     height: 18rem;
-    max-width: 800px;
-    border-radius: 5px;
-    background: var(--wjx-card-bg);
-    box-shadow: var(--card-box-shadow);
-    transition: all 0.3s ease 0s;
+    padding-inline-start: 1rem;
     border: var(--style-border-always);
-    position: relative;
-    width: 100%;
+    border-radius: var(--error-card-radius);
+    background: var(--wjx-card-bg);
 }
 
-#error-wrap .error-content:hover {
-    box-shadow: var(--card-hover-box-shadow);
+#error-wrap .error-img {
+    flex: 1;
+    height: 90%;
+    border-radius: inherit;
+    background-position: center;
+    background-size: cover;
 }
 
 @media screen and (max-width: 768px) {
     #error-wrap .error-content {
-        -webkit-box-orient: vertical;
         flex-direction: column;
-        margin: 0px;
         height: 25rem;
-        width: 100%;
+        padding-inline-start: 0;
+        overflow: hidden;
     }
-}
 
-.error-img {
-    -webkit-box-flex: 1;
-    flex: 1 1 0%;
-    height: 90%;
-    width: 600px;
-    border-top-left-radius: 8px;
-    border-bottom-left-radius: 8px;
-    background-color: rgb(179 207 255);
-    background-position: center center;
-    background-size: cover;
-    margin-left: 1rem;
-    border-radius: 2rem;
-}
-
-@media screen and (max-width: 768px) {
-    #error-wrap .error-content .error-img {
-        -webkit-box-flex: 1;
-        flex: 1 1 0%;
-        width: 100%;
-        border-radius: 12px;
+    #error-wrap .error-img {
+        align-self: stretch;
+        border-radius: 0;
     }
 }
 
