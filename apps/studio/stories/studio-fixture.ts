@@ -113,7 +113,7 @@ mediaItems.unshift({
   size: 458836,
 });
 
-function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<string, string>, photos: boolean, nativeAi: boolean): ApiTransport {
+function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<string, string>, photos: boolean, nativeAi: boolean, translate: boolean): ApiTransport {
   const uploads: MediaItem[] = showMedia ? [...mediaItems] : [];
   if (photos) {
     for (const name of ['spring.jpg', 'summer.png', 'autumn.jpeg']) {
@@ -130,6 +130,10 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
     return candidate;
   }
   let revision = 1;
+  const translatedThread = paths.thread.replace('index.md', 'index.en.md');
+  let termsSaved = false;
+  let topicSaved = false;
+  let failTranslation = failSave;
   let compacted = false;
   let configuration = {
     baseUrl: 'https://api.example.com/v1', model: 'gpt-4.1', imageModel: 'gpt-image-1', imageSize: 'auto', hasKey: true,
@@ -137,6 +141,32 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
   return async (address, options) => {
     const url = new URL(address, 'https://studio.example');
     const path = url.searchParams.get('path');
+    if (translate && url.pathname === '/translation/dependencies') {
+      return Response.json({
+        terms: termsSaved ? [] : [
+          { kind: 'tags', id: 'ferry', name: '渡船', language: 'zh-CN', index: 0 },
+          { kind: 'tags', id: 'journal', name: '沿途见闻与海边小镇的记录 / FieldNotesFromTheCoastalVillages', language: 'zh-CN', index: 1 },
+          { kind: 'categories', id: 'travel', name: '旅行', language: 'zh-CN', index: 0 },
+        ],
+        topics: topicSaved ? [] : [{ id: 'field-notes', name: '沿途见闻', path: paths.topic, revision: '1', language: 'en' }],
+      });
+    }
+    if (translate && url.pathname === '/translation' && options.method === 'POST') {
+      const input = JSON.parse(String(options.body));
+      if (input.terms) {
+        termsSaved = true;
+        return Response.json({ path: 'data.en.toml', revision: '2' });
+      }
+      if (input.path === paths.topic) {
+        if (failTranslation) {
+          failTranslation = false;
+          return Response.json({ error: '翻译服务请求失败，请检查服务配置后重试' }, { status: 502 });
+        }
+        topicSaved = true;
+        return Response.json({ path: paths.topic.replace('index.md', 'index.en.md'), revision: '2' });
+      }
+      return Response.json({ path: translatedThread, revision: '2' });
+    }
     if (nativeAi && url.pathname === '/native-ai') {
       if (options.method === 'DELETE') configuration.hasKey = false;
       if (options.method === 'PUT') {
@@ -246,7 +276,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
       case '/content':
         return Response.json(content);
       case '/translation/config':
-        return Response.json({ enabled: false });
+        return Response.json({ enabled: translate });
       case '/ai/config':
         return Response.json({ text: false, image: false });
       case '/media':
@@ -258,7 +288,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
             ? '## 邮件订阅\n\n{{ subscribe_list() }}'
             : path === paths.thread
               ? '清晨六点，第一班渡船出港了。'
-              : path === paths.review
+              : (path === paths.review || path === translatedThread)
                 ? 'The first ferry left the harbour before sunrise.'
                 : '## 清晨的港口\n\n售票亭刚刚打开。码头边有两辆自行车，车筐里还挂着露水。\n\n### 出发之前\n\n- 查看潮汐表\n- 记下返程时间';
         return Response.json({
@@ -271,7 +301,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
             date: item?.date ?? date,
             draft: item?.draft ?? true,
             layout: path === paths.page ? 'about' : 'empty',
-            extra: path === paths.review ? { ai_translation: true, translation_reviewed: false } : {},
+            extra: path === paths.review || path === translatedThread ? { ai_translation: true, translation_reviewed: false } : {},
           },
         });
       }
@@ -333,9 +363,9 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
   };
 }
 
-export function prepareStudio(failSave = false, showMedia = false, photos = false, nativeAi = false) {
+export function prepareStudio(failSave = false, showMedia = false, photos = false, nativeAi = false, translate = false) {
   const images = new Map<string, string>();
-  setApiTransport(exampleTransport(failSave, showMedia, images, photos, nativeAi), nativeAi);
+  setApiTransport(exampleTransport(failSave, showMedia, images, photos, nativeAi, translate), nativeAi);
   setMediaResolver(path => images.get(path) ?? exampleImage(path));
   if (showMedia) setMediaImageLoader(async item => images.get(item.path) ?? exampleImage(item.path));
   const previousSaveContext = saveContext.value;

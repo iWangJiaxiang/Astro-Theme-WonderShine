@@ -1,9 +1,16 @@
 import { parse } from 'smol-toml';
-import { translateFields, type Translatable } from './translation-provider.js';
+import { translateFields, translateTermNames, type Translatable } from './translation-provider.js';
 import type { Json } from '../shared/types.js';
 import { articleBundle, isArticlePath } from '../shared/library.js';
 import { articleRoutes } from './article-path.js';
-import { translationLocation, type TranslationRequest, type TranslationResult, type TranslationSettings } from '../shared/translation.js';
+import {
+  checkTranslationJob,
+  translationLocation,
+  type TranslationJob,
+  type TranslationRequest,
+  type TranslationResult,
+  type TranslationSettings,
+} from '../shared/translation.js';
 import { type Repository, validatePath } from '../shared/repository.js';
 import { getValue, splitDocument, removeTomlFields, updateDocument } from './content.js';
 import { threadWriteGuard, threadRouteChanges } from './threads.js';
@@ -11,25 +18,45 @@ import { taxonomyNames, validateThreadTaxonomies } from './thread-taxonomies.js'
 import { validateContentRelations } from './content-relations.js';
 import { StudioError } from './errors.js';
 import { prepareDocumentTerms } from './taxonomy-terms.js';
+import { translationDependencies } from './translation-dependencies.js';
 import { contentLanguages, localeSectionWrites } from './content-locales.js';
 
 export class TranslationService {
   private active = false;
   constructor(private repository: Repository, private settings?: TranslationSettings, private fetcher: typeof fetch = fetch) {}
-  async create(input: TranslationRequest): Promise<TranslationResult> {
+  async create(input: TranslationJob): Promise<TranslationResult> {
     if (!this.settings) throw new StudioError(503, '尚未配置 AI 翻译服务，请联系管理员');
     if (this.active) throw new StudioError(429, '正在生成另一份译文，请稍后重试');
     this.active = true;
-    try { return await this.createDraft(input, true); } finally { this.active = false; }
+    try {
+      return await this.createDraft(input, true);
+    } finally {
+      this.active = false;
+    }
   }
-  async createManual(input: TranslationRequest): Promise<TranslationResult> { return this.createDraft(input, false); }
-  async createFromClient(input: TranslationRequest, fields: Translatable) {
-    if (!fields || typeof fields.title !== 'string' || typeof fields.description !== 'string' || typeof fields.body !== 'string') {
+
+  async createManual(input: TranslationRequest): Promise<TranslationResult> {
+    return this.createDraft(input, false);
+  }
+
+  async createFromClient(input: TranslationJob, fields: Translatable | string[]) {
+    if (input?.terms && Array.isArray(fields)) {
+      return this.createDraft(input, true, { names: fields });
+    }
+    if (input?.terms || !fields || Array.isArray(fields) ||
+        typeof fields.title !== 'string' || typeof fields.description !== 'string' || typeof fields.body !== 'string') {
       throw new StudioError(400, '翻译服务返回格式不正确，请重试');
     }
-    return this.createDraft(input, true, { title: fields.title, description: fields.description, body: fields.body });
+    const { title, description, body } = fields;
+    return this.createDraft(input, true, { document: { title, description, body } });
   }
-  private async createDraft(input: TranslationRequest, ai: boolean, clientFields?: Translatable): Promise<TranslationResult> {
+
+  async dependencies(input: TranslationRequest) {
+    const { plan } = await this.prepare(input, true);
+    return plan!.dependencies;
+  }
+
+  private async prepare(input: TranslationRequest, ai: boolean) {
     if (!input || typeof input.path !== 'string' || typeof input.language !== 'string' || typeof input.revision !== 'string' || !input.revision) throw new StudioError(400, '请先保存原文并选择目标语言');
     validatePath(input.path);
     const configFile = await this.repository.read('config.toml');
@@ -42,19 +69,51 @@ export class TranslationService {
     if (await this.repository.read(target.path)) throw new StudioError(409, '译文已存在，请打开已有版本编辑');
     const source = await this.repository.read(input.path);
     if (!source || source.revision !== input.revision) throw new StudioError(409, '原文已更新，请重新加载后翻译');
+    const sections = await localeSectionWrites(this.repository, target.path);
+    const names = taxonomyNames(config, input.language);
+    const plan = ai ? await translationDependencies(this.repository, source, input.language, languages, names, sections) : undefined;
+    async function guard(repository: Repository) {
+      if ((await repository.read(input.path))?.revision !== input.revision) throw new StudioError(409, '原文已更新，请重新加载后翻译');
+      const latestConfig = await repository.read('config.toml');
+      if ((latestConfig?.revision ?? null) !== (configFile?.revision ?? null)) throw new StudioError(409, '站点语言配置已更新，请重新加载后翻译');
+      if (plan) await plan.guard(repository);
+      else await sections.guard(repository);
+    }
+    return { config, languages, target, source, names, sections, plan, guard };
+  }
+
+  private async createDraft(
+    input: TranslationJob,
+    ai: boolean,
+    client?: { document?: Translatable; names?: string[] },
+  ): Promise<TranslationResult> {
+    const { config, languages, target, source, names, sections, plan, guard } = await this.prepare(input, ai);
+    if (plan) {
+      checkTranslationJob(input, plan.dependencies);
+      if (input.terms) {
+        const translated = client?.names ?? await translateTermNames(
+          plan.dependencies.terms, input.language, this.settings!, this.fetcher,
+        );
+        const index = plan.translatedIndex(translated);
+        const saved = await this.repository.writeBatch([index], async repository => {
+          await guard(repository);
+          if (await repository.read(target.path)) throw new StudioError(409, '译文已存在，请打开已有版本编辑');
+        });
+        return { path: index.path, revision: saved.revision };
+      }
+    }
     const doc = splitDocument(source.text);
     const metadata = doc.metadata;
     const fields = { title: String(metadata.title || ''), description: String(metadata.description || ''), body: doc.body };
     let translated = { ...fields };
     if (ai) {
-      translated = clientFields ?? await translateFields(fields, target.sourceLanguage, input.language, this.settings!, this.fetcher);
+      translated = client?.document ?? await translateFields(fields, target.sourceLanguage, input.language, this.settings!, this.fetcher);
       if (!fields.title) translated.title = '';
       if (!fields.description) translated.description = '';
       if (!fields.body) translated.body = '';
       if (fields.title.trim() && !translated.title.trim()) throw new StudioError(502, '翻译服务返回了不完整结果，请重试');
       if (fields.body.trim() && !translated.body.trim()) throw new StudioError(502, '翻译服务返回了不完整结果，请重试');
     }
-    const names = taxonomyNames(config, input.language);
     const removedTaxonomies = Object.keys(metadata.taxonomies || {}).filter(name => !names.has(name)).map(name => ['taxonomies', name]);
     const bundle = articleBundle(target.path, metadata.path);
     const header = removeTomlFields(doc.header, [
@@ -88,16 +147,12 @@ export class TranslationService {
       Object.assign(changes, threadRouteChanges(target.path, undefined, {}, languages));
     }
     const text = updateDocument(`+++\n${header}\n+++\n`, changes, translated.body);
-    const sections = await localeSectionWrites(this.repository, target.path);
     const documents = [{ path: target.path, text, expectedRevision: null }, ...sections.entries];
     const terms = await prepareDocumentTerms(this.repository, documents);
     const saved = await this.repository.writeBatch([...documents, ...(routes?.entries ?? [])], async repository => {
       await terms.guard?.(repository);
-      await sections.guard(repository);
+      await guard(repository);
       await routes?.guard(repository);
-      if ((await repository.read(input.path))?.revision !== input.revision) throw new StudioError(409, '原文已更新，请重新加载后翻译');
-      const latestConfig = await repository.read('config.toml');
-      if ((latestConfig?.revision ?? null) !== (configFile?.revision ?? null)) throw new StudioError(409, '站点语言配置已更新，请重新加载后翻译');
       if (target.path.startsWith('content/threads/') && !/\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(target.path)) {
         await threadWriteGuard(target.path, text)(repository);
         validateThreadTaxonomies(target.path, text, config);

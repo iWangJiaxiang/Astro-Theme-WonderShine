@@ -1,13 +1,16 @@
 import { Action } from './design/Controls';
-import {useApiState} from '../api';
+import Modal from './Modal';
+import { isDeepStrictEqual } from '../../core/portable';
 import { ErrorNotice } from './ErrorNotice';
 import {
+  dependencyUrl,
   translationLocation,
+  type TranslationDependencies,
   type TranslationCapabilities,
   type TranslationResult,
 } from '../../shared/translation';
 import type { ArticleSummary, Json } from '../../shared/types';
-import { api, errorMessage, authenticationEpoch } from '../api';
+import { api, errorMessage, authenticationEpoch, apiTransportGeneration, useApiState } from '../api';
 import { type ContentLanguages } from '../content-model';
 import { languageName, locale, useTranslation, type Message } from '../i18n';
 import { classes } from '../ui';
@@ -33,6 +36,11 @@ export default function LocalizedContentContext(props: Props) {
     [loadError, setLoadError] = useState<Message>(''),
     [translationError, setTranslationError] = useState<Message>(''),
     [preparing, setPreparing] = useState(false);
+  const [dependencies, setDependencies] = useState<TranslationDependencies>();
+  const [progress, setProgress] = useState('');
+  const [savedDependencies, setSavedDependencies] = useState(false);
+  const translateButton = useRef<HTMLButtonElement>(null);
+  const transport = apiTransportGeneration.value;
   const error = translationError || loadError;
   const [focusedLanguage, setFocusedLanguage] = useState('');
   const [adding, setAdding] = useState(false),
@@ -170,8 +178,9 @@ export default function LocalizedContentContext(props: Props) {
     if (!ownerState.mutationOwner) setTranslationError('');
     void load(true);
   }
-  async function translate(language: string, ai = false) {
-    if (!ownerState.alive || !sessionCurrent() || blocked || !languages) return;
+  async function translate(language: string, ai = false, approved?: TranslationDependencies) {
+    if (!ownerState.alive || !sessionCurrent() || blocked || !languages || !props.revision || ownerState.mutationOwner) return;
+    setDependencies(undefined);
     const path = targetPath(language);
     if (items.some((item) => item.path === path)) {
       props.onOpen?.(path);
@@ -183,6 +192,8 @@ export default function LocalizedContentContext(props: Props) {
     };
     const revision = props.revision;
     ownerState.mutationOwner = owner;
+    setProgress(ai ? '正在检查关联项…' : '正在生成译文，请稍候…');
+    setSavedDependencies(false);
     setPreparing(true);
     setTranslationError('');
     ownerState.workingReported = true;
@@ -190,11 +201,36 @@ export default function LocalizedContentContext(props: Props) {
       props.onWorking?.(true);
       // Parent notifications can synchronously replace the editing context.
       if (!mutationCurrent(owner)) return;
-      const result = await api<TranslationResult>(ai ? '/translation' : '/translation/manual', 'POST', {
-        path: owner.path,
-        revision,
-        language,
-      });
+      const input = { path: owner.path, revision, language };
+      const canContinue = () =>
+        mutationCurrent(owner) && transport === apiTransportGeneration.value && revision === ownerState.revision;
+      if (ai) {
+        // Another editor may have changed the source or its links while the prompt was open.
+        const missing = await api<TranslationDependencies>(dependencyUrl(input));
+        if (!canContinue()) return;
+        if (approved && !isDeepStrictEqual(approved, missing)) {
+          setTranslationError('关联项已变化，请重新检查后翻译');
+          return;
+        }
+        if (!approved && (missing.terms.length || missing.topics.length)) {
+          setDependencies(missing);
+          return;
+        }
+      }
+      if (approved?.terms.length) {
+        setProgress('正在翻译并保存词条…');
+        await api('/translation', 'POST', { ...input, terms: approved.terms });
+        if (!canContinue()) return;
+        setSavedDependencies(true);
+      }
+      for (const topic of approved?.topics ?? []) {
+        setProgress('正在创建话题译文…');
+        await api('/translation', 'POST', { path: topic.path, revision: topic.revision, language });
+        if (!canContinue()) return;
+        setSavedDependencies(true);
+      }
+      setProgress('正在生成译文，请稍候…');
+      const result = await api<TranslationResult>(ai ? '/translation' : '/translation/manual', 'POST', input);
       if (!mutationCurrent(owner)) return;
       releaseMutation(owner);
       if (
@@ -224,6 +260,9 @@ export default function LocalizedContentContext(props: Props) {
     // Retire the old owner before the parent can install a new one.
     if (notify) props.onWorking?.(false);
   }
+  useLayoutEffect(() => {
+    setDependencies(undefined);
+  }, [props.path, props.kind, props.revision, props.dirty, targetLanguage, contextActive, transport]);
   useLayoutEffect(() => {
     if (!missingLanguages.includes(targetLanguage)) setTargetLanguage(missingLanguages[0] || '');
   }, [missingLanguages, targetLanguage]);
@@ -359,7 +398,10 @@ export default function LocalizedContentContext(props: Props) {
         </div>
       )}
       {error ? (
-        <ErrorNotice source="LocalizedContentContext" message={error}>
+        <ErrorNotice source="LocalizedContentContext" message={error} className="notice error translation-error">
+          {translationError && savedDependencies && (
+            <span>{t('已保存的关联项会保留。再次翻译时只处理缺失项。')}</span>
+          )}
           {' '}
           <Action tone="quiet"
             className="text-button"
@@ -402,6 +444,7 @@ export default function LocalizedContentContext(props: Props) {
               {t('创建译文')}
             </Action>
             <Action
+              ref={translateButton}
               tone={capabilities.enabled ? 'primary' : 'secondary'}
               icon="star"
               title={capabilities.enabled ? undefined : t('AI 翻译未配置')}
@@ -416,7 +459,7 @@ export default function LocalizedContentContext(props: Props) {
           </div>
           {preparing ? (
             <p role="status" className="notice">
-              {t('正在生成译文，请稍候…')}
+              {t(progress)}
             </p>
           ) : capabilities.enabled ? (
             <p className="muted small">
@@ -425,6 +468,52 @@ export default function LocalizedContentContext(props: Props) {
           ) : null}
         </div>
       ) : null}
+      {dependencies && (
+        <Modal
+          className="creation-modal studio-prompt translation-dependencies"
+          label={t('先翻译关联项')}
+          initialFocus=".prompt-cancel"
+          returnFocus={translateButton.current}
+          onCancel={() => setDependencies(undefined)}
+        >
+          <div className="modal">
+            <h2>{t('先翻译关联项')}</h2>
+            <p>{t('有 {count} 项需要翻译为{language}。', {
+              count: dependencies.terms.length + dependencies.topics.length,
+              language: languageName(targetLanguage),
+            })}</p>
+            <dl tabIndex={0}>
+              {[
+                { label: '标签', items: dependencies.terms.filter(term => term.kind === 'tags') },
+                { label: '分类', items: dependencies.terms.filter(term => term.kind === 'categories') },
+                { label: '话题', items: dependencies.topics },
+              ].map(({ label, items }) => items.length > 0 && (
+                <div key={label}>
+                  <dt>{t(label)}</dt>
+                  <dd>
+                    {items.map(item => (
+                      <div key={item.id}>
+                        {item.name} {item.name !== item.id && <small className="muted">{item.id}</small>}
+                      </div>
+                    ))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="muted small">
+              {dependencies.terms.length > 0 && t('AI 翻译的词条名称会直接写入目标语言索引。')}
+              {' '}
+              {t(dependencies.topics.length ? 'AI 会先翻译话题，再翻译正文，均保存为待审核草稿。' : '随后，AI 会将正文译为待审核草稿。')}
+            </p>
+            <div className="row prompt-actions">
+              <Action className="prompt-cancel" onClick={() => setDependencies(undefined)}>{t('取消')}</Action>
+              <Action tone="primary" disabled={blocked} onClick={() => translate(targetLanguage, true, dependencies)}>
+                {t('翻译并继续')}
+              </Action>
+            </div>
+          </div>
+        </Modal>
+      )}
       {languages?.languages.length === 1 ? (
         <p className="muted small">{t('在站点配置中添加语言后，可在这里创建译文。')}</p>
       ) : null}

@@ -24,6 +24,8 @@ const meta = {
       context.parameters.failSave === true,
       context.parameters.showMedia === true,
       context.parameters.photos === true,
+      false,
+      context.parameters.translate === true,
     );
     if (context.parameters.publishThread) {
       configureSaving('storybook', { modes: ['local'] }, true, 'https://studio.example', 'storybook');
@@ -214,6 +216,21 @@ export const ThreadSaveError: Story = {
 
 export const Thread = documentStory('thread', '动态 / 独立编辑');
 export const Detail: Story = { name: '动态 / 阅读与编辑', render: () => <ThreadPreview /> };
+export const TranslationDependencies: Story = {
+  name: '动态 / 先翻译标签、分类和话题',
+  parameters: { translate: true },
+  render: () => <ThreadPreview />,
+};
+export const NarrowTranslation: Story = {
+  ...TranslationDependencies,
+  name: '动态 / 窄屏翻译长词条',
+  globals: { viewport: { value: '320', isRotated: false } },
+};
+export const TranslationError: Story = {
+  ...TranslationDependencies,
+  name: '动态 / 话题翻译失败后重试',
+  parameters: { translate: true, failSave: true },
+};
 export const Topic = documentStory('topic', '话题');
 export const Collection = documentStory('collection', '合集 / 栏目');
 export const Series = documentStory('series', '合集 / 系列');
@@ -229,11 +246,11 @@ export const SaveError: Story = {
 };
 
 function ThreadPreview() {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<string>();
   return editing ? (
-    <DocumentEditor path={paths.thread} />
+    <DocumentEditor path={editing} />
   ) : (
-    <ThreadDetail path={paths.thread} onEdit={() => setEditing(true)} />
+    <ThreadDetail path={paths.thread} onEdit={setEditing} />
   );
 }
 

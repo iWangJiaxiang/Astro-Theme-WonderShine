@@ -1,3 +1,5 @@
+import { StudioError } from '../core/errors.js';
+import { isDeepStrictEqual } from '../core/portable.js';
 import type { ContentLanguages, Json } from './types.js';
 
 export interface TranslationSettings { baseUrl: string; model: string; apiKey: string }
@@ -16,4 +18,41 @@ export function translationLocation(path: string, language: string, config: Cont
 
 export function translationTextChanged(before: Record<string, Json>, after: Record<string, Json>, oldBody: string, body: string): boolean {
   return oldBody !== body || ['title', 'description'].some(key => String(before[key] ?? '') !== String(after[key] ?? ''));
+}
+
+export interface TranslationTerm {
+  kind: 'tags' | 'categories';
+  id: string;
+  name: string;
+  language: string;
+  index: number;
+}
+
+export interface TranslationDependencies {
+  terms: TranslationTerm[];
+  topics: (TranslationRequest & { id: string; name: string })[];
+}
+
+export type TranslationJob = TranslationRequest & { terms?: TranslationTerm[] };
+
+export function dependencyUrl({ path, revision, language }: TranslationRequest) {
+  return '/translation/dependencies?' + new URLSearchParams({ path, revision, language });
+}
+
+export function dependencyRequest(query: URLSearchParams): TranslationRequest {
+  return {
+    path: query.get('path') ?? '',
+    revision: query.get('revision') ?? '',
+    language: query.get('language') ?? '',
+  };
+}
+
+// Recheck what the user approved before contacting either a server or a device provider.
+export function checkTranslationJob(input: TranslationJob, dependencies: TranslationDependencies) {
+  if (input.terms !== undefined) {
+    if (dependencies.terms.length && isDeepStrictEqual(input.terms, dependencies.terms)) return;
+  } else if (!dependencies.terms.length && !dependencies.topics.length) {
+    return;
+  }
+  throw new StudioError(409, '关联项已变化，请重新检查后翻译');
 }
