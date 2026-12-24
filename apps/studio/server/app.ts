@@ -9,7 +9,7 @@ import { requireWorkspaceConfirmation } from '../shared/workspace-confirmation.j
 import { saveCapabilities } from '../core/save.js';
 import { TranslationService } from './translation.js';
 import { AiService } from './ai.js';
-import type { TranslationRequest } from '../shared/translation.js';
+import { dependencyRequest, type TranslationJob, type TranslationRequest } from '../shared/translation.js';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { Configuration } from 'openid-client';
@@ -313,7 +313,11 @@ export function createApp(options: AppOptions) {
   app.get('/api/ai/config', c => c.json({ text: !!options.config.translation, image: !!options.config.imageGeneration }));
   app.post('/api/ai/text', async c => c.json(await ai.text(await c.req.json())));
   app.post('/api/ai/image', async c => c.json(await ai.image(await c.req.json())));
-  app.post('/api/translation', async c => c.json(await translation.create(await c.req.json<TranslationRequest>()), 201));
+  app.get('/api/translation/dependencies', async c => {
+    const input = dependencyRequest(new URL(c.req.url).searchParams);
+    return c.json(await translation.dependencies(input));
+  });
+  app.post('/api/translation', async c => c.json(await translation.create(await c.req.json<TranslationJob>()), 201));
   app.post('/api/translation/client', async c => {
     const { source, fields } = await c.req.json();
     return c.json(await translation.createFromClient(source, fields), 201);

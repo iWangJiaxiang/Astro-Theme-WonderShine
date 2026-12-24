@@ -105,6 +105,7 @@ function release(id, options = {}) {
   job.resolve(response);
 }
 setApiTransport((endpoint, init) => {
+  if (endpoint.startsWith('/translation/dependencies?')) return Promise.resolve(Response.json({ terms: [], topics: [] }));
   const kind = classify(endpoint);
   if (kind === 'unexpected') unexpected.push(kind);
   if (jobs.length >= 150) throw new Error('Synthetic request bound exceeded');

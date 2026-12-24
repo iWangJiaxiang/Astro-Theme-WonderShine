@@ -12,7 +12,7 @@ import { TranslationService } from './translation.js';
 import { StudioError } from './errors.js';
 import { readUploadBody } from './media-validation.js';
 import type { Repository } from '../shared/repository.js';
-import type { TranslationRequest } from '../shared/translation.js';
+import { dependencyRequest, type TranslationJob, type TranslationRequest } from '../shared/translation.js';
 import type { Identity } from '../shared/types.js';
 import { settingsSchemas } from '../shared/settings.js';
 import type { NativeAiGateway } from '../shared/native-ai.js';
@@ -202,8 +202,11 @@ export function createContentTransport(repository: Repository, options: ContentT
         const generate = () => options.ai!.image(body);
         return json(await (options.aiUsesObservedRepository ? generate() : runtime.withUnobservedMutation(generate)));
       }
+      if (path === '/api/translation/dependencies' && method === 'GET') {
+        return json(await translation.dependencies(dependencyRequest(url.searchParams)));
+      }
       if (path === '/api/translation' && method === 'POST' && options.ai) {
-        const body = await input<TranslationRequest>(request);
+        const body = await input<TranslationJob>(request);
         const translate = () => options.ai!.translate(body);
         return json(await (options.aiUsesObservedRepository ? translate() : runtime.withUnobservedMutation(translate)), 201);
       }

@@ -1,5 +1,6 @@
 import { parse } from 'smol-toml';
 import type { Repository, RepositoryWrite } from '../shared/repository.js';
+import type { TranslationTerm } from '../shared/translation.js';
 import type { FileSnapshot } from '../shared/types.js';
 import { settingsSchemas } from '../shared/settings.js';
 import { getValue, patchToml, splitDocument } from './content.js';
@@ -29,6 +30,77 @@ function documentLanguage(path: string, config: ReturnType<typeof threadLanguage
   return config.languages.find(language => path.endsWith('.' + language + '.md')) ?? config.defaultLanguage;
 }
 
+function termRows(data: unknown, kind: Kind) {
+  const field = 'post.' + kind;
+  const rows = getValue(data, field) ?? [];
+  if (!Array.isArray(rows)) throw new StudioError(400, '词条索引 {field} 必须是列表', { field });
+  return rows;
+}
+
+export async function translationTerms(
+  repository: Repository,
+  documents: { path: string; metadata: unknown; language: string }[],
+  language: string,
+  configured: Set<string>,
+) {
+  const terms: TranslationTerm[] = [];
+  const sources = new Map<string, Awaited<ReturnType<typeof settingsSource>>>();
+  async function dictionary(locale: string) {
+    if (!sources.has(locale)) sources.set(locale, await settingsSource(repository, schema, locale));
+    return sources.get(locale)!;
+  }
+  for (const kind of kinds) {
+    if (!configured.has(kind)) continue;
+    const missing = new Map<string, string>();
+    for (const document of documents) {
+      for (const id of references(document.metadata, kind, document.path)) {
+        if (!missing.has(id)) missing.set(id, document.language);
+      }
+    }
+    if (!missing.size) continue;
+    const target = await dictionary(language);
+    for (const row of termRows(target.data, kind)) {
+      const id = termId(row);
+      if (typeof id === 'string') missing.delete(id);
+    }
+    for (const [id, sourceLanguage] of missing) {
+      const source = await dictionary(sourceLanguage);
+      const row = termRows(source.data, kind).find(item => termId(item) === id);
+      const name = getValue(row, 'name');
+      const index = getValue(row, 'index');
+      terms.push({
+        kind, id, language: sourceLanguage,
+        name: typeof name === 'string' && name.trim() ? name : id,
+        index: typeof index === 'number' ? index : 0,
+      });
+    }
+  }
+
+  function translatedIndex(names: string[]): RepositoryWrite {
+    if (!Array.isArray(names) || names.length !== terms.length ||
+        terms.some((_, position) => typeof names[position] !== 'string' || !names[position].trim())) {
+      throw new StudioError(502, '翻译服务返回了不完整结果，请重试');
+    }
+    const target = sources.get(language)!;
+    const changes: Record<string, unknown[]> = {};
+    terms.forEach(({ kind, id, index }, position) => {
+      const field = 'post.' + kind;
+      changes[field] ??= [...termRows(target.data, kind)];
+      changes[field].push({ id, name: names[position].trim(), index });
+    });
+    return {
+      path: target.path,
+      text: patchToml(target.file?.text ?? '', changes),
+      expectedRevision: target.file?.revision ?? null,
+    };
+  }
+
+  async function guard(current: Repository) {
+    for (const source of sources.values()) await source.guard?.(current);
+  }
+  return { terms, translatedIndex, guard };
+}
+
 // The document and any explicitly requested new terms share one revision-checked write.
 export async function prepareDocumentTerms(repository: Repository, documents: DocumentText[], requested?: unknown, branch = false) {
   const entries: RepositoryWrite[] = [];
@@ -51,8 +123,7 @@ export async function prepareDocumentTerms(repository: Repository, documents: Do
     const references = refs.filter(ref => ref.kind === kind);
     if (!references.length) continue;
     const field = 'post.' + kind;
-    const rows = getValue(source.data, field) ?? [];
-    if (!Array.isArray(rows)) throw new StudioError(400, '词条索引 {field} 必须是列表', { field });
+    const rows = termRows(source.data, kind);
     const existing = new Set(rows.map(termId));
     const additions = new Set<string>();
     const allowed = getValue(requested, kind);

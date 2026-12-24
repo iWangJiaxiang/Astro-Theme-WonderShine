@@ -3,7 +3,7 @@ import { TranslationService } from '../core/translation.js';
 import { StudioError } from '../core/errors.js';
 import type { Repository } from '../shared/repository.js';
 import type { AiTextRequest } from '../shared/ai.js';
-import type { TranslationRequest } from '../shared/translation.js';
+import type { TranslationJob } from '../shared/translation.js';
 import { readAiSecret, writeAiSecret } from './ai-vault.js';
 import { emptyPreferences, preferences, validateApiKey, type NativeAiGateway } from '../shared/native-ai.js';
 
@@ -171,7 +171,7 @@ export class NativeAiController implements NativeAiGateway {
       ).image(input),
     );
   }
-  translate(input: TranslationRequest) {
+  translate(input: TranslationJob) {
     return this.run((fetcher, signal) => {
       // Recheck cancellation inside the repository's write guard, after any queue wait.
       const repository = new Proxy(this.repository, {

@@ -1,7 +1,13 @@
 import { createStore, del, get, set } from 'idb-keyval';
 import { StudioError } from '../core/errors';
 import { emptyPreferences, preferences, validateApiKey, type NativeAiPreferences } from '../shared/native-ai';
-import { translationLocation, type TranslationRequest } from '../shared/translation';
+import {
+  checkTranslationJob,
+  dependencyUrl,
+  translationLocation,
+  type TranslationDependencies,
+  type TranslationJob,
+} from '../shared/translation';
 import type { Article, ContentLanguages } from '../shared/types';
 import type { AiTextRequest } from '../shared/ai';
 
@@ -137,7 +143,16 @@ export async function clientAiRequest(
   const settings = { baseUrl, apiKey, model };
   if (path === '/translation') {
     if (!text) throw new StudioError(400, '尚未配置 AI 翻译服务，请联系管理员');
-    const source = body as TranslationRequest;
+    const source = body as TranslationJob;
+    const dependencies = await request<TranslationDependencies>(dependencyUrl(source), 'GET');
+    assertCurrent();
+    checkTranslationJob(source, dependencies);
+    if (source.terms) {
+      const { translateTermNames } = await import('../core/translation-provider');
+      const fields = await translateTermNames(dependencies.terms, source.language, settings, fetcher);
+      assertCurrent();
+      return request('/translation/client', 'POST', { source, fields });
+    }
     const [document, languages, provider] = await Promise.all([
       request<Article>('/document?path=' + encodeURIComponent(source.path), 'GET'),
       request<ContentLanguages>('/content-languages', 'GET'),

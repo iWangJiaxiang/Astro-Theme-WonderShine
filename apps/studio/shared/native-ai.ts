@@ -1,6 +1,6 @@
 import { StudioError } from '../core/errors.js';
 import type { AiCapabilities, AiImageResult, AiTextRequest } from './ai.js';
-import type { TranslationCapabilities, TranslationRequest, TranslationResult } from './translation.js';
+import type { TranslationCapabilities, TranslationJob, TranslationResult } from './translation.js';
 
 export interface NativeAiPreferences {
   baseUrl: string;
@@ -20,7 +20,7 @@ export interface NativeAiGateway {
   translationCapabilities(): TranslationCapabilities;
   text(input: AiTextRequest): Promise<{ text: string }>;
   image(input: { prompt: string }): Promise<AiImageResult>;
-  translate(input: TranslationRequest): Promise<TranslationResult>;
+  translate(input: TranslationJob): Promise<TranslationResult>;
   dispose(): void;
 }
 export const imageSizes = ['1024x1024', '1536x1024', '1024x1536', '1792x1024', '1024x1792', 'auto'];

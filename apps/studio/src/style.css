@@ -333,3 +333,29 @@ dialog .card-heading h2 { line-height: 1.35; overflow-wrap: anywhere; }
 dialog .selection-footer { background: var(--form-surface); }
 .creation-modal .modal { border: 0; }
 .creation-modal .card-heading h2, .media-dialog .card-heading h2 { font-size: var(--studio-dialog-title); }
+
+.translation-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.studio-prompt.translation-dependencies .modal {
+  grid-template-rows: auto auto minmax(70px, 1fr) auto auto;
+  max-height: 89dvh;
+}
+.translation-dependencies dl {
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.translation-dependencies dl > div {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--studio-line);
+}
+:lang(en).translation-dependencies dl > div { grid-template-columns: 5.7em minmax(0, 1fr); }
+.translation-dependencies dt { font-weight: 600; }
+.translation-dependencies dd { margin: 0; display: grid; gap: 6px; }
+@media (max-width: 480px), (max-height: 640px) {
+  .studio-prompt.translation-dependencies .modal { gap: 10px; padding: 18px; }
+  .translation-dependencies dl > div { padding-block: 7px; gap: 8px; }
+}

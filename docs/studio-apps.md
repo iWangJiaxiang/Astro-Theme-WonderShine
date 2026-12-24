@@ -83,7 +83,9 @@ HTTPS endpoints and loopback HTTP providers (`localhost`, `127.0.0.1`, `[::1]`) 
 
 Endpoint/model preferences are stored per workspace on this device, outside Git. Device keys are saved in the system credential store and restored when you reconnect. The settings screen shows only whether a key exists. Changing the endpoint without providing a new key disables generation until a key is entered. The clear-key button removes the active key immediately. AI generation requires connectivity even when content editing is offline.
 
-AI sends the selected article content to the configured provider only when generation is requested. Summary and cover results are previewed before application; translated versions remain drafts with the existing AI provenance and review requirements. Disconnect cancels outstanding requests, and a late translation cannot write to the disconnected workspace.
+When you request an AI translation, Studio first lists any missing tags, categories and topics in the target language. If you confirm, Studio sends the missing names and topic content to the configured provider before translating the selected document. It saves translated names directly to the target index and keeps the original IDs. Topics and documents are saved as drafts for review. Retrying skips items already saved.
+
+You can preview summary and cover results before applying them. Disconnect cancels outstanding requests, and a late translation cannot write to the disconnected workspace.
 
 ## Development and builds
 

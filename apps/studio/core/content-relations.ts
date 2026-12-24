@@ -8,15 +8,15 @@ import { StudioError } from './errors.js';
 import { listRepositoryText } from './repository-text.js';
 import { validateArticleReferences } from './article-references.js';
 
-const isTopic = (path: string) => /^content\/topics\/[^/]+\/index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path);
+export const isTopic = (path: string) => /^content\/topics\/[^/]+\/index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path);
 function metadata(file: Pick<FileSnapshot, 'path' | 'text'>) {
   try { return splitDocument(file.text).metadata; }
   catch { throw new StudioError(400, '内容文件 {path} 的 TOML 格式需要检查', { path: file.path }); }
 }
-function topicIds(file: Pick<FileSnapshot, 'path' | 'text'>): string[] {
-  const value = getValue(metadata(file), 'extra.topics');
+export function topicIds(path: string, fields: unknown): string[] {
+  const value = getValue(fields, 'extra.topics');
   if (value === undefined) return [];
-  if (!Array.isArray(value) || value.some(id => typeof id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(id)) || new Set(value).size !== value.length) throw new StudioError(400, '内容 {path} 的话题关联必须为不重复的有效 ID 列表', { path: file.path });
+  if (!Array.isArray(value) || value.some(id => typeof id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(id)) || new Set(value).size !== value.length) throw new StudioError(400, '内容 {path} 的话题关联必须为不重复的有效 ID 列表', { path });
   return value as string[];
 }
 
@@ -32,12 +32,12 @@ export async function validateContentRelations(repository: Repository, path: str
     const sibling = remaining.find(file => isTopic(file.path) && file.path.startsWith(`content/topics/${removed.id}/`));
     if (sibling) { validateTopic(sibling, languages); return; }
     for (const file of remaining) {
-      if (topicIds(file).includes(removed.id)) throw new StudioError(409, '话题 {id} 仍被内容关联，请先移除 {path} 中的关联', { id: removed.id, path: file.path });
+      if (topicIds(file.path, metadata(file)).includes(removed.id)) throw new StudioError(409, '话题 {id} 仍被内容关联，请先移除 {path} 中的关联', { id: removed.id, path: file.path });
     }
     return;
   }
   const candidate = { path, text };
-  const ids = topicIds(candidate);
+  const ids = topicIds(path, metadata(candidate));
   if (isTopic(path)) {
     const identity = validateTopic(candidate, languages);
     const siblings = (await listRepositoryText(repository)).filter(file => file.path !== path && isTopic(file.path) && file.path.startsWith(`content/topics/${identity.id}/`));
