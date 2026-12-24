@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
@@ -15,12 +15,26 @@ export function validateIOSExportCompliance(plist) {
   }
 }
 
+export function validateIOSLocalizations(plist, hasResource) {
+  if (plist.CFBundleDevelopmentRegion !== 'en') throw new Error('Expected English as the iOS fallback language.');
+  for (const language of ['en', 'zh-Hans']) {
+    if (!Array.isArray(plist.CFBundleLocalizations) || !plist.CFBundleLocalizations.includes(language)) {
+      throw new Error(`Missing iOS app localization: ${language}`);
+    }
+    const resource = `${language}.lproj/InfoPlist.strings`;
+    if (!hasResource(resource)) throw new Error(`Missing localized iOS permissions: ${resource}`);
+  }
+}
+
 export function readAppMetadata(ipa) {
   const entries = execFileSync('unzip', ['-Z1', ipa], { encoding: 'utf8' }).split('\n');
   const plists = entries.filter(entry => /^Payload\/[^/]+\.app\/Info\.plist$/.test(entry));
   if (plists.length !== 1) throw new Error('Expected one main app Info.plist in the signed IPA');
   const plist = execFileSync('unzip', ['-p', ipa, plists[0]]);
-  return JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', '-'], { input: plist, encoding: 'utf8' }));
+  const metadata = JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', '-'], { input: plist, encoding: 'utf8' }));
+  const app = dirname(plists[0]);
+  validateIOSLocalizations(metadata, resource => entries.includes(`${app}/${resource}`));
+  return metadata;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

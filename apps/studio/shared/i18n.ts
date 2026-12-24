@@ -4,6 +4,9 @@ export type MessageParams = Record<string, string | number>;
 export type Message = string | { key: string; params?: MessageParams; diagnostic?: { request?: string; status?: number; type: string; at: string } };
 export const defaultLocale: Locale = 'en';
 export const localeStorageKey = 'studio-language';
+export function isLocale(value: string | null): value is Locale {
+  return value === 'en' || value === 'zh-CN';
+}
 export function resolveLocale(languages: readonly string[] = []): Locale {
   for (const language of languages) {
     if (/^zh(?:-|$)/i.test(language)) return 'zh-CN';
@@ -12,7 +15,7 @@ export function resolveLocale(languages: readonly string[] = []): Locale {
   return defaultLocale;
 }
 export function initialLocale(saved: string | null, languages: readonly string[]): Locale {
-  return saved === 'en' || saved === 'zh-CN' ? saved : resolveLocale(languages);
+  return isLocale(saved) ? saved : resolveLocale(languages);
 }
 export function translate(message: Message | undefined, locale: Locale, params: MessageParams = {}): string {
   if (!message) return '';

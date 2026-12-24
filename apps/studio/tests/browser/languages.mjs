@@ -30,7 +30,7 @@ export async function checkLanguages({ browser, origin, screenshots, base }) {
   try {
     await page.goto(origin, { waitUntil: 'networkidle0' });
     assert.equal(await page.evaluate(() => document.documentElement.lang), 'en', 'unsupported browser languages fall back to English');
-    assert.equal(await page.evaluate(() => localStorage.getItem('studio-language')), 'en');
+    assert.equal(await page.evaluate(() => localStorage.getItem('studio-language')), null, 'automatic fallback must not pin English');
     await page.waitForSelector('[placeholder="Admin username"]');
     await page.screenshot({ path: screenshots + '/language-login-en.png' });
     await fill('[name=username]', 'owner'); await fill('[name=password]', 'incorrect-password-for-language-test'); await click('Sign in');
@@ -137,6 +137,9 @@ export async function checkLanguages({ browser, origin, screenshots, base }) {
       if (!storageBlocked) {
         await page.reload({ waitUntil: 'networkidle0' });
         assert.equal(await page.evaluate(() => document.documentElement.lang), 'en', 'saved English overrides Chinese browser preference');
+        await page.select('.language-switcher select', 'system');
+        assert.equal(await page.evaluate(() => document.documentElement.lang), 'zh-CN');
+        assert.equal(await page.evaluate(() => localStorage.getItem('studio-language')), null);
       }
     } finally { await context.close(); }
   }

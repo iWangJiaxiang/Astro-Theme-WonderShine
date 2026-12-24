@@ -14,6 +14,22 @@ pub fn run() {
         #[cfg(all(debug_assertions, feature = "native-smoke", target_os = "macos"))]
         native_smoke::on_page_load(webview, payload);
     });
+    // WebKit may expose only the first device language. Use the localization
+    // Apple selected for this app, including any per-app language override.
+    #[cfg(target_vendor = "apple")]
+    let builder = {
+        let bundle = objc2_foundation::NSBundle::mainBundle();
+        let language = bundle.preferredLocalizations().firstObject();
+        match language {
+            Some(language) => {
+                let tag = serde_json::json!(language.to_string());
+                builder.append_invoke_initialization_script(format!(
+                    "\nwindow.__STUDIO_APP_LANGUAGE__ = {tag};"
+                ))
+            }
+            None => builder,
+        }
+    };
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
         use tauri::Manager;

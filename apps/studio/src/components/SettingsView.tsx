@@ -1241,18 +1241,6 @@ export default function SettingsView(props: Props) {
     });
     return () => headerBack(null);
   }, [snapshot.retired, locale.value, headerBack]);
-  function languageLabel(code: string) {
-    if (code.startsWith('zh')) return languageName(code);
-    try {
-      return (
-        new Intl.DisplayNames([code], {
-          type: 'language',
-        }).of(code) || code
-      );
-    } catch {
-      return code;
-    }
-  }
   function languageControls() {
     const options = props.languages?.languages;
     if (!options || options.length < 2) return null;
@@ -1274,7 +1262,7 @@ export default function SettingsView(props: Props) {
               data-language={code}
               onClick={() => choose(code)}
             >
-              {languageLabel(code)}
+              {languageName(code)}
             </button>
           ))
         ) : (
@@ -1287,7 +1275,7 @@ export default function SettingsView(props: Props) {
           >
             {options.map((code) => (
               <option key={code} value={code}>
-                {languageLabel(code)}
+                {languageName(code)}
               </option>
             ))}
           </select>
@@ -1328,8 +1316,8 @@ export default function SettingsView(props: Props) {
           <h2>{t('切换语言')}</h2>
           <p>
             {t('切换到 {target} 前，是否保存 {current} 的修改？', {
-              target: languageLabel(live.current.pendingLanguage),
-              current: languageLabel(initialLanguage!),
+              target: languageName(live.current.pendingLanguage),
+              current: languageName(initialLanguage),
             })}
           </p>
           <div className="row settings-switch-actions">
@@ -1359,7 +1347,7 @@ export default function SettingsView(props: Props) {
           {overridden
             ? t('独立配置')
             : t('继承自 {language}', {
-                language: languageLabel(derived.localization.defaultLanguage),
+                language: languageName(derived.localization.defaultLanguage),
               })}
         </span>
         <Action tone="quiet"
