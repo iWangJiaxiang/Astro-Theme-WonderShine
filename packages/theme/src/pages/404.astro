@@ -28,7 +28,7 @@ const title=lang.startsWith('zh')?'404 未找到页面':'404 Page not found';
     <div class="aside-list">
       <div class="aside-list-group">
         {posts.map(post=><div class="aside-list-item">
-          <a class="thumbnail div_border" href={post.url} title={post.title}>
+          <a class="thumbnail" href={post.url} title={post.title}>
             <ResponsiveImage site={site} src={cover(post,site)} alt={post.title} width={800} sizes="(min-width:800px) 392px, 49vw"/>
           </a>
           <div class="content"><a class="title" href={post.url} title={post.title}>{post.title}</a></div>
@@ -37,4 +37,3 @@ const title=lang.startsWith('zh')?'404 未找到页面':'404 Page not found';
     </div>
   </div>
 </SiteLayout>
-<style>.div_border{border-radius:.5rem}</style>
