@@ -44,7 +44,7 @@ details[open] > .content-group-summary > .content-group-action > .when-open { di
   flex: none;
 }
 .page-back svg { width: 21px; height: 21px; }
-.language-short, .visit-site > svg { display: none; }
+.visit-site > svg { display: none; }
 .main-content { padding: 28px 32px; }
 .page-heading { margin-bottom: 20px; }
 .page-heading > div:first-child { min-width: 0; }

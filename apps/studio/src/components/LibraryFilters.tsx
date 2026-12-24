@@ -1,5 +1,5 @@
 import { Select } from 'radix-ui';
-import { languageName, locale, t, useTranslation } from '../i18n';
+import { languageName, t, useTranslation } from '../i18n';
 import { nonDraftStatusLabel, useSaving } from '../save-preferences';
 import type { LibraryKind, LibrarySort } from '../library-state';
 import { Glass } from './glass/glass';
@@ -15,16 +15,6 @@ export interface FilterProps {
   onLanguage(value: string): void;
   onStatus(value: string): void;
   onSort(value: LibrarySort): void;
-}
-
-const englishNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
-export function listLanguage(code: string) {
-  if (locale.value !== 'en') return languageName(code);
-  try {
-    return englishNames.of(code) || code;
-  } catch {
-    return code;
-  }
 }
 
 interface SelectProps {
@@ -104,7 +94,7 @@ export default function LibraryFilters(props: FilterProps) {
         label={t('内容语言')}
         icon="globe"
         value={props.language}
-        options={(props.languages || []).map((code) => ({ value: code, label: listLanguage(code) }))}
+        options={(props.languages || []).map((code) => ({ value: code, label: languageName(code) }))}
         onSelect={props.onLanguage}
       />
       <FilterSelect

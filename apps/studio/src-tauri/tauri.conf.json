@@ -48,7 +48,11 @@
       "infoPlist": "Info.apple.plist"
     },
     "macOS": {
-      "infoPlist": "Info.apple.plist"
+      "infoPlist": "Info.apple.plist",
+      "files": {
+        "Resources/en.lproj/InfoPlist.strings": "apple-localizations/en.lproj/InfoPlist.strings",
+        "Resources/zh-Hans.lproj/InfoPlist.strings": "apple-localizations/zh-Hans.lproj/InfoPlist.strings"
+      }
     }
   },
   "plugins": {

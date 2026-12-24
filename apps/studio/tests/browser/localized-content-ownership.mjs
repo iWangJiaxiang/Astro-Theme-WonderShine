@@ -307,7 +307,8 @@ async function ready(page) {
 }
 async function latestUI(page) {
   await ready(page);
-  assert.equal(await page.$eval(`${section} .language-version-tabs`, node => node.textContent.trim()), '简体中文', 'Stale content/language responses cannot add or remove current language tabs');
+  const expectedLanguage = await page.evaluate(() => document.documentElement.lang === 'en' ? 'Simplified Chinese' : '简体中文');
+  assert.equal(await page.$eval(`${section} .language-version-tabs`, node => node.textContent.trim()), expectedLanguage, 'Stale content/language responses cannot add or remove current language tabs');
   assert.equal(await page.$(`${section} [role="alert"]`), null, 'Stale errors cannot replace current success');
   if (!await page.$(`${section} .language-version-create`)) await page.click(add);
   assert.equal(await page.$eval(`${section} .language-version-create select`, node => node.value), 'en', 'Current configured target language remains available');

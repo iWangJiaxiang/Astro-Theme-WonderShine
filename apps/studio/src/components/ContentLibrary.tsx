@@ -1,7 +1,6 @@
 import RepositoryImage from './RepositoryImage';
 import { LibraryHeader, LibraryList, LibraryRow } from './design/LibraryControls';
 import { Action } from './design/Controls';
-import { listLanguage } from './LibraryFilters';
 import { matchesLibraryItem, orderLibrary } from '../library-query';
 import { useLibrary, usePage } from '../library-session';
 import { mediaURL, storedMediaPath } from '../../shared/media';
@@ -265,7 +264,7 @@ export default function ContentLibrary(props: Props) {
   }
   function metadata(item: ArticleSummary) {
     const versions = item.availableLanguages?.filter((code) => code !== item.lang) || [];
-    const languages = versions.length ? [item.lang || language, ...versions].map(listLanguage) : [];
+    const languages = versions.length ? [item.lang || language, ...versions].map(languageName) : [];
     return [summary(item), languages.join(' / ')].filter(Boolean).join(' ');
   }
   return (

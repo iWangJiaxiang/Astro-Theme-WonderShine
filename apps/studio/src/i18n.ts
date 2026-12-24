@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { Notifications } from './notifications';
 import {
   initialLocale,
+  isLocale,
   localeStorageKey,
   translate,
   type Locale,
@@ -9,27 +10,46 @@ import {
   type MessageParams,
 } from '../shared/i18n';
 export type { Message } from '../shared/i18n';
-function detect(): Locale {
-  let saved: string | null = null;
+
+declare global {
+  interface Window {
+    __STUDIO_APP_LANGUAGE__?: string;
+  }
+}
+
+function readPreference(): Locale | 'system' {
   try {
-    saved = localStorage.getItem(localeStorageKey);
+    const saved = localStorage.getItem(localeStorageKey);
+    if (isLocale(saved)) return saved;
   } catch {
     /* Storage is optional. */
   }
-  return initialLocale(saved, navigator.languages?.length ? navigator.languages : [navigator.language]);
+  return 'system';
 }
+
+function deviceLanguages() {
+  const appLanguage = globalThis.window?.__STUDIO_APP_LANGUAGE__;
+  if (appLanguage) return [appLanguage];
+  return navigator.languages?.length ? navigator.languages : [navigator.language];
+}
+
+// Choosing the current language explicitly changes the preference without
+// invalidating requests or refreshing the editor.
+const preferenceChanges = new Notifications();
 const changes = new Notifications();
-let language = detect();
+let preference = readPreference();
+let language = initialLocale(preference, deviceLanguages());
 export const subscribeLocale = changes.subscribe;
+export function useLocalePreference() {
+  return useSyncExternalStore(preferenceChanges.subscribe, () => preference);
+}
+
 export const locale = {
   get value() {
     return language;
   },
   set value(next: Locale) {
-    if (next === language) return;
-    language = next;
-    applyLanguage(next);
-    changes.publish();
+    setLocale(next);
   },
 };
 export const t = (message: Message | undefined, params?: MessageParams) =>
@@ -42,29 +62,49 @@ export function useTranslation() {
 export const translateOptions = <T extends { label: string }>(options: T[]) =>
   options.map((option) => ({ ...option, label: t(option.label) }));
 export function setLocale(value: string) {
-  if (value === 'en' || value === 'zh-CN') locale.value = value;
-}
-function applyLanguage(value: Locale) {
-  document.documentElement.lang = value;
-  document.title = `${t('创作中心')} - Wonder Shine`;
+  if (value !== 'system' && !isLocale(value)) return;
+  if (value === preference) return;
+  preference = value;
   try {
-    localStorage.setItem(localeStorageKey, value);
+    if (value === 'system') localStorage.removeItem(localeStorageKey);
+    else localStorage.setItem(localeStorageKey, value);
   } catch {
     /* The current session can still switch language. */
   }
+  refreshLanguage();
+  preferenceChanges.publish();
 }
-applyLanguage(language);
 
-const chineseLanguageNames = new Intl.DisplayNames(['zh-CN'], { type: 'language', fallback: 'none' });
+function refreshLanguage() {
+  const next = initialLocale(preference, deviceLanguages());
+  if (next === language) return;
+  language = next;
+  applyLanguage();
+  changes.publish();
+}
+
+function applyLanguage() {
+  document.documentElement.lang = language;
+  document.title = `${t('创作中心')} - Wonder Shine`;
+}
+applyLanguage();
+globalThis.addEventListener?.('languagechange', refreshLanguage);
+import.meta.hot?.dispose(() => window.removeEventListener('languagechange', refreshLanguage));
+
+const languageNames = {
+  'zh-CN': new Intl.DisplayNames(['zh-CN'], { type: 'language', fallback: 'none' }),
+  en: new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' }),
+};
 
 export function languageName(code?: string): string {
   if (!code) return '';
   try {
-    const language = new Intl.Locale(code);
-    if (language.baseName === 'zh-CN' || language.baseName === 'zh-Hans') return '简体中文';
-    if (language.baseName === 'zh-TW' || language.baseName === 'zh-Hant') return '繁体中文';
-    return chineseLanguageNames.of(language.baseName) || '未知语言';
+    const { baseName } = new Intl.Locale(code);
+    const names = languageNames[locale.value];
+    if (baseName === 'zh-CN') return names.of('zh-Hans') || code;
+    if (baseName === 'zh-TW') return names.of('zh-Hant') || code;
+    return names.of(baseName) || code;
   } catch {
-    return '未知语言';
+    return code;
   }
 }

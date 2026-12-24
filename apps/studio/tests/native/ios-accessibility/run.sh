@@ -14,6 +14,7 @@ heights=()
 failed=0
 for size in large accessibility-extra-large; do
   xcrun simctl ui "$udid" content_size "$size"
+  printf '%s' 'https://fixture.invalid/paste' | xcrun simctl pbcopy "$udid"
   bundle="$RUNNER_TEMP/connection-$size.xcresult"
   result=0
   xcodebuild test-without-building -xctestrun "${plans[0]}" \

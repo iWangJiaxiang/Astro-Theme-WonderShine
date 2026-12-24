@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Action, SwitchField } from '../../components/design/Controls';
-import { useTranslation } from '../../i18n';
+import { locale, useTranslation } from '../../i18n';
 import { saveContext } from '../../save-preferences';
 import { coverLibrary, type ProjectInfo } from './projects';
 import type { CoverDesign } from './design';
@@ -113,7 +113,7 @@ export function Projects({ open, draftKey, title, design, edited, valid, onLoad,
           <strong>{project.name}</strong>
           <small className="muted">
             {t(project.id.startsWith('draft-') ? '自动草稿' : '自定义模板')}{' '}
-            {new Date(project.updated).toLocaleString()}
+            {new Date(project.updated).toLocaleString(locale.value)}
           </small>
           <div className="cover-row">
             {confirm === project.id ? (

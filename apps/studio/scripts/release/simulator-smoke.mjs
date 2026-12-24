@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
+import { validateIOSLocalizations } from './verify-ios-sdk.mjs';
 
 function run(args, timeout = 120_000) {
   const started = Date.now();
@@ -38,6 +40,7 @@ const app = await findApp(resolve(bundleDirectory || 'apps/studio/src-tauri/gen/
 assert.ok(app, 'Simulator .app must exist');
 const plist = JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', join(app, 'Info.plist')], { encoding: 'utf8' }));
 assert.equal(plist.CFBundleIdentifier, 'wang.jiaxiang.wondershine-studio');
+validateIOSLocalizations(plist, resource => existsSync(join(app, resource)));
 assert.equal(plist.CFBundleIcons?.CFBundlePrimaryIcon?.CFBundleIconName, 'AppIcon');
 const icons = plist.CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconFiles;
 assert.ok(icons?.length, 'Compiled app must reference icon files');

@@ -6,13 +6,19 @@ final class ConnectionTests: XCTestCase {
     func testSystemKeyboardLeavesRepositoryFieldVisible() throws {
         let app = XCUIApplication(bundleIdentifier: "wang.jiaxiang.wondershine-studio")
         // Launch under XCTest after the simulator has applied the selected text size.
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans,en)"]
         app.launch()
         defer { app.terminate() }
         let webView = app.webViews.firstMatch
         let field = webView.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 30))
-        let main = app.webViews.descendants(matching: .other).matching(identifier: "main").firstMatch
-        XCTAssertTrue(main.exists)
+        XCTAssertEqual(field.label, "仓库地址")
+        // WebKit exposes the localized role name for the unnamed <main> landmark.
+        let main = webView.descendants(matching: .other).matching(identifier: "主要").firstMatch
+        guard main.exists else {
+            XCTFail("Missing the main landmark in the Chinese connection screen")
+            return
+        }
         // WebKit can report its entire accessibility tree at 1/deviceScale on
         // the simulator. UIKit keyboard coordinates are always in screen points.
         func screenFrame(_ element: XCUIElement) -> CGRect {
@@ -65,5 +71,17 @@ final class ConnectionTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(screenFrame(main).minY, safeTop - 1)
         XCTAssertGreaterThanOrEqual(edited.minY, safeTop)
         XCTAssertLessThanOrEqual(edited.maxY, keyboard.frame.minY + 1)
+
+        // Select text in the focused WebKit field to expose the system edit menu.
+        // The simulator has a text clipboard so Paste is available without reading it.
+        let selection = CGVector(dx: edited.midX - app.frame.minX, dy: edited.midY - app.frame.minY)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(selection).doubleTap()
+        let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "粘贴")).firstMatch
+        let localizedMenu = paste.waitForExistence(timeout: 10)
+        let menu = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        menu.name = "connection-edit-menu-zh-Hans"
+        menu.lifetime = .keepAlways
+        add(menu)
+        XCTAssertTrue(localizedMenu, "Expected the Chinese Paste action in the iOS edit menu")
     }
 }

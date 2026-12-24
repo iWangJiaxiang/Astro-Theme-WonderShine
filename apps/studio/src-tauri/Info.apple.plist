@@ -2,8 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>zh-Hans</string>
+    </array>
     <key>NSCameraUsageDescription</key>
-    <string>拍摄照片，用于插入文章或动态。</string>
+    <string>Take photos to insert into posts or threads.</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
 </dict>
