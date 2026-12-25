@@ -10,8 +10,8 @@
     {
       "area": "ci",
       "checked_at": "2026-12-25",
-      "result": "#148 17e27b1 job 159876107023 stopped before upload: 12fda8e changed five lockfile versions, same guard as c8519cf, not #136 polling. Android and iOS also failed in 51716697493. abf4968 only changed footer CSS; green 51723752749 does not establish deployment.",
-      "follow_up": "Check next actual Canary and native failures. #141 f469cc9 and #136 db00af9 still have no checks; avoid duplicate reminders. #145 is a workflow-write handoff, not a pending CI run for 19a7298. Do not retry protected write or redeploy to test."
+      "result": "#151 4a0b9ea job 160201915249 blocked before upload by f6210fc's five synchronized theme lockfile fields, repeating #148. Proposed 1f59fdf narrowly handles this, distinct from #136 polling. Job 160201914299 timed out awaiting Apple processing after iOS 1.0.0 (50) upload command completed.",
+      "follow_up": "Check draft release-scripts tests and next actual Canary with concurrent theme bump. Confirm Apple processing before considering retries. #145 remains a workflow-write handoff; no duplicate reminders for #141 or #136."
     }
   ],
   "completed_actions": [],
