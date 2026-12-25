@@ -8,13 +8,32 @@ import { appStoreConnectClient } from '../scripts/release/app-store-connect.mjs'
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { buildPlan, stableVersion, releaseContext } from '../scripts/release/context.mjs';
+import { buildPlan, onlyThemeCanaryBump, stableVersion, releaseContext } from '../scripts/release/context.mjs';
 import { validateIOSSdk, validateIOSExportCompliance } from '../scripts/release/verify-ios-sdk.mjs';
 import { validateSigningConfiguration } from '../scripts/release/signing-preflight.mjs';
 import { checkTestFlight } from '../scripts/release/testflight-status.mjs';
 import { nextTestFlightBuildNumber } from '../scripts/release/testflight-build-number.mjs';
 
 const script = name => fileURLToPath(new URL(`../scripts/release/${name}.mjs`, import.meta.url));
+test('Canary accepts only synchronized theme release metadata in the newer lockfile', () => {
+  const lock = version => ({ packages: {
+    'packages/theme': { version },
+    'packages/cli': { version },
+    'examples/demo': { dependencies: { '@wondershine/theme': version } },
+    'examples/starter': { dependencies: { '@wondershine/theme': version, '@wondershine/cli': version } },
+    'node_modules/react': { version: '19.0.0' },
+  } });
+  const before = lock('1.0.1-canary.1');
+  const after = lock('1.0.1-canary.2');
+  assert.equal(onlyThemeCanaryBump(before, after), true);
+  assert.equal(onlyThemeCanaryBump(before, lock('1.0.1')), false);
+  const partial = structuredClone(after);
+  partial.packages['packages/cli'].version = '1.0.1-canary.1';
+  assert.equal(onlyThemeCanaryBump(before, partial), false);
+  after.packages['node_modules/react'].version = '19.1.0';
+  assert.equal(onlyThemeCanaryBump(before, after), false);
+});
+
 test('only stable Studio release tags publish; pushes and PRs never publish', () => {
   for (const value of ['0.0.0', '1.2.3-beta', '1.2.3\nmalicious', '1.2', '01.2.3', '2.100.0', '2001.0.0']) assert.throws(() => stableVersion(value));
   assert.equal(stableVersion('0.2.0'), '0.2.0');
