@@ -24,7 +24,9 @@ import Modal from './Modal';
 import { draftPhotos, photoPreview, preparePhoto } from '../thread-photos';
 import { rememberPublication, usePublication } from '../publication';
 import { invalidateMediaListing } from '../media-store';
-import type { PhotoUpload, PublicationReceipt } from '../../shared/publication';
+import { WorkspacePanel } from '../../platform/WorkspacePanel';
+import type { WorkspaceStatus } from '../../shared/workspace';
+import type { PhotoUpload, PublicationReceipt, PublicationTopic } from '../../shared/publication';
 import './thread-publication.css';
 import SaveButton from './SaveButton';
 import { articleBundle, isArticlePath, validArticleSlug } from '../../shared/library';
@@ -69,6 +71,14 @@ import MediaPicker from './MediaPicker';
 import PageSettings from './PageSettings';
 import PublicationDateField from './PublicationDateField';
 import SelectionField from './SelectionField';
+interface SaveOptions {
+  draft?: boolean;
+  publish?: boolean;
+  approvedTopics?: PublicationTopic[];
+  workspaceReview?: boolean;
+  confirmSite?: boolean;
+}
+
 function afterEditorPaint() {
   return new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 }
@@ -167,10 +177,14 @@ export default function DocumentEditor(props: Props) {
     autosaveLast: '',
     saveMode: saveContext.value.defaultMode as SaveMode,
     branchPending: false,
+    pendingTopics: undefined as Record<string, string> | undefined,
     savedBranch: '',
     photos: [] as PhotoUpload[],
     readingPhotos: false,
-    publishing: false,
+    publishing: null as (SaveOptions & { approvedTopics: PublicationTopic[] }) | null,
+    operation: '' as Message,
+    workspaceReview: false,
+    syncBeforePublish: false,
     choices: {} as Record<string, Choice[]>,
     choicesLoading: true,
     choicesError: '' as Message,
@@ -190,8 +204,6 @@ export default function DocumentEditor(props: Props) {
     settingsDirty: false,
     newTerms: {} as Record<string, string[]>,
     pristineValues: '{}',
-    aiEditPrompt: false,
-    aiChoiceMade: false,
     backupCurrent: false,
   }));
   const live = useRef(snapshot);
@@ -219,7 +231,6 @@ export default function DocumentEditor(props: Props) {
           ...next.values,
           'extra.translation_reviewed': false,
         };
-        if (editedTranslation && translated && !next.aiChoiceMade) next.aiEditPrompt = true;
       }
     }
     if (changed) next.backupCurrent = false;
@@ -275,6 +286,7 @@ export default function DocumentEditor(props: Props) {
             'extra.topics',
             'extra.ai_translation',
             'extra.translation_reviewed',
+            'extra.translation_ready',
             'extra.translation_source',
             'extra.references',
           ].includes(field.path) &&
@@ -339,6 +351,7 @@ export default function DocumentEditor(props: Props) {
       return live.current.body.replace(/\s/g, '').length;
     },
   };
+  const editorPage = useRef<HTMLElement>(null);
   const editorElement = useRef<HTMLDivElement>(null);
   const sourceElement = useRef<HTMLTextAreaElement | null>(null);
   const [owner] = useState(() => session.value?.identity.id);
@@ -352,7 +365,7 @@ export default function DocumentEditor(props: Props) {
       busy={live.current.busy}
       dirty={derived.dirty || live.current.branchPending}
       disabled={
-        derived.emptyThread ||
+        live.current.busy || derived.emptyThread ||
         (!derived.dirty && !live.current.branchPending && live.current.saveMode !== 'branch')
       }
       label={isThread && live.current.saveMode !== 'branch'
@@ -370,22 +383,46 @@ export default function DocumentEditor(props: Props) {
   const photoKey = JSON.stringify([threadOwner, props.path]);
   const publication = usePublication(props.embedded || !props.path.startsWith('content/threads/') ? '' : props.path);
 
-  async function publishThread(confirmed = false) {
+  async function publishThread() {
     if (!derived.canPublishThread || live.current.busy || derived.emptyThread ||
         live.current.readingPhotos || live.current.recovery || scope !== saveContext.value.scope) return;
-    flush();
-    if (!confirmed) {
-      let known = false;
-      try { known = localStorage.getItem(consentKey) === 'yes'; } catch { /* Require fresh consent. */ }
-      if (!known) {
-        update({ publishing: true });
-        return;
+    await save({ publish: true, draft: false });
+  }
+
+  async function reviewPublication(path: string, options: SaveOptions) {
+    const ids = stringValues(live.current.values['extra.topics']);
+    const query = new URLSearchParams({ path });
+    for (const id of ids) query.append('topic', id);
+    const topics = ids.length ? await api<PublicationTopic[]>('/document/publication-topics?' + query) : [];
+    if (ids.length) options.approvedTopics = topics;
+
+    // A translated file or its new language indexes may already be pending in
+    // the checkout. Keep the isolated publisher's safety checks intact.
+    if (options.publish && live.current.saveMode === 'local' &&
+        (ids.length || live.current.revision)) {
+      const status = await api<WorkspaceStatus>('/workspace');
+      const related = new Set([path, ...topics.map(topic => topic.path)]);
+      for (const item of live.current.topicItems) {
+        if (item.kind === 'topic' && item.id && ids.includes(item.id) && item.lang === live.current.documentLanguage)
+          related.add(item.path);
       }
+      options.workspaceReview = status.managedChanges?.some(file =>
+        related.has(file) || file.includes('/_index.') || !file.startsWith('content/'));
     }
-    update({ publishing: false });
-    if (await save({ publish: true, draft: false })) {
-      try { localStorage.setItem(consentKey, 'yes'); } catch { /* Ask next time. */ }
+    if (!runtime.alive || scope !== saveContext.value.scope || owner !== session.value?.identity.id) return false;
+    const references = live.current.values['extra.references'];
+    // Keep uploads and internal reference checks on the isolated publish path.
+    if (options.workspaceReview && (live.current.photos.length || (Array.isArray(references) && references.length))) {
+      update({ workspaceReview: true, syncBeforePublish: true });
+      return false;
     }
+    let known = false;
+    try { known = localStorage.getItem(consentKey) === 'yes'; } catch { /* Require fresh consent. */ }
+    if (topics.length || (options.publish && (!known || options.confirmSite) && !options.workspaceReview)) {
+      update({ publishing: { ...options, approvedTopics: topics } });
+      return false;
+    }
+    return true;
   }
 
   async function editPhotos(action: () => Promise<PhotoUpload[]>) {
@@ -415,7 +452,7 @@ export default function DocumentEditor(props: Props) {
   }
 
   useLayoutEffect(() => {
-    if (reauthentication.value) update({ publishing: false });
+    if (reauthentication.value) update({ publishing: null });
   }, [reauthentication.value]);
   function openAi(kind: 'summary' | 'cover') {
     flush();
@@ -456,7 +493,10 @@ export default function DocumentEditor(props: Props) {
           !!live.current.imagePicker ||
           live.current.deleteDialog ||
           live.current.settingsDirty ||
-          live.current.aiEditPrompt,
+          !!live.current.publishing ||
+          !!live.current.workspaceReview ||
+          live.current.baseline.draft !== live.current.values.draft ||
+          (!live.current.values.draft && derived.changes['extra.topics'] !== undefined),
         authenticated: !!session.value && session.value.identity.id === owner,
       })
     )
@@ -685,16 +725,6 @@ export default function DocumentEditor(props: Props) {
   function storageKey() {
     return draftPrefix + runtime.path;
   }
-  function chooseAiLabel(keep: boolean) {
-    update({
-      values: {
-        ...live.current.values,
-        ['extra.ai_translation']: keep,
-      },
-      aiEditPrompt: false,
-      aiChoiceMade: true,
-    });
-  }
   function reviewTranslation() {
     flush();
     update({
@@ -718,8 +748,6 @@ export default function DocumentEditor(props: Props) {
       dateEdited: live.current.dateEdits > 0,
       articleCollection: live.current.articleCollection,
       newTerms: live.current.newTerms,
-      aiChoiceMade: live.current.aiChoiceMade,
-      aiEditPrompt: live.current.aiEditPrompt,
     });
   }
   const previousDirty = useRef(false);
@@ -812,6 +840,10 @@ export default function DocumentEditor(props: Props) {
             ]),
           ),
         });
+        if (live.current.values.draft && live.current.values['extra.translation_source'] &&
+            live.current.values['extra.ai_translation'] && get(doc.metadata, 'extra.translation_ready') === undefined) {
+          update({ values: { ...live.current.values, 'extra.translation_ready': true } });
+        }
         if (derived.trackedTranslation && get(doc.metadata, 'extra.translation_reviewed') === undefined) {
           update({
             values: {
@@ -873,8 +905,6 @@ export default function DocumentEditor(props: Props) {
 
       try {
         update({
-          aiChoiceMade: draft.aiChoiceMade === true,
-          aiEditPrompt: draft.aiEditPrompt === true,
           body: draft.body,
           values: draft.values,
           articleCollection: typeof draft.articleCollection === 'string' ? draft.articleCollection : '',
@@ -1118,12 +1148,7 @@ export default function DocumentEditor(props: Props) {
       });
     }
   }
-  async function save(
-    options: {
-      draft?: boolean;
-      publish?: boolean;
-    } = {},
-  ): Promise<boolean> {
+  async function save(options: SaveOptions = {}): Promise<boolean> {
     if (
       !runtime.alive ||
       !live.current.ready ||
@@ -1141,18 +1166,6 @@ export default function DocumentEditor(props: Props) {
     }
     if (derived.emptyThread) {
       update({ error: '请填写动态正文、标题或引用文章' });
-      return false;
-    }
-    if (live.current.aiEditPrompt) {
-      update({ error: '请先选择是否保留 AI 翻译标识' });
-      return false;
-    }
-    if (
-      derived.trackedTranslation &&
-      (options.draft ?? live.current.values.draft) === false &&
-      live.current.values['extra.translation_reviewed'] !== true
-    ) {
-      update({ error: '请先审核译文，再发布内容' });
       return false;
     }
     if (live.current.settingsDirty) {
@@ -1201,6 +1214,10 @@ export default function DocumentEditor(props: Props) {
     const submittedValues = JSON.parse(originalValues);
     // Keep the previous publication state in recovery backups until the write succeeds.
     if (options.draft !== undefined) submittedValues.draft = options.draft;
+    if ((options.draft !== undefined || changes.draft !== undefined) && submittedValues['extra.translation_ready']) {
+      changes['extra.translation_ready'] = false;
+      submittedValues['extra.translation_ready'] = false;
+    }
     const submittedTerms: Record<string, string[]> = {};
     for (const [kind, ids] of Object.entries(live.current.newTerms)) {
       const selected = stringValues(submittedValues['taxonomies.' + kind]);
@@ -1213,14 +1230,24 @@ export default function DocumentEditor(props: Props) {
     if (submissionDate) submittedValues.date = submissionDate;
     update({ busy: true });
     try {
-      if (options.publish) {
+      const promoting = !submittedValues.draft && (options.publish || options.draft === false ||
+        changes.draft !== undefined || changes['extra.topics'] !== undefined || !live.current.revision);
+      if (promoting && !live.current.autosaving && !options.approvedTopics &&
+          (options.publish || (supportsTopics && stringValues(submittedValues['extra.topics']).length))) {
+        update({ operation: '正在检查关联项…' });
+        if (!await reviewPublication(savePath, options)) return false;
+      }
+      update({ operation: live.current.autosaving ? '' : options.publish && !options.workspaceReview ? '正在发布…' : '正在保存…' });
+      if (options.publish && !options.workspaceReview) {
         const photos = live.current.photos;
         const receipt = await api<PublicationReceipt>('/thread/publish', 'POST', {
           path: savePath, siteAddress, photos, newTerms: submittedTerms, revision: live.current.revision,
           changes: { ...changes, draft: false, ...(submissionDate && { date: submissionDate }) },
           body: submittedBody,
           appendPhotos: true,
+          approvedTopics: options.approvedTopics,
         });
+        try { localStorage.setItem(consentKey, 'yes'); } catch { /* Ask next time. */ }
         rememberPublication(threadOwner, receipt);
         invalidateMediaListing();
         if (!runtime.alive || owner !== session.value?.identity.id || scope !== saveContext.value.scope) return true;
@@ -1241,7 +1268,7 @@ export default function DocumentEditor(props: Props) {
           if (restoreRich) destroyEditor(false);
           await loadDocument(true);
           if (runtime.alive && live.current.ready && restoreRich) await changeMode('rich');
-          update({ message: receipt.refreshRequired ? '已发送，本机内容待刷新' : '已发送，尚未确认上线' });
+          update({ message: receipt.refreshRequired ? '已发送，本机内容待刷新' : '' });
         }
         return true;
       }
@@ -1250,6 +1277,7 @@ export default function DocumentEditor(props: Props) {
           articleDate?: string;
           articlePath?: string;
           articleSlug?: string;
+          pendingTopics?: Record<string, string>;
         }
       >('/document', 'PUT', {
         path: savePath,
@@ -1273,6 +1301,8 @@ export default function DocumentEditor(props: Props) {
         },
         revision: live.current.revision,
         saveMode: submittedSaveMode,
+        approvedTopics: options.approvedTopics,
+        retryTopics: submittedSaveMode === 'branch' ? live.current.pendingTopics : undefined,
       });
       for (const [kind, registered] of Object.entries(submittedTerms)) {
         const path = 'taxonomies.' + kind;
@@ -1301,11 +1331,17 @@ export default function DocumentEditor(props: Props) {
         autosavePaused: false,
         revision: result.revision,
       });
-      if (options.draft !== undefined)
+      if (options.approvedTopics?.length) {
+        const published = new Set(options.approvedTopics.map(topic => topic.path));
+        update({ topicItems: live.current.topicItems.map(item =>
+          published.has(item.path) ? { ...item, draft: false, translationReady: false } : item) });
+      }
+      if (options.draft !== undefined || changes['extra.translation_ready'] !== undefined)
         update({
           values: {
             ...live.current.values,
-            draft: options.draft,
+            draft: submittedValues.draft,
+            'extra.translation_ready': submittedValues['extra.translation_ready'],
           },
         });
       if (submissionDate && !live.current.values.date)
@@ -1353,6 +1389,7 @@ export default function DocumentEditor(props: Props) {
         baseline: submittedValues,
         originalBody: submittedBody,
         branchPending: result.branchPending === true,
+        pendingTopics: result.pendingTopics,
         savedBranch: result.branch || '',
         message: result.message,
       });
@@ -1396,15 +1433,20 @@ export default function DocumentEditor(props: Props) {
       }
       if (!derived.dirty) {
         if (!firstSave && !live.current.recovery) discardBackup();
-        update({ aiChoiceMade: false });
       } else backup.flush();
-      if (firstSave || !result.branchPending) props.onSaved?.(savePath);
+      if (options.workspaceReview && !result.branchPending) update({ workspaceReview: true, syncBeforePublish: false });
+      else if (firstSave || !result.branchPending) props.onSaved?.(savePath);
       return true;
     } catch (e) {
-      update({ error: errorMessage(e) });
+      if (options.publish && live.current.saveMode === 'local' && e instanceof Error &&
+          ['还有其他修改需要先处理。本次没有发送，草稿已保留。', '站点有其他更新，请先同步。当前内容尚未发送。'].includes(e.message)) {
+        update({ workspaceReview: true, syncBeforePublish: true });
+      } else {
+        update({ error: errorMessage(e) });
+      }
       return false;
     } finally {
-      update({ busy: false });
+      update({ busy: false, operation: '' });
     }
   }
   function remove() {
@@ -1462,6 +1504,7 @@ export default function DocumentEditor(props: Props) {
         item={{
           kind: isThread ? 'thread' : undefined,
           draft: !!live.current.values.draft,
+          translationReady: !!live.current.values['extra.translation_ready'],
           render: live.current.values.render !== false,
         }}
       />
@@ -1644,24 +1687,30 @@ export default function DocumentEditor(props: Props) {
 
   function metadataFields() {
     const topics = supportsTopics && !props.embedded ? (
-      <SelectionField
-        {...derived.topicSelection}
-        multiple
-        inlineAction={groupProperties}
-        value={snapshot.values['extra.topics'] || []}
-        options={derived.topicChoices}
-        disabled={snapshot.busy || snapshot.choicesLoading || !!snapshot.choicesError}
-        name="extra.topics"
-        label={t('关联话题')}
-        onChange={($event) => {
-          update({
-            values: {
-              ...live.current.values,
-              ['extra.topics']: $event,
-            },
-          });
-        }}
-      />
+      <>
+        <SelectionField
+          {...derived.topicSelection}
+          multiple
+          inlineAction
+          value={snapshot.values['extra.topics'] || []}
+          options={derived.topicChoices}
+          disabled={snapshot.busy || snapshot.choicesLoading || !!snapshot.choicesError}
+          name="extra.topics"
+          label={t('关联话题')}
+          onChange={($event) => {
+            update({
+              values: {
+                ...live.current.values,
+                ['extra.topics']: $event,
+              },
+            });
+          }}
+        />
+        {pendingTopic && (
+          <p className="topic-publish-note"><Icon name="alert" size={16} />
+            {t('发布前请确认是否一并公开草稿话题。')}</p>
+        )}
+      </>
     ) : null;
 
     const fields = derived.visibleFields;
@@ -1673,6 +1722,22 @@ export default function DocumentEditor(props: Props) {
       return (
         <>
           {topics}
+          {isThread && !props.embedded && snapshot.threadAdvanced && (
+            <label className="field field-inline">
+              <span>{t('标题（可选）')}</span>
+              <input
+                value={String(snapshot.values.title ?? '')}
+                onInput={($event) => {
+                  update({
+                    values: {
+                      ...live.current.values,
+                      title: ($event.target as HTMLInputElement).value,
+                    },
+                  });
+                }}
+              />
+            </label>
+          )}
           {visible.map(renderMetadataField)}
         </>
       );
@@ -1736,6 +1801,15 @@ export default function DocumentEditor(props: Props) {
   } else if (isLocalized && !props.embedded) {
     editorHint = t('保存写入仓库，完成网站构建与部署后才会上线。');
   }
+  const translationReady = !!snapshot.values.draft && !!snapshot.values['extra.translation_ready'];
+  const reviewed = snapshot.values['extra.translation_reviewed'] === true;
+  const showLabel = snapshot.values['extra.ai_translation'] === true;
+  const selectedTopics = stringValues(snapshot.values['extra.topics']);
+  const pendingTopic = supportsTopics && derived.topicChoices.some(topic =>
+    topic.draft && selectedTopics.includes(topic.value));
+  const publishDirectly = isThread && !props.embedded && derived.canPublishThread;
+  const siteLabel = siteAddress?.replace(/^https?:\/\//, '').replace(/\/$/, '') || t('当前站点');
+  const title = String(snapshot.values.title || '').trim();
   const preview = snapshot.mode === 'preview' ? derived.preview : '';
   const previewImages = usePreviewImages(preview);
   const richEditorHeight = props.embedded ? 180 : 'auto';
@@ -1766,6 +1840,7 @@ export default function DocumentEditor(props: Props) {
     </ErrorNotice>
   ) : (
     <section
+      ref={editorPage}
       data-article-tab={articleTabs ? snapshot.articleTab : undefined}
       className={classes('editor-page', {
         'thread-editor': isThread,
@@ -1778,19 +1853,30 @@ export default function DocumentEditor(props: Props) {
       {!props.embedded ? (
         <div className="page-heading">
           <div className="editor-heading">
-            <h1>
+            <h1 data-default-thread-title={isThread && snapshot.revision && !title ? '' : undefined}>
               {isThread
-                ? String(snapshot.values.title || '').trim() || t(snapshot.revision ? '编辑动态' : '新动态')
+                ? title || t(snapshot.revision ? '编辑动态' : '新动态')
                 : isTopic
-                  ? String(snapshot.values.title || '').trim() ||
-                    t(snapshot.revision ? '编辑话题' : '新建话题')
+                  ? title || t(snapshot.revision ? '编辑话题' : '新建话题')
                   : String(snapshot.values.title || t(newArticle ? '新建文章' : '未命名内容'))}
             </h1>
-            {snapshot.pageTab === 'content' && publicationState()}
+            {snapshot.pageTab === 'content' && (pendingTopic ? <StatusBadge status="待处理" /> : publicationState())}
           </div>
           {snapshot.pageTab === 'content' && (
             <PageActions>
-              <div className="row editor-save-actions">{saveAction()}</div>
+              <div className="row editor-save-actions" data-operation={!!snapshot.operation || undefined}>
+                {saveAction()}
+                {isThread && (
+                  <Action className="thread-advanced" icon="more" disabled={working} aria-label={t('更多选项')}
+                    aria-expanded={snapshot.threadAdvanced}
+                    onClick={() => update({
+                      threadAdvanced: !live.current.threadAdvanced,
+                      propertiesOpen: true,
+                      threadTab: 'properties',
+                    })}
+                  />
+                )}
+              </div>
             </PageActions>
           )}
         </div>
@@ -1810,7 +1896,7 @@ export default function DocumentEditor(props: Props) {
       ) : null}
       {isThread && (
         <div className="thread-attachments">
-          <small className="muted">{derived.canPublishThread
+          <small className="muted thread-destination">{derived.canPublishThread
             ? t('公开到 {site}', { site: siteAddress || t('当前站点') })
             : t('当前模式不会直接发布')}</small>
           {snapshot.photos.length > 0 && (
@@ -1842,10 +1928,14 @@ export default function DocumentEditor(props: Props) {
           </p>}
         </div>
       )}
+      {!!snapshot.operation && <LoadingState layout="operation" label={snapshot.operation} />}
       {snapshot.savedBranch ? <code className="saved-branch">{snapshot.savedBranch}</code> : null}
       {snapshot.error ? (
         <GitFailure source="DocumentEditor" message={snapshot.error} disabled={snapshot.busy}
-          onAuthorized={() => update({ error: '', publishing: isThread && derived.canPublishThread })}>
+          onAuthorized={() => {
+            update({ error: '' });
+            if (isThread && derived.canPublishThread) void publishThread();
+          }}>
           {' '}
           {t('编辑内容已保留。如有版本冲突，请先下载备份，再重新打开文件合并。')}
         </GitFailure>
@@ -2211,106 +2301,35 @@ export default function DocumentEditor(props: Props) {
             },
           )}
         >
-          <div
-            className={props.embedded ? 'metadata-card thread-properties-panel' : 'card metadata-card'}
-          >
-            {!props.embedded ? <h2>{t('内容属性')}</h2> : null}
-            {!props.embedded && fileActions()}
-            {!props.embedded && !isThread && autosaveControl()}
-            {newArticle && series.length > 0 && (
-              <SelectionField
-                value={snapshot.articleCollection}
-                allowCustomValues={false}
-                anchored
-                searchPlaceholder={t('搜索系列')}
-                name="article-collection"
-                label={t('所属系列')}
-                options={[{ value: '', label: t('独立文章（不加入系列）') }, ...series]}
-                disabled={snapshot.busy}
-                hint={t('加入系列后会作为章节显示。新系列请在「合集管理」中创建。')}
-                onChange={(value) => update({ articleCollection: String(value) })}
-              />
+          <section className={props.embedded ? 'metadata-card thread-properties-panel' : 'card metadata-card publication-settings'}>
+            <div className={classes('property-heading', { 'thread-properties-heading': isThread })}>
+              <h3>{t('发布设置')}</h3>
+              {pendingTopic ? <StatusBadge status="待处理" /> : publicationState()}
+            </div>
+            {isThread && !props.embedded && (
+              <small className="property-site muted">
+                <Icon name="globe" size={16} />
+                {derived.canPublishThread ? siteLabel : t('当前模式不会直接发布')}
+              </small>
             )}
-            {isLocalized && (
+            {(isLocalized || translationReady) && (!props.embedded || snapshot.threadAdvanced) ? (
               <div className="row thread-status-actions">
-                {props.embedded && (
-                  <div className="thread-properties-heading">
-                    <h3>{t('发布设置')}</h3>
-                    {publicationState()}
-                  </div>
-                )}
-                {(!props.embedded || snapshot.threadAdvanced) && (
-                  <Action tone="quiet"
-                    type="button"
-                    className="text-button"
-                    disabled={snapshot.busy || derived.emptyThread}
-                    onClick={() =>
-                      void save({
-                        draft: live.current.values.draft === false,
-                      })
-                    }
-                  >
-                    {t(snapshot.values.draft === false ? '转为草稿' : '设为可发布')}
-                  </Action>
-                )}
-                {isThread && !props.embedded && derived.canPublishThread && (
-                  <Action tone="quiet"
-                    type="button"
-                    className="text-button"
-                    disabled={snapshot.busy || derived.emptyThread}
-                    onClick={() => void publishThread()}
-                  >
-                    {t('发布动态')}
+                <Action disabled={snapshot.busy || derived.emptyThread}
+                  onClick={() => void save({ draft: translationReady || !snapshot.values.draft })}>
+                  {t(translationReady || !snapshot.values.draft ? '转为草稿' : '设为可发布')}
+                </Action>
+                {(publishDirectly || translationReady) && (
+                  <Action tone="primary" icon={pendingTopic ? 'arrow' : 'upload'} disabled={working || derived.emptyThread || snapshot.recovery}
+                    onClick={() => publishDirectly ? void publishThread() : void save({ draft: false })}>
+                    {t(pendingTopic ? '处理关联话题' : publishDirectly ? '发布动态' : '设为可发布')}
                   </Action>
                 )}
               </div>
-            )}
-            {!isLocalized && (
-              <SwitchField
-                label={t('保留为草稿')}
-                disabled={snapshot.busy}
+            ) : !isLocalized && (
+              <SwitchField label={t('保留为草稿')} disabled={snapshot.busy}
                 checked={!!snapshot.values.draft}
-                onChange={(draft) => {
-                  update({
-                    values: {
-                      ...live.current.values,
-                      draft: draft,
-                    },
-                  });
-                }}
-              />
+                onChange={(draft) => update({ values: { ...live.current.values, draft } })} />
             )}
-            {isLocalized && !props.embedded ? (
-              <Fragment>
-                {isThread && !props.embedded ? (
-                  <ContentGroupToggle
-                    className="text-button thread-advanced"
-                    expanded={snapshot.threadAdvanced}
-                    onClick={() => {
-                      update({ threadAdvanced: !live.current.threadAdvanced });
-                    }}
-                  >
-                    {t('更多选项')}
-                  </ContentGroupToggle>
-                ) : null}
-                {isThread && snapshot.threadAdvanced ? (
-                  <label className="field field-inline">
-                    <span>{t('标题（可选）')}</span>
-                    <input
-                      value={String(snapshot.values.title ?? '')}
-                      onInput={($event) => {
-                        update({
-                          values: {
-                            ...live.current.values,
-                            title: ($event.target as HTMLInputElement).value,
-                          },
-                        });
-                      }}
-                    />
-                  </label>
-                ) : null}
-              </Fragment>
-            ) : null}
             {props.embedded ? (
               <Fragment>
                 {snapshot.threadAdvanced && (
@@ -2356,66 +2375,64 @@ export default function DocumentEditor(props: Props) {
                 )}
               </Fragment>
             ) : null}
-            {supportsTranslation ? (
-              <Fragment>
-                {!props.embedded && (
-                  <SwitchField
-                    label={t('AI 翻译')}
-                    checked={!!snapshot.values['extra.ai_translation']}
-                    onChange={(translated) => {
-                      update({
-                        values: {
-                          ...live.current.values,
-                          ['extra.ai_translation']: translated,
-                        },
-                      });
-                    }}
-                  />
-                )}
-                {snapshot.aiEditPrompt ? (
-                  <div role="status" className="notice ai-review">
-                    <p>{t('你已修改 AI 译文，是否保留 AI 翻译标识？')}</p>
-                    <div className="row">
-                      <Action tone="quiet"
-                        className="text-button"
-                        onClick={() => {
-                          chooseAiLabel(true);
-                        }}
-                      >
-                        {t('保留 AI 标识')}
+          </section>
+          {supportsTranslation && (!props.embedded || derived.trackedTranslation) && (
+            <section className={props.embedded ? 'metadata-card thread-properties-panel ai-review' : 'card metadata-card ai-review'}>
+              <div className="property-heading">
+                <h3>{t('翻译与校对')}</h3>
+                {derived.trackedTranslation && <StatusBadge status={reviewed ? '已校对' : '未校对'} />}
+              </div>
+              {!props.embedded && (
+                <SwitchField label={t('显示 AI 翻译标注')} checked={showLabel} disabled={snapshot.busy}
+                  onChange={(translated) => update({
+                    values: { ...live.current.values, 'extra.ai_translation': translated },
+                  })} />
+              )}
+              {derived.trackedTranslation && (
+                <>
+                  <div className="translation-actions">
+                    <span className="muted">
+                      {t(!showLabel ? '不显示标注' : reviewed ? 'AI 翻译' : 'AI 翻译（未校对）')}
+                    </span>
+                    {!reviewed ? (
+                      <Action icon="check" disabled={snapshot.busy} onClick={reviewTranslation}>
+                        {t('标记为已校对')}
                       </Action>
-                      <Action tone="quiet"
-                        className="text-button"
-                        onClick={() => {
-                          chooseAiLabel(false);
-                        }}
-                      >
-                        {t('取消 AI 标识')}
-                      </Action>
-                    </div>
+                    ) : !props.embedded && (
+                      <Action tone="quiet" icon="pen" onClick={() => {
+                        update({ threadTab: 'body', articleTab: 'body' });
+                        requestAnimationFrame(() => editorPage.current?.querySelector('.writing-card')?.scrollIntoView({ block: 'start' }));
+                      }}>{t('查看译文')}</Action>
+                    )}
                   </div>
-                ) : null}
-                {derived.trackedTranslation ? (
-                  <div className="ai-review">
-                    <StatusBadge
-                      status={snapshot.values['extra.translation_reviewed'] ? '译文已审核' : '译文待审核'}
-                    />
-                    {!snapshot.values['extra.translation_reviewed'] ? (
-                      <Action tone="quiet"
-                        disabled={snapshot.aiEditPrompt || snapshot.busy}
-                        className="text-button"
-                        onClick={() => {
-                          reviewTranslation();
-                        }}
-                      >
-                        {t('确认已审核译文')}
-                      </Action>
-                    ) : null}
-                    <p className="muted small">{t('请检查准确性与格式；修改译文后需要重新审核。')}</p>
-                  </div>
-                ) : null}
-              </Fragment>
-            ) : null}
+                  <p className="muted small">{t(reviewed ? '修改译文后，校对状态会重置。'
+                    : showLabel ? '未校对也可发布，读者会看到上方标注。' : '校对可选，读者不会看到翻译标注。')}</p>
+                </>
+              )}
+            </section>
+          )}
+          <div className={props.embedded ? 'metadata-card thread-properties-panel' : 'card metadata-card editor-fields'}>
+            {!props.embedded && (!isThread || snapshot.threadAdvanced) && (
+              <>
+                <div className="property-heading"><h3>{t('内容属性')}</h3></div>
+                {fileActions()}
+                {autosaveControl()}
+              </>
+            )}
+            {newArticle && series.length > 0 && (
+              <SelectionField
+                value={snapshot.articleCollection}
+                allowCustomValues={false}
+                anchored
+                searchPlaceholder={t('搜索系列')}
+                name="article-collection"
+                label={t('所属系列')}
+                options={[{ value: '', label: t('独立文章（不加入系列）') }, ...series]}
+                disabled={snapshot.busy}
+                hint={t('加入系列后会作为章节显示。新系列请在「合集管理」中创建。')}
+                onChange={(value) => update({ articleCollection: String(value) })}
+              />
+            )}
             {snapshot.choicesError ? (
               <ErrorNotice
                 source="DocumentEditor"
@@ -2527,15 +2544,54 @@ export default function DocumentEditor(props: Props) {
           }}
         />
       ) : null}
+      {snapshot.workspaceReview && (
+        <WorkspacePanel publishWorkspace beforeThread={snapshot.syncBeforePublish} onClose={pushed => {
+          update({ workspaceReview: false, syncBeforePublish: false });
+          if (snapshot.syncBeforePublish) {
+            if (pushed) void save({ publish: true, draft: false, confirmSite: true });
+          } else if (pushed && props.onPublished) props.onPublished(destination());
+          else props.onSaved?.(destination());
+        }} />
+      )}
       {snapshot.publishing && (
-        <Modal className="publish-dialog" label={t('发布动态')} initialFocus=".publish-later"
-          onCancel={() => update({ publishing: false })}>
-          <h2>{t('发布动态')}</h2>
-          <p>{t('这条动态和所选照片将公开到 {site}，所有访客可见。', { site: siteAddress || t('当前站点') })}</p>
-          <p>{t('下次在此站点点发布将直接发送。')}</p>
+        <Modal className="publish-dialog" label={t(snapshot.publishing.approvedTopics.length ? '确认关联话题' : '发布动态')}
+          initialFocus=".publish-later" onCancel={() => update({ publishing: null })}>
+          <h2>{t(snapshot.publishing.approvedTopics.length ? '确认关联话题' : '发布动态')}</h2>
+          {snapshot.publishing.publish && !snapshot.publishing.workspaceReview && !snapshot.publishing.approvedTopics.length &&
+            <p>{t('这条动态和所选照片将公开到 {site}，所有访客可见。', { site: siteAddress || t('当前站点') })}</p>}
+          {snapshot.publishing.approvedTopics.length > 0 ? (
+            <>
+              <p>{t(snapshot.publishing.approvedTopics.some(topic => topic.blocked)
+                ? '部分话题缺少对应语言版本或尚未到发布时间，请调整关联。'
+                : snapshot.publishing.publish && !snapshot.publishing.workspaceReview
+                  ? '以下话题将与动态和所选照片一同公开到 {site}，所有访客可见。'
+                  : '以下话题将与当前内容一同设为可发布，部署后所有访客可见。', { site: siteLabel })}</p>
+              <ul className="publication-topics">
+                {snapshot.publishing.approvedTopics.map(topic => (
+                  <li key={topic.path}>
+                    <span>{topic.title} <small>{languageName(topic.language)}</small></span>
+                    <StatusBadge status={topic.blocked ? '需要检查' : '草稿'} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : <p>{t('下次在此站点点发布将直接发送。')}</p>}
+          {snapshot.publishing.workspaceReview && <p>{t('保存到工作区后，请确认要同步的文件。')}</p>}
           <div className="publish-actions">
-            <Action className="publish-later" onClick={() => update({ publishing: false })}>{t('稍后')}</Action>
-            <Action tone="primary" className="primary" onClick={() => void publishThread(true)}>{t('确认发布')}</Action>
+            <Action className="publish-later" onClick={() => update({ publishing: null })}>{t('稍后')}</Action>
+            <Action tone="primary" className="primary" onClick={() => {
+              const request = snapshot.publishing;
+              if (!request || scope !== saveContext.value.scope || owner !== session.value?.identity.id) return;
+              update({ publishing: null });
+              if (request.approvedTopics.some(topic => topic.blocked)) {
+                update({ threadTab: 'properties', articleTab: 'properties', propertiesOpen: true, threadAdvanced: !!props.embedded });
+                requestAnimationFrame(() => editorPage.current?.querySelector<HTMLButtonElement>('[data-field="extra.topics"] .choice-trigger')?.click());
+              } else {
+                void save(request);
+              }
+            }}>{t(snapshot.publishing.approvedTopics.some(topic => topic.blocked) ? '调整关联话题'
+              : !snapshot.publishing.publish || snapshot.publishing.workspaceReview ? '确认并保存'
+              : snapshot.publishing.approvedTopics.length ? '一并发布' : '确认发布')}</Action>
           </div>
         </Modal>
       )}

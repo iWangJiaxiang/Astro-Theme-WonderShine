@@ -1,13 +1,33 @@
 .ai-translation-label {
-  display: inline-block;
-  padding: 3px 8px;
-  margin: 6px 0;
-  border: 1px solid currentColor;
-  border-radius: 5px;
-  font-size: 12px;
-  line-height: 1.5;
-  opacity: .8;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  box-sizing: border-box;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #edf2fa;
+  color: #395472;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 20px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
+
+.ai-translation-label .language-icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.9;
+}
+
+.thread-card .ai-translation-label, .timeline-copy .ai-translation-label { margin-bottom: 7px; }
+.ai-translation-label--unreviewed { background: #f4edff; color: #7137a6; }
+[data-theme=dark] .ai-translation-label { background: #25354a; color: #c3d8f3; }
+[data-theme=dark] .ai-translation-label--unreviewed { background: #3b2852; color: #e2c6ff; }
 
 .article-references { display: grid; gap: .6rem; margin: 1rem 0; min-width: 0; }
 .article-reference { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; padding: .85rem 1rem; border: 1px solid var(--wjx-card-border); border-radius: .75rem; background: var(--wjx-card-bg); color: var(--wjx-fontcolor); text-decoration: none; overflow-wrap: anywhere; }

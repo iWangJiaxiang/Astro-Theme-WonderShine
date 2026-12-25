@@ -120,6 +120,7 @@ export default function SettingsView(props: Props) {
     themeOperation: null as 'check' | 'apply' | null,
     dependencyHint: '',
     themeLog: [] as Message[],
+    themeStage: '' as Message,
     showThemeLog: false,
     pendingThemeCommit: '',
     saveMode: props.initialMode ?? (saveContext.value.defaultMode as SaveMode),
@@ -968,6 +969,7 @@ export default function SettingsView(props: Props) {
     if (apply) {
       update({
         showThemeLog: true,
+        themeStage: retrySync ? '正在检查工作区…' : '正在应用主题更新…',
         themeLog: retrySync ? ['已提交到工作区，尚未推送到远端。'] : [],
       });
     }
@@ -1036,22 +1038,13 @@ export default function SettingsView(props: Props) {
         if (current() && check.destination === 'workspace') notifyWorkspaceChanged();
       }
       if (!current() || !live.current.pendingThemeCommit) return;
+      update({ themeStage: '正在检查工作区…' });
       const review = await api<WorkspaceStatus>('/workspace/review', 'POST');
       if (!current()) return;
       if (!review.confirmation || (!retrySync && review.head !== live.current.pendingThemeCommit))
         throw new Error('工作区已变化，请刷新并重新确认提交范围');
       if (review.dirty) throw new Error('请先保存编辑并提交工作区更改，再同步 Git。');
-      update({
-        themeLog: [
-          ...live.current.themeLog,
-          {
-            key: '正在同步分支 {branch}…',
-            params: {
-              branch: review.branch,
-            },
-          },
-        ],
-      });
+      update({ themeStage: { key: '正在同步分支 {branch}…', params: { branch: review.branch } } });
       operation.initiated = true;
       try {
         await api('/workspace/sync', 'POST', {
@@ -1085,6 +1078,7 @@ export default function SettingsView(props: Props) {
         update({
           busy: false,
           themeOperation: null,
+          themeStage: '',
         });
       }
     }
@@ -1210,12 +1204,14 @@ export default function SettingsView(props: Props) {
             onCancel={closeThemeLog}
           >
             <h2>{t('主题维护')}</h2>
-            <ol role="status">
-              {!live.current.themeLog.length && live.current.busy && <li>{t('正在应用主题更新…')}</li>}
-              {live.current.themeLog.map((step, index) => (
-                <li key={index}>{t(step)}</li>
-              ))}
-            </ol>
+            {live.current.themeLog.length > 0 && (
+              <ol role="status">
+                {live.current.themeLog.map((step, index) => (
+                  <li key={index}>{t(step)}</li>
+                ))}
+              </ol>
+            )}
+            {live.current.themeStage && <LoadingState layout="operation" label={live.current.themeStage} />}
             {live.current.error && themeFailure()}
             {live.current.pendingThemeCommit && !live.current.error && !live.current.busy && (
               <Action tone="primary" type="button" className="primary" onClick={() => void updateTheme(true, true)}>

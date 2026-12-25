@@ -25,7 +25,7 @@ const meta = {
       context.parameters.showMedia === true,
       context.parameters.photos === true,
       false,
-      context.parameters.translate === true,
+      context.parameters.translate === 'slow' ? 'slow' : context.parameters.translate === true,
     );
     if (context.parameters.publishThread) {
       configureSaving('storybook', { modes: ['local'] }, true, 'https://studio.example', 'storybook');
@@ -215,6 +215,21 @@ export const ThreadSaveError: Story = {
 };
 
 export const Thread = documentStory('thread', '动态 / 独立编辑');
+export const TranslatedThread: Story = {
+  name: '动态 / 译文属性与草稿话题',
+  parameters: { publishThread: true },
+  render: () => <DocumentEditor path={paths.thread.replace('index.md', 'index.en.md')} />,
+};
+export const NarrowThreadProperties: Story = {
+  ...TranslatedThread,
+  name: '动态 / 窄屏译文属性',
+  globals: { viewport: { value: '320', isRotated: false } },
+};
+export const ThreadPropertiesError: Story = {
+  ...TranslatedThread,
+  name: '动态 / 译文属性保存失败',
+  parameters: { publishThread: true, failSave: true },
+};
 export const Detail: Story = { name: '动态 / 阅读与编辑', render: () => <ThreadPreview /> };
 export const TranslationDependencies: Story = {
   name: '动态 / 先翻译标签、分类和话题',
@@ -225,6 +240,11 @@ export const NarrowTranslation: Story = {
   ...TranslationDependencies,
   name: '动态 / 窄屏翻译长词条',
   globals: { viewport: { value: '320', isRotated: false } },
+};
+export const SlowTranslation: Story = {
+  ...TranslationDependencies,
+  name: '动态 / 翻译等待与中止',
+  parameters: { translate: 'slow' },
 };
 export const TranslationError: Story = {
   ...TranslationDependencies,
@@ -238,7 +258,7 @@ export const Chapter = documentStory('chapter', '合集 / 章节');
 export const Page = documentStory('page', '页面 / 正文和模板');
 export const Shortcode = documentStory('shortcode', '页面 / shortcode 保护');
 export const LongTitle = documentStory('long', '长标题与窄屏');
-export const Translation = documentStory('review', '译文审核');
+export const Translation = documentStory('review', '译文校对');
 export const SaveError: Story = {
   name: '长文保存失败 / 保留输入',
   render: () => <LongArticle />,

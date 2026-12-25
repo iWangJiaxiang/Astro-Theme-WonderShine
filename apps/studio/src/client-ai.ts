@@ -88,6 +88,7 @@ export async function clientAiRequest(
   body: unknown,
   request: <T>(path: string, method: string, body?: unknown) => Promise<T>,
   assertCurrent: () => void,
+  signal?: AbortSignal,
 ) {
   // Keep the selected source independent of the credential. Missing local keys must not switch billing.
   const preference = 'studio.ai.source:' + scope.account;
@@ -149,7 +150,7 @@ export async function clientAiRequest(
     checkTranslationJob(source, dependencies);
     if (source.terms) {
       const { translateTermNames } = await import('../core/translation-provider');
-      const fields = await translateTermNames(dependencies.terms, source.language, settings, fetcher);
+      const fields = await translateTermNames(dependencies.terms, source.language, settings, fetcher, signal);
       assertCurrent();
       return request('/translation/client', 'POST', { source, fields });
     }
@@ -170,6 +171,7 @@ export async function clientAiRequest(
       source.language,
       settings,
       fetcher,
+      signal,
     );
     assertCurrent();
     return request('/translation/client', 'POST', { source, fields });

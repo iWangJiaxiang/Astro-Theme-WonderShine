@@ -23,7 +23,8 @@ export async function saveBatch(repository: Repository, entries: RepositoryWrite
     const files: BranchFile[] = entries.map(entry => ({ path: entry.path, data: entry.text === null ? null : new TextEncoder().encode(entry.text) }));
     for (const file of branchFiles) files.push({ path: file.path, data: new TextEncoder().encode(file.text) });
     // Retain existing locale sections on retries too, when localeSectionWrites is empty.
-    const directories = new Set(entries.filter(entry => entry.path.startsWith('content/')).flatMap(entry => {
+    const documents = [...entries, ...branchFiles.filter(file => file.path.startsWith('content/'))];
+    const directories = new Set(documents.filter(entry => entry.path.startsWith('content/')).flatMap(entry => {
       const parts = entry.path.split('/'); parts.pop();
       return parts.map((_, index) => parts.slice(0, index + 1).join('/'));
     }));
@@ -38,7 +39,7 @@ export async function saveBatch(repository: Repository, entries: RepositoryWrite
     }
     // Include only media explicitly referenced by this save, never the whole media library.
     const { saveMediaValues } = await import('./save-media.js');
-    for (const entry of entries) {
+    for (const entry of documents) {
       const isSiteData = /^data(?:\.[A-Za-z0-9-]+)?\.toml$/.test(entry.path);
       for (const reference of saveMediaValues(entry.path, entry.text ?? '')) {
         const equipment = isSiteData ? storedMediaPath(reference, 'equipment') : null;

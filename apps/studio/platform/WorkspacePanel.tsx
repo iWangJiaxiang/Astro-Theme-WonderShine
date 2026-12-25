@@ -20,7 +20,7 @@ import { notifyWorkspaceChanged } from '../src/workspace-events';
 
 type Operation = 'commit' | 'sync' | 'publish' | 'discard' | 'uncommit' | 'merge';
 
-export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose }: { publishPath?: string; publishWorkspace?: boolean; onClose?: (pushed: boolean) => void } = {}) {
+export function WorkspacePanel({ publishPath, publishWorkspace = false, beforeThread = false, onClose }: { publishPath?: string; publishWorkspace?: boolean; beforeThread?: boolean; onClose?: (pushed: boolean) => void } = {}) {
   useTranslation();
   useApiState();
   const publishing = publishWorkspace || !!publishPath;
@@ -91,8 +91,20 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
     finally { if (sequence === requestSequence.current) setStage(''); }
   }
   async function action(kind: 'refresh' | Operation) {
+    if (busy) return;
     requestSequence.current++;
-    setStage(kind === 'uncommit' ? '正在清空待推送记录…' : kind === 'merge' ? '正在合并冲突文件…' : kind === 'discard' ? '正在还原工作区…' : kind === 'publish' ? (publishing ? '正在发布…' : '正在同步仓库…') : kind === 'sync' ? '正在同步仓库…' : kind === 'refresh' ? '正在检查工作区…' : '正在保存版本…'); setError(''); setNotice('');
+    const stages = {
+      uncommit: '正在清空待推送记录…',
+      merge: '正在合并冲突文件…',
+      discard: '正在还原工作区…',
+      publish: publishing ? '正在发布…' : '正在同步仓库…',
+      sync: '正在同步仓库…',
+      refresh: '正在检查工作区…',
+      commit: '正在保存版本…',
+    };
+    setStage(stages[kind]);
+    setError('');
+    setNotice('');
     let syncing = false;
     try {
       let current = status;
@@ -179,6 +191,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
     : status && status.changes !== status.managedChanges?.length ? '存在托管范围以外的修改，请先在 Git 工具中处理再同步。'
     : (pending === 'sync' && status?.dirty) || (pending === 'publish' && !status?.canPublish) ? '工作区已变化，请刷新并重新确认提交范围' : '';
   const operationNotice = notice && <Toast key={notice} severity={error ? "info" : "success"}>{t(notice)}</Toast>;
+  const progress = busy && <LoadingState layout="operation" label={stage} />;
   if (publishing) {
     return <Dialog ref={dialog} className="publish-dialog" aria-labelledby="publish-heading"
       onCancel={event => { if (event.target === event.currentTarget) { event.preventDefault(); if (!busy) onClose?.(pushed); } }}>
@@ -186,6 +199,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
       {status && pending && !pushed && <>
         {pending === 'publish' ? <p>{t('将 {count} 个文件发布到 {branch}。', { count: status.changes, branch: status.branch })}
           {status.ahead > 0 && ' ' + t('同时发送此前保存的 {count} 个版本。', { count: status.ahead })}</p> : <p>{t('将 {count} 个已保存版本发送到 {branch}。', { count: status.ahead, branch: status.branch })}</p>}
+        {beforeThread && <p>{t('先同步工作区，再确认发布动态。新选照片仍保留在本机。')}</p>}
         {publishWorkspace && <p className="muted small">{t('只发布已保存的更改。草稿会保留草稿状态。')}</p>}
         {status.diverged && status.canMerge && <p>{t(mergeNotice)}</p>}
         {!!status.managedChanges?.length && <details open={status.managedChanges.some(path => path !== publishPath)}>
@@ -197,11 +211,12 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
       {failure}
       {blocked && !pushed && <ErrorNotice source="WorkspacePanel" message={blocked} />}
       {credentialField}
+      {progress}
       <div className="publish-actions">
         {!pushed && <Action className="secondary" disabled={busy} onClick={() => onClose?.(false)}>{t('稍后')}</Action>}
         {pushed ? <Action tone="primary" className="primary" onClick={() => onClose?.(true)}>{t('完成')}</Action>
           : <Action tone="primary" className="primary" disabled={busy} onClick={() => pending && !blocked ? void action(pending) : void review('publish')}>
-            {t(busy ? stage : blocked ? '刷新状态' : !pending ? '重试' : '确认发布')}</Action>}
+            {t(busy ? '处理中…' : blocked ? '刷新状态' : !pending ? '重试' : '确认发布')}</Action>}
       </div>
     </Dialog>;
   }
@@ -209,9 +224,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
     <div className="page-heading"><div><h1>{t('工作区同步')}</h1></div><NavigationRefresh label="刷新状态" busy={busy} blocked={!!pending} onRefresh={() => void action('refresh')} /></div>
     {failure}
     {!pending && operationNotice}
-    {busy && (status
-      ? <p role="status" className="muted small">{t(stage)}</p>
-      : <LoadingState label={stage} layout="workspace" />)}
+    {!pending && busy && (status ? progress : <LoadingState label={stage} layout="workspace" />)}
     {status && <div className="card workspace-sync-card"><h2>{status.branch}</h2>
       <dl className="workspace-status-grid"><div><dt>{t('本地修改')}</dt><dd>{status.changes}</dd></div><div><dt>{t('待推送提交')}</dt><dd>{status.ahead}</dd></div><div><dt>{t('远端新提交（上次获取）')}</dt><dd>{status.behind}</dd></div></dl>
         {status.diverged && status.canMerge && <p>{t(mergeNotice)}</p>}
@@ -258,6 +271,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
           {(pending === 'sync' || pending === 'publish') && blocked && <ErrorNotice source="WorkspacePanel" message={blocked} />}
           {operationNotice}
           {credentialField}
+          {progress}
           <div className="publish-actions"><Action tone={pending === "discard" || pending === "uncommit" ? "danger" : "primary"} className={pending === 'discard' || pending === 'uncommit' ? "primary destructive" : "primary"} disabled={busy || (pending === 'merge' && Object.keys(choices).length !== status.mergeFiles?.length) || (!!blocked && (pending === 'sync' || pending === 'publish'))} onClick={() => void action(pending)}>{busy ? t('处理中…') : t(pending === 'merge' ? '提交本地合并' : '确认执行')}</Action>
           <Action className="secondary" disabled={busy} onClick={() => setPending(null)}>{t('取消')}</Action></div>
         </Dialog>}

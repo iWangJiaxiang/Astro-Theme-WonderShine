@@ -130,4 +130,4 @@
 }
 .thread-languages .language-target select { width: 100%; min-width: 0; color: var(--wjx-fontcolor); }
 .thread-languages button { min-height: 44px; min-width: 44px; }
-.thread-languages .language-version-create button { flex: 1 0 max-content; }
+.thread-languages .language-version-create > .row > button { flex: 1 0 max-content; }

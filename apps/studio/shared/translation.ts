@@ -7,12 +7,20 @@ export interface TranslationCapabilities { enabled: boolean; model?: string }
 export interface TranslationRequest { path: string; revision: string; language: string }
 export interface TranslationResult { path: string; revision: string }
 
+export function contentLanguageSuffix(path: string, config?: ContentLanguages): string | undefined {
+  const suffix = path.match(/\.([A-Za-z0-9-]+)\.md$/)?.[1];
+  if (!suffix) return undefined;
+  if (config) return config.languages.includes(suffix) ? suffix : undefined;
+  // Without a site configuration, only recognize common language tags in legacy previews.
+  return /^[a-z]{2,3}(-[a-z0-9]+)*$/i.test(suffix) ? suffix : undefined;
+}
+
 export function translationLocation(path: string, language: string, config: ContentLanguages) {
   if (!/^content\/(?:(?:articles|pages|collections|threads|topics)\/.+|_index(?:\.[A-Za-z0-9-]+)?)\.md$/.test(path)) throw new Error('此类内容暂不支持创建翻译版本');
   if (!config.languages.includes(language)) throw new Error('目标语言未在站点中配置');
-  const suffix = path.match(/\.([A-Za-z0-9-]+)\.md$/)?.[1];
-  const sourceLanguage = suffix && config.languages.includes(suffix) ? suffix : config.defaultLanguage;
-  const stem = suffix && config.languages.includes(suffix) ? path.slice(0, -(suffix.length + 4)) : path.slice(0, -3);
+  const suffix = contentLanguageSuffix(path, config);
+  const sourceLanguage = suffix ?? config.defaultLanguage;
+  const stem = suffix ? path.slice(0, -(suffix.length + 4)) : path.slice(0, -3);
   return { path: `${stem}${language === config.defaultLanguage ? '' : `.${language}`}.md`, sourceLanguage, translationKey: `${stem}.md` };
 }
 

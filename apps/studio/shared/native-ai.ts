@@ -20,7 +20,7 @@ export interface NativeAiGateway {
   translationCapabilities(): TranslationCapabilities;
   text(input: AiTextRequest): Promise<{ text: string }>;
   image(input: { prompt: string }): Promise<AiImageResult>;
-  translate(input: TranslationJob): Promise<TranslationResult>;
+  translate(input: TranslationJob, signal?: AbortSignal): Promise<TranslationResult>;
   dispose(): void;
 }
 export const imageSizes = ['1024x1024', '1536x1024', '1024x1536', '1792x1024', '1024x1792', 'auto'];

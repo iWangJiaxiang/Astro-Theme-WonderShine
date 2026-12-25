@@ -474,7 +474,9 @@ export default function SelectionField(props: Props) {
                 publish(selected.filter((_, i) => i !== index));
               }}
             >
-              {selectedLabel(value)} <span aria-hidden="true">{'×'}</span>
+              <span className="selected-choice-name">{choicesByValue.get(value)?.label ?? value}</span>
+              {choicesByValue.get(value)?.draft && <StatusBadge status="草稿" />}
+              {' '}<span aria-hidden="true" className="selected-choice-remove">×</span>
             </button>
           ))}
         </div>

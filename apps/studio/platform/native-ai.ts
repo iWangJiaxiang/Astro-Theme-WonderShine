@@ -171,29 +171,16 @@ export class NativeAiController implements NativeAiGateway {
       ).image(input),
     );
   }
-  translate(input: TranslationJob) {
-    return this.run((fetcher, signal) => {
-      // Recheck cancellation inside the repository's write guard, after any queue wait.
-      const repository = new Proxy(this.repository, {
-        get(target, property) {
-          if (property === 'writeBatch')
-            return ((entries, guard) =>
-              target.writeBatch(entries, async (current) => {
-                signal.throwIfAborted();
-                await guard?.(current);
-                signal.throwIfAborted();
-              })) satisfies Repository['writeBatch'];
-          const value = Reflect.get(target, property);
-          return typeof value === 'function' ? value.bind(target) : value;
-        },
-      });
+  translate(input: TranslationJob, caller?: AbortSignal) {
+    return this.run((fetcher, lifetime) => {
+      const signal = caller ? AbortSignal.any([lifetime, caller]) : lifetime;
       return new TranslationService(
-        repository,
+        this.repository,
         this.values.model
           ? { baseUrl: this.values.baseUrl, model: this.values.model, apiKey: this.key }
           : undefined,
         fetcher,
-      ).create(input);
+      ).create(input, signal);
     });
   }
 }

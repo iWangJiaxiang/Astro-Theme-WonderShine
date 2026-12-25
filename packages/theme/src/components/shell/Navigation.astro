@@ -1,4 +1,5 @@
 ---
+import LanguageIcon from '../LanguageIcon.astro';
 import MenuTree from './MenuTree.astro';
 import { siteNavigation } from '../../lib/site-navigation';
 import LeftMenu from './LeftMenu.astro';
@@ -30,9 +31,7 @@ const secondaryMenus = home ? [] : menus.filter(isSecondary);
     {site.languages.length > 1 && (
       <details class="nav-button nav-language-switch">
         <summary class="site-page nav-item" aria-label={tr('language')} title={tr('language')}>
-          <svg class="language-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 5h12M9 3v2M12 5c-1 6-4 9-8 11M5 8c1 3 4 6 7 8M14 21l4-10 4 10M15.5 17h5"/>
-          </svg>
+          <LanguageIcon/>
         </summary>
         <section class="nav-language-menu" role="navigation" aria-label={tr('language')}>
           <p class="language-menu-label">{lang.startsWith('zh') ? '语言 / Language' : 'Language / 语言'}</p>

@@ -20,7 +20,8 @@ import { dateParts } from '../shared/form-fields.js';
 import { isEquipmentImage } from '../shared/media.js';
 import { fillFieldDefaults } from '../shared/form-defaults.js';
 import { prepareThreadTaxonomies, validateThreadTaxonomies, prepareLocalizedTaxonomies, validateLocalizedTaxonomies } from './thread-taxonomies.js';
-import { validateContentRelations } from './content-relations.js';
+import { confirmedTopicWrites, publicationTopics } from './publication-topics.js';
+import { topicIds, validateContentRelations } from './content-relations.js';
 import { topicChanges } from './topics.js';
 import { threadLanguages, threadWriteGuard, threadRouteChanges } from './threads.js';
 import { pageSettingsSchemas } from '../shared/page-settings.js';
@@ -214,7 +215,16 @@ export class ContentService {
     const doc = splitDocument(file.text);
     return { ...file, body: doc.body, metadata: asJson(formDocumentMetadata(doc.header, doc.metadata)) as Record<string, Json> };
   }
-  async saveDocument(path: string, changes: unknown, body: string, revision: string | null, saveMode?: unknown, newTerms?: unknown, persist: typeof saveBatch = saveBatch) {
+  async reviewTopics(path: string, topics: string[]) {
+    documentPath(path);
+    const ids = topicIds(path, { extra: { topics } });
+    return (await publicationTopics(this.repository, path, ids)).topics;
+  }
+  async saveDocument(
+    path: string, changes: unknown, body: string, revision: string | null,
+    saveMode?: unknown, newTerms?: unknown, approvedTopics?: unknown,
+    retryTopics?: Record<string, string>, persist: typeof saveBatch = saveBatch,
+  ) {
     validateSaveMode(this.repository, saveMode);
     documentPath(path); validateChanges(changes, documentFields);
     if (typeof body !== 'string') throw new StudioError(400, '正文必须是文本');
@@ -307,8 +317,13 @@ export class ContentService {
     const needsDate = (!isSection && !path.startsWith('content/pages/')) || ['post', 'collection-content'].includes(String(metadata.layout)) || (isSection && !!metadata.updated);
     if (needsDate && !metadata.date && (effectiveChanges.date === '' || (isSection && !!effectiveChanges.updated))) throw new StudioError(400, '这类内容需要发布时间，请选择日期后保存');
     const sections = await localeSectionWrites(this.repository, path);
-    const documents = [{ path, text, expectedRevision: revision || null }, ...sections.entries];
-    const terms = await prepareDocumentTerms(this.repository, documents, newTerms, saveMode === 'branch');
+    const retry = saveMode === 'branch' ? retryTopics : undefined;
+    const publishTopics = !metadata.draft && (approvedTopics !== undefined || retry !== undefined);
+    const topics = publishTopics
+      ? await confirmedTopicWrites(this.repository, path, metadata, approvedTopics ?? [], retry)
+      : { entries: [], branchFiles: [] };
+    const documents = [{ path, text, expectedRevision: revision || null }, ...sections.entries, ...topics.entries];
+    const terms = await prepareDocumentTerms(this.repository, [...documents, ...topics.branchFiles], newTerms, saveMode === 'branch');
     const saved = await persist(this.repository, [...documents, ...(routes?.entries ?? []), ...terms.entries], async repository => {
       await terms.guard?.(repository);
       await sections.guard(repository);
@@ -326,9 +341,25 @@ export class ContentService {
         validateThreadTaxonomies(path, text, config ? parse(config.text) : {});
         await threadWriteGuard(path, text)(repository);
       }
+      if (publishTopics) {
+        await confirmedTopicWrites(repository, path, metadata, approvedTopics ?? [], retry);
+        for (const topic of topics.entries) await validateContentRelations(repository, topic.path, topic.text);
+      }
       await validateContentRelations(repository, path, text);
-    }, saveMode, terms.branchFiles);
-    return { ...saved, ...(articleDate && { articleDate }), ...(articlePath && { articlePath }), ...(routes?.slug && { articleSlug: routes.slug }) };
+    }, saveMode, [...terms.branchFiles, ...topics.branchFiles]);
+    const pendingTopics: Record<string, string> = {};
+    if (saved.branchPending) {
+      for (const topic of [...topics.entries, ...topics.branchFiles]) {
+        if (topic.text !== null) pendingTopics[topic.path] = await revisionOf(topic.text);
+      }
+    }
+    return {
+      ...saved,
+      ...(Object.keys(pendingTopics).length && { pendingTopics }),
+      ...(articleDate && { articleDate }),
+      ...(articlePath && { articlePath }),
+      ...(routes?.slug && { articleSlug: routes.slug }),
+    };
   }
   async documentVersions(path: string, repository = this.repository): Promise<DocumentVersion[]> {
     documentPath(path);

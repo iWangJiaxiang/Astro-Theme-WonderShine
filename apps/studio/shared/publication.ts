@@ -6,7 +6,17 @@ export interface PhotoUpload {
   base64: string;
 }
 
+export interface PublicationTopic {
+  id: string;
+  path: string;
+  title: string;
+  language: string;
+  revision?: string;
+  blocked?: 'missing' | 'hidden';
+}
+
 export interface ThreadSubmission {
+  approvedTopics?: PublicationTopic[];
   siteAddress: string;
   path: string;
   body: string;

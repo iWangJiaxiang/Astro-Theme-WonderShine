@@ -38,6 +38,7 @@ button:is(:disabled, [aria-disabled='true']) {
 }
 .sidebar[hidden], .mobile-tabbar[hidden] { display: none; }
 /* The app bar already names this page. Retain its heading as the focus target. */
+.studio-shell:has(.topbar-title) h1[data-default-thread-title],
 .studio-shell:has(.topbar-title) .media-library > .page-heading,
 .studio-shell .workspace-panel > .page-heading:not(:has(button)),
 .studio-shell .content-library > .library-heading:not(:has(p)),

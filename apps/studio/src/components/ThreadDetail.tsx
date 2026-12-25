@@ -45,6 +45,12 @@ export default function ThreadDetail(props: Props) {
     [managingLanguages, setManagingLanguages] = useState(false),
     [deleting, setDeleting] = useState(false),
     [busy, setBusy] = useState(false);
+  // Navigation can run in the same callback as onWorking(false), before React commits.
+  const busyRef = useRef(false);
+  function reportWorking(working: boolean) {
+    busyRef.current = working;
+    setBusy(working);
+  }
   const [tagLabels, setTagLabels] = useState(new Map<string, string>());
   const summary = items.find((item) => item.path === props.path);
   const language =
@@ -127,10 +133,10 @@ export default function ThreadDetail(props: Props) {
   }, []);
   useImperativeHandle(props.ref, () => ({
     flush: () => {},
-    isBusy: () => busy,
+    isBusy: () => busyRef.current,
     refreshing: () => loading,
     refresh: () => {
-      if (!loading && !busy) void load(true);
+      if (!loading && !busyRef.current) void load(true);
     },
   }), [busy, loading]);
   return (
@@ -346,7 +352,7 @@ export default function ThreadDetail(props: Props) {
                         <dt>{t('AI 翻译')}</dt>
                         <dd>
                           <StatusBadge
-                            status={meta('extra.translation_reviewed') ? '译文已审核' : '译文待审核'}
+                            status={meta('extra.translation_reviewed') ? '已校对' : '未校对'}
                           />
                         </dd>
                       </div>
@@ -398,9 +404,7 @@ export default function ThreadDetail(props: Props) {
             dirty={false}
             busy={busy}
             manageVersions
-            onWorking={(working) => {
-              setBusy(working);
-            }}
+            onWorking={reportWorking}
             onOpen={(path) => {
               setManagingLanguages(false);
               if (versions.some((version) => version.path === path)) props.onOpen?.(path);
@@ -417,9 +421,7 @@ export default function ThreadDetail(props: Props) {
           onClose={() => {
             setDeleting(false);
           }}
-          onWorking={($event) => {
-            setBusy($event);
-          }}
+          onWorking={reportWorking}
           onDeleted={($event) => {
             props.onDeleted?.($event);
           }}

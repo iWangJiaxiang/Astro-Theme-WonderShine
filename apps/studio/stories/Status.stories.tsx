@@ -16,7 +16,7 @@ type Story = StoryObj<typeof meta>;
 const groups: { title: string; states: StatusLabel[] }[] = [
   { title: '内容状态', states: ['已发布', '已上线', '草稿', '可发布', '仅作分组'] },
   { title: '待保存的状态变化', states: ['保存后转为草稿', '保存后设为已发布', '保存后设为可发布'] },
-  { title: '审核与异常', states: ['译文待审核', '译文已审核', '需要检查', '缓存摘要'] },
+  { title: '校对与异常', states: ['待处理', '未校对', '已校对', '需要检查', '缓存摘要'] },
   { title: '保存进度', states: ['尚未保存', '未保存', '正在保存…', '已保存'] },
   { title: '草稿恢复', states: ['有未保存的更改', '已在此浏览器备份'] },
 ];

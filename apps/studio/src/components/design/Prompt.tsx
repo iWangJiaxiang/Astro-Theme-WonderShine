@@ -10,6 +10,7 @@ type PromptOptions = {
   input?: { label: string; value: string };
   action?: string;
   destructive?: boolean;
+  dismissWhenIdle?: boolean;
   onConfirm?(value: string): void;
 };
 

@@ -14,8 +14,5 @@ export function translationReviewChanges(text: string | undefined, changes: Reco
   if (!tracked) return changes;
   const changed = translationTextChanged(metadata as Record<string, Json>, { ...metadata, ...changes } as Record<string, Json>, document?.body ?? '', body);
   const reviewed = changes['extra.translation_reviewed'] === true || (!changed && changes['extra.translation_reviewed'] !== false && getValue(metadata, 'extra.translation_reviewed') === true);
-  // Only new documents default to drafts. Existing files without a draft flag are public.
-  const draft = changes.draft ?? metadata.draft ?? !document;
-  if (!draft && !reviewed) throw new StudioError(400, '请先审核译文，再发布内容');
   return { ...changes, 'extra.translation_reviewed': reviewed };
 }

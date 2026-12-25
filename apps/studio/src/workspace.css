@@ -253,6 +253,7 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 .navigation-refresh[data-updates]::after { content: ""; position: absolute; inset: 3px 3px auto auto; width: 7px; height: 7px; background: var(--wjx-theme); border-radius: 50%; }
 .quick-sync-progress { margin: auto; width: min(360px, calc(100vw - 32px)); padding: 18px; border: 1px solid var(--form-rule); border-radius: 8px; background: var(--studio-card); box-shadow: 0 4px 16px #0002; z-index: 2; }
 .quick-sync-progress h2 { margin: 0 0 12px; font-size: var(--studio-dialog-title); }
+.quick-sync-progress:not(.theme-progress) > .operation-progress + button { display: flex; margin: 8px 0 0 auto; }
 .quick-sync-progress ol { color: var(--studio-muted); font-size: .875rem; line-height: 1.5; }
 .quick-sync-progress li:last-child { font-weight: 600; color: var(--wjx-fontcolor); }
 .quick-sync-progress li + li { margin-top: 6px; }

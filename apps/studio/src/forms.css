@@ -164,8 +164,23 @@
 .choice-trailing > svg { flex-shrink: 0; }
 .choice-count { font-size: 10px; min-width: 17px; min-height: 17px; padding: 0 4px; display: grid; place-items: center; background: color-mix(in srgb,var(--wjx-theme) 10%,var(--studio-card)); color: var(--wjx-theme); border-radius: 5px; }
 .selected-choices { gap: 5px; }
-.selected-choices button { background: color-mix(in srgb, var(--wjx-theme) 6%, var(--studio-card)); padding: 4px 7px; font-size: 10px; border-radius: 4px; line-height: 1.45; }
-.selected-choices button > span:last-child { opacity: .6; }
+.selected-choices button {
+  background: color-mix(in srgb, var(--wjx-theme) 6%, var(--studio-card));
+  padding: 4px 7px;
+  font-size: 13px;
+  border-radius: 6px;
+  line-height: 1.45;
+}
+.selected-choice-name { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.selected-choices .selected-choice-remove {
+  flex: none;
+  width: 16px;
+  text-align: center;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--studio-muted);
+}
+.selected-choices button > .badge { align-self: center; flex-shrink: 0; }
 .choice-inline-action {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -206,7 +221,6 @@
   color: var(--studio-choice-ink);
   background: var(--studio-tint);
 }
-.choice-inline-action .selected-choices button > span:last-child { opacity: .8; font-size: 16px; line-height: 1; }
 .choice-inline-action .selected-choices button:hover { background: var(--accent-4); }
 .selection-dialog { border-radius: 12px; box-shadow: 0 22px 70px #0003; }
 .selection-panel > .card-heading { padding: 18px 22px; }
