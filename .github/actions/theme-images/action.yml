@@ -1,0 +1,31 @@
+name: Theme images
+description: Reuse responsive image encodings across builds of the same inputs
+runs:
+  using: composite
+  steps:
+    - name: Identify image sources and encoders
+      id: inputs
+      shell: bash
+      run: |
+        # Use the checked-out blobs. A Markdown edit or release version bump
+        # should not upload another copy of the entire image cache.
+        node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
+        import { execFileSync } from 'node:child_process';
+        import { createHash } from 'node:crypto';
+        import sharp from 'sharp';
+
+        const index = execFileSync('git', [
+          'ls-files', '--stage', '-z', '--', 'examples', 'packages/theme/assets',
+        ], { encoding: 'utf8' });
+        const images = index.split('\0').filter(entry => /\.(jpe?g|png|avif|webp)$/i.test(entry));
+        const digest = createHash('sha256').update(images.join('\0')).digest('hex');
+        const { sharp: version, vips, webp, aom } = sharp.versions;
+        console.log('images=' + digest);
+        console.log('encoder=' + [version, vips, webp, aom].join('-'));
+        NODE
+    - uses: actions/cache@v6.1.0
+      with:
+        path: .astro/image-cache
+        key: ${{ runner.os }}-theme-images-v2-${{ steps.inputs.outputs.encoder }}-${{ hashFiles('packages/theme/scripts/responsive-images.ts') }}-${{ hashFiles('examples/*/config.toml', 'packages/theme/defaults/config.toml') }}-${{ steps.inputs.outputs.images }}
+        restore-keys: |
+          ${{ runner.os }}-theme-images-v2-${{ steps.inputs.outputs.encoder }}-${{ hashFiles('packages/theme/scripts/responsive-images.ts') }}-
