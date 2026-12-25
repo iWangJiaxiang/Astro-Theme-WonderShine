@@ -2,7 +2,8 @@ export { formatDate, formatDateTime } from './date-display';
 import {archiveMonth, publicationDue} from './date-display';
 import { filenameInfo } from './article-paths';
 import type { ArticleReference, Document, ReferenceIndex, Site } from './types';
-import { slugify } from './markdown';
+import { safePathSegment } from './content-paths';
+import { slugify } from './slugify';
 
 export const plain = (html: string) => html.replace(/<[^>]+>/g, '').trim();
 const milliseconds = (date?: string) => date ? Date.parse(date) || 0 : 0;
@@ -150,7 +151,7 @@ export function taxonomyName(site: Site, kind: string, term: string, lang: strin
 }
 export function taxonomySlug(site: Site, term: string): string {
   const strategy = site.config.slugify?.taxonomies || 'on';
-  return strategy === 'on' ? slugify(term) : term.replace(/[<>:"|?*\u0000-\u001f]/g, '').trim();
+  return strategy === 'on' ? slugify(term) : safePathSegment(term);
 }
 export function taxonomyDocuments(site: Site, lang: string, name: string): Document[] {
   return site.documents.filter(doc => doc.lang === lang && doc.taxonomies[name]?.length && isPublic(doc, site)).sort(byDate);

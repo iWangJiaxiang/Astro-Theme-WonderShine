@@ -5,7 +5,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { loadSite, loadSiteAssets, localeConfig, parseFrontmatter } from '../src/lib/content';
 import { loadPageSite } from '../src/lib/page-site';
-import { readingAnalytics, renderMarkdown, resolveContentUrl, slugify } from '../src/lib/markdown';
+import { readingAnalytics, renderMarkdown, resolveContentUrl } from '../src/lib/markdown';
+import { slugify } from '../src/lib/slugify';
 
 const repository = path.resolve(import.meta.dirname, '../../../examples/demo');
 const config = { base_url: 'https://example.com', markdown: { render_emoji: true, external_links_target_blank: true, external_links_no_follow: true } };
