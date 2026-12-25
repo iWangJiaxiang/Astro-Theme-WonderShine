@@ -1,0 +1,40 @@
+---
+import { cachePublicResponse, resolvePage } from '../runtime/server';
+import RoutePage from '../components/RoutePage.astro';
+import NotFound from '../components/NotFound.astro';
+
+const { pathname } = Astro.url;
+const noStore = { 'Cache-Control': 'no-store' };
+if (!['GET', 'HEAD'].includes(Astro.request.method)) {
+  return new Response(null, { status: 405, headers: { ...noStore, Allow: 'GET, HEAD' } });
+}
+if (pathname.startsWith('//') || /%2f|%5c/i.test(pathname)) {
+  return new Response(null, { status: 400, headers: noStore });
+}
+
+let page;
+try {
+  page = await resolvePage(pathname);
+} catch {
+  return new Response('Site temporarily unavailable', {
+    status: 503, headers: { ...noStore, 'Retry-After': '30' },
+  });
+}
+const { site, route, response } = page;
+if (response) {
+  cachePublicResponse(response.headers, Astro.cache);
+  return response;
+}
+if (!route) {
+  Astro.response.status = 404;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+} else {
+  const canonical = new URL(route.path, site.config.base_url).pathname;
+  if (route.redirect || pathname !== canonical) {
+    const destination = route.redirect ? new URL(route.redirect, site.config.base_url).pathname : canonical;
+    return new Response(null, { status: 307, headers: { ...noStore, Location: destination + Astro.url.search } });
+  }
+  cachePublicResponse(Astro.response.headers, Astro.cache);
+}
+---
+{route ? <RoutePage site={site} route={route} /> : <NotFound site={site} />}

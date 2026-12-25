@@ -12,6 +12,7 @@ await build({
   absWorkingDir: process.cwd(),
   entryPoints: {
     assets: 'packages/theme/scripts/astro-assets.ts',
+    publish: 'packages/theme/scripts/publish.ts',
     site: 'packages/theme/scripts/site-output.ts',
   },
   outdir: 'packages/theme/dist',

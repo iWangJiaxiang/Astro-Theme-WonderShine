@@ -7,18 +7,15 @@ import Comments from './Comments.astro';
 import TopicLinks from './TopicLinks.astro';
 import ArticleCopyright from './article/ArticleCopyright.astro';
 import CitingThreads from './article/CitingThreads.astro';
-import {articles,cover,taxonomyDocuments} from '../lib/queries';
+import { articleNeighbors, cover, relatedArticles } from '../lib/queries';
 import {t,localizeConfig} from '../lib/locale';
 import type {Site,Document} from '../lib/types';
 interface Props {site:Site;document:Document;lang:string}
 const {site,document:doc,lang}=Astro.props;
 const config=localizeConfig(site,lang),tr=(key:string)=>t(key,lang,site);
-const posts = articles(site, lang);
-const index = posts.findIndex(post => post.url === doc.url);
-const older = index >= 0 ? posts[index + 1] : undefined;
-const newer = index > 0 ? posts[index - 1] : undefined;
-const category=doc.taxonomies.categories?.[0],quantity=config.extra.post.recommendQuantity;
-const related=category&&['two','six'].includes(quantity)?taxonomyDocuments(site,lang,'categories').filter(p=>p.url!==doc.url&&p.kind!=='thread'&&p.taxonomies.categories.includes(category)).slice(0,quantity==='two'?2:6):[];
+const { older, newer } = articleNeighbors(site, doc);
+const quantity = config.extra.post.recommendQuantity;
+const related = relatedArticles(site, doc, quantity === 'two' ? 2 : quantity === 'six' ? 6 : 0);
 const abstract=config.extra.post.abstract;
 const summary=doc.extra.abstract||doc.description||(lang.startsWith('zh')?'本文章还没有摘要哦~':'No summary has been added yet.');
 ---

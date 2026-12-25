@@ -1,6 +1,5 @@
 ---
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFriends } from '../../lib/friends';
 import Comments from '../Comments.astro';
 import { hasCommentArea } from '../../lib/comments';
 import { t } from '../../lib/locale';
@@ -9,10 +8,10 @@ const { site, config, data, lang, document: doc } = Astro.props;
 const options = config.extra.friend || {};
 let groups: FriendGroup[] = data.friend?.groups || [];
 if (options.dynamic_render) {
-  const localized = resolve(site.root, `static/data/friends.${lang}.json`);
-  const file = existsSync(localized) ? localized : resolve(site.root, 'static/data/friends.json');
-  const source = existsSync(resolve(site.root, `public/data/friends.${lang}.json`)) ? resolve(site.root, `public/data/friends.${lang}.json`) : existsSync(resolve(site.root, 'public/data/friends.json')) ? resolve(site.root, 'public/data/friends.json') : file;
-  if (existsSync(source)) groups = (JSON.parse(readFileSync(source, 'utf8')).groups || []).map((group: FriendGroup) => ({...group,items:group.links || [],display_style:group.display_style || 'beautify'}));
+  const friends = site.publication ? site.publication.friends[lang] : readFriends(site.root, lang);
+  if (friends) groups = friends.groups.map((group: FriendGroup) => ({
+    ...group, items: group.links || [], display_style: group.display_style || 'beautify',
+  }));
 }
 const showComments = hasCommentArea('links', config, doc);
 const hasRandomFriend = groups.some(group => group.display_style !== 'deprecated' && group.items?.length);

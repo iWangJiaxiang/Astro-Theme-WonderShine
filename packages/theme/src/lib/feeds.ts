@@ -6,7 +6,7 @@ import {
   limitFeedText, limitThreadText, siteFeedFilenames, threadSummaryLength,
 } from './feed-config';
 import { localeHome, t } from './locale';
-import { localeConfig } from './content';
+import { localeConfig } from './site-config';
 import { dateTitle } from './date-display';
 
 export const xml = (value: unknown) => String(value ?? '')
@@ -200,7 +200,7 @@ function articleEntry(doc: Document, kind: string, fullContent: boolean) {
   };
 }
 
-export function renderFeed(site: Site, feed: Feed): string {
+export function renderFeed(site: Site, feed: Feed, generatedAt = new Date()): string {
   const config = localeConfig(site, feed.lang);
   const absolute = (pathname: string) => new URL(pathname, config.base_url).href;
   const limit = Number.isInteger(config.feed_limit) && config.feed_limit >= 0 ? config.feed_limit : feed.items.length;
@@ -274,7 +274,7 @@ export function renderFeed(site: Site, feed: Feed): string {
       `<link href="${xml(link)}" rel="alternate" type="text/html"/>`,
       `<id>${xml(self)}</id>`,
       '<generator uri="https://astro.build/">Astro</generator>',
-      `<updated>${new Date().toISOString()}</updated>`,
+      `<updated>${generatedAt.toISOString()}</updated>`,
       config.author ? `<author><name>${xml(config.author)}</name></author>` : '',
       follow?.feed_id ? `<follow_challenge><feedId>${xml(follow.feed_id)}</feedId><userId>${xml(follow.user_id)}</userId></follow_challenge>` : '',
       entries,

@@ -29,8 +29,11 @@ export function localImagePath(src: string, baseUrl?: string): string | undefine
 export function readImageManifest(root: string): ImageManifest {
   const filename = process.env.ASTRO_IMAGE_MANIFEST_PATH || imageManifestPath(root);
   try {
-    const stat = statSync(filename), version = `${stat.ino}:${stat.mtimeMs}:${stat.size}`;
     const cached = cache.get(filename);
+    const build = process.env.WONDERSHINE_BUILD_ID;
+    if (build && cached?.version === build) return cached.images;
+    const stat = statSync(filename);
+    const version = build || `${stat.ino}:${stat.mtimeMs}:${stat.size}`;
     if (cached?.version === version) return cached.images;
     const images = JSON.parse(readFileSync(filename, 'utf8')) as ImageManifest;
     cache.set(filename, { version, images });
@@ -39,9 +42,9 @@ export function readImageManifest(root: string): ImageManifest {
 }
 
 /** Metadata is shared by Astro components and string-based Markdown/shortcode renderers. */
-export function responsiveImage(site: Pick<Site, 'root' | 'config'>, src: string, preferredWidth = 800) {
+export function responsiveImage(site: Pick<Site, 'root' | 'config' | 'publication'>, src: string, preferredWidth = 800) {
   const key = localImagePath(src, site.config.base_url);
-  const metadata = key ? readImageManifest(site.root)[key] : undefined;
+  const metadata = key && !site.publication ? readImageManifest(site.root)[key] : undefined;
   const fallback = metadata?.webp.find(item => item.width >= preferredWidth) || metadata?.webp.at(-1);
   const srcset = (variants?: ImageVariant[]) => variants?.length ? variants.map(item => `${item.src} ${item.width}w`).join(', ') : undefined;
   return {

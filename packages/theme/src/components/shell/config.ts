@@ -9,7 +9,10 @@ export function browserConfig(site:Site,lang:string,pageType:string,title:string
   const comments=e.comments || {}, code=e.code || {}, search=e.search || {};
   // Collection chapters use the same TOC and reading controls as standalone articles.
   const isPost=['post','collection-content','collection-detail'].includes(pageType);
-  const friends=['public','static'].some(dir=>existsSync(resolve(site.root,dir,`data/friends.${lang}.json`)))?`/data/friends.${lang}.json`:'/data/friends.json';
+  const localized = `data/friends.${lang}.json`;
+  const friends = site.publication
+    ? site.publication.friends[lang]?.path ?? '/data/friends.json'
+    : ['public', 'static'].some(dir => existsSync(resolve(site.root, dir, localized))) ? '/' + localized : '/data/friends.json';
   return {
     htmlType:isPost?'post':'page',postTitle:title,language:lang,timeZone:site.config.timezone,isPost,isHome:pageType==='index',isMusic:pageType==='music',
     i18n:Object.fromEntries(['back_top','today','old_browser','close','outdated','download_failed','paste_failed'].map(key=>[key,tr(key)])),

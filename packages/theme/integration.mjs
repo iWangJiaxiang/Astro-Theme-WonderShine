@@ -21,8 +21,36 @@ function equipmentImageImports(siteRoot) {
   };
 }
 
+// Resolve the optional storage SDK from the site, even with strict workspaces.
+function serverSource(root, options) {
+  const platform = options.platform ?? 'edgeone';
+  const maxAge = options.maxAge ?? 300;
+  const swr = options.swr ?? 600;
+  if (!['edgeone', 'astro'].includes(platform)) throw new Error('Expected platform edgeone or astro');
+  if (platform !== 'edgeone' && !options.source) throw new Error('Configure a content source for this adapter');
+  if (!Number.isSafeInteger(maxAge) || maxAge < 1 || !Number.isSafeInteger(swr) || swr < 0) {
+    throw new Error('maxAge must be positive and swr nonnegative, in whole seconds');
+  }
+  const moduleId = path.join(root, 'config.toml').split(path.sep).join('/') + '?wondershine-source.mjs';
+  return {
+    name: 'wondershine:server',
+    resolveId(id) {
+      if (id === 'virtual:wondershine/policy') return '\0' + id;
+      if (id === 'virtual:wondershine/source') {
+        return options.source ? path.resolve(root, options.source) : moduleId;
+      }
+    },
+    load(id) {
+      if (id === '\0virtual:wondershine/policy') return 'export default ' + JSON.stringify({ platform, maxAge, swr });
+      if (id === moduleId) return fs.readFile(new URL('./src/runtime/edgeone.mjs', import.meta.url), 'utf8');
+    },
+  };
+}
+
 /** Theme assets and routes are package-owned; authored files always remain in siteRoot. */
 export default function wondershine(options = {}) {
+  const mode = options.mode ?? 'static';
+  if (!['static', 'server'].includes(mode)) throw new Error('Expected WonderShine mode static or server');
   let root, files, user, publicDir, timer, closed = false, refresh = Promise.resolve();
   let stylesheets = {};
   const stylesheetModule = {
@@ -45,17 +73,25 @@ export default function wondershine(options = {}) {
       publicDir = path.join(root, '.astro-assets', identity, command);
       process.env.ASTRO_IMAGE_MANIFEST_PATH = path.join(publicDir, '_images/manifest.json');
       files = siteConfigurationFiles(root, user.extra?.i18n?.catalog_path, user.extra?.i18n?.activity_catalog_path);
-      updateConfig({ site: process.env.ASTRO_SITE_URL || user.base_url, output: 'static', trailingSlash: 'ignore',
+      // Development always previews the local working tree, without credentials.
+      const server = mode === 'server' && command !== 'dev';
+      const plugins = [equipmentImageImports(root), stylesheetModule];
+      if (server) plugins.push(serverSource(root, options));
+      updateConfig({ site: process.env.ASTRO_SITE_URL || user.base_url, output: server ? 'server' : 'static', trailingSlash: 'ignore',
         publicDir: pathToFileURL(publicDir + path.sep), outDir: pathToFileURL(output + path.sep),
-        devToolbar: { enabled: false }, vite: { plugins: [equipmentImageImports(root), stylesheetModule], server: { fs: { allow: [root, fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(config.root)] },
+        devToolbar: { enabled: false }, vite: { plugins, server: { fs: { allow: [root, fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(config.root)] },
           watch: { ignored: ['**/.astro-assets/**'] } } } });
       for (const file of files) addWatchFile(file);
-      for (const [pattern, component] of [['/[...path]', '[...path].astro'], ['/[...feed].xml', '[...feed].xml.ts'],
+      const routes = server ? [['/[...path]', 'server.astro']] : [
+        ['/[...path]', '[...path].astro'], ['/[...feed].xml', '[...feed].xml.ts'],
         ['/[...alias].html', '[...alias].html.ts'], ['/sitemap.xml', 'sitemap.xml.ts'],
-        ['/robots.txt', 'robots.txt.ts'], ['/robot.txt', 'robot.txt.ts'], ['/404', '404.astro']]) {
-        injectRoute({ pattern, entrypoint: fileURLToPath(new URL('./src/pages/' + component, import.meta.url)), prerender: true });
+        ['/robots.txt', 'robots.txt.ts'], ['/robot.txt', 'robot.txt.ts'], ['/404', '404.astro']];
+      for (const [pattern, component] of routes) {
+        injectRoute({ pattern, entrypoint: fileURLToPath(new URL('./src/pages/' + component, import.meta.url)), prerender: !server });
       }
-      if (command === 'dev' || command === 'build') stylesheets = await prepareAssets(root, publicDir);
+      if (command === 'dev' || command === 'build') {
+        stylesheets = await prepareAssets(root, publicDir, { server, buildId: process.env.WONDERSHINE_BUILD_ID });
+      }
     },
     'astro:server:setup': ({ server, logger }) => {
       closed = false;

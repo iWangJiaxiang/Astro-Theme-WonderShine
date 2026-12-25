@@ -4,7 +4,7 @@ import ResponsiveImage from '../ResponsiveImage.astro';
 import ProfileCard from '../shell/ProfileCard.astro';
 import {articles,cover,taxonomyName,groupTaxonomyDocuments,taxonomyDocuments} from '../../lib/queries';
 import {archiveNavigation,taxonomyUrl,localizeConfig,subscriptionUrl,localizeUrl,t} from '../../lib/locale';
-import { pageRoutes } from '../../lib/page-site';
+import { pageRoutes } from '../../lib/route-index';
 import type {Site,Document} from '../../lib/types';
 interface Props {site:Site;lang:string;document?:Document;kind?:string;widgets?:Array<{widget:string}>;}
 const {site,lang,document,kind='indexWidget'}=Astro.props;

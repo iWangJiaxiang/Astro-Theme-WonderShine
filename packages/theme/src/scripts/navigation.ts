@@ -5,7 +5,7 @@ import type {TransitionBeforePreparationEvent, TransitionBeforeSwapEvent} from '
 type LegacyWindow = Window & {
   pjax?: {loadUrl: (url: string) => void; refresh: () => void};
   GLOBAL_CONFIG?: {loadProgressBar?: boolean};
-  ASTRO_ARTICLES?: string[];
+  ASTRO_ARTICLES?: string[] | string;
   $rightside?: HTMLElement | null;
   Pace?: {restart: () => void; stop: () => void};
   tocbot?: {destroy: () => void};
@@ -127,9 +127,22 @@ document.addEventListener('astro:page-load', () => {
     };
     guardedAbstract = true;
   }
-  host.toRandomPost = () => {
-    const articles = host.ASTRO_ARTICLES || [];
-    if (articles.length) void navigate(articles[Math.floor(Math.random() * articles.length)]);
+  host.toRandomPost = async () => {
+    let articles = host.ASTRO_ARTICLES;
+    if (typeof articles === 'string') {
+      // A published site shares one list per language, fetched only on click.
+      const source = articles;
+      try {
+        const response = await fetch(source);
+        if (!response.ok || source !== host.ASTRO_ARTICLES) return;
+        articles = await response.json();
+      } catch {
+        return;
+      }
+    }
+    if (!Array.isArray(articles) || !articles.length) return;
+    const destination = articles[Math.floor(Math.random() * articles.length)];
+    if (typeof destination === 'string' && /^\/(?![\/\\])/.test(destination)) void navigate(destination);
   };
   host.refreshFn?.();
   document.dispatchEvent(new Event('pjax:complete'));

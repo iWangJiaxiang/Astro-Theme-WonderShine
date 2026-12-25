@@ -3,9 +3,9 @@ import { resolve } from 'node:path';
 import { parse } from 'smol-toml';
 import { defaultFeedFilename, siteFeedFilenames } from './feed-config';
 import { themePath } from './theme-paths';
-import { localeConfig, mergeData } from './content';
+import { localeConfig, mergeData } from './site-config';
 import type { Site, Document } from './types';
-import { pageAt, pageRoutes } from './page-site';
+import { pageAt, pageRoutes } from './route-index';
 import { archiveRoot, pagePath } from './routes';
 import { archiveMonth } from './date-display';
 import { isPublic, taxonomySlug } from './queries';
@@ -29,11 +29,20 @@ function readToml(file: string): Dictionary {
   tomlFiles.set(file, { version, data });
   return data;
 }
+const localizedConfigs = new WeakMap<Site, Map<string, Dictionary>>();
 export function localizeConfig(site: Site, lang: string): Dictionary {
-  const defaults = readToml(themePath('defaults/config.toml')).extra || {};
+  const languages = localizedConfigs.get(site) ?? new Map<string, Dictionary>();
+  const cached = languages.get(lang);
+  if (cached) return cached;
+  const defaults = site.publication ? {} : readToml(themePath('defaults/config.toml')).extra || {};
   const skeleton = {site:{logo:'/img/logo.svg',analytics:{},author:{}},style:{theme_light_skin:'#425AEF',theme_dark_skin:'#f2b94b',color_scheme:'system',translate:{}},nav:{right:{}},tool:{rightside:{},right_menu:{},nav_music:{},snackbar:{}},other:{loading_box:{},lazyload:{}},post:{abstract:{},copyrights:{}},sidebar:{},footer:{},about:{},about_reward:{},comments:{barrage:{}},activity:{},lib:{},code:{},top:{global_background:{}}};
   const extra = mergeData(mergeData(skeleton, defaults), site.config.extra || {});
-  return localeConfig({ ...site, config: { ...site.config, extra } }, lang);
+  const config = localeConfig({ config: { ...site.config, extra } }, lang);
+  if (site.publication || process.env.WONDERSHINE_BUILD_ID) {
+    languages.set(lang, config);
+    localizedConfigs.set(site, languages);
+  }
+  return config;
 }
 export function localizeData(site: Site, lang: string): Dictionary {
   return site.localizedData?.[lang] || mergeData(site.data || {}, readToml(resolve(site.root || '.',`data.${lang}.toml`)));
@@ -47,8 +56,8 @@ export function t(key: string, lang: string, site?: Site, kind = 'theme', count?
   // Framework attribution follows the actual renderer after migration.
   if (key === 'built_with') return lang.startsWith('zh') ? '本站及主题基于 Astro 构建' : 'Built with Astro';
   const overridePath = kind === 'theme' ? config.extra?.i18n?.catalog_path : config.extra?.i18n?.activity_catalog_path;
-  const custom = overridePath ? readToml(resolve(site?.root || '.', overridePath)) : {};
-  const bundled = readToml(themePath('locales', kind + '.toml'));
+  const custom = !site?.publication && overridePath ? readToml(resolve(site?.root || '.', overridePath)) : {};
+  const bundled = site?.publication ? site.publication.catalogs[kind] ?? {} : readToml(themePath('locales', kind + '.toml'));
   for (const code of [lang, lang.startsWith('zh') ? 'zh' : 'en', 'en']) {
     const label = custom[code]?.[form] ?? custom[code]?.[key] ?? bundled[code]?.[form] ?? bundled[code]?.[key];
     if (label != null) return String(label);

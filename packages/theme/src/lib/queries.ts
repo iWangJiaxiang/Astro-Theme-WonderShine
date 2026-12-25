@@ -2,7 +2,11 @@ export { formatDate, formatDateTime } from './date-display';
 import {archiveMonth, publicationDue} from './date-display';
 import { filenameInfo } from './article-paths';
 import type { ArticleReference, Document, ReferenceIndex, Site } from './types';
-import { slugify } from './markdown';
+import { slugify } from './slugify';
+
+export function hasMathMarkup(document: Document) {
+  return document.hasMath ?? /(?:\$[^$]+\$|\\\(|\\\[|class=["'][^"']*\b(?:math|katex)\b)/.test(document.body);
+}
 
 export const plain = (html: string) => html.replace(/<[^>]+>/g, '').trim();
 const milliseconds = (date?: string) => date ? Date.parse(date) || 0 : 0;
@@ -52,7 +56,45 @@ export function activeMilliseconds(doc: Document, now = Date.now()): number {
 
 export const activeTimestamp = (doc: Document, now = Date.now()) => Math.floor(activeMilliseconds(doc, now) / 1000);
 
-export const articles = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'article' && isPublic(d, site)).sort(byDate);
+const listsBySite = new WeakMap<Site, Map<string, Document[]>>();
+
+function sortedList(site: Site, lang: string, taxonomy?: string) {
+  const key = JSON.stringify([lang, taxonomy]);
+  const lists = listsBySite.get(site) ?? new Map<string, Document[]>();
+  const cached = lists.get(key);
+  if (cached) return cached;
+  const documents = site.documents.filter(document =>
+    document.lang === lang &&
+    (taxonomy ? document.taxonomies[taxonomy]?.length : document.kind === 'article') &&
+    isPublic(document, site)
+  ).sort(byDate);
+  if (site.publication || process.env.WONDERSHINE_BUILD_ID) {
+    lists.set(key, documents);
+    listsBySite.set(site, lists);
+  }
+  return documents;
+}
+
+export function articles(site: Site, lang: string) {
+  return sortedList(site, lang);
+}
+
+const neighborsByList = new WeakMap<Document[], Map<string, number>>();
+
+export function articleNeighbors(site: Site, document: Document) {
+  const posts = articles(site, document.lang);
+  let positions = neighborsByList.get(posts);
+  if (!positions) {
+    positions = new Map(posts.map((post, position) => [post.url, position]));
+    neighborsByList.set(posts, positions);
+  }
+  const position = positions.get(document.url);
+  return {
+    older: position === undefined ? undefined : posts[position + 1],
+    newer: position === undefined ? undefined : posts[position - 1],
+  };
+}
+
 const byActivity = (a: Document, b: Document) => activeMilliseconds(b) - activeMilliseconds(a) || byDate(a, b);
 export const threads = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'thread' && isPublic(d, site)).sort(byActivity);
 export const topics = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'topic' && isPublic(d, site));
@@ -153,8 +195,23 @@ export function taxonomySlug(site: Site, term: string): string {
   return strategy === 'on' ? slugify(term) : term.replace(/[<>:"|?*\u0000-\u001f]/g, '').trim();
 }
 export function taxonomyDocuments(site: Site, lang: string, name: string): Document[] {
-  return site.documents.filter(doc => doc.lang === lang && doc.taxonomies[name]?.length && isPublic(doc, site)).sort(byDate);
+  return sortedList(site, lang, name);
 }
+const categoriesByList = new WeakMap<Document[], Map<string, Document[]>>();
+
+export function relatedArticles(site: Site, document: Document, count: number) {
+  const category = document.taxonomies.categories?.[0];
+  if (!category || count === 0) return [];
+  const posts = taxonomyDocuments(site, document.lang, 'categories');
+  let categories = categoriesByList.get(posts);
+  if (!categories) {
+    categories = groupTaxonomyDocuments(posts.filter(post => post.kind !== 'thread'), 'categories');
+    categoriesByList.set(posts, categories);
+  }
+  const candidates = categories.get(category) ?? [];
+  return candidates.slice(0, count + 1).filter(post => post.url !== document.url).slice(0, count);
+}
+
 export function groupTaxonomyDocuments(documents: Document[], name: string): Map<string, Document[]> {
   const groups = new Map<string, Document[]>();
   for (const document of documents) {

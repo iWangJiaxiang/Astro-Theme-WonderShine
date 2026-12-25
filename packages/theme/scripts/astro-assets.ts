@@ -2,7 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { copyBrowserAssets } from './browser-assets';
-import { loadSiteAssets, localeConfig } from '../src/lib/content';
+import { readSiteIndex, siteSettings, localeConfig } from '../src/lib/content';
+import { saveBuildIndex } from '../src/lib/build-index';
 import type { Site } from '../src/lib/types';
 import { prepareResponsiveImages, publishImageManifest } from './responsive-images';
 
@@ -77,10 +78,13 @@ async function publishStylesheets(staging: string) {
 }
 
 /** Prepare only static resources; Astro owns all page generation. */
-export async function prepareAssets(root: string, destination: string) {
+export async function prepareAssets(root: string, destination: string, options: { server?: boolean; buildId?: string } = {}) {
   root = path.resolve(root);
   destination = path.resolve(destination);
-  const site = await loadSiteAssets(root);
+  // Content in a server deployment is served from a separate publication.
+  // Never let a deployment-time copy of an attachment shadow a later change.
+  const index = options.server ? undefined : await readSiteIndex({ root });
+  const site = index?.site ?? { ...await siteSettings(root), assets: [] };
   const sources = assetSourceDirectories(root);
   if (inside(destination, root) || [path.join(root, 'content'), ...sources].some(source => inside(source, destination) || inside(destination, source))) {
     throw new Error('Generated assets must be outside source directories');
@@ -95,7 +99,9 @@ export async function prepareAssets(root: string, destination: string) {
     await fs.writeFile(path.join(staging, 'manifest.json'), JSON.stringify(webManifest(site), null, 2) + '\n');
     for (const source of sources) {
       if ((await optionalSourceStat(source))?.isDirectory()) {
+        const uploads = path.join(root, 'public/uploads');
         await fs.cp(source, staging, { recursive: true, filter: async file =>
+          !(options.server && file === uploads) &&
           !path.basename(file).startsWith('.') && !(await fs.lstat(file)).isSymbolicLink() });
       }
     }
@@ -113,8 +119,10 @@ export async function prepareAssets(root: string, destination: string) {
       await fs.copyFile(source, path.join(staging, name));
     }
     const stylesheets = await publishStylesheets(staging);
-    const images = await prepareResponsiveImages(root, staging, { avif: site.config.extra?.other?.avif_enable !== false });
-    await publishImageManifest(root, images, path.join(staging, '_images/manifest.json'));
+    const images = options.server ? undefined : await prepareResponsiveImages(root, staging, {
+      avif: site.config.extra?.other?.avif_enable !== false,
+    });
+    if (images) await publishImageManifest(root, images, path.join(staging, '_images/manifest.json'));
     // Publish a complete snapshot only after all reads succeed, including deletions.
     await fs.rename(destination, previous).then(() => { movedPrevious = true; }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error;
@@ -122,7 +130,8 @@ export async function prepareAssets(root: string, destination: string) {
     try { await fs.rename(staging, destination); }
     catch (error) { if (movedPrevious) await fs.rename(previous, destination); throw error; }
     if (movedPrevious) await fs.rm(previous, { recursive: true, force: true });
-    await publishImageManifest(root, images);
+    if (images) await publishImageManifest(root, images);
+    if (index && options.buildId) saveBuildIndex(options.buildId, index);
     return stylesheets;
   } finally {
     await fs.rm(staging, { recursive: true, force: true });

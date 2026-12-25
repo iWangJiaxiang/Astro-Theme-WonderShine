@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { appendFile, mkdtemp, cp, readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const root=process.cwd(), temporary=await mkdtemp(path.join(tmpdir(),'wondershine-package-'));
 function run(args,cwd=root){const r=spawnSync('npm',args,{cwd,encoding:'utf8',maxBuffer:32*1024*1024,timeout:240000});assert.ifError(r.error);assert.equal(r.status,0,r.stdout+r.stderr);return r.stdout;}
@@ -158,6 +159,51 @@ try {
    assert.equal(build.status, 1);
    assert.ok((build.stdout + build.stderr).includes(`Equipment image "${invalidPath}" not found`));
  }
+
+ // Exercise the packed adapter without a production account or network reads.
+ await writeFile(dataFile, equipmentData);
+ run(['install', '--no-save', '--no-audit', '--no-fund', '@edgeone/astro@1.2.0'], site);
+ const config = await readFile('examples/edgeone/astro.config.mjs', 'utf8');
+ await writeFile(path.join(site, 'astro.config.mjs'), config
+   .replace("process.env.WONDERSHINE_MODE ?? 'static'", "'server'")
+   .replace("platform: 'edgeone'", "platform: 'edgeone', source: './fixture.mjs'"));
+ await writeFile(path.join(site, 'fixture.mjs'), 'export async function read(key) { return globalThis.blogStore.get(key); }');
+ run(['run', 'build'], site);
+ const { publishSite } = await import(pathToFileURL(path.join(site, 'node_modules/@wondershine/theme/dist/publish.mjs')));
+ const { default: handle } = await import(pathToFileURL(path.join(site, '.edgeone/cloud-functions/ssr-node/handler.js')));
+ const request = url => handle({ url, method: 'GET', headers: { host: 'blog.example' } });
+ const store = new Map();
+ globalThis.blogStore = store;
+ const unavailable = await request('/');
+ assert.equal(unavailable.status, 503);
+ assert.equal(unavailable.headers.get('cache-control'), 'no-store');
+ const options = { root: site, store };
+ const draft = path.join(site, 'content/articles/hidden.md');
+ await writeFile(draft, '+++\ndate = "2020-01-01"\ndraft = true\n+++\nUnpublished text');
+ await publishSite(options);
+ const home = await request('/');
+ assert.equal(home.status, 200);
+ assert.match(home.headers.get('eo-cdn-cache-control'), /s-maxage=300, stale-while-revalidate=600/);
+ assert.match(await home.text(), /A small place for big ideas/);
+ assert.equal((await request('/articles/hidden/')).status, 404);
+ assert.doesNotMatch(store.get('indexes/' + store.get('current')), /Unpublished text/);
+ assert.match(await (await request('/sitemap.xml')).text(), /<urlset/);
+ const unchanged = await publishSite(options);
+ assert.equal(unchanged.rendered, 0);
+ assert.equal(unchanged.uploaded, 0);
+ await appendFile(path.join(site, 'content/articles/older.md'), '\n\nUpdated after deployment.');
+ const first = store.get('current');
+ const broken = {
+   get: key => store.get(key),
+   set() { throw new Error('storage unavailable'); },
+ };
+ await assert.rejects(publishSite({ ...options, store: broken }), /storage unavailable/);
+ assert.equal(store.get('current'), first);
+ await assert.rejects(publishSite({ ...options, invalidate() { throw new Error('purge failed'); } }), /purge failed/);
+ const retry = await publishSite({ ...options, invalidate(paths) { assert.ok(paths.includes('/articles/older/')); } });
+ assert.equal(retry.uploaded, 0);
+ assert.match(await (await request('/articles/older/')).text(), /Updated after deployment/);
+ delete globalThis.blogStore;
 
  await mkdir('temp',{recursive:true});await cp(path.join(temporary,packed.filename),path.join('temp',packed.filename));
  await cp(path.join(temporary, cli.filename), path.join('temp', cli.filename));

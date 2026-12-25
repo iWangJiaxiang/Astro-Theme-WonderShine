@@ -2,7 +2,7 @@ import { dateTitle } from './date-display';
 import { limitThreadText } from './feed-config';
 import { visibleText } from './feeds';
 import { languageDestinations, localeHome, t, taxonomyUrl } from './locale';
-import { pageAt, pageRoutes } from './page-site';
+import { pageAt, pageRoutes } from './route-index';
 import { articleReferences, cover, documentAuthors, taxonomyName } from './queries';
 import { canIndex } from './robots';
 import { pagePath, type Route } from './routes';
