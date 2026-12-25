@@ -76,6 +76,7 @@ interface SaveOptions {
   publish?: boolean;
   approvedTopics?: PublicationTopic[];
   workspaceReview?: boolean;
+  confirmSite?: boolean;
 }
 
 function afterEditorPaint() {
@@ -360,7 +361,7 @@ export default function DocumentEditor(props: Props) {
         update({ saveMode: value });
       }}
       showModes={!isThread || live.current.threadAdvanced}
-      busy={live.current.busy && !live.current.operation}
+      busy={live.current.busy}
       dirty={derived.dirty || live.current.branchPending}
       disabled={
         live.current.busy || derived.emptyThread ||
@@ -408,13 +409,15 @@ export default function DocumentEditor(props: Props) {
         related.has(file) || file.includes('/_index.') || !file.startsWith('content/'));
     }
     if (!runtime.alive || scope !== saveContext.value.scope || owner !== session.value?.identity.id) return false;
-    if (options.workspaceReview && live.current.photos.length) {
+    const references = live.current.values['extra.references'];
+    // Keep uploads and internal reference checks on the isolated publish path.
+    if (options.workspaceReview && (live.current.photos.length || (Array.isArray(references) && references.length))) {
       update({ workspaceReview: true, syncBeforePublish: true });
       return false;
     }
     let known = false;
     try { known = localStorage.getItem(consentKey) === 'yes'; } catch { /* Require fresh consent. */ }
-    if (topics.length || (options.publish && !known && !options.workspaceReview)) {
+    if (topics.length || (options.publish && (!known || options.confirmSite) && !options.workspaceReview)) {
       update({ publishing: { ...options, approvedTopics: topics } });
       return false;
     }
@@ -1228,7 +1231,8 @@ export default function DocumentEditor(props: Props) {
     try {
       const promoting = !submittedValues.draft && (options.publish || options.draft === false ||
         changes.draft !== undefined || changes['extra.topics'] !== undefined || !live.current.revision);
-      if (promoting && !live.current.autosaving && !options.approvedTopics && (options.publish || supportsTopics)) {
+      if (promoting && !live.current.autosaving && !options.approvedTopics &&
+          (options.publish || (supportsTopics && stringValues(submittedValues['extra.topics']).length))) {
         update({ operation: '正在检查关联项…' });
         if (!await reviewPublication(savePath, options)) return false;
       }
@@ -1431,7 +1435,7 @@ export default function DocumentEditor(props: Props) {
       return true;
     } catch (e) {
       if (options.publish && live.current.saveMode === 'local' && e instanceof Error &&
-          e.message === '还有其他修改需要先处理。本次没有发送，草稿已保留。') {
+          ['还有其他修改需要先处理。本次没有发送，草稿已保留。', '站点有其他更新，请先同步。当前内容尚未发送。'].includes(e.message)) {
         update({ workspaceReview: true, syncBeforePublish: true });
       } else {
         update({ error: errorMessage(e) });
@@ -1856,8 +1860,8 @@ export default function DocumentEditor(props: Props) {
           </div>
           {snapshot.pageTab === 'content' && (
             <PageActions>
-              <div className="row editor-save-actions">
-                {!snapshot.operation && saveAction()}
+              <div className="row editor-save-actions" data-operation={!!snapshot.operation || undefined}>
+                {saveAction()}
                 {isThread && (
                   <Action className="thread-advanced" icon="more" disabled={working} aria-label={t('更多选项')}
                     aria-expanded={snapshot.threadAdvanced}
@@ -2294,7 +2298,7 @@ export default function DocumentEditor(props: Props) {
           )}
         >
           <section className={props.embedded ? 'metadata-card thread-properties-panel' : 'card metadata-card publication-settings'}>
-            <div className="property-heading">
+            <div className={classes('property-heading', { 'thread-properties-heading': isThread })}>
               <h3>{t('发布设置')}</h3>
               {pendingTopic ? <StatusBadge status="待处理" /> : publicationState()}
             </div>
@@ -2311,7 +2315,7 @@ export default function DocumentEditor(props: Props) {
                   {t(translationReady || !snapshot.values.draft ? '转为草稿' : '设为可发布')}
                 </Action>
                 {(publishDirectly || translationReady) && (
-                  <Action tone="primary" icon={pendingTopic ? 'arrow' : 'upload'} disabled={snapshot.busy || derived.emptyThread}
+                  <Action tone="primary" icon={pendingTopic ? 'arrow' : 'upload'} disabled={working || derived.emptyThread || snapshot.recovery}
                     onClick={() => publishDirectly ? void publishThread() : void save({ draft: false })}>
                     {t(pendingTopic ? '处理关联话题' : publishDirectly ? '发布动态' : '设为可发布')}
                   </Action>
@@ -2537,10 +2541,10 @@ export default function DocumentEditor(props: Props) {
         />
       ) : null}
       {snapshot.workspaceReview && (
-        <WorkspacePanel publishWorkspace onClose={pushed => {
+        <WorkspacePanel publishWorkspace beforeThread={snapshot.syncBeforePublish} onClose={pushed => {
           update({ workspaceReview: false, syncBeforePublish: false });
           if (snapshot.syncBeforePublish) {
-            if (pushed) void publishThread();
+            if (pushed) void save({ publish: true, draft: false, confirmSite: true });
           } else if (pushed && props.onPublished) props.onPublished(destination());
           else props.onSaved?.(destination());
         }} />
@@ -2572,7 +2576,8 @@ export default function DocumentEditor(props: Props) {
           <div className="publish-actions">
             <Action className="publish-later" onClick={() => update({ publishing: null })}>{t('稍后')}</Action>
             <Action tone="primary" className="primary" onClick={() => {
-              const request = snapshot.publishing!;
+              const request = snapshot.publishing;
+              if (!request || scope !== saveContext.value.scope || owner !== session.value?.identity.id) return;
               update({ publishing: null });
               if (request.approvedTopics.some(topic => topic.blocked)) {
                 update({ threadTab: 'properties', articleTab: 'properties', propertiesOpen: true, threadAdvanced: !!props.embedded });

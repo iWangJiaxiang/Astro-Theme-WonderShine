@@ -20,7 +20,7 @@ import { notifyWorkspaceChanged } from '../src/workspace-events';
 
 type Operation = 'commit' | 'sync' | 'publish' | 'discard' | 'uncommit' | 'merge';
 
-export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose }: { publishPath?: string; publishWorkspace?: boolean; onClose?: (pushed: boolean) => void } = {}) {
+export function WorkspacePanel({ publishPath, publishWorkspace = false, beforeThread = false, onClose }: { publishPath?: string; publishWorkspace?: boolean; beforeThread?: boolean; onClose?: (pushed: boolean) => void } = {}) {
   useTranslation();
   useApiState();
   const publishing = publishWorkspace || !!publishPath;
@@ -199,6 +199,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, onClose 
       {status && pending && !pushed && <>
         {pending === 'publish' ? <p>{t('将 {count} 个文件发布到 {branch}。', { count: status.changes, branch: status.branch })}
           {status.ahead > 0 && ' ' + t('同时发送此前保存的 {count} 个版本。', { count: status.ahead })}</p> : <p>{t('将 {count} 个已保存版本发送到 {branch}。', { count: status.ahead, branch: status.branch })}</p>}
+        {beforeThread && <p>{t('先同步工作区，再确认发布动态。新选照片仍保留在本机。')}</p>}
         {publishWorkspace && <p className="muted small">{t('只发布已保存的更改。草稿会保留草稿状态。')}</p>}
         {status.diverged && status.canMerge && <p>{t(mergeNotice)}</p>}
         {!!status.managedChanges?.length && <details open={status.managedChanges.some(path => path !== publishPath)}>

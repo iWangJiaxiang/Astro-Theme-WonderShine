@@ -476,7 +476,7 @@ export default function SelectionField(props: Props) {
             >
               <span className="selected-choice-name">{choicesByValue.get(value)?.label ?? value}</span>
               {choicesByValue.get(value)?.draft && <StatusBadge status="草稿" />}
-              <Icon name="close" size={16} />
+              {' '}<span aria-hidden="true" className="selected-choice-remove">×</span>
             </button>
           ))}
         </div>

@@ -15,20 +15,22 @@
   max-width: 100%;
   margin-inline-start: auto;
 }
+/* Keep focus targets mounted while the operation owns the single live status. */
+.editor-save-actions[data-operation] > .studio-save-bar { display: none; }
 /* Use the same save menu before and after the first edit. */
 .editor-page > .page-heading .editor-save-actions .studio-save-bar[data-active] {
   gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-.editor-page:not(.embedded-editor) > .page-heading:has(.studio-save-bar[data-active]) {
+.editor-page:not(.embedded-editor) > .page-heading:has(.editor-save-actions:not([data-operation]) .studio-save-bar[data-active]) {
   position: sticky;
   top: var(--studio-header-height, 0px);
   z-index: 5;
   padding-block: 6px;
   background: var(--wjx-background);
 }
-.editor-page > .page-heading:has(.studio-save-bar[data-active]) h1 {
+.editor-page > .page-heading:has(.editor-save-actions:not([data-operation]) .studio-save-bar[data-active]) h1 {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -434,7 +436,7 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   border-radius: 12px;
   color: var(--form-label);
 }
-.editor-aside [data-field="extra.topics"] .selected-choices button > svg:last-child {
+.editor-aside [data-field="extra.topics"] .selected-choices button > .selected-choice-remove {
   margin-inline-start: auto;
 }
 .editor-aside .topic-publish-note {
@@ -468,6 +470,7 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   padding-block: 18px;
   gap: 16px;
 }
+.editor-aside .thread-properties-heading { margin-inline-end: 0; }
 .thread-properties-panel .thread-properties-heading h3 {
   font-size: 16px;
 }
@@ -658,10 +661,10 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
     min-width: var(--studio-touch-target, 44px);
     white-space: normal;
   }
-  .editor-page > .page-heading:has(.studio-save-bar[data-active]) .editor-heading {
+  .editor-page > .page-heading:has(.editor-save-actions:not([data-operation]) .studio-save-bar[data-active]) .editor-heading {
     display: contents;
   }
-  .editor-page > .page-heading:has(.studio-save-bar[data-active]) h1 {
+  .editor-page > .page-heading:has(.editor-save-actions:not([data-operation]) .studio-save-bar[data-active]) h1 {
     flex-basis: 100%;
   }
   .editor-page .language-versions {
@@ -795,7 +798,7 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   }
 }
 @media (max-height: 500px) {
-  .editor-page:not(.embedded-editor) > .page-heading:has(.studio-save-bar[data-active]),
+  .editor-page:not(.embedded-editor) > .page-heading:has(.editor-save-actions:not([data-operation]) .studio-save-bar[data-active]),
   .settings-page > .page-heading {
     position: static;
   }

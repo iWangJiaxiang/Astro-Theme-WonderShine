@@ -172,7 +172,14 @@
   line-height: 1.45;
 }
 .selected-choice-name { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
-.selected-choices button > svg { flex-shrink: 0; }
+.selected-choices .selected-choice-remove {
+  flex: none;
+  width: 16px;
+  text-align: center;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--studio-muted);
+}
 .selected-choices button > .badge { align-self: center; flex-shrink: 0; }
 .choice-inline-action {
   display: grid;
