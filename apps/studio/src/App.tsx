@@ -466,9 +466,15 @@ function App(props: Props) {
   useEffect(() => {
     void checkSession();
   }, []);
+  const pendingWrites = pendingMutations.value;
+  useLayoutEffect(() => {
+    if (!pendingWrites && !libraryBusy && !editorView?.isBusy?.()) {
+      showPrompt(current => current?.dismissWhenIdle ? null : current);
+    }
+  }, [pendingWrites, libraryBusy, editorView, showPrompt]);
   function canLeaveNow() {
     if (pendingMutations.value || libraryBusy || editorRef.current?.isBusy?.()) {
-      showPrompt({ title: t('正在保存或生成译文，请稍候。') });
+      showPrompt({ title: t('正在保存或生成译文，请稍候。'), dismissWhenIdle: true });
       return false;
     }
     if (media.uploading) {

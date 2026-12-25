@@ -113,7 +113,7 @@ mediaItems.unshift({
   size: 458836,
 });
 
-function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<string, string>, photos: boolean, nativeAi: boolean, translate: boolean): ApiTransport {
+function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<string, string>, photos: boolean, nativeAi: boolean, translate: boolean | 'slow'): ApiTransport {
   const uploads: MediaItem[] = showMedia ? [...mediaItems] : [];
   if (photos) {
     for (const name of ['spring.jpg', 'summer.png', 'autumn.jpeg']) {
@@ -140,6 +140,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
   let termsSaved = false;
   let topicSaved = false;
   let failTranslation = failSave;
+  let slowTopic = translate === 'slow';
   let compacted = false;
   let configuration = {
     baseUrl: 'https://api.example.com/v1', model: 'gpt-4.1', imageModel: 'gpt-image-1', imageSize: 'auto', hasKey: true,
@@ -164,6 +165,11 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
         return Response.json({ path: 'data.en.toml', revision: '2' });
       }
       if (input.path === paths.topic) {
+        if (slowTopic) {
+          slowTopic = false;
+          await new Promise(resolve => setTimeout(resolve, 15_000));
+          options.signal?.throwIfAborted();
+        }
         if (failTranslation) {
           failTranslation = false;
           return Response.json({ error: '翻译服务请求失败，请检查服务配置后重试' }, { status: 502 });
@@ -282,7 +288,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
       case '/content':
         return Response.json(topicSaved || !translate ? [...content, englishTopic] : content);
       case '/translation/config':
-        return Response.json({ enabled: translate });
+        return Response.json({ enabled: !!translate });
       case '/ai/config':
         return Response.json({ text: false, image: false });
       case '/media':
@@ -371,7 +377,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
   };
 }
 
-export function prepareStudio(failSave = false, showMedia = false, photos = false, nativeAi = false, translate = false) {
+export function prepareStudio(failSave = false, showMedia = false, photos = false, nativeAi = false, translate: boolean | 'slow' = false) {
   const images = new Map<string, string>();
   setApiTransport(exampleTransport(failSave, showMedia, images, photos, nativeAi, translate), nativeAi);
   setMediaResolver(path => images.get(path) ?? exampleImage(path));

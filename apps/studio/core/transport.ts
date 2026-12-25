@@ -207,7 +207,7 @@ export function createContentTransport(repository: Repository, options: ContentT
       }
       if (path === '/api/translation' && method === 'POST' && options.ai) {
         const body = await input<TranslationJob>(request);
-        const translate = () => options.ai!.translate(body);
+        const translate = () => options.ai!.translate(body, request.signal);
         return json(await (options.aiUsesObservedRepository ? translate() : runtime.withUnobservedMutation(translate)), 201);
       }
       if (path === '/api/translation/config' && method === 'GET') return json(options.ai?.translationCapabilities() ?? { enabled: false });

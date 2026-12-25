@@ -1,4 +1,5 @@
 import { Lexer, Tokenizer } from 'marked';
+import { textTimeoutMs, withAiTimeout } from './ai-timeout.js';
 import { StudioError } from './errors.js';
 import type { TranslationSettings, TranslationTerm } from '../shared/translation.js';
 
@@ -133,10 +134,15 @@ export async function translateFields(
   target: string,
   settings: TranslationSettings,
   fetcher: typeof fetch,
+  signal?: AbortSignal,
 ): Promise<Translatable> {
   checkInputLength(fields);
   const protectedText = protect(fields);
-  const output = await generate(settings, fetcher, protectedText.masked, source, target);
+  const output = await withAiTimeout(
+    textTimeoutMs,
+    requestSignal => generate(settings, fetcher, protectedText.masked, source, target, requestSignal),
+    signal,
+  );
   return protectedText.restore(output);
 }
 
@@ -145,20 +151,24 @@ export async function translateTermNames(
   target: string,
   settings: TranslationSettings,
   fetcher: typeof fetch,
+  signal?: AbortSignal,
 ): Promise<string[]> {
-  const names: string[] = [];
-  for (const source of new Set(terms.map(term => term.language))) {
-    const fields: Record<string, string> = {};
-    terms.forEach((term, position) => {
-      if (term.language === source) fields[term.kind + position] = term.name;
-    });
-    checkInputLength(fields);
-    const translated = await generate(settings, fetcher, fields, source, target, 'tag and category names');
-    terms.forEach((term, position) => {
-      if (term.language === source) names[position] = translated[term.kind + position];
-    });
-  }
-  return names;
+  return withAiTimeout(textTimeoutMs, async requestSignal => {
+    const names: string[] = [];
+    for (const source of new Set(terms.map(term => term.language))) {
+      requestSignal.throwIfAborted();
+      const fields: Record<string, string> = {};
+      terms.forEach((term, position) => {
+        if (term.language === source) fields[term.kind + position] = term.name;
+      });
+      checkInputLength(fields);
+      const translated = await generate(settings, fetcher, fields, source, target, requestSignal, 'tag and category names');
+      terms.forEach((term, position) => {
+        if (term.language === source) names[position] = translated[term.kind + position];
+      });
+    }
+    return names;
+  }, signal);
 }
 
 async function generate<Fields extends object>(
@@ -167,13 +177,14 @@ async function generate<Fields extends object>(
   fields: Fields,
   source: string,
   target: string,
+  signal: AbortSignal,
   content = 'title, description and Markdown body',
 ): Promise<Fields> {
   try {
     const response = await fetcher(`${settings.baseUrl}/chat/completions`, {
       method: 'POST',
       redirect: 'error',
-      signal: AbortSignal.timeout(90_000),
+      signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${settings.apiKey}` },
       body: JSON.stringify({
         model: settings.model,
