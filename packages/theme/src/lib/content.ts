@@ -273,7 +273,8 @@ export async function readSiteIndex(options: LoadSiteOptions = {}) {
   }
   for (const group of byGroup.values()) for (const doc of group) doc.translations = group.filter(other => other !== doc && (options.includeDrafts || !other.draft));
   const now = Date.now();
-  const publicSources = new Set(all.filter(doc => isPublic(doc, { config, sections }, now)).map(doc => doc.relativePath));
+  const visibility = { config, sections };
+  const publicSources = new Set(all.filter(doc => isPublic(doc, visibility, now)).map(doc => doc.relativePath));
   const assets = collectAssets(contentRoot, files.filter(filename => !filename.endsWith('.md')), all,
     owner => options.includeDrafts === true || publicSources.has(owner.relativePath));
   const visible = all.filter(doc => options.includeDrafts || !doc.draft);

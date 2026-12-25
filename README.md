@@ -79,7 +79,7 @@ npm run studio:dev
 
 Setup 中选择你的独立站点目录，并设置登录账号。App 的本地保存、Git 提交与同步分别操作；在线 Git 模式的保存行为见 [工作区说明](docs/studio-workspaces.md)。
 
-博客本身是静态站，Studio 是独立应用。修改内容后，线上博客仍需重新构建部署。App 的平台条件与限制见 [Studio apps](docs/studio-apps.md)。
+博客默认使用纯静态构建。开启[按需渲染](docs/on-demand.md)后，提交文章只需同步内容，首次访问由云函数渲染，后续访问由 CDN 提供缓存。Studio 仍是独立应用。App 的平台条件与限制见 [Studio apps](docs/studio-apps.md)。
 
 ## 按需阅读
 

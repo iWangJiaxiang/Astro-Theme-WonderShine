@@ -13,12 +13,23 @@ const milliseconds = (date?: string) => date ? Date.parse(date) || 0 : 0;
 export const timestamp = (date?: string) => Math.floor(milliseconds(date) / 1000);
 export const byDate = (a: Document, b: Document) => milliseconds(b.date) - milliseconds(a.date) || a.url.localeCompare(b.url);
 
+const draftSections = new WeakMap<Document[], Set<string>>();
+
 /** One public-content boundary for lists, feeds, references, and generated routes. */
-export function isPublic(doc: Document, site: Pick<Site, 'config' | 'sections'>, now = Date.now()): boolean {
+export function isPublic(doc: Document, site: Pick<Site, 'config' | 'sections' | 'publication'>, now = Date.now()): boolean {
   if (doc.draft || doc.render === false) return false;
   if (['thread', 'topic'].includes(doc.kind) && !site.config.extra?.activity?.enable) return false;
   if (doc.date && !publicationDue(doc.date, now, site.config.timezone)) return false;
-  return !doc.ancestors.some(source => site.sections.find(section => section.relativePath === source)?.draft);
+  if (!doc.ancestors.length || site.publication) return true;
+  if (!process.env.WONDERSHINE_BUILD_ID) {
+    return !doc.ancestors.some(source => site.sections.find(section => section.relativePath === source)?.draft);
+  }
+  let drafts = draftSections.get(site.sections);
+  if (!drafts) {
+    drafts = new Set(site.sections.filter(section => section.draft).map(section => section.relativePath));
+    draftSections.set(site.sections, drafts);
+  }
+  return !doc.ancestors.some(source => drafts.has(source));
 }
 
 type NavigationCounts = {tags: Map<string, number>; months: Map<string, number>};
@@ -212,7 +223,12 @@ export function relatedArticles(site: Site, document: Document, count: number) {
   return candidates.slice(0, count + 1).filter(post => post.url !== document.url).slice(0, count);
 }
 
+// Route generation and the sidebar receive the same sorted list during a build.
+const groupsByList = new WeakMap<Document[], { name: string; groups: Map<string, Document[]> }>();
+
 export function groupTaxonomyDocuments(documents: Document[], name: string): Map<string, Document[]> {
+  const cached = groupsByList.get(documents);
+  if (cached?.name === name) return cached.groups;
   const groups = new Map<string, Document[]>();
   for (const document of documents) {
     for (const term of new Set(document.taxonomies[name])) {
@@ -221,6 +237,7 @@ export function groupTaxonomyDocuments(documents: Document[], name: string): Map
       else groups.set(term, [document]);
     }
   }
+  groupsByList.set(documents, { name, groups });
   return groups;
 }
 

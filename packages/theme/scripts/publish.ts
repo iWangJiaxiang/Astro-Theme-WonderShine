@@ -2,6 +2,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { walk } from '../src/lib/content';
 import { feeds, renderFeed } from '../src/lib/feeds';
+import { localeHome } from '../src/lib/locale';
 import { activeMilliseconds, articleNeighbors, articles, hasMathMarkup, plain } from '../src/lib/queries';
 import { pageRoutes } from '../src/lib/route-index';
 import { renderRobots } from '../src/lib/robots';
@@ -58,9 +59,15 @@ function pathname(value: string) {
 
 function routeHashes(site: Site, snapshot: Publication) {
   const settings = digest(JSON.stringify([snapshot.settings, snapshot.publication]));
-  const hashes = new Map(snapshot.documents.map(document => [
-    document.relativePath, digest(JSON.stringify(document)),
-  ]));
+  const hashes = new Map<string, string>();
+  const byLanguage = new Map<string, string[]>();
+  for (const document of snapshot.documents) {
+    const hash = digest(JSON.stringify(document));
+    hashes.set(document.relativePath, hash);
+    const language = byLanguage.get(document.lang) ?? [];
+    language.push(hash);
+    byLanguage.set(document.lang, language);
+  }
   const content = (document?: Document) => document && hashes.get(document.relativePath);
   const routes: Record<string, string> = {};
   for (const { document, items, ...route } of pageRoutes(site)) {
@@ -68,9 +75,12 @@ function routeHashes(site: Site, snapshot: Publication) {
     if (routes[url] || snapshot.files[url]) throw new Error('Duplicate publication path ' + url);
     const neighbors = document?.kind === 'article' ? articleNeighbors(site, document) : undefined;
     const citations = document && site.referenceIndex?.threadsByArticle.get(document.relativePath);
+    // Home includes recent threads and curated posts outside its paginated list.
+    const home = route.path === localeHome(route.lang, site);
     const dependencies = [
       settings, route, content(document), items?.map(content), citations?.map(content),
       neighbors?.newer?.url, neighbors?.older?.url, document?.translations.map(other => other.url),
+      home ? byLanguage.get(route.lang) : undefined,
     ];
     routes[url] = digest(JSON.stringify(dependencies));
   }
@@ -115,9 +125,12 @@ export async function publishSite({ root = process.cwd(), store, invalidate }: P
   }
 
   for (const document of visible) {
-    const { translations, assets, body, html, excerpt, toc, ...metadata } = document;
+    const { translations, assets, body, html, excerpt, toc, frontmatter, ...metadata } = document;
+    // The remaining authored values already have normalized fields on Document.
+    const { authors, visit, generate_feeds, paginate_path, paginate_by } = frontmatter;
     const entry = {
       ...metadata, translations: translations.map(other => other.relativePath),
+      frontmatter: { authors, visit, generate_feeds, paginate_path, paginate_by },
       hasMath: hasMathMarkup(document), body: '',
     };
     // Thread cards render inline. Long articles and collection pages need

@@ -4,6 +4,8 @@ Astro theme Integration for articles, threads, topics and multilingual publishin
 
 Use `wondershine()` in `astro.config.mjs`. The consumer owns `config.toml`, `data*.toml`, `content/`, `public/`, and optional `compatibility/heading-aliases.json`. Theme defaults, locales and assets are loaded from this package.
 
+Static generation is the default. For optional on-demand rendering, use an Astro server adapter with `wondershine({ mode: 'server', platform: 'edgeone' })` and publish Git content separately with `publishSite` from `@wondershine/theme/publish`. Other Astro adapters can supply their own `source` and cache provider. See the [setup guide](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/blob/main/docs/on-demand.md) for the storage contract, CDN settings and rollback.
+
 Each equipment card with a photo uses one site-owned source image. Place it in `src/assets/equipments/` under the site root and set `img = "src/assets/equipments/keyboard.webp"` in a `[[equipment.groups.items]]` entry in `data.toml`. Astro serves an AVIF source with a WebP fallback.
 
 Options: `siteRoot` selects the content directory (default: Astro project root). `ASTRO_SITE_ROOT`, `ASTRO_SITE_URL`, and `ASTRO_OUT_DIR` support isolated builds. A build process handles one site at a time.

@@ -6,7 +6,12 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const root=process.cwd(), temporary=await mkdtemp(path.join(tmpdir(),'wondershine-package-'));
-function run(args,cwd=root){const r=spawnSync('npm',args,{cwd,encoding:'utf8',maxBuffer:32*1024*1024,timeout:240000});assert.ifError(r.error);assert.equal(r.status,0,r.stdout+r.stderr);return r.stdout;}
+function run(args, cwd = root, env = process.env) {
+  const result = spawnSync('npm', args, { cwd, env, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 240000 });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  return result.stdout;
+}
 try {
  run(['run','build:theme']);
  await writeFile('packages/theme/dist/stale-build-probe.mjs', 'export const stale = true;');
@@ -163,12 +168,29 @@ try {
  // Exercise the packed adapter without a production account or network reads.
  await writeFile(dataFile, equipmentData);
  run(['install', '--no-save', '--no-audit', '--no-fund', '@edgeone/astro@1.2.0'], site);
- const config = await readFile('examples/edgeone/astro.config.mjs', 'utf8');
- await writeFile(path.join(site, 'astro.config.mjs'), config
-   .replace("process.env.WONDERSHINE_MODE ?? 'static'", "'server'")
-   .replace("platform: 'edgeone'", "platform: 'edgeone', source: './fixture.mjs'"));
- await writeFile(path.join(site, 'fixture.mjs'), 'export async function read(key) { return globalThis.blogStore.get(key); }');
- run(['run', 'build'], site);
+ await cp('examples/edgeone/astro.config.mjs', path.join(site, 'edgeone.mjs'));
+ const fixture = path.join(site, 'fixture.mjs');
+ await writeFile(fixture, `
+   export function getStore(name) {
+     if (name !== 'wondershine-blog') throw new Error('Unexpected store');
+     return {
+       async get(key, options) {
+         if (key === 'current' && options.consistency !== 'strong') throw new Error('Stale pointer');
+         const value = globalThis.blogStore.get(key);
+         if (value == null) return null;
+         return options.type === 'stream' ? new Response(value).body : value;
+       },
+     };
+   }
+ `);
+ await writeFile(path.join(site, 'astro.config.mjs'), `
+   import config from './edgeone.mjs';
+   export default {
+     ...config,
+     vite: { resolve: { alias: { '@edgeone/pages-blob': ${JSON.stringify(fixture)} } } },
+   };
+ `);
+ run(['run', 'build'], site, { ...process.env, WONDERSHINE_MODE: 'server' });
  const { publishSite } = await import(pathToFileURL(path.join(site, 'node_modules/@wondershine/theme/dist/publish.mjs')));
  const { default: handle } = await import(pathToFileURL(path.join(site, '.edgeone/cloud-functions/ssr-node/handler.js')));
  const request = url => handle({ url, method: 'GET', headers: { host: 'blog.example' } });
@@ -200,7 +222,14 @@ try {
  await assert.rejects(publishSite({ ...options, store: broken }), /storage unavailable/);
  assert.equal(store.get('current'), first);
  await assert.rejects(publishSite({ ...options, invalidate() { throw new Error('purge failed'); } }), /purge failed/);
- const retry = await publishSite({ ...options, invalidate(paths) { assert.ok(paths.includes('/articles/older/')); } });
+ const retry = await publishSite({
+   ...options,
+   invalidate(paths) {
+     assert.ok(paths.includes('/articles/older/'));
+     assert.ok(paths.includes('/'));
+     assert.ok(!paths.includes('/zh-CN/'));
+   },
+ });
  assert.equal(retry.uploaded, 0);
  assert.match(await (await request('/articles/older/')).text(), /Updated after deployment/);
  delete globalThis.blogStore;

@@ -72,13 +72,31 @@ export function localeHome(lang: string, site: Site): string {
   return lang === site.defaultLanguage ? '/' : `/${lang}/`;
 }
 const routeKey = (path: string) => path.replace(/\/+$/, '') || '/';
+const documentsByUrl = new WeakMap<Site, Map<string, Document>>();
+
+function documentAt(site: Site, key: string) {
+  if (!site.publication && !process.env.WONDERSHINE_BUILD_ID) {
+    return site.documents.find(doc => routeKey(doc.url) === key) ?? site.sections.find(doc => routeKey(doc.url) === key);
+  }
+  let documents = documentsByUrl.get(site);
+  if (!documents) {
+    documents = new Map();
+    for (const document of [...site.documents, ...site.sections]) {
+      const url = routeKey(document.url);
+      if (!documents.has(url)) documents.set(url, document);
+    }
+    documentsByUrl.set(site, documents);
+  }
+  return documents.get(key);
+}
+
 export function localizeUrl(path: string, lang: string, site: Site): string {
   if (!path || !path.startsWith('/') || path.startsWith('//') || lang === site.defaultLanguage) return path;
   const [route] = path.split(/[?#]/);
   const suffix = path.slice(route.length);
   if (route === '/') return localeHome(lang, site) + suffix;
   const key = routeKey(route);
-  const source = site.documents.find(doc => routeKey(doc.url) === key) ?? site.sections.find(doc => routeKey(doc.url) === key);
+  const source = documentAt(site, key);
   const translated = source?.lang === lang && isPublic(source, site) ? source : source?.translations?.find(doc => doc.lang === lang && isPublic(doc, site));
   if (translated) return translated.url + suffix;
   const [, taxonomy, ...rest] = key.split('/');

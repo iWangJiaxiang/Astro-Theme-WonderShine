@@ -2,6 +2,8 @@
 
 部署前先完成 [从零搭建](getting-started.md) 或 [Zola 迁移](migration.md)，确认独立站点能在本机构建。
 
+默认使用静态博客。希望发文时跳过全站构建，可以选择[按需渲染与 EdgeOne 部署](on-demand.md)。
+
 ## 静态博客
 
 在独立站点目录运行 `npm ci && npm run build`，部署 `dist/`。可用任意静态托管，不依赖 Zola 或运行中的 Node.js 网站服务器。Demo 的 CI 只构建和验证，不会自动发布到个人站点。
