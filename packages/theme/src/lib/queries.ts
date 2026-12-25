@@ -14,14 +14,20 @@ export const timestamp = (date?: string) => Math.floor(milliseconds(date) / 1000
 export const byDate = (a: Document, b: Document) => milliseconds(b.date) - milliseconds(a.date) || a.url.localeCompare(b.url);
 
 const draftSections = new WeakMap<Document[], Set<string>>();
+type VisibilityContext = Pick<Site, 'config' | 'sections' | 'publication'> & {
+  bySource?: ReadonlyMap<string, Document>;
+};
 
 /** One public-content boundary for lists, feeds, references, and generated routes. */
-export function isPublic(doc: Document, site: Pick<Site, 'config' | 'sections' | 'publication'>, now = Date.now()): boolean {
+export function isPublic(doc: Document, site: VisibilityContext, now = Date.now()): boolean {
   if (doc.draft || doc.render === false) return false;
   if (['thread', 'topic'].includes(doc.kind) && !site.config.extra?.activity?.enable) return false;
   if (doc.date && !publicationDue(doc.date, now, site.config.timezone)) return false;
-  if (!doc.ancestors.length || site.publication) return true;
-  if (!process.env.WONDERSHINE_BUILD_ID) {
+  if (!doc.ancestors.length) return true;
+  // During the content scan the source index already contains every section.
+  const { bySource } = site;
+  if (bySource) return !doc.ancestors.some(source => bySource.get(source)?.draft);
+  if (!site.publication && !process.env.WONDERSHINE_BUILD_ID) {
     return !doc.ancestors.some(source => site.sections.find(section => section.relativePath === source)?.draft);
   }
   let drafts = draftSections.get(site.sections);
@@ -29,7 +35,7 @@ export function isPublic(doc: Document, site: Pick<Site, 'config' | 'sections' |
     drafts = new Set(site.sections.filter(section => section.draft).map(section => section.relativePath));
     draftSections.set(site.sections, drafts);
   }
-  return !doc.ancestors.some(source => drafts.has(source));
+  return drafts.size === 0 || !doc.ancestors.some(source => drafts.has(source));
 }
 
 type NavigationCounts = {tags: Map<string, number>; months: Map<string, number>};
