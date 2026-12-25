@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AiService } from '../server/ai.js';
+import { AiService } from '../core/ai.js';
 import { inspectImageSettings } from '../server/ai-config.js';
 import { canAutosave, readAutosave, writeAutosave } from '../src/autosave.js';
 import { mediaDirectoryTree, inMediaDirectory } from '../src/media-tree.js';

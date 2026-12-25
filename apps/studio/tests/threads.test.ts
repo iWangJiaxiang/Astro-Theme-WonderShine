@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { ContentService } from '../server/content-service.js';
+import { ContentService } from '../core/content-service.js';
 import { LocalRepository } from '../server/repository.js';
 
 async function fixture(t: { after(fn: () => Promise<void>): void }) {
@@ -139,7 +139,7 @@ test('thread saves reject layout and route overrides in both new and existing fr
   await assert.rejects(() => content.saveDocument('content/threads/path/index.md', { ...thread('path'), path: 'elsewhere' }, 'Hidden through another route', null), /公开路径/);
   assert.equal(await repo.read('content/threads/layout/index.md'), null);
   assert.equal(await repo.read('content/threads/path/index.md'), null);
-  const { updateDocument } = await import('../server/content.js');
+  const { updateDocument } = await import('../core/content.js');
   const cases: [string, unknown, RegExp][] = [
     ['layout', 'post', /thread 模板/], ['layout', false, /thread 模板/],
     ['path', '/elsewhere/', /公开路径/], ['path', false, /公开路径/],
@@ -163,7 +163,7 @@ test('thread saves reject layout and route overrides in both new and existing fr
 
 test('fixed thread templates and matching slugs preserve unrelated TOML through edits', async t => {
   const { content, repo } = await fixture(t);
-  const { updateDocument } = await import('../server/content.js');
+  const { updateDocument } = await import('../core/content.js');
   for (const [index, overrides] of [
     { layout: '', path: '', slug: '' },
     { layout: 'thread', slug: 'allowed-1' },

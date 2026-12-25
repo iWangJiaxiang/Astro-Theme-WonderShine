@@ -20,7 +20,7 @@ import { DiskRevisionStore } from './revision-store.js';
 import { safeMediaPath, validateMediaPath } from './media-files.js';
 import { validateUpload } from './media-upload.js';
 import { gitHttp, validateGitOptions, type GitOptions } from './git-repository.js';
-import { StudioError } from './errors.js';
+import { StudioError } from '../core/errors.js';
 import { requireWorkspaceConfirmation, type ReviewState } from '../shared/workspace-confirmation.js';
 import { nodeReviewSource, nodeWorkspaceReviews } from './review-store.js';
 import { fetchWorkspace } from '../platform/fetch-workspace.js';

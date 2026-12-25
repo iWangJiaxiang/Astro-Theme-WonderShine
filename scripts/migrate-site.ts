@@ -2,7 +2,7 @@ import { cp, mkdir, readFile, readdir, realpath, lstat, writeFile } from 'node:f
 import { resolve, join, dirname, relative, basename, sep, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'smol-toml';
-import { patchToml, removeTomlFields, splitDocument } from '../apps/studio/server/content.js';
+import { patchToml, removeTomlFields, splitDocument } from '../apps/studio/core/content.js';
 
 export async function migrateSite(sourcePath: string, destinationPath: string, themeArchive: string, headingAliases?: string) {
   const source = await realpath(sourcePath);

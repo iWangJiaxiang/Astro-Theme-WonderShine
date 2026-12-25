@@ -5,8 +5,8 @@ import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { patchToml, removeTomlFields } from '../../server/content.ts';
-import { ContentService } from '../../server/content-service.ts';
+import { patchToml, removeTomlFields } from '../../core/content.ts';
+import { ContentService } from '../../core/content-service.ts';
 import { LocalRepository } from '../../server/repository.ts';
 
 const theme = fileURLToPath(new URL('../../../../examples/demo/', import.meta.url));

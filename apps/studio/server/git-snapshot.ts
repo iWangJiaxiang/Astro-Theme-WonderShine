@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import git, { type TreeEntry } from 'isomorphic-git';
-import { StudioError } from './errors.js';
+import { StudioError } from '../core/errors.js';
 import { gitBlobRevision } from '../core/revision.js';
 import { imageMime, type MediaFile, type MediaListing } from '../shared/media.js';
 import type { FileSnapshot } from '../shared/types.js';

@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { parse } from 'smol-toml';
 import { LocalRepository } from '../server/repository.js';
-import { ContentService } from '../server/content-service.js';
-import { mergeLocaleData } from '../server/localized-settings.js';
-import { getValue } from '../server/content.js';
+import { ContentService } from '../core/content-service.js';
+import { mergeLocaleData } from '../core/localized-settings.js';
+import { getValue } from '../core/content.js';
 
 async function fixture(t: { after(fn: () => Promise<void>): void }) {
   const root = await mkdtemp(join(tmpdir(), 'studio-locale-settings-'));

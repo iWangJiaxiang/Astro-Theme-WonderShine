@@ -10,7 +10,7 @@ import { DiskRevisionStore } from '../server/revision-store.js';
 import { LocalRepository } from '../server/repository.js';
 import { inspectConfig } from '../server/config.js';
 import type { SnapshotRevisionStrategy } from '../core/revision.js';
-import { ContentService } from '../server/content-service.js';
+import { ContentService } from '../core/content-service.js';
 
 async function fixture(t: test.TestContext) {
   const base = await mkdtemp(join(tmpdir(), 'studio-disk-revisions-'));

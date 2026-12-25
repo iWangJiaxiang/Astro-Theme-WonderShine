@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { BranchFile } from '../shared/save.js';
-import { ContentService } from '../server/content-service.js';
+import { ContentService } from '../core/content-service.js';
 import { LocalRepository } from '../server/repository.js';
 
 async function fixture(t: { after(fn: () => Promise<void>): void }) {

@@ -56,7 +56,7 @@ export function chooser(page) {
 
 export async function checkControls({ page, click, heading, fill, base, screenshots, choose }) {
   const { readFile, writeFile, mkdir } = await import('node:fs/promises');
-  const { patchToml, splitDocument } = await import('../../server/content.ts');
+  const { patchToml, splitDocument } = await import('../../core/content.ts');
   const { parse } = await import('smol-toml');
   const configFile = base + '/site/config.toml';
   const themeResponse = method => page.waitForResponse(response =>

@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { patchToml, splitDocument } from '../../server/content.ts';
+import { patchToml, splitDocument } from '../../core/content.ts';
 import { parse } from 'smol-toml';
 import { hashPassword } from '../../server/password.ts';
 const studio = fileURLToPath(new URL('../../', import.meta.url));

@@ -4,7 +4,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import type { Identity } from '../shared/types.js';
 import type { StudioConfig } from './config.js';
 import type { StateStore } from './state.js';
-import { StudioError } from './errors.js';
+import { StudioError } from '../core/errors.js';
 
 export interface Session { identity: Identity; csrf: string; expires: number }
 const randomToken = () => randomBytes(32).toString('base64url');

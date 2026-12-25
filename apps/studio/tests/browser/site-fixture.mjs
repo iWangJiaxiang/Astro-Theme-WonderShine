@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { parse } from 'smol-toml';
 import sharp from 'sharp';
-import { patchToml } from '../../server/content.ts';
+import { patchToml } from '../../core/content.ts';
 export async function prepareBrowserFixture(site) {
   const example=fileURLToPath(new URL('../../../../examples/demo/',import.meta.url));
   await cp(example,site,{recursive:true,filter:file=>!/(?:^|\/)(?:dist|node_modules|\.astro|\.astro-assets)(?:\/|$)/.test(file)});

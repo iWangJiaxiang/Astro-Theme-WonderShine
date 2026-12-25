@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { threadRouteId } from '../../shared/thread-routes.js';
 import { LocalRepository } from '../../server/repository.js';
-import { ContentService } from '../../server/content-service.js';
+import { ContentService } from '../../core/content-service.js';
 
 const legacy = 'n_8d7af1f2de9740fc8909b42954e689a9';
 async function fixture(t: { after(fn: () => Promise<void>): void }) {
