@@ -45,7 +45,7 @@ function OperationProgress({ label, started, onStop }: OperationProps) {
   }, [started]);
 
   return (
-    <div className="loading-panel notice operation-progress" data-layout="operation">
+    <div className="notice operation-progress" data-layout="operation">
       <span role="status">
         <Spinner className="loading-spinner" aria-hidden="true" size="2" />
         <span>{t(label)}</span>
