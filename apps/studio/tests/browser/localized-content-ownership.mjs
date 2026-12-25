@@ -43,7 +43,7 @@ function completionProbe(text, filename, names) {
 }
 
 async function bundleFixture() {
-  return build({
+  const result = await build({
     stdin: { resolveDir: studio, loader: 'tsx', sourcefile: 'localized-content-ownership-fixture.tsx', contents: `
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -189,6 +189,10 @@ window.ownership = {
 };
 ` },
     bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false,
+    // Every fresh page receives this script over the DevTools connection.
+    // Keep React's development checks and function names in the smaller bundle.
+    minify: true, keepNames: true,
+    define: { 'process.env.NODE_ENV': '"development"' },
     loader: { '.css': 'empty', '.module.css': 'empty' },
     plugins: [fixtureAssetPlugin(), {
       name: 'localized-ownership-real-source-observers-and-app-isolation',
@@ -216,6 +220,7 @@ window.ownership = {
       },
     }],
   });
+  return result.outputFiles[0].text;
 }
 
 // Every scenario gets a fresh realm. These helpers expose only bounded synthetic
@@ -233,7 +238,7 @@ async function inRealm(browser, bundle, mode, target, scenario) {
       : request.abort());
     await page.goto('https://localized-ownership.example');
     await page.evaluate(mode => { window.ownershipMode = mode; }, mode);
-    await page.addScriptTag({ content: bundle.outputFiles[0].text });
+    await page.addScriptTag({ content: bundle });
     await page.evaluate(target => window.ownership.start(target), target);
     started = true;
     await scenario(page);

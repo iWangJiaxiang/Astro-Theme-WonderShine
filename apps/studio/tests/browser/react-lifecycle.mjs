@@ -82,8 +82,23 @@ try {
   await checkSelectionField(browser);
   await checkAppLocaleScope(browser);
   await checkAppLocaleEditors(browser);
-  await checkSettingsRelationsOwnership(browser);
-  await checkLocalizedContentOwnership(browser);
+  // Keep each suite's scenarios in order, with independent storage and pages.
+  // Wait for both cleanups before closing Chrome, even if a scenario fails.
+  const suites = [checkSettingsRelationsOwnership, checkLocalizedContentOwnership];
+  const results = await Promise.allSettled(suites.map(async check => {
+    const context = await browser.createBrowserContext();
+    console.time(check.name);
+    try {
+      await check(context);
+    } finally {
+      console.timeEnd(check.name);
+      await context.close();
+    }
+  }));
+  for (const result of results) {
+    if (result.status === 'rejected') throw result.reason;
+  }
+
   const page = await browser.newPage(), errors = [], warnings = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') warnings.push(message.text()); });
