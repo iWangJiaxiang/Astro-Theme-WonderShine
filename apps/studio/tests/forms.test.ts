@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dateParts, updateDate, fieldControl, fieldChoices, newItem, mergeDefaults, localDate, publicationDateLabel } from '../shared/form-fields.js';
 import { fillFieldDefaults } from '../shared/form-defaults.js';
-import { formDocumentMetadata } from '../server/content.js';
+import { formDocumentMetadata } from '../core/content.js';
 
 test('date controls retain wall time, fractional seconds and the original offset', () => {
   const original = '2026-10-24T09:12:34.123456+08:00';
@@ -75,7 +75,7 @@ test('Studio links match Astro root, normalized overrides and slug segments', as
 });
 
 test('clearing a document date removes the field rather than writing an invalid empty datetime', async () => {
-  const { updateDocument, splitDocument } = await import('../server/content.js');
+  const { updateDocument, splitDocument } = await import('../core/content.js');
   const { parse } = await import('smol-toml');
   const source = '+++\ntitle="Date test"\ndate=2026-10-24 # publication\nupdated="2026-10-25"\n[extra]\ndate="custom date"\n+++\nBody';
   const result = updateDocument(source, { date: '', updated: '' }, 'Body');

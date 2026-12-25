@@ -4,7 +4,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { randomBytes, createHash } from 'node:crypto';
 import type { Identity } from '../shared/types.js';
 import { Authentication } from './auth.js';
-import { StudioError } from './errors.js';
+import { StudioError } from '../core/errors.js';
 
 interface Pending { state: string; nonce: string; verifier: string; binding: string; expires: number }
 export class OidcAuthentication {

@@ -2,7 +2,7 @@ import { lookup } from 'node:dns/promises';
 import { get } from 'node:https';
 import { BlockList } from 'node:net';
 import { Readable } from 'node:stream';
-import { StudioError } from './errors.js';
+import { StudioError } from '../core/errors.js';
 import type { ImageDownload } from '../core/media-import.js';
 
 const restricted = new BlockList();

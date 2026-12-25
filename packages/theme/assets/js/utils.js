@@ -189,16 +189,12 @@ var btf = {
 
                 result = datePost.toLocaleDateString(GLOBAL_CONFIG.language, { timeZone: GLOBAL_CONFIG.timeZone })
             } else if (dayCount >= 7) {
-                // } else if (monthCount >= 1) {
                 result = datePost.toLocaleDateString(GLOBAL_CONFIG.language, { month: 'numeric', day: 'numeric', timeZone: GLOBAL_CONFIG.timeZone })
-                // result = parseInt(monthCount) + ' ' + GLOBAL_CONFIG.date_suffix.month
             } else if (dayCount >= 1) {
                 result = parseInt(dayCount) + '' + GLOBAL_CONFIG.date_suffix.day
             } else if (hourCount >= 1) {
-                // result = '最近'
                 result = parseInt(hourCount) + ' ' + GLOBAL_CONFIG.date_suffix.hour
             } else if (minuteCount >= 1) {
-                // result = '最近'
                 result = parseInt(minuteCount) + ' ' + GLOBAL_CONFIG.date_suffix.min
             } else {
                 result = GLOBAL_CONFIG.date_suffix.just
@@ -448,7 +444,6 @@ var wjx = {
         document.body && (e = document.body.scrollTop),
         document.documentElement && (t = document.documentElement.scrollTop),
         0 != (e - t > 0 ? e : t) && (document.getElementById("page-header").classList.add("nav-fixed"),
-            //document.getElementById("page-header").classList.add("nav-visible"),
             $("#cookies-window").hide())
     },
 
@@ -763,15 +758,9 @@ var wjx = {
 
     //快捷键功能开关
     keyboardToggle: function () {
-        if (wjx_keyboard) {
-            wjx_keyboard = false;
-            document.querySelector("#consoleKeyboard").classList.remove("on");
-            localStorage.setItem('keyboardToggle', 'false');
-        } else {
-            wjx_keyboard = true;
-            document.querySelector("#consoleKeyboard").classList.add("on");
-            localStorage.setItem('keyboardToggle', 'true');
-        }
+        wjx_keyboard = !wjx_keyboard;
+        document.getElementById('consoleKeyboard')?.classList.toggle('on', wjx_keyboard);
+        localStorage.setItem('keyboardToggle', String(wjx_keyboard));
     },
 
     //滚动到指定id

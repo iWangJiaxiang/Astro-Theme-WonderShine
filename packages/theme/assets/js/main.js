@@ -1,4 +1,3 @@
-// 首页关键js，将被内联到html
 (function() {
 // 定义区
 
@@ -37,12 +36,10 @@ function browserTC() {
 window.browserVersion = function() {
     var userAgent = navigator.userAgent;
     var isIE = userAgent.indexOf("compatible") > -1 && userAgent.indexOf("MSIE") > -1;
-    var isIE11 = userAgent.indexOf('Trident') > -1 && userAgent.indexOf("rv:11.0") > -1;
     var isEdge = userAgent.indexOf("Edge") > -1 && !isIE;
     var isFirefox = userAgent.indexOf("Firefox") > -1;
     var isOpera = userAgent.indexOf("Opera") > -1 || userAgent.indexOf("OPR") > -1;
     var isChrome = userAgent.indexOf("Chrome") > -1 && userAgent.indexOf("Safari") > -1 && userAgent.indexOf("Edge") == -1 && userAgent.indexOf("OPR") == -1;
-    var isSafari = userAgent.indexOf("Safari") > -1 && userAgent.indexOf("Chrome") == -1 && userAgent.indexOf("Edge") == -1 && userAgent.indexOf("OPR") == -1;
     if (isEdge) {
         if (userAgent.split('Edge/')[1].split('.')[0] < 90) {
             browserTC()
@@ -59,8 +56,6 @@ window.browserVersion = function() {
         if (userAgent.split('Chrome/')[1].split('.')[0] < 90) {
             browserTC()
         }
-    } else if (isSafari) {
-        //不知道Safari多少版本才算老旧
     }
 }
 
@@ -96,57 +91,6 @@ function percent() {
         endresult < 100 ? $(".needEndHide").addClass("hide") : $(".needEndHide").removeClass("hide"),
         window.onscroll = percent
 }
-
-// 检查AVIF图片是否支持，并处理图片加载格式
-// 如不支持，则换成webp格式
-function checkAvif() {
-    // 从页面中提取第一个AVIF图片链接
-    function getFirstAvifUrl() {
-        const images = document.querySelectorAll('img');
-        for (let img of images) {
-            if (img.src.endsWith('.avif')) {
-                return img.src;
-            }
-        }
-        return null;
-    }
-
-    // 检测浏览器是否支持AVIF格式
-    function supportsAvif(url) {
-        return new Promise(resolve => {
-            const avif = new Image();
-            avif.src = url;
-            avif.onload = () => {
-                resolve(true);
-            };
-            avif.onerror = () => {
-                resolve(false);
-            };
-        });
-    }
-
-    // 替换图片URL中的avif为webp
-    function replaceAvifWithWebp() {
-        const images = document.querySelectorAll('img');
-        images.forEach(img => {
-            if (img.src.endsWith('.avif')) {
-                console.log("Replacing AVIF with WebP for image:", img.src);
-                img.src = img.src.replace('.avif', '.webp');
-            }
-        });
-    }
-
-    const firstAvifUrl = getFirstAvifUrl(); // 获取第一个AVIF图片链接
-    if (firstAvifUrl) {
-        // 使用第一个AVIF图片链接进行检测
-        supportsAvif(firstAvifUrl).then(supported => {
-            if (!supported) {
-                replaceAvifWithWebp();
-            }
-        });
-    }
-}
-
 
 // 获取具有特定 class 的兄弟节点，返回第一个
 function getSiblingNodesWithClass(element, className) {
@@ -241,7 +185,6 @@ const initializeBlogOnce = runOnce('initBlog')(() => {
         wjx.topCategoriesBarScroll(),
         // ClientRouter owns loading completion, including overlapping navigation.
         GLOBAL_CONFIG.loadingBox && !document.querySelector('meta[name="astro-view-transitions-enabled"]') && wjx.hideLoading();
-    //halo.getTopSponsors()
 })
 
 $(document).ready((function () {
@@ -336,8 +279,6 @@ function initializeNavigation() {
 
         })
     }
-
-    // checkAvif()
 
     initAdjust()
     if (GLOBAL_CONFIG.isHome) scrollDownInIndex()

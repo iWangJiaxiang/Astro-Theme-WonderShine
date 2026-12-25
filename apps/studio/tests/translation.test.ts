@@ -4,8 +4,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalRepository } from '../server/repository.js';
-import { ContentService } from '../server/content-service.js';
-import { TranslationService } from '../server/translation.js';
+import { ContentService } from '../core/content-service.js';
+import { TranslationService } from '../core/translation.js';
 import { inspectTranslationSettings } from '../server/translation-config.js';
 import { translationLocation, translationTextChanged } from '../shared/translation.js';
 

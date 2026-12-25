@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { parse as parseToml } from 'smol-toml';
 const parse = (text: string) => JSON.parse(JSON.stringify(parseToml(text)));
-import { patchToml, removeTomlFields, splitDocument, updateDocument } from '../server/content.js';
+import { patchToml, removeTomlFields, splitDocument, updateDocument } from '../core/content.js';
 
 test('patches one scalar without rewriting comments, unknown fields or multiline strings', () => {
   const source = '# title comment\ntitle = "Old" # inline\nunknown = 42\n[extra]\ntext = """hello\nworld"""\n';

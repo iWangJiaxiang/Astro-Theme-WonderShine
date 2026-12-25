@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { canonicalNativeThreadRoute, threadRouteId } from '../shared/thread-routes.js';
 import { contentLink } from '../shared/content-links.js';
 import { LocalRepository } from '../server/repository.js';
-import { ContentService } from '../server/content-service.js';
-import { TranslationService } from '../server/translation.js';
-import { getValue } from '../server/content.js';
+import { ContentService } from '../core/content-service.js';
+import { TranslationService } from '../core/translation.js';
+import { getValue } from '../core/content.js';
 
 const uuid = '8d7af1f2-de97-40fc-8909-b42954e689a9';
 const legacy = 'n_8d7af1f2de9740fc8909b42954e689a9';

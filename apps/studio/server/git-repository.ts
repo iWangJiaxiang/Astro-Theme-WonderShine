@@ -16,7 +16,7 @@ import git from 'isomorphic-git';
 import type { HttpClient } from 'isomorphic-git';
 import type { FileSnapshot, SaveResult } from '../shared/types.js';
 import { LocalRepository, type Repository, validateRepositoryPath } from './repository.js';
-import { StudioError } from './errors.js';
+import { StudioError } from '../core/errors.js';
 import { gitBlobRevision } from '../core/revision.js';
 
 export interface GitOptions { url: string; branch: string; username: string; token: string; name: string; email: string }

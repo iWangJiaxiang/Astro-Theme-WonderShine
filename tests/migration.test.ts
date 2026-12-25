@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { migrateSite } from '../scripts/migrate-site.ts';
 import { loadSite } from '../packages/theme/src/lib/content.ts';
 import { LocalRepository } from '../apps/studio/server/repository.ts';
-import { ContentService } from '../apps/studio/server/content-service.ts';
+import { ContentService } from '../apps/studio/core/content-service.ts';
 
 test('migration preserves source bytes and URLs while Studio edits the new format',async t=>{
  const root=await mkdtemp(join(tmpdir(),'wondershine-migrate-'));t.after(()=>rm(root,{recursive:true,force:true}));

@@ -3,12 +3,26 @@ import { resolve } from 'node:path';
 import { localizeConfig,t } from '../../lib/locale';
 import type { Site } from '../../lib/types';
 
-/** Public browser configuration only; editor/provider credentials never enter this object. */
-export function browserConfig(site:Site,lang:string,pageType:string,title:string,fancyboxCss = '/dist/css/fancybox.css') {
-  const config=localizeConfig(site,lang), e=config.extra, tr=(key:string)=>t(key,lang,site);
+/** Serialized into public HTML. Never use server credentials here. */
+export function browserConfig(
+  site: Site,
+  lang: string,
+  pageType: string,
+  title: string,
+  fancyboxCss = '/dist/css/fancybox.css',
+  config = localizeConfig(site, lang),
+) {
+  const e = config.extra;
+  const tr = (key: string) => t(key, lang, site);
   const comments=e.comments || {}, code=e.code || {}, search=e.search || {};
   // Collection chapters use the same TOC and reading controls as standalone articles.
   const isPost=['post','collection-content','collection-detail'].includes(pageType);
+  // Only ArticlePage renders the summary controls. Other reading pages share the TOC.
+  const abstract = e.post?.abstract;
+  const showAbstract = pageType === 'post' && Boolean(abstract?.enable);
+  const abstractMode = typeof abstract?.mode === 'string' && /^[a-z0-9-]+$/i.test(abstract.mode)
+    ? abstract.mode
+    : 'local';
   const friends=['public','static'].some(dir=>existsSync(resolve(site.root,dir,`data/friends.${lang}.json`)))?`/data/friends.${lang}.json`:'/data/friends.json';
   return {
     htmlType:isPost?'post':'page',postTitle:title,language:lang,timeZone:site.config.timezone,isPost,isHome:pageType==='index',isMusic:pageType==='music',
@@ -34,7 +48,17 @@ export function browserConfig(site:Site,lang:string,pageType:string,title:string
         mailMd5: comments.barrage?.mail_md5, lazyload: comments.lazy_load, textarea: 'el-textarea__inner',
       },
       post:{dynamicBackground:Boolean(e.post?.dynamicBackground)},tool:{switch:Boolean(e.tool?.snackbar?.switch)},
-      postAi:{gptName:e.post?.abstract?.gpt_name,modeName:e.post?.abstract?.mode||'local',switchBtn:e.post?.abstract?.switch_btn,keys:e.post?.abstract?.key,btnLink:e.post?.abstract?.btn_link,Referers:e.post?.abstract?.referers,basicWordCount:e.post?.abstract?.basic_word_count,randomNum:e.post?.abstract?.random_num},
+      postAi: {
+        enabled: showAbstract,
+        gptName: abstract?.gpt_name,
+        modeName: abstractMode,
+        switchBtn: abstract?.switch_btn,
+        keys: showAbstract && abstractMode !== 'local' ? abstract.key : undefined,
+        btnLink: abstract?.btn_link,
+        Referers: abstract?.referers,
+        basicWordCount: abstract?.basic_word_count,
+        randomNum: abstract?.random_num,
+      },
       twikoo:{js:comments.twikoo?.js||comments.twikoo?.js_url||'/libs/twikoo/twikoo.all.min.js',twikooUrl:comments.twikoo?.env_id},
       footer:{default_enable:Boolean(e.footer?.enable)},about:{rewardList:[],rewardAmount:e.about_reward?.reward_number||0}
     }

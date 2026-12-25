@@ -8,7 +8,9 @@ import { themePath } from './theme-paths';
 import { parse } from 'smol-toml';
 import { parseTOML, ParseError } from 'toml-eslint-parser';
 import { dateParts, normalizedDate } from './date-parts';
-import { renderMarkdown, slugify } from './markdown';
+import { renderMarkdown } from './markdown';
+import { slugify } from './slugify';
+import { canonicalPath, safePathSegment, stripDatePrefix } from './content-paths';
 import { collectionDirectorySegments, type CollectionSections } from './collection-paths';
 import type { ContentAsset, DataRecord, Document, Site } from './types';
 
@@ -81,26 +83,12 @@ export function localeConfig(site: Pick<Site, 'config'>, lang: string): DataReco
   return mergeData(mergeData(site.config, overrides), { base_url: site.config.base_url, timezone: site.config.timezone, extra: site.config.extra?.locale?.[lang] || {} });
 }
 
-function canonicalPath(value: string): string {
-  const parts = value.replace(/\\/g, '/').split('/').filter(Boolean);
-  if (parts.some(part => part === '.' || part === '..')) throw new Error(`Unsafe public content path: ${value}`);
-  if (/[?#\u0000-\u001f]/.test(value)) throw new Error(`Invalid public content path: ${value}`);
-  return parts.length ? `/${parts.join('/')}/` : '/';
-}
-
 function dateValue(value: unknown, field: string, relativePath: string): string | undefined {
   if (value === undefined || value === '') return;
   const source = value instanceof Date ? value.toISOString() : value;
   const date = typeof source === 'string' ? normalizedDate(source) : undefined;
   if (!date) throw new Error(`Invalid ${field} in content/${relativePath}: ${String(source)}`);
   return date;
-}
-
-function pathSegment(value: string, config: DataRecord): string {
-  if (config.slugify?.paths === 'safe' || config.slugify?.paths === 'off') {
-    return value.replace(/[<>:"|?*\u0000-\u001f]/g, '').trim();
-  }
-  return slugify(value);
 }
 
 export function paginationSize(value: unknown, source: string): number {
@@ -213,6 +201,8 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
     }
     return { relativePath, frontmatter, body, info, publicationDigest };
   }));
+  const strategy = config.slugify?.paths;
+  const pathSegment = strategy === 'safe' || strategy === 'off' ? safePathSegment : slugify;
   const all: Document[] = sources.map(({ relativePath, frontmatter, body, info, publicationDigest }) => {
     const basename = path.posix.basename(info.stem);
     const isSection = basename === '_index';
@@ -220,8 +210,8 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
     const directory = path.posix.dirname(info.stem);
     let slug = typeof frontmatter.slug === 'string' ? frontmatter.slug : isSection || isBundle ? path.posix.basename(directory) : basename;
     if (slug === '.') slug = '';
-    if (config.slugify?.paths_keep_dates !== true && !frontmatter.slug) slug = slug.replace(/^\d{4}-\d{2}-\d{2}[-_]/, '');
-    slug = pathSegment(slug, config);
+    if (config.slugify?.paths_keep_dates !== true && !frontmatter.slug) slug = stripDatePrefix(slug);
+    slug = pathSegment(slug);
     let publicPath: string;
     if (typeof frontmatter.path === 'string') publicPath = canonicalPath(frontmatter.path);
     else {
@@ -230,8 +220,8 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
       const segments = directories[0] === 'collections'
         ? collectionDirectorySegments(directories, collectionSections, info.lang, defaultLanguage)
         : directories;
-      if (!isSection) segments.push(slug);
-      const normalizedSegments = segments.map(segment => pathSegment(segment, config));
+      const normalizedSegments = segments.map(pathSegment);
+      if (!isSection) normalizedSegments.push(slug);
       if (info.lang !== defaultLanguage) normalizedSegments.unshift(info.lang);
       publicPath = canonicalPath(normalizedSegments.join('/'));
     }

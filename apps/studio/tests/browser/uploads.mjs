@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { parse } from 'smol-toml';
-import { splitDocument } from '../../server/content.ts';
+import { splitDocument } from '../../core/content.ts';
 import { chooser, revealField } from './controls.mjs';
 import { openEditorImageLibrary, openImagePicker } from './image-picker.mjs';
 

@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, open, realpath, rename, rmdir, unlink } from 'node:fs/promises';
 import { dirname, join, parse, relative, resolve, isAbsolute } from 'node:path';
 import type { SnapshotRevisionStrategy } from '../core/revision.js';
-import { StudioError } from './errors.js';
+import { StudioError } from '../core/errors.js';
 import { validateRepositoryPath } from '../shared/repository.js';
 
 export interface DiskRevisionOptions {

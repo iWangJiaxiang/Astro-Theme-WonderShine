@@ -2,7 +2,7 @@ import { lstat, open, readdir, realpath } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { mediaDirectories, imageMime, type MediaFile, type MediaListing } from '../shared/media.js';
-import { StudioError } from './errors.js';
+import { StudioError } from '../core/errors.js';
 
 export const MAX_MEDIA_SIZE = 20 * 1024 * 1024;
 const MAX_MEDIA_FILES = 5000, MAX_VISITED = 20000;

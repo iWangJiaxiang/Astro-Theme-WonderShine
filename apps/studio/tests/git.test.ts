@@ -5,8 +5,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { StudioError } from '../server/errors.js';
-import { ContentService } from '../server/content-service.js';
+import { StudioError } from '../core/errors.js';
+import { ContentService } from '../core/content-service.js';
 import { GitRepository, gitHttp } from '../server/git-repository.js';
 import { applyThemeUpdate, checkThemeUpdate } from '../core/theme-update.js';
 

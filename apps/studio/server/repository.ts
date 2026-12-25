@@ -5,7 +5,7 @@ import type { FileSnapshot, SaveResult } from '../shared/types.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { StudioError } from './errors.js';
+import { StudioError } from '../core/errors.js';
 import { contentRevisions, type RevisionRegistry, type SnapshotRevisionStrategy } from '../core/revision.js';
 import { DiskRevisionStore, ensurePrivateDirectory } from './revision-store.js';
 

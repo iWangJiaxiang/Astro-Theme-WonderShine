@@ -24,9 +24,6 @@ export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 }
 
-export { slugify };
-
-
 function decode(value: string): string {
   try { return decodeURIComponent(value); } catch { return value; }
 }
