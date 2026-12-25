@@ -1,4 +1,5 @@
 ---
+import AiTranslationLabel from '../AiTranslationLabel.astro';
 import { calendarDay, dateTitle } from '../../lib/date-display';
 import { limitThreadText, threadSummaryLength, usesEnglishWords } from '../../lib/feed-config';
 import { excerptText, visibleText } from '../../lib/feeds';
@@ -48,7 +49,7 @@ if (article && !summary) {
               {calendarDay(article.date, timeZone).replaceAll('-', '/')}
             </time>}
             {article.lang !== lang && <span>{languageName(article.lang, site)}</span>}
-            {article.extra.ai_translation && <span>{t('ai_translation', lang, site, 'activity')}</span>}
+            {article.extra.ai_translation && <AiTranslationLabel document={article} site={site} lang={lang}/>}
           </> : <span><i class="icon-link" aria-hidden="true"/> {tr('external_article')}</span>}
         </div>
       </div>

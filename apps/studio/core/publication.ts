@@ -70,6 +70,7 @@ export async function publishThread(repository: Repository, input: ThreadSubmiss
       input.revision,
       undefined,
       input.newTerms,
+      input.approvedTopics,
       async (source, entries, guard) => {
         await guard?.(source);
         const text = entries[0]?.text;
@@ -94,8 +95,9 @@ export async function publishThread(repository: Repository, input: ThreadSubmiss
           }
         }
         for (const dependency of dependencies) {
-          const file = await source.read(dependency);
-          const fields = file && splitDocument(file.text).metadata;
+          const candidate = entries.find(entry => entry.path === dependency);
+          const content = candidate?.text ?? (await source.read(dependency))?.text;
+          const fields = content && splitDocument(content).metadata;
           const zone = typeof site.timezone === 'string' ? site.timezone : undefined;
           if (
             !fields ||

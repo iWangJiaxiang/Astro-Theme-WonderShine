@@ -264,7 +264,7 @@ function DeleteExample() {
 export const Confirmation: Story = { name: '删除范围与确认', render: () => <DeleteExample /> };
 
 export const Loading = {
-  name: '启动页与骨架屏',
+  name: '启动页、骨架屏与操作等待状态',
   render: (args: React.ComponentProps<typeof LoadingState>) => <LoadingState {...args} />,
   args: { layout: 'launch', label: '正在打开创作中心…', compact: false },
   argTypes: {
@@ -272,11 +272,28 @@ export const Loading = {
       control: 'select',
       options: [
         'launch', 'menu', 'language', 'recent', 'list', 'media', 'editor',
-        'detail', 'text', 'settings', 'fields', 'workspace', 'login',
+        'detail', 'text', 'settings', 'fields', 'workspace', 'login', 'operation',
       ],
     },
   },
 };
+
+function OperationExample() {
+  const [waiting, setWaiting] = useState(true);
+  return (
+    <div className="spec-stack">
+      <LoadingState layout="operation" label="正在发布…" />
+      <LoadingState layout="operation" label={{ key: '正在同步分支 {branch}…', params: { branch: 'main' } }} />
+      {waiting ? (
+        <LoadingState layout="operation" label="正在翻译并保存正文…" onStop={() => setWaiting(false)} />
+      ) : (
+        <Action onClick={() => setWaiting(true)}>重新翻译</Action>
+      )}
+    </div>
+  );
+}
+
+export const Operation: Story = { name: '发布、同步与翻译进度', render: () => <OperationExample /> };
 
 function StatusExample() {
   const [state, setState] = useState('加载中');

@@ -115,7 +115,8 @@ export const settingsSchemas: SettingsSchema[] = [
 export const documentFields: Field[] = [
   field('extra.kind', '内容类型'), field('extra.id', '内容标识'),
   field('extra.ai_translation', 'AI 翻译', false, 'boolean'),
-  field('extra.translation_reviewed', '译文已审核', true, 'boolean'),
+  field('extra.translation_ready', '可发布', false, 'boolean'),
+  field('extra.translation_reviewed', '已校对', true, 'boolean'),
   field('extra.translation_source', '原文文件位置'),
   field('extra.topics', '关联话题', [], 'structured'),
   field('extra.references', '引用文章', [], 'structured'),

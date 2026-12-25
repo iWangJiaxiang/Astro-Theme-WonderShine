@@ -6,6 +6,7 @@ import { notifyWorkspaceChanged } from '../workspace-events';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import type { GitSyncAction } from '../navigation-refresh';
 import Modal from './Modal';
+import LoadingState from './LoadingState';
 import { Toast } from './Toast';
 import { GitFailure } from '../../platform/GitFailure';
 
@@ -19,7 +20,9 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
   const [busy, setBusy] = useState(true), [updates, setUpdates] = useState(false);
   const [visible, setVisible] = useState(false);
   const [reconnected, setReconnected] = useState(false);
-  const [steps, setSteps] = useState<Message[]>([]), [error, setError] = useState<Message>('');
+  const [summary, setSummary] = useState<Message>('');
+  const [stage, setStage] = useState<Message>('');
+  const [error, setError] = useState<Message>('');
   const [hint, setHint] = useState<Message>('同步 Git 并刷新当前内容');
   const retryRefresh = useRef<Parameters<GitSyncAction['run']>[0] | undefined>(undefined);
   useEffect(() => {
@@ -41,7 +44,12 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
     retryRefresh.current = afterSync;
     running.current = true;
     setCompleted(false);
-    setBusy(true); setSteps([]); setError(''); setReconnected(false); setHint('同步 Git 并刷新当前内容');
+    setBusy(true);
+    setSummary('');
+    setStage('正在检查工作区…');
+    setError('');
+    setReconnected(false);
+    setHint('同步 Git 并刷新当前内容');
     let attemptedSync = false;
     try {
       const { ahead, behind } = await check();
@@ -53,17 +61,17 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
         return;
       }
       setVisible(true);
-      setSteps([{ key: '待拉取 {behind} 个提交，待推送 {ahead} 个提交', params: { ahead, behind } }]);
+      setSummary({ key: '待拉取 {behind} 个提交，待推送 {ahead} 个提交', params: { ahead, behind } });
       const review = await api<WorkspaceStatus>('/workspace/review', 'POST');
       if (active !== owner.current) return;
       if (review.dirty || editing()) throw new Error('请先保存编辑并提交工作区更改，再同步 Git。');
       if (!review.confirmation) throw new Error('工作区已变化，请刷新并重新确认提交范围');
-      setSteps(current => [...current, { key: '正在同步分支 {branch}…', params: { branch: review.branch } }]);
+      setStage({ key: '正在同步分支 {branch}…', params: { branch: review.branch } });
       attemptedSync = true;
       await api('/workspace/sync', 'POST', { confirmation: review.confirmation });
       if (active !== owner.current) return;
       setVisible(false);
-      setSteps([]);
+      setSummary('');
       setUpdates(false);
       setCompleted(true);
       setHint('分支已同步');
@@ -81,11 +89,22 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
   }
   return <>
     {completed && <Toast>{t('分支已同步')}</Toast>}
-    {visible && (steps.length > 0 || error) && <Modal className="quick-sync-progress" label={t('同步 Git')} onCancel={() => setVisible(false)}><h2>{t('同步 Git')}</h2><ol role="status">{steps.map((step, i) => <li key={i}>{t(step)}</li>)}</ol>
+    {visible && (summary || error) && <Modal className="quick-sync-progress" label={t('同步 Git')} onCancel={() => setVisible(false)}>
+      <h2>{t('同步 Git')}</h2>
+      {summary && <p className="muted small">{t(summary)}</p>}
+      {busy && !error && (
+        <>
+          <LoadingState layout="operation" label={stage} />
+          <Action tone="quiet" onClick={() => setVisible(false)}>{t('关闭')}</Action>
+        </>
+      )}
       {error && <GitFailure source="QuickSync" message={error} disabled={busy} onAuthorized={() => {
-        setError(''); setSteps(['仓库授权已更新']); setReconnected(true); setHint('同步 Git');
+        setError(''); setSummary('仓库授权已更新'); setReconnected(true); setHint('同步 Git');
       }} />}
-      {error && <div className="error-actions"><Action className="secondary" onClick={() => { setSteps([]); setError(''); onManage(); }}>{t('工作区同步')}</Action> <Action className="secondary" onClick={() => { setSteps([]); setError(''); }}>{t('关闭')}</Action></div>}
+      {error && <div className="error-actions">
+        <Action className="secondary" onClick={() => { setVisible(false); onManage(); }}>{t('工作区同步')}</Action>
+        <Action className="secondary" onClick={() => setVisible(false)}>{t('关闭')}</Action>
+      </div>}
       {reconnected && <Action tone="primary" className="primary" type="button" disabled={busy} onClick={() => void sync()}>{t('重试同步')}</Action>}
     </Modal>}
   </>;

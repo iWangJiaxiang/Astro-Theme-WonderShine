@@ -12,6 +12,7 @@
 .ai-assistant-dialog .card-heading,.ai-assistant-dialog .selection-footer { flex-shrink: 0; padding: 18px 24px; }
 .ai-assistant-dialog h2 { font-size: var(--studio-dialog-title); margin: 0; }
 .ai-assistant-body { overflow: auto; padding: 22px 24px; min-height: 0; }
+.ai-assistant-dialog > .operation-progress { flex: none; margin: 0 24px 16px; }
 .ai-source { border-radius: 8px; background: var(--form-surface); padding: 12px 14px; margin-bottom: 22px; }
 .ai-source span { display: block; font-size: 11px; color: var(--studio-muted); margin-bottom: 6px; }
 .ai-source strong { display: block; font-size: 14px; }

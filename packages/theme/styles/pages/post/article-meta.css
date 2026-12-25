@@ -296,15 +296,14 @@ span.post-meta-pv-cv {
 
 #post-meta .post-meta-byline {
     min-width: 0;
+    flex-wrap: wrap;
     gap: 10px;
     overflow-wrap: anywhere;
 }
 
 #post-meta .ai-translation-label {
-    margin: 0;
     padding: 2px 7px;
     line-height: 1.3;
-    white-space: nowrap;
 }
 
 #post-meta .post-meta-date, #post-meta .post-meta-author {

@@ -10,6 +10,36 @@
 .loading-caption strong { font-size: 14px; font-weight: 500; }
 .loading-caption p { margin: 4px 0 0; font-size: 13px; line-height: 1.6; }
 .loading-caption + .loading-skeleton { margin-top: 16px; }
+.operation-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  line-height: 1.5;
+}
+.operation-progress [role='status'] {
+  flex: 1 1 10rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+}
+.operation-progress .loading-spinner { flex: none; color: var(--studio-choice-ink); }
+.operation-timing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.operation-progress [role='timer'] {
+  color: var(--studio-muted);
+  font-variant-numeric: tabular-nums;
+}
+.operation-progress:has(button) [role='status'] { flex-basis: 14rem; }
+.operation-timing:has(button) { flex: 1 0 auto; max-width: 100%; }
+.thread-attachments > .operation-progress { flex-basis: 100%; }
 
 /* The active loader owns the live status, the theme owns the visual layer. */
 .loading-panel[data-layout='launch'], .studio-launch {

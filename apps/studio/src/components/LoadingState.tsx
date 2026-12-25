@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Skeleton, Spinner } from '@radix-ui/themes';
-import { useTranslation } from '../i18n';
+import { useTranslation, type Message } from '../i18n';
+import { Action } from './design/Controls';
 import './LoadingState.css';
 
 type Layout =
@@ -18,10 +19,43 @@ type Layout =
   | 'menu'
   | 'language';
 
-interface Props {
-  label: string;
+interface PlaceholderProps {
+  label: Message;
   layout?: Layout;
   compact?: boolean;
+}
+
+interface OperationProps {
+  label: Message;
+  layout: 'operation';
+  started?: number;
+  onStop?(): void;
+}
+
+function OperationProgress({ label, started, onStop }: OperationProps) {
+  const t = useTranslation();
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const startTime = started ?? Date.now();
+    setSeconds(0);
+    const timer = window.setInterval(() => {
+      setSeconds(Math.floor((Date.now() - startTime) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [started]);
+
+  return (
+    <div className="loading-panel notice operation-progress" data-layout="operation">
+      <span role="status">
+        <Spinner className="loading-spinner" aria-hidden="true" size="2" />
+        <span>{t(label)}</span>
+      </span>
+      <div className="operation-timing">
+        <span role="timer">{t('已等待 {seconds} 秒', { seconds })}</span>
+        {onStop && <Action onClick={onStop}>{t('停止等待')}</Action>}
+      </div>
+    </div>
+  );
 }
 
 function Fields({ count }: { count: number }) {
@@ -148,7 +182,12 @@ function Placeholder({ layout }: { layout: Exclude<Layout, 'launch'> }) {
   }
 }
 
-export default function LoadingState({ label, layout = 'list', compact = false }: Props) {
+export default function LoadingState(props: PlaceholderProps | OperationProps) {
+  if (props.layout === 'operation') return <OperationProgress {...props} />;
+  return <PlaceholderPanel {...props} />;
+}
+
+function PlaceholderPanel({ label, layout = 'list', compact = false }: PlaceholderProps) {
   const t = useTranslation();
   const [slow, setSlow] = useState(false);
   useEffect(() => {

@@ -14,7 +14,7 @@ import { api, errorMessage, authenticationEpoch, apiTransportGeneration, useApiS
 import { type ContentLanguages } from '../content-model';
 import { languageName, locale, useTranslation, type Message } from '../i18n';
 import { classes } from '../ui';
-import { useEffect, useState, useRef, useLayoutEffect } from 'react';
+import { useState, useRef, useLayoutEffect } from 'react';
 import LoadingState from './LoadingState';
 type Props = {
   path: string;
@@ -467,10 +467,15 @@ export default function LocalizedContentContext(props: Props) {
             </Action>
           </div>
           {progress ? (
-            <TranslationStatus {...progress} />
+            <LoadingState
+              layout="operation"
+              label={progress.message}
+              started={progress.started}
+              onStop={progress.controller ? () => progress.controller?.abort() : undefined}
+            />
           ) : capabilities.enabled ? (
             <p className="muted small">
-              {t('生成时会将已保存的标题、摘要和正文发送给配置的 AI 服务。译文存为草稿，审核后才可发布。')}
+              {t('生成时会将已保存的标题、摘要和正文发送给配置的 AI 服务。译文不会自动公开，校对可选。')}
             </p>
           ) : null}
         </div>
@@ -510,7 +515,7 @@ export default function LocalizedContentContext(props: Props) {
             <p className="muted small">
               {dependencies.terms.length > 0 && t('AI 翻译的词条名称会直接写入目标语言索引。')}
               {' '}
-              {t(dependencies.topics.length ? 'AI 会先翻译话题，再翻译正文，均保存为待审核草稿。' : '随后，AI 会将正文译为待审核草稿。')}
+              {t(dependencies.topics.length ? 'AI 会先翻译话题，再翻译正文。发布时可一并公开话题。' : '随后，AI 会翻译正文，译文不会自动公开。')}
             </p>
             <div className="row prompt-actions">
               <Action className="prompt-cancel" onClick={() => setDependencies(undefined)}>{t('取消')}</Action>
@@ -533,27 +538,3 @@ type TranslationProgress = {
   controller?: AbortController;
   started: number;
 };
-
-function TranslationStatus({ message, controller, started }: TranslationProgress) {
-  const t = useTranslation();
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    setSeconds(0);
-    const timer = window.setInterval(() => {
-      setSeconds(Math.floor((Date.now() - started) / 1000));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [started]);
-
-  return (
-    <div className="notice translation-progress">
-      <span role="status">{t(message)}</span>
-      <span role="timer">{t('已等待 {seconds} 秒', { seconds })}</span>
-      {controller && (
-        <Action tone="quiet" onClick={() => controller.abort()}>
-          {t('停止等待')}
-        </Action>
-      )}
-    </div>
-  );
-}

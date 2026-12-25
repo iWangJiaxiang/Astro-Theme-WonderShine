@@ -48,7 +48,7 @@ const directory = {
   LibraryList: ['lists-studio', 'Articles', '内容列表容器'],
   LibraryPagination: ['lists-studio', 'Articles', '分页与每页条数'],
   LibraryRow: ['lists-studio', 'Long', '列表行与长标题'],
-  LoadingState: ['components-library', 'Loading', '启动页、骨架屏与慢加载提示'],
+  LoadingState: ['components-library', 'Loading', '启动页、骨架屏与操作等待状态'],
   LocalizedContentLibrary: ['lists-studio', 'Threads', '多语言动态与话题'],
   LocalizedSettings: ['design-application', 'Activity', '多语言设置'],
   LoginView: ['design-application', 'Login', '登录表单'],

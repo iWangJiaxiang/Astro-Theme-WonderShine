@@ -1,4 +1,5 @@
 ---
+import AiTranslationLabel from './AiTranslationLabel.astro';
 import { dateTitle, formatClock, formatDate } from '../lib/date-display';
 import { limitThreadText, threadSummaryLength } from '../lib/feed-config';
 import { excerptText } from '../lib/feeds';
@@ -43,7 +44,7 @@ const Heading = citedArticle ? 'h3' : 'h2';
   </div>
   <div class:list={['timeline-content', {'timeline-content--covered': !!image}]}>
     <div class="timeline-copy">
-      {item.extra.ai_translation && <span class="ai-translation-label">{tr('ai_translation')}</span>}
+      {item.extra.ai_translation && <AiTranslationLabel document={item} site={site} lang={lang}/>}
       {item.title && <Heading class="timeline-title" lang={item.lang}><a href={item.url}>{item.title}</a></Heading>}
       {summary && <p class="timeline-summary" lang={item.lang} data-overflow-fade={citedArticle ? undefined : true}>{summary}</p>}
       {citedArticle && !item.title && !summary && <p class="timeline-summary">{tr('shared_article')}</p>}

@@ -122,13 +122,13 @@ export class TranslationService {
     const removedTaxonomies = Object.keys(metadata.taxonomies || {}).filter(name => !names.has(name)).map(name => ['taxonomies', name]);
     const bundle = articleBundle(target.path, metadata.path);
     const header = removeTomlFields(doc.header, [
-      'path', 'aliases', 'updated', 'extra.thread_root', 'extra.reply_to',
+      'path', 'aliases', 'updated', 'extra.translation_ready', 'extra.thread_root', 'extra.reply_to',
       ...(bundle ? ['slug'] : []),
       ...(input.path.startsWith('content/threads/') ? ['extra.comment_path'] : []),
       ...removedTaxonomies,
     ]);
     const changes: Record<string, Json> = { title: translated.title, description: translated.description, draft: true };
-    if (ai) Object.assign(changes, { 'extra.ai_translation': true, 'extra.translation_reviewed': false, 'extra.translation_source': input.path });
+    if (ai) Object.assign(changes, { 'extra.ai_translation': true, 'extra.translation_ready': true, 'extra.translation_reviewed': false, 'extra.translation_source': input.path });
     else if (getValue(metadata, 'extra.ai_translation') === true || getValue(metadata, 'extra.translation_source')) Object.assign(changes, { 'extra.translation_reviewed': false, 'extra.translation_source': input.path });
     let routes: Awaited<ReturnType<typeof articleRoutes>> | undefined;
     if (isArticlePath(target.path)) {

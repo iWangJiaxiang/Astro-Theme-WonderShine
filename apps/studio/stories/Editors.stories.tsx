@@ -258,7 +258,7 @@ export const Chapter = documentStory('chapter', '合集 / 章节');
 export const Page = documentStory('page', '页面 / 正文和模板');
 export const Shortcode = documentStory('shortcode', '页面 / shortcode 保护');
 export const LongTitle = documentStory('long', '长标题与窄屏');
-export const Translation = documentStory('review', '译文审核');
+export const Translation = documentStory('review', '译文校对');
 export const SaveError: Story = {
   name: '长文保存失败 / 保留输入',
   render: () => <LongArticle />,

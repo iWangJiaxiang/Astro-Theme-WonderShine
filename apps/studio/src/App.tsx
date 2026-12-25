@@ -3,6 +3,8 @@ import { Action } from './components/design/Controls';
 import { listenForMobileBack } from './mobile-back';
 import { MediaCleanup } from './features/MediaCleanup';
 import { Dashboard } from './features/home/Dashboard';
+import { dashboardArticlesForLanguage } from './library-query';
+import { listMemory } from './library-session';
 import { StudioTheme } from './app/StudioTheme';
 import { AppearanceSettings } from './app/AppearanceSettings';
 import {
@@ -234,7 +236,11 @@ function App(props: Props) {
     workspaceRefreshPending: false,
   }).current;
   const dashboardArticles = (() => {
-    const rows = dashboardRows.filter((item) => item.kind === 'article' && isLibraryItem(item));
+    const rows = dashboardArticlesForLanguage(
+      dashboardRows,
+      data?.contentLanguages,
+      listMemory.capture('article').language(),
+    );
     const identity = session.value?.identity;
     const backups = new Set<string>();
     if (identity && !showingPreview) {

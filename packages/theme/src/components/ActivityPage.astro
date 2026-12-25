@@ -1,4 +1,5 @@
 ---
+import AiTranslationLabel from './AiTranslationLabel.astro';
 import ResponsiveImage from './ResponsiveImage.astro';
 import ThreadCard from './ThreadCard.astro';
 import TopicCard from './TopicCard.astro';
@@ -81,7 +82,7 @@ const timeZone = site.config.timezone;
       )}
     </nav>
   )}
-  {isTopic && document.extra.ai_translation && <span class="ai-translation-label">{tr('ai_translation')}</span>}
+  {isTopic && document.extra.ai_translation && <AiTranslationLabel document={document} site={site} lang={lang}/>}
   {!isDetail && intro && <p>{intro}</p>}
   {isTopic && (
     <div class="topic-dates">

@@ -1,6 +1,6 @@
 import { Button, Glass } from '../glass/glass';
 import { Switch } from '../glass/switch';
-import { TextField } from '@radix-ui/themes';
+import { Spinner, TextField } from '@radix-ui/themes';
 import { StatusBadge, type StatusLabel } from './StatusBadge';
 import { useId, useRef, useState, type ComponentPropsWithRef, type ReactNode } from 'react';
 import { useTranslation } from '../../i18n';
@@ -39,7 +39,8 @@ export function Action({
       disabled={disabled}
       loading={busy}
     >
-      {icon && <Icon name={icon} size={17} />}
+      {busy && <Spinner className="loading-spinner" aria-hidden="true" size="1" />}
+      {!busy && icon && <Icon name={icon} size={17} />}
       {busy ? t('处理中…') : children}
     </Button>
   );

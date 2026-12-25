@@ -1,6 +1,29 @@
-import { displayTitle, sortLibrary } from '../shared/library';
-import type { ArticleSummary } from '../shared/types';
+import { displayTitle, isLibraryItem, sortLibrary } from '../shared/library';
+import { contentLanguageSuffix } from '../shared/translation';
+import type { ArticleSummary, ContentLanguages } from '../shared/types';
 import type { LibraryKind, LibrarySort } from './library-state';
+
+export function dashboardArticlesForLanguage(
+  items: ArticleSummary[],
+  config?: ContentLanguages,
+  preferred?: string,
+): ArticleSummary[] {
+  const articles = items.filter((item) => item.kind === 'article' && isLibraryItem(item));
+  // Older workspaces can omit the language configuration. Plain filenames are the originals.
+  const defaultLanguage =
+    config?.defaultLanguage ?? articles.find((item) => item.lang && !contentLanguageSuffix(item.path))?.lang ?? '';
+  const groups = new Map<string, ArticleSummary[]>();
+  for (const article of articles) {
+    // Cached preview rows omit lang. Use the same filename convention until live rows arrive.
+    const language = article.lang || contentLanguageSuffix(article.path, config) || defaultLanguage;
+    const group = groups.get(language);
+    if (group) group.push(article);
+    else groups.set(language, [article]);
+  }
+
+  const preferredArticles = preferred ? groups.get(preferred) : undefined;
+  return groups.get(defaultLanguage) ?? preferredArticles ?? groups.values().next().value ?? [];
+}
 
 export function matchesLibraryItem(
   item: ArticleSummary,

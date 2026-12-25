@@ -36,7 +36,7 @@ test('translation rejects extra response fields before writing a draft', async t
   assert.equal(await repo.read('content/articles/story/index.en.md'), null);
 });
 
-test('AI translation creates a new review-required draft and preserves source and protected Markdown', async t => {
+test('AI translation creates a private draft ready for publication and preserves source and protected Markdown', async t => {
   const { repo, content, source, service } = await fixture(t);
   const started = Date.now();
   const result = await service.create({ path: source.path, revision: source.revision, language: 'en' });
@@ -45,7 +45,7 @@ test('AI translation creates a new review-required draft and preserves source an
   const createdAt = Date.parse(String(translated.metadata.date));
   assert.ok(createdAt >= started && createdAt <= Date.now());
   assert.equal(translated.metadata.draft, true);
-  assert.deepEqual(translated.metadata.extra, { custom: 'preserve', ai_translation: true, translation_reviewed: false, translation_source: source.path });
+  assert.deepEqual(translated.metadata.extra, { custom: 'preserve', ai_translation: true, translation_ready: true, translation_reviewed: false, translation_source: source.path });
   assert.match(translated.body, /^Hello/);
   assert.match(translated.body, /const text = "你好"/);
   assert.ok(translated.body.includes('`你好` [链接](https://example.com/a)'));
@@ -78,15 +78,17 @@ test('provider errors, malformed JSON and missing protected tokens never create 
     assert.equal(await repo.read('content/articles/story/index.en.md'), null);
   }
 });
-test('unreviewed translations cannot publish; text edits reset review unless explicitly reviewed again', async t => {
+test('unreviewed translations can publish; text edits reset review unless explicitly reviewed again', async t => {
   const { content, source, service } = await fixture(t);
   const result = await service.create({ path: source.path, revision: source.revision, language: 'en' });
   let translated = await content.document(result.path);
-  await assert.rejects(content.saveDocument(result.path, { draft: false }, translated.body, translated.revision), /审核/);
+  await content.saveDocument(result.path, { draft: false }, translated.body, translated.revision);
+  translated = await content.document(result.path);
+  assert.equal(translated.metadata.draft, false);
+  assert.equal((translated.metadata.extra as Record<string, unknown>).translation_reviewed, false);
   await content.saveDocument(result.path, { 'extra.translation_reviewed': true, draft: false }, translated.body, translated.revision);
   translated = await content.document(result.path);
-  await assert.rejects(content.saveDocument(result.path, {}, translated.body + '\nChanged', translated.revision), /审核/);
-  await content.saveDocument(result.path, { draft: true }, translated.body + '\nChanged', translated.revision);
+  await content.saveDocument(result.path, {}, translated.body + '\nChanged', translated.revision);
   translated = await content.document(result.path);
   assert.equal((translated.metadata.extra as Record<string, unknown>).translation_reviewed, false);
   await content.saveDocument(result.path, { 'extra.ai_translation': false, 'extra.translation_reviewed': true, draft: false }, translated.body, translated.revision);
@@ -189,7 +191,7 @@ test('changed configuration and moved protected tokens reject provider results',
   await assert.rejects(fixtureTwo.service.create({ path: fixtureTwo.source.path, revision: fixtureTwo.source.revision, language: 'en' }), /保留代码或链接/);
 });
 
-test('translation provenance cannot be cleared to bypass future review', async t => {
+test('translation provenance survives disabling the label', async t => {
   const { content, source, service } = await fixture(t);
   const result = await service.create({ path: source.path, revision: source.revision, language: 'en' });
   let doc = await content.document(result.path);
@@ -198,7 +200,9 @@ test('translation provenance cannot be cleared to bypass future review', async t
   await assert.rejects(content.saveDocument(doc.path, { 'extra.ai_translation': false, 'extra.translation_source': '', draft: true }, doc.body, doc.revision), /系统维护/);
   await content.saveDocument(doc.path, { 'extra.ai_translation': false }, doc.body, doc.revision);
   doc = await content.document(doc.path);
-  await assert.rejects(content.saveDocument(doc.path, { draft: false }, doc.body + '\nEdited', doc.revision), /审核/);
+  await content.saveDocument(doc.path, { draft: false }, doc.body + '\nEdited', doc.revision);
+  doc = await content.document(doc.path);
+  assert.equal((doc.metadata.extra as Record<string, unknown>).translation_reviewed, false);
 });
 
 test('longer closing fences, multiline code spans and unclosed fences remain byte-identical', async t => {

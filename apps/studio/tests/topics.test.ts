@@ -127,3 +127,26 @@ test('topic identity and routing stay fixed, while unknown metadata and translat
   await assert.rejects(() => content.saveDocument(path, { title: 'Stale update' }, 'Old', first.revision), /文件已更新/);
   assert.equal((await content.document(path)).revision, edited.revision);
 });
+
+test('publication confirms only the linked language and rejects stale topic revisions atomically', async t => {
+  const { content, setNow } = await fixture(t);
+  setNow('2020-01-01T00:00:00Z');
+  const original = 'content/topics/research/index.md';
+  const translated = 'content/topics/research/index.en.md';
+  const article = 'content/articles/notes/index.en.md';
+  await content.saveDocument(original, topic('research'), '原文', null);
+  await content.saveDocument(translated, topic('research'), 'English', null);
+  const changes = { title: 'Notes', draft: false, 'extra.topics': ['research'] };
+  const review = await content.reviewTopics(article, ['research']);
+  assert.deepEqual(review.map(item => item.path), [translated]);
+  await content.saveDocument(translated, {}, 'Edited', review[0].revision!);
+  await assert.rejects(content.saveDocument(article, changes, 'Notes', null, undefined, undefined, review), /重新确认/);
+  assert.equal((await content.document(translated)).metadata.draft, true);
+  const current = await content.reviewTopics(article, ['research']);
+  await content.saveDocument(article, changes, 'Notes', null, undefined, undefined, current);
+  assert.equal((await content.document(article)).metadata.draft, false);
+  assert.equal((await content.document(original)).metadata.draft, true);
+  const published = await content.document(translated);
+  assert.equal(published.metadata.draft, false);
+  assert.equal(published.body.trim(), 'Edited');
+});

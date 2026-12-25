@@ -179,6 +179,15 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
       }
       return Response.json({ path: translatedThread, revision: '2' });
     }
+    if (url.pathname === '/document/publication-topics') {
+      return Response.json([{ ...englishTopic, language: 'en', revision: '2' }]);
+    }
+    if (url.pathname === '/thread/publish') {
+      if (failSave) return Response.json({ error: '保存失败，请保留当前更改并重试。' }, { status: 503 });
+      await new Promise(resolve => setTimeout(resolve, 900));
+      englishTopic.draft = false;
+      return Response.json({ path: translatedThread, url: '', fingerprint: 'storybook' });
+    }
     if (nativeAi && url.pathname === '/native-ai') {
       if (options.method === 'DELETE') configuration.hasKey = false;
       if (options.method === 'PUT') {
@@ -314,7 +323,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
             draft: item?.draft ?? true,
             layout: path === paths.page ? 'about' : 'empty',
             extra: path === paths.review || path === translatedThread
-              ? { ai_translation: true, translation_reviewed: false, topics: ['field-notes'] }
+              ? { ai_translation: true, translation_ready: true, translation_reviewed: false, topics: ['field-notes'] }
               : {},
           },
         });

@@ -16,7 +16,7 @@ export interface ContentSummaryFacts {
   kind: ArticleSummary['kind'];
   fields?: {
     title: string | undefined; threadTitle: string; date: string; updated: string; id: string;
-    references: ArticleReference[]; topics: string[]; draft: boolean;
+    references: ArticleReference[]; topics: string[]; draft: boolean; translationReady?: boolean;
     tags: string[]; categories: string[]; displayTags: string[]; layout?: string;
     link: { path?: string; slug?: string };
     cover?: string; description: string; render: boolean; weight: number;
@@ -74,6 +74,7 @@ export function readContentSummaryFacts(file: { path: string; text: string }): C
       id: (kind === 'thread' || kind === 'topic') && !/\/_index(?:\.[^.]+)?\.md$/.test(path) ? String(getValue(metadata, 'extra.id') || '') : '',
       references: summaryReferences(getValue(metadata, 'extra.references')),
       topics: stringValues(getValue(metadata, 'extra.topics')), draft: metadata.draft === true,
+      ...(metadata.draft && getValue(metadata, 'extra.translation_ready') === true && { translationReady: true }),
       tags: stringValues(getValue(metadata, 'taxonomies.tags')), categories: stringValues(getValue(metadata, 'taxonomies.categories')),
       displayTags: stringValues(getValue(metadata, 'extra.tags')), layout: typeof metadata.layout === 'string' ? metadata.layout : undefined,
       link: { ...(typeof link.path === 'string' ? { path: link.path } : {}), ...(typeof link.slug === 'string' ? { slug: link.slug } : {}) },
@@ -116,6 +117,7 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
       lang: locale.sourceLanguage, translationKey: locale.translationKey,
       ...(localized ? { id: fields.id } : {}), references: summaryReferences(fields.references),
       updated: fields.updated, topics: [...fields.topics], draft: fields.draft, kind,
+      ...(fields.translationReady && { translationReady: true }),
       tags: [...fields.tags], categories: [...fields.categories], displayTags: [...fields.displayTags], layout: fields.layout,
       ...(fields.cover ? { cover: fields.cover } : {}),
       ...contentLink(path, fields.link, config), description: fields.description, render: fields.render, weight: fields.weight };

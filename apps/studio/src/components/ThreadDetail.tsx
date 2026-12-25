@@ -352,7 +352,7 @@ export default function ThreadDetail(props: Props) {
                         <dt>{t('AI 翻译')}</dt>
                         <dd>
                           <StatusBadge
-                            status={meta('extra.translation_reviewed') ? '译文已审核' : '译文待审核'}
+                            status={meta('extra.translation_reviewed') ? '已校对' : '未校对'}
                           />
                         </dd>
                       </div>

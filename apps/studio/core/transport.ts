@@ -166,6 +166,9 @@ export function createContentTransport(repository: Repository, options: ContentT
         // Serialize for each caller: Response bodies are single-use streams.
         return json(await (url.searchParams.get('refresh') === '1' ? runtime.refresh() : runtime.list({ fresh: options.externallyEditable })));
       }
+      if (path === '/api/document/publication-topics' && method === 'GET') {
+        return json(await content.reviewTopics(url.searchParams.get('path') || '', url.searchParams.getAll('topic')));
+      }
       if (path === '/api/document/versions') {
         if (method === 'GET') return json(await content.documentVersions(url.searchParams.get('path') || ''));
         if (method === 'DELETE') {
@@ -176,8 +179,8 @@ export function createContentTransport(repository: Repository, options: ContentT
       if (path === '/api/document') {
         if (method === 'GET') return json(await content.document(url.searchParams.get('path') || ''));
         if (method === 'PUT') {
-          const body = await input<{ path: string; changes: unknown; body: string; revision: string | null; saveMode?: unknown; newTerms?: unknown }>(request);
-          return json(await content.saveDocument(body.path, body.changes, body.body, body.revision, body.saveMode, body.newTerms));
+          const body = await input<{ path: string; changes: unknown; body: string; revision: string | null; saveMode?: unknown; newTerms?: unknown; approvedTopics?: unknown }>(request);
+          return json(await content.saveDocument(body.path, body.changes, body.body, body.revision, body.saveMode, body.newTerms, body.approvedTopics));
         }
         if (method === 'DELETE') {
           const body = await input<{ path: string; revision: string }>(request);

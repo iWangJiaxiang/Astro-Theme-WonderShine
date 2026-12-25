@@ -38,6 +38,9 @@
 @media (min-width: 761px) and (pointer: fine) {
   .ws-action.glass-button { min-height: 36px; }
 }
+@media (prefers-reduced-motion: reduce) {
+  .ws-action .loading-spinner * { animation: none !important; }
+}
 .ws-heading {
   display: flex;
   flex-wrap: wrap;

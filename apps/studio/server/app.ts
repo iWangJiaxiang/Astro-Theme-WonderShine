@@ -328,6 +328,8 @@ export function createApp(options: AppOptions) {
   app.get('/api/content', async c => {
     return c.json(await articles(c.req.query('refresh') === '1' ? runtime.refresh() : undefined));
   });
+  app.get('/api/document/publication-topics', async c =>
+    c.json(await content.reviewTopics(c.req.query('path') || '', c.req.queries('topic') ?? [])));
   app.get('/api/document/versions', async c => c.json(await content.documentVersions(c.req.query('path') || '')));
   app.delete('/api/document/versions', async c => {
     const input = await c.req.json<{ path: string; revisions: unknown }>();
@@ -335,8 +337,8 @@ export function createApp(options: AppOptions) {
   });
   app.get('/api/document', async c => c.json(await content.document(c.req.query('path') || '')));
   app.put('/api/document', async c => {
-    const input = await c.req.json<{ path: string; changes: unknown; body: string; revision: string | null; saveMode?: unknown; newTerms?: unknown }>();
-    return c.json(await content.saveDocument(input.path, input.changes, input.body, input.revision, input.saveMode, input.newTerms));
+    const input = await c.req.json<{ path: string; changes: unknown; body: string; revision: string | null; saveMode?: unknown; newTerms?: unknown; approvedTopics?: unknown }>();
+    return c.json(await content.saveDocument(input.path, input.changes, input.body, input.revision, input.saveMode, input.newTerms, input.approvedTopics));
   });
   app.delete('/api/document', async c => {
     const input = await c.req.json<{ path: string; revision: string }>();

@@ -5,6 +5,7 @@ import { api, errorMessage } from '../api';
 import { useTranslation, type Message } from '../i18n';
 import { uploadCover } from '../media-store';
 import Modal from './Modal';
+import LoadingState from './LoadingState';
 import { useState, useRef, useEffect, Fragment } from 'react';
 type Props = {
   kind: 'summary' | 'cover';
@@ -210,12 +211,8 @@ export default function AiAssistant(props: Props) {
             ) : null}
           </Fragment>
         ) : null}
-        {busy ? (
-          <p role="status" className="muted">
-            {t('正在处理，请稍候…')}
-          </p>
-        ) : null}
       </div>
+      {busy && <LoadingState layout="operation" label="正在处理，请稍候…" />}
       {(props.kind === 'summary' || image) && (
         <footer className="selection-footer">
           <span className="muted small">
