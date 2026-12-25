@@ -513,6 +513,7 @@ picture.footer_mini_logo:hover {
 
 @media screen and (max-width: 768px) {
     #footer {
+        position: relative;
         background: linear-gradient(180deg, var(--wjx-background) 0%, var(--wjx-card-bg) 25%);
         margin-top: 0;
         z-index: 3;
