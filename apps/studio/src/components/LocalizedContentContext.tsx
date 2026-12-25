@@ -14,7 +14,7 @@ import { api, errorMessage, authenticationEpoch, apiTransportGeneration, useApiS
 import { type ContentLanguages } from '../content-model';
 import { languageName, locale, useTranslation, type Message } from '../i18n';
 import { classes } from '../ui';
-import { useState, useRef, useLayoutEffect } from 'react';
+import { useEffect, useState, useRef, useLayoutEffect } from 'react';
 import LoadingState from './LoadingState';
 type Props = {
   path: string;
@@ -34,10 +34,9 @@ export default function LocalizedContentContext(props: Props) {
     [languages, setLanguages] = useState<ContentLanguages>(),
     [loading, setLoading] = useState(true),
     [loadError, setLoadError] = useState<Message>(''),
-    [translationError, setTranslationError] = useState<Message>(''),
-    [preparing, setPreparing] = useState(false);
+    [translationError, setTranslationError] = useState<Message>('');
   const [dependencies, setDependencies] = useState<TranslationDependencies>();
-  const [progress, setProgress] = useState('');
+  const [progress, setProgress] = useState<TranslationProgress>();
   const [savedDependencies, setSavedDependencies] = useState(false);
   const translateButton = useRef<HTMLButtonElement>(null);
   const transport = apiTransportGeneration.value;
@@ -99,7 +98,7 @@ export default function LocalizedContentContext(props: Props) {
     ownerState.mutationOwner = undefined;
     const notify = ownerState.workingReported;
     ownerState.workingReported = false;
-    setPreparing(false);
+    setProgress(undefined);
     // Clear ownership before notifying a synchronously updating parent.
     if (notify) props.onWorking?.(false);
   }
@@ -128,7 +127,7 @@ export default function LocalizedContentContext(props: Props) {
     languages?.languages.filter((target) => target !== language && !exists(target)) || [];
   const hasMissingVersion = missingLanguages.length > 0;
   const blocked =
-    !contextActive || props.dirty || props.busy || !props.revision || loading || preparing || !!error;
+    !contextActive || props.dirty || props.busy || !props.revision || loading || !!progress || !!error;
   async function load(refresh = false) {
     if (!ownerState.alive || !sessionCurrent()) return;
     const owner = documentOwner();
@@ -192,9 +191,13 @@ export default function LocalizedContentContext(props: Props) {
     };
     const revision = props.revision;
     ownerState.mutationOwner = owner;
-    setProgress(ai ? '正在检查关联项…' : '正在生成译文，请稍候…');
+    const controller = ai ? new AbortController() : undefined;
+    const signal = controller?.signal;
+    function reportProgress(message: Message) {
+      setProgress({ message, controller, started: Date.now() });
+    }
+    reportProgress(ai ? '正在检查关联项…' : '正在生成译文，请稍候…');
     setSavedDependencies(false);
-    setPreparing(true);
     setTranslationError('');
     ownerState.workingReported = true;
     try {
@@ -206,7 +209,7 @@ export default function LocalizedContentContext(props: Props) {
         mutationCurrent(owner) && transport === apiTransportGeneration.value && revision === ownerState.revision;
       if (ai) {
         // Another editor may have changed the source or its links while the prompt was open.
-        const missing = await api<TranslationDependencies>(dependencyUrl(input));
+        const missing = await api<TranslationDependencies>(dependencyUrl(input), 'GET', undefined, signal);
         if (!canContinue()) return;
         if (approved && !isDeepStrictEqual(approved, missing)) {
           setTranslationError('关联项已变化，请重新检查后翻译');
@@ -218,19 +221,23 @@ export default function LocalizedContentContext(props: Props) {
         }
       }
       if (approved?.terms.length) {
-        setProgress('正在翻译并保存词条…');
-        await api('/translation', 'POST', { ...input, terms: approved.terms });
+        reportProgress('正在翻译并保存词条…');
+        await api('/translation', 'POST', { ...input, terms: approved.terms }, signal);
         if (!canContinue()) return;
         setSavedDependencies(true);
       }
-      for (const topic of approved?.topics ?? []) {
-        setProgress('正在创建话题译文…');
-        await api('/translation', 'POST', { path: topic.path, revision: topic.revision, language });
+      const topics = approved?.topics ?? [];
+      for (const [index, topic] of topics.entries()) {
+        reportProgress({
+          key: '正在翻译话题（{current}/{total}）…',
+          params: { current: index + 1, total: topics.length },
+        });
+        await api('/translation', 'POST', { path: topic.path, revision: topic.revision, language }, signal);
         if (!canContinue()) return;
         setSavedDependencies(true);
       }
-      setProgress('正在生成译文，请稍候…');
-      const result = await api<TranslationResult>(ai ? '/translation' : '/translation/manual', 'POST', input);
+      if (ai) reportProgress('正在翻译并保存正文…');
+      const result = await api<TranslationResult>(ai ? '/translation' : '/translation/manual', 'POST', input, signal);
       if (!mutationCurrent(owner)) return;
       releaseMutation(owner);
       if (
@@ -240,7 +247,9 @@ export default function LocalizedContentContext(props: Props) {
       )
         props.onOpen?.(result.path);
     } catch (e) {
-      if (mutationCurrent(owner)) setTranslationError(errorMessage(e));
+      if (mutationCurrent(owner)) {
+        setTranslationError(signal?.aborted ? '已停止等待，请重新检查译文是否已保存。' : errorMessage(e));
+      }
     } finally {
       releaseMutation(owner);
     }
@@ -254,7 +263,7 @@ export default function LocalizedContentContext(props: Props) {
     ownerState.mutationOwner = undefined;
     const notify = ownerState.workingReported;
     ownerState.workingReported = false;
-    setPreparing(false);
+    setProgress(undefined);
     resetDocument();
     setLoading(false);
     // Retire the old owner before the parent can install a new one.
@@ -409,7 +418,7 @@ export default function LocalizedContentContext(props: Props) {
               retryLoad();
             }}
           >
-            {t('重试')}
+            {t(translationError ? '重新检查' : '重试')}
           </Action>
         </ErrorNotice>
       ) : null}
@@ -457,10 +466,8 @@ export default function LocalizedContentContext(props: Props) {
               {t('AI 翻译')}
             </Action>
           </div>
-          {preparing ? (
-            <p role="status" className="notice">
-              {t(progress)}
-            </p>
+          {progress ? (
+            <TranslationStatus {...progress} />
           ) : capabilities.enabled ? (
             <p className="muted small">
               {t('生成时会将已保存的标题、摘要和正文发送给配置的 AI 服务。译文存为草稿，审核后才可发布。')}
@@ -518,5 +525,35 @@ export default function LocalizedContentContext(props: Props) {
         <p className="muted small">{t('在站点配置中添加语言后，可在这里创建译文。')}</p>
       ) : null}
     </section>
+  );
+}
+
+type TranslationProgress = {
+  message: Message;
+  controller?: AbortController;
+  started: number;
+};
+
+function TranslationStatus({ message, controller, started }: TranslationProgress) {
+  const t = useTranslation();
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    setSeconds(0);
+    const timer = window.setInterval(() => {
+      setSeconds(Math.floor((Date.now() - started) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [started]);
+
+  return (
+    <div className="notice translation-progress">
+      <span role="status">{t(message)}</span>
+      <span role="timer">{t('已等待 {seconds} 秒', { seconds })}</span>
+      {controller && (
+        <Action tone="quiet" onClick={() => controller.abort()}>
+          {t('停止等待')}
+        </Action>
+      )}
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { ClientAiScope } from './client-ai';
 import { debugLog } from './debug-log';
+import { imageTimeoutMs, textTimeoutMs, withAiTimeout } from '../core/ai-timeout';
 import { StudioError } from '../core/errors';
 import { useSyncExternalStore } from 'react';
 import { Notifications } from './notifications';
@@ -117,7 +118,7 @@ export const pendingMutations = Object.freeze({
 let loggingOut = false;
 let mutationsIdle = Promise.resolve();
 let finishMutations: (() => void) | undefined;
-export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const mutation = method !== 'GET' && path !== '/workspace/check';
   const logout = path === '/auth/logout';
   if (loggingOut || (logout && pendingMutations.value > 0))
@@ -178,32 +179,24 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
         throw error;
       }
     }
+    const send = (requestSignal?: AbortSignal) => dispatch<T>(path, method, body, requestSignal);
     let result: T;
-    const scope = clientAiScope;
-    if (endpoint === '/native-ai' && !scope && !nativeAiTransport) {
-      throw new ApiError('连接已更换，请重试', 409);
-    }
-    if (scope && ['/native-ai', '/native-ai?device=1', '/ai/config', '/translation/config', '/ai/text', '/ai/image', '/translation'].includes(path)) {
-      const generation = authenticationEpoch.value;
-      const assertCurrent = () => {
-        if (generation !== authenticationEpoch.value || scope.account !== clientAiScope?.account || reauthentication.value) {
-          throw new ApiError('连接已更换，请重试', 409);
-        }
-      };
-      const { clientAiRequest } = await import('./client-ai');
-      assertCurrent();
-      result = await clientAiRequest(scope, path, method, body, request, assertCurrent) as T;
-      assertCurrent();
+    if (endpoint === '/translation/dependencies') {
+      result = await withAiTimeout(60_000, send, signal, '连接超时，请重试。');
+    } else if (endpoint === '/translation' || endpoint === '/ai/text' || endpoint === '/ai/image') {
+      // Allow time for the Studio round trip and translation save beyond the provider deadline.
+      const generationMs = endpoint === '/ai/image' ? imageTimeoutMs : textTimeoutMs;
+      const message = endpoint === '/translation' ? '等待译文超时，请重新检查语言版本后再试。' : undefined;
+      result = await withAiTimeout(generationMs + 30_000, send, signal, message);
     } else {
-      result = await request<T>(path, method, body);
+      result = await send(signal);
     }
-    const route = path.split('?')[0];
     if (
       mutation &&
-      (/^\/(document|thread|settings|media|translation|theme-update)(?:\/|$)/.test(route) ||
-        /^\/workspace\/(publish|sync|discard|uncommit|merge|commit)$/.test(route))
+      (/^\/(document|thread|settings|media|translation|theme-update)(?:\/|$)/.test(endpoint) ||
+        /^\/workspace\/(publish|sync|discard|uncommit|merge|commit)$/.test(endpoint))
     ) {
-      workspaceWrite = { path: route };
+      workspaceWrite = { path: endpoint };
       writes.publish();
     }
     return result;
@@ -228,6 +221,39 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
     if (logout) loggingOut = false;
   }
 }
+const clientAiRoutes = new Set([
+  '/native-ai', '/native-ai?device=1', '/ai/config', '/translation/config', '/ai/text', '/ai/image', '/translation',
+]);
+
+async function dispatch<T>(path: string, method: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const scope = clientAiScope;
+  if (path.split('?')[0] === '/native-ai' && !scope && !nativeAiTransport) {
+    throw new ApiError('连接已更换，请重试', 409);
+  }
+  if (!scope || !clientAiRoutes.has(path)) {
+    return request<T>(path, method, body, signal);
+  }
+  const generation = authenticationEpoch.value;
+  const assertCurrent = () => {
+    signal?.throwIfAborted();
+    if (
+      generation !== authenticationEpoch.value ||
+      scope.account !== clientAiScope?.account ||
+      reauthentication.value
+    ) {
+      throw new ApiError('连接已更换，请重试', 409);
+    }
+  };
+  const { clientAiRequest } = await import('./client-ai');
+  assertCurrent();
+  const send = <Result>(route: string, verb: string, input?: unknown) => {
+    assertCurrent();
+    return request<Result>(route, verb, input, signal);
+  };
+  const result = await clientAiRequest(scope, path, method, body, send, assertCurrent, signal);
+  assertCurrent();
+  return result as T;
+}
 async function request<T>(path: string, method: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const route = path.split(/[?#]/, 1)[0];
   const operation =
@@ -244,7 +270,7 @@ async function request<T>(path: string, method: string, body?: unknown, signal?:
     response = await activeTransport(path, {
       method,
       credentials: 'same-origin',
-      ...(method === 'GET' ? { signal: signal || AbortSignal.timeout(60_000) } : {}),
+      signal: signal ?? (method === 'GET' ? AbortSignal.timeout(60_000) : undefined),
       headers: {
         'Accept-Language': locale.value,
         ...(body === undefined
@@ -256,7 +282,7 @@ async function request<T>(path: string, method: string, body?: unknown, signal?:
     });
   } catch (error) {
     debugLog('studio.api', { operation, reason: 'transport_failure' });
-    if (method !== 'GET') throw error;
+    if (method !== 'GET' && (!signal || error instanceof ApiError || error instanceof StudioError)) throw error;
     throw new ApiError(
       error instanceof Error && error.name === 'TimeoutError'
         ? '连接超时，请重试。'

@@ -334,6 +334,9 @@ dialog .selection-footer { background: var(--form-surface); }
 .creation-modal .modal { border: 0; }
 .creation-modal .card-heading h2, .media-dialog .card-heading h2 { font-size: var(--studio-dialog-title); }
 
+.translation-progress { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.translation-progress [role="status"] { flex: 1 1 100%; }
+.translation-progress [role="timer"] { font-variant-numeric: tabular-nums; margin-inline-end: auto; }
 .translation-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .studio-prompt.translation-dependencies .modal {
   grid-template-rows: auto auto minmax(70px, 1fr) auto auto;

@@ -25,7 +25,7 @@ const meta = {
       context.parameters.showMedia === true,
       context.parameters.photos === true,
       false,
-      context.parameters.translate === true,
+      context.parameters.translate === 'slow' ? 'slow' : context.parameters.translate === true,
     );
     if (context.parameters.publishThread) {
       configureSaving('storybook', { modes: ['local'] }, true, 'https://studio.example', 'storybook');
@@ -225,6 +225,11 @@ export const NarrowTranslation: Story = {
   ...TranslationDependencies,
   name: '动态 / 窄屏翻译长词条',
   globals: { viewport: { value: '320', isRotated: false } },
+};
+export const SlowTranslation: Story = {
+  ...TranslationDependencies,
+  name: '动态 / 翻译等待与中止',
+  parameters: { translate: 'slow' },
 };
 export const TranslationError: Story = {
   ...TranslationDependencies,

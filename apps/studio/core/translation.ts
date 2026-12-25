@@ -24,12 +24,12 @@ import { contentLanguages, localeSectionWrites } from './content-locales.js';
 export class TranslationService {
   private active = false;
   constructor(private repository: Repository, private settings?: TranslationSettings, private fetcher: typeof fetch = fetch) {}
-  async create(input: TranslationJob): Promise<TranslationResult> {
+  async create(input: TranslationJob, signal?: AbortSignal): Promise<TranslationResult> {
     if (!this.settings) throw new StudioError(503, '尚未配置 AI 翻译服务，请联系管理员');
     if (this.active) throw new StudioError(429, '正在生成另一份译文，请稍后重试');
     this.active = true;
     try {
-      return await this.createDraft(input, true);
+      return await this.createDraft(input, true, signal);
     } finally {
       this.active = false;
     }
@@ -39,16 +39,16 @@ export class TranslationService {
     return this.createDraft(input, false);
   }
 
-  async createFromClient(input: TranslationJob, fields: Translatable | string[]) {
+  async createFromClient(input: TranslationJob, fields: Translatable | string[], signal?: AbortSignal) {
     if (input?.terms && Array.isArray(fields)) {
-      return this.createDraft(input, true, { names: fields });
+      return this.createDraft(input, true, signal, { names: fields });
     }
     if (input?.terms || !fields || Array.isArray(fields) ||
         typeof fields.title !== 'string' || typeof fields.description !== 'string' || typeof fields.body !== 'string') {
       throw new StudioError(400, '翻译服务返回格式不正确，请重试');
     }
     const { title, description, body } = fields;
-    return this.createDraft(input, true, { document: { title, description, body } });
+    return this.createDraft(input, true, signal, { document: { title, description, body } });
   }
 
   async dependencies(input: TranslationRequest) {
@@ -85,19 +85,24 @@ export class TranslationService {
   private async createDraft(
     input: TranslationJob,
     ai: boolean,
+    signal?: AbortSignal,
     client?: { document?: Translatable; names?: string[] },
   ): Promise<TranslationResult> {
     const { config, languages, target, source, names, sections, plan, guard } = await this.prepare(input, ai);
+    signal?.throwIfAborted();
     if (plan) {
       checkTranslationJob(input, plan.dependencies);
       if (input.terms) {
         const translated = client?.names ?? await translateTermNames(
-          plan.dependencies.terms, input.language, this.settings!, this.fetcher,
+          plan.dependencies.terms, input.language, this.settings!, this.fetcher, signal,
         );
+        signal?.throwIfAborted();
         const index = plan.translatedIndex(translated);
         const saved = await this.repository.writeBatch([index], async repository => {
+          signal?.throwIfAborted();
           await guard(repository);
           if (await repository.read(target.path)) throw new StudioError(409, '译文已存在，请打开已有版本编辑');
+          signal?.throwIfAborted();
         });
         return { path: index.path, revision: saved.revision };
       }
@@ -107,7 +112,7 @@ export class TranslationService {
     const fields = { title: String(metadata.title || ''), description: String(metadata.description || ''), body: doc.body };
     let translated = { ...fields };
     if (ai) {
-      translated = client?.document ?? await translateFields(fields, target.sourceLanguage, input.language, this.settings!, this.fetcher);
+      translated = client?.document ?? await translateFields(fields, target.sourceLanguage, input.language, this.settings!, this.fetcher, signal);
       if (!fields.title) translated.title = '';
       if (!fields.description) translated.description = '';
       if (!fields.body) translated.body = '';
@@ -149,7 +154,9 @@ export class TranslationService {
     const text = updateDocument(`+++\n${header}\n+++\n`, changes, translated.body);
     const documents = [{ path: target.path, text, expectedRevision: null }, ...sections.entries];
     const terms = await prepareDocumentTerms(this.repository, documents);
+    signal?.throwIfAborted();
     const saved = await this.repository.writeBatch([...documents, ...(routes?.entries ?? [])], async repository => {
+      signal?.throwIfAborted();
       await terms.guard?.(repository);
       await guard(repository);
       await routes?.guard(repository);
@@ -158,6 +165,7 @@ export class TranslationService {
         validateThreadTaxonomies(target.path, text, config);
       }
       await validateContentRelations(repository, target.path, text);
+      signal?.throwIfAborted();
     });
     return { path: target.path, revision: saved.revision };
   }
