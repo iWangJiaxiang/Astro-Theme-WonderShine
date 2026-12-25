@@ -92,13 +92,29 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
 .topbar-title {
   min-width: 0;
   text-align: center;
-  font-size: 1.125rem;
-  font-weight: 650;
-  line-height: 1.35;
+  font-size: var(--studio-body);
+  font-weight: var(--studio-semibold);
+  line-height: var(--studio-heading-line);
+  letter-spacing: -.02em;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* The dock and sidebar share the navigation breakpoint, including touch tablets. */
+.topbar[data-slot='navigation-bar']:has(+ .mobile-tabbar[hidden]) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 16px;
+}
+.topbar:has(+ .mobile-tabbar[hidden]) .topbar-title {
+  text-align: start;
+  font-size: var(--studio-page-title);
+  font-weight: var(--studio-bold);
+}
+.main-shell:has(.home-grid) .topbar:has(+ .mobile-tabbar[hidden]) .topbar-title {
+  font-size: var(--studio-section-title);
+  font-weight: var(--studio-semibold);
+}
+.main-shell:not(:has(.home-grid)) .mobile-tabbar[hidden] + .main-content { padding-top: 14px; }
 .topbar [data-slot='glass-group'] {
   --glass-liquid-opacity: 76%;
   position: relative;
@@ -189,7 +205,6 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
 }
 @media (max-width: 480px) {
   .topbar[data-slot='navigation-bar'] { gap: 4px; }
-  .topbar .header-publish.glass-button { padding-inline: 9px; }
   .topbar-title {
     font-size: 1rem;
     display: -webkit-box;
@@ -201,6 +216,18 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   }
 }
 
+/* The dashboard has more actions on the trailing side. Keep its title on the viewport axis. */
+.topbar[data-slot='navigation-bar']:has(.topbar-actions > .nav-refresh-slot) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+@media (max-width: 560px) {
+  .topbar .header-publish.glass-button {
+    width: var(--bar-target);
+    padding: 0;
+  }
+  .topbar .header-publish svg { display: block; }
+  .topbar .header-publish span { display: none; }
+}
 @media (max-width: 359px) {
   html:has(.topbar) { --bar-padding: 2px; }
   .topbar[data-slot='navigation-bar'] {
@@ -208,12 +235,6 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
     --bar-side: calc(2 * (var(--bar-target) + var(--bar-padding)) + 4px);
     grid-template-columns: var(--bar-side) minmax(0, 1fr) var(--bar-side);
   }
-  .topbar .header-publish.glass-button {
-    width: var(--bar-target);
-    padding: 0;
-  }
-  .topbar .header-publish svg { display: block; }
-  .topbar .header-publish span { display: none; }
   .topbar-title { font-size: .9375rem; }
   .topbar-title:lang(en) {
     font-size: .875rem;

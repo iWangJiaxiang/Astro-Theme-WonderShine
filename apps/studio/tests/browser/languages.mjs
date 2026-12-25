@@ -111,7 +111,7 @@ export async function checkLanguages({ browser, origin, screenshots, base }) {
     assert.equal(await page.$eval('.editor-tabs [aria-pressed="true"]', el => el.textContent), 'Visual editor');
     await page.click('.vditor-ir [contenteditable=true]'); await page.keyboard.type('I18N-RICH-TAIL');
     await language('zh-CN'); await page.waitForSelector('.vditor-ir [contenteditable=true]');
-    await click('markdown');
+    await click('Markdown');
     assert.match(await page.$eval('.markdown-source', el => el.value), /I18N-RICH-TAIL/);
     assert.match(await page.$eval('.markdown-source', el => el.value), /I18N unsaved source/);
     await language('en');

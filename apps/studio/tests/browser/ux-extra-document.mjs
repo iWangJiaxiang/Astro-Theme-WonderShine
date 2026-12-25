@@ -88,7 +88,7 @@ export async function captureExtraDocument({browser, studio, origin, capture, pa
     await page.waitForSelector('.markdown-preview', {visible:true});
     assert.ok(await page.$eval('.markdown-preview', element => element.textContent.includes('subscribe_list')));
     await capture('page-shortcode-preview', {page});
-    await clickButton(page, tabs, 'markdown');
+    await clickButton(page, tabs, 'Markdown');
     await page.waitForSelector(source);
     const restored = await page.$eval(source, field => ({
       text:field.value, start:field.selectionStart, end:field.selectionEnd,
@@ -106,7 +106,7 @@ export async function captureExtraDocument({browser, studio, origin, capture, pa
     await page.waitForSelector(rich + ':enabled');
     await clickButton(page, tabs, '可视化编辑');
     await page.waitForSelector('.vditor-ir [contenteditable=true]', {visible:true});
-    await clickButton(page, tabs, 'markdown');
+    await clickButton(page, tabs, 'Markdown');
     assert.equal((await page.$eval(source, field => field.value)).trim(), '周记预览');
     await page.locator(source).fill(original);
     await page.waitForSelector(rich + ':disabled');
@@ -126,7 +126,7 @@ export async function captureExtraDocument({browser, studio, origin, capture, pa
     assert.ok(before.scrollTop > 0 && before.direction === 'backward');
     await clickButton(page, tabs, '预览');
     await page.waitForSelector('.markdown-preview', {visible:true});
-    await clickButton(page, tabs, 'markdown');
+    await clickButton(page, tabs, 'Markdown');
     await page.waitForSelector(source);
     const after = await page.$eval(source, readPosition);
     assert.equal(await page.$eval(source, field => field.value), longText);

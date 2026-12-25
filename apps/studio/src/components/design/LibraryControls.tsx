@@ -131,7 +131,7 @@ export function LibraryList(props: ListProps) {
 interface RowProps {
   item: ArticleSummary;
   title: string;
-  metadata: string;
+  metadata: ReactNode;
   cover?: ReactNode;
   category?: string;
   tags?: string[];
@@ -153,11 +153,10 @@ export function LibraryRow(props: RowProps) {
   return (
     <div className="library-row">
       <button type="button" className="content-row" data-path={item.path} onClick={onOpen}>
-        {props.cover || (
-          <span className="content-icon">
-            <Icon name={icon} size={19} />
-          </span>
-        )}
+        {props.cover}
+        <span className="content-icon">
+          <Icon name={icon} size={19} />
+        </span>
         <span className="content-info">
           <span className="content-title">
             <strong>{title}</strong>

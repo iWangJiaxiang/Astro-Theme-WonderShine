@@ -1,11 +1,11 @@
 /* Status colors are independent of the site's configurable accent. */
 [data-tone='success'] {
-  --status-ink: #116749;
-  --status-fill: #dcf7eb;
+  --status-ink: #087157;
+  --status-fill: #e2f7ef;
 }
 [data-tone='draft'] {
-  --status-ink: #8a4a04;
-  --status-fill: #fff0ce;
+  --status-ink: #985200;
+  --status-fill: #fff3dc;
 }
 [data-tone='ready'] {
   --status-ink: #3346bd;
@@ -24,12 +24,12 @@
   --status-fill: #ebeff4;
 }
 [data-theme='dark'] [data-tone='success'] {
-  --status-ink: #86e7bb;
-  --status-fill: #123c33;
+  --status-ink: #81e7bf;
+  --status-fill: #153e38;
 }
 [data-theme='dark'] [data-tone='draft'] {
-  --status-ink: #ffcf80;
-  --status-fill: #49341c;
+  --status-ink: #ffd18f;
+  --status-fill: #49341f;
 }
 [data-theme='dark'] [data-tone='ready'] {
   --status-ink: #bdcaff;
@@ -51,15 +51,25 @@
   width: fit-content;
   justify-self: start;
   gap: 5px;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.4;
-  padding: 4px 7px;
+  font-size: var(--studio-caption);
+  font-weight: var(--studio-semibold);
+  line-height: 1.25rem;
+  padding: 3px 9px;
   background: color-mix(in srgb, var(--status-fill) 65%, var(--studio-card));
   color: var(--status-ink);
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.badge.status-badge:is([data-tone='success'], [data-tone='draft']) {
+  background: var(--status-fill);
+}
+@media (max-width: 760px) {
+  .badge.status-badge[data-tone] {
+    font-size: .75rem;
+    padding-inline: 7px;
+    gap: 4px;
+  }
 }
 .status-badge > svg {
   flex: none;

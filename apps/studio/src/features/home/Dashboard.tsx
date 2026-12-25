@@ -71,8 +71,13 @@ export function Dashboard({
 }: Props) {
   const t = useTranslation();
   function metadata(item: ArticleSummary) {
-    const date = item.date && publicationDateLabel(item.date, locale.value, timeZone, 'date');
-    return [date, item.tags.join(t('、'))].filter(Boolean).join(' ');
+    const date = item.date && publicationDateLabel(item.date, locale.value, timeZone, 'compact');
+    return (
+      <>
+        {date && <time>{date}</time>}
+        {!!item.tags.length && <span>{item.tags.join(t('、'))}</span>}
+      </>
+    );
   }
 
   const [expanded, setExpanded] = useState(() => hasDraft(identity));
@@ -128,11 +133,6 @@ export function Dashboard({
         <Collapsible.Root open={expanded} onOpenChange={toggleComposer} className={styles.composer}>
           <header className={styles.creation}>
             <h1>{t('今天，写点什么？')}</h1>
-            <Collapsible.Trigger asChild>
-              <Action icon={expanded ? 'close' : 'pen'} data-quick-thread="">
-                {t(expanded ? '收起' : '写动态')}
-              </Action>
-            </Collapsible.Trigger>
             <div className={styles.createActions}>
               <Action
                 tone="primary"
@@ -154,6 +154,11 @@ export function Dashboard({
                 </Dialog.Trigger>
               )}
             </div>
+            <Collapsible.Trigger asChild>
+              <Action icon={expanded ? 'close' : 'pen'} data-quick-thread="">
+                {t(expanded ? '收起' : '写动态')}
+              </Action>
+            </Collapsible.Trigger>
           </header>
           <Collapsible.Content ref={compose} forceMount hidden={!expanded}>
             {composerMounted && children}
@@ -215,10 +220,10 @@ export function Dashboard({
         )}
       </Dialog.Root>
 
-      <nav className={styles.counts} aria-label={t('内容概览')}>
-        {sections.map(([kind, label, icon]) => (
-          <Glass key={kind} asChild>
-            <button className="stat-card" type="button" data-kind={kind} onClick={() => onNavigate(kind)}>
+      <Glass asChild>
+        <nav className={styles.counts} aria-label={t('内容概览')}>
+          {sections.map(([kind, label, icon]) => (
+            <button key={kind} className="stat-card" type="button" data-kind={kind} onClick={() => onNavigate(kind)}>
               <span className={styles.symbol}>
                 <Icon name={icon} size={22} />
               </span>
@@ -226,9 +231,9 @@ export function Dashboard({
               <strong>{ready || cached ? counts[kind] : '—'}</strong>
               <Icon name="chevron-right" size={16} />
             </button>
-          </Glass>
-        ))}
-      </nav>
+          ))}
+        </nav>
+      </Glass>
 
       <Glass asChild>
         <section className="home-grid" aria-busy={loading} aria-label={t('继续创作')}>

@@ -83,7 +83,7 @@ export function publicationDateLabel(
   value: string | undefined,
   locale: string,
   timeZone?: string,
-  display: 'date' | 'datetime' = 'datetime',
+  display: 'date' | 'compact' | 'datetime' = 'datetime',
 ) {
   if (!value) return '—';
   const date = normalizedDate(value);
@@ -94,6 +94,15 @@ export function publicationDateLabel(
   } else if (display === 'datetime') {
     options.timeStyle = 'medium';
     options.hourCycle = 'h23';
+  }
+  if (display === 'compact' && locale.startsWith('zh')) {
+    const format = new Intl.DateTimeFormat(locale, {
+      timeZone: options.timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    return format.format(new Date(date)).replaceAll('/', '-');
   }
   return new Intl.DateTimeFormat(locale, options).format(new Date(date));
 }

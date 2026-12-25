@@ -3,7 +3,7 @@ import { BrandMark } from '../components/design/BrandMark';
 import { GlassEffects } from '../components/glass/glass-effects';
 import { Theme } from '@radix-ui/themes';
 import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { accentForeground, appearanceDefaults, readAppearance, schemePath } from './appearance';
+import { accentForeground, appearanceDefaults, backdropPath, readAppearance, schemePath } from './appearance';
 
 type Preferences = Record<string, string>;
 type Appearance = {
@@ -47,17 +47,20 @@ function DeviceTheme({ children, preview }: { children: ReactNode; preview?: 'li
   const dark = scheme === 'dark' || (scheme === 'system' && systemDark);
   const accentPath = dark ? 'extra.style.theme_dark_skin' : 'extra.style.theme_light_skin';
   const accent = values[accentPath];
-  const font = values['extra.style.font_family'];
+  const family = values['extra.style.font_family'];
+  const font = family === 'Noto Sans SC' ? '"Noto Sans SC Variable"' : family;
+  const backdrop = values[backdropPath];
 
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = dark ? 'dark' : 'light';
+    root.dataset.coastOverlay = backdrop;
     root.classList.toggle('dark-theme', dark);
     root.toggleAttribute('data-custom-accent', accent !== appearanceDefaults[accentPath]);
     root.style.setProperty('--wjx-theme', accent);
     root.style.setProperty('--studio-on-accent', accentForeground(accent));
     root.style.setProperty('--studio-font', font + ', system-ui, sans-serif');
-  }, [accent, accentPath, dark, font]);
+  }, [accent, accentPath, backdrop, dark, font]);
 
   // Text inputs match :focus-visible even after a tap. Include portaled dialogs.
   useLayoutEffect(() => {
