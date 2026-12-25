@@ -203,12 +203,26 @@ export function activityIndex(site: Site, lang: string) {
   return index;
 }
 
+const namesByDictionary = new WeakMap<unknown[], Map<string, string>>();
+
 export function taxonomyName(site: Site, kind: string, term: string, lang: string) {
   const data = site.localizedData?.[lang] || site.data;
   const dictionary = data.post?.[kind];
   if (!Array.isArray(dictionary)) return term;
-  return dictionary.find(item => item?.id === term)?.name || term;
+  if (!site.publication && !process.env.WONDERSHINE_BUILD_ID) {
+    return dictionary.find(item => item?.id === term)?.name || term;
+  }
+  let names = namesByDictionary.get(dictionary);
+  if (!names) {
+    names = new Map<string, string>();
+    for (const item of dictionary) {
+      if (item?.id && !names.has(item.id)) names.set(item.id, item.name);
+    }
+    namesByDictionary.set(dictionary, names);
+  }
+  return names.get(term) || term;
 }
+
 export function taxonomySlug(site: Site, term: string): string {
   const strategy = site.config.slugify?.taxonomies || 'on';
   return strategy === 'on' ? slugify(term) : term.replace(/[<>:"|?*\u0000-\u001f]/g, '').trim();

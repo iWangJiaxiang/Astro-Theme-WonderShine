@@ -43,8 +43,8 @@ export function readImageManifest(root: string): ImageManifest {
 
 /** Metadata is shared by Astro components and string-based Markdown/shortcode renderers. */
 export function responsiveImage(site: Pick<Site, 'root' | 'config' | 'publication'>, src: string, preferredWidth = 800) {
-  const key = localImagePath(src, site.config.base_url);
-  const metadata = key && !site.publication ? readImageManifest(site.root)[key] : undefined;
+  const key = site.publication ? undefined : localImagePath(src, site.config.base_url);
+  const metadata = key ? readImageManifest(site.root)[key] : undefined;
   const fallback = metadata?.webp.find(item => item.width >= preferredWidth) || metadata?.webp.at(-1);
   const srcset = (variants?: ImageVariant[]) => variants?.length ? variants.map(item => `${item.src} ${item.width}w`).join(', ') : undefined;
   return {

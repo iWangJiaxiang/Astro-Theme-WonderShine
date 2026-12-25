@@ -1,6 +1,6 @@
 import { dateTitle } from './date-display';
 import { limitThreadText } from './feed-config';
-import { visibleText } from './feeds';
+import { excerptText } from './feeds';
 import { languageDestinations, localeHome, t, taxonomyUrl } from './locale';
 import { pageAt, pageRoutes } from './route-index';
 import { articleReferences, cover, documentAuthors, taxonomyName } from './queries';
@@ -53,7 +53,7 @@ export function pageMetadata(site: Site, route: Route, config: DataRecord, descr
     : [];
   let description = descriptionOverride || document?.description;
   if (!description && document && (isPosting || type === 'topic')) {
-    const text = visibleText(document.excerpt ?? document.html) || references[0]?.title || '';
+    const text = excerptText(document) || references[0]?.title || '';
     // Bound generated snippets by grapheme count, including for English and emoji.
     description = limitThreadText(text, 160, '');
   }

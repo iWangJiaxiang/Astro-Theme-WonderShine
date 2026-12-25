@@ -79,6 +79,9 @@ export function createReader(read: ReadObject) {
     const cached = bodies.get(key);
     if (cached) return cached;
     const serialized = await text(key);
+    // Concurrent requests shared the read. Reuse the first decoded body too.
+    const shared = bodies.get(key);
+    if (shared) return shared;
     const body: ArticleBody = JSON.parse(serialized);
     if (serialized.length <= 64 * 1024) {
       if (bodies.size >= 8) bodies.delete(bodies.keys().next().value!);

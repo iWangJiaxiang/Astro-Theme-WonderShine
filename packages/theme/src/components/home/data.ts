@@ -1,26 +1,48 @@
 import type {Site,Document} from '../../lib/types';
 import {articles,cover,isPublic,groupTaxonomyDocuments,taxonomyDocuments,taxonomyName} from '../../lib/queries';
 import {localizeConfig,localizeData,localizeUrl,taxonomyUrl} from '../../lib/locale';
-export function taxonomyTerms(site:Site,lang:string,kind:string,configuredOnly=false) {
+
+export interface TermLink {
+  term: string;
+  name: string;
+  url: string;
+  count: number;
+}
+
+const linksByGroup = new WeakMap<Map<string, Document[]>, Map<string, TermLink>>();
+
+// Lists, navigation and the sidebar use different orders but share the same
+// public terms. Resolve their labels, counts and URLs once per language.
+export function taxonomyLinks(site: Site, lang: string, kind: string) {
   const groups = groupTaxonomyDocuments(taxonomyDocuments(site, lang, kind), kind);
-  const data = localizeData(site, lang);
-  const dictionary = data.post?.[kind];
+  const cached = linksByGroup.get(groups);
+  if (cached) return cached;
+
+  const links = new Map<string, TermLink>();
+  for (const term of [...groups.keys()].sort()) {
+    const url = taxonomyUrl(site, lang, kind, term);
+    if (url) links.set(term, { term, name: taxonomyName(site, kind, term, lang), url, count: groups.get(term)!.length });
+  }
+  linksByGroup.set(groups, links);
+  return links;
+}
+
+export function taxonomyTerms(site: Site, lang: string, kind: string, configuredOnly = false) {
+  const links = taxonomyLinks(site, lang, kind);
+  const dictionary = localizeData(site, lang).post?.[kind];
   const configured = Array.isArray(dictionary) ? [...dictionary].sort((a, b) => (a.index || 0) - (b.index || 0)) : [];
-  const ordered = new Set<string>();
+  const ordered = new Set<TermLink>();
   for (const item of configured) {
-    const id = typeof item === 'string' ? item : item.id;
-    if (groups.has(id)) ordered.add(id);
+    const link = links.get(typeof item === 'string' ? item : item.id);
+    if (link) ordered.add(link);
   }
   const hasDictionary = kind === 'tags' || kind === 'categories' || Array.isArray(dictionary);
   if (!configuredOnly || !hasDictionary) {
-    for (const term of [...groups.keys()].sort()) ordered.add(term);
+    for (const link of links.values()) ordered.add(link);
   }
-  return [...ordered].flatMap(term => {
-    const url = taxonomyUrl(site, lang, kind, term);
-    if (!url) return [];
-    return [{term, name: taxonomyName(site, kind, term, lang), url, count: groups.get(term)!.length}];
-  });
+  return [...ordered];
 }
+
 export function featuredDocument(site:Site,source:string|undefined,lang:string):Document|undefined {
   if(!source)return;
   const original=site.documents.find(doc=>doc.relativePath===source);

@@ -2,9 +2,10 @@
 import {commentsEnabled} from '../../lib/comments';
 import ResponsiveImage from '../ResponsiveImage.astro';
 import ProfileCard from '../shell/ProfileCard.astro';
-import {articles,cover,taxonomyName,groupTaxonomyDocuments,taxonomyDocuments} from '../../lib/queries';
-import {archiveNavigation,taxonomyUrl,localizeConfig,subscriptionUrl,localizeUrl,t} from '../../lib/locale';
-import { pageRoutes } from '../../lib/route-index';
+import { articles, cover } from '../../lib/queries';
+import {archiveNavigation,localizeConfig,subscriptionUrl,localizeUrl,t} from '../../lib/locale';
+import { pageAt } from '../../lib/route-index';
+import { taxonomyLinks } from '../home/data';
 import type {Site,Document} from '../../lib/types';
 interface Props {site:Site;lang:string;document?:Document;kind?:string;widgets?:Array<{widget:string}>;}
 const {site,lang,document,kind='indexWidget'}=Astro.props;
@@ -14,23 +15,18 @@ const url = (path: string) => localizeUrl(path, lang, site);
 const tr = (key: string) => t(key, lang, site);
 const hasWidget = (name: string) => widgets.some((item: { widget: string }) => item.widget === name);
 const posts = ['recent-posts', 'stat'].some(hasWidget) ? articles(site, lang) : [];
-const terms = (name: string) => {
-  const groups = groupTaxonomyDocuments(taxonomyDocuments(site, lang, name), name);
-  return [...groups.keys()].sort().flatMap(term => {
-    const url = taxonomyUrl(site, lang, name, term);
-    if (!url) return [];
-    return [{term, name: taxonomyName(site, name, term, lang), url, count: groups.get(term)!.length}];
-  });
-};
+const terms = (name: string) => [...taxonomyLinks(site, lang, name).values()];
 const tags = ['tags', 'tags-stat', 'stat'].some(hasWidget) ? terms('tags') : [];
 const categories = ['categories', 'stat'].some(hasWidget) ? terms('categories') : [];
 const wechat=sidebar.wechat||{},music=sidebar.music||{};
-const wechatUrl=wechat.url?url(wechat.url):subscriptionUrl(site,lang);
+const wechatUrl = hasWidget('wechat') && (wechat.url ? url(wechat.url) : subscriptionUrl(site, lang));
 const years = hasWidget('archives') ? archiveNavigation(site, lang).years : [];
 const custom=(widget:string)=>extra.aside?.[`card_${widget.replace('-','_')}`];
 const commentUrl = hasWidget('comments') && sidebar.newcomment?.newcommentUrl ? url(sidebar.newcomment.newcommentUrl) : '';
-const commentPath=commentUrl.split(/[?#]/)[0].replace(/\/?$/,'/');
-const commentLink = commentUrl && (/^https?:\/\//.test(commentUrl) || pageRoutes(site).some(route => route.path === commentPath)) ? commentUrl : '';
+const commentPath = commentUrl.split(/[?#]/)[0].replace(/\/?$/, '/');
+const localComments = commentUrl.startsWith('/') && !commentUrl.startsWith('//')
+  && pageAt(site, commentPath)?.path === commentPath;
+const commentLink = /^https?:\/\//.test(commentUrl) || localComments ? commentUrl : '';
 ---
 <Fragment>
   {widgets.map(({widget}:any)=> <>
