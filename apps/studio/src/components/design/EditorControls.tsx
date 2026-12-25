@@ -306,7 +306,7 @@ export function ThreadPublishFields(props: PublishFieldsProps) {
         />
         <SwitchField
           className="thread-property-toggle"
-          label={t('AI 翻译')}
+          label={t('显示 AI 翻译标注')}
           checked={props.translated}
           onChange={props.onTranslated}
         />

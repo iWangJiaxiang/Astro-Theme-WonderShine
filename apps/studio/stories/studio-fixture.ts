@@ -131,6 +131,12 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
   }
   let revision = 1;
   const translatedThread = paths.thread.replace('index.md', 'index.en.md');
+  const englishTopic = {
+    ...content.find(item => item.path === paths.topic)!,
+    lang: 'en',
+    title: 'Field Notes from the Coast',
+    path: paths.topic.replace('index.md', 'index.en.md'),
+  };
   let termsSaved = false;
   let topicSaved = false;
   let failTranslation = failSave;
@@ -274,7 +280,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
           timezone: 'Asia/Shanghai',
         });
       case '/content':
-        return Response.json(content);
+        return Response.json(topicSaved || !translate ? [...content, englishTopic] : content);
       case '/translation/config':
         return Response.json({ enabled: translate });
       case '/ai/config':
@@ -301,7 +307,9 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
             date: item?.date ?? date,
             draft: item?.draft ?? true,
             layout: path === paths.page ? 'about' : 'empty',
-            extra: path === paths.review || path === translatedThread ? { ai_translation: true, translation_reviewed: false } : {},
+            extra: path === paths.review || path === translatedThread
+              ? { ai_translation: true, translation_reviewed: false, topics: ['field-notes'] }
+              : {},
           },
         });
       }

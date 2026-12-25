@@ -206,7 +206,7 @@ async function captureVariantFlows(primaryPage, capture) {
     assert.equal(await page.$eval('#article-description', input => input.value), summary);
 
     // Marking this disposable translation as AI-assisted exposes the production review controls.
-    await clickButton(page, '.metadata-card label.form-switch', 'AI 翻译');
+    await clickButton(page, '.metadata-card label.form-switch', '显示 AI 翻译标注');
     await page.waitForSelector('.ai-review .badge.draft');
     await shot('translation-awaiting-review');
     await page.locator('.ai-review button').click();

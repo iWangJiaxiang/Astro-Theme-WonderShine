@@ -1647,7 +1647,7 @@ export default function DocumentEditor(props: Props) {
       <SelectionField
         {...derived.topicSelection}
         multiple
-        inlineAction={groupProperties}
+        inlineAction
         value={snapshot.values['extra.topics'] || []}
         options={derived.topicChoices}
         disabled={snapshot.busy || snapshot.choicesLoading || !!snapshot.choicesError}
@@ -1673,6 +1673,33 @@ export default function DocumentEditor(props: Props) {
       return (
         <>
           {topics}
+          {isThread && !props.embedded && (
+            <ContentGroupToggle
+              className="text-button thread-advanced"
+              expanded={snapshot.threadAdvanced}
+              onClick={() => {
+                update({ threadAdvanced: !live.current.threadAdvanced });
+              }}
+            >
+              {t('更多选项')}
+            </ContentGroupToggle>
+          )}
+          {isThread && !props.embedded && snapshot.threadAdvanced && (
+            <label className="field field-inline">
+              <span>{t('标题（可选）')}</span>
+              <input
+                value={String(snapshot.values.title ?? '')}
+                onInput={($event) => {
+                  update({
+                    values: {
+                      ...live.current.values,
+                      title: ($event.target as HTMLInputElement).value,
+                    },
+                  });
+                }}
+              />
+            </label>
+          )}
           {visible.map(renderMetadataField)}
         </>
       );
@@ -1736,6 +1763,7 @@ export default function DocumentEditor(props: Props) {
   } else if (isLocalized && !props.embedded) {
     editorHint = t('保存写入仓库，完成网站构建与部署后才会上线。');
   }
+  const title = String(snapshot.values.title || '').trim();
   const preview = snapshot.mode === 'preview' ? derived.preview : '';
   const previewImages = usePreviewImages(preview);
   const richEditorHeight = props.embedded ? 180 : 'auto';
@@ -1778,12 +1806,11 @@ export default function DocumentEditor(props: Props) {
       {!props.embedded ? (
         <div className="page-heading">
           <div className="editor-heading">
-            <h1>
+            <h1 data-default-thread-title={isThread && snapshot.revision && !title ? '' : undefined}>
               {isThread
-                ? String(snapshot.values.title || '').trim() || t(snapshot.revision ? '编辑动态' : '新动态')
+                ? title || t(snapshot.revision ? '编辑动态' : '新动态')
                 : isTopic
-                  ? String(snapshot.values.title || '').trim() ||
-                    t(snapshot.revision ? '编辑话题' : '新建话题')
+                  ? title || t(snapshot.revision ? '编辑话题' : '新建话题')
                   : String(snapshot.values.title || t(newArticle ? '新建文章' : '未命名内容'))}
             </h1>
             {snapshot.pageTab === 'content' && publicationState()}
@@ -2254,9 +2281,9 @@ export default function DocumentEditor(props: Props) {
                   </Action>
                 )}
                 {isThread && !props.embedded && derived.canPublishThread && (
-                  <Action tone="quiet"
-                    type="button"
-                    className="text-button"
+                  <Action
+                    tone="primary"
+                    icon="upload"
                     disabled={snapshot.busy || derived.emptyThread}
                     onClick={() => void publishThread()}
                   >
@@ -2280,37 +2307,6 @@ export default function DocumentEditor(props: Props) {
                 }}
               />
             )}
-            {isLocalized && !props.embedded ? (
-              <Fragment>
-                {isThread && !props.embedded ? (
-                  <ContentGroupToggle
-                    className="text-button thread-advanced"
-                    expanded={snapshot.threadAdvanced}
-                    onClick={() => {
-                      update({ threadAdvanced: !live.current.threadAdvanced });
-                    }}
-                  >
-                    {t('更多选项')}
-                  </ContentGroupToggle>
-                ) : null}
-                {isThread && snapshot.threadAdvanced ? (
-                  <label className="field field-inline">
-                    <span>{t('标题（可选）')}</span>
-                    <input
-                      value={String(snapshot.values.title ?? '')}
-                      onInput={($event) => {
-                        update({
-                          values: {
-                            ...live.current.values,
-                            title: ($event.target as HTMLInputElement).value,
-                          },
-                        });
-                      }}
-                    />
-                  </label>
-                ) : null}
-              </Fragment>
-            ) : null}
             {props.embedded ? (
               <Fragment>
                 {snapshot.threadAdvanced && (
@@ -2360,7 +2356,7 @@ export default function DocumentEditor(props: Props) {
               <Fragment>
                 {!props.embedded && (
                   <SwitchField
-                    label={t('AI 翻译')}
+                    label={t('显示 AI 翻译标注')}
                     checked={!!snapshot.values['extra.ai_translation']}
                     onChange={(translated) => {
                       update({
@@ -2401,12 +2397,11 @@ export default function DocumentEditor(props: Props) {
                       status={snapshot.values['extra.translation_reviewed'] ? '译文已审核' : '译文待审核'}
                     />
                     {!snapshot.values['extra.translation_reviewed'] ? (
-                      <Action tone="quiet"
+                      <Action
+                        tone="secondary"
+                        icon="check"
                         disabled={snapshot.aiEditPrompt || snapshot.busy}
-                        className="text-button"
-                        onClick={() => {
-                          reviewTranslation();
-                        }}
+                        onClick={reviewTranslation}
                       >
                         {t('确认已审核译文')}
                       </Action>

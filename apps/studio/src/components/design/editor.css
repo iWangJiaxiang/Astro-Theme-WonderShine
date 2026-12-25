@@ -367,12 +367,39 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   margin: 0;
   flex-wrap: wrap;
 }
-.editor-page .thread-status-actions button {
+.editor-page .thread-status-actions .text-button {
   background: var(--studio-tint);
   color: var(--studio-choice-ink);
   padding: 8px 13px;
   border-radius: 8px;
   font-size: 13px;
+}
+.editor-page .thread-status-actions:has([data-variant="prominent"]) > button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  border-radius: 999px;
+}
+.editor-aside .metadata-card .ai-review:not(.notice) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.editor-aside .ai-review > .badge { align-self: center; }
+.editor-aside .ai-review > button {
+  min-height: 44px;
+  padding-inline: 11px;
+  border: 1px solid var(--studio-input-line);
+}
+.editor-aside .ai-review > p { flex-basis: 100%; }
+.editor-aside .metadata-card:not(.thread-properties-panel) .article-references {
+  padding: 12px 0 0;
+}
+.editor-aside .reference-heading { font-size: 14px; }
+.editor-aside .choice-inline-action .selected-choices button {
+  min-height: 44px;
+  font-size: 14px;
 }
 .editor-page .metadata-card .thread-advanced[aria-expanded='true'] {
   color: var(--studio-choice-ink);
@@ -595,6 +622,7 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   .thread-tabs {
     flex: 1;
   }
+  .thread-tabs > button { flex: 1; }
   .article-editor-tabs {
     margin-bottom: 12px;
   }
@@ -632,12 +660,6 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   .editor-page .editor-aside .metadata-card:not(.thread-properties-panel) {
     grid-template-columns: minmax(0, 1fr);
     padding: 16px;
-  }
-  .editor-page .editor-aside .metadata-card:not(.thread-properties-panel, :has(.metadata-section)) {
-    padding: 0;
-    background: transparent;
-    box-shadow: none;
-    border: 0;
   }
   .editor-page .language-version-bar {
     gap: 6px;

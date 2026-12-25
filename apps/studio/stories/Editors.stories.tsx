@@ -215,6 +215,21 @@ export const ThreadSaveError: Story = {
 };
 
 export const Thread = documentStory('thread', '动态 / 独立编辑');
+export const TranslatedThread: Story = {
+  name: '动态 / 译文属性与草稿话题',
+  parameters: { publishThread: true },
+  render: () => <DocumentEditor path={paths.thread.replace('index.md', 'index.en.md')} />,
+};
+export const NarrowThreadProperties: Story = {
+  ...TranslatedThread,
+  name: '动态 / 窄屏译文属性',
+  globals: { viewport: { value: '320', isRotated: false } },
+};
+export const ThreadPropertiesError: Story = {
+  ...TranslatedThread,
+  name: '动态 / 译文属性保存失败',
+  parameters: { publishThread: true, failSave: true },
+};
 export const Detail: Story = { name: '动态 / 阅读与编辑', render: () => <ThreadPreview /> };
 export const TranslationDependencies: Story = {
   name: '动态 / 先翻译标签、分类和话题',
