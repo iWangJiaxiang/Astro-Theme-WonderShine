@@ -48,11 +48,12 @@ async function compileStylesheets() {
       '-o', `packages/theme/assets/dist/css/${output}.css`,
       '--minify',
     ], { env: { ...process.env, RAYON_NUM_THREADS: '1' } });
-    process.stdout.write(result.stdout);
+    // prepack runs under npm pack --json. Keep stdout machine-readable.
+    process.stderr.write(result.stdout);
     process.stderr.write(result.stderr);
   }
 }
 
-console.time('Theme CSS');
+const started = performance.now();
 await Promise.all(Array.from({ length: workers }, compileStylesheets));
-console.timeEnd('Theme CSS');
+console.error('Theme CSS finished in ' + Math.round(performance.now() - started) + ' ms');
