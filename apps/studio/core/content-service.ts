@@ -4,7 +4,7 @@ import { saveBatch, validateSaveMode } from './save.js';
 import { translationReviewChanges } from './translation-review.js';
 import { posix, revisionOf } from './portable.js';
 import { parse } from 'smol-toml';
-import type { Article, ArticleSummary, DocumentVersion, Json, Settings, Field } from '../shared/types.js';
+import type { Article, ArticleSummary, ContentLanguages, DocumentVersion, Json, Settings, Field } from '../shared/types.js';
 import {
   settingsSchemas, legacyAppearance, documentFields, homeThreadFields, expandedThreadCountPath,
   threadPrefixPath, threadLengthPath, threadTitleError,
@@ -78,6 +78,18 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
   }
 }
 function documentPath(path: string) { validatePath(path); if (!path.startsWith('content/')) throw new StudioError(400, '请选择文章或页面路径'); }
+
+async function hasCollectionParent(repository: Repository, path: string, languages: ContentLanguages) {
+  const directory = posix.dirname(path);
+  const isIndex = /\/_?index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path);
+  const parent = isIndex ? posix.dirname(directory) : directory;
+  const sections = await Promise.all(languages.languages.map(language => {
+    const section = translationLocation(`${parent}/_index.md`, language, languages);
+    return repository.read(section.path);
+  }));
+  return sections.some(Boolean);
+}
+
 export class ContentService {
   constructor(private repository: Repository, private now: () => Date = () => new Date(), private themeFetch: typeof fetch = fetch) {}
   async settings(id: string, language?: string): Promise<Settings> {
@@ -230,14 +242,15 @@ export class ContentService {
     if (typeof body !== 'string') throw new StudioError(400, '正文必须是文本');
     const current = await this.repository.read(path);
     if ((current?.revision ?? null) !== (revision || null)) throw new StudioError(409, '文件已更新，请重新加载并合并修改');
-    if (!current && path.startsWith('content/collections/') && !/^content\/collections\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path)) {
-      const parent = /\/(?:_?index)(?:\.[A-Za-z0-9-]+)?\.md$/.test(path) ? posix.dirname(posix.dirname(path)) : posix.dirname(path);
+    const isCollectionPage = path.startsWith('content/collections/');
+    const needsParent = !current && isCollectionPage
+      && !/^content\/collections\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path);
+    if (needsParent) {
       const languages = await this.languages();
-      const parents = await Promise.all(languages.languages.map(language => this.repository.read(translationLocation(`${parent}/_index.md`, language, languages).path)));
-      if (!parents.some(Boolean)) throw new StudioError(400, '请先创建上级专栏或合集');
+      const parentExists = await hasCollectionParent(this.repository, path, languages);
+      if (!parentExists) throw new StudioError(400, '请先创建上级专栏或合集');
     }
     const isSection = /\/_index(?:\.[^.]+)?\.md$/.test(path);
-    const isCollectionPage = path.startsWith('content/collections/');
     const storedPath = current && isArticlePath(path) ? splitDocument(current.text).metadata.path : undefined;
     const bundle = articleBundle(path, storedPath);
     if (bundle && (changes.path !== undefined || (changes.slug !== undefined && !path.endsWith('/index.md')))) {
@@ -328,17 +341,16 @@ export class ContentService {
       await terms.guard?.(repository);
       await sections.guard(repository);
       await routes?.guard(repository);
-      if (!current && path.startsWith('content/collections/') && !/^content\/collections\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path)) {
-        const parent = /\/(?:_?index)(?:\.[A-Za-z0-9-]+)?\.md$/.test(path) ? posix.dirname(posix.dirname(path)) : posix.dirname(path);
-        const configuration = await repository.read('config.toml');
-        const languages = threadLanguages(configuration ? parse(configuration.text) : {});
-        const parents = await Promise.all(languages.languages.map(language => repository.read(translationLocation(`${parent}/_index.md`, language, languages).path)));
-        if (!parents.some(Boolean)) throw new StudioError(409, '上级内容已更新，请重新加载后保存');
+      const configFile = await repository.read('config.toml');
+      const config = configFile ? parse(configFile.text) : {};
+      // Recheck under the write lock in case the parent disappeared after preflight.
+      if (needsParent) {
+        const parentExists = await hasCollectionParent(repository, path, threadLanguages(config));
+        if (!parentExists) throw new StudioError(409, '上级内容已更新，请重新加载后保存');
       }
-      const config = await repository.read('config.toml');
-      validateLocalizedTaxonomies(path, text, config ? parse(config.text) : {});
+      validateLocalizedTaxonomies(path, text, config);
       if (isThread) {
-        validateThreadTaxonomies(path, text, config ? parse(config.text) : {});
+        validateThreadTaxonomies(path, text, config);
         await threadWriteGuard(path, text)(repository);
       }
       if (publishTopics) {
