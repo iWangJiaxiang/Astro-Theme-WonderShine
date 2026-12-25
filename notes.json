@@ -9,9 +9,9 @@
   "checks": [
     {
       "area": "ci",
-      "checked_at": "2026-12-23",
-      "result": "21bcd64 Studio run 51229815761 succeeded without Web Canary (no web inputs changed). c8519cf run 51058836237 lost ADB during font restore and stopped Canary before upload after lockfile drift, unlike 2243b42 job 156513488143 (polling HTTP 522).",
-      "follow_up": "Check next actual Canary and PR checks. Studio action_required: #141 f469cc9 run 51148964890 and #136 db00af9 run 50738053233. Approval reminders requested; do not repeat or redeploy to test."
+      "checked_at": "2026-12-25",
+      "result": "#148 17e27b1 job 159876107023 stopped before upload: 12fda8e changed five lockfile versions, same guard as c8519cf, not #136 polling. Android and iOS also failed in 51716697493. abf4968 only changed footer CSS; green 51723752749 does not establish deployment.",
+      "follow_up": "Check next actual Canary and native failures. #141 f469cc9 and #136 db00af9 still have no checks; avoid duplicate reminders. #145 is a workflow-write handoff, not a pending CI run for 19a7298. Do not retry protected write or redeploy to test."
     }
   ],
   "completed_actions": [],
