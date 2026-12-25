@@ -22,6 +22,8 @@
 
 主题 CI 构建 Demo 后运行 `npm run test:browser`，覆盖内容页面、ClientRouter、语言切换、1165px 和 390px 布局，并保留截图。可通过 `STUDIO_TEST_BROWSER` 指定 Chrome。
 
+主题和 Studio 的生产浏览器检查使用同一次构建，在各自的 Chrome 进程中运行。手动验证同时运行组件检查。推送或 PR 验证会查找同一版本的 Studio 组件检查，最多等待正在运行的检查 150 秒。找不到匹配结果、任务失败或下载失败时，主题 CI 自行运行组件检查。
+
 个人站点可以复用 `scripts/test-browser.mjs`：传入 JSON 文件，包含相对于配置文件的 `siteRoot`、`pages`（截图名称与路径的数组）和 `navigation`（`path`、`language`、`translatedPath`）。先构建站点；脚本会自动启动与关闭独立 preview，不接触已有服务。
 
 建议站点以 submodule 固定主题提交，并安装从该提交打出的实际 tgz。主题仓库只使用中性 Demo；站点自己的 CI 使用真实内容回归。升级时提交 submodule 指针、包文件、依赖和 lockfile，通过预览验证后再部署。主题的三个 npm 渠道由上述发行工作流管理。个人站点独立验证和部署。
