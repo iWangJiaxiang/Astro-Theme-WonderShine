@@ -25,8 +25,6 @@ const {site,lang,title,document:doc,pageType='page',bodyClass=''}=Astro.props;
 const config=localizeConfig(site,lang), e=config.extra;
 const showTwikoo = hasCommentArea(pageType, config, doc) && Boolean(e.comments.twikoo?.env_id);
 const showBarrage = showTwikoo && e.comments.barrage?.enable;
-// Route names select components; the theme expects only page/post document classes.
-const htmlType=['post','collection-content','collection-detail'].includes(pageType)?'post':'page';
 const pathname = Astro.props.canonical || doc?.url || Astro.url.pathname;
 const route: Route = pageAt(site, pathname) ?? {path: pathname, lang, type: pageType, title, document: doc};
 const metadata = pageMetadata(site, route, config, Astro.props.description);
@@ -34,7 +32,8 @@ const {pageTitle, heading, canonical, description, image, authors, isPosting, ta
 const indexable = pageType !== '404' && canIndex(site, route);
 const structuredData = indexable ? structuredDataForPage(site, route, config, metadata) : undefined;
 const alternates = indexable ? searchAlternates(site, route) : [];
-const clientConfig=browserConfig(site,lang,pageType,title,stylesheets['/dist/css/fancybox.css']);
+const clientConfig = browserConfig(site, lang, pageType, title, stylesheets['/dist/css/fancybox.css'], config);
+const { htmlType, isPost } = clientConfig;
 const safeJSON=(value:unknown)=>JSON.stringify(value).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
 const themeColors=`[data-theme=light]{--wjx-theme:${e.style.theme_light_skin};--wjx-theme-op:${e.style.theme_light_skin}23;--wjx-theme-op-deep:${e.style.theme_light_skin}dd;--wjx-theme-none:${e.style.theme_light_skin}00}[data-theme=dark]{--wjx-theme:${e.style.theme_dark_skin};--wjx-theme-op:${e.style.theme_dark_skin}23;--wjx-theme-op-deep:${e.style.theme_dark_skin}dd;--wjx-theme-none:${e.style.theme_dark_skin}00}:root{--wjx-main:var(--wjx-theme)!important;--wjx-main-op:var(--wjx-theme-op)!important;--wjx-main-op-deep:var(--wjx-theme-op-deep)!important;--wjx-main-none:var(--wjx-theme-none)!important}`;
 // Accept family names and fallback lists, never arbitrary CSS or a closing style tag.
@@ -50,7 +49,6 @@ const feedScopes = [
   {base:home, names:siteFeeds, title:config.title},
 ];
 const articleURLs=articles(site,lang).map(item=>item.url);
-const isPost=htmlType==='post';
 const renderedBodies = doc ? [doc] : [];
 if (pageType === 'threads' || pageType === 'taxonomy') {
   for (const item of route.items ?? []) {

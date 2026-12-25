@@ -160,21 +160,6 @@
     }
 }
 
-@media screen and (min-width: 1300px) {
-    .coverdiv {
-        @apply w-[70%] h-full relative overflow-hidden mb-0 opacity-0;
-        margin: 0 -20% 0 auto;
-        transform: rotate(10deg) translateY(-8%) scale(1.8);
-        filter: blur(10px);
-    }
-
-    .coverdiv.loaded {
-        @apply block opacity-50;
-        animation: showCover 1s 0.3s backwards;
-        transform: rotate(10deg) translateY(-10%) scale(2);
-    }
-}
-
 /* -------------------- 页面头部 -------------------- */
 
 #page-header {

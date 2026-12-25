@@ -4,8 +4,16 @@ import { localizeConfig,t } from '../../lib/locale';
 import type { Site } from '../../lib/types';
 
 /** Public browser configuration only; editor/provider credentials never enter this object. */
-export function browserConfig(site:Site,lang:string,pageType:string,title:string,fancyboxCss = '/dist/css/fancybox.css') {
-  const config=localizeConfig(site,lang), e=config.extra, tr=(key:string)=>t(key,lang,site);
+export function browserConfig(
+  site: Site,
+  lang: string,
+  pageType: string,
+  title: string,
+  fancyboxCss = '/dist/css/fancybox.css',
+  config = localizeConfig(site, lang),
+) {
+  const e = config.extra;
+  const tr = (key: string) => t(key, lang, site);
   const comments=e.comments || {}, code=e.code || {}, search=e.search || {};
   // Collection chapters use the same TOC and reading controls as standalone articles.
   const isPost=['post','collection-content','collection-detail'].includes(pageType);

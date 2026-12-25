@@ -132,7 +132,6 @@ window.addFriendLink = function (files, success) {
 function coverColor() {
     const page = document.getElementById("body-wrap");
     var path = document.getElementById("post-cover")?.src;
-    // console.log(path);
     if (path !== undefined) {
 
         // 获取颜色 https://github.com/fast-average-color/fast-average-color
@@ -144,14 +143,7 @@ function coverColor() {
         })
             .then(color => {
                 if (!page?.isConnected) return;
-                /**
-                 * 获取数据后的处理程序
-                 */
                 var value = color.hex;
-                // console.log(value);
-                // document.getElementById('page-header').style.backgroundColor=value;
-                // document.styleSheets[0].addRule('#page-header:before','background: '+ value +'!important');
-
                 if (getContrastYIQ(value) === "light") {
                     value = LightenDarkenColor(colorHex(value), -40)
                 }
@@ -171,7 +163,6 @@ function coverColor() {
             });
 
     } else {
-        // document.styleSheets[0].addRule('#page-header:before','background: none!important');
         const style = document.createElement('style');
         document.head.appendChild(style);
         const styleSheet = style.sheet;
@@ -736,34 +727,6 @@ var tabsFn = {
     }
 }
 
-
-// 运行区
-
-// 如果当前页有评论就执行函数
-
-
-//检查是否开启快捷键
-// if (localStorage.getItem('keyboardToggle') !== 'false') {
-//     document.querySelector("#consoleKeyboard").classList.add("on");
-// } else {
-//     document.querySelector("#consoleKeyboard").classList.remove("on");
-// }
-
-//当前窗口得到焦点 
-// window.onfocus = function () {
-//     document.querySelector("#keyboard-tips").classList.remove("show");
-// };
-
-// $(window).on('keyup', function (ev) {
-//     // 显示快捷键面板
-//     if (ev.keyCode == 16) {
-//         document.querySelector("#keyboard-tips").classList.remove("show");
-//     }
-// });
-
-
-// 早上好问好
-// 获取时间
 window.getTimeState = function() {
     const hour = Number(new Intl.DateTimeFormat('en-GB', {hour: '2-digit', hourCycle: 'h23', timeZone: GLOBAL_CONFIG.timeZone}).format(new Date()));
     if (!document.documentElement.lang.startsWith('zh')) {
@@ -826,11 +789,6 @@ $(window).on('keydown', function (ev) {
         (ev.target.isContentEditable || ev.target.closest('input, textarea, select'));
     if (wjx_keyboard && ev.shiftKey && !editing) {
 
-        // 显示快捷键面板 shift键
-        // if (ev.keyCode == 16) {
-        //     document.querySelector("#keyboard-tips").classList.add("show");
-        // }
-
         //关闭快捷键 shift+K
         if (ev.keyCode == 75) {
             wjx.keyboardToggle();
@@ -892,14 +850,6 @@ window.addEventListener("resize", (function () {
     document.querySelector("#waterfall") && wjx.reflashEssayWaterFall()
 }
 ));
-
-// 阻止滚动
-// document.querySelector('#site-search').addEventListener('wheel', (e) => {
-//   e.preventDefault()
-// })
-// document.querySelector('#loading-box').addEventListener('wheel', (e) => {
-//   e.preventDefault()
-// })
 
 // 检测按键：开发者模式
 window.onkeydown = function (e) {
