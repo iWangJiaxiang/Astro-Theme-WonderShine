@@ -13,7 +13,6 @@ export interface Publication {
 }
 
 function restore(snapshot: Publication) {
-  if (snapshot.format !== 1) throw new Error('Unsupported WonderShine publication');
   const { settings, publication, documents, files } = snapshot;
   const bySource = new Map<string, Document>();
   const bodyKeys = new Map<string, string>();
@@ -38,10 +37,17 @@ function restore(snapshot: Publication) {
   return { site, bodyKeys, files };
 }
 
+type Revision = {
+  revision: string;
+  data: { raw: Publication; files: Publication['files'] } | ReturnType<typeof restore>;
+};
+type ArticleBody = Pick<Document, 'html' | 'excerpt' | 'toc'>;
+
 export function createReader(read: ReadObject) {
   // Share pending reads, never a consumed response stream or a stale pointer.
   const pending = new Map<string, Promise<string>>();
-  let latest: { revision: string; snapshot: ReturnType<typeof restore> } | undefined;
+  const bodies = new Map<string, ArticleBody>();
+  let latest: Revision | undefined;
 
   function text(key: string) {
     const existing = pending.get(key);
@@ -54,34 +60,60 @@ export function createReader(read: ReadObject) {
     return request;
   }
 
-  async function current() {
+  async function current(): Promise<Revision> {
     const revision = await text('current');
     if (!/^[a-f0-9]{64}$/.test(revision)) throw new Error('Invalid publication pointer');
-    if (latest?.revision === revision) return latest.snapshot;
+    if (latest?.revision === revision) return latest;
     const serialized = await text('indexes/' + revision);
     // A concurrent request may have decoded this same index.
-    if (latest?.revision !== revision) latest = { revision, snapshot: restore(JSON.parse(serialized)) };
-    return latest.snapshot;
+    if (latest?.revision !== revision) {
+      const raw: Publication = JSON.parse(serialized);
+      if (raw.format !== 1) throw new Error('Unsupported WonderShine publication');
+      latest = { revision, data: { raw, files: raw.files } };
+    }
+    return latest;
   }
 
-  return async function resolvePage(pathname: string) {
-    const { site, files, bodyKeys } = await current();
+  async function articleBody(key: string) {
+    // Keys include the content digest. A new version cannot reuse an old body.
+    const cached = bodies.get(key);
+    if (cached) return cached;
+    const serialized = await text(key);
+    const body: ArticleBody = JSON.parse(serialized);
+    if (serialized.length <= 64 * 1024) {
+      if (bodies.size >= 8) bodies.delete(bodies.keys().next().value!);
+      bodies.set(key, body);
+    }
+    return body;
+  }
+
+  return async function resolvePage(pathname: string, request: Request) {
+    const version = await current();
+    const { files } = version.data;
     const file = Object.hasOwn(files, pathname) ? files[pathname] : undefined;
     if (file) {
-      const contents = await read(file.key);
-      if (contents == null) throw new Error('Published file unavailable');
-      const response = new Response(contents, { headers: {
+      const tag = '"' + file.key + '"';
+      const headers = {
         'Content-Type': file.contentType,
         'X-Content-Type-Options': 'nosniff',
-      } });
-      return { site, response };
+        'ETag': 'W/' + tag,
+      };
+      const tags = request.headers.get('if-none-match')?.split(',').map(value => value.trim().replace(/^W\//, ''));
+      if (tags?.includes(tag) || tags?.includes('*')) return new Response(null, { status: 304, headers });
+      if (request.method === 'HEAD') return new Response(null, { headers });
+      const contents = await read(file.key);
+      if (contents == null) throw new Error('Published file unavailable');
+      return new Response(contents, { headers });
     }
+    // A cold request for an image or feed needs no page or reference indexes.
+    if ('raw' in version.data) version.data = restore(version.data.raw);
+    const { site, bodyKeys } = version.data;
     const route = pageAt(site, pathname);
     if (!route?.document || route.redirect) return { site, route };
     const bodyKey = bodyKeys.get(route.document.relativePath);
-    if (!bodyKey) return { site, route };
+    if (!bodyKey || pathname !== new URL(route.path, site.config.base_url).pathname) return { site, route };
     // The shared route holds a preview. Only this request needs the full article.
-    const body = JSON.parse(await text(bodyKey));
+    const body = await articleBody(bodyKey);
     return { site, route: { ...route, document: { ...route.document, ...body } } };
   };
 }

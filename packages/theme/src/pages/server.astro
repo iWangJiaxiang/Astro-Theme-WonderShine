@@ -14,17 +14,17 @@ if (pathname.startsWith('//') || /%2f|%5c/i.test(pathname)) {
 
 let page;
 try {
-  page = await resolvePage(pathname);
+  page = await resolvePage(pathname, Astro.request);
 } catch {
   return new Response('Site temporarily unavailable', {
     status: 503, headers: { ...noStore, 'Retry-After': '30' },
   });
 }
-const { site, route, response } = page;
-if (response) {
-  cachePublicResponse(response.headers, Astro.cache);
-  return response;
+if (page instanceof Response) {
+  cachePublicResponse(page.headers, Astro.cache);
+  return page;
 }
+const { site, route } = page;
 if (!route) {
   Astro.response.status = 404;
   Astro.response.headers.set('Cache-Control', 'no-store');

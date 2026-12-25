@@ -30,9 +30,9 @@ jobs:
       - uses: actions/cache@v6.1.0
         with:
           path: .astro/wondershine/markdown.json
-          key: markdown-v1-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
+          key: markdown-v2-${{ hashFiles('package-lock.json') }}-${{ hashFiles('config.toml', 'compatibility/heading-aliases.json', 'content/**/*.md') }}
           restore-keys: |
-            markdown-v1-${{ hashFiles('package-lock.json') }}-
+            markdown-v2-${{ hashFiles('package-lock.json') }}-
       - run: node scripts/publish-edgeone.mjs
         env:
           EDGEONE_ORIGIN: ${{ vars.EDGEONE_ORIGIN }}

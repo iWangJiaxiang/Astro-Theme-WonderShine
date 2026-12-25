@@ -4,6 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { copyBrowserAssets } from './browser-assets';
 import { readSiteIndex, siteSettings, localeConfig } from '../src/lib/content';
 import { saveBuildIndex } from '../src/lib/build-index';
+import { articleList, articleListPath } from '../src/lib/queries';
 import type { Site } from '../src/lib/types';
 import { prepareResponsiveImages, publishImageManifest } from './responsive-images';
 
@@ -110,6 +111,14 @@ export async function prepareAssets(root: string, destination: string, options: 
       if (!target.startsWith(staging + path.sep)) throw new Error(`Unsafe asset path: ${asset.path}`);
       await fs.mkdir(path.dirname(target), { recursive: true });
       await fs.copyFile(asset.source, target);
+    }
+    // Keep the full list of post URLs out of every static page.
+    if (index) {
+      for (const lang of index.site.languages) {
+        const target = path.join(staging, articleListPath(lang));
+        await fs.mkdir(path.dirname(target), { recursive: true });
+        await fs.writeFile(target, articleList(index.site, lang), { flag: 'wx' });
+      }
     }
     for (const name of ['_headers', '_redirects']) {
       const source = path.join(root, name);

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { walk } from '../src/lib/content';
 import { feeds, renderFeed } from '../src/lib/feeds';
 import { localeHome } from '../src/lib/locale';
-import { activeMilliseconds, articleNeighbors, articles, hasMathMarkup, plain } from '../src/lib/queries';
+import { activeMilliseconds, articleList, articleListPath, articleNeighbors, hasMathMarkup, plain } from '../src/lib/queries';
 import { pageRoutes } from '../src/lib/route-index';
 import { renderRobots } from '../src/lib/robots';
 import { renderSitemap } from '../src/lib/sitemap';
@@ -84,7 +84,6 @@ function routeHashes(site: Site, snapshot: Publication) {
     ];
     routes[url] = digest(JSON.stringify(dependencies));
   }
-  for (const [url, file] of Object.entries(snapshot.files)) routes[url] = file.key;
   return routes;
 }
 
@@ -99,8 +98,7 @@ function generatedFiles(site: Site) {
     files.push(['/' + feed.path + '.xml', renderFeed(site, feed, new Date(updated))]);
   }
   for (const lang of site.languages) {
-    const urls = articles(site, lang).map(document => document.url);
-    files.push(['/_wondershine/articles/' + encodeURIComponent(lang) + '.json', JSON.stringify(urls)]);
+    files.push([articleListPath(lang), articleList(site, lang)]);
   }
   return files;
 }
@@ -109,19 +107,34 @@ function generatedFiles(site: Site) {
 export async function publishSite({ root = process.cwd(), store, invalidate }: PublishOptions) {
   const { site, visible, rendered } = await publicContent(path.resolve(root));
   const { config, localizedData, languages, defaultLanguage } = site;
+  const [publication, state, active, media] = await Promise.all([
+    publicationSettings(site), store.get('publish-state'), store.get('current'), uploads(site.root),
+  ]);
+  // Use the public view before computing feeds, page lists and neighbors.
+  // All three can now reuse the same language and taxonomy indexes.
+  site.publication = publication;
   const snapshot: Publication = {
     format: 1, settings: { config, localizedData, languages, defaultLanguage },
-    publication: await publicationSettings(site), documents: [], files: {},
+    publication, documents: [], files: {},
   };
-  const state = await store.get('publish-state');
   const previous: PublishState | null = state ? JSON.parse(state) : null;
   const existing = new Set(previous?.objects);
   const objects = new Set<string>();
-  const writes: Array<() => Promise<unknown>> = [];
+  const writes: Array<() => Promise<void>> = [];
+  let uploaded = 0;
 
-  function queue(key: string, value: string | ArrayBuffer) {
-    if (!existing.has(key) && !objects.has(key)) writes.push(() => store.set(key, value));
+  function needsUpload(key: string) {
+    if (objects.has(key)) return false;
     objects.add(key);
+    return !existing.has(key);
+  }
+
+  function queue(key: string, value: string) {
+    if (!needsUpload(key)) return;
+    writes.push(async () => {
+      await store.set(key, value);
+      uploaded++;
+    });
   }
 
   for (const document of visible) {
@@ -149,29 +162,56 @@ export async function publishSite({ root = process.cwd(), store, invalidate }: P
     const name = pathname(url);
     if (snapshot.files[name]) throw new Error('Duplicate published file ' + name);
     const contentType = contentTypes[path.extname(name).toLowerCase()] ?? 'application/octet-stream';
-    snapshot.files[name] = { key, contentType };
+    const file = { key, contentType };
+    snapshot.files[name] = file;
+    return file;
   }
   for (const [url, contents] of generatedFiles(site)) {
     const key = 'files/' + digest(contents);
     addFile(url, key);
     queue(key, contents);
   }
-  for (const asset of [...site.assets, ...await uploads(site.root)]) {
-    const bytes = await readFile(asset.source);
-    const key = 'files/' + digest(bytes);
-    addFile(asset.path, key);
-    // Keep memory bounded even for large media libraries.
-    if (!objects.has(key) && !existing.has(key)) {
-      writes.push(async () => {
-        const contents = await readFile(asset.source);
-        if ('files/' + digest(contents) !== key) throw new Error('Asset changed during publication: ' + asset.path);
-        await store.set(key, Uint8Array.from(contents).buffer);
-      });
-    }
-    objects.add(key);
+
+  // Reserve URLs in source order so upload timing cannot change the revision.
+  // Translated bundles may share one physical file at several public paths.
+  const bySource = new Map<string, Publication['files'][string][]>();
+  for (const asset of [...site.assets, ...media]) {
+    const destinations = bySource.get(asset.source) ?? [];
+    destinations.push(addFile(asset.path, ''));
+    bySource.set(asset.source, destinations);
+  }
+  const routes = routeHashes(site, snapshot);
+  for (const [source, destinations] of bySource) {
+    writes.push(async () => {
+      const bytes = await readFile(source);
+      const key = 'files/' + digest(bytes);
+      for (const destination of destinations) destination.key = key;
+      if (!needsUpload(key)) return;
+      const contents = bytes.buffer instanceof ArrayBuffer && bytes.byteLength === bytes.buffer.byteLength
+        ? bytes.buffer : Uint8Array.from(bytes).buffer;
+      await store.set(key, contents);
+      uploaded++;
+    });
   }
 
-  const routes = routeHashes(site, snapshot);
+  // A worker owns the buffer until its upload finishes. Stop assigning work
+  // after a failure and drain active uploads before a caller can retry.
+  let position = 0;
+  async function upload() {
+    while (position < writes.length) {
+      const write = writes[position++];
+      await write();
+    }
+  }
+  const workers = Array.from({ length: Math.min(4, writes.length) }, upload);
+  try {
+    await Promise.all(workers);
+  } catch (error) {
+    position = writes.length;
+    await Promise.allSettled(workers);
+    throw error;
+  }
+  for (const [url, file] of Object.entries(snapshot.files)) routes[url] = file.key;
   const index = JSON.stringify(snapshot);
   const revision = digest(index);
   const pending = new Set(previous?.pending);
@@ -181,21 +221,11 @@ export async function publishSite({ root = process.cwd(), store, invalidate }: P
     }
   }
   const changed = previous?.revision !== revision;
-  const active = await store.get('current');
-  if (changed) {
-    // Limit outstanding uploads. Never expose an incomplete revision.
-    let position = 0;
-    async function upload() {
-      while (position < writes.length) {
-        const write = writes[position++];
-        await write();
-      }
-    }
-    await Promise.all(Array.from({ length: Math.min(4, writes.length) }, upload));
-    await store.set('indexes/' + revision, index);
-  }
   const next: PublishState = { revision, objects: [...objects], routes, pending: [...pending] };
-  if (changed) await store.set('publish-state', JSON.stringify(next));
+  if (changed) {
+    await store.set('indexes/' + revision, index);
+    await store.set('publish-state', JSON.stringify(next));
+  }
   if (active !== revision) await store.set('current', revision);
   // Keep the invalidation list until the CDN confirms it. A retry can finish
   // after a failed purge or pointer write without uploading the content again.
@@ -203,5 +233,5 @@ export async function publishSite({ root = process.cwd(), store, invalidate }: P
     await invalidate([...pending]);
     await store.set('publish-state', JSON.stringify({ ...next, pending: [] }));
   }
-  return { revision, rendered, uploaded: writes.length, invalidated: invalidate ? pending.size : 0 };
+  return { revision, rendered, uploaded, invalidated: invalidate ? pending.size : 0 };
 }

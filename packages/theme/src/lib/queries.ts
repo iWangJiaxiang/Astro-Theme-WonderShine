@@ -90,6 +90,14 @@ export function articles(site: Site, lang: string) {
   return sortedList(site, lang);
 }
 
+export function articleListPath(lang: string) {
+  return '/_wondershine/articles/' + encodeURIComponent(lang) + '.json';
+}
+
+export function articleList(site: Site, lang: string) {
+  return JSON.stringify(articles(site, lang).map(article => article.url));
+}
+
 const neighborsByList = new WeakMap<Document[], Map<string, number>>();
 
 export function articleNeighbors(site: Site, document: Document) {

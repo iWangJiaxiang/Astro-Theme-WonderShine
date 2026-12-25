@@ -130,12 +130,14 @@ document.addEventListener('astro:page-load', () => {
   host.toRandomPost = async () => {
     let articles = host.ASTRO_ARTICLES;
     if (typeof articles === 'string') {
-      // A published site shares one list per language, fetched only on click.
+      // Both deployment modes share one list per language, fetched only on click.
       const source = articles;
+      const currentPage = document.body;
       try {
         const response = await fetch(source);
-        if (!response.ok || source !== host.ASTRO_ARTICLES) return;
+        if (!response.ok) return;
         articles = await response.json();
+        if (source !== host.ASTRO_ARTICLES || currentPage !== document.body) return;
       } catch {
         return;
       }

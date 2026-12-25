@@ -12,7 +12,7 @@ import {browserConfig} from '../components/shell/config';
 import {localizeConfig,localeHome,t} from '../lib/locale';
 import {discoveryFilenames,feedFilenames,siteFeedFilenames} from '../lib/feed-config';
 import {sectionFeedFilenames} from '../lib/feeds';
-import {articles, citingThreads, hasMathMarkup} from '../lib/queries';
+import {articleListPath, citingThreads, hasMathMarkup} from '../lib/queries';
 import {pageAt} from '../lib/route-index';
 import {canIndex} from '../lib/robots';
 import {pageMetadata, searchAlternates, structuredDataForPage} from '../lib/seo';
@@ -49,9 +49,7 @@ const feedScopes = [
   ...(Astro.props.feedBase ? [{base:Astro.props.feedBase, names:feedFilenames(site.config,lang), title}] : []),
   {base:home, names:siteFeeds, title:config.title},
 ];
-const articleURLs = site.publication
-  ? '/_wondershine/articles/' + encodeURIComponent(lang) + '.json'
-  : articles(site, lang).map(item => item.url);
+const articleURLs = articleListPath(lang);
 const isPost=htmlType==='post';
 const renderedBodies = doc ? [doc] : [];
 if (pageType === 'threads' || pageType === 'taxonomy') {
