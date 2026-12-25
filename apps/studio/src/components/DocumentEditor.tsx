@@ -1491,6 +1491,46 @@ export default function DocumentEditor(props: Props) {
   useEffect(() => {
     if (live.current.mode === 'rich') void changeMode('rich');
   }, [locale.value]);
+  function documentControls() {
+    return (
+      <div className="document-controls">
+        {articleTabs && (
+          <EditorPanels
+            value={snapshot.articleTab}
+            onChange={(panel) => {
+              update({ articleTab: panel });
+            }}
+          />
+        )}
+        {supportsTranslation &&
+        (!props.embedded || snapshot.revision) &&
+        (!isThread || snapshot.threadAdvanced || snapshot.translating) ? (
+          <LocalizedContentContext
+            kind={
+              isTopic
+                ? 'topic'
+                : isThread
+                  ? 'thread'
+                  : isCollection
+                    ? 'collection'
+                    : isPage
+                      ? 'page'
+                      : 'article'
+            }
+            path={props.path}
+            revision={snapshot.revision}
+            switchMenu={articleTabs}
+            dirty={derived.dirty}
+            busy={snapshot.busy}
+            onWorking={($event) => {
+              update({ translating: $event });
+            }}
+            onOpen={(path, initial, initialBody) => props.onOpen?.(path, initial, initialBody)}
+          />
+        ) : null}
+      </div>
+    );
+  }
   function publicationState() {
     // A new file or an unsaved change to the draft switch cannot confirm publication.
     if (!live.current.revision && !live.current.values.draft) return <StatusBadge status="尚未保存" />;
@@ -1511,7 +1551,7 @@ export default function DocumentEditor(props: Props) {
     );
   }
   function saveState() {
-    // The sticky save bar owns pending writes. The footer confirms local backups separately.
+    // The sticky save bar owns pending writes. Show local backups separately.
     if (live.current.busy || live.current.branchPending) return null;
     if (derived.dirty) return live.current.backupCurrent ? <StatusBadge status="已在此浏览器备份" /> : null;
     return <StatusBadge status={live.current.revision ? '已保存' : '尚未保存'} />;
@@ -1860,7 +1900,9 @@ export default function DocumentEditor(props: Props) {
                   ? title || t(snapshot.revision ? '编辑话题' : '新建话题')
                   : String(snapshot.values.title || t(newArticle ? '新建文章' : '未命名内容'))}
             </h1>
+            {articleTabs && documentControls()}
             {snapshot.pageTab === 'content' && (pendingTopic ? <StatusBadge status="待处理" /> : publicationState())}
+            {articleTabs && (snapshot.revision || snapshot.values.draft || derived.dirty) ? saveState() : null}
           </div>
           {snapshot.pageTab === 'content' && (
             <PageActions>
@@ -1981,42 +2023,7 @@ export default function DocumentEditor(props: Props) {
           </Action>
         </div>
       ) : null}
-      <div className="document-controls">
-        {articleTabs && (
-          <EditorPanels
-            value={snapshot.articleTab}
-            onChange={(panel) => {
-              update({ articleTab: panel });
-            }}
-          />
-        )}
-        {supportsTranslation &&
-        (!props.embedded || snapshot.revision) &&
-        (!isThread || snapshot.threadAdvanced || snapshot.translating) ? (
-          <LocalizedContentContext
-            kind={
-              isTopic
-                ? 'topic'
-                : isThread
-                  ? 'thread'
-                  : isCollection
-                    ? 'collection'
-                    : isPage
-                      ? 'page'
-                      : 'article'
-            }
-            path={props.path}
-            revision={snapshot.revision}
-            switchMenu={articleTabs}
-            dirty={derived.dirty}
-            busy={snapshot.busy}
-            onWorking={($event) => {
-              update({ translating: $event });
-            }}
-            onOpen={(path, initial, initialBody) => props.onOpen?.(path, initial, initialBody)}
-          />
-        ) : null}
-      </div>
+      {!articleTabs && documentControls()}
       {isPage ? (
         <div className="page-editor-tabs">
           <button
@@ -2217,7 +2224,7 @@ export default function DocumentEditor(props: Props) {
               />
             </div>
           )}
-          {!props.embedded && <div className="list-footer">{saveState()}</div>}
+          {!props.embedded && !articleTabs && <div className="list-footer">{saveState()}</div>}
         </div>
         {props.embedded ? (
           <div aria-label={t('动态设置')} className="composer-tools">

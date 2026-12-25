@@ -12,13 +12,31 @@ body:has(.studio-shell, .login-page, .native-connect) { background: transparent;
   --scene-lighting: brightness(.47) saturate(.82);
   filter: var(--scene-lighting);
 }
-body:has(.studio-shell):not(:has(.home-grid))::before,
+[data-coast-overlay='low'] {
+  --coast-opacity: .38;
+  --coast-blur: 6px;
+}
+[data-coast-overlay='high'] {
+  --coast-opacity: .035;
+  --coast-blur: 24px;
+}
+:root:not([data-coast-overlay='off']) body:has(.studio-shell):not(:has(.home-grid))::before {
+  opacity: var(--coast-opacity, .105);
+  filter: var(--scene-lighting, brightness(1)) blur(var(--coast-blur, 14px));
+  transform: scale(1.06);
+}
 body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))::before {
   opacity: .3;
   filter: var(--scene-lighting, brightness(1)) blur(14px);
   transform: scale(1.06);
 }
 
+body:has(.home-grid)::before {
+  mask-image: linear-gradient(black 255px, #0003 510px, transparent 800px);
+}
+.studio-shell:has(.home-grid) {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--wjx-background) 94%, transparent), transparent 68%) fixed;
+}
 .studio-shell, .login-page {
   background: transparent;
 }
@@ -30,7 +48,10 @@ body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))
   inset: 16px auto 16px 16px;
   width: 224px;
   padding: 19px 12px 14px;
-  border-radius: 28px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--studio-card) 89%, transparent);
+  box-shadow: var(--studio-panel-shadow);
+  border: 1px solid var(--studio-panel-border);
 }
 .sidebar .brand-mark, .login-panel .brand-mark, .connection-brand .brand-mark {
   box-shadow: 0 4px 10px rgb(22 68 134 / 16%), inset 0 1px 2px #ffffff70;
@@ -55,13 +76,12 @@ body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))
 }
 .sidebar .sidebar-navigation nav button[aria-current='page'],
 .more-groups nav button[aria-current='page'] {
-  background: var(--wjx-theme);
-  color: var(--studio-on-accent);
-  /* Switch the accent and its contrasting text together, keeping press feedback. */
+  background: var(--studio-tint);
+  color: var(--studio-action-ink);
   transition-property: scale;
-  border-radius: 16px;
-  font-weight: 600;
-  box-shadow: inset 0 1px 1px #ffffff40;
+  border-radius: 11px;
+  font-weight: var(--studio-semibold);
+  box-shadow: none;
 }
 .sidebar .sidebar-navigation nav button[aria-current] svg { color: inherit; }
 .sidebar-bottom .avatar {
@@ -69,6 +89,8 @@ body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))
   color: var(--wjx-fontcolor);
 }
 @media (min-width: 1181px) {
+  .sidebar-navigation { margin-bottom: 20px; }
+  .sidebar .sidebar-navigation nav button { padding-block: 7px; }
   .main-shell:not([data-sidebar-hidden]) { margin-left: 240px; --save-sidebar: 240px; }
 }
 @media (max-width: 1180px) {
@@ -79,10 +101,9 @@ body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))
   padding: 6px 14px;
   margin: 4px auto 18px;
   border-radius: 24px;
-  background: color-mix(in srgb, var(--studio-card) 86%, transparent);
-  font-size: 11px;
+  font-size: .75rem;
 }
-.badge.status-badge[data-tone] { border-radius: 999px; padding-inline: 10px; }
+.badge.status-badge[data-tone] { border-radius: 999px; }
 
 .login-page {
   justify-items: center;
@@ -172,13 +193,16 @@ body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))
 .guide-publish p:last-child { margin-bottom: 0; }
 .editor-page .writing-card .editor-tabs {
   background: var(--studio-soft);
-  padding-inline: 14px;
+  padding-inline: 18px;
+}
+@container writing (max-width: 575px) {
+  .editor-page .writing-card .editor-tabs { padding-inline: 10px; }
 }
 .editor-page .writing-card .editor-tabs button {
   border-radius: var(--glass-radius-button);
 }
 .editor-page .writing-card .editor-tabs button[aria-pressed='true'] {
-  color: var(--wjx-fontcolor);
+  color: var(--studio-action-ink);
   background: var(--studio-card);
   box-shadow: 0 2px 6px rgb(16 39 75 / 12%);
 }
@@ -196,6 +220,19 @@ body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))
   box-shadow: var(--studio-shadow);
 }
 .settings-group-heading { align-self: start; }
+.studio-shell :is(.home-grid, .list-card, .settings-form-group, .editor-page:not(.embedded-editor) .writing-card, .editor-aside .metadata-card.card) {
+  background: var(--studio-panel);
+  border: 1px solid var(--studio-panel-border);
+  box-shadow: var(--studio-panel-shadow);
+  border-radius: 20px;
+}
+.studio-view > .settings-page:not(.embedded-settings) > .page-heading:has(.settings-languages) {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.studio-view .settings-languages:has(button) { background: var(--studio-soft); }
 @media (min-width: 1300px) {
   .settings-groups > .settings-form-group.has-heading {
     grid-template-columns: minmax(120px, 18%) minmax(0, 1fr);

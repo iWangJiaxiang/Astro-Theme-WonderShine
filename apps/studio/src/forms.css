@@ -92,7 +92,32 @@
 }
 .settings-form-group.has-heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 .settings-group-heading { display: flex; align-items: center; gap: 10px; }
-.settings-group-heading :is(h2, h3, h4) { font-size: var(--studio-section-title); line-height: 1.4; font-weight: 650; margin: 0; overflow-wrap: anywhere; }
+.settings-group-heading :is(h2, h3, h4) {
+  font-size: var(--studio-section-title);
+  line-height: var(--studio-heading-line);
+  font-weight: var(--studio-bold);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+:is(.settings-grid, .metadata-card) .field > small {
+  font-size: var(--studio-caption);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+:is(.settings-grid, .metadata-card) .field > label {
+  font-size: var(--studio-control);
+  font-weight: var(--studio-semibold);
+}
+.settings-grid .field input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),
+.settings-grid .field :is(textarea, .choice-value, select) {
+  font-size: var(--studio-body);
+  font-weight: var(--studio-regular);
+  line-height: 1.5;
+}
+.settings-grid .field input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),
+.settings-grid .field :is(select, .choice-trigger) {
+  min-height: 44px;
+}
 .settings-group-index { font-size: 10px; color: var(--studio-muted); font-variant-numeric: tabular-nums; letter-spacing: .12em; }
 .settings-form-group .settings-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(18rem, (100% - 24px) / 2)), 1fr)); padding: 0; gap: 20px 24px; align-items: start; min-width: 0; }
 .theme-update-controls { display: grid; gap: 8px; }

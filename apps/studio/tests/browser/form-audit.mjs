@@ -92,8 +92,17 @@ try {
     if (title) {
       const bounds = header.getBoundingClientRect();
       const text = title.getBoundingClientRect();
-      const offset = (text.left + text.right - bounds.left - bounds.right) / 2;
-      if (Math.abs(offset) > 1) bad.push({ type: 'header-title-off-center', offset });
+      if (document.querySelector('.mobile-tabbar')?.hidden) {
+        const leading = header.querySelector('.topbar-back').getBoundingClientRect();
+        const trailing = header.querySelector('.topbar-actions').getBoundingClientRect();
+        const gap = parseFloat(getComputedStyle(header).columnGap);
+        if (Math.abs(text.left - leading.right - gap) > 1 || text.right > trailing.left + 1) {
+          bad.push({ type: 'desktop-title-misaligned', left: text.left, right: text.right });
+        }
+      } else {
+        const offset = (text.left + text.right - bounds.left - bounds.right) / 2;
+        if (Math.abs(offset) > 1) bad.push({ type: 'header-title-off-center', offset });
+      }
     }
     if(document.documentElement.scrollWidth>innerWidth+1)bad.push({type:'page-overflow',width:document.documentElement.scrollWidth});
     // Measure the segmented field once. React Aria also renders a clipped
@@ -345,7 +354,7 @@ try {
  await click('可视化编辑');
  await page.waitForSelector('.vditor-ir [contenteditable=true]');
  await capture('article-rich-editor');
- await click('markdown');
+ await click('Markdown');
  await page.waitForSelector('.markdown-source');
  if (await page.$eval('.markdown-source', field => field.value) !== originalMarkdown) {
    throw new Error('Opening the rich editor changed the source Markdown');

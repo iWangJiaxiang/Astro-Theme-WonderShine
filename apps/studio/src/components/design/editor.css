@@ -108,9 +108,11 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   padding: 4px 0;
   box-shadow: none;
   background: transparent;
-  font-weight: 700;
-  font-size: clamp(20px, 3.3cqi, 28px);
-  line-height: 1.45;
+  font-weight: var(--studio-bold);
+  font-size: var(--studio-title);
+  letter-spacing: -.022em;
+  line-height: var(--studio-heading-line);
+  min-height: 48px;
 }
 .editor-page .writing-card .title-field input:focus-visible {
   outline: var(--studio-focus-ring);
@@ -121,9 +123,23 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   gap: 10px;
 }
 .editor-page .summary-field textarea {
-  line-height: 1.65;
-  min-height: 80px;
-  background: var(--studio-soft);
+  font-size: var(--studio-body);
+  line-height: 1.55;
+  height: 72px;
+  min-height: 0;
+  background: var(--studio-card);
+}
+.writing-card .field > label, .writing-card .summary-heading label {
+  color: var(--studio-muted);
+  font-size: var(--studio-control);
+  font-weight: var(--studio-semibold);
+}
+.writing-card .editor-hint {
+  padding: 10px 32px;
+  font-size: var(--studio-caption);
+  line-height: 1.55;
+  background: transparent;
+  border-bottom: 1px solid var(--studio-line);
 }
 .editor-page .summary-heading {
   margin: 0;
@@ -184,12 +200,12 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   color: var(--studio-choice-ink);
   background: var(--studio-card);
   box-shadow: var(--studio-shadow);
-  font-weight: 650;
+  font-weight: var(--studio-semibold);
 }
 .writing-card .editor-tabs .small {
   width: auto;
   margin: 0 0 0 auto;
-  font-size: 12px;
+  font-size: var(--studio-caption);
   font-variant-numeric: tabular-nums;
 }
 .editor-page:not(.embedded-editor) :is(.markdown-source, .markdown-preview, .rich-editor-loading, .vditor-ir .vditor-reset) {
@@ -199,14 +215,44 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   field-sizing: content;
   overflow-y: hidden;
   resize: none;
-  font-size: 15px;
-  line-height: 1.8;
-  padding: 20px 24px;
+  padding: 30px 32px;
   tab-size: 2;
+}
+.editor-page :is(.markdown-preview, .markdown-source) {
+  font-size: var(--studio-body);
+  line-height: var(--studio-reading-line);
+  text-align: start;
 }
 .editor-page .markdown-preview {
   overflow-wrap: anywhere;
+  padding: 34px 32px 44px;
 }
+.markdown-preview :is(p, li) {
+  max-width: min(38em, 66ch);
+  line-height: var(--studio-reading-line);
+  text-wrap: pretty;
+}
+.markdown-preview :is(h2, h3) {
+  font-size: var(--studio-page-title);
+  font-weight: var(--studio-bold);
+  line-height: var(--studio-heading-line);
+  letter-spacing: -.012em;
+  text-wrap: balance;
+  margin: 0 0 16px;
+}
+.markdown-preview h3 {
+  margin-top: 26px;
+  font-size: var(--studio-section-title);
+}
+.markdown-preview ul {
+  padding-inline-start: 1.2em;
+  margin-bottom: 0;
+}
+.markdown-preview li {
+  padding-inline-start: 3px;
+  margin-block: 6px;
+}
+.markdown-preview li::marker { color: var(--studio-action-ink); }
 .editor-page .markdown-preview :is(pre, table) {
   max-width: 100%;
   overflow-x: auto;
@@ -229,6 +275,8 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   padding-bottom: 14px;
   border-bottom: 1px solid var(--studio-line);
   font-size: var(--studio-section-title);
+  line-height: var(--studio-heading-line);
+  font-weight: var(--studio-bold);
 }
 .editor-aside .metadata-card > .form-switch,
 .metadata-section > .form-switch {
@@ -249,8 +297,9 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: var(--studio-body);
+  font-weight: var(--studio-semibold);
+  line-height: var(--studio-heading-line);
   letter-spacing: 0;
 }
 .metadata-section > h3 svg { color: var(--wjx-theme); }
@@ -259,7 +308,7 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   gap: 6px;
 }
 .metadata-section > .field-inline > :nth-child(n) { grid-column: 1; grid-row: auto; }
-.metadata-section > .field > :first-child { font-size: 13px; }
+.metadata-section > .field > :first-child { font-size: var(--studio-control); }
 .metadata-section > small { font-size: 12px; line-height: 1.6; }
 .metadata-classification { gap: 8px; }
 .metadata-classification .choice-edit-label { color: var(--studio-muted); }
@@ -381,8 +430,9 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   min-width: 0;
 }
 .editor-aside .property-heading h3 {
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: var(--studio-section-title);
+  font-weight: var(--studio-bold);
+  line-height: var(--studio-heading-line);
   margin: 0;
 }
 .editor-aside .property-heading .badge { align-self: center; }
@@ -573,9 +623,12 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   .editor-page .writing-card > .field {
     margin: 14px 16px;
   }
-  .editor-page:not(.embedded-editor) .markdown-source {
-    padding: 14px 16px;
+  .editor-page:not(.embedded-editor) :is(.markdown-source, .markdown-preview) {
+    padding: 24px 18px;
   }
+  .writing-card .editor-hint { padding-inline: 18px; }
+  .markdown-preview h2 { font-size: var(--studio-section-title); }
+  .markdown-preview h3 { font-size: var(--studio-body); }
 }
 @container writing (width < 350px) {
   .writing-card .editor-tabs button[aria-pressed='true'] .tool-label {
@@ -604,7 +657,28 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   }
 }
 /* Leave at least 480px for writing beside the 276px panel and 22px gap. */
+.article-editor .editor-heading .status-badge[data-tone='neutral'] {
+  background: transparent;
+  color: var(--studio-muted);
+  font-weight: var(--studio-regular);
+}
 @container document-editor (width >= 780px) {
+  /* Keep the navigation focus target while the editable title is visible. */
+  .article-editor .editor-heading h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .article-editor:has(.editor-heading h1:focus-visible) .title-field input {
+    outline: var(--studio-focus-ring);
+    outline-offset: 3px;
+  }
+  .article-editor:not(.embedded-editor) > .page-heading { margin-bottom: 16px; }
+  .article-editor .language-versions { margin: 0 6px 0 0; }
+  .article-editor .publication-settings .status-badge { display: none; }
+  .article-editor .writing-card > .field { margin-inline: 32px; }
   .editor-layout[data-properties-closed] {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -769,7 +843,21 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   display: contents;
 }
 @container document-editor (width < 780px) {
+  .editor-page.article-editor:not(.embedded-editor) > .page-heading h1 {
+    width: 100%;
+    font-size: var(--studio-page-title);
+    line-height: var(--studio-heading-line);
+    font-weight: var(--studio-bold);
+    text-wrap: balance;
+  }
+  .article-editor:not(.embedded-editor) > .page-heading { margin-bottom: 10px; }
+  .article-editor .editor-heading { row-gap: 8px; }
+  .article-editor .document-controls :is(.article-editor-tabs, .language-versions) {
+    margin-bottom: 0;
+  }
   .article-editor .document-controls {
+    order: 1;
+    flex: 1 0 100%;
     display: flex;
     flex-wrap: wrap;
     align-items: center;

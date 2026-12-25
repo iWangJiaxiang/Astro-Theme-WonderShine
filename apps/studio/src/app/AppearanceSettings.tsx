@@ -8,11 +8,12 @@ import {
   DebugSettings,
   FormField,
   LanguageSwitcher,
+  SelectionField,
   SettingsSection,
   Toast,
 } from '../components';
-import { useTranslation } from '../i18n';
-import { schemePath } from './appearance';
+import { translateOptions, useTranslation } from '../i18n';
+import { backdropChoices, backdropPath, schemePath } from './appearance';
 import { useAppearance } from './StudioTheme';
 
 type Props = {
@@ -52,6 +53,14 @@ export function AppearanceSettings({ ready, nativeAi, updateControls, onSwitchWo
           <details className="studio-preferences">
             <ContentGroupSummary chevron>{t('外观样式')}</ContentGroupSummary>
             <div className="appearance-fields">
+              <SelectionField
+                name={backdropPath}
+                label={t('海岸背景遮罩')}
+                hint={t('工作台不受影响。档位越高，背景越淡、越模糊。')}
+                value={values[backdropPath]}
+                options={translateOptions(backdropChoices)}
+                onChange={value => change(backdropPath, String(value))}
+              />
               {blogStyleFields.filter((field) => field.path !== schemePath).map(renderAppearanceField)}
               <Action tone="quiet" icon="reset" disabled={!customized} onClick={reset}>
                 {t('恢复 Studio 默认外观')}

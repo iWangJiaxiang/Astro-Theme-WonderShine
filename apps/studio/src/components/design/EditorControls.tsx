@@ -126,7 +126,7 @@ export function WritingToolbar(props: ToolbarProps) {
   const t = useTranslation();
   const { compact, onModeChange, mode, shortcode } = props;
   const modes = [
-    { key: 'source', label: 'markdown', icon: 'code' },
+    { key: 'source', label: 'Markdown', icon: 'code' },
     { key: 'rich', label: t('可视化编辑'), icon: 'pen' },
     { key: 'preview', label: t('预览'), icon: 'eye' },
   ] as const;

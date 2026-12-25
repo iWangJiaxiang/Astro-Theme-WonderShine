@@ -42,8 +42,10 @@
 .sidebar .brand {
   gap: 11px;
   padding-bottom: 12px;
-  font-size: 17px;
-  letter-spacing: -0.4px;
+  font-size: var(--studio-body);
+  font-weight: var(--studio-bold);
+  line-height: 1.25;
+  letter-spacing: -.02em;
 }
 @media (max-width: 1180px) {
   .sidebar .brand {
@@ -54,23 +56,24 @@
 }
 .sidebar .brand small {
   margin-top: 2px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
+  font-size: .75rem;
+  font-weight: var(--studio-regular);
+  letter-spacing: .05em;
 }
 .sidebar-navigation .nav-label,
 .more-groups .nav-label {
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
+  font-size: var(--studio-caption);
+  font-weight: var(--studio-regular);
+  letter-spacing: .06em;
   color: var(--studio-muted);
 }
 .sidebar-navigation .nav-label {
-  margin: 16px 12px 6px;
+  margin: 14px 14px 6px;
 }
 .sidebar nav button,
 .more-groups nav button {
-  font-weight: 500;
-  font-size: 14px;
+  font-weight: var(--studio-regular);
+  font-size: var(--studio-control);
   border-radius: var(--control-radius);
   color: var(--wjx-fontcolor);
   gap: 12px;
@@ -94,6 +97,11 @@
 }
 .sidebar-bottom {
   border-color: var(--studio-line);
+}
+.sidebar .connection, .sidebar-bottom small { font-size: .75rem; }
+.sidebar-bottom strong {
+  font-size: var(--studio-control);
+  font-weight: var(--studio-semibold);
 }
 .sidebar-bottom .avatar {
   background: var(--studio-tint);
@@ -242,6 +250,12 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .field[data-field='studio.coast_overlay'] > .radio-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .field[data-field='studio.coast_overlay'] > .radio-options > .choice-tile {
+    padding-inline: 2px;
+  }
   .field > .radio-options:has(> .choice-tile:nth-child(5)) {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -268,9 +282,6 @@
 .language-version-tabs button:hover,
 .settings-languages button:hover {
   color: var(--wjx-fontcolor);
-}
-.settings-group-heading :is(h2, h3, h4) {
-  font-weight: 700;
 }
 .save-button { border-radius: var(--glass-radius-button); }
 .studio-save-bar:not([data-active]) .save-button .save-button-toggle {
@@ -344,15 +355,22 @@
 .library-toolbar .search-box {
   min-height: 44px;
 }
-.library-row .content-title strong {
-  font-size: 17px;
+.content-info time + span {
+  margin-inline-start: 12px;
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--studio-input-line);
 }
-.library-row .content-info small {
-  font-size: 13px;
+@media (max-width: 760px) {
+  .content-info time + span {
+    margin-inline-start: 8px;
+    padding-inline-start: 8px;
+  }
 }
 .content-library .library-row .content-description {
-  font-size: 14px;
-  line-height: 1.65;
+  font-size: var(--studio-body);
+  line-height: 1.5;
+  color: var(--studio-muted);
+  text-wrap: pretty;
 }
 .content-library .article-cover {
   order: -1;
@@ -360,14 +378,6 @@
 }
 .editor-page:not(.embedded-editor) > .page-heading h1 {
   font-size: 22px;
-}
-.editor-layout
-  .writing-card
-  .title-field
-  input:not([type='checkbox']):not([type='radio']):not([type='color']) {
-  font-size: clamp(20px, 2vw, 28px);
-  font-weight: 700;
-  line-height: 1.4;
 }
 .writing-card .editor-tabs {
   gap: 4px;

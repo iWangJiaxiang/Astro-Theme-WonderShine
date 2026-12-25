@@ -18,7 +18,7 @@ export async function studioStyles(native = false) {
       ].map(file => `@import './${file}';`).join('\n'),
     },
     bundle: true,
-    loader: { ".woff": "dataurl", ".webp": "dataurl" },
+    loader: { ".woff": "dataurl", ".woff2": "dataurl", ".webp": "dataurl" },
     write: false,
     logLevel: 'silent',
     plugins: [{
