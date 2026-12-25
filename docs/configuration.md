@@ -46,6 +46,12 @@ cover = "cover.svg"
 - Studio 维护 AI 翻译标识、翻译来源和校对状态。启用 `extra.ai_translation` 时，只有明确设置 `extra.translation_reviewed = false` 的内容才显示「AI 翻译（未校对）」。已校对的译文和未记录校对状态的旧内容沿用「AI 翻译」标识。
 - 内置 `image` 与 `subscribe_list` shortcode 是主题提供的 Markdown 扩展，不运行 Tera。其他自定义 Tera 模板不能自动移植。
 
+### 文章摘要
+
+主题默认使用 `[extra.post.abstract]` 下的 `mode = "local"`，在文章页依次读取文章的 `extra.abstract` 和 `description`。设置 `enable = false` 可关闭摘要。关闭时、使用内置本地模式时以及没有摘要控件的页面都不会输出 `extra.post.abstract.key`。
+
+启用非本地摘要脚本时，文章页会把 `key` 写入公开 HTML。只能填写服务商允许公开的浏览器端标识。请勿填写 Studio 的 AI 密钥或服务端凭据。若过去曾把私密凭据填在这里，请向服务商轮换凭据并重新部署静态站点。
+
 ### 标签与分类
 
 文章的 `taxonomies.tags` 和 `taxonomies.categories` 填写词条 ID。例如文章使用 `tags = ["design"]` 时，在站点的 `data.toml` 中登记对应标签：

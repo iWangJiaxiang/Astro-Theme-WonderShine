@@ -72,6 +72,24 @@ test('reading pages without the optional abstract library still initialize TOC a
   assert.deepEqual(initializePage('post', { abstract: false }).calls, ['toc', 'qrcode']);
 });
 
+test('only an enabled external article summary receives its browser key', () => {
+  const key = 'example-summary-browser-key';
+  function publicConfig(pageType: string, mode: string, enable = true) {
+    const extra = { post: { abstract: { key, mode, enable } } };
+    const blog = { ...site, config: { ...site.config, extra } };
+    return browserConfig(blog, 'zh-CN', pageType, 'Page');
+  }
+
+  for (const page of ['index', 'collection-detail', 'collection-content']) {
+    const config = publicConfig(page, 'tianli');
+    assert.equal(config.source.postAi.enabled, false);
+    assert.equal(JSON.stringify(config).includes(key), false);
+  }
+  assert.equal(JSON.stringify(publicConfig('post', 'tianli', false)).includes(key), false);
+  assert.equal(JSON.stringify(publicConfig('post', 'local')).includes(key), false);
+  assert.equal(publicConfig('post', 'tianli').source.postAi.keys, key);
+});
+
 test('missing TOC library, omitted widget and heading-free chapters preserve subsequent initialization', () => {
   for (const options of [{ library: false }, { card: false }]) {
     assert.deepEqual(initializePage('collection-content', options).calls, ['abstract', 'qrcode']);
