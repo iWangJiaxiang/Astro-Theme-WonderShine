@@ -71,6 +71,7 @@ export async function publishThread(repository: Repository, input: ThreadSubmiss
       undefined,
       input.newTerms,
       input.approvedTopics,
+      undefined,
       async (source, entries, guard) => {
         await guard?.(source);
         const text = entries[0]?.text;

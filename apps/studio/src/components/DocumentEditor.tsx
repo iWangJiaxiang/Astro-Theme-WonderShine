@@ -177,6 +177,7 @@ export default function DocumentEditor(props: Props) {
     autosaveLast: '',
     saveMode: saveContext.value.defaultMode as SaveMode,
     branchPending: false,
+    pendingTopics: undefined as Record<string, string> | undefined,
     savedBranch: '',
     photos: [] as PhotoUpload[],
     readingPhotos: false,
@@ -1276,6 +1277,7 @@ export default function DocumentEditor(props: Props) {
           articleDate?: string;
           articlePath?: string;
           articleSlug?: string;
+          pendingTopics?: Record<string, string>;
         }
       >('/document', 'PUT', {
         path: savePath,
@@ -1300,6 +1302,7 @@ export default function DocumentEditor(props: Props) {
         revision: live.current.revision,
         saveMode: submittedSaveMode,
         approvedTopics: options.approvedTopics,
+        retryTopics: submittedSaveMode === 'branch' ? live.current.pendingTopics : undefined,
       });
       for (const [kind, registered] of Object.entries(submittedTerms)) {
         const path = 'taxonomies.' + kind;
@@ -1386,6 +1389,7 @@ export default function DocumentEditor(props: Props) {
         baseline: submittedValues,
         originalBody: submittedBody,
         branchPending: result.branchPending === true,
+        pendingTopics: result.pendingTopics,
         savedBranch: result.branch || '',
         message: result.message,
       });

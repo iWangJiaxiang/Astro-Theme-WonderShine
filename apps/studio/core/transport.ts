@@ -179,8 +179,8 @@ export function createContentTransport(repository: Repository, options: ContentT
       if (path === '/api/document') {
         if (method === 'GET') return json(await content.document(url.searchParams.get('path') || ''));
         if (method === 'PUT') {
-          const body = await input<{ path: string; changes: unknown; body: string; revision: string | null; saveMode?: unknown; newTerms?: unknown; approvedTopics?: unknown }>(request);
-          return json(await content.saveDocument(body.path, body.changes, body.body, body.revision, body.saveMode, body.newTerms, body.approvedTopics));
+          const body = await input<{ path: string; changes: unknown; body: string; revision: string | null; saveMode?: unknown; newTerms?: unknown; approvedTopics?: unknown; retryTopics?: Record<string, string> }>(request);
+          return json(await content.saveDocument(body.path, body.changes, body.body, body.revision, body.saveMode, body.newTerms, body.approvedTopics, body.retryTopics));
         }
         if (method === 'DELETE') {
           const body = await input<{ path: string; revision: string }>(request);

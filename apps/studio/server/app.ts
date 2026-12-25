@@ -337,8 +337,8 @@ export function createApp(options: AppOptions) {
   });
   app.get('/api/document', async c => c.json(await content.document(c.req.query('path') || '')));
   app.put('/api/document', async c => {
-    const input = await c.req.json<{ path: string; changes: unknown; body: string; revision: string | null; saveMode?: unknown; newTerms?: unknown; approvedTopics?: unknown }>();
-    return c.json(await content.saveDocument(input.path, input.changes, input.body, input.revision, input.saveMode, input.newTerms, input.approvedTopics));
+    const input = await c.req.json<{ path: string; changes: unknown; body: string; revision: string | null; saveMode?: unknown; newTerms?: unknown; approvedTopics?: unknown; retryTopics?: Record<string, string> }>();
+    return c.json(await content.saveDocument(input.path, input.changes, input.body, input.revision, input.saveMode, input.newTerms, input.approvedTopics, input.retryTopics));
   });
   app.delete('/api/document', async c => {
     const input = await c.req.json<{ path: string; revision: string }>();
