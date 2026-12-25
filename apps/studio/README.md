@@ -125,6 +125,8 @@ Studio 默认使用海岸插画、玻璃面板和蓝色强调，深浅色跟随�
 | 列表、筛选、排序、分页、异常数据 | Lists / Studio |
 | 编辑器、动态、媒体库、长标题和保存失败 | Editors / Studio |
 
+视觉验收优先从 **Design / Application** 或实际运行的 Studio 进入目标页面截图。使用独立组件示例时，先在相同视口、主题和操作状态下对照完整应用，确认导航栏、保存操作、间距和样式一致后再采用截图。
+
 复用规则见 [Studio 开发约定](AGENTS.md)。演示保存、上传和删除均不操作真实站点。示例中的草稿可能保留在当前浏览器。
 
 界面使用 React、[glasscn](https://github.com/TimMikeladze/glasscn) 和 Radix Themes。glasscn 按源码方式接入，位于 `src/components/glass/`，目录内保留上游 MIT 许可证。GlassEffects 和镜片计算来自上游，Glass、Button、Switch、NavigationBar、GlassGroup 和 Dock 按 Studio 的 CSS 变量适配。工作台顶栏与页面共用宽度，手机 Dock 和浮动操作共用底部安全区。在 **Components / Library / 玻璃材质与对比度** 可查看示例。
