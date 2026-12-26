@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from '../i18n';
 import Icon from './Icon';
 
-const project = 'https://github.com/iWangJiaxiang/Astro-Theme-WonderShine';
+const project = 'https://github.com/iWangJiaxiang/WonderShine';
+const guides = 'https://wondershine.jiaxiang.wang/docs/';
 function communityLink() {
   const configured = import.meta.env?.VITE_STUDIO_COMMUNITY_URL;
   if (configured) {
@@ -22,7 +23,7 @@ export default function StudioResources({ deployment = false }: { deployment?: b
   const links = [
     {
       label: deployment ? t('AI 部署文档') : t('建站指南'),
-      url: project + '/blob/main/docs/' + (deployment ? 'ai-deployment.md' : 'getting-started.md'),
+      url: guides + (deployment ? 'ai-deployment/' : 'getting-started/'),
     },
     { label: t('社群与反馈'), url: communityLink() },
   ];

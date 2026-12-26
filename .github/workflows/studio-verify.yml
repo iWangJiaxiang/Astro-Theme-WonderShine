@@ -34,6 +34,15 @@ jobs:
       - run: npx --no-install tsx --test tests/responsiveness-budgets.test.ts
       - run: node --test apps/studio/tests/release-scripts.test.mjs
 
+  first-blog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - uses: ./.github/actions/studio-node
+      - name: Verify a new standalone blog against the published stable theme
+        run: npx --no-install tsx --test apps/studio/tests/launch/first-blog.mjs
+
   web-build:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

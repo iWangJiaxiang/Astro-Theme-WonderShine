@@ -3,9 +3,20 @@ import { add, commit, init } from 'isomorphic-git';
 import { StudioError } from '../core/errors.js';
 import { newSiteFiles } from '../core/site-setup.js';
 import type { SiteSetup } from '../shared/site-setup.js';
-import { ensureDirectory, parentPath, type WorkspaceFiles } from './filesystem.js';
+import { ensureDirectory, missingFile, parentPath, type WorkspaceFiles } from './filesystem.js';
 
 export const studioAuthor = { name: 'WonderShine Studio', email: 'studio@localhost' };
+const pendingSetup = '/.git/studio-initializing';
+
+export async function hasPendingSetup(files: WorkspaceFiles, root: string) {
+  try {
+    await files.lstat(root + pendingSetup);
+    return true;
+  } catch (error) {
+    if (missingFile(error)) return false;
+    throw error;
+  }
+}
 
 export async function requireEmptyFolder(files: WorkspaceFiles, root: string) {
   const info = await files.lstat(root);
@@ -29,6 +40,7 @@ export async function initializeSite(
   try {
     // Reserve .git exclusively so two initializations cannot share a repository.
     await files.mkdir(root + '/.git');
+    await files.writeFile(root + pendingSetup, 'pending', { flag: 'wx' });
     await init({ ...options, defaultBranch: 'main' });
     for (const [relative, text] of Object.entries(contents)) {
       const path = root + '/' + relative;
@@ -38,6 +50,7 @@ export async function initializeSite(
     // Never stage unrelated files that appeared while we were writing.
     await add({ ...options, filepath: Object.keys(contents) });
     await commit({ ...options, message: 'Initialize WonderShine blog', author: studioAuthor });
+    await files.unlink(root + pendingSetup);
   } catch {
     // A concurrent writer may now own files here. Never recursively delete the folder.
     throw new StudioError(409, '建站未完成。请检查文件夹权限和剩余空间，保留已写入的文件，改用空文件夹重试。');

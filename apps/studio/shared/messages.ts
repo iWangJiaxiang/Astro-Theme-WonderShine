@@ -14,6 +14,8 @@ export const singularEnglish: Record<string, string> = {
 };
 
 export const english: Record<string, string> = {
+  "上次建站未完成。请保留原目录并换空文件夹重试。": "The previous setup was interrupted. Keep that folder and try again in an empty one.",
+  "上次建站未完成。请保留原目录并修改 STUDIO_SITE_ROOT 指向空文件夹，重启服务。": "The previous setup was interrupted. Keep that folder, set STUDIO_SITE_ROOT to an empty folder, and restart Studio.",
   "校对可选，读者不会看到翻译标注。": "Proofreading is optional. Readers will see no translation label.",
   "修改译文后，校对状态会重置。": "Editing the translation resets its proofreading status.",
   "未校对也可发布，读者会看到上方标注。": "You can publish before proofreading. Readers will see the label above.",

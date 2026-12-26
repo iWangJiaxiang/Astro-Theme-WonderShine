@@ -48,6 +48,7 @@ on:
       - 'docs/configuration.md'
       - 'docs/reader-access.md'
       - 'docs/deployment.md'
+      - 'docs/ai-deployment.md'
       - 'docs/on-demand.md'
       - 'docs/blog-ci.md'
       - 'docs/upgrading.md'

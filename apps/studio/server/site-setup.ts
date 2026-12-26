@@ -3,7 +3,7 @@ import { dirname, sep } from 'node:path';
 import { StudioError } from '../core/errors.js';
 import { validateSiteSetup } from '../core/site-setup.js';
 import { missingFile, type WorkspaceFiles } from '../platform/filesystem.js';
-import { initializeSite, requireEmptyFolder } from '../platform/initialize-site.js';
+import { hasPendingSetup, initializeSite, requireEmptyFolder } from '../platform/initialize-site.js';
 import { readStarterFiles } from './starter-files.js';
 
 const workspace = files as unknown as WorkspaceFiles;
@@ -28,6 +28,9 @@ export async function siteNeedsSetup(root: string) {
     const directory = await files.lstat(root);
     if (!directory.isDirectory() || directory.isSymbolicLink()) {
       throw new StudioError(400, '请选择普通文件夹，不能使用符号链接。');
+    }
+    if (await hasPendingSetup(workspace, root)) {
+      throw new StudioError(409, '上次建站未完成。请保留原目录并修改 STUDIO_SITE_ROOT 指向空文件夹，重启服务。');
     }
     await files.lstat(root + '/config.toml');
     return false;

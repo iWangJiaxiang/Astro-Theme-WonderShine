@@ -1,6 +1,7 @@
 import './buffer';
 import { currentBranch, getConfig } from 'isomorphic-git';
 import { parse } from 'smol-toml';
+import { hasPendingSetup } from './initialize-site';
 import type { WorkspaceFiles } from './filesystem';
 import { validateLocalPath, validateProfile, type WorkspaceProfile } from './hosting';
 
@@ -12,6 +13,9 @@ export async function inspectLocalRepository(files: WorkspaceFiles, directory: s
     if (!await ordinary(root) || !await ordinary(root + '/.git')) throw new Error();
   } catch { throw new Error('请选择包含 .git 目录的 Git 仓库；暂不支持 Git worktree 或符号链接'); }
   const options = { fs: { promises: files }, dir: root };
+  if (await hasPendingSetup(files, root)) {
+    throw new Error('上次建站未完成。请保留原目录并换空文件夹重试。');
+  }
   const branch = await currentBranch(options);
   if (!branch) throw new Error('仓库处于 detached HEAD，请先切换到一个分支');
   try {

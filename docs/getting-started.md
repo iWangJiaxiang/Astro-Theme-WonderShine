@@ -12,7 +12,7 @@ Starter 是 WonderShine 的博客模板。Astro 主题从仓库中的 Markdown �
 | 只有手机或平板 | 可以下载已推送的 Git 仓库，或连接自建 Studio。首次创建请先使用桌面 App 或本地 Web 版 |
 | 从 Zola 迁移 | 先按[迁移指南](migration.md)准备新目录，保留旧站和历史 |
 
-桌面 App 建站可以离线完成，无需安装 Node.js、Git 或注册托管账号。选择空目录时，隐藏文件和已有的 `.git/` 也算内容。请新建专用文件夹，保留原文件。安装包见[项目发行页](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/releases)，请选 Studio 对应平台的版本。
+桌面 App 建站可以离线完成，无需安装 Node.js、Git 或注册托管账号。选择空目录时，隐藏文件和已有的 `.git/` 也算内容。请新建专用文件夹，保留原文件。安装包见[项目发行页](https://github.com/iWangJiaxiang/WonderShine/releases)，请选 Studio 对应平台的版本。
 
 以下功能以 main 分支为准。已发行的旧版 App 如无新建入口，请使用本地 Web 版。
 
@@ -35,7 +35,7 @@ Setup 默认选择 3，指定一个可写的空目录，或在已有目录下指
 4. [写第一篇文章](studio-first-article.md)。先保存草稿，确认内容和日期后再设为已发布。文件写入、Git 推送和网站上线分别确认。
 5. 在「工具与帮助 → 使用指南」复制[首次部署提示词](ai-deployment.md)，让 AI 编程助手打开刚才的博客目录。它会指导你确认源码可见性、注册账号、配置仓库和托管。没有域名时可用平台分配的根域名，上线前把 `https://blog.invalid` 改成该网址。
 
-**到这里就已完成初始化。** 想自行预览时，在博客目录运行 `npm run theme:install` 和 `npm run dev`。请保留生成的锁文件。中途退出后可以重开原工作区。中断导致文件不完整时，请保留原目录并换空目录重试。遇到问题可在[项目社群与反馈](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/issues)提供脱敏信息。
+**到这里就已完成初始化。** 想自行预览时，在博客目录运行 `npm run theme:install` 和 `npm run dev`。请保留生成的锁文件。中途退出后可以重开原工作区。中断导致文件不完整时，请保留原目录并换空目录重试。遇到问题可在[项目社群与反馈](https://github.com/iWangJiaxiang/WonderShine/issues)提供脱敏信息。
 
 新站使用精简导航时，首页横幅默认跟随站名和简介。Studio 保存站点信息时只更新仍与原值一致的横幅文字，保留自定义 HTML。需要完全独立编辑时，可将 `config.toml` 中 `[extra.top.banner_left]` 下的 `follow_site_info` 设为 `false`。
 
