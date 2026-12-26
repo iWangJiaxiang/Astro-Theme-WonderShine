@@ -161,6 +161,30 @@ export async function checkBrowser(options = demo) {
         await page.keyboard.press('Enter');
         await page.keyboard.press('Enter');
         assert.ok(await page.$(trigger + ':focus'), 'The close button also returns focus');
+        const shortcuts = await page.evaluate(() => {
+          const enabled = GLOBAL_CONFIG.keyboard;
+          const toggle = document.createElement('button');
+          toggle.id = 'consoleKeyboard';
+          const input = document.createElement('input');
+          document.body.append(toggle, input);
+          GLOBAL_CONFIG.keyboard = true;
+          function dispatch(target, key, options = {}) {
+            const event = new KeyboardEvent('keydown', {key, shiftKey: true, bubbles: true, cancelable: true, ...options});
+            return target.dispatchEvent(event);
+          }
+          const defaults = [dispatch(toggle, 'K')];
+          wjx.keyboardToggle();
+          defaults.push(dispatch(input, 'K'), dispatch(toggle, 'K', {isComposing: true}), dispatch(toggle, 'K'));
+          const pressed = toggle.getAttribute('aria-pressed');
+          let search;
+          toggle.addEventListener('keydown', event => { search = wjx.shiftShortcut(event); }, {once: true});
+          dispatch(toggle, 'S');
+          GLOBAL_CONFIG.keyboard = enabled;
+          toggle.remove();
+          input.remove();
+          return {defaults, pressed, search};
+        });
+        assert.deepEqual(shortcuts, {defaults: [true, true, true, false], pressed: 'false', search: 's'});
         console.log('PASS: keyboard dashboard entry, focus wrap and return; missing article views render a static placeholder.');
       }
       if (options === demo && ['home', 'chinese'].includes(name)) {

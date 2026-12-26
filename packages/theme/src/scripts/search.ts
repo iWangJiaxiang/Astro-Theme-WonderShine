@@ -2,7 +2,7 @@ import {createProvider, searchMatches, SearchSession, type SearchConfig, type Se
 
 type SearchWindow = Window & {
   GLOBAL_CONFIG?: {search?: SearchConfig};
-  wjx?: {shiftShortcut: (event: KeyboardEvent) => string | undefined};
+  wjx?: {shiftShortcut?: (event: KeyboardEvent) => string | undefined};
   selectTextNow?: string;
   rm?: {hideRightMenu?: () => void};
 };
@@ -123,7 +123,7 @@ function initSearch(dialog: HTMLDialogElement) {
     links[index].focus();
   });
   document.addEventListener('keydown', event => {
-    if (host.wjx?.shiftShortcut(event) !== 's') return;
+    if (host.wjx?.shiftShortcut?.(event) !== 's') return;
     event.preventDefault();
     open(window.getSelection()?.toString() || '');
   }, {signal: listeners.signal});

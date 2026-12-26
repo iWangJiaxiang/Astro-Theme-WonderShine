@@ -799,16 +799,18 @@ window.addEventListener('keydown', event => {
         btf.snackbarShow('开发者模式已打开，请遵循GPL协议', false, 3000);
         return;
     }
-    if (wjx.isEditing(event)) return;
+    if (!wjx.isEditing || wjx.isEditing(event)) return;
     if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey &&
         event.key.toLowerCase() === 'c' && GLOBAL_CONFIG.rightMenuEnable &&
-        window.selectTextNow && window.rm?.rightmenuCopyText) {
+        window.rm?.rightmenuCopyText) {
+        const selection = window.getSelection()?.toString();
+        if (!selection) return;
         event.preventDefault();
-        rm.rightmenuCopyText(window.selectTextNow, GLOBAL_CONFIG.copy.success);
+        rm.rightmenuCopyText(selection, GLOBAL_CONFIG.copy.success);
         return;
     }
     if (!wjx_keyboard) return;
-    const action = legacyShortcuts.get(wjx.shiftShortcut(event));
+    const action = legacyShortcuts.get(wjx.shiftShortcut?.(event));
     if (!action) return;
     event.preventDefault();
     action();
