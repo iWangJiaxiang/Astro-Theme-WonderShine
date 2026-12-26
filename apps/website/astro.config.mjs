@@ -1,7 +1,7 @@
 import { defineConfig } from 'astro/config';
-import { siteOptions, websiteRoot } from '../public-sites.mjs';
+import { websiteOptions } from '../public-sites.mjs';
 
 export default defineConfig({
-  ...siteOptions(websiteRoot),
+  ...websiteOptions,
   trailingSlash: 'always',
 });
