@@ -350,7 +350,13 @@ try {
   await writeFile(base + '/site/' + path, '+++\ntitle="Regression story"\ndate=2026-10-24\n[taxonomies]\ntags=[]\ncategories=[]\n+++\nOriginal body\n');
  await page.goto(origin,{waitUntil:'networkidle0'});await page.type('[name=username]','owner');await page.type('[name=password]','studio-browser-test-2026');await click('进入创作中心');await waitText('今天，写点什么？');
  const stored=await page.evaluate(async path=>{const d=await(await fetch('/api/document?path='+encodeURIComponent(path))).json();localStorage.setItem('studio-draft:password:owner:'+path,JSON.stringify({body:'Recovered writing\n',values:{title:'Regression story',draft:false},baseline:{title:'Regression story',draft:false},originalBody:d.body,revision:d.revision}));return d},path);
- await click('文章');await waitText('Regression story');await page.evaluate(()=>[...document.querySelectorAll('.content-row')].find(b=>b.innerText.includes('Regression story')).click());await page.waitForSelector('.markdown-source');
+  await click('文章');
+  await heading('文章');
+  // The dashboard can show the same title while the article library is loading.
+  await page.locator(`.content-library .content-row[data-path="${path}"]`)
+    .filter(row => row.innerText.includes('Regression story'))
+    .click();
+  await page.waitForSelector('.markdown-source');
  if(await page.$eval('.metadata-card [role=switch]',e=>e.getAttribute('aria-checked') === 'true'))failures.push('existing document without draft incorrectly marked draft');
  await click('可视化编辑');await page.waitForSelector('.vditor-ir [contenteditable=true]');await click('恢复草稿');
  if(await page.$('.markdown-source')){assert.match(await page.$eval('.markdown-source',e=>e.value),/Recovered writing/);await click('可视化编辑');await page.waitForSelector('.vditor-ir [contenteditable=true]')}
