@@ -110,7 +110,7 @@ jobs:
       - uses: ./.github/actions/studio-browser
         id: chrome
       - if: matrix.suite == 'components'
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: node apps/studio/tests/browser/react-lifecycle.mjs
       - if: "!cancelled() && steps.chrome.outcome == 'success' && matrix.suite == 'components'"
         timeout-minutes: 5

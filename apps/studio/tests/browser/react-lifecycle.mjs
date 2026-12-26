@@ -14,6 +14,10 @@ import { build } from 'esbuild';
 import puppeteer from 'puppeteer-core';
 import { fileURLToPath } from 'node:url';
 
+const started = performance.now();
+process.once('exit', code => {
+  console.log(`React lifecycle process exited with ${code} after ${Math.round(performance.now() - started)} ms`);
+});
 const studio = fileURLToPath(new URL('../../', import.meta.url));
 const fixture = await build({
   stdin: {
@@ -95,9 +99,8 @@ try {
       await context.close();
     }
   }));
-  for (const result of results) {
-    if (result.status === 'rejected') throw result.reason;
-  }
+  const failures = results.filter(result => result.status === 'rejected').map(result => result.reason);
+  if (failures.length) throw new AggregateError(failures, 'Studio settings or translation checks failed');
 
   const page = await browser.newPage(), errors = [], warnings = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -146,5 +149,9 @@ try {
   for (let i=1; i<=5; i++) { await page.click('#ref-parent'); await page.waitForFunction(i=>document.querySelector('#ref-parent')?.textContent === 'true:'+i,{},i); }
   assert.deepEqual(errors, []);
   assert.deepEqual(warnings, []);
-  console.log('PASS: React StrictMode replay, prop updates, async guards, real unmount/remount and abandoned Suspense renders.');
-} finally { await browser.close(); }
+} finally {
+  console.time('Closing Chrome');
+  await browser.close();
+  console.timeEnd('Closing Chrome');
+}
+console.log('PASS: React StrictMode replay, prop updates, async guards, real unmount/remount and abandoned Suspense renders.');

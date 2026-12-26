@@ -540,14 +540,15 @@ jobs:
           path: ${{ env.STUDIO_ARTIFACT_PATH }}
       - name: Select upload tools
         run: sudo xcode-select --switch "$DEVELOPER_DIR"
-      - name: Upload signed build and check TestFlight processing
-        run: |
-          node apps/studio/scripts/release/testflight.mjs
-          node apps/studio/scripts/release/testflight-status.mjs
-        env:
+      - name: Upload the signed build once
+        run: node apps/studio/scripts/release/testflight.mjs
+        env: &apple_upload_credentials
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+      - name: Confirm processing of the exact uploaded build
+        run: node apps/studio/scripts/release/testflight-status.mjs
+        env: *apple_upload_credentials
 
   macos-testflight:
     needs: [prepare, verify, macos-store]
