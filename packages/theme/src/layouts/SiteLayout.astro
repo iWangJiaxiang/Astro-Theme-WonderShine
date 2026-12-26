@@ -107,7 +107,6 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   {feedScopes.map(scope => discoveryFilenames(scope.names).map(name => (
     <link
       rel="alternate"
-      hreflang={lang}
       type={name === 'atom.xml' ? 'application/atom+xml' : 'application/rss+xml'}
       title={name === 'rss.xml' ? scope.title : `${scope.title} - ${t(name.slice(0, -4), lang, site, 'activity')}`}
       href={scope.base + name}
