@@ -313,6 +313,9 @@ async function session(binary, kind, tag, body) {
         })));
       }
       const result = await command('POST', sid + '/execute/async', { script: '(' + measure + ')(...arguments)', args: [{ name, ...input }] });
+      if (result.error || ['editor-save','media-list','workspace-status'].includes(name)) {
+        console.log('COUNTS', name, JSON.stringify(await call(() => window.studioPerformance.nativeRequests)));
+      }
       assert.ok(!result.error, result.error);
       console.log(tag, name, result.ms + ' ms');
       return result;
