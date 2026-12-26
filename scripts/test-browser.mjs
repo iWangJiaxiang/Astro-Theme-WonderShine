@@ -212,30 +212,36 @@ export async function checkBrowser(options = demo) {
             await subscriptionPage.waitForFunction(() => !document.querySelector('#loading-box .loading-bg') || getComputedStyle(document.querySelector('#loading-box .loading-bg')).visibility === 'hidden', {polling:100});
             await subscriptionPage.screenshot({path:path.join(screenshots, 'blog-subscriptions.png')});
           }
+        } finally { await subscriptionPage.close(); }
 
-          await subscriptionPage.setViewport({width: prefix ? 390 : 320, height: 844, isMobile: true, hasTouch: true});
-          await subscriptionPage.goto(origin + route, {waitUntil: 'networkidle0'});
+        // Enable touch before the first navigation. Switching modes on a loaded page triggers a reload.
+        const mobilePage = await browser.newPage();
+        try {
+          await mobilePage.setViewport({width: prefix ? 390 : 320, height: 844, isMobile: true, hasTouch: true});
+          await mobilePage.goto(origin + route, {waitUntil: 'networkidle0'});
+          await mobilePage.waitForSelector('#loading-box .loading-bg', {hidden: true});
           const wechatPath = prefix + '/wechat/';
-          assert.equal(await subscriptionPage.$eval('#card-wechat', card => card.pathname), wechatPath);
-          await subscriptionPage.$eval('#card-wechat', async card => {
+          assert.equal(await mobilePage.$eval('#card-wechat', card => card.pathname), wechatPath);
+          await mobilePage.$eval('#card-wechat', async card => {
             await document.fonts.ready;
             card.scrollIntoView({behavior: 'instant', block: 'center'});
           });
-          await subscriptionPage.waitForNetworkIdle();
-          const cardFits = await subscriptionPage.$eval('#card-wechat', card => {
+          await mobilePage.waitForSelector('#page-header.nav-fixed');
+          const cardFits = await mobilePage.$eval('#card-wechat', card => {
             const bounds = card.getBoundingClientRect();
             const center = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
             return card.contains(center) && bounds.height >= 44 && bounds.left >= 0 && bounds.right <= innerWidth
               && card.scrollWidth <= card.clientWidth && !card.querySelector('img, picture');
           });
           assert.ok(cardFits, route + ' mobile subscription link must be visible and tappable');
-          await subscriptionPage.screenshot({path: path.join(screenshots, 'blog-' + name + '-wechat-mobile.png')});
-          await subscriptionPage.tap('#card-wechat');
-          await subscriptionPage.waitForFunction(expected => location.pathname === expected, {polling: 100}, wechatPath);
-          await subscriptionPage.waitForSelector('.wechatOA-name', {visible: true});
-          assert.ok(await subscriptionPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          await mobilePage.screenshot({path: path.join(screenshots, 'blog-' + name + '-wechat-mobile.png')});
+          await mobilePage.tap('#card-wechat');
+          await mobilePage.waitForFunction(expected => location.pathname === expected, {polling: 100}, wechatPath);
+          await mobilePage.waitForFunction(() => document.querySelector('.wechatOA-name')?.checkVisibility(), {polling: 100});
+          assert.ok(await mobilePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
           console.log('PASS: mobile subscription link opens ' + wechatPath);
-        } finally { await subscriptionPage.close(); }
+        } finally { await mobilePage.close(); }
+
         const thread = prefix + '/threads/11111111-2222-4333-8444-555555555555/';
         const timeline = prefix + '/timeline/';
         const menu = '#nav .menus_item > a[href="' + prefix + '/threads/"]';
