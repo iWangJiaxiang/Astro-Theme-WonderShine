@@ -151,7 +151,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        diagnostic: [wait, motion, jit]
+        diagnostic: [snapshot]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:

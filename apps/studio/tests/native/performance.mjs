@@ -304,10 +304,10 @@ async function session(binary, kind, tag, body) {
     async function step(name, input) {
       console.log('Starting', tag, name);
       if (name === 'article-list') {
-        if (process.env.DIAGNOSTIC === 'wait') await delay(10000);
-        if (process.env.DIAGNOSTIC === 'motion') await call(() => document.documentElement.style.setProperty('--studio-page-transition', ' '));
+        await call(() => { document.startViewTransition = undefined; });
+
         console.log(await call(() => ({
-          agent: navigator.userAgent,
+          agent: navigator.userAgent, platform: navigator.platform, snapshots: !!document.startViewTransition,
           motion: getComputedStyle(document.documentElement).getPropertyValue('--studio-page-transition'),
           links: Array.from(document.querySelectorAll('#studio-navigation button'), item => item.textContent).slice(0,12),
         })));
