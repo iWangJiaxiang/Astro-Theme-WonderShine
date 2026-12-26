@@ -201,7 +201,7 @@ try {
    };
  `);
  run(['run', 'build'], site, { ...process.env, WONDERSHINE_MODE: 'server' });
- const { publishSite } = await import(pathToFileURL(path.join(site, 'node_modules/@wondershine/theme/dist/publish.mjs')));
+ const { publishSite, isEdgeOneCacheablePath } = await import(pathToFileURL(path.join(site, 'node_modules/@wondershine/theme/dist/publish.mjs')));
  const { default: handle } = await import(pathToFileURL(path.join(site, '.edgeone/cloud-functions/ssr-node/handler.js')));
  const request = (url, headers = {}) => handle({ url, method: 'GET', headers: { host: 'blog.example', ...headers } });
  const store = new Map();
@@ -210,7 +210,7 @@ try {
  const unavailable = await request('/');
  assert.equal(unavailable.status, 503);
  assert.equal(unavailable.headers.get('cache-control'), 'no-store');
- const options = { root: site, store };
+ const options = { root: site, store, isCacheable: isEdgeOneCacheablePath };
  const draft = path.join(site, 'content/articles/hidden.md');
  await writeFile(draft, '+++\ndate = "2020-01-01"\ndraft = true\n+++\nUnpublished text');
  const bundle = path.join(site, 'content/articles/welcome');
@@ -220,7 +220,14 @@ try {
  await writeFile(path.join(bundle, 'main.js'), '/* bundle */');
  await writeFile(path.join(bundle, 'module.mjs'), 'export default 1;');
  await writeFile(path.join(uploads, 'main.js'), '/* bundle */');
+ const preview = path.join(uploads, 'preview[1].txt');
+ await writeFile(preview, 'First preview');
  await publishSite(options);
+ const uncached = await request('/uploads/preview[1].txt');
+ assert.equal(uncached.status, 200);
+ assert.equal(uncached.headers.get('cache-control'), 'no-store');
+ assert.equal(uncached.headers.get('eo-cdn-cache-control'), 'no-store');
+ assert.equal(await uncached.text(), 'First preview');
  for (const [url, expectedType] of [
    ['/articles/welcome/style.css', /^text\/css\b/],
    ['/articles/welcome/main.js', /^(text|application)\/javascript\b/],
@@ -251,9 +258,18 @@ try {
    assert.match(article, /href="\/js\/abstract\/local\.js"/);
  }
  assert.equal(globalThis.blogReads.filter(key => key.startsWith('bodies/')).length, 1);
- const unchanged = await publishSite(options);
+ // Older publishers could leave a queue that EdgeOne would never confirm.
+ const legacy = JSON.parse(store.get('publish-state'));
+ legacy.pending = ['/notes/*', '/old:entry/', '/uploads/preview[1].txt'];
+ store.set('publish-state', JSON.stringify(legacy));
+ const unchanged = await publishSite({
+   ...options,
+   invalidate() { assert.fail('Uncacheable paths should not trigger a purge'); },
+ });
+ assert.deepEqual(JSON.parse(store.get('publish-state')).pending, []);
  assert.equal(unchanged.rendered, 0);
  assert.equal(unchanged.uploaded, 0);
+ await writeFile(preview, 'Second preview');
  await appendFile(path.join(site, 'content/articles/older.md'), '\n\n<!-- more -->\n\nUpdated after deployment.');
  const first = store.get('current');
  const broken = {
@@ -268,10 +284,12 @@ try {
    invalidate(paths) {
      assert.ok(paths.includes('/articles/older/'));
      assert.ok(paths.includes('/'));
+     assert.ok(!paths.includes('/uploads/preview[1].txt'));
      assert.ok(!paths.includes('/zh-CN/'));
    },
  });
  assert.equal(retry.uploaded, 0);
+ assert.equal(await (await request('/uploads/preview[1].txt')).text(), 'Second preview');
  assert.match(await (await request('/articles/older/')).text(), /Updated after deployment/);
 
  // A folder can group visible chapters without publishing its own page or metadata.

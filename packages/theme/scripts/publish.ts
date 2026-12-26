@@ -13,6 +13,7 @@ import { renderSitemap } from '../src/lib/sitemap';
 import type { Publication } from '../src/runtime/reader';
 import type { ContentAsset, Document, Site } from '../src/lib/types';
 import { digest, publicContent, publicationSettings } from './publication-content';
+export { isEdgeOneCacheablePath } from '../src/runtime/edgeone-cache';
 
 export interface PublishOptions {
   root?: string;
@@ -21,6 +22,8 @@ export interface PublishOptions {
     set(key: string, value: string | ArrayBuffer): Promise<unknown>;
   };
   invalidate?: (paths: string[]) => Promise<void>;
+  /** Match the adapter's response cache policy, including when retrying a purge. */
+  isCacheable?: (pathname: string) => boolean;
 }
 
 // Only the publisher needs the previous hashes and outstanding invalidations.
@@ -161,7 +164,7 @@ function generatedFiles(site: Site) {
 }
 
 /** Run once per trusted Git revision, with one writer per production store. */
-export async function publishSite({ root = process.cwd(), store, invalidate }: PublishOptions) {
+export async function publishSite({ root = process.cwd(), store, invalidate, isCacheable }: PublishOptions) {
   const { site, visible, rendered } = await publicContent(path.resolve(root));
   const { config, localizedData, languages, defaultLanguage } = site;
   const [publication, state, active, media] = await Promise.all([
@@ -314,17 +317,21 @@ export async function publishSite({ root = process.cwd(), store, invalidate }: P
       }
     }
   }
-  const next: PublishState = { revision, objects: [...objects], routes, documents, pending: [...pending] };
-  if (changed) {
-    await store.set('indexes/' + revision, index);
+  // An older publisher may have queued paths the adapter cannot purge.
+  // Filter the combined queue even when retrying an unchanged revision.
+  const paths = [...pending];
+  const targets = invalidate && isCacheable ? paths.filter(isCacheable) : paths;
+  const next: PublishState = { revision, objects: [...objects], routes, documents, pending: targets };
+  if (changed) await store.set('indexes/' + revision, index);
+  if (changed || targets.length !== paths.length) {
     await store.set('publish-state', JSON.stringify(next));
   }
   if (active !== revision) await store.set('current', revision);
   // Keep the invalidation list until the CDN confirms it. A retry can finish
   // after a failed purge or pointer write without uploading the content again.
-  if (invalidate && pending.size) {
-    await invalidate([...pending]);
+  if (invalidate && targets.length) {
+    await invalidate(targets);
     await store.set('publish-state', JSON.stringify({ ...next, pending: [] }));
   }
-  return { revision, rendered, uploaded, invalidated: invalidate ? pending.size : 0 };
+  return { revision, rendered, uploaded, invalidated: invalidate ? targets.length : 0 };
 }

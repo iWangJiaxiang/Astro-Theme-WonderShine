@@ -1,5 +1,5 @@
 import { getStore } from '@edgeone/pages-blob';
-import { publishSite } from '@wondershine/theme/publish';
+import { isEdgeOneCacheablePath, publishSite } from '@wondershine/theme/publish';
 
 function required(name) {
   const value = process.env[name]?.trim();
@@ -53,5 +53,5 @@ async function invalidate(paths) {
   }
 }
 
-const result = await publishSite({ store, invalidate });
+const result = await publishSite({ store, invalidate, isCacheable: isEdgeOneCacheablePath });
 console.log(JSON.stringify(result));

@@ -30,13 +30,14 @@
    | Actions Variables | `EDGEONE_PROJECT_ID`、`EDGEONE_ORIGIN` | 项目 ID 和完整 HTTPS 源，如 `https://blog.example.com` |
    | Actions Secrets | `EDGEONE_API_TOKEN` | 仅供发布任务写入 Pages Blob |
 
-4. 为项目启用 Pages Blob。先确认页面与附件路径没有适配器会跳过的模式字符 `*`、`:`、`[`、`]`，再在 Actions 手动运行一次 **Publish blog content** 写入首个版本。然后用 Pages 的 Astro 适配器构建 `npm run build`，部署 `.edgeone/`。函数通过项目身份读取 `wondershine-blog`，不需要 Git 凭据。首次同步前请求会收到不可缓存的 503。
+4. 为项目启用 Pages Blob，在 Actions 手动运行一次 **Publish blog content** 写入首个版本。然后用 Pages 的 Astro 适配器构建 `npm run build`，部署 `.edgeone/`。函数通过项目身份读取 `wondershine-blog`，不需要 Git 凭据。首次同步前请求会收到不可缓存的 503。
 5. 给原有全站构建和 Pages 自动部署设置路径过滤，跳过只改 `content/**`、`data*.toml`、`public/uploads/**` 的提交。若托管平台无法按路径过滤，关闭自动构建，用独立部署流水线更新代码。配置、语言包、装备图片、`static/` 和其余 `public/` 文件变更需重新部署并再同步一次。保留 `npm run dev` 本地预览。
 
 **验证** 在同一域名连续请求同一篇文章，检查 CDN 命中和函数调用日志。改正文后确认只有同步任务运行，日志里的 `rendered`、`uploaded`、`invalidated` 分别表示重新处理的 Markdown 数、上传的内容对象数和刷新的 URL 数。修改配置可能刷新全站。不要给全站设置覆盖主题响应头的强制缓存规则。
 
 ## 一致性和用量
 
+- EdgeOne 适配器无法精确刷新路径中含有 `*`、`:`、`[`、`]` 的地址。这些页面和附件仍可访问，但每次请求都会回源。已有站点升级时，先部署新版云函数，再更新 `scripts/publish-edgeone.mjs` 并重跑同步。同步会移除旧队列里的此类地址。若 CDN 已缓存这些地址，需在控制台清理旧缓存或等它过期。
 - 同步仍需扫描源文件、校验引用和生成订阅源。CI 可以复用 `.astro/wondershine/markdown.json`，只重算变化的正文及链接目标发生变化的正文。只使用可信分支的缓存。草稿和未来文章不进入公开版本，定时文章到期后需要再次同步。
 - 每次回源都校验版本指针。同一函数实例复用当前版本索引，最多缓存 8 篇较短的正文。正文按内容摘要读取，改稿后会使用新键。附件和订阅源支持 `ETag`，命中时返回 304，跳过文件读取。
 - 发布时同一份附件只读一次，多语言路径共用存储对象。函数不克隆 Git，不编译 Markdown，不进行封面取色和文章图片转码。图片沿用原图，可在 CDN 配置图片优化。
@@ -55,6 +56,7 @@
 | 发布端 `store.get(key)` | 强一致读取字符串，不存在时返回 `null` |
 | 发布端 `store.set(key, value)` | 原子写入字符串或 ArrayBuffer。只有 `current` 和 `publish-state` 可变 |
 | 发布端 `invalidate(paths)` | 可选。收到站内路径数组，刷新失败时抛错。省略则等缓存自然过期 |
+| 发布端 `isCacheable(pathname)` | 可选。仅将返回 `true` 的路径传给 `invalidate`，包括失败重试。必须与运行端的缓存策略一致 |
 | 运行端 `source.mjs` 导出的 `read(key)` | 强一致读取 `current`，索引和正文返回字符串，`files/` 可返回流或 ArrayBuffer。缺失返回 `null` |
 
 示例使用平台的私有对象存储，按实际 SDK 替换 `bucket`。只允许服务器访问存储，密钥不进入浏览器。
