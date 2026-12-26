@@ -113,11 +113,13 @@ export class TranslationService {
     let translated = { ...fields };
     if (ai) {
       translated = client?.document ?? await translateFields(fields, target.sourceLanguage, input.language, this.settings!, this.fetcher, signal);
-      if (!fields.title) translated.title = '';
-      if (!fields.description) translated.description = '';
-      if (!fields.body) translated.body = '';
-      if (fields.title.trim() && !translated.title.trim()) throw new StudioError(502, '翻译服务返回了不完整结果，请重试');
-      if (fields.body.trim() && !translated.body.trim()) throw new StudioError(502, '翻译服务返回了不完整结果，请重试');
+      for (const key of ['title', 'description', 'body'] as const) {
+        if (!fields[key].trim()) {
+          translated[key] = fields[key];
+        } else if (!translated[key].trim()) {
+          throw new StudioError(502, '翻译服务返回了不完整结果，请重试');
+        }
+      }
     }
     const removedTaxonomies = Object.keys(metadata.taxonomies || {}).filter(name => !names.has(name)).map(name => ['taxonomies', name]);
     const bundle = articleBundle(target.path, metadata.path);

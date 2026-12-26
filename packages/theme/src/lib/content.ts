@@ -8,6 +8,7 @@ import { themePath } from './theme-paths';
 import { parse } from 'smol-toml';
 import { parseTOML, ParseError } from 'toml-eslint-parser';
 import { dateParts, normalizedDate } from './date-parts';
+import { readDocumentHeader } from './document-header';
 import { renderMarkdown, type MarkdownContext } from './markdown';
 import { slugify } from './slugify';
 import { canonicalPath, safePathSegment, stripDatePrefix } from './content-paths';
@@ -35,25 +36,17 @@ function checkLiteralDates(header: string): void {
 }
 
 export function parseFrontmatter(source: string, filename = 'document'): { data: DataRecord; body: string } {
-  const normalized = source.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-  const opening = /^\+\+\+[ \t]*\n/.exec(normalized);
-  if (!opening) throw new Error(`Expected TOML frontmatter in ${filename}`);
-  const delimiters = /^\+\+\+[ \t]*(?:\n|$)/gm;
-  delimiters.lastIndex = opening[0].length;
-  let firstError: unknown;
-  for (const delimiter of normalized.matchAll(delimiters)) {
-    const header = normalized.slice(opening[0].length, delimiter.index);
-    try {
-      checkLiteralDates(header);
-      const data = parse(header);
-      return { data, body: normalized.slice(delimiter.index + delimiter[0].length) };
-    } catch (error) {
-      // A delimiter line can also be part of a multiline TOML string.
-      firstError ??= error;
-    }
+  const document = readDocumentHeader(source.replace(/\r\n/g, '\n'));
+  if (document.issue === 'opening') throw new Error(`Expected TOML frontmatter in ${filename}`);
+  if (document.issue === 'closing') throw new Error(`Expected closing TOML frontmatter delimiter in ${filename}`);
+  try {
+    if (document.issue === 'invalid') throw document.error;
+    checkLiteralDates(document.header);
+    return { data: document.metadata, body: document.body };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`Invalid TOML frontmatter in ${filename}: ${detail}`);
   }
-  if (firstError instanceof Error) throw new Error(`Invalid TOML frontmatter in ${filename}: ${firstError.message}`);
-  throw new Error(`Expected closing TOML frontmatter delimiter in ${filename}`);
 }
 
 async function readToml(filename: string, optional = false): Promise<DataRecord> {
