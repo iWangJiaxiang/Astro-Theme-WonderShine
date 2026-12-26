@@ -2,7 +2,7 @@ import { answerStudioPrompt } from './studio-prompts.mjs';
 import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 import {withExtraPage} from './ux-extra-page.mjs';
-import { openMobileMenu } from './ux-capture.mjs';
+import { openMobileMenu } from './navigation-accessibility.mjs';
 import {clickButton} from './ux-workspace.mjs';
 
 export async function captureExtraSettings(options) {

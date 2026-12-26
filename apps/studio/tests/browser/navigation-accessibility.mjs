@@ -12,6 +12,18 @@ async function openMore(page) {
   await page.waitForSelector('.more-page h1', { visible: true });
 }
 
+export async function openMobileMenu(page, width = 390, height = 844) {
+  // A focused editor replaces the dock with writing tools on small screens.
+  await page.evaluate(() => document.querySelector('.markdown-source:focus')?.blur());
+  await page.setViewport({ width, height, deviceScaleFactor: 1 });
+  await waitForMobileNavigation(page);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.waitForSelector('.mobile-tabbar:not([data-collapsed]) .mobile-menu', { visible: true });
+  await page.focus('.mobile-menu');
+  await page.keyboard.press('Enter');
+  await openMore(page);
+}
+
 async function assertFocusedControl(page, selector) {
   const state = await page.$eval(selector, node => {
     const rect = node.getBoundingClientRect();
@@ -287,11 +299,7 @@ async function checkTouchNavigation(page, screenshots) {
 export async function checkNavigationAccessibility({ page, screenshots }) {
   for (const [width, height] of [[320, 568], [320, 844], [390, 844], [760, 844]]) {
     const imageSize = height === 844 ? String(width) : `${width}x${height}`;
-    await page.setViewport({ width, height, deviceScaleFactor: 1 });
-    await waitForMobileNavigation(page);
-    await page.focus('.mobile-menu');
-    await page.keyboard.press('Enter');
-    await openMore(page);
+    await openMobileMenu(page, width, height);
     await page.waitForFunction(() => document.activeElement?.matches('.more-page h1'));
     await assertFocusedControl(page, '.more-page h1');
     assert.equal(await page.$('dialog[open], .sidebar-backdrop'), null);

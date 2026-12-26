@@ -71,6 +71,15 @@ jobs:
           STUDIO_UX_CAPTURE: '1'
           STUDIO_UX_GROUP: ${{ inputs.studio_ux_group }}
           STUDIO_UX_EXTRA: ${{ inputs.studio_ux_extra && '1' || '0' }}
+      - name: Save the failing step and report separately from full-page screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: studio-ux-diagnostics
+          path: |
+            apps/studio/test-results/ux-capture/failure.*
+            apps/studio/test-results/ux-capture/report.json
+          retention-days: 7
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:

@@ -1,10 +1,12 @@
 import { acceptStudioConfirmations } from './studio-prompts.mjs';
+import { checkWithCleanup } from '../check-with-cleanup.mjs';
 import assert from 'node:assert/strict';
 import { prepareUxVariants, captureUxVariants } from './ux-variants.mjs';
 import { captureKeyboard } from './ux-keyboard.mjs';
 import { captureSessionStates } from './ux-session-states.mjs';
 import { captureWorkspace } from './ux-workspace.mjs';
-import { uxViewports, prepareCapture, captureEvidence, openMobileMenu } from './ux-capture.mjs';
+import { uxViewports, prepareCapture, captureEvidence } from './ux-capture.mjs';
+import { openMobileMenu } from './navigation-accessibility.mjs';
 import { auditViewports } from './audit-viewports.mjs';
 import { prepareBrowserFixture } from './site-fixture.mjs';
 import { hashPassword } from '../../server/password.ts';
@@ -33,7 +35,7 @@ const origin = `http://127.0.0.1:${port}`;
 const server = spawn(process.execPath, ['dist/server.mjs'], {cwd: studio, env:{...process.env, STUDIO_ORIGIN: origin, STUDIO_HOST:'127.0.0.1', PORT:String(port), STUDIO_SITE_ROOT:join(base,'site'), STUDIO_STATE:'file', STUDIO_STATE_DIR:join(base,'state'), STUDIO_GIT_URL:'', STUDIO_GIT_WORKSPACE:'', STUDIO_ADMIN_USER:'owner', STUDIO_ADMIN_PASSWORD_HASH:await hashPassword('studio-form-test-2026'), STUDIO_SESSION_SECRET:randomBytes(32).toString('hex')},stdio:['ignore','pipe','pipe']});
 let logs='', browser; server.stderr.on('data',c=>logs+=c);
 const records=[], errors=[];
-try {
+async function auditForms() {
  for(let i=0;i<100;i++){try{if((await fetch(origin+'/api/auth/config')).ok)break;}catch{} if(i===99)throw new Error(logs);await new Promise(r=>setTimeout(r,100));}
  browser=await puppeteer.launch({headless:true,...(uxCapture ? {args:['--lang=zh-CN']} : {}),executablePath:process.env.STUDIO_TEST_BROWSER||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
  const page=await browser.newPage(); page.setDefaultTimeout(15000);
@@ -92,7 +94,15 @@ try {
     if (title) {
       const bounds = header.getBoundingClientRect();
       const text = title.getBoundingClientRect();
-      if (document.querySelector('.mobile-tabbar')?.hidden) {
+      const search = header.querySelector('.search-box:not(.collapsed-search)');
+      if (search && matchMedia('(max-width: 1024px)').matches) {
+        // The open search field takes the title's space on compact headers.
+        const field = search.getBoundingClientRect();
+        if (getComputedStyle(title).clipPath === 'none' || !field.width ||
+            field.left < bounds.left - 1 || field.right > bounds.right + 1) {
+          bad.push({ type: 'header-search-overlap', left: field.left, right: field.right });
+        }
+      } else if (document.querySelector('.mobile-tabbar')?.hidden) {
         const leading = header.querySelector('.topbar-back').getBoundingClientRect();
         const trailing = header.querySelector('.topbar-actions').getBoundingClientRect();
         const gap = parseFloat(getComputedStyle(header).columnGap);
@@ -440,20 +450,38 @@ try {
  await writeFile(join(screenshots,'report.json'),JSON.stringify({...(uxCapture ? {commit:process.env.GITHUB_SHA, fixture:'site-fixture'} : {}),records,errors},null,2));
  console.log(JSON.stringify({measurements:records.length,screenshots:records.filter(r=>r.file).length,issues:records.filter(r=>r.issues.length),errors},null,2));
  if(errors.length||records.some(r=>r.issues.length))throw new Error('Form audit detected layout or browser errors; see report.json');
-} catch (error) {
-  // A second screenshot cannot diagnose a stalled screenshot command.
+}
+
+async function reportFailure(error) {
   console.error(error);
-  if (browser?.connected && !error.message?.includes('Page.captureScreenshot')) {
-    try {
+  try {
+    if (uxCapture) {
+      await writeFile(join(screenshots, 'failure.txt'), String(error?.stack ?? error));
+    }
+    // A second screenshot cannot diagnose a stalled screenshot command.
+    if (browser?.connected && !error?.message?.includes('Page.captureScreenshot')) {
       const page = (await browser.pages()).at(-1);
       if (page) {
         console.error(await page.evaluate(() => document.body.innerText.slice(-2000)));
         await page.screenshot({ path: join(screenshots, 'failure.png') });
       }
-    } catch (captureError) {
-      console.warn('Could not capture the failed browser state', captureError);
     }
+  } catch (captureError) {
+    console.warn('Could not capture the failed browser state', captureError);
   }
   throw error;
 }
-finally{await browser?.close();server.kill('SIGTERM');await new Promise(r=>server.exitCode!==null||server.signalCode?r():server.once('exit',r));await rm(base,{recursive:true,force:true});}
+
+async function stopServer() {
+  if (server.exitCode !== null || server.signalCode) return;
+  const stopped = new Promise(resolve => server.once('exit', resolve));
+  server.kill('SIGTERM');
+  await stopped;
+}
+
+await checkWithCleanup(
+  () => auditForms().catch(reportFailure),
+  () => browser?.close(),
+  stopServer,
+  () => rm(base, { recursive: true, force: true }),
+);

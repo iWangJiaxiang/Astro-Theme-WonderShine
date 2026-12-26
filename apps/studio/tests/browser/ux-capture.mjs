@@ -25,15 +25,6 @@ export async function prepareCapture(page) {
   });
 }
 
-export async function openMobileMenu(page) {
-  await page.setViewport({ width: 390, height: 844 });
-  await page.waitForSelector('.mobile-tabbar:not([hidden])', { visible: true });
-  // Keyboard checks can leave the page scrolled down with a collapsed dock.
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  await page.locator('.mobile-tabbar:not([data-collapsed]) .mobile-menu').click();
-  await page.waitForSelector('.more-page', { visible: true });
-}
-
 export async function captureEvidence(page, directory, name, width) {
   const stem = name + '-' + width;
   const file = stem + '.png';
