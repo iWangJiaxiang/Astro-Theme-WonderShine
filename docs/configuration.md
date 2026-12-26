@@ -230,6 +230,12 @@ compact_paths = ["/about", "/zh-CN/about"]
 
 展开动态时暂停轮播，保持当前封面和配色。桌面端在封面下方额外显示最多 4 篇推荐文章。动态列表或页面回到顶部时恢复轮播。
 
+### 首页公众号订阅
+
+在 `config.toml` 的 `[extra.sidebar.widgets]` 下，把 `{ widget = "wechat" }` 加到 `indexWidget` 数组中。放在 `profile` 后面时，订阅入口显示在作者卡下方。屏幕宽度不超过 1200 像素时，入口移到首页文章列表下方。隐藏侧栏后，入口也会隐藏。
+
+整条卡片都可点击，无需准备封面或翻转图片。链接依次使用 `extra.sidebar.wechat.url`、`extra.subscribe.wechat_url` 和当前语言的 `layout = "wechat"` 页面。二维码仍在公众号页面中配置。没有公众号链接或页面时，卡片显示“订阅”，指向原有的订阅页或订阅源。两者都没有时不显示卡片。
+
 ## 动态与订阅
 
 `/threads/` 展示动态，`/timeline/` 汇合文章与动态。`config.toml` 的 `[extra.activity]` 中 `enable` 默认为 `true`，首页按有效更新时间展示最近的公开动态。关闭后，动态和话题退出公开查询，自动导航入口一并移除，手写菜单需单独调整。

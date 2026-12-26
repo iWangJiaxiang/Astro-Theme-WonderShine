@@ -212,6 +212,21 @@ export async function checkBrowser(options = demo) {
             await subscriptionPage.waitForFunction(() => !document.querySelector('#loading-box .loading-bg') || getComputedStyle(document.querySelector('#loading-box .loading-bg')).visibility === 'hidden', {polling:100});
             await subscriptionPage.screenshot({path:path.join(screenshots, 'blog-subscriptions.png')});
           }
+
+          await subscriptionPage.setViewport({width: prefix ? 390 : 320, height: 844, isMobile: true, hasTouch: true});
+          await subscriptionPage.goto(origin + route, {waitUntil: 'networkidle0'});
+          await subscriptionPage.$eval('#card-wechat', card => card.scrollIntoView({behavior: 'instant', block: 'center'}));
+          const cardFits = await subscriptionPage.$eval('#card-wechat', card => {
+            const bounds = card.getBoundingClientRect();
+            return bounds.height >= 44 && bounds.left >= 0 && bounds.right <= innerWidth
+              && card.scrollWidth <= card.clientWidth && !card.querySelector('img, picture');
+          });
+          assert.ok(cardFits, route + ' mobile subscription link');
+          await subscriptionPage.screenshot({path: path.join(screenshots, 'blog-' + name + '-wechat-mobile.png')});
+          await subscriptionPage.tap('#card-wechat');
+          await subscriptionPage.waitForSelector('.wechatOA-name', {visible: true});
+          assert.equal(new URL(subscriptionPage.url()).pathname, prefix + '/wechat/');
+          assert.ok(await subscriptionPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         } finally { await subscriptionPage.close(); }
         const thread = prefix + '/threads/11111111-2222-4333-8444-555555555555/';
         const timeline = prefix + '/timeline/';
