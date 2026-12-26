@@ -120,6 +120,15 @@ test('internal article references resolve visible translations and reject unsupp
   }
 });
 
+test('references resolve published translations of filenames containing consecutive dots', () => {
+  const original = document('release', { relativePath: 'articles/v1..v2.md' });
+  const translated = document('release-en', { relativePath: 'articles/v1..v2.en.md', lang: 'en' });
+  const site = fixture([original, translated]);
+  assert.equal(internalReference(site, original.relativePath, 'en'), translated);
+  translated.draft = true;
+  assert.equal(internalReference(site, original.relativePath, 'en'), original);
+});
+
 test('routes preserve file aliases, custom pagination and nonempty localized taxonomies', () => {
   const site = fixture([document('one', { aliases: ['/old.html'] }), document('two'), document('three')]);
   site.config.taxonomies[0].paginate_path = 'p';

@@ -279,7 +279,8 @@ export function internalReference(
   lang: string,
   lookup: SourceLookup = path => site.documents.find(doc => doc.relativePath === path && isPublic(doc, site)),
 ): Document | undefined {
-  if (!source || source.includes('..') || source.includes('\\') || !/^(articles\/|collections\/(?!album\/))/.test(source) || !source.endsWith('.md')) return;
+  if (!source || !/^(articles\/|collections\/(?!album\/))/.test(source) || !source.endsWith('.md')) return;
+  if (source.includes('\\') || source.split('/').some(part => !part || part.startsWith('.'))) return;
   const { group, stem } = filenameInfo(source, site.languages, site.defaultLanguage);
   if (stem.endsWith('/_index')) return;
   const languages = [...new Set([lang, site.defaultLanguage, ...site.languages])];

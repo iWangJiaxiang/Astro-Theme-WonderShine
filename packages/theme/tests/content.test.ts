@@ -127,6 +127,31 @@ test('heading anchors remain compatible with existing Chinese URLs and duplicate
   assert.doesNotMatch(result.html, /\{#填坑\}/);
 });
 
+test('headings with authored links retain separate navigable permalinks', () => {
+  for (const label of ['[Guide](/guide/)', '<a href="/guide/">Guide</a>']) {
+    const { html, toc } = renderMarkdown('## Read ' + label, context);
+    assert.equal(toc[0].id, 'read-guide');
+    assert.match(html, /<a href="\/guide\/">Guide<\/a>\s*<a class="heading-anchor" href="#read-guide"/);
+  }
+});
+
+test('explicit heading IDs retain document-wide Markdown references', () => {
+  const { html, toc } = renderMarkdown('## [Guide][docs] {#manual}\n\n## Note[^n] {#note}\n\n[docs]: /guide/\n\n[^n]: More text', context);
+  assert.deepEqual(toc.map(entry => [entry.title, entry.id]), [['Guide', 'manual'], ['Note', 'note']]);
+  assert.match(html, /id="manual"><a href="\/guide\/">Guide<\/a>\s*<a class="heading-anchor" href="#manual"/);
+  assert.match(html, /id="note">Note<sup class="footnote-ref">/);
+  assert.equal(html.match(/class="footnote-backref"/g)?.length, 1);
+});
+
+test('punctuation headings have a usable permalink without renaming other anchors', () => {
+  const result = renderMarkdown('# ???\n\n# Section\n\n# !!!\n\n# Next {#section-1}', {
+    ...context, config: { ...config, headingAliases: { [context.document.path]: { section: 'section-2' } } },
+  });
+  assert.deepEqual(result.toc.map(item => item.id), ['section-3', 'section', '-1', 'section-1']);
+  assert.match(result.html, /id="section-3"><a class="heading-anchor" href="#section-3"/);
+  assert.match(result.html, /id="section-2" class="legacy-anchor"/);
+});
+
 test('shortcodes render outside code while code samples and raw HTML remain intact', () => {
   const result = renderMarkdown('{{ image(img_name="pic.png", width=300, alt="A & B") }}\n\n`{{ image(img_name="literal.png") }}`\n\n```tera\n{{ image(img_name="code.png") }}\n{% if foo %}{{ secrets.TOKEN }}{% endif %}\n```\n\n<iframe src="https://example.org/embed"></iframe>\n\n:smile:', context);
   assert.match(result.html, /max-width:300px/);
@@ -260,6 +285,9 @@ test('Markdown task lists retain disabled checkboxes until a page enables intera
 
 
 test('site-owned heading aliases remain inside headings without duplication', () => {
+  const constructor = renderMarkdown('## Constructor', context);
+  assert.equal(constructor.toc[0].id, 'constructor');
+  assert.doesNotMatch(constructor.html, /legacy-anchor/);
   const ctx={...context,config:{...config,headingAliases:{'/articles/example/':{'new-heading':'old-heading'}}}};
   assert.match(renderMarkdown('## New heading',ctx).html,/<h2[^>]*><span id="old-heading"/);
   assert.equal([...renderMarkdown('# Existing {#old-heading}\n\n## New heading',ctx).html.matchAll(/id="old-heading"/g)].length,1);
