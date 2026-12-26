@@ -206,53 +206,6 @@ img.post-copyright__author_img_front {
     border-radius: 4px;
 }
 
-#post .tag_share .post-meta__tag-list {
-    display: flex;
-    padding: 0;
-    width: 100%;
-    flex-wrap: wrap;
-    flex-direction: row;
-}
-
-#post .tag_share .post-meta__tag-list a {
-    margin-bottom: 8px;
-    margin-right: 8px;
-}
-
-/* 文章标签 */
-#post .tag_share .post-meta__tags {
-    background: var(--wjx-card-bg);
-    border: var(--style-border-always);
-    color: var(--wjx-fontcolor);
-    border-radius: 8px;
-    margin: 0;
-    display: flex;
-    align-items: center;
-    white-space: nowrap;
-    height: 40px;
-    padding: 0px 0.6rem;
-    width: fit-content;
-    font-size: 0.85em;
-    transition: all 0.2s ease-in-out 0s;
-}
-
-#post .tag_share .post-meta__tags:hover {
-    background: var(--wjx-lighttext);
-    box-shadow: var(--wjx-shadow-main);
-    color: var(--wjx-white);
-}
-
-@media screen and (min-width: 1300px) {
-    #post .tag_share .post-meta__tags {
-        background: var(--wjx-card-bg);
-        border: var(--style-border);
-    }
-
-    #post .tag_share .post-meta__tags:hover {
-        border: var(--style-border-hover);
-    }
-}
-
 @media screen and (max-width: 768px) {
     #post .post-copyright {
         background: var(--wjx-card-bg);

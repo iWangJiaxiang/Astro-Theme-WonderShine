@@ -756,11 +756,28 @@ var wjx = {
         document.getElementById("console")?.close();
     },
 
+    isEditing: function (event) {
+        return event.composedPath().some(element => element instanceof HTMLElement &&
+            (element.isContentEditable || element.matches('input, textarea, select, [role="textbox"]')));
+    },
+
+    shiftShortcut: function (event) {
+        if (!GLOBAL_CONFIG.keyboard || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229) return;
+        if (!wjx.isEditing(event)) return event.key.toLowerCase();
+    },
+
     //快捷键功能开关
     keyboardToggle: function () {
         wjx_keyboard = !wjx_keyboard;
-        document.getElementById('consoleKeyboard')?.classList.toggle('on', wjx_keyboard);
-        localStorage.setItem('keyboardToggle', String(wjx_keyboard));
+        const control = document.getElementById('consoleKeyboard');
+        control?.classList.toggle('on', wjx_keyboard);
+        control?.setAttribute('aria-pressed', String(wjx_keyboard));
+        try {
+            localStorage.setItem('keyboardToggle', String(wjx_keyboard));
+        } catch {
+            // Private browsing can disable storage. Keep the in-page toggle available.
+        }
     },
 
     //滚动到指定id

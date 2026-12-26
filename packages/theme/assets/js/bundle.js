@@ -775,74 +775,43 @@ window.getTimeState = function() {
         switchDarkMode: switchDarkMode
     };
 
-// 快捷键
-$(window).on('keydown', function (ev) {
-
-    // 响应esc键
-    if (ev.keyCode == 27) {
+// The extra shortcuts remain opt-in for sites that provide a keyboard toggle.
+const legacyShortcuts = new Map([
+    ['k', () => wjx.keyboardToggle()],
+    ['a', () => wjx.showConsole()],
+    ['m', () => wjx.musicToggle()],
+    ['r', () => window.toRandomPost?.()],
+    ['h', () => pjax.loadUrl('/')],
+    ['d', () => navFn.switchDarkMode()],
+    ['l', () => pjax.loadUrl('/link/')],
+    ['p', () => pjax.loadUrl('/about/')],
+    ['t', () => pjax.loadUrl('/tlink/')],
+]);
+window.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
+    if (event.key === 'Escape') {
         wjx.hideLoading();
         wjx.hideConsole();
         window.rm?.hideRightMenu();
+        return;
     }
-
-    const editing = ev.target instanceof HTMLElement &&
-        (ev.target.isContentEditable || ev.target.closest('input, textarea, select'));
-    if (wjx_keyboard && ev.shiftKey && !editing) {
-
-        //关闭快捷键 shift+K
-        if (ev.keyCode == 75) {
-            wjx.keyboardToggle();
-            return false;
-        }
-
-        //响应打开控制台键 shift+A
-        if (ev.keyCode == 65) {
-            wjx.showConsole();
-            return false;
-        }
-
-        //音乐控制 shift+M
-        if (ev.keyCode == 77) {
-            wjx.musicToggle();
-            return false;
-        }
-
-        //随机文章 shift+R
-        if (ev.keyCode == 82) {
-            toRandomPost();
-            return false;
-        }
-
-        //回到首页 shift+H
-        if (ev.keyCode == 72) {
-            pjax.loadUrl("/");
-            return false;
-        }
-
-        //深色模式 shift+D
-        if (ev.keyCode == 68) {
-            rm.switchDarkMode();
-            return false;
-        }
-
-        //友情链接页面 shift+L
-        if (ev.keyCode == 76) {
-            pjax.loadUrl("/link/");
-            return false;
-        }
-
-        //关于本站 shift+P
-        if (ev.keyCode == 80) {
-            pjax.loadUrl("/about/");
-            return false;
-        }
-
-        //在线工具 shift+T
-        if (ev.keyCode == 84) {
-            pjax.loadUrl("/tlink/");
-            return false;
-        }
+    if (event.key === 'F12') {
+        btf.snackbarShow('开发者模式已打开，请遵循GPL协议', false, 3000);
+        return;
     }
+    if (wjx.isEditing(event)) return;
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey &&
+        event.key.toLowerCase() === 'c' && GLOBAL_CONFIG.rightMenuEnable &&
+        window.selectTextNow && window.rm?.rightmenuCopyText) {
+        event.preventDefault();
+        rm.rightmenuCopyText(window.selectTextNow, GLOBAL_CONFIG.copy.success);
+        return;
+    }
+    if (!wjx_keyboard) return;
+    const action = legacyShortcuts.get(wjx.shiftShortcut(event));
+    if (!action) return;
+    event.preventDefault();
+    action();
 });
 
 //自动调整即刻短文尺寸
@@ -850,23 +819,6 @@ window.addEventListener("resize", (function () {
     document.querySelector("#waterfall") && wjx.reflashEssayWaterFall()
 }
 ));
-
-// 检测按键：开发者模式
-window.onkeydown = function (e) {
-    if (e.keyCode === 123) {
-        btf.snackbarShow('开发者模式已打开，请遵循GPL协议', false, 3000)
-    }
-}
-
-//监听ctrl+C
-$(document).unbind('keydown').bind('keydown', function (e) {
-    if (GLOBAL_CONFIG.rightMenuEnable) {
-        if ((e.ctrlKey || e.metaKey) && (e.keyCode == 67) && (selectTextNow != '')) {
-            rm.rightmenuCopyText(selectTextNow, GLOBAL_CONFIG.copy.success);
-            return false;
-        }
-    }
-})
 
 document.addEventListener('touchstart', e => {
     RemoveRewardMask()
