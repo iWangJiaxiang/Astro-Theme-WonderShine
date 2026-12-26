@@ -4,7 +4,7 @@ import { prepareUxVariants, captureUxVariants } from './ux-variants.mjs';
 import { captureKeyboard } from './ux-keyboard.mjs';
 import { captureSessionStates } from './ux-session-states.mjs';
 import { captureWorkspace } from './ux-workspace.mjs';
-import { uxViewports, prepareCapture, captureEvidence } from './ux-capture.mjs';
+import { uxViewports, prepareCapture, captureEvidence, openMobileMenu } from './ux-capture.mjs';
 import { auditViewports } from './audit-viewports.mjs';
 import { prepareBrowserFixture } from './site-fixture.mjs';
 import { hashPassword } from '../../server/password.ts';
@@ -176,6 +176,7 @@ try {
        } catch (error) { issues.push({type:'keyboard-navigation', message:error.message}); }
      }
      records.push({name, width, height, issues, ...evidence});
+     if (issues.length) console.error(sample, width, JSON.stringify(issues));
      continue;
    }
    const file = screenshot || issues.length ? `${name}-${width}.png` : null;
@@ -256,9 +257,7 @@ try {
  await page.goto(origin,{waitUntil:'networkidle0'});await capture('login');
  await page.type('[name=username]','owner');await page.type('[name=password]','studio-form-test-2026');await click('进入创作中心');await page.waitForSelector('.thread-composer textarea');await capture('dashboard');
  if (uxCapture) {
-   await page.setViewport({width:390,height:844});
-   await page.locator('.mobile-tabbar .mobile-menu').click();
-   await page.waitForSelector('.more-page');
+   await openMobileMenu(page);
    await capture('more');
    await page.waitForSelector('.more-page [data-view=appearance]', {visible:true});
    await page.locator('.more-page [data-view=appearance]').click();
@@ -441,5 +440,20 @@ try {
  await writeFile(join(screenshots,'report.json'),JSON.stringify({...(uxCapture ? {commit:process.env.GITHUB_SHA, fixture:'site-fixture'} : {}),records,errors},null,2));
  console.log(JSON.stringify({measurements:records.length,screenshots:records.filter(r=>r.file).length,issues:records.filter(r=>r.issues.length),errors},null,2));
  if(errors.length||records.some(r=>r.issues.length))throw new Error('Form audit detected layout or browser errors; see report.json');
-} catch(error){if(browser){const pages=await browser.pages();await pages.at(-1)?.screenshot({path:join(screenshots,'failure.png'),fullPage:true});console.error((await pages.at(-1)?.evaluate(()=>document.body.innerText))?.slice(-2000));}throw error;}
+} catch (error) {
+  // A second screenshot cannot diagnose a stalled screenshot command.
+  console.error(error);
+  if (browser?.connected && !error.message?.includes('Page.captureScreenshot')) {
+    try {
+      const page = (await browser.pages()).at(-1);
+      if (page) {
+        console.error(await page.evaluate(() => document.body.innerText.slice(-2000)));
+        await page.screenshot({ path: join(screenshots, 'failure.png') });
+      }
+    } catch (captureError) {
+      console.warn('Could not capture the failed browser state', captureError);
+    }
+  }
+  throw error;
+}
 finally{await browser?.close();server.kill('SIGTERM');await new Promise(r=>server.exitCode!==null||server.signalCode?r():server.once('exit',r));await rm(base,{recursive:true,force:true});}

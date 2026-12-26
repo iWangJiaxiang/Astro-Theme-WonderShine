@@ -9,12 +9,12 @@ export const uxViewports = [
 
 export async function prepareCapture(page) {
   await page.emulateTimezone('Asia/Shanghai');
+  // Follow the emulated system preference so the keyboard audit can switch schemes.
   await page.emulateMediaFeatures([
     { name: 'prefers-color-scheme', value: 'light' },
     { name: 'prefers-reduced-motion', value: 'reduce' },
   ]);
   await page.evaluateOnNewDocument(() => {
-    localStorage.setItem('studio-theme', 'light');
     // New draft defaults use the wall clock. Keep request timers and session expiry on real time.
     const sample = Date.parse('2026-12-01T04:00:00Z');
     window.Date = new Proxy(Date, {
@@ -23,6 +23,15 @@ export async function prepareCapture(page) {
       },
     });
   });
+}
+
+export async function openMobileMenu(page) {
+  await page.setViewport({ width: 390, height: 844 });
+  await page.waitForSelector('.mobile-tabbar:not([hidden])', { visible: true });
+  // Keyboard checks can leave the page scrolled down with a collapsed dock.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.locator('.mobile-tabbar:not([data-collapsed]) .mobile-menu').click();
+  await page.waitForSelector('.more-page', { visible: true });
 }
 
 export async function captureEvidence(page, directory, name, width) {

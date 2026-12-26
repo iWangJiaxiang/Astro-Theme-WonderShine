@@ -2,6 +2,7 @@ import { answerStudioPrompt } from './studio-prompts.mjs';
 import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 import {withExtraPage} from './ux-extra-page.mjs';
+import { openMobileMenu } from './ux-capture.mjs';
 import {clickButton} from './ux-workspace.mjs';
 
 export async function captureExtraSettings(options) {
@@ -45,9 +46,7 @@ export async function captureExtraSettings(options) {
     await page.waitForFunction(() => document.querySelector('.sidebar-bottom')?.innerText.includes('OIDC'));
     assert.equal(await page.$('.composer-recovery'), null);
     assert.equal(await page.$eval('.thread-composer textarea', el => el.value), '');
-    await page.setViewport({width:390,height:844});
-    await page.locator('.mobile-tabbar .mobile-menu').click();
-    await page.waitForSelector('.more-page');
+    await openMobileMenu(page);
     await shot('more-oidc-account');
   }, async (request, url) => {
     if (url.pathname === '/api/content') await json(request, []);
