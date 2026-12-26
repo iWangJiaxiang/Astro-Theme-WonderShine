@@ -1,0 +1,166 @@
+@import "tailwindcss/preflight.css";
+@import "../../../public-sites.css";
+
+:root {
+  color-scheme: light dark;
+  font-family: var(--sans);
+  line-height: 1.65;
+  text-rendering: optimizeLegibility;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+[hidden] { display: none !important; }
+html:has(dialog[open]) { overflow: hidden; }
+dialog { overscroll-behavior: contain; }
+
+:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 4px;
+}
+
+button {
+  cursor: pointer;
+}
+
+a, button {
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a, button {
+    transition: color .18s, background-color .18s, text-decoration-color .18s;
+  }
+}
+
+.frame {
+  width: min(88%, 1200px);
+  margin-inline: auto;
+}
+
+h1, h2 {
+  font-family: var(--serif);
+  text-wrap: balance;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+}
+
+h1 {
+  font-size: clamp(2.35rem, 5vw, 4.5rem);
+}
+
+h2 {
+  font-size: clamp(1.55rem, 2.6vw, 2.15rem);
+}
+
+p {
+  color: var(--muted);
+  line-height: 1.85;
+  text-wrap: pretty;
+}
+
+p a, .text-link {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: .25em;
+  text-decoration-color: color-mix(in srgb, var(--link) 35%, transparent);
+}
+
+p a:hover, .text-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.row, .tools, .text-button, .actions {
+  display: flex;
+  align-items: center;
+}
+
+.tools {
+  margin-top: 1.5rem;
+  gap: clamp(1.3rem, 2.25vw, 2.45rem);
+  font-size: clamp(1rem, 1.14vw, 1.125rem);
+}
+
+.text-button {
+  min-height: 44px;
+  gap: .4em;
+  color: var(--link);
+  font-weight: 620;
+}
+
+.text-button:hover { text-decoration: underline; text-underline-offset: .25em; }
+.note { font-size: .875rem; margin-top: .875rem; color: var(--muted); }
+.lede { margin-top: 1.25rem; font-size: clamp(1.06rem, 1.3vw, 1.25rem); text-wrap: balance; }
+
+.section-title {
+  font: 700 clamp(2.125rem, 3.68vw, 3.625rem)/1.32 var(--serif);
+  letter-spacing: -.04em;
+}
+
+.actions {
+  flex-wrap: wrap;
+  gap: 1.6rem;
+  margin-top: 1.75rem;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55em;
+  min-height: 48px;
+  padding: .77em 1.4em;
+  border-radius: .62em;
+  background: var(--action-bg);
+  color: var(--action-fg);
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.action:hover {
+  background: var(--action-hover);
+}
+
+.screenshot {
+  display: block;
+  border: 1px solid var(--rule);
+  border-radius: .7rem;
+  overflow: hidden;
+  cursor: zoom-in;
+  box-shadow: 0 8px 24px -14px #153d622b;
+}
+
+.screenshot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 860px) {
+  .section-title { font-size: clamp(1.94rem, 6vw, 2.75rem); }
+}
+
+@media (max-width: 640px) {
+  .section-title { font-size: clamp(1.8125rem, 8.4vw, 2.3125rem); }
+  .lede { font-size: 1rem; margin-top: .875rem; }
+  .frame { width: calc(100% - 2.5rem); }
+  .actions { gap: 1.2rem; margin-top: 1.4rem; }
+
+  /* Focus on the two writing controls in the desktop screenshot. */
+  .dashboard { aspect-ratio: 5 / 6; }
+  .dashboard img {
+    width: 320%;
+    max-width: none;
+    transform: translate(-17.2%, -10%);
+  }
+}
+
+@media (max-width: 360px) {
+  .frame { width: calc(100% - 2rem); }
+  .actions { gap: 1rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}

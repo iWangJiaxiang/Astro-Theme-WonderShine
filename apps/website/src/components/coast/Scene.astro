@@ -1,0 +1,76 @@
+---
+import Coastline from '../../../../Coastline.astro';
+import Foregrounds from './Foregrounds.astro';
+import Sky from './Sky.astro';
+import Sea from './Sea.astro';
+import Shore from './Shore.astro';
+import Letter from './Letter.astro';
+import Gulls from './Gulls.astro';
+import Light from './Light.astro';
+import Petals from './Petals.astro';
+---
+<Coastline>
+  <Foregrounds />
+  <defs>
+    <path id="crest" d="M-1040 0Q-875-59-686 0T-290 0T112 0T515 0T918 0T1321 0T1724 0T2127 0T2530 0T2933 0V2400H-1040Z"/>
+    <clipPath id="tide">
+      <use href="#crest">
+        <animateTransform attributeName="transform" type="translate" dur="4.6s"
+          values="0 1080;-150 982;-225 851;-40 746;104 691;-102 510;-246 229;-155 -330"
+          keyTimes="0;.145;.293;.41;.543;.704;.85;1" calcMode="spline"
+          keySplines=".4 0 .8 .5;.3 .5 .7 .8;.33 .33 .67 .67;.33 .33 .67 .67;.3 .3 .65 .65;.35 .5 .7 1;.22 0 .55 .95" fill="freeze"/>
+      </use>
+      <circle cx="1296" cy="551" r="0">
+        <animate attributeName="r" begin="2.56s" dur="2.05s" values="0;388;909" keyTimes="0;.5;1" calcMode="spline" keySplines=".24 .14 .38 .54;.24 .35 .52 .8" fill="freeze"/>
+      </circle>
+    </clipPath>
+  </defs>
+  <rect x="-100" y="-600" width="1800" height="1650" fill="var(--canvas)"/>
+  <g id="drawing" fill="none" stroke="#5c97c5" stroke-width="1.6">
+    <set attributeName="display" to="none" begin="4.65s" fill="freeze"/>
+    <g opacity=".36">
+      <use href="#ridge"/><use href="#near"/><use href="#headland"/>
+      <path d="M-60 734H1580M200 747h78m18 0h8M516 764h184m35 4h115M29 800H388m88 7h72M660 828h113"/>
+    </g>
+    <use href="#cliff" id="cliff-trace"/><use href="#sail" id="sail-trace"/><use href="#lane"/><use href="#fence"/>
+    <use href="#tower-outline"/><use href="#cottage-outline"/>
+    <g opacity=".53">
+      <use href="#bicycle" x="187" y="823"/>
+      <use href="#lighthouse" fill="none"/>
+      <use href="#cloud" transform="translate(449 145) scale(-1.32 1.45)" opacity=".59"/>
+      <use href="#cloud" transform="translate(1112 198) skewY(-8) scale(1.57 2.02)" opacity=".59"/>
+    </g>
+    <use href="#coastal-pine" opacity=".13" stroke="none">
+      <set attributeName="display" to="none" begin="3.85s" fill="freeze"/>
+    </use>
+    <path d="M421 861v79m227-85v56m164-60v45m128-50v38m112-47v29m93-44v30m78-38v25"/>
+    <g stroke="#235d96" stroke-dasharray="2300" stroke-width="3.2">
+      <path d="M-50 860Q994 842 1284 807T1282 747L1270 740 1279 588 1266 578 1266 568 1279 568 1279 540 1271 540Q1278 515 1296 515L1296 488">
+        <animate attributeName="stroke-dashoffset" values="2300;0" dur="1.75s" fill="freeze"/>
+      </path>
+      <path d="M1361 750Q1532 761 1300 842T697 923L0 1006">
+        <animate attributeName="stroke-dashoffset" values="2300;0" dur="1.5s" fill="freeze"/>
+      </path>
+    </g>
+  </g>
+  <g fill="var(--tide-edge)" fill-opacity=".44" stroke-opacity=".44">
+    <set attributeName="display" to="none" begin="4.65s" fill="freeze"/>
+    <use href="#crest" stroke="white" stroke-width="6">
+      <animateTransform attributeName="transform" type="translate" dur="4.42s" values="-174 1080;-205 938;-101 808;61 712;31 641;-68 482;-163 184;-30 -338"
+        keyTimes="0;.145;.293;.41;.543;.704;.85;1" fill="freeze"/>
+    </use>
+    <circle cx="1296" cy="551" r="0">
+      <animate attributeName="r" begin="2.49s" dur="2s" values="0;451;988" fill="freeze"/>
+    </circle>
+  </g>
+  <g class="coast-colour" clip-path="url(#tide)">
+    <set attributeName="clip-path" to="none" begin="4.65s" fill="freeze"/>
+    <Sky />
+    <Sea />
+    <Gulls />
+    <Shore />
+  </g>
+  <Letter />
+  <Light />
+  <Petals />
+</Coastline>

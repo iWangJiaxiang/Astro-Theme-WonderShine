@@ -1,0 +1,27 @@
+/* Shared by the product site and Starlight. The sky colour comes from the W in the logo. */
+:root {
+  --sky: #b5daff;
+  --coast-sky: light-dark(#8bc8ff, #101f46);
+  --sky-hover: color-mix(in srgb, var(--sky) 78%, #538bff);
+  --navy: #0b2e52;
+  --paper: light-dark(#fbfdff, #0c1830);
+  --sheet: light-dark(white, #142746);
+  --wash: light-dark(#e5f5ff, #162e52);
+  --sea: light-dark(#007378, #77ded8);
+  --coral: light-dark(#c14838, #ffb195);
+  --horizon: light-dark(#ffead6, #d3859d);
+  --ink: light-dark(var(--navy), #eff7ff);
+  --muted: light-dark(#384f6b, #bdcde7);
+  --rule: light-dark(#c5d9e6, #344c71);
+  --link: light-dark(#065d98, #90d5ff);
+  --action-bg: light-dark(var(--navy), var(--sky));
+  --action-fg: light-dark(white, var(--navy));
+  --action-hover: light-dark(#125483, #d0e9ff);
+  --serif: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", STSong, SimSun, serif;
+  --sans: system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+
+::selection {
+  color: var(--navy);
+  background-color: var(--sky);
+}

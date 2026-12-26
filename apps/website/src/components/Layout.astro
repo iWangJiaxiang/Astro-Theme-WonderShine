@@ -1,0 +1,252 @@
+---
+import mark from '../../../../assets/readme/logo.svg?raw';
+import artwork from '../../../../assets/readme/theme-home.png?url';
+import { docsRoot, repository } from '../../../public-sites.mjs';
+import Icon from './Icon.astro';
+import '../styles/site.css';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const home = import.meta.env.BASE_URL;
+const current = Astro.url.pathname;
+const landing = current === home;
+const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#c9e9ff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101f46" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href={favicon} type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:site_name" content="WonderShine" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {Astro.site && (
+      <>
+        <link rel="canonical" href={new URL(current, Astro.site)} />
+        <meta property="og:url" content={new URL(current, Astro.site).href} />
+        <meta property="og:image" content={new URL(artwork, Astro.site).href} />
+        <meta property="og:image:alt" content="WonderShine 博客主题的首页，左侧为推荐文章，右侧显示最近动态" />
+        <meta name="twitter:card" content="summary_large_image" />
+      </>
+    )}
+  </head>
+  <body id="top" class:list={{ landing }}>
+    <a class="skip" href="#content">跳到正文</a>
+    <header>
+      <a class="brand" href={home} aria-label="WonderShine 官网首页">
+        <Fragment set:html={mark} /> WonderShine
+      </a>
+      <a class="mobile-docs" href={docsRoot}>文档</a>
+      <button class="menu" type="button" aria-label="主导航" aria-expanded="false" aria-controls="navigation">
+        <Icon name="menu" />
+        <Icon name="close" />
+      </button>
+      <nav id="navigation" aria-label="主导航">
+        <div class="middle">
+          <a href={home + '#journal'} data-read>示例博客</a>
+          <a href={home + 'studio/'} aria-current={current === home + 'studio/' ? 'page' : undefined}>Studio 编辑器</a>
+          <a href={docsRoot}>文档</a>
+        </div>
+        <a class="github" href={repository}>GitHub <Icon name="external" /></a>
+        <a class="download" href={home + 'download/'} aria-current={current === home + 'download/' ? 'page' : undefined}>
+          <Icon name="download" /> 下载 Studio
+        </a>
+      </nav>
+    </header>
+    <main id="content"><slot /></main>
+    <footer>
+      <div class="frame">
+        <a class="signature" href={home}>WonderShine <span>开源博客解决方案</span></a>
+        <a href={docsRoot}>作者指南</a>
+        <a href={repository + '/blob/main/LICENSE'}>AGPL-3.0+</a>
+        <a href={repository}>GitHub <Icon name="external" /></a>
+        <a class="up" href="#top" aria-label="返回页首"><Icon name="up" /></a>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<script>
+  const menu = document.querySelector<HTMLButtonElement>('header .menu')!;
+  const navigation = document.getElementById('navigation')!;
+  const isExpanded = () => menu.getAttribute('aria-expanded') === 'true';
+
+  function closeMenu() {
+    menu.setAttribute('aria-expanded', 'false');
+  }
+
+  menu.addEventListener('click', () => {
+    menu.setAttribute('aria-expanded', String(!isExpanded()));
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && isExpanded()) {
+      closeMenu();
+      menu.focus();
+    }
+  });
+
+  function closeOutside(event: Event) {
+    const target = event.target;
+    if (!isExpanded() || !(target instanceof Node)) return;
+    if (!navigation.contains(target) && !menu.contains(target)) closeMenu();
+  }
+
+  navigation.addEventListener('click', closeMenu);
+  document.addEventListener('pointerdown', closeOutside);
+  document.addEventListener('focusin', closeOutside);
+  matchMedia('(max-width: 860px)').addEventListener('change', closeMenu);
+</script>
+
+<style>
+  body:not(.landing) {
+    background:
+      radial-gradient(ellipse 58% 15rem at 14% 17rem, light-dark(#ffebd6a8, #ba699f30), transparent),
+      linear-gradient(light-dark(#abd6ff, #101f46), light-dark(#dcf4ff, #1a3862) 11rem, var(--paper) 27rem);
+  }
+
+  header, nav, .middle, a, button, footer .frame {
+    display: flex;
+    align-items: center;
+  }
+
+  header {
+    position: relative;
+    z-index: 2;
+    gap: 1rem;
+    padding: clamp(17px, 2.7svh, 35px) 5.1vw 0;
+    line-height: 1.35;
+    font-size: clamp(.9375rem, 1.28vw, 1.3125rem);
+    font-weight: 540;
+  }
+
+  .landing header { position: absolute; inset: 0 0 auto; }
+
+  a, button {
+    min-height: 44px;
+    gap: .26em;
+    white-space: nowrap;
+  }
+
+  .brand {
+    gap: .45em;
+    font-weight: 730;
+    font-size: clamp(1.25rem, 1.82vw, 2rem);
+    letter-spacing: -.044em;
+  }
+
+  .brand :global(svg) { width: 1.53em; height: 1.53em; }
+  .menu, .mobile-docs { display: none; }
+
+  nav {
+    margin-left: auto;
+    gap: 2.75vw;
+  }
+
+  .middle {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 4.1vw;
+  }
+  .download {
+    gap: .45em;
+    padding: .49em .9em;
+    border: 1.5px solid;
+    border-radius: .58em;
+  }
+  .download:hover { background: var(--sheet); }
+  nav svg { width: 1.19em; height: 1.19em; }
+
+  a:not(.brand,.download,.signature,.up):hover, [aria-current] {
+    text-decoration: underline;
+    text-underline-offset: .34em;
+  }
+
+  footer {
+    color: white;
+    background: linear-gradient(110deg, light-dark(#0b3456, #0a1630), light-dark(#124a64, #152949));
+    font-size: .9375rem;
+    padding-block: 1.6rem;
+  }
+
+  body:not(.landing) footer { margin-top: clamp(3.25rem, 6vw, 5.75rem); }
+  footer .frame { flex-wrap: wrap; gap: .5rem 1.75rem; }
+  footer a:focus-visible { outline-color: var(--sky); }
+  .signature { margin-right: auto; font-weight: 700; font-size: 1.25rem; letter-spacing: -.035em; }
+  .signature span { color: #c2e6f8; font-size: .875rem; margin-left: .5rem; letter-spacing: 0; font-weight: 460; }
+  .up { border-radius: 50%; border: 1px solid #92cbdf; width: 44px; justify-content: center; }
+  .up:hover { background: #0c617a; }
+
+  .skip { position: absolute; top: -100px; }
+  .skip:focus { z-index: 3; left: 1rem; top: .5rem; padding-inline: 1rem; background: var(--sheet); }
+
+  @media (max-width: 1020px) {
+    nav { gap: 1.8vw; }
+    .middle { gap: 2.6vw; }
+    header { padding-inline: 3.5vw; }
+    .download { padding-inline: .7em; }
+  }
+
+  @media (max-width: 860px) {
+    header { padding: 14px 6vw 0; gap: .75rem; }
+    .brand { font-size: 1.1875rem; }
+    .mobile-docs { display: flex; margin-left: auto; }
+    .menu { display: flex; width: 44px; justify-content: center; margin-right: -10px; }
+    .menu svg { width: 24px; height: 24px; }
+    .menu[aria-expanded="false"] svg:last-child, .menu[aria-expanded="true"] svg:first-child { display: none; }
+
+    nav {
+      position: absolute;
+      inset: calc(100% + .45rem) 5vw auto auto;
+      display: none;
+      width: min(90vw, 22rem);
+      max-height: calc(100dvh - 74px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: .7rem 1.25rem;
+      border-radius: 1rem;
+      border: 1px solid var(--rule);
+      background: var(--sheet);
+      box-shadow: 0 1rem 3rem #09254526;
+    }
+
+    .menu[aria-expanded="true"] + nav { display: block; }
+    nav a { min-height: 48px; }
+    .middle { display: contents; }
+    nav a + a, .github { border-top: 1px solid var(--rule); }
+    .download { margin: 0; padding: 0; border: 0; border-radius: 0; border-top: 1px solid var(--rule); }
+    footer { font-size: .875rem; }
+    footer .frame { gap: .25rem 1.2rem; }
+    .signature { width: 100%; }
+    .up { margin-left: auto; }
+
+    @media (scripting: none) {
+      .menu { display: none; }
+      nav { display: contents; }
+      nav a { display: none; }
+      nav .download { display: flex; border: 0; font-size: 0; }
+      nav .download svg { width: 22px; height: 22px; }
+    }
+  }
+
+  @media (max-height: 615px) { header { padding-top: 7px; } }
+  @media (max-width: 390px) {
+    footer .frame { column-gap: .75rem; }
+    footer .frame a { font-size: .8125rem; }
+    footer .frame .signature { font-size: 1.0625rem; }
+    .signature span { margin-left: .1rem; }
+    footer a[href*="github.com"] svg { display: none; }
+  }
+</style>

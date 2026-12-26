@@ -4,10 +4,45 @@ import { readFileSync } from 'node:fs';
 import { themeVersion, themeReleaseContext } from '../scripts/npm-release.mjs';
 import { nextCanary } from '../scripts/theme-version.mjs';
 import { artifactManifest, verifyArtifact } from '../scripts/npm-artifact.mjs';
+import { onlyPublicSiteChanges } from '../scripts/public-site-changes.mjs';
 
 const repository = 'fixture/theme', sha = 'a'.repeat(40);
 const pkg = { name: '@wondershine/theme', version: '0.2.0', repository: { url: `https://github.com/${repository}.git` } };
 const release = (tag_name, prerelease = false) => ({ release: { tag_name, prerelease, target_commitish: 'main' } });
+
+test('site builds and docs skip product builds and canaries unless a product input changes too', () => {
+  const before = {
+    manifest: { scripts: { build: 'npm run build:theme' } },
+    lock: { lockfileVersion: 3, packages: { 'node_modules/astro': { version: '7.5.0', dev: true } } },
+  };
+  const after = structuredClone(before);
+  after.manifest.scripts['build:docs'] = 'npm run build -w @wondershine/docs';
+  after.lock.packages['apps/docs'] = { name: '@wondershine/docs' };
+  after.lock.packages['node_modules/@wondershine/docs'] = { resolved: 'apps/docs', link: true };
+  after.lock.packages['apps/docs/node_modules/@astrojs/starlight'] = { version: '0.43.3' };
+  const paths = [
+    'apps/docs/package.json', 'apps/website/src/pages/index.astro', 'apps/public-sites.css',
+    'apps/Coastline.astro', 'assets/readme/theme-home.png',
+    'apps/studio/README.md', 'packages/theme/README.md', 'packages/cli/README.md',
+    'package-lock.json', 'package.json', 'tests/npm-release.test.mjs',
+    '.github/workflows/studio.yml', '.github/workflows/npm-publish.yml', 'scripts/public-site-changes.mjs',
+  ];
+  assert.equal(onlyPublicSiteChanges(paths, before, after), true);
+  assert.equal(onlyPublicSiteChanges(['package.json'], before, { ...before, manifest: after.manifest }), true);
+  assert.equal(onlyPublicSiteChanges(['package-lock.json'], before, { ...before, lock: after.lock }), true);
+  assert.equal(onlyPublicSiteChanges(['.github/workflows/studio.yml'], before, before), false);
+  for (const product of ['apps/studio/App.tsx', 'packages/theme/src/site.ts', 'packages/cli/package.json']) {
+    assert.equal(onlyPublicSiteChanges([...paths, product], before, after), false);
+  }
+  const changedBuild = structuredClone(after);
+  changedBuild.manifest.scripts.build = 'npm run build:cli';
+  assert.equal(onlyPublicSiteChanges(paths, before, changedBuild), false);
+  const changedScope = structuredClone(after);
+  delete changedScope.lock.packages['node_modules/astro'].dev;
+  assert.equal(onlyPublicSiteChanges(paths, before, changedScope), false);
+  after.lock.packages['node_modules/astro'].version = '7.5.1';
+  assert.equal(onlyPublicSiteChanges(paths, before, after), false);
+});
 
 test('theme versions reject unsafe and noncanonical values; prereleases never become latest', () => {
   for (const version of ['1.2', '01.2.3', '1.2.3+build', '1.2.3-beta.01', '1.2.3\nmalicious', '1.2.3\n', '../0.2.0', '1.2.3-', undefined]) assert.throws(() => themeVersion(version));

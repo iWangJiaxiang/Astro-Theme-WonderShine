@@ -1,0 +1,97 @@
+---
+import { groups } from '../guides.mjs';
+import { websiteRoot } from '../../public-sites.mjs';
+
+// The cover already links to the two ways to start a blog.
+const chapters = groups.filter(group => group.id !== 'start');
+const icons: Record<string, string> = {
+  studio: 'M4 20l5-1 12-12a2.8 2.8 0 0 0-4-4L5 15l-1 5zm1-5 4 4m5-13 4 4M3 22h18',
+  theme: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v14',
+  deployment: 'M3 10 21 3l-6 18-4-7-8-4ZM11 14 21 3M7 17l-3 4m4-1-1 2',
+};
+---
+<div class="chapters not-content">
+  {chapters.map(chapter => (
+    <section class={chapter.id}>
+      <h2>
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d={icons[chapter.id]} />
+        </svg>
+        {chapter.label}
+      </h2>
+      <ul role="list">
+        {chapter.items.map(guide => (
+          <li>
+            <a href={import.meta.env.BASE_URL + guide.slug + '/'}>
+              {guide.description}
+              <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none">
+                <path d="M2 10h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.45" />
+              </svg>
+            </a>
+          </li>
+        ))}
+      </ul>
+      {chapter.id === 'studio' && (
+        <nav aria-label="试用与下载">
+          <a href={websiteRoot + '#playground'}>
+            在线试写
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55">
+              <path d="M4 16 16 4M5 4h11v11" />
+            </svg>
+          </a>
+          <a href={websiteRoot + 'download/'}>
+            下载 Studio
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round">
+              <path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5" />
+            </svg>
+          </a>
+        </nav>
+      )}
+    </section>
+  ))}
+</div>
+<style>
+  .chapters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(1.75rem, 4vw, 3.65rem);
+  }
+  h2, a, nav {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    color: var(--sl-color-white);
+  }
+  h2 {
+    padding-bottom: 1.125rem;
+    font-size: clamp(1.3rem, 2.15vw, 1.8rem);
+    line-height: var(--sl-line-height-headings);
+    border-bottom: 1px solid var(--sl-color-gray-5);
+  }
+  svg { flex: none; }
+  h2 svg { color: var(--link); }
+  .studio h2 svg { color: var(--coral); }
+  .theme h2 svg { color: var(--sea); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li + li { border-top: 1px solid var(--sl-color-hairline); }
+  a {
+    min-height: 3.75rem;
+    padding-block: .6rem;
+    justify-content: space-between;
+    font-size: clamp(.94rem, 1.28vw, 1rem);
+    text-decoration: none;
+    text-wrap: pretty;
+  }
+  li svg { color: var(--muted); }
+  li a:is(:hover, :focus-visible), li a:is(:hover, :focus-visible) svg {
+    color: var(--link);
+  }
+  nav { gap: 1.5rem; border-top: 1px solid var(--rule); }
+  nav a { gap: .4rem; color: var(--link); font-weight: 550; }
+  a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .25em; }
+  @media (max-width: 62rem) {
+    .chapters { grid-template-columns: 1fr; }
+    h2 { padding-bottom: .7rem; }
+    a { min-height: 3.2rem; font-size: 1rem; }
+  }
+</style>

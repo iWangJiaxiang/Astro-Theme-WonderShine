@@ -1,0 +1,43 @@
+# 订阅与公开范围
+
+以下路径和开关适用于 [Starter 指定的主题版本](getting-started.md#3-安装并预览)。使用 0.3.1 时，`/rss.xml` 不含动态，也不支持 `/articles.xml` 和单页抓取控制。请先[核对主题版本](upgrading.md)。
+
+## 分享订阅地址
+
+Starter 默认开启订阅。把下列路径接在博客域名后，例如 `https://blog.example.com/articles.xml`。
+
+| 想读的内容 | 默认语言的订阅路径 |
+| --- | --- |
+| 文章和合集章节 | `/articles.xml` |
+| 仅动态 | `/threads.xml` |
+| 文章、动态和合集章节 | `/rss.xml` 或 `/atom.xml` |
+| 以上三类内容的全文 | `/timeline.xml` |
+
+每种语言有独立的订阅源。Starter 使用英语作为默认语言，中文文章订阅地址为 `/zh-CN/articles.xml`。若站点只生成了部分格式，按实际的 [`feed_filenames` 配置](configuration.md#rss-和-atom)分享。
+
+## 控制公开范围
+
+公开文章可以单独退出订阅。在 Studio 的「内容属性」中关闭「加入 RSS 和 Atom 订阅」。动态的同一选项在「更多选项」里。
+
+手写 Markdown 时，修改对应语言文件的 TOML 头。已有 `[extra]` 表时，把需要的字段加进去即可。
+
+```toml
+[extra]
+in_feed = false
+allow_crawling = false
+```
+
+- `in_feed = false` 将当前语言版本移出订阅源。阅读器可能仍保留已下载的内容。
+- `allow_crawling = false` 请求爬虫跳过该页面。全站或某类页面已[禁止抓取](configuration.md#抓取许可)时，单页设置不能放宽限制。
+
+**两项都关闭，页面仍然公开。** 首页、时间线或其他列表仍可能显示标题或正文。未准备公开的内容请保留为草稿，另行检查仓库权限和公开附件。
+
+爬虫未必遵守抓取规则。允许抓取不等于授权转载或用于模型训练。
+
+## 核对发布结果
+
+[静态博客](deployment.md#静态博客)重新构建部署后，或[按需站点](on-demand.md)同步内容后，按目标语言核对线上结果。
+
+1. 打开订阅地址，确认条目的链接使用正式域名。若新文章没有出现，检查日期、草稿状态、`in_feed` 和 `feed_limit`。
+2. 若禁止抓取，检查 `/robots.txt` 中覆盖该路径的规则，确认 `/sitemap.xml` 已移除该页。已被索引的页面可能仍在搜索结果中。
+3. 对希望被检索的文章，核对页面源码里的规范网址、作者和[摘要](configuration.md#seo-与生成式搜索)。更换域名时保留旧订阅地址的重定向。

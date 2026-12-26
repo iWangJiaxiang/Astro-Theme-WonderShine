@@ -1,0 +1,145 @@
+---
+import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
+import Coastline from '../../Coastline.astro';
+import { groups } from '../guides.mjs';
+
+const { id, siteTitleHref } = Astro.locals.starlightRoute;
+const chapter = groups.find(group => group.items.some(item => item.slug === id));
+const start = import.meta.env.BASE_URL + 'getting-started/';
+---
+{!id ? (
+  <div class="cover">
+    <div class="start">
+      <PageTitle />
+      <div class="actions">
+        <a class="primary" href={start}>
+          从零搭建博客
+          <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12h16m-6-6 6 6-6 6" />
+          </svg>
+        </a>
+        <a href={import.meta.env.BASE_URL + 'migration/'}>从 Zola 迁移</a>
+      </div>
+      <a class="drafts" href={start + '#导入官网试写的草稿'}>
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 3h9l5 5v13H5zM14 3v6h5m-10 4h6m-6 4h4"/>
+        </svg>
+        试写草稿导入指南
+      </a>
+    </div>
+    <div class="seascape" aria-hidden="true">
+      <Coastline />
+    </div>
+  </div>
+) : (
+  <>
+    {chapter && (
+      <nav aria-label="当前位置" data-pagefind-ignore>
+        <a href={siteTitleHref}>作者指南</a>
+        <span aria-hidden="true">/</span>
+        {chapter.label}
+      </nav>
+    )}
+    <PageTitle />
+  </>
+)}
+<style>
+  nav, .actions, .cover a {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+  }
+  nav {
+    margin-bottom: .85rem;
+    color: var(--muted);
+    font-size: .875rem;
+  }
+  nav span { opacity: .65; }
+  a {
+    text-decoration: none;
+    color: var(--link);
+  }
+  a:hover { text-decoration: underline; text-underline-offset: .25em; }
+
+  .cover {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    --coast-width: min(75vw, 80rem);
+    /* The sun sits at (636,598) in the 1600 by 570 crop of the coast. */
+    --sun-x: calc(100% - var(--coast-width) * .6025);
+    --sun-y: calc(100% - var(--coast-width) * .15125);
+
+    display: grid;
+    align-items: center;
+    min-height: min(25.75vw, 28rem);
+    background:
+      linear-gradient(var(--coast-sky), transparent 46%),
+      radial-gradient(ellipse 33% 56% at var(--sun-x) var(--sun-y), var(--horizon), transparent),
+      linear-gradient(95deg, light-dark(#f4fbffe6, #122549) 14%, transparent 68%),
+      linear-gradient(var(--coast-sky), light-dark(#80ceff, #2b4583) 51%, light-dark(#f5fcff, #c185a2) 90%);
+  }
+  .start {
+    width: min(100% - 2 * var(--sl-content-pad-x), var(--sl-content-width));
+    margin-inline: auto;
+    padding-block: clamp(2.25rem, 3.5vw, 4rem) clamp(2rem, 3.25vw, 4rem);
+  }
+  .cover :global(h1) {
+    font-size: clamp(3rem, 5.4vw, 5.25rem);
+    letter-spacing: -.035em;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .actions {
+    gap: clamp(1.5rem, 2.25vw, 2.25rem);
+    margin: 1.85rem 0 .8rem;
+    font-size: clamp(1rem, 1.25vw, 1.125rem);
+    font-weight: 620;
+  }
+  .cover a {
+    width: fit-content;
+    min-height: 44px;
+    color: var(--ink);
+  }
+  .cover .primary {
+    min-height: 48px;
+    padding: .72em 1.25em;
+    border-radius: .6em;
+    background: var(--action-bg);
+    color: var(--action-fg);
+    line-height: 1.4;
+  }
+  .primary:hover { background: var(--action-hover); text-decoration: none; }
+  .drafts {
+    gap: .45rem;
+    font-size: .94rem;
+  }
+  .seascape {
+    position: absolute;
+    z-index: -1;
+    inset: auto 0 0 auto;
+    width: var(--coast-width);
+    aspect-ratio: 1600 / 570;
+    mask-image: linear-gradient(100deg, transparent 7%, rgb(0 0 0 / .24) 18%, black 34%);
+  }
+  .seascape :global(svg) { display: block; }
+  @media (max-width: 62rem) {
+    .cover { --coast-width: 69vw; }
+  }
+  @media (max-width: 48rem) {
+    .cover { --coast-width: min(132vw, 54rem); }
+    .start { padding-block: 1.5rem 0; }
+    .actions { margin: 1.35rem 0 .35rem; }
+    .seascape {
+      position: relative;
+      margin-inline-start: calc(100vw - var(--coast-width));
+      margin-top: -.5rem;
+      mask-image: none;
+    }
+  }
+  @media (max-width: 24rem) {
+    .actions { font-size: .94rem; gap: 1rem; }
+    .cover .primary { padding-inline: 1rem; }
+    .drafts { font-size: .875rem; }
+  }
+</style>

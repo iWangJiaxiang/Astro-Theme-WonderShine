@@ -1,0 +1,16 @@
+{
+  "name": "@wondershine/website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "devDependencies": {
+    "astro": "7.5.0",
+    "fflate": "0.8.4",
+    "smol-toml": "1.9.1",
+    "tailwindcss": "4.3.5"
+  }
+}
