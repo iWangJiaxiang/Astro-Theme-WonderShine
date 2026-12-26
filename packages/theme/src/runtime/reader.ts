@@ -95,7 +95,7 @@ export function createReader(read: ReadObject) {
     const { files } = version.data;
     const file = Object.hasOwn(files, pathname) ? files[pathname] : undefined;
     if (file) {
-      const tag = '"' + file.key + '"';
+      const tag = '"' + file.key + ':' + encodeURIComponent(file.contentType) + '"';
       const headers = {
         'Content-Type': file.contentType,
         'X-Content-Type-Options': 'nosniff',

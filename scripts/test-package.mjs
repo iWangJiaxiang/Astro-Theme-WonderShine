@@ -213,7 +213,25 @@ try {
  const options = { root: site, store };
  const draft = path.join(site, 'content/articles/hidden.md');
  await writeFile(draft, '+++\ndate = "2020-01-01"\ndraft = true\n+++\nUnpublished text');
+ const bundle = path.join(site, 'content/articles/welcome');
+ const uploads = path.join(site, 'public/uploads');
+ await mkdir(uploads, { recursive: true });
+ await writeFile(path.join(bundle, 'style.css'), 'p { color: blue; }');
+ await writeFile(path.join(bundle, 'main.js'), '/* bundle */');
+ await writeFile(path.join(bundle, 'module.mjs'), 'export default 1;');
+ await writeFile(path.join(uploads, 'main.js'), '/* bundle */');
  await publishSite(options);
+ for (const [url, expectedType] of [
+   ['/articles/welcome/style.css', /^text\/css\b/],
+   ['/articles/welcome/main.js', /^(text|application)\/javascript\b/],
+   ['/zh-CN/articles/welcome/module.mjs', /^(text|application)\/javascript\b/],
+   ['/uploads/main.js', /^application\/octet-stream\b/],
+ ]) {
+   const response = await request(url);
+   assert.equal(response.status, 200, url);
+   assert.equal(response.headers.get('x-content-type-options'), 'nosniff', url);
+   assert.match(response.headers.get('content-type'), expectedType, url);
+ }
  const sitemapResponse = await request('/sitemap.xml');
  assert.match(await sitemapResponse.text(), /<urlset/);
  const tag = sitemapResponse.headers.get('etag');

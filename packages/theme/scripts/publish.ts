@@ -1,5 +1,6 @@
 import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { lookup } from 'mrmime';
 import { walk } from '../src/lib/content';
 import { feeds, referenceExcerpt, renderFeed } from '../src/lib/feeds';
 import { escapeHtml } from '../src/lib/escape-html';
@@ -228,10 +229,11 @@ export async function publishSite({ root = process.cwd(), store, invalidate }: P
     });
   }
 
-  function addFile(url: string, key: string) {
+  function addFile(url: string, key: string, bundleType?: string) {
     const name = pathname(url);
     if (snapshot.files[name]) throw new Error('Duplicate published file ' + name);
-    const contentType = contentTypes[path.extname(name).toLowerCase()] ?? 'application/octet-stream';
+    const contentType = contentTypes[path.extname(name).toLowerCase()]
+      ?? (typeof bundleType === 'string' ? bundleType : 'application/octet-stream');
     const file = { key, contentType };
     snapshot.files[name] = file;
     return file;
@@ -245,11 +247,15 @@ export async function publishSite({ root = process.cwd(), store, invalidate }: P
   // Reserve URLs in source order so upload timing cannot change the revision.
   // Translated bundles may share one physical file at several public paths.
   const bySource = new Map<string, Publication['files'][string][]>();
-  for (const asset of [...site.assets, ...media]) {
+  function addAsset(asset: ContentAsset, bundleType?: string) {
     const destinations = bySource.get(asset.source) ?? [];
-    destinations.push(addFile(asset.path, ''));
+    destinations.push(addFile(asset.path, '', bundleType));
     bySource.set(asset.source, destinations);
   }
+  // Authored bundles can contain stylesheets and modules. Keep the narrower
+  // media allowlist for uploads, even if they have the same name or bytes.
+  for (const asset of site.assets) addAsset(asset, lookup(asset.source));
+  for (const asset of media) addAsset(asset);
   const routes = routeHashes(site, snapshot);
   for (const [source, destinations] of bySource) {
     writes.push(async () => {
@@ -281,7 +287,9 @@ export async function publishSite({ root = process.cwd(), store, invalidate }: P
     await Promise.allSettled(workers);
     throw error;
   }
-  for (const [url, file] of Object.entries(snapshot.files)) routes[url] = file.key;
+  for (const [url, file] of Object.entries(snapshot.files)) {
+    routes[url] = file.key + ':' + file.contentType;
+  }
   const index = JSON.stringify(snapshot);
   const revision = digest(index);
   const changed = previous?.revision !== revision;
