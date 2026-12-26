@@ -1,6 +1,6 @@
 {
   "name": "@wondershine/theme",
-  "version": "1.0.1-canary.51892065096",
+  "version": "1.0.1-canary.51994272194",
   "description": "WonderShine: an Astro theme for articles, threads and multilingual publishing",
   "type": "module",
   "license": "AGPL-3.0-or-later",
@@ -11,7 +11,7 @@
   "author": "Jiaxiang Wang",
   "repository": {
     "type": "git",
-    "url": "https://github.com/iWangJiaxiang/Astro-Theme-WonderShine.git",
+    "url": "https://github.com/iWangJiaxiang/WonderShine.git",
     "directory": "packages/theme"
   },
   "engines": {

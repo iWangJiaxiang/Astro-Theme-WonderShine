@@ -4,7 +4,11 @@ Astro theme Integration for articles, threads, topics and multilingual publishin
 
 Use `wondershine()` in `astro.config.mjs`. The consumer owns `config.toml`, `data*.toml`, `content/`, `public/`, and optional `compatibility/heading-aliases.json`. Theme defaults, locales and assets are loaded from this package.
 
-Static generation is the default. For optional on-demand rendering, use an Astro server adapter with `wondershine({ mode: 'server', platform: 'edgeone' })` and publish Git content separately with `publishSite` from `@wondershine/theme/publish`. Other Astro adapters can supply their own `source` and cache provider. See the [setup guide](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/blob/main/docs/on-demand.md) for the storage contract, CDN settings and rollback.
+[Generative engine optimization (GEO)](https://github.com/iWangJiaxiang/WonderShine/blob/main/docs/configuration.md#生成式引擎优化geo) is on by default. Each language gets `llms.txt` and `llms-full.txt`. Indexable content pages link to a Markdown version at their canonical path followed by `index.md`. Set `enable = false` under `[extra.geo]` to disable these files.
+
+By default, `robots.txt` asks GPTBot, ClaudeBot and CCBot to avoid the entire site. AI search crawlers follow the general rules. This policy is independent of GEO. Set `block_ai_training = false` under `[extra.robots]` to apply the general rules to these three crawlers as well.
+
+Static generation is the default. For optional on-demand rendering, use an Astro server adapter with `wondershine({ mode: 'server', platform: 'edgeone' })` and publish Git content separately with `publishSite` from `@wondershine/theme/publish`. Other Astro adapters can supply their own `source` and cache provider. See the [setup guide](https://github.com/iWangJiaxiang/WonderShine/blob/main/docs/on-demand.md) for the storage contract, CDN settings and rollback.
 
 Each equipment card with a photo uses one site-owned source image. Place it in `src/assets/equipments/` under the site root and set `img = "src/assets/equipments/keyboard.webp"` in a `[[equipment.groups.items]]` entry in `data.toml`. Astro serves an AVIF source with a WebP fallback.
 
@@ -12,7 +16,7 @@ Options: `siteRoot` selects the content directory (default: Astro project root).
 
 Custom CSS: `public/css/custom.css`. Exported components: `@wondershine/theme/components/*`; layouts: `@wondershine/theme/layouts/*`. No Tera renderer, submodule or personal site checkout is required.
 
-License: AGPL-3.0-or-later. Source: https://github.com/iWangJiaxiang/Astro-Theme-WonderShine
+License: AGPL-3.0-or-later. Source: https://github.com/iWangJiaxiang/WonderShine
 
 For a fresh copy of the Starter, run `npm run theme:install` to install the current stable theme and its matching Astro peer. To switch an existing blog, install the selected channel and its required Astro version together, then commit the manifest and lockfile:
 

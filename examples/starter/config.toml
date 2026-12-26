@@ -25,6 +25,14 @@ name = "categories"
 [extra.activity]
 enable = true
 
+# Publish llms.txt, llms-full.txt and Markdown versions of indexable content.
+[extra.geo]
+enable = true
+
+# Ask training crawlers to stay off the site. AI search follows the general rules.
+[extra.robots]
+block_ai_training = true
+
 [extra.style]
 package_type = "split"
 

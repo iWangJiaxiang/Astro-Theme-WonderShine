@@ -14,6 +14,12 @@ about_image = "/img/default-cover.svg"
 [extra.lib]
 katex = true
 
+[extra.geo]
+enable = true
+
+[extra.robots]
+block_ai_training = true
+
 [extra.feed]
 full_content_in_feed = false
 
@@ -170,7 +176,7 @@ profile_desc = "A space for your ideas."
 [[extra.sidebar.profile.socialMedia]]
 icon = "icon-github"
 name = "GitHub"
-url = "https://github.com/iWangJiaxiang/Astro-Theme-WonderShine"
+url = "https://github.com/iWangJiaxiang/WonderShine"
 
 [extra.sidebar.wechat]
 enable = false
@@ -217,7 +223,7 @@ url = "mailto:mail@example.com"
 option_social_data = "icon"
 icon = "icon-github"
 name = "Github"
-url = "https://github.com/iWangJiaxiang/Astro-Theme-WonderShine"
+url = "https://github.com/iWangJiaxiang/WonderShine"
 
 [extra.footer.footer_group]
 enable = true

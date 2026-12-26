@@ -13,6 +13,19 @@ function indexablePath(site: Site, path: string) {
   return Boolean(target && canIndex(site, target));
 }
 
+// A pasted absolute URL can point back to a page excluded from indexing.
+// Resolve the HTML and Markdown filenames against the same page policy.
+export function indexableLink(site: Site, url: URL): boolean {
+  if (url.origin !== new URL(site.config.base_url).origin) return true;
+  const path = url.pathname;
+  const target = pageAt(site, path);
+  if (target) return canIndex(site, target);
+  const directory = path.replace(/\/index\.(?:html|md)$/, '/');
+  if (directory !== path) return indexablePath(site, directory);
+  // Standalone files such as images and PDFs have no page route.
+  return /\.[^/]+$/.test(path);
+}
+
 export function searchAlternates(site: Site, route: Route) {
   const links: { code: string; href: string }[] = [];
   const { lang, document, taxonomy, term, page = 1 } = route;
@@ -35,6 +48,12 @@ export function searchAlternates(site: Site, route: Route) {
   return links;
 }
 
+export function siteDescription(site: Site, lang: string, config: DataRecord): string {
+  const seo = lang === site.defaultLanguage ? config.extra.site.seo : site.config.extra?.locale?.[lang]?.site?.seo;
+  if (typeof seo === 'string' && seo) return seo;
+  return typeof config.description === 'string' ? config.description : '';
+}
+
 export function pageMetadata(site: Site, route: Route, config: DataRecord, descriptionOverride?: string) {
   const { document, type, lang, path, page = 1 } = route;
   const absolute = (url: string) => new URL(url, config.base_url).href;
@@ -46,12 +65,13 @@ export function pageMetadata(site: Site, route: Route, config: DataRecord, descr
   const isThread = type === 'thread';
   const isPosting = isArticle || isThread;
   const siteSettings = config.extra.site;
-  const siteDescription = lang === site.defaultLanguage ? siteSettings.seo : site.config.extra?.locale?.[lang]?.site?.seo;
 
   const references = isThread && document
-    ? articleReferences(site, document, lang).filter(reference => !reference.chosen || indexablePath(site, reference.url))
+    ? articleReferences(site, document, lang).filter(reference =>
+        indexableLink(site, new URL(reference.url, canonical))
+      )
     : [];
-  let description = descriptionOverride || document?.description;
+  let description = descriptionOverride || document?.description || '';
   if (!description && document && (isPosting || type === 'topic')) {
     const text = excerptText(document) || references[0]?.title || '';
     // Bound generated snippets by grapheme count, including for English and emoji.
@@ -87,7 +107,7 @@ export function pageMetadata(site: Site, route: Route, config: DataRecord, descr
     }
     description = limitThreadText([heading, ...examples].join(' — '), 160, '');
   }
-  description ||= siteDescription || config.description || heading;
+  description ||= siteDescription(site, lang, config) || heading;
 
   const imagePath = document && cover(document, site, isArticle || type === 'collection-detail');
   const image = absolute(imagePath || siteSettings.logo);

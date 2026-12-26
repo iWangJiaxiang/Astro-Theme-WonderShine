@@ -26,6 +26,7 @@ function* elements(node) {
 
 // Inspect the combined CI preview without relying on either site's routing code.
 const files = new Set(await readdir('temp/public', { recursive: true }));
+const productionOrigin = URL.parse(process.env.WEBSITE_URL)?.origin;
 const anchors = new Map();
 const links = [];
 for (const file of files) {
@@ -33,8 +34,12 @@ for (const file of files) {
   const route = '/' + file.slice(0, -'index.html'.length);
   const page = parse(await readFile('temp/public/' + file, 'utf8'));
   const ids = new Set();
+  let canonical;
   anchors.set(route, ids);
   for (const element of elements(page)) {
+    if (element.tagName === 'link' && element.attrs.some(attr => attr.name === 'rel' && attr.value === 'canonical')) {
+      canonical = element.attrs.find(attr => attr.name === 'href')?.value;
+    }
     for (const attribute of element.attrs) {
       if (attribute.name === 'id') ids.add(attribute.value);
       if (attribute.name !== 'href' && attribute.name !== 'src') continue;
@@ -42,6 +47,7 @@ for (const file of files) {
       if (url.origin === origin) links.push({ route, url });
     }
   }
+  if (productionOrigin) assert.equal(canonical, productionOrigin + route, 'Unexpected canonical URL for ' + route);
 }
 for (const { route, url } of links) {
   const path = decodeURIComponent(url.pathname);

@@ -124,10 +124,15 @@ function isoDate(date?: string): string {
   const milliseconds = date ? Date.parse(date) : NaN;
   return Number.isFinite(milliseconds) ? new Date(milliseconds).toISOString() : '1970-01-01T00:00:00.000Z';
 }
-function readerText(node: DefaultTreeAdapterMap['node']): string {
+export function hiddenFromReader(element: DefaultTreeAdapterMap['element']): boolean {
+  return ['script', 'style', 'template'].includes(element.tagName) ||
+    element.attrs.some(attr => attr.name === 'hidden' || (attr.name === 'aria-hidden' && attr.value === 'true'));
+}
+
+export function readerText(node: DefaultTreeAdapterMap['node']): string {
   if ('value' in node) return node.value;
   if ('tagName' in node) {
-    if (['script', 'style', 'template'].includes(node.tagName) || node.attrs.some(attr => attr.name === 'hidden' || (attr.name === 'aria-hidden' && attr.value === 'true'))) return '';
+    if (hiddenFromReader(node)) return '';
     if (node.tagName === 'img') return node.attrs.find(attr => attr.name === 'alt')?.value || '';
     if (node.tagName === 'br') return ' ';
   }

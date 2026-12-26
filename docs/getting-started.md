@@ -9,13 +9,13 @@ Starter 是 WonderShine 的博客模板。Astro 主题从仓库中的 Markdown �
 从源码建站还需要 Git 和 tar。以下命令适用于 Bash、Zsh 和 Windows 上的 Git Bash 或 WSL。
 
 ```sh
-git clone --depth 1 https://github.com/iWangJiaxiang/Astro-Theme-WonderShine.git
-cd Astro-Theme-WonderShine
+git clone --depth 1 https://github.com/iWangJiaxiang/WonderShine.git
+cd WonderShine
 ```
 
 ## 2. 复制最小 Starter
 
-将 `examples/starter` 导出到同级新目录 `my-blog`。下文的博客根目录均指 `my-blog`，主题和 Studio 源码留在 `Astro-Theme-WonderShine`。已有同名目录时，换一个目录名再继续。
+将 `examples/starter` 导出到同级新目录 `my-blog`。下文的博客根目录均指 `my-blog`，主题和 Studio 源码留在 `WonderShine`。已有同名目录时，换一个目录名再继续。
 
 ```sh
 mkdir ../my-blog &&
@@ -123,13 +123,13 @@ This is my first post.
 
 ### 浏览器本地模式：直接编辑这个站点
 
-官网建站包只包含博客。要运行 Studio 网页版，先在博客目录的上一级[下载项目源码](#1-准备目录和环境)，让 `Astro-Theme-WonderShine` 与博客目录并列。
+官网建站包只包含博客。要运行 Studio 网页版，先在博客目录的上一级[下载项目源码](#1-准备目录和环境)，让 `WonderShine` 与博客目录并列。
 
 在博客目录另开终端。将 `pwd` 输出的绝对路径填入 Setup 的「站点根目录」。Git Bash 用户填 Windows 原生路径。
 
 ```sh
 pwd
-cd ../Astro-Theme-WonderShine
+cd ../WonderShine
 npm ci
 npm run setup -w @wondershine/studio
 npm run doctor -w @wondershine/studio
@@ -185,7 +185,7 @@ npm run preview -- --host 127.0.0.1 --port 4325
 要在博客仓库中开发主题或运行 Studio，可将主题源码作为 submodule 引入。
 
 ```sh
-git submodule add https://github.com/iWangJiaxiang/Astro-Theme-WonderShine.git themes/wondershine
+git submodule add https://github.com/iWangJiaxiang/WonderShine.git themes/wondershine
 ```
 
 submodule 只固定源码提交。博客实际使用的主题和 CLI 版本由 `package.json` 和 `package-lock.json` 决定。

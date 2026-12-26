@@ -120,17 +120,55 @@ strict_content_links = true
 - 文章可用顶层 `authors = ["Alex", "Sam"]` 指定署名。未指定时，原创文章使用站点作者。只有当前语言存在允许收录的关于页时，主题才为站点作者附上该链接。动态的结构化数据包含已展示的外部引用和允许收录的站内引用。
 - 分页和筛选页使用各自的规范网址和标题。语言链接只指向实际生成且允许收录的对应页。存在多个版本且包含默认语言时，`x-default` 指向默认语言版本。
 
+这些信息帮助搜索引擎和生成式搜索识别正文、作者、日期与来源。是否收录或引用由各服务决定。
+
+## 生成式引擎优化（GEO）
+
+GEO **默认开启**，旧站无需补配置。主题从已发布的页面生成可直接读取的目录和正文，不调用 AI 接口，也不需要密钥。实现参考 [Tw93 的 GEO 实践](https://tw93.fun/2026-05-01/ai-visibility) 和 [llms.txt 提案](https://llmstxt.org/)。
+
+在 Studio 的「站点管理 → 抓取许可 → AI 搜索与训练」中切换「启用生成式引擎优化（GEO）」。也可以在站点的 `config.toml` 中修改以下全站设置。
+
+```toml
+[extra.geo]
+enable = true
+```
+
+| 入口 | 内容 |
+| --- | --- |
+| `/llms.txt` | 站名、作者、当前语言的 SEO 描述或站点简介、实际存在的导航页、站点地图、全文和其他语言的目录链接。页脚的「AI 索引」指向这份目录。 |
+| `/llms-full.txt` | 按发布日期汇集当前语言的 Markdown 正文，每篇都标明原文网址，便于核对和引用。 |
+| `/articles/welcome/index.md` | 对应 `/articles/welcome/` 的正文。文章使用自定义路径时，在实际网址后追加 `index.md`。HTML 的 `<head>` 通过 `<link rel="alternate" type="text/markdown">` 指向该文件。 |
+
+默认语言使用根目录，其他语言沿用站点的语言前缀，例如 `/zh-CN/llms.txt` 和 `/zh-CN/llms-full.txt`。目录优先列出「首页推荐」中的文章和合集章节，按发布时间补足，最多 6 篇。编辑 `data.toml` 或 `data.<语言>.toml` 的 `post.recommend_posts` 即可调整顺序。未入选的正文仍在全文文件中。
+
+正文来自页面实际展示的 Markdown 内容，包括文章、动态、话题介绍、合集与章节、关于页及普通页面。主题保留署名、日期、转载来源、AI 翻译及未校对标记、正文链接、代码块和动态引用，不导出 TOML 文件头、隐藏元素或带有 `data-nosnippet` 的片段。纯列表、筛选页、分页和跳转别名不会另存一份正文。
+
+**公开范围跟随[抓取许可](#抓取许可)。** 草稿、未到发布时间、未渲染和禁止收录的页面均不进入 GEO。只想排除某一页时，在该页的 `[extra]` 下设置 `allow_crawling = false`，这也会把它从站点地图移除。RSS 和 Atom 的 `extra.in_feed` 不控制 GEO。禁止抓取全站时，主题停止生成全部 GEO 文件。
+
+同一路径已有 `public/`、`static/` 或内容目录随附的文件时，主题保留手写文件。比如放置 `public/llms.txt` 可替换默认目录，全文和各页 Markdown 仍从页面生成。手写文件由站点自行维护，主题不会根据抓取规则修改或删除它们。
+
+设置 `enable = false` 后重新构建、发布，即可移除主题生成的文件、页脚入口和 Markdown 声明。原有 HTML、SEO 元数据、站点地图及订阅仍按原设置生成。使用[按需渲染](on-demand.md)时，更新部署后还要同步内容。若托管平台保留旧文件或缓存，请一并核对删除结果。
+
+静态站可用 [`npm run check:site`](deployment.md#发布前检查) 检查构建产物。发布后打开 `/llms.txt`，检查链接域名与 `base_url` 一致，再对照同一篇文章的原文、`index.md` 和 `llms-full.txt`。可向 Google Search Console 和 Bing Webmaster Tools 提交 `/sitemap.xml`。主题不会自动向第三方提交站点或保证收录。
+
 ## 抓取许可
 
-「站点设置 → 抓取许可」控制所有语言的抓取规则。配置随站点部署生效，[按需站点](on-demand.md#后续发布)部署后还需同步内容。`/robots.txt` 和 `/robot.txt` 返回相同内容。
+在 Studio 的「站点管理 → 抓取许可」中设置爬虫可以访问的页面。设置适用于所有语言，随站点部署生效，[按需站点](on-demand.md#后续发布)部署后还需同步内容。爬虫从站点根目录的 `/robots.txt` 读取规则。主题同时生成兼容路径 `/robot.txt`。
 
-默认允许全站抓取。关闭总开关后输出 `Disallow: /`，保留各分类设置。
+**手写文件优先。** 如果 `public/`、`static/` 或内容附件已提供同名文件，主题会保留该路径的手写规则，预览和构建时会提示覆盖。每个路径单独判断。请检查线上 `/robots.txt`，只查看 `/robot.txt` 可能漏掉覆盖。要让 Studio 的设置接管该路径，可先备份手写规则并将对应文件移出发布目录。
 
-以下 `config.toml` 配置允许抓取文章，禁止抓取动态和友链页。
+「允许爬虫抓取本站」默认开启。关闭后，主题用 `User-agent: *` 和 `Disallow: /` 禁止所有爬虫抓取，保留 GEO、训练爬虫和各分类的设置。重新开启后，这些设置恢复生效。
+
+**「禁止 AI 训练爬虫抓取」默认开启**，旧站没有配置这一项时也会生效。主题为 GPTBot、ClaudeBot 和 CCBot 单独写入 `Disallow: /`。OAI-SearchBot、Claude-SearchBot 和 PerplexityBot 等搜索爬虫继续遵守通用分组的路径限制。关闭 GEO 不会解除训练爬虫限制。若将 `block_ai_training` 设为 `false`，这三种爬虫也适用通用规则。
+
+`robots.txt` 只对遵守声明的爬虫有效。开启训练爬虫限制后，公开的网页、订阅和 GEO 文件仍可直接访问。
+
+下面的配置保留训练爬虫限制，允许其他爬虫抓取文章，禁止抓取动态和友链页。若 `config.toml` 中已有 `[extra.robots]`，请在原有配置段内修改。Studio 也可能在文件顶部写入 `extra.robots.block_ai_training = true`，两种写法等效，同一项只需保留一份。
 
 ```toml
 [extra.robots]
 allow = true
+block_ai_training = true
 articles = true
 threads = false
 friends = false
@@ -138,6 +176,7 @@ friends = false
 
 | 配置项 | 适用范围 |
 | --- | --- |
+| `block_ai_training` | 默认 `true`。禁止 GPTBot、ClaudeBot 和 CCBot 抓取全站 |
 | `articles`、`threads` | 分别控制文章与归档、动态与列表，包括分页和时间线、话题中的对应筛选页 |
 | `timeline`、`topics` | 分别控制时间线、话题列表与详情，关闭时也会禁止抓取各自的筛选页 |
 | `taxonomies`、`collections` | 分别控制标签与分类、合集与章节 |
