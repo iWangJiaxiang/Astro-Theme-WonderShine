@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { articleBundle, filenameInfo, localizedArticlePath } from './article-paths';
+import { lstatSync } from 'node:fs';
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { siteTimeZone } from './date-display';
@@ -62,6 +63,15 @@ export async function walk(directory: string): Promise<string[]> {
     return entry.isDirectory() ? walk(filename) : entry.isFile() ? [filename] : [];
   }));
   return files.flat().sort();
+}
+
+// Astro gives files copied from the site's public directories precedence over endpoints.
+export function hasStaticFile(root: string, url: string): boolean {
+  for (const directory of ['public', 'static']) {
+    const file = path.join(root, directory, url);
+    if (lstatSync(file, { throwIfNoEntry: false })?.isFile()) return true;
+  }
+  return false;
 }
 
 function dateValue(value: unknown, field: string, relativePath: string): string | undefined {

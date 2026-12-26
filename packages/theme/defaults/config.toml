@@ -14,6 +14,12 @@ about_image = "/img/default-cover.svg"
 [extra.lib]
 katex = true
 
+[extra.geo]
+enable = true
+
+[extra.robots]
+block_ai_training = true
+
 [extra.feed]
 full_content_in_feed = false
 

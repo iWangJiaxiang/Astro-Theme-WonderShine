@@ -524,6 +524,10 @@ export default function SettingsView(props: Props) {
         paths: ['extra.robots.allow'],
       },
       {
+        title: 'AI 搜索与训练',
+        paths: ['extra.geo.enable', 'extra.robots.block_ai_training'],
+      },
+      {
         title: '内容与列表',
         paths: [
           'extra.robots.articles',

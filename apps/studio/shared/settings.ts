@@ -63,8 +63,10 @@ export const settingsSchemas: SettingsSchema[] = [
     field('extra.site.compliance_security', '公安备案号'), field('extra.site.compliance_security_link', '公安备案链接'),
     field('extra.site.author.avatar', '作者头像'), field('extra.site.author.about_image', '关于页横幅'),
   ] },
-  { id: 'robots', title: '抓取许可', description: '设置所有语言的 robots.txt 规则。重新构建并发布后生效。', file: 'config.toml', fields: [
+  { id: 'robots', title: '抓取许可', description: '抓取规则和 GEO 设置适用于所有语言。重新构建并发布后生效。', file: 'config.toml', fields: [
     field('extra.robots.allow', '允许爬虫抓取本站', true, 'boolean', '关闭后禁止抓取全站，保留下方各项设置。'),
+    field('extra.geo.enable', '启用生成式引擎优化（GEO）', true, 'boolean', '仅为允许收录的内容生成 llms.txt、llms-full.txt 和 Markdown 正文。'),
+    field('extra.robots.block_ai_training', '禁止 AI 训练爬虫抓取', true, 'boolean', '通过 robots.txt 要求 GPTBot、ClaudeBot 和 CCBot 不抓取本站。AI 搜索爬虫仍适用通用规则。'),
     field('extra.robots.articles', '所有文章页', true, 'boolean', '包括文章详情、归档、分页和仅显示文章的筛选页。'),
     field('extra.robots.threads', '所有动态页', true, 'boolean', '包括动态详情、动态列表、分页和仅显示动态的筛选页。'),
     field('extra.robots.timeline', '时间线页', true, 'boolean'),

@@ -32,6 +32,12 @@ enable = false
 [extra.activity]
 enable = true
 
+[extra.geo]
+enable = true
+
+[extra.robots]
+block_ai_training = true
+
 [extra.style]
 package_type = "split"
 

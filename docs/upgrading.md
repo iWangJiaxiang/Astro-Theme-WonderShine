@@ -15,7 +15,7 @@
 
 通过 Studio 管理版本时，在「主题维护 → 主题版本」选择渠道或固定版本。流水线跟随渠道的配置见[部署设置](deployment.md#用-studio-选择主题版本)。
 
-[Starter](getting-started.md) 用 `npm install` 安装模板指定的版本。运行 `npm run theme:install` 会切换到 `latest` 和匹配的 Astro，有可能降级。稳定版 0.3.1 缺少文末回链、`/articles.xml`、单页抓取控制、CLI 和按需渲染入口。切换到这个版本时脚本会移除 CLI 依赖。
+[Starter](getting-started.md) 用 `npm install` 安装模板指定的版本。运行 `npm run theme:install` 会切换到 `latest` 和匹配的 Astro，有可能降级。稳定版 0.3.1 缺少文末回链、`/articles.xml`、单页抓取控制、GEO、训练爬虫开关、CLI 和按需渲染入口。切换到这个版本时脚本会移除 CLI 依赖。
 
 其他站点或需要固定版本时，先查询目标[发行渠道](npm-releases.md#选择安装渠道)。以下命令以 `latest` 为例，也可以换成 `next`、`canary` 或具体版本号。
 
@@ -37,6 +37,12 @@ npm install --save-exact "@wondershine/theme@<主题版本>" "astro@<Astro版本
 ## 3. 核对配置与公开内容
 
 站点配置覆盖主题默认值，数组整体替换。未显式设置的选项会沿用新版默认值。
+
+升级到支持 [GEO](configuration.md#生成式引擎优化geo) 的版本后，主题默认生成 `llms.txt`、`llms-full.txt` 和允许收录的正文页面的 `index.md`。同名手写文件优先。即使已有 `public/llms.txt`，主题仍会生成其他文件。如果不希望汇集全文，请在升级前将 `config.toml` 的 `[extra.geo]` 下的 `enable` 设为 `false`，并检查手写文件。
+
+主题默认通过[抓取许可](configuration.md#抓取许可)禁止 GPTBot、ClaudeBot 和 CCBot 抓取全站。旧站无需补配置。若已在 `[extra.robots]` 中写入 `block_ai_training = false`，主题会保留这个选择。此设置独立于 GEO。升级后请检查线上 `/robots.txt`，尤其留意手写文件或托管平台覆盖规则的情况。
+
+升级后逐项核对以下内容。
 
 - 首页、文章、关于页、系列，以及已有历史 URL 和标题锚点。
 - 默认语言与译文、语言切换、各语言 `data*.toml` 的完整导航列表。
