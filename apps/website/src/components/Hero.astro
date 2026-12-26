@@ -1,0 +1,231 @@
+---
+import Scene from './coast/Scene.astro';
+import Icon from './Icon.astro';
+import { docsRoot } from '../../../public-sites.mjs';
+---
+<div class="cover">
+  <Scene />
+  <noscript>
+    <svg class="still" aria-hidden="true" viewBox="0 270 1600 570" preserveAspectRatio="xMaxYMax slice">
+      <use href="#seascape" />
+    </svg>
+  </noscript>
+  <div class="intro">
+    <h1>在自己的<span class="ending">域名下<span class="ink">写作<svg viewBox="0 0 240 24" aria-hidden="true"></svg></span></span></h1>
+    <p>WonderShine 是一套开源博客解决方案，<br />包含 Astro 主题和 Studio 编辑器。</p>
+    <div class="actions">
+      <a class="action" href="#playground" data-open-writer>
+        <Icon name="edit" /><span>在线试写</span>
+      </a>
+      <a class="start" href={docsRoot + 'getting-started/'} data-start>搭建博客 <Icon name="arrow" /></a>
+    </div>
+  </div>
+  <div id="playback" role="group" aria-label="海岸动画" hidden>
+    <button id="motion" aria-label="暂停动画" title="暂停动画">
+      <Icon name="pause" />
+      <Icon name="play" />
+    </button>
+    <button id="restart" aria-label="重播动画" title="重播动画"><Icon name="rewind" /></button>
+  </div>
+</div>
+
+<script>
+  import '../coast';
+</script>
+
+<style>
+  .cover {
+    --canvas: light-dark(#eef8ff, #0c2137);
+    --tide-edge: light-dark(#88dfed, #497eb3);
+    --signature: light-dark(#105491, #a7ddff);
+
+    position: relative;
+    container-type: inline-size;
+    isolation: isolate;
+    min-height: max(100svh, 560px);
+    overflow: hidden;
+    background: var(--canvas);
+  }
+
+  .cover :global(#coast) {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    contain: paint;
+  }
+
+  .intro {
+    position: absolute;
+    inset: 16.5% 0 auto;
+    text-align: center;
+    padding-inline: 20px;
+  }
+
+  h1 {
+    font: 700 min(6.92vw, 11.1svh, 138px)/1.2 var(--serif);
+    letter-spacing: -.035em;
+  }
+  .ink { position: relative; }
+  .ink svg {
+    position: absolute;
+    left: -.03em;
+    width: 2.14em;
+    bottom: -.06em;
+    pointer-events: none;
+  }
+
+  .intro p {
+    margin-top: clamp(18px, 3.05svh, 40px);
+    font-size: clamp(1.125rem, min(1.78vw, 2.9svh), 2.25rem);
+    line-height: 1.65;
+    font-weight: 450;
+    color: inherit;
+  }
+  .actions {
+    margin-top: clamp(22px, 4.1svh, 56px);
+    gap: clamp(29px, 3vw, 60px);
+    justify-content: center;
+    font-size: clamp(1.125rem, min(1.66vw, 2.8svh), 2rem);
+  }
+  .action { padding: .58em 1.48em; }
+  .action svg { width: 1.16em; height: 1.16em; }
+  .start {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    gap: .4em;
+    font-weight: 650;
+  }
+  .start svg { width: 1.34em; height: 1.34em; }
+  .start:hover { text-decoration: underline; text-underline-offset: .36em; }
+
+  #playback {
+    display: flex;
+    position: absolute;
+    bottom: max(24px, env(safe-area-inset-bottom));
+    right: max(24px, 3.1vw);
+    background: var(--sheet);
+    border: 1px solid #10375f30;
+    border-radius: 28px;
+    box-shadow: 0 2px 10px #1e518024;
+  }
+  #playback button {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+  }
+  #playback button:hover { color: var(--link); background: var(--wash); }
+  #motion:not([data-paused]) svg:first-child { stroke-width: 3; }
+  #motion:not([data-paused]) svg:last-child, #motion[data-paused] svg:first-child { display: none; }
+  #restart { position: relative; }
+  #restart::before {
+    content: "";
+    width: 1px;
+    height: 16px;
+    position: absolute;
+    left: 0;
+    background: var(--rule);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .cover :global(#drawing use[href="#cloud"]) { opacity: .18; }
+    .cover :global(#beacon-beam) { opacity: .3; }
+  }
+
+  @media (prefers-reduced-motion: reduce) and (scripting: enabled) {
+    .cover :global(#coast:not([data-ready])) { visibility: hidden; }
+  }
+  @media (scripting: none) {
+    /* A hidden SVG also disables the gradients used by the still scene and the footer. */
+    .cover :global(#coast) { width: 0; height: 0; }
+    .action span { display: none; }
+    .cover { background: linear-gradient(var(--coast-sky), var(--canvas)); }
+    .still {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      height: min(46%, 74vw);
+      z-index: -1;
+    }
+    .ink svg { border-top: .05em solid var(--signature); border-radius: 50%; }
+    .action::after { content: "查看示例"; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .actions svg { transition: transform .18s; }
+    .action:hover svg { transform: translate(1px, -2px) rotate(-8deg); }
+    .start:hover svg { transform: translateX(4px); }
+  }
+
+  @media (max-width: 860px) {
+    #playback { right: 18px; bottom: max(17px, env(safe-area-inset-bottom)); }
+  }
+  @media (min-aspect-ratio: 17/10) {
+    .cover :global(#clouds), .cover :global(#drawing use[href="#cloud"]) { translate: 0 67px; }
+  }
+  @media (min-aspect-ratio: 19/10) and (min-height: 561px) {
+    .intro { top: 18%; }
+    .actions { margin-top: 3.4svh; }
+  }
+  @media (max-aspect-ratio: 11/10) {
+    .intro { top: 19%; }
+    h1 { font-size: min(10vw, 8.4svh); }
+    .actions { margin-top: 3svh; }
+  }
+  @media (max-width: 640px) {
+    .cover { min-height: max(100svh, 555px); }
+    .intro { top: 15%; padding-inline: 10px; }
+    h1 { font-size: clamp(47px, min(15.8vw, 7.5svh), 87px); line-height: 1.18; }
+    .ending { display: block; }
+    .cover :global(#clouds), .cover :global(#drawing use[href="#cloud"]) { translate: 104px 66px; }
+    .intro p { margin-top: clamp(16px, 2.9svh, 30px); font-size: clamp(.9375rem, 4.08vw, 1.1875rem); line-height: 1.83; }
+    .actions { gap: min(7vw, 30px); margin-top: clamp(18px, 3svh, 32px); font-size: clamp(1rem, 4.1vw, 1.1875rem); }
+    .action { padding-inline: 1.34em; }
+  }
+  @media (max-height: 700px) and (max-width: 640px) {
+    .intro { top: 12.8%; }
+    .intro p { line-height: 1.65; font-size: .9375rem; }
+    .actions { margin-top: 16px; }
+  }
+  @media (max-height: 615px) and (max-width: 640px) {
+    h1 { font-size: 44px; }
+    .intro p { margin-top: 12px; }
+    .action { min-height: 44px; padding-block: 9px; }
+  }
+  @media (max-width: 640px) and (min-aspect-ratio: 4/5) {
+    .intro { top: 15%; }
+    h1 { font-size: 8.2vw; }
+    .ending { display: inline; }
+  }
+  @media (orientation: landscape) and (max-height: 560px) {
+    .cover { min-height: max(320px, 100svh); }
+    .intro { top: max(52px, 17%); }
+    h1 { font-size: clamp(32px, 9.7svh, 53px); }
+    .intro p { margin-top: 8px; font-size: .9375rem; line-height: 1.55; }
+    .actions { margin-top: 12px; font-size: .9375rem; }
+    .actions > * { min-height: 44px; }
+    #playback { bottom: max(8px, env(safe-area-inset-bottom)); }
+  }
+  @media (orientation: landscape) and (max-height: 380px) {
+    .intro p { font-size: .875rem; margin-top: 5px; }
+    .actions { margin-top: 6px; }
+  }
+  /* Allow the cover to grow with enlarged text and stacked actions. */
+  @container (width < 20rem) {
+    .intro {
+      position: relative;
+      inset: auto;
+      padding-block: max(90px, 14svh) max(180px, 38svh);
+    }
+    .actions { row-gap: .5rem; }
+    .start { padding: .4em .85em; border-radius: .62em; background: var(--sheet); }
+  }
+  @supports not (color: light-dark(white, black)) {
+    .cover { min-height: 0; background: var(--wash); }
+    .intro { position: relative; inset: auto; padding-block: max(100px, 20svh) 4rem; }
+    .cover :global(#coast), .still { display: none; }
+  }
+</style>

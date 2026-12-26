@@ -1,0 +1,63 @@
+<use href="#sea-surface"/>
+<g id="sun-track" transform="translate(337 739)">
+  <defs>
+    <path id="silver" d="M0-13Q1-1 14 0Q1 1 0 13Q-1 1-14 0Q-1-1 0-13Z" fill="white">
+      <animateTransform attributeName="transform" type="scale" values=".04;1;.06;.6;.04;.04" dur="4s" keyTimes="0;.09;.18;.235;.34;1" repeatCount="indefinite"/>
+    </path>
+  </defs>
+  <ellipse fill="url(#reflection)" cx="0" cy="50" rx="168" ry="102">
+    <animate attributeName="opacity" values=".3;.68;.4;.57;.3" dur="4.8s" repeatCount="indefinite"/>
+  </ellipse>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="-4 0;8 2;-4 0" dur="3.8s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values=".68;.24;.7;.4;.68" dur="2.85s" repeatCount="indefinite"/>
+    <use href="#glimmer" transform="scale(.58 .64)" stroke-dasharray="14 3 6 1"/>
+    <use href="#glimmer" transform="translate(6 47) scale(-1.25 1.25)" stroke-dasharray="17 5 11 3"/>
+  </g>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="7 -2;-7 2;7 -2" dur="3.6s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values=".41;.84;.36;.81;.41" dur="3.7s" repeatCount="indefinite"/>
+    <use href="#glimmer" transform="translate(-4 20) scale(.94 1)" stroke-dasharray="21 5 4 3"/>
+    <use href="#glimmer" transform="translate(-10 84) scale(1.5 1.4)" stroke-dasharray="9 10 18 2"/>
+  </g>
+  <g opacity=".95" fill="white">
+    <use href="#glint" transform="translate(-150 47) scale(1.05)"/>
+    <use href="#glint" transform="translate(-74 11) scale(.67)"/>
+    <use href="#glint" transform="translate(49 28) scale(.78)"/>
+    <use href="#glint" transform="translate(-81 77) scale(1.6)"/>
+    <use href="#silver" transform="translate(-24 30) scale(.74)"/>
+    <use href="#silver" transform="translate(43 65) scale(.54)"/>
+    <g opacity="0" transform="translate(-4 54)">
+      <animateTransform attributeName="transform" type="scale" dur="3.1s" values="0;1;0;0" keyTimes="0;.14;.27;1" begin="3.42s" repeatCount="indefinite" additive="sum"/>
+      <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.08;.17;.3;1" dur="3.1s" begin="3.42s" repeatCount="indefinite"/>
+      <path transform="translate(0 -36)" d="M0 14Q1 35 26 36Q1 38 0 58Q-1 38-26 36Q-1 35 0 14Z"/>
+    </g>
+  </g>
+</g>
+<g id="boat-anchor">
+  <g id="voyage" stroke-linecap="round">
+    <animate attributeName="opacity" values="0;0;1" keyTimes="0;.643;1" dur="2.1s" fill="freeze"/>
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="94 0" begin="1.35s" dur="20s" calcMode="spline" keySplines=".23 .34 .62 1" fill="freeze"/>
+    <g>
+      <animateTransform attributeName="transform" type="translate" values="0 2;0 -1;0 2" dur="3.2s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+      <g fill="none" stroke="white" stroke-width="1.6">
+        <path d="M466 797l-28 1m21 3-33 2m35 1-13 2" stroke-dasharray="8 3 2 3">
+          <animate attributeName="stroke-dashoffset" values="0;-16" dur="1.8s" repeatCount="indefinite"/>
+        </path>
+        <path d="M460 798h50m-44 4h19m3 0h9m-21 4h17m-21 5h13m-7 6h7m-2 7h3">
+          <animate attributeName="opacity" values=".9;.5;.8;.4;.9" dur="3s" repeatCount="indefinite"/>
+          <animateTransform attributeName="transform" type="translate" values="-2 0;2 0;-2 0" dur="2.4s" repeatCount="indefinite"/>
+        </path>
+      </g>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" values="-2 481 793;2 481 793;-2 481 793" begin=".8s" dur="3.2s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+        <use href="#sail" fill="white" stroke="#426598"/>
+        <path fill="white" stroke="#426598" d="M481 737Q469 759 460 785H481Z">
+          <animate attributeName="d" values="M481 737Q469 759 460 785H481Z;M481 737Q459 761 460 785H481Z;M481 737Q469 759 460 785H481Z" dur="4s" repeatCount="indefinite"/>
+        </path>
+        <path d="M481 737V790M486 747 498 783H486Z" stroke="white" fill="#9cbdeb"/>
+        <path fill="#283d69" d="m457 793 48-1-6 5h-36Z"/>
+      </g>
+    </g>
+  </g>
+</g>

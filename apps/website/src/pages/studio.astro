@@ -1,0 +1,205 @@
+---
+import Layout from '../components/Layout.astro';
+import Icon from '../components/Icon.astro';
+import writer from '../../../../assets/readme/studio-dashboard.png?url';
+import { docsRoot } from '../../../public-sites.mjs';
+
+const connect = docsRoot + 'getting-started/#5-连接-studio-编辑器';
+---
+<Layout
+  title="WonderShine Studio 开源博客编辑器"
+  description="WonderShine Studio 是一款开源博客编辑器，直接读写博客仓库中的 Markdown 文件，支持离线编辑和 Git 同步。"
+>
+  <div class="frame">
+    <header>
+      <h1>WonderShine Studio</h1>
+      <p><span>面向独立博客的开源编辑器。</span>支持离线写作和 Git 同步。</p>
+      <div class="actions">
+        <a class="action" href={import.meta.env.BASE_URL + 'download/'}>
+          <Icon name="download" /> 下载 Studio
+        </a>
+        <a class="text-link" href={connect}>网页版安装指南</a>
+      </div>
+    </header>
+
+    <div class="tour">
+      <figure>
+        <a class="screenshot dashboard" href={writer} aria-label="放大 Studio 工作台截图">
+          <img
+            src={writer}
+            width="1440"
+            height="1000"
+            alt="Studio 工作台，顶部可新建文章、写动态，侧栏可管理内容和站点设置"
+          />
+        </a>
+        <figcaption>
+          Studio Web（main 分支）
+          <a href={writer}>查看全图 <Icon name="external" /></a>
+        </figcaption>
+      </figure>
+
+      <nav aria-label="工作台使用指南">
+        <a class="thread" href={docsRoot + 'studio-first-thread/'}>
+          <h2>动态与引用 <Icon name="arrow" /></h2>
+          <p>动态的标题可以留空。引用站内文章后，原文末尾会自动显示这条动态。</p>
+        </a>
+        <a class="article" href={docsRoot + 'studio-first-article/'}>
+          <h2>文章编辑 <Icon name="arrow" /></h2>
+          <p>源码模式和可视化模式共用一份 Markdown 文件。图片可随正文保存在同一目录。</p>
+        </a>
+        <a class="crawling" href={docsRoot + 'configuration/#抓取许可'}>
+          <h2>抓取许可 <Icon name="arrow" /></h2>
+          <p>文章和动态可以采用不同的抓取规则，也可以单独禁止抓取某一页。</p>
+        </a>
+      </nav>
+    </div>
+
+    <section>
+      <div>
+        <h2>工作区</h2>
+        <a class="text-link" href={docsRoot + 'studio-workspaces/'}>保存、提交与同步</a>
+      </div>
+      <dl>
+        <div>
+          <dt>本地目录</dt>
+          <dd>桌面版可以直接打开本地 Git 仓库。普通目录适合用<a href={connect}>本地网页版</a>编辑，保存时只写文件。</dd>
+        </div>
+        <div>
+          <dt>远程仓库</dt>
+          <dd>App 通过 HTTPS 克隆仓库。离线提交在同步时推送，直接发布的动态会立即推送。</dd>
+        </div>
+        <div>
+          <dt>自建服务</dt>
+          <dd>浏览器和 App 可共用<a href={docsRoot + 'deployment/#creator-studio'}>自建 Studio 服务</a>。在线 Git 模式保存即推送，持久化工作区则允许延后同步。</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</Layout>
+<style>
+  header {
+    text-align: center;
+    margin-block: clamp(2.5rem, 5vw, 4.5rem) clamp(2.25rem, 4vw, 3.5rem);
+  }
+  h1, h2 { font-family: var(--serif); }
+  header p {
+    margin: 1rem auto 0;
+    text-wrap: balance;
+    font-size: clamp(1rem, 1.4vw, 1.125rem);
+  }
+  .actions { justify-content: center; }
+  .tour {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+    align-items: center;
+    gap: clamp(2.25rem, 5vw, 4.5rem);
+  }
+  .screenshot { position: relative; }
+  figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: .4rem;
+    font-size: .875rem;
+    color: var(--muted);
+  }
+  figcaption a {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    min-height: 44px;
+    color: var(--sea);
+  }
+  figcaption a:hover { text-decoration: underline; }
+  nav { margin-bottom: 3rem; }
+  nav a { display: block; }
+  nav a + a {
+    border-top: 1px solid var(--rule);
+    margin-top: clamp(1.15rem, 1.9vw, 1.7rem);
+    padding-top: clamp(1.15rem, 1.9vw, 1.7rem);
+  }
+  nav h2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    font-size: clamp(1.25rem, 1.8vw, 1.55rem);
+  }
+  nav svg, nav a:is(:hover, :focus-visible) h2 { color: var(--sea); }
+  nav p { margin-top: .55rem; }
+  /* Point out the corresponding controls in the 1440 x 1000 dashboard. */
+  @media (min-width: 55rem) {
+    .tour:has(nav a:is(:hover, :focus-visible)) .screenshot::after {
+      content: "";
+      position: absolute;
+      inset: 21.7% auto auto 33.25%;
+      width: 12.15%;
+      height: 4.8%;
+      border-radius: 2rem;
+      box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--link);
+    }
+    .tour:has(.article:is(:hover, :focus-visible)) .screenshot::after {
+      left: 19.15%;
+      width: 13.25%;
+    }
+    .tour:has(.crawling:is(:hover, :focus-visible)) .screenshot::after {
+      top: 76%;
+      left: 2%;
+      width: 13.75%;
+      height: 3.6%;
+      border-radius: .4rem;
+    }
+  }
+  section {
+    display: grid;
+    grid-template-columns: 1fr 2.4fr;
+    gap: 2rem;
+    border-top: 1px solid var(--rule);
+    margin-top: clamp(2rem, 5vw, 4rem);
+    padding-top: clamp(2rem, 4vw, 3rem);
+  }
+  section h2 { margin-bottom: .8rem; }
+  dl div {
+    display: grid;
+    grid-template-columns: 6.5rem 1fr;
+    gap: 1rem;
+    line-height: 1.85;
+  }
+  dl div + div {
+    border-top: 1px solid var(--rule);
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+  }
+  dt { font-weight: 600; }
+  dd { color: var(--muted); text-wrap: pretty; }
+  dd a { color: var(--link); }
+  dd a:hover { text-decoration: underline; text-underline-offset: .2em; }
+  @media (max-width: 54.99rem) {
+    .tour, section {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.75rem;
+    }
+    nav { margin-bottom: 0; }
+    section > div {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+    }
+    section h2 { margin-bottom: 0; }
+  }
+  @media (max-width: 40rem) {
+    h1 { font-size: min(3rem, 8.75vw); }
+    header p { max-width: 20em; }
+    .actions { font-size: .94rem; }
+    .action { padding-inline: 1rem; gap: .5rem; }
+    dl div {
+      grid-template-columns: minmax(0, 1fr);
+      gap: .35rem;
+    }
+  }
+  @media (max-width: 38rem) {
+    header p span { display: block; }
+  }
+</style>

@@ -1,0 +1,344 @@
+@import "../../public-sites.css";
+
+:root {
+  --sl-font: var(--sans);
+  --sl-color-white: var(--ink);
+  --sl-color-black: var(--paper);
+  --sl-color-gray-1: var(--ink);
+  --sl-color-gray-3: var(--muted);
+  --sl-color-gray-5: var(--rule);
+  --sl-color-accent: var(--sea);
+  --sl-color-accent-high: var(--link);
+  --sl-color-hairline: var(--rule);
+  --sl-color-hairline-light: var(--rule);
+  --sl-color-hairline-shade: var(--rule);
+  --sl-content-width: 43rem;
+  --sl-sidebar-width: 16.5rem;
+  --sl-content-pad-x: clamp(1.25rem, 3vw, 2.25rem);
+  --sl-nav-height: 4rem;
+  --sl-nav-gap: .5rem;
+  --sl-menu-button-size: 2.75rem;
+  --sl-line-height-headings: 1.4;
+  --sl-text-h1: min(12vw, clamp(1.75rem, 3vw, 2.5rem));
+  --sl-text-h2: clamp(1.3rem, 2vw, 1.55rem);
+  --sl-text-h3: 1.175rem;
+  --sl-text-h4: 1.0625rem;
+}
+
+/* Keep Starlight's theme defaults on browsers without light-dark(). */
+@supports (color: light-dark(white, black)) {
+  :root {
+    --sl-color-gray-2: light-dark(#203954, #d8e5ff);
+    --sl-color-gray-4: light-dark(#59718c, #879dc4);
+    --sl-color-gray-6: light-dark(#e7f3fc, #1e3456);
+    --sl-color-accent-low: light-dark(#d8f3f4, #164059);
+    --sl-color-bg-nav: light-dark(#d4edff, #132744);
+    --sl-color-bg-sidebar: light-dark(#f2f9ff, #101f3a);
+  }
+}
+
+/* Keep search centred whether the current page includes a table of contents or not. */
+@media (min-width: 50rem) {
+  :root {
+    --sl-nav-height: 4.75rem;
+    --sl-nav-gap: clamp(1rem, 2.5vw, 2rem);
+  }
+
+  header > .header {
+    grid-template-columns: 1fr min(30vw, 22rem) 1fr;
+  }
+
+  .right-group {
+    justify-self: end;
+  }
+
+  site-search [data-open-modal] {
+    background-color: var(--sheet);
+    color: var(--muted);
+    border-radius: .65rem;
+    min-height: 2.7rem;
+  }
+
+  .sidebar-content {
+    padding-top: 1.75rem;
+  }
+}
+
+/* Keep the article canvas quiet below the sky-coloured navigation. */
+:root:not(:has(.chapters)) header.header {
+  background-image: linear-gradient(100deg, light-dark(#e9f7ff, #182f54), transparent 46%, light-dark(#c8e7ff, #172f5a));
+}
+
+.top-level > li + li {
+  margin-top: 1rem;
+}
+
+.top-level :is(summary, a) {
+  padding-block: 0.5rem;
+}
+
+.top-level .large {
+  font-size: 0.95rem;
+}
+
+.top-level a:not(.large) {
+  color: var(--sl-color-gray-3);
+}
+
+.top-level a[aria-current='page'] {
+  background-color: var(--sl-color-accent-low);
+  color: var(--ink);
+  box-shadow: inset 3px 0 var(--sl-color-accent);
+}
+
+.top-level a:not([aria-current='page']):is(:hover, :focus-visible) {
+  color: var(--sl-color-text-accent);
+}
+
+.right-sidebar {
+  border-inline-start: none;
+}
+
+.right-sidebar-panel {
+  padding-top: 2.25rem;
+}
+
+.right-sidebar-panel a[aria-current='true'] {
+  color: var(--sea);
+  font-weight: 600;
+}
+
+.right-sidebar-panel a {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.isMobile a[aria-current='true'] {
+  background-color: var(--sl-color-accent-low);
+  color: var(--sl-color-accent-high);
+}
+
+.content-panel {
+  padding-top: clamp(1.75rem, 4vw, 3rem);
+  padding-bottom: 1rem;
+}
+
+.content-panel + .content-panel {
+  padding-top: 0;
+  padding-bottom: 2.25rem;
+  border: none;
+}
+
+main h1 {
+  margin: 0;
+  text-wrap: balance;
+}
+
+main :is(h1, h2) {
+  font-family: var(--serif);
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+.sl-markdown-content {
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+
+.sl-markdown-content .sl-heading-wrapper {
+  --sl-anchor-icon-size: 0.7em;
+  text-wrap: balance;
+}
+
+.sl-markdown-content .sl-anchor-link {
+  opacity: 0;
+}
+
+.sl-heading-wrapper:hover .sl-anchor-link,
+.sl-markdown-content .sl-anchor-link:focus {
+  opacity: 1;
+}
+
+.sl-markdown-content a {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+.expressive-code pre[data-language='sh'] .code {
+  text-wrap: balance;
+}
+
+/* Keep platform names intact while allowing paths and long identifiers to wrap. */
+.sl-markdown-content table {
+  overflow-wrap: normal;
+  line-height: 1.65;
+}
+
+.sl-markdown-content table code {
+  overflow-wrap: anywhere;
+}
+
+.sl-markdown-content th:first-child:nth-last-child(2) {
+  min-width: 8rem;
+}
+
+.sl-markdown-content th:not(:first-child, :last-child) {
+  min-width: 7.75rem;
+}
+
+@media (max-width: 40rem) {
+  .sl-markdown-content table {
+    font-size: 0.9rem;
+  }
+
+  .sl-markdown-content :is(th, td):not(:first-child) {
+    padding-inline-start: 0.4rem;
+  }
+
+  .sl-markdown-content :is(th, td):not(:last-child) {
+    padding-inline-end: 0.4rem;
+  }
+
+  .sl-markdown-content th:not(:first-child, :last-child) {
+    min-width: 5.25rem;
+  }
+}
+
+.sl-markdown-content > hr:has(+ p:last-child) {
+  margin-block: 2.5rem 1rem;
+}
+
+.sl-markdown-content > hr + p:last-child a {
+  color: var(--sl-color-gray-3);
+  font-size: 0.875rem;
+}
+
+.sl-container > footer .meta:not(:has(*)),
+.pagination-links:not(:has(a)) {
+  display: none;
+}
+
+.pagination-links {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pagination-links a {
+  border: none;
+  box-shadow: none;
+  padding: 0.75rem 0;
+  font-size: 0.875rem;
+  color: var(--sl-color-gray-3);
+}
+
+.pagination-links a[rel='next'] {
+  grid-column: 2;
+}
+
+.pagination-links svg {
+  width: 1.15rem;
+  color: var(--sl-color-text-accent);
+}
+
+.pagination-links .link-title {
+  font-size: 1rem;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.pagination-links a:is(:hover, :focus-visible) .link-title {
+  color: var(--sl-color-text-accent);
+}
+
+@media (max-width: 22.5rem) {
+  .pagination-links { gap: .6rem; }
+  .pagination-links a { gap: .25rem; }
+  .pagination-links .link-title { font-size: .875rem; }
+}
+
+:root:has(.chapters) {
+  --sl-color-bg-nav: var(--coast-sky);
+  --sl-nav-pad-x: clamp(1rem, 5.1vw, 8rem);
+  --sl-content-width: 75rem;
+  --sl-content-pad-x: 6vw;
+}
+
+:root:has(.chapters) header.header {
+  border-bottom: none;
+}
+
+:root:has(.chapters) .social-icons::after {
+  border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+
+:root:has(.chapters) .content-panel:first-child {
+  padding: 0;
+}
+
+:root:has(.chapters) .content-panel:first-child .sl-container {
+  max-width: none;
+}
+
+:root:has(.chapters) .content-panel + .content-panel {
+  padding-top: clamp(2.5rem, 4.25vw, 4.5rem);
+}
+
+:root:has(.chapters) .sl-container {
+  margin-inline: auto;
+}
+
+:root:has(.chapters) main footer {
+  display: none;
+}
+
+@media (max-width: 49.99rem) {
+  header .title-wrapper {
+    flex: 1;
+    container-type: inline-size;
+  }
+
+  /* Without native popovers, place the chapter links after the article. */
+  @supports not selector(:popover-open) {
+    .sl-menu-button { display: none; }
+    .sidebar { order: 1; }
+    .sidebar-pane { display: block; position: static; }
+  }
+
+  .sl-menu-button,
+  site-search [data-open-modal] {
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    font-size: 1.25rem;
+    color: var(--ink);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* The guide index has no sidebar to hold Starlight's mobile theme selector. */
+  :root:has(.chapters) header .right-group {
+    display: flex;
+  }
+
+  header .social-icons,
+  header starlight-theme-select .caret {
+    display: none;
+  }
+
+  header starlight-theme-select select {
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    margin: 0;
+    opacity: 0;
+  }
+
+  header starlight-theme-select .label-icon {
+    inset-inline-start: .75rem;
+    font-size: 1.25rem;
+  }
+
+  header starlight-theme-select label:has(:focus-visible) {
+    outline: 2px solid var(--link);
+  }
+}

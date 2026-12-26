@@ -1,0 +1,197 @@
+---
+import { repository, docsRoot } from '../../../public-sites.mjs';
+import Layout from '../components/Layout.astro';
+import Icon from '../components/Icon.astro';
+
+// Studio 1.0.0 shipped before the current artifact naming scheme.
+const version = '1.0.0';
+const tag = 'studio-v' + version;
+const release = repository + '/releases/tag/' + tag;
+const downloads = repository + '/releases/download/' + tag + '/';
+const platforms = [
+  {
+    name: 'macOS',
+    format: 'DMG',
+    files: [
+      ['Apple Silicon', 'macos-arm64-WonderShine-Studio_1.0.0_aarch64.dmg'],
+      ['Intel', 'macos-x64-WonderShine-Studio_1.0.0_x64.dmg'],
+    ],
+  },
+  {
+    name: 'Windows',
+    format: 'EXE',
+    files: [
+      ['x64', 'windows-x64-WonderShine-Studio_1.0.0_x64-setup.exe'],
+      ['ARM64', 'windows-arm64-WonderShine-Studio_1.0.0_arm64-setup.exe'],
+    ],
+  },
+  {
+    name: 'Linux',
+    format: 'AppImage',
+    files: [
+      ['x64', 'linux-x64-WonderShine-Studio_1.0.0_amd64.AppImage'],
+      ['ARM64', 'linux-arm64-WonderShine-Studio_1.0.0_aarch64.AppImage'],
+    ],
+  },
+  {
+    name: 'Android',
+    format: 'APK',
+    files: [['通用安装包', 'android-app-universal-release.apk']],
+  },
+];
+---
+<Layout
+  title={'下载 WonderShine Studio ' + version}
+  description="WonderShine Studio 的桌面版和 Android 安装包、SHA-256 校验值及签名说明。"
+>
+  <div class="frame">
+    <header>
+      <h1>下载 Studio</h1>
+      <div class="release">
+        <a href={release}>v{version} 发行说明 <Icon name="external" /></a>
+        <a href={downloads + 'SHA256SUMS'}><Icon name="download" /> SHA-256 校验值</a>
+      </div>
+    </header>
+
+    <div class="downloads">
+      <div>
+        {platforms.map(platform => (
+          <section>
+            <h2>{platform.name} <small>{platform.format}</small></h2>
+            <div class="files">
+              {platform.files.map(([architecture, file]) => (
+                <a
+                  href={downloads + file}
+                  aria-label={'下载 ' + platform.name + ' ' + architecture + ' ' + platform.format}
+                >
+                  <Icon name="download" /> {architecture}
+                </a>
+              ))}
+            </div>
+          </section>
+        ))}
+        <section>
+          <h2>iOS</h2>
+          <p>IPA 仅供 App Store 分发，不支持直装。</p>
+        </section>
+      </div>
+
+      <aside aria-label="安装说明">
+        <h2>安装前</h2>
+        <p>当前安装包版本为 {version}。作者指南基于 main 分支，部分功能仅限源码版。</p>
+        <p>Windows 和 macOS 安装包未签名，macOS 版也未公证。下载后请核对 SHA-256 校验值。</p>
+        <p>Linux 另提供 <a href={release}>DEB 和 RPM</a>。</p>
+
+        <h2>连接博客</h2>
+        <p>桌面版和移动版均支持<a href={docsRoot + 'getting-started/#用-app-连接-git-仓库'}>远程 Git 仓库</a>和<a href={docsRoot + 'deployment/#creator-studio'}>自建服务</a>。桌面版还支持本地仓库。</p>
+        <a class="web" href={docsRoot + 'getting-started/#5-连接-studio-编辑器'}>
+          从源码启动网页版 <Icon name="arrow" />
+        </a>
+      </aside>
+    </div>
+  </div>
+</Layout>
+<style>
+  header, .release, .release a, .web, .files a {
+    display: flex;
+    align-items: center;
+  }
+  header {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .6rem 2rem;
+    margin-block: clamp(2.25rem, 5vw, 4.5rem) clamp(1.6rem, 3.5vw, 3rem);
+  }
+  h1, aside h2 { font-family: var(--serif); }
+  .release {
+    gap: 0 1.55rem;
+    flex-wrap: wrap;
+    font-size: .95rem;
+  }
+  .release a, .web {
+    width: fit-content;
+    min-height: 44px;
+    gap: .35rem;
+    color: var(--link);
+  }
+  .release a:hover, .web:hover {
+    text-decoration: underline;
+    text-underline-offset: .25rem;
+  }
+  .downloads {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: clamp(2.5rem, 6vw, 5rem);
+  }
+  section {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    align-items: center;
+    gap: 1rem;
+    padding-block: 1.45rem;
+    border-top: 1px solid var(--rule);
+  }
+  section h2 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .35rem .85rem;
+    font-size: 1.3rem;
+  }
+  small {
+    color: var(--muted);
+    font-size: .85rem;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+  .files {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .9rem;
+  }
+  .files a {
+    justify-content: center;
+    gap: .55rem;
+    min-height: 48px;
+    padding: .5rem;
+    background: var(--sheet);
+    border: 1px solid color-mix(in srgb, var(--link) 24%, var(--rule));
+    border-radius: .5rem;
+    color: var(--link);
+    font-weight: 600;
+  }
+  .files svg { color: var(--sea); }
+  .files a:is(:hover, :focus-visible) {
+    color: var(--navy);
+    background-color: var(--sky);
+  }
+  .files a:is(:hover, :focus-visible) svg { color: inherit; }
+  aside {
+    border-top: 1px solid var(--rule);
+    padding-top: 1.65rem;
+  }
+  aside h2 { font-size: 1.4rem; }
+  aside p { margin-top: .7rem; }
+  aside p + h2 { margin-top: 2rem; }
+  .web { color: var(--sea); margin-top: .35rem; font-weight: 600; }
+  @media (max-width: 60rem) {
+    .downloads { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+    aside p { max-width: 40em; }
+  }
+  @media (max-width: 40rem) {
+    header { display: block; margin-bottom: 1rem; }
+    .release { margin-top: .75rem; gap: 0 1rem; font-size: .9rem; }
+    section {
+      grid-template-columns: minmax(0, 1fr);
+      gap: .85rem;
+      padding-block: 1.15rem;
+    }
+    section h2 { font-size: 1.2rem; }
+    .files { gap: .65rem; font-size: .95rem; }
+    .files a { gap: .4rem; min-height: 45px; }
+  }
+  @media (max-width: 23rem) {
+    .release { gap: 0 .75rem; font-size: .84rem; }
+    .files a { padding-inline: .25rem; font-size: .88rem; }
+  }
+</style>

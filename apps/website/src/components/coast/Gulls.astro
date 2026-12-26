@@ -1,0 +1,48 @@
+<g fill="white" id="birds">
+  <defs>
+    <linearGradient id="pinions">
+      <stop stop-color="#397ab2"/><stop offset=".13" stop-color="#dbf1ff"/>
+      <stop offset=".29" stop-color="white"/><stop offset=".84" stop-color="white"/>
+      <stop offset="1" stop-color="#3277b6"/>
+    </linearGradient>
+    <path id="seabird" d="M-6 8-3 0Q1-6 5-2L8-1 4 0 2 5 1 9Z"/>
+  </defs>
+  <animate attributeName="opacity" dur="5.5s" values="0;0;1;1" keyTimes="0;.55;.72;1" fill="freeze"/>
+  <g transform="translate(1169 401)">
+    <animateMotion begin="3s" dur="15s" repeatCount="indefinite"
+      path="M-20 6C-4-8 15-17 23-10S15 6 0 8-36 20-20 6Z"/>
+    <g transform="rotate(-11)">
+      <animateTransform attributeName="transform" type="rotate" values="-11;-5;6;1;-11" begin="3s" dur="15s" repeatCount="indefinite"/>
+      <path fill="url(#pinions)" d="M-2 0Q-17-10-39-3Q-18-5-4 5L4 5Q21-7 42-9Q19-13 2 0Z">
+        <animate attributeName="d" begin="3.55s" dur="4s" repeatCount="indefinite"
+          keyTimes="0;.085;.16;.23;.32;1" calcMode="spline"
+          keySplines=".42 0 .58 1;.4 0 .75 .65;.2 .4 .6 1;.39 0 .45 1;0 0 1 1"
+          values="M-2 0Q-17-10-39-3Q-18-5-4 5L4 5Q21-7 42-9Q19-13 2 0Z;
+                  M-2 0Q-9-12-28-20Q-17-11-4 5L4 5Q19-9 31-24Q10-12 2 0Z;
+                  M-2 0Q-20-4-38 0Q-17 1-4 5L4 5Q21-2 41-4Q18-7 2 0Z;
+                  M-2 0Q-20-1-31 17Q-16 5-4 5L4 5Q19 4 34 13Q20-3 2 0Z;
+                  M-2 0Q-17-10-39-3Q-18-5-4 5L4 5Q21-7 42-9Q19-13 2 0Z;
+                  M-2 0Q-17-10-39-3Q-18-5-4 5L4 5Q21-7 42-9Q19-13 2 0Z"/>
+      </path>
+      <use href="#seabird"/>
+    </g>
+  </g>
+  <g transform="translate(1107 453)">
+    <animateMotion begin="3.2s" dur="12.8s" repeatCount="indefinite"
+      path="M-15 6C-2-7 17-17 28-13S23 0 8 6-30 21-15 6Z"/>
+    <g transform="scale(.65)">
+      <animateTransform attributeName="transform" type="rotate" additive="sum" values="-8;4;12;0;-8" begin="3.2s" dur="12.8s" repeatCount="indefinite"/>
+      <path fill="url(#pinions)" d="M-2 0Q-19-12-37-5Q-15-5-4 5L4 5Q20-5 42-8Q20-13 2 0Z">
+        <animate attributeName="d" begin="4.7s" dur="3.2s" repeatCount="indefinite"
+          keyTimes="0;.1;.25;.36;1" calcMode="spline"
+          keySplines=".4 0 .6 1;.42 0 .6 1;.4 0 .55 1;0 0 1 1"
+          values="M-2 0Q-19-12-37-5Q-15-5-4 5L4 5Q20-5 42-8Q20-13 2 0Z;
+                  M-2 0Q-12-17-26-24Q-20-8-4 5L4 5Q22-10 29-26Q12-16 2 0Z;
+                  M-2 0Q-23 0-32 16Q-18 6-4 5L4 5Q22 5 37 17Q23-1 2 0Z;
+                  M-2 0Q-19-12-37-5Q-15-5-4 5L4 5Q20-5 42-8Q20-13 2 0Z;
+                  M-2 0Q-19-12-37-5Q-15-5-4 5L4 5Q20-5 42-8Q20-13 2 0Z"/>
+      </path>
+      <use href="#seabird"/>
+    </g>
+  </g>
+</g>

@@ -1,0 +1,82 @@
+<defs>
+  <linearGradient id="air" gradientUnits="userSpaceOnUse" x2="0" y1="-190" y2="735">
+    <stop stop-color="light-dark(#599bff, #090f28)"/>
+    <stop offset=".27" stop-color="light-dark(#4aabff, #0f2046)"/>
+    <stop offset=".58" stop-color="light-dark(#7cceff, #173a73)"/>
+    <stop offset=".8" stop-color="light-dark(#bceaff, #2b4485)"/>
+    <stop offset=".91" stop-color="light-dark(#e3f5ff, #9574aa)"/>
+    <stop offset="1" stop-color="light-dark(#fff9ea, #ffc49b)"/>
+  </linearGradient>
+  <linearGradient id="sky-veil" gradientUnits="userSpaceOnUse" x2="0" y1="-190" y2="536">
+    <stop stop-color="#f8fcff" stop-opacity=".34"/>
+    <stop offset=".48" stop-color="#f8fcff" stop-opacity=".31"/>
+    <stop offset=".76" stop-color="#f8fcff" stop-opacity=".12"/>
+    <stop offset="1" stop-color="#f8fcff" stop-opacity="0"/>
+  </linearGradient>
+  <radialGradient id="horizon-light">
+    <stop stop-color="light-dark(#fffbe3, #ffbb80)"/>
+    <stop offset=".25" stop-color="light-dark(#ffe5da, #ff8893)" stop-opacity=".84"/>
+    <stop offset=".58" stop-color="light-dark(#e1e9ff, #ca8adc)" stop-opacity=".44"/>
+    <stop offset="1" stop-color="#d3e2ff" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="sun-flare">
+    <stop stop-color="#fffff2"/>
+    <stop offset=".22" stop-color="#fff2b4" stop-opacity=".75"/>
+    <stop offset=".61" stop-color="#ffb86b" stop-opacity=".28"/>
+    <stop offset="1" stop-color="#ff9355" stop-opacity="0"/>
+  </radialGradient>
+  <g id="cirrus" fill="white">
+    <path opacity=".32" d="M-40 0Q32 28 234 45L152 41 186 49Q275 66 448 79L273 74 307 84 221 67 252 69 148 49 110 49 128 54 33 29ZM76 45 238 81 109 59 150 70 67 52Z"/>
+    <path opacity=".64" d="M6 20Q170 58 398 80L293 73 327 80 217 63 232 63 135 49 165 50ZM90 23Q207 50 273 51L218 49 243 57 163 41 190 44ZM272 87 363 98 313 94Z"/>
+  </g>
+</defs>
+<rect x="-100" y="-200" width="1800" height="950" fill="url(#air)"/>
+<ellipse id="sea-haze" cx="243" cy="670" rx="1200" ry="800" fill="url(#horizon-light)"/>
+<rect id="sky-mist" x="0" y="-190" width="1600" height="726" fill="url(#sky-veil)"/>
+<g id="high-clouds">
+  <use href="#cirrus" transform="translate(-10 77) rotate(3) scale(1.07 .82)"/>
+  <use href="#cirrus" transform="translate(1610 87) rotate(-4) scale(-.96 .6)"/>
+</g>
+<g id="clouds">
+  <animateTransform attributeName="transform" type="translate" begin="4.6s" dur="8s" values="0 0;19 -3;25 -4" keySplines=".42 0 .58 1;.42 0 .58 1" calcMode="spline" repeatCount="1" fill="freeze"/>
+  <use href="#cloud-bank" transform="translate(449 145) scale(-1.32 1.45)"/>
+  <use href="#cloud-bank" transform="translate(1112 198) skewY(-8) scale(1.57 2.02)"/>
+  <use href="#billow" transform="translate(1179 558) scale(-1.17 .68) skewY(5)"/>
+  <use href="#billow" transform="translate(618 609) scale(1.48 .65) skewY(-4)"/>
+  <g id="west-cloud">
+    <use href="#cloud-bank" transform="translate(980 267) scale(-.86 1.25)"/>
+  </g>
+  <g fill="white">
+    <animateTransform attributeName="transform" type="translate" begin="4.6s" dur="8s" values="0 0;24 -1;32 -1" keySplines=".42 0 .58 1;.42 0 .58 1" calcMode="spline" repeatCount="1" fill="freeze"/>
+    <use href="#wisps" transform="translate(455 557) skewY(9) scale(.68 .72)"/>
+    <use href="#wisps" x="637" y="624"/>
+    <use href="#wisps" transform="translate(1033 554) skewY(-5) scale(1.42)"/>
+    <use href="#wisps" x="1378" y="604"/>
+    <use href="#wisps" x="812" y="650"/>
+  </g>
+</g>
+<use id="sunlight" href="#sun" transform="translate(337 617)"/>
+<use href="#mountains"/>
+
+<style is:global>
+  #coast #west-cloud { display: none; }
+  @media (max-aspect-ratio: 3/2) {
+    #coast #high-clouds { translate: 115px -185px; opacity: .7; }
+  }
+  @media (max-aspect-ratio: 4/5) {
+    #coast #sea-haze { translate: 530px 0; }
+    #coast #west-cloud { display: inline; }
+  }
+  @media (min-aspect-ratio: 17/10) {
+    #coast #high-clouds { translate: 0 -115px; }
+  }
+  @media (prefers-color-scheme: dark) {
+    #coast #sky-mist { display: none; }
+    #coast #high-clouds { opacity: .15; }
+    #coast #sea-haze { rx: 747px; ry: 296px; cy: 692px; }
+    #coast #clouds { opacity: .53; }
+  }
+  @media (prefers-color-scheme: dark) and (orientation: landscape) and (max-height: 560px) {
+    #coast #clouds { opacity: .36; }
+  }
+</style>
