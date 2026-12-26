@@ -9,9 +9,9 @@
   "checks": [
     {
       "area": "ci",
-      "checked_at": "2026-12-25",
-      "result": "#151 4a0b9ea job 160201915249 blocked before upload by f6210fc's five synchronized theme lockfile fields, repeating #148. Proposed 1f59fdf narrowly handles this, distinct from #136 polling. Job 160201914299 timed out awaiting Apple processing after iOS 1.0.0 (50) upload command completed.",
-      "follow_up": "Check draft release-scripts tests and next actual Canary with concurrent theme bump. Confirm Apple processing before considering retries. #145 remains a workflow-write handoff; no duplicate reminders for #141 or #136."
+      "checked_at": "2026-12-26",
+      "result": "#154 (8c8eb8d, Studio run 51892065011 success) supersedes #152 and #136 via 1100ef1 and #141 via 1100ef1/690dd18. Main CI is not evidence of exercising the timeout or cleanup failure paths. No duplicate fixes or approval reminders needed.",
+      "follow_up": "Leave draft closure to maintainers. Check Apple processing for iOS 1.0.0 (50) before any retry; job 160201914299 timed out after upload."
     }
   ],
   "completed_actions": [],
