@@ -25,6 +25,7 @@ const kind = thread ? 'thread' : 'article';
 const image = thread ? '' : cover(item, site, false);
 const discussion = thread && !citedArticle && commentsEnabled(localizeConfig(site, lang), item);
 const tr = (key: string) => t(key, lang, site, 'activity');
+const readLabel = tr(thread ? 'read_thread' : 'read');
 const timeZone = site.config.timezone;
 const clock = thread && formatClock(item.date, timeZone);
 const summary = citedArticle
@@ -50,8 +51,9 @@ const Heading = citedArticle ? 'h3' : 'h2';
       {citedArticle && !item.title && !summary && <p class="timeline-summary">{tr('shared_article')}</p>}
       {thread && <References site={site} document={item} lang={lang} citedArticle={citedArticle} compact/>}
       <div class="timeline-links">
-        <a class={discussion ? 'timeline-detail' : 'timeline-read'} href={item.url}>
-          {tr(thread ? 'read_thread' : 'read')}<i class="icon-arrow-right" aria-hidden="true"/>
+        <a class={discussion ? 'timeline-detail' : 'timeline-read'} href={item.url}
+          aria-label={item.title ? `${readLabel} — ${item.title}` : undefined}>
+          {readLabel}<i class="icon-arrow-right" aria-hidden="true"/>
         </a>
         {discussion && <a class="timeline-read" href={`${item.url}#post-comment`}>
           <i class="icon-chat--fill" aria-hidden="true"/>{tr('join_discussion')}

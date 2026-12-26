@@ -597,11 +597,15 @@ export async function checkBrowser(options = demo) {
         assert.equal(collectionFeed, '/collections/field-notes/rss.xml');
         const entries = await page.evaluate(async () => {
           const result = {};
+          const canonical = new URL(document.querySelector('link[rel="canonical"]').href);
           for (const link of document.querySelectorAll('link[rel="alternate"][type="application/rss+xml"]')) {
-            const response = await fetch(link.href);
+            const feed = new URL(link.getAttribute('href'));
+            if (feed.origin !== canonical.origin) throw new Error('Unexpected feed origin at ' + feed.href);
+            // Read the generated file from the preview server, not the published domain.
+            const response = await fetch(feed.pathname);
             const xml = new DOMParser().parseFromString(await response.text(), 'application/xml');
             if (!response.ok || xml.documentElement.localName !== 'rss') throw new Error('Invalid RSS at ' + link.href);
-            result[new URL(link.href).pathname] = [...xml.querySelectorAll('item > guid')].map(guid => new URL(guid.textContent).pathname);
+            result[feed.pathname] = [...xml.querySelectorAll('item > guid')].map(guid => new URL(guid.textContent).pathname);
           }
           return result;
         });

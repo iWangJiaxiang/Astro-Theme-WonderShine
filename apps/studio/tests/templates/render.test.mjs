@@ -126,6 +126,17 @@ test('WeChat accepts remote QR images and avatar filenames containing quotes', a
   assert.ok((await readFile(join(fixture.root, "dist/img/owner's.webp"))).length > 0);
 });
 
+function feedPaths(html, type) {
+  const paths = [];
+  for (const [, format, href] of html.matchAll(/<link[^>]+type="application\/(rss|atom)\+xml"[^>]+href="([^"]+)"/g)) {
+    if (format !== type) continue;
+    const feed = new URL(href);
+    assert.equal(feed.origin, 'https://example.com');
+    paths.push(feed.pathname);
+  }
+  return paths;
+}
+
 test('subscription cards render configured URLs with HTML escaping', async t => {
   const fixture = await site(t, {
     generate_feeds: true, feed_filenames: ['articles.xml', 'threads.xml', 'timeline.xml'],
@@ -135,7 +146,7 @@ test('subscription cards render configured URLs with HTML escaping', async t => 
   });
   fixture.build();
   const html = await fixture.html('subscribe');
-  const discovery = [...html.matchAll(/<link[^>]+type="application\/rss\+xml"[^>]+href="([^"]+)"/g)].map(match => match[1]);
+  const discovery = feedPaths(html, 'rss');
   assert.deepEqual(discovery, ['/timeline.xml', '/articles.xml', '/threads.xml']);
   assert.match(await readFile(join(fixture.root, 'dist', discovery[0]), 'utf8'), /<rss version="2.0"/);
   assert.match(html, /<div class="rss-plan-list">/);
@@ -160,10 +171,10 @@ test('subscription cards and paginated taxonomy discovery link to generated feed
   assert.match(html, /class="rss-plan-item rss-plan-wechat" href="\/wechat\/"/);
   assert.doesNotMatch(html, /rss-plan-mail|app.follow.is/);
   const secondPage = await fixture.html('tags/design/page/2');
-  const advertised = [...secondPage.matchAll(/<link[^>]+type="application\/rss\+xml"[^>]+href="([^"]+)"/g)].map(match => match[1]);
+  const advertised = feedPaths(secondPage, 'rss');
   const collection = await fixture.html('en/collections/series');
   const atom = '/en/collections/series/atom.xml';
-  const alternate = [...collection.matchAll(/<link[^>]+type="application\/atom\+xml"[^>]+href="([^"]+)"/g)].map(match => match[1]);
+  const alternate = feedPaths(collection, 'atom');
   assert.deepEqual(alternate, [atom, '/en/atom.xml']);
   assert.ok(collection.includes(`<a class="post-meta-pv" href="${atom}"`));
   assert.match(await readFile(join(fixture.root, 'dist', atom), 'utf8'), /<feed xmlns="http:\/\/www.w3.org\/2005\/Atom"/);
