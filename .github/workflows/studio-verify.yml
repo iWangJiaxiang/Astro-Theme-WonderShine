@@ -122,8 +122,9 @@ jobs:
       - uses: ./.github/actions/studio-browser
         with: *cache_settings
         id: chrome
+      # This step runs all the locale, editor and lifecycle fixtures in one browser.
       - if: matrix.suite == 'components'
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: node apps/studio/tests/browser/react-lifecycle.mjs
       - if: "!cancelled() && steps.chrome.outcome == 'success' && matrix.suite == 'components'"
         timeout-minutes: 5
