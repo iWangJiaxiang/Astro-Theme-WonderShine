@@ -215,18 +215,26 @@ export async function checkBrowser(options = demo) {
 
           await subscriptionPage.setViewport({width: prefix ? 390 : 320, height: 844, isMobile: true, hasTouch: true});
           await subscriptionPage.goto(origin + route, {waitUntil: 'networkidle0'});
-          await subscriptionPage.$eval('#card-wechat', card => card.scrollIntoView({behavior: 'instant', block: 'center'}));
+          const wechatPath = prefix + '/wechat/';
+          assert.equal(await subscriptionPage.$eval('#card-wechat', card => card.pathname), wechatPath);
+          await subscriptionPage.$eval('#card-wechat', async card => {
+            await document.fonts.ready;
+            card.scrollIntoView({behavior: 'instant', block: 'center'});
+          });
+          await subscriptionPage.waitForNetworkIdle();
           const cardFits = await subscriptionPage.$eval('#card-wechat', card => {
             const bounds = card.getBoundingClientRect();
-            return bounds.height >= 44 && bounds.left >= 0 && bounds.right <= innerWidth
+            const center = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+            return card.contains(center) && bounds.height >= 44 && bounds.left >= 0 && bounds.right <= innerWidth
               && card.scrollWidth <= card.clientWidth && !card.querySelector('img, picture');
           });
-          assert.ok(cardFits, route + ' mobile subscription link');
+          assert.ok(cardFits, route + ' mobile subscription link must be visible and tappable');
           await subscriptionPage.screenshot({path: path.join(screenshots, 'blog-' + name + '-wechat-mobile.png')});
           await subscriptionPage.tap('#card-wechat');
+          await subscriptionPage.waitForFunction(expected => location.pathname === expected, {polling: 100}, wechatPath);
           await subscriptionPage.waitForSelector('.wechatOA-name', {visible: true});
-          assert.equal(new URL(subscriptionPage.url()).pathname, prefix + '/wechat/');
           assert.ok(await subscriptionPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          console.log('PASS: mobile subscription link opens ' + wechatPath);
         } finally { await subscriptionPage.close(); }
         const thread = prefix + '/threads/11111111-2222-4333-8444-555555555555/';
         const timeline = prefix + '/timeline/';
