@@ -67,7 +67,10 @@ async function checkComposer(page, capture, bare) {
   const ready = () => page.waitForFunction(label => document.querySelector('.publish-dialog:modal .publish-actions .primary:not(:disabled)')?.textContent === label,
     {},translate('确认发布','zh-CN'));
   await ready();
-  await capture('thread-publish-review',{page});
+  const checkReview = async () => {
+    assert.ok(await page.$(modal), 'Rotating the screen must preserve the publication review');
+  };
+  await capture('thread-publish-review', { page, beforeEvidence: checkReview });
   await page.locator(modal+' .publish-actions .secondary').click();
   await page.waitForSelector(modal,{hidden:true});
   assert.equal(git(bare,'rev-parse','main'),start,'Deferring must preserve the remote branch');
@@ -84,7 +87,7 @@ async function checkComposer(page, capture, bare) {
   assert.match(published,/本周的出版记录/);
   assert.match(published,/https:\/\/example\.test\/weekly-note/);
   assert.match(published,/draft\s*=\s*true/);
-  await capture('thread-publish-confirmed',{page});
+  await capture('thread-publish-confirmed', { page, beforeEvidence: checkReview });
   await page.locator(modal+' .publish-actions .primary').click();
   await page.waitForSelector(modal,{hidden:true});
   await page.waitForSelector('.header-publish', {hidden:true});

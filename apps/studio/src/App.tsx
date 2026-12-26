@@ -106,6 +106,7 @@ function App(props: Props) {
   const [navigationGit, setNavigationGit] = useState<GitSyncAction | null>(null);
   const [pageActionHost, setPageActionHost] = useState<HTMLDivElement | null>(null);
   const [refreshHost, setRefreshHost] = useState<HTMLSpanElement | null>(null);
+  const [publishHost, setPublishHost] = useState<HTMLSpanElement | null>(null);
   type EditorView = {
     editorId?: string;
     flush: () => void;
@@ -920,14 +921,6 @@ function App(props: Props) {
       </span>
     );
   }
-  function publishAction() {
-    return data?.workspace && data.workspaceCanSync !== false && !reauthentication.value ? (
-      <HeaderPublish
-        key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.saveScope])}
-        disabled={pendingMutations.value > 0 || media.uploading}
-      />
-    ) : null;
-  }
   function workspaceActions() {
     return (
       <>
@@ -939,7 +932,7 @@ function App(props: Props) {
           </span>
         ) : null}
         {!mobilePublish && visitSite()}
-        {publishAction()}
+        <span className="nav-publish-slot" ref={setPublishHost} />
       </>
     );
   }
@@ -1032,6 +1025,13 @@ function App(props: Props) {
                   onManage={() => navigate('workspace')}
                 />
               ) : null}
+              {data?.workspace && data.workspaceCanSync !== false && !reauthentication.value && (
+                <HeaderPublish
+                  key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.saveScope])}
+                  host={publishHost}
+                  disabled={pendingMutations.value > 0 || media.uploading}
+                />
+              )}
               <Glass asChild>
                 <aside id="studio-navigation" hidden={mobileNavigation || sidebarHidden} className="sidebar">
                   <div className="brand">

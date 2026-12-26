@@ -261,6 +261,7 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 
 .nav-refresh-slot, .picker-navigation { display: inline-flex; flex: none; align-items: center; }
 .nav-refresh-slot:empty { display: none; }
+.nav-publish-slot { display: contents; }
 .picker-navigation { margin-inline-start: auto; }
 .navigation-refresh.icon-button { min-width: 44px; min-height: 44px; padding: 8px; display: inline-grid; place-items: center; }
 .navigation-refresh[aria-disabled=true] { opacity: .5; cursor: default; }
