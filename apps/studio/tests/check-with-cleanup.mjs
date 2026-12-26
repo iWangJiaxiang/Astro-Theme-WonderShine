@@ -1,4 +1,4 @@
-// A lost device can break several cleanup steps after the original assertion.
+// Preserve the assertion failure even when the browser or device disconnects during cleanup.
 export async function checkWithCleanup(check, ...cleanups) {
   const failures = [];
   try {
@@ -15,6 +15,6 @@ export async function checkWithCleanup(check, ...cleanups) {
   }
   if (failures.length === 1) throw failures[0];
   if (failures.length > 1) {
-    throw new AggregateError(failures, 'Native check and cleanup errors', { cause: failures[0] });
+    throw new AggregateError(failures, 'Check and cleanup errors', { cause: failures[0] });
   }
 }

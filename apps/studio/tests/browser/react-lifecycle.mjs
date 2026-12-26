@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkWithCleanup } from '../check-with-cleanup.mjs';
 import { checkWorkspaceNotice } from './workspace-notice.mjs';
 import { checkDashboardPreview } from './dashboard-preview.mjs';
 import { checkLegacyRecovery } from './legacy-recovery.mjs';
@@ -77,7 +78,7 @@ Object.assign(window, {
 const executablePath = process.env.STUDIO_TEST_BROWSER || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/chromium', '/usr/bin/google-chrome'].find(existsSync);
 if (!executablePath) throw new Error('Set STUDIO_TEST_BROWSER to Chrome/Chromium.');
 const browser = await puppeteer.launch({ headless: true, executablePath });
-try {
+await checkWithCleanup(async () => {
   await checkWorkspaceNotice(browser);
   await checkDashboardPreview(browser);
   await checkLegacyRecovery(browser);
@@ -92,12 +93,11 @@ try {
   const results = await Promise.allSettled(suites.map(async check => {
     const context = await browser.createBrowserContext();
     console.time(check.name);
-    try {
-      await check(context);
-    } finally {
-      console.timeEnd(check.name);
-      await context.close();
-    }
+    await checkWithCleanup(
+      () => check(context),
+      () => context.close(),
+      () => console.timeEnd(check.name),
+    );
   }));
   const failures = results.filter(result => result.status === 'rejected').map(result => result.reason);
   if (failures.length) throw new AggregateError(failures, 'Studio settings or translation checks failed');
@@ -149,9 +149,9 @@ try {
   for (let i=1; i<=5; i++) { await page.click('#ref-parent'); await page.waitForFunction(i=>document.querySelector('#ref-parent')?.textContent === 'true:'+i,{},i); }
   assert.deepEqual(errors, []);
   assert.deepEqual(warnings, []);
-} finally {
+}, async () => {
   console.time('Closing Chrome');
   await browser.close();
   console.timeEnd('Closing Chrome');
-}
+});
 console.log('PASS: React StrictMode replay, prop updates, async guards, real unmount/remount and abandoned Suspense renders.');

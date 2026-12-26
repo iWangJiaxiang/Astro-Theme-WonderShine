@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { buildPlan, stableVersion, releaseContext, onlyThemeCanaryBump } from '../scripts/release/context.mjs';
-import { checkWithCleanup } from './native/check-with-cleanup.mjs';
+import { checkWithCleanup } from './check-with-cleanup.mjs';
 import { validateIOSSdk, validateIOSExportCompliance } from '../scripts/release/verify-ios-sdk.mjs';
 import { validateSigningConfiguration } from '../scripts/release/signing-preflight.mjs';
 import { checkTestFlight } from '../scripts/release/testflight-status.mjs';

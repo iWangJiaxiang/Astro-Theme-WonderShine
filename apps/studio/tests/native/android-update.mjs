@@ -1,11 +1,13 @@
 // Run on a disposable CI emulator with two debug APKs signed by the same runner.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createReadStream, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import puppeteer from 'puppeteer-core';
+import { checkWithCleanup } from '../check-with-cleanup.mjs';
+import { webViewForward } from './webview-forward.mjs';
 
 const id = 'wang.jiaxiang.wondershine_studio';
 const directory = 'temp/studio-artifacts';
@@ -50,16 +52,18 @@ async function tapSystemControl(action) {
   }, action + ' system control');
 }
 
-adb('install', '-r', previous);
-adb('shell', 'monkey', '-p', id, '1');
-const browserURL = await until(async () => {
-  const pid = adb('shell', 'pidof', id);
-  if (!pid) return;
-  adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid);
-  if ((await fetch('http://127.0.0.1:9222/json/list')).ok) return 'http://127.0.0.1:9222';
-}, 'Studio WebView');
-const browser = await puppeteer.connect({ browserURL, defaultViewport: null });
-try {
+const webView = webViewForward(adb);
+let browser;
+async function checkUpdate() {
+  adb('install', '-r', previous);
+  adb('shell', 'monkey', '-p', id, '1');
+  await until(async () => {
+    const pid = adb('shell', 'pidof', id);
+    if (!pid) return false;
+    webView.bind(pid);
+    return (await fetch(webView.url + '/json/list')).ok;
+  }, 'Studio WebView');
+  browser = await puppeteer.connect({ browserURL: webView.url, defaultViewport: null });
   const page = await until(async () => (await browser.pages()).find(p => /tauri\.localhost|tauri:\/\//.test(p.url())), 'local Studio page');
   // Seed one unpublished draft and one real local commit in private workspace storage.
   const fixture = 'temp/android-update-repo';
@@ -109,12 +113,31 @@ try {
   adb('shell', 'monkey', '-p', id, '1');
   assert.equal(privateShell('cat ' + repo + '/draft.md'), 'unpublished');
   assert.equal(privateShell('cat ' + repo + '/.git/' + head), commit);
-} catch (error) {
-  console.error(adb('shell', 'df', '-h', '/data'));
-  console.error(adb('shell', 'dumpsys', 'activity', 'activities').split('\n').filter(line => line.includes('ResumedActivity')).slice(-3));
+}
+
+function reportFailure(error) {
   console.error('Native install test failed:', error);
-  const hierarchy = spawnSync('adb', ['shell', 'cat', '/sdcard/studio-ui.xml'], { encoding: 'utf8' });
-  if (hierarchy.status === 0) console.error(hierarchy.stdout.slice(-6500));
-  console.error(adb('logcat', '-d', '-t', '1500').split('\n').filter(line => /InstallResult|PackageInstaller|Background activity|ActivityTaskManager.*START|AndroidRuntime.*Exception/i.test(line)).slice(-25).join('\n'));
+  const diagnostics = [
+    () => adb('shell', 'df', '-h', '/data'),
+    () => adb('shell', 'dumpsys', 'activity', 'activities').split('\n')
+      .filter(line => line.includes('ResumedActivity')).slice(-3),
+    () => adb('shell', 'cat', '/sdcard/studio-ui.xml').slice(-6500),
+    () => adb('logcat', '-d', '-t', '1500').split('\n')
+      .filter(line => /InstallResult|PackageInstaller|Background activity|ActivityTaskManager.*START|AndroidRuntime.*Exception/i.test(line))
+      .slice(-25).join('\n'),
+  ];
+  for (const read of diagnostics) {
+    try {
+      console.error(read());
+    } catch (diagnosticError) {
+      console.warn('Android diagnostic unavailable:', diagnosticError.message);
+    }
+  }
   throw error;
-} finally { await browser.disconnect(); spawnSync('adb', ['forward', '--remove', 'tcp:9222']); }
+}
+
+await checkWithCleanup(
+  () => checkUpdate().catch(reportFailure),
+  () => browser?.disconnect(),
+  webView.remove,
+);

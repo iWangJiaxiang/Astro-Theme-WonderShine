@@ -5,7 +5,8 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import puppeteer from 'puppeteer-core';
-import { checkWithCleanup } from './check-with-cleanup.mjs';
+import { checkWithCleanup } from '../check-with-cleanup.mjs';
+import { webViewForward } from './webview-forward.mjs';
 
 assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
 const app = 'wang.jiaxiang.wondershine_studio';
@@ -29,6 +30,7 @@ function restore(group, key, value) {
   else adb('shell', 'settings', 'put', group, key, value);
 }
 const rows = [];
+const webView = webViewForward(adb);
 async function checkAccessibility() {
   adb('install', '-r', join(artifacts, readdirSync(artifacts).find(name => name.endsWith('.apk'))));
   adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
@@ -38,14 +40,13 @@ async function checkAccessibility() {
     // Allow ActivityManager to finish applying the new system configuration before launch.
     await delay(1500);
     adb('shell', 'monkey', '-p', app, '1');
-    const url = 'http://127.0.0.1:9222';
     await waitFor(async () => {
       const pid = adb('shell', 'pidof ' + app + ' || true');
       if (!pid) return false;
-      adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid);
-      return fetch(url + '/json/list').then(r => r.json()).then(list => list.some(t => t.url.includes('tauri.localhost'))).catch(() => false);
+      webView.bind(pid);
+      return fetch(webView.url + '/json/list').then(r => r.json()).then(list => list.some(t => t.url.includes('tauri.localhost'))).catch(() => false);
     }, 'Studio WebView');
-    const browser = await puppeteer.connect({ browserURL: url, defaultViewport: null });
+    const browser = await puppeteer.connect({ browserURL: webView.url, defaultViewport: null });
     await checkWithCleanup(async () => {
       const target = await browser.waitForTarget(t => t.type() === 'page' && t.url().includes('tauri.localhost'));
       const page = await target.page();
@@ -126,6 +127,7 @@ async function checkAccessibility() {
 
 await checkWithCleanup(
   checkAccessibility,
+  webView.remove,
   () => restore('system', 'font_scale', oldScale),
   () => restore('secure', 'show_ime_with_hard_keyboard', oldKeyboard),
   () => adb('shell', 'am', 'force-stop', app),
