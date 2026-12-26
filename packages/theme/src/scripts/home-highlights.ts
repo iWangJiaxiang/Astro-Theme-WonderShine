@@ -152,17 +152,20 @@ function initHomeHighlights() {
     } else {
       // Use the final height so closing the panel does not need to remeasure
       // every link on every frame. Short lists need no hint on their own.
-      // On mobile the cover resolves the responsive CSS height even during a transition.
+      // On mobile the feed can be taller than the cover. Its minimum stays
+      // at the collapsed height even while max-height is transitioning.
+      const sidebarStyle = getComputedStyle(sidebar);
       const collapsedHeight = featured && !desktop.matches
-        ? featured.getBoundingClientRect().height
-        : parseFloat(getComputedStyle(sidebar).getPropertyValue('--feed-height'));
+        ? parseFloat(sidebarStyle.minHeight)
+        : parseFloat(sidebarStyle.getPropertyValue('--feed-height'));
       const available = collapsedHeight - clip.offsetTop;
       if (footer) {
         const hasRelated = desktop.matches && !!setCarouselExpanded;
         footer.hidden = !hasRelated && !hasExtraThreads && list.offsetHeight <= available + 1;
       }
       const bottom = clip.getBoundingClientRect().top + available - (footer?.offsetHeight ?? 0);
-      const firstClipped = links.findIndex(link => link.getBoundingClientRect().top >= bottom - 1);
+      // A partially visible link needs a full 24px target above the expand button.
+      const firstClipped = links.findIndex(link => link.getBoundingClientRect().top + 24 > bottom);
       links.forEach((link, index) => {
         const clipped = firstClipped !== -1 && index >= firstClipped;
         if (link.inert !== clipped) link.inert = clipped;
