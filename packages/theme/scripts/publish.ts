@@ -73,6 +73,7 @@ function routeHashes(site: Site, snapshot: Publication) {
       topicLinks.set(language, links);
     }
   }
+  const sectionLanguages = new Map(site.sections.map(section => [section.relativePath, section.lang]));
   const collectionTotals = new Map<string, { words: number; minutes: number }>();
   for (const document of snapshot.documents) {
     const links = topicLinks.get(document.lang);
@@ -82,6 +83,8 @@ function routeHashes(site: Site, snapshot: Publication) {
     hashes.set(document.relativePath, digest(JSON.stringify([document, topics])));
     if (document.kind === 'section') continue;
     for (const ancestor of document.ancestors) {
+      // Layouts can fall back to the original section. Its reading time cannot.
+      if (sectionLanguages.get(ancestor) !== document.lang) continue;
       const totals = collectionTotals.get(ancestor) ?? { words: 0, minutes: 0 };
       totals.words += document.wordCount;
       totals.minutes += document.readingTime;
