@@ -45,7 +45,12 @@ package_type = "split"
 enable = false
 
 [extra.sidebar.widgets]
-indexWidget = [{ widget = "profile" }, { widget = "tags" }, { widget = "recent-posts" }]
+indexWidget = [
+  { widget = "profile" },
+  { widget = "wechat" },
+  { widget = "tags" },
+  { widget = "recent-posts" },
+]
 
 [extra.sidebar.profile]
 profile_desc = "A space for ideas and everyday moments."
