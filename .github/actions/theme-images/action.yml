@@ -1,0 +1,23 @@
+name: Cache responsive images
+description: Reuse encodings across commits with the same toolchain and image inputs
+runs:
+  using: composite
+  steps:
+    - name: Identify the encoder and its dependencies
+      id: encoder
+      shell: bash
+      env:
+        INPUTS_HASH: ${{ hashFiles('package-lock.json', 'packages/theme/scripts/responsive-images.ts') }}
+      run: |
+        node_major=$(node -p 'process.versions.node.split(".")[0]')
+        echo "prefix=$RUNNER_OS-$RUNNER_ARCH-node$node_major-theme-images-v2-$INPUTS_HASH-" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6.1.0
+      with:
+        path: .astro/image-cache
+        key: >-
+          ${{ steps.encoder.outputs.prefix }}${{ hashFiles(
+            'packages/theme/assets/**', 'packages/theme/defaults/config.toml',
+            'examples/*/config.toml', 'examples/**/*.jpg', 'examples/**/*.jpeg',
+            'examples/**/*.png', 'examples/**/*.webp', 'examples/**/*.avif',
+            '!**/node_modules/**') }}
+        restore-keys: ${{ steps.encoder.outputs.prefix }}

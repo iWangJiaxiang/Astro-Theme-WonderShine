@@ -29,7 +29,7 @@
 
 自动 canary 使用 `X.Y.Z-canary.<GitHub run ID>`。当前版本为稳定版时，默认取下一个 patch；已有预发布时沿用其版本基线。要开始新的 minor 或 major，可显式提交该基线的第一个 canary（如 `0.3.0-canary.1`）。显式提交 beta、RC 或稳定版版本号时，工作流等待维护者创建 Release。纯文档、主题测试和 Studio 源码变更跳过自动 canary。
 
-验证 job 缓存 `.astro/image-cache` 中的图片编码结果；key 隔离操作系统、lockfile 和编码器源码，并按提交保存快照。生成器仍对源图内容与完整编码 recipe 计算 hash，所以恢复旧缓存不会跳过变化图片的重新生成。发布 job 不恢复缓存，也不安装项目依赖；`dist` 与 `node_modules` 不进入这个缓存。
+验证任务缓存 `.astro/image-cache` 中的图片编码。缓存键包含操作系统、架构、Node 主版本、锁文件、编码器、主题资源、示例图片和配置。相同输入跨提交复用。图片变化时可恢复同一工具链的旧缓存，生成器会根据源文件内容和编码参数逐张检查，补齐缺失结果。发布任务不恢复缓存，也不安装项目依赖。缓存不含 `dist` 或 `node_modules`。排查缓存问题可在[仓库 CI](releasing.md#仓库-ci-与手动验证) 手动选择 `scope=full` 并关闭 `use_cache`。
 
 验证依次覆盖 demo/starter 构建、类型、单元测试、内容集成、发行文件检查、包消费者干净安装构建和浏览器行为。`test-package.mjs` 把两个包安装到同一个独立站点，清空示例动态后运行 `verify`。两个已验证的 `.tgz` 各自附带源提交、版本和 SHA-256 清单。发布任务重新核对两份归档，使用 `--ignore-scripts` 先发布 CLI，再发布主题。已发布的 npm 版本不可覆盖，修复后需要增加版本号。
 

@@ -1,11 +1,16 @@
-name: Studio dependencies
-description: Install the locked workspace with Node 24
+name: Install workspace dependencies
+description: Install the locked npm workspace with Node 24
+inputs:
+  use-cache:
+    description: Restore and save the npm download cache
+    default: 'true'
 runs:
   using: composite
   steps:
     - uses: actions/setup-node@v7.1.0
       with:
         node-version: '24'
-        cache: npm
+        package-manager-cache: false
+        cache: ${{ inputs.use-cache == 'true' && 'npm' || '' }}
     - shell: bash
       run: npm ci --no-audit --no-fund

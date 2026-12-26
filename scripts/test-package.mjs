@@ -7,7 +7,9 @@ import { spawnSync } from 'node:child_process';
 const root=process.cwd(), temporary=await mkdtemp(path.join(tmpdir(),'wondershine-package-'));
 function run(args,cwd=root){const r=spawnSync('npm',args,{cwd,encoding:'utf8',maxBuffer:32*1024*1024,timeout:240000});assert.ifError(r.error);assert.equal(r.status,0,r.stdout+r.stderr);return r.stdout;}
 try {
- run(['run','build:theme']);
+ // Seed stale files even on a clean checkout. npm pack runs the actual prepack build.
+ await mkdir('packages/theme/dist', { recursive: true });
+ await mkdir('packages/theme/assets/dist', { recursive: true });
  await writeFile('packages/theme/dist/stale-build-probe.mjs', 'export const stale = true;');
  await writeFile('packages/theme/assets/dist/stale-build-probe.css', 'body { color: red; }');
  const [packed]=JSON.parse(run(['pack','./packages/theme','--pack-destination',temporary,'--json']));

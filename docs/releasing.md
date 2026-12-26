@@ -2,6 +2,49 @@
 
 主题与 Studio 源码托管在 Astro-Theme-WonderShine；主题包和 App 使用各自的发行流程。
 
+## 仓库 CI 与手动验证
+
+功能分支推送运行 **Source contracts**，检查源码、历史、发行文件和 Repo Assist 配置。PR 还会核对提交标题。打开、重开或更新 PR 以及推送到 `main` 时，**Verify theme and Studio** 和 **Studio apps & release** 先用 [ci-changes.mjs](../scripts/ci-changes.mjs) 判断范围。工作流保留原有检查名称，无关任务在作业级跳过。
+
+| 改动 | 主题与 CLI | Studio |
+| --- | --- | --- |
+| `docs/`、项目 README、协作说明、README 图片 | 跳过 | 跳过 |
+| 仅 `packages/cli/` 源码或模板 | 构建主题和 CLI，验证 Starter，检查两个包的独立安装 | 跳过 |
+| 主题样式、Demo 内容（含 Markdown） | 完整主题验证，含 Studio 编辑后渲染检查 | 跳过独立的 Studio 流水线任务 |
+| Studio 的 `core/`、`shared/`、`server/` | 内容集成、Linux 和 Windows 迁移 | 通用验证，按客户端依赖选择原生平台 |
+| Studio 界面、Tauri、原生验收脚本 | 按其他变更决定 | 通用验证及受影响平台，见 [Studio 发行](studio-releases.md) |
+| 根依赖清单、锁文件、主题共用库或资源、未知输入 | 完整验证及 Windows 迁移 | 通用验证及全平台 |
+
+PR 比较分叉点与最新提交，更新时取消该 PR 的过期验证。`main` 比较本次推送前后的提交，保留相邻推送各自的检查。重命名按删除和新增处理。多模块改动合并检查范围，比较失败时回退到完整验证，并停止依赖变更判断的自动上传。范围判断步骤失败会使对应的 `verify` 失败。
+
+自动全量验证会复用同一提交、同一 PR 基线下已通过的 Studio 组件检查结果。组件作业仍在运行时，主题验证每 15 秒查询一次，最多等待 8 次。没有可用结果或下载失败时，主题作业自行运行 React 回归检查。两个工作流各自验证自己的生产构建。
+
+在 GitHub Actions 选择 **Verify theme and Studio → Run workflow**，选定分支。保留 `studio_ux=off` 时，`scope` 可选以下范围。
+
+| 参数 | 检查内容 |
+| --- | --- |
+| `full`（默认） | Demo、Starter、类型、单元、集成、迁移、独立安装和浏览器回归 |
+| `packages` | 主题与 CLI 构建、Starter 验证、发行规则及实际压缩包的干净安装 |
+| `integration` | 主题资源、Studio 内容集成及 Linux、Windows 迁移 |
+
+两个验证工作流均默认勾选 `use_cache`。取消勾选可关闭跨运行的 npm、图片和字体缓存，Studio 同时关闭 Rust 和 Gradle 缓存。每次仍按锁文件安装依赖，同一次运行内继续复用构建产物。选择 `studio_ux=current` 时单独运行[截图与交互验收](../apps/studio/README.md)，忽略 `scope`。Studio 原生验证在 **Studio apps & release** 选择 `target`，验证时保持 `publish` 关闭。
+
+也可以使用 GitHub CLI。将 `main` 换成要验证的分支，每条命令单独运行。
+
+```sh
+gh workflow run ci.yml --ref main -f scope=packages
+gh workflow run ci.yml --ref main -f scope=full -f use_cache=false
+gh workflow run studio.yml --ref main -f target=verify
+gh workflow run studio.yml --ref main -f target=custom -f platforms=windows-x64,android -f use_cache=false
+gh workflow run studio.yml --ref main -f target=all
+```
+
+主题和 Studio 的全量验证分别使用 `scope=full` 和 `target=all`。只有同一 `main` 提交通过 Studio 完整平台矩阵与通用验证，才会生成发行需要的 `full-verification`。推送标签只触发源码检查，发布 GitHub Release 才进入相应发行工作流。
+
+**Lighthouse preview audit** 按配置构建 Demo，移动端和桌面端并行读取同一份预览产物。勾选 `compare_umami` 分别构建开、关两份。填写 `deployed_url` 直接审计线上 HTTPS 页面，填写 `report_run_id` 仅读取已有报告。预览产物保留 1 天，报告保留 14 天。预览过期后重跑整个审计以重新生成产物。
+
+## npm 打包与发布
+
 推荐在 GitHub Actions 的 **Theme npm package** 中手动运行远程 dry-run，完成打包、独立安装与浏览器验证。正式主题发行使用 `theme-vX.Y.Z` Release，经验证后通过 OIDC 发布 npm；beta / RC 进入 `next`，main 的主题变更自动发布到 `canary`。首次 npm 权限配置、触发规则与失败恢复见 [npm 自动发布](npm-releases.md)。普通手动运行不会发布公共包。
 
 下列命令供需要手动打包的主题开发者使用；本项目验收在远程 CI 执行：

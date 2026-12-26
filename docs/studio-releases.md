@@ -2,7 +2,9 @@
 
 Studio 使用 `.github/workflows/studio.yml`。**构建、打包、单元测试和浏览器测试在 GitHub Actions 执行，不在开发电脑上运行。** 本地修改源码即可，无需安装 Android SDK、Xcode 或执行 Tauri 打包。
 
-功能分支推送自动运行快速源码检查。打开或更新 PR 后，CI 根据变更路径运行完整验证，涉及 Studio 构建输入时运行原生平台矩阵。需要在开 PR 前验证时，可以手动启动工作流。合入 `main` 后，CI 按变更路径验证合并后的提交。
+功能分支推送运行快速源码检查。PR 和 `main` 推送按[仓库 CI 规则](releasing.md#仓库-ci-与手动验证)选择验证范围。仅修改 Storybook、浏览器测试、云函数或 Web 服务时仍执行 Studio 通用验证，通常跳过安装包构建。`server/vendor.ts` 为客户端提供离线编辑资源，会触发原生构建。只修改 Android、iOS 辅助功能或 macOS WebView 的验收脚本时，分别选择 Android、iOS 或 macOS ARM64。多个平台取并集。
+
+`main` 上的自动 Canary 和 TestFlight 仍按原有配置触发。需要签名的 Apple 平台即使只改了 Web 服务也会构建。发布、自动分发和手动 Web Canary 排队执行，同一 PR 的新提交会取消过期验证。
 
 Release 标题统一为 `WonderShine Studio X.Y.Z`，例如 `WonderShine Studio 0.2.0`；版本标签使用 `studio-vX.Y.Z`。
 

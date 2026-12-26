@@ -1,5 +1,9 @@
 name: Prepare browser fonts
 description: Reuse missing Ubuntu 24.04 Noto packages for CJK and emoji screenshots
+inputs:
+  use-cache:
+    description: Restore and save verified font packages
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -17,7 +21,7 @@ runs:
         echo "missing=${missing[*]}" >> "$GITHUB_OUTPUT"
 
     - name: Reuse Ubuntu font packages
-      if: steps.fonts.outputs.missing != ''
+      if: steps.fonts.outputs.missing != '' && inputs.use-cache == 'true'
       uses: actions/cache@v6.1.0
       with:
         path: ${{ runner.temp }}/browser-fonts

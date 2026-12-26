@@ -43,6 +43,8 @@ jobs:
           ref: ${{ fromJSON(inputs.plan).sha }}
           persist-credentials: false
       - uses: ./.github/actions/studio-node
+        with:
+          use-cache: ${{ fromJSON(inputs.plan).useCache != 'false' }}
       - name: Validate Mac App Store signing configuration
         if: env.STUDIO_RELEASE == 'true'
         run: node apps/studio/scripts/release/signing-preflight.mjs
@@ -59,7 +61,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
+      - if: fromJSON(inputs.plan).useCache != 'false'
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/studio/src-tauri
           key: macos-testflight-xcode27.2
