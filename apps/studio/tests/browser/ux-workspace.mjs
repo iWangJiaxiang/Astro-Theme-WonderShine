@@ -49,14 +49,16 @@ export async function withGitStudio({ browser, base, studio, remote, checkout, h
     await page.waitForSelector('[name=username]',{visible:true});
     await page.type('[name=username]','owner');
     await page.type('[name=password]','fixture-workspace');
-    const [,bootstrap] = await Promise.all([
+    // Online Git combines its settings and article list in one dashboard response.
+    const initialPath = checkout ? '/api/bootstrap' : '/api/dashboard';
+    const [,initial] = await Promise.all([
       page.waitForResponse(r => r.url() === origin + '/api/auth/login').then(r => assert.equal(r.status(),200,'Fixture login')),
-      page.waitForResponse(r => r.url() === origin + '/api/bootstrap'),
+      page.waitForResponse(response => response.url() === origin + initialPath),
       page.click('.login-panel form button.primary'),
     ]);
-    const bootstrapData = await bootstrap.json();
-    console.log('Git fixture bootstrap', {status:bootstrap.status(), mode:bootstrapData.mode, workspace:bootstrapData.workspace});
-    assert.equal(bootstrap.status(),200,'Fixture bootstrap');
+    assert.equal(initial.status(), 200, 'Fixture ' + initialPath);
+    const payload = await initial.json();
+    const bootstrapData = checkout ? payload : payload.bootstrap;
     assert.equal(bootstrapData.workspace,!!checkout,'Fixture workspace capability');
     assert.equal(bootstrapData.mode,'git');
     try { await run(page); }

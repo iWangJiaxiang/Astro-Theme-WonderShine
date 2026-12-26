@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { parse } from 'smol-toml';
 import { LocalRepository } from '../server/repository.js';
 import { ContentService } from '../core/content-service.js';
-import { mergeLocaleData } from '../core/localized-settings.js';
+import { mergeData } from '../../../packages/theme/src/lib/site-config.js';
 import { getValue } from '../core/content.js';
 
 async function fixture(t: { after(fn: () => Promise<void>): void }) {
@@ -38,6 +38,12 @@ test('config locale overrides deeply inherit fields and never overwrite default-
   assert.equal((await content.settings(settings.id)).values['extra.equipment.big_title'], '装备');
   const raw = parse((await repo.read('config.toml'))!.text);
   assert.deepEqual(JSON.parse(JSON.stringify(getValue(raw, 'extra.locale.en.equipment'))), { big_title: 'Equipment' });
+  const file = (await repo.read('config.toml'))!;
+  await repo.write(file.path, file.text + '\n[languages.en.extra.equipment]\nbig_title="Gear"\n', file.revision);
+  const translated = await content.settings(settings.id, 'en');
+  assert.equal(translated.localization?.inherited['extra.equipment.big_title'], 'Gear');
+  await content.saveSettings(settings.id, {}, translated.revision, 'en', undefined, undefined, ['extra.equipment.big_title']);
+  assert.equal((await content.settings(settings.id, 'en')).values['extra.equipment.big_title'], 'Gear');
   const reward = await content.settings('page-about-reward', 'en');
   await content.saveSettings(reward.id, { 'extra.about_reward.enable': false, 'extra.about_reward.title': '' }, reward.revision, 'en');
   assert.equal((await content.settings(reward.id, 'en')).values['extra.about_reward.enable'], false);
@@ -107,7 +113,9 @@ test('explicit default-language settings also conflict when language configurati
 });
 
 test('locale merge replaces arrays and preserves explicit false, zero, empty and null values', () => {
-  assert.deepEqual(mergeLocaleData({ a: { x: 1, y: [1], z: true }, title: 'Base' }, { a: { y: [], z: false }, title: '', count: 0, extra: null }), { a: { x: 1, y: [], z: false }, title: '', count: 0, extra: null });
+  const base = { a: { x: 1, y: [1], z: true }, title: 'Base' };
+  const override = { a: { y: [], z: false }, title: '', count: 0, extra: null };
+  assert.deepEqual(mergeData(base, override), { a: { x: 1, y: [], z: false }, title: '', count: 0, extra: null });
 });
 
 test('writing and retiring taxonomy terms respects references, language inheritance and atomic saves', async t => {

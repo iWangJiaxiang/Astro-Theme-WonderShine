@@ -12,6 +12,18 @@ async function openMore(page) {
   await page.waitForSelector('.more-page h1', { visible: true });
 }
 
+export async function openMobileMenu(page, width = 390, height = 844) {
+  // A focused editor replaces the dock with writing tools on small screens.
+  await page.evaluate(() => document.querySelector('.markdown-source:focus')?.blur());
+  await page.setViewport({ width, height, deviceScaleFactor: 1 });
+  await waitForMobileNavigation(page);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.waitForSelector('.mobile-tabbar:not([data-collapsed]) .mobile-menu', { visible: true });
+  await page.focus('.mobile-menu');
+  await page.keyboard.press('Enter');
+  await openMore(page);
+}
+
 async function assertFocusedControl(page, selector) {
   const state = await page.$eval(selector, node => {
     const rect = node.getBoundingClientRect();
@@ -86,6 +98,8 @@ async function checkWorkspaceLayout(page, screenshots) {
         const card = rect('.stat-card');
         const modesVisible = !!document.querySelector('.composer-mode-tabs')?.getClientRects().length;
         const bar = rect('.mobile-tabbar');
+        const quickThread = document.querySelector('[data-quick-thread][aria-expanded="false"]:enabled');
+        const action = quickThread?.getBoundingClientRect();
         const overflow = [...document.querySelectorAll('.topbar :is(button, select, a), .composer-tools :is(button, select)')]
           .filter(node => node.getClientRects().length)
           .some(node => node.getBoundingClientRect().right > innerWidth + 1 || node.getBoundingClientRect().left < 0);
@@ -94,7 +108,7 @@ async function checkWorkspaceLayout(page, screenshots) {
           docked: Math.abs(bar.bottom - innerHeight) < 1 && bar.width === innerWidth,
           barHeight: bar.height,
           headerHeight: topbar.height,
-          primaryAboveNavigation: rect('.composer-send').bottom <= bar.top,
+          primaryAboveNavigation: Boolean(action && action.height > 0 && action.top >= 0 && action.bottom <= bar.top),
           modesVisible,
           cardWidth: card.width,
         };
@@ -136,7 +150,7 @@ async function checkTouchNavigation(page, screenshots) {
 
     await active('home');
     const source = '.thread-composer .markdown-source';
-    await phone.waitForSelector('[data-quick-thread][aria-expanded=false]');
+    await phone.waitForSelector('[data-quick-thread][aria-expanded=false]:enabled', { visible: true });
     await phone.tap('[data-open-creation]');
     const sheet = '[role=dialog]';
     await phone.waitForSelector(sheet, { visible: true });
@@ -287,11 +301,7 @@ async function checkTouchNavigation(page, screenshots) {
 export async function checkNavigationAccessibility({ page, screenshots }) {
   for (const [width, height] of [[320, 568], [320, 844], [390, 844], [760, 844]]) {
     const imageSize = height === 844 ? String(width) : `${width}x${height}`;
-    await page.setViewport({ width, height, deviceScaleFactor: 1 });
-    await waitForMobileNavigation(page);
-    await page.focus('.mobile-menu');
-    await page.keyboard.press('Enter');
-    await openMore(page);
+    await openMobileMenu(page, width, height);
     await page.waitForFunction(() => document.activeElement?.matches('.more-page h1'));
     await assertFocusedControl(page, '.more-page h1');
     assert.equal(await page.$('dialog[open], .sidebar-backdrop'), null);

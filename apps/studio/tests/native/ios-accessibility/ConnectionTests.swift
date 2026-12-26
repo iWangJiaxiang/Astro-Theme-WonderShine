@@ -75,9 +75,18 @@ final class ConnectionTests: XCTestCase {
         // Select text in the focused WebKit field to expose the system edit menu.
         // The simulator has a text clipboard so Paste is available without reading it.
         let selection = CGVector(dx: edited.midX - app.frame.minX, dy: edited.midY - app.frame.minY)
-        app.coordinate(withNormalizedOffset: .zero).withOffset(selection).doubleTap()
+        let selectionPoint = app.coordinate(withNormalizedOffset: .zero).withOffset(selection)
+        selectionPoint.doubleTap()
         let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "粘贴")).firstMatch
-        let localizedMenu = paste.waitForExistence(timeout: 10)
+        var localizedMenu = paste.waitForExistence(timeout: 10)
+        // Cold WebKit can select the word without presenting the edit menu.
+        // Tap the selection once, but leave an already visible menu untouched.
+        if !localizedMenu, !app.menus.firstMatch.exists, !app.menuItems.firstMatch.exists,
+           field.value as? String == repositoryURL, field.isHittable, keyboard.keys.firstMatch.exists {
+            print("No edit menu after selection. Tapping the selected word once.")
+            selectionPoint.tap()
+            localizedMenu = paste.waitForExistence(timeout: 10)
+        }
         let menu = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         menu.name = "connection-edit-menu-zh-Hans"
         menu.lifetime = .keepAlways

@@ -1,6 +1,7 @@
 import { appleChecks, desktopMatrix, studioWorkflow } from './apple-checks.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, appendFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 
 export function stableVersion(value) {
   if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value)) throw new Error('Use a stable version such as 0.2.0');
@@ -24,16 +25,48 @@ function readPaths(args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }).split('\0').filter(Boolean);
 }
 
-function webInputsChanged(paths) {
-  return paths.some(path =>
-    studioWorkflow(path) || ['package.json', 'package-lock.json'].includes(path) ||
+// scripts/theme-version.mjs updates five local pins after Studio starts its build.
+// Compare every other lock entry, including the dependencies of those workspaces.
+export function onlyThemeCanaryBump(before, after) {
+  const version = after.packages?.['packages/theme']?.version;
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+-canary\.[1-9]\d*$/.test(version)) return false;
+  const expected = structuredClone(before);
+  const packages = expected.packages;
+  const previous = packages?.['packages/theme']?.version;
+  if (typeof previous !== 'string' || previous === version) return false;
+  const fields = [
+    [packages['packages/theme'], 'version'],
+    [packages['packages/cli'], 'version'],
+    [packages['examples/demo']?.dependencies, '@wondershine/theme'],
+    [packages['examples/starter']?.dependencies, '@wondershine/theme'],
+    [packages['examples/starter']?.dependencies, '@wondershine/cli'],
+  ];
+  for (const [entry, key] of fields) {
+    if (entry?.[key] !== previous) return false;
+    entry[key] = version;
+  }
+  return isDeepStrictEqual(expected, after);
+}
+
+function webInputsChanged(paths, before, after) {
+  const sourceChanged = paths.some(path =>
+    studioWorkflow(path) || path === 'package.json' ||
     (/^packages\/theme\/(src\/lib|assets)\//.test(path) && !path.endsWith('.md')) ||
     (path.startsWith('apps/studio/') && !path.endsWith('.md') && !/^apps\/studio\/(tests|src-tauri|stories)\//.test(path)));
+  if (sourceChanged || !paths.includes('package-lock.json')) return sourceChanged;
+  if (!before || !after || /^0+$/.test(before) || !paths.includes('packages/theme/package.json')) return true;
+  function lockAt(revision) {
+    const contents = execFileSync('git', ['show', revision + ':package-lock.json'], {
+      encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
+    });
+    return JSON.parse(contents);
+  }
+  return !onlyThemeCanaryBump(lockAt(before), lockAt(after));
 }
 
 export function checkCanarySource(sha) {
   const newerPaths = readPaths(['diff', '--name-only', '--no-renames', '-z', sha, 'origin/main']);
-  if (webInputsChanged(newerPaths)) {
+  if (webInputsChanged(newerPaths, sha, 'origin/main')) {
     throw new Error('Studio inputs have changed on main. Run Canary from the current main commit.');
   }
 }
@@ -67,7 +100,7 @@ export function releaseContext(eventName, event, fallback, sha, uploadTestflight
   if (publish && version !== fallback) throw new Error('Publish the Studio version committed on main');
   return {
     version, tag: `studio-v${version}`, release: String(release), sha, target,
-    webChanged: webInputsChanged(changedPaths),
+    webChanged: webInputsChanged(changedPaths, event.before, sha),
     iosRelease: String(release || iosTestflight),
     testflight: String(iosTestflight),
     macTestflight: String(macTestflight),

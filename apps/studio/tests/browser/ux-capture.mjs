@@ -9,12 +9,12 @@ export const uxViewports = [
 
 export async function prepareCapture(page) {
   await page.emulateTimezone('Asia/Shanghai');
+  // Follow the emulated system preference so the keyboard audit can switch schemes.
   await page.emulateMediaFeatures([
     { name: 'prefers-color-scheme', value: 'light' },
     { name: 'prefers-reduced-motion', value: 'reduce' },
   ]);
   await page.evaluateOnNewDocument(() => {
-    localStorage.setItem('studio-theme', 'light');
     // New draft defaults use the wall clock. Keep request timers and session expiry on real time.
     const sample = Date.parse('2026-12-01T04:00:00Z');
     window.Date = new Proxy(Date, {

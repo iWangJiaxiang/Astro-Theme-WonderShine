@@ -43,7 +43,7 @@ function completionProbe(text, filename, names) {
 }
 
 async function bundleFixture() {
-  return build({
+  const result = await build({
     stdin: { resolveDir: studio, loader: 'tsx', sourcefile: 'settings-relations-ownership-fixture.tsx', contents: `
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -156,6 +156,10 @@ window.relations = {
 };
 ` },
     bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false,
+    // Every fresh page receives this script over the DevTools connection.
+    // Keep React's development checks and function names in the smaller bundle.
+    minify: true, keepNames: true,
+    define: { 'process.env.NODE_ENV': '"development"' },
     loader: { '.css': 'empty', '.module.css': 'empty' },
     plugins: [fixtureAssetPlugin(), {
       name: 'settings-relations-completion-and-consumer-observers',
@@ -186,6 +190,7 @@ export default function ObservedField(props) { return <><Observer /><RealFormFie
       },
     }],
   });
+  return result.outputFiles[0].text;
 }
 
 const observe = page => page.evaluate(() => window.relations.observe());
@@ -296,7 +301,7 @@ async function inRealm(browser, bundle, scenario) {
       ? request.respond({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div></body></html>' })
       : request.abort());
     await page.goto('https://settings-relations.example');
-    await page.addScriptTag({ content: bundle.outputFiles[0].text });
+    await page.addScriptTag({ content: bundle });
     initialized = true;
     await page.evaluate(() => window.relations.start());
     await formReady(page);

@@ -8,9 +8,12 @@ import { themePath } from './theme-paths';
 import { parse } from 'smol-toml';
 import { parseTOML, ParseError } from 'toml-eslint-parser';
 import { dateParts, normalizedDate } from './date-parts';
-import { renderMarkdown } from './markdown';
+import { readDocumentHeader } from './document-header';
+import { renderMarkdown, type MarkdownContext } from './markdown';
 import { slugify } from './slugify';
 import { canonicalPath, safePathSegment, stripDatePrefix } from './content-paths';
+import { mergeData, normalizeLayout, paginationSize } from './site-config';
+export { mergeData, localeConfig, normalizeLayout, paginationSize } from './site-config';
 import { collectionDirectorySegments, type CollectionSections } from './collection-paths';
 import type { ContentAsset, DataRecord, Document, Site } from './types';
 
@@ -33,25 +36,17 @@ function checkLiteralDates(header: string): void {
 }
 
 export function parseFrontmatter(source: string, filename = 'document'): { data: DataRecord; body: string } {
-  const normalized = source.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-  const opening = /^\+\+\+[ \t]*\n/.exec(normalized);
-  if (!opening) throw new Error(`Expected TOML frontmatter in ${filename}`);
-  const delimiters = /^\+\+\+[ \t]*(?:\n|$)/gm;
-  delimiters.lastIndex = opening[0].length;
-  let firstError: unknown;
-  for (const delimiter of normalized.matchAll(delimiters)) {
-    const header = normalized.slice(opening[0].length, delimiter.index);
-    try {
-      checkLiteralDates(header);
-      const data = parse(header);
-      return { data, body: normalized.slice(delimiter.index + delimiter[0].length) };
-    } catch (error) {
-      // A delimiter line can also be part of a multiline TOML string.
-      firstError ??= error;
-    }
+  const document = readDocumentHeader(source.replace(/\r\n/g, '\n'));
+  if (document.issue === 'opening') throw new Error(`Expected TOML frontmatter in ${filename}`);
+  if (document.issue === 'closing') throw new Error(`Expected closing TOML frontmatter delimiter in ${filename}`);
+  try {
+    if (document.issue === 'invalid') throw document.error;
+    checkLiteralDates(document.header);
+    return { data: document.metadata, body: document.body };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`Invalid TOML frontmatter in ${filename}: ${detail}`);
   }
-  if (firstError instanceof Error) throw new Error(`Invalid TOML frontmatter in ${filename}: ${firstError.message}`);
-  throw new Error(`Expected closing TOML frontmatter delimiter in ${filename}`);
 }
 
 async function readToml(filename: string, optional = false): Promise<DataRecord> {
@@ -59,7 +54,7 @@ async function readToml(filename: string, optional = false): Promise<DataRecord>
   catch (error) { if (optional && (error as NodeJS.ErrnoException).code === 'ENOENT') return {}; throw error; }
 }
 
-async function walk(directory: string): Promise<string[]> {
+export async function walk(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
   const files = await Promise.all(entries.filter(entry => !entry.name.startsWith('.')).map(async entry => {
     const filename = path.join(directory, entry.name);
@@ -67,20 +62,6 @@ async function walk(directory: string): Promise<string[]> {
     return entry.isDirectory() ? walk(filename) : entry.isFile() ? [filename] : [];
   }));
   return files.flat().sort();
-}
-
-export function mergeData(base: DataRecord, override: DataRecord): DataRecord {
-  const result = { ...base };
-  for (const [key, value] of Object.entries(override)) {
-    result[key] = value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date) &&
-      result[key] && typeof result[key] === 'object' && !Array.isArray(result[key]) ? mergeData(result[key], value) : value;
-  }
-  return result;
-}
-
-export function localeConfig(site: Pick<Site, 'config'>, lang: string): DataRecord {
-  const overrides = site.config.languages?.[lang] || {};
-  return mergeData(mergeData(site.config, overrides), { base_url: site.config.base_url, timezone: site.config.timezone, extra: site.config.extra?.locale?.[lang] || {} });
 }
 
 function dateValue(value: unknown, field: string, relativePath: string): string | undefined {
@@ -91,18 +72,6 @@ function dateValue(value: unknown, field: string, relativePath: string): string 
   return date;
 }
 
-export function paginationSize(value: unknown, source: string): number {
-  if (value == null) return 0;
-  const size = typeof value === 'string' && value.trim() ? Number(value) : value;
-  if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) {
-    throw new Error(`Invalid paginate_by in ${source}: expected a nonnegative integer`);
-  }
-  return size;
-}
-
-export function normalizeLayout(value: unknown): string | undefined {
-  return typeof value === 'string' ? value.replace(/^page\//, '').replace(/\.html$/, '') : undefined;
-}
 function collectAssets(contentRoot: string, assetFiles: string[], documents: Document[], visible: (owner: Document) => boolean): ContentAsset[] {
   const ownersByDirectory = new Map<string, Document[]>();
   for (const doc of documents) {
@@ -138,18 +107,7 @@ function collectAssets(contentRoot: string, assetFiles: string[], documents: Doc
   return [...allAssets.values()];
 }
 
-/** Read site-owned content; layouts are rendered by Astro. */
-export function loadSite(options: LoadSiteOptions = {}): Promise<Site> {
-  return readSite(options, true);
-}
-
-export async function loadSiteAssets(root: string): Promise<Pick<Site, 'config' | 'assets'>> {
-  const { config, assets } = await readSite({ root }, false);
-  return { config, assets };
-}
-
-async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promise<Site> {
-  const root = path.resolve(options.root || process.env.ASTRO_SITE_ROOT || process.cwd());
+export async function siteSettings(root: string) {
   const userConfig = await readToml(path.join(root, 'config.toml'));
   const theme = await readToml(themePath('defaults/config.toml'));
   const config = mergeData({ extra: theme.extra || {} }, userConfig);
@@ -165,6 +123,14 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
   const data = await readToml(path.join(root, 'data.toml'), true);
   const localizedData: Record<string, DataRecord> = {};
   for (const lang of languages) localizedData[lang] = lang === defaultLanguage ? data : mergeData(data, await readToml(path.join(root, `data.${lang}.toml`), true));
+  return { root, config, data, localizedData, languages, defaultLanguage };
+}
+
+/** One read of the source tree provides both asset ownership and the inputs to Markdown. */
+export async function readSiteIndex(options: LoadSiteOptions = {}) {
+  const root = path.resolve(options.root || process.env.ASTRO_SITE_ROOT || process.cwd());
+  const settings = await siteSettings(root);
+  const { config, localizedData, languages, defaultLanguage } = settings;
   const termIds = new Map<string, Record<string, Set<string>>>();
   for (const lang of languages) {
     const dictionary: Record<string, Set<string>> = {};
@@ -289,12 +255,12 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
   }
   for (const group of byGroup.values()) for (const doc of group) doc.translations = group.filter(other => other !== doc && (options.includeDrafts || !other.draft));
   const now = Date.now();
-  const publicSources = new Set(all.filter(doc => isPublic(doc, { config, sections }, now)).map(doc => doc.relativePath));
+  const visibility = { config, sections, bySource };
+  const publicSources = new Set(all.filter(doc => isPublic(doc, visibility, now)).map(doc => doc.relativePath));
   const assets = collectAssets(contentRoot, files.filter(filename => !filename.endsWith('.md')), all,
     owner => options.includeDrafts === true || publicSources.has(owner.relativePath));
   const visible = all.filter(doc => options.includeDrafts || !doc.draft);
   const paths = new Map<string, string>();
-  const linkWarnings: string[] = [];
   for (const doc of visible) {
     if (doc.render) {
       for (const pathname of [doc.path, ...doc.aliases]) {
@@ -303,10 +269,26 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
         paths.set(pathname, doc.relativePath);
       }
     }
-    if (!renderBodies) continue;
+  }
+  const site: Site = {
+    ...settings, sections, assets,
+    documents: visible.filter(doc => doc.kind !== 'section'),
+  };
+  return { site, bySource, publicSources, visible };
+}
+
+type SiteIndex = Awaited<ReturnType<typeof readSiteIndex>>;
+type RenderBody = (body: string, context: MarkdownContext) => ReturnType<typeof renderMarkdown>;
+
+/** Keep unpublished targets available for strict link checks, never for public routes. */
+export function renderSite(index: SiteIndex, renderBody: RenderBody = renderMarkdown): Site {
+  const { site, bySource, publicSources, visible } = index;
+  const { root, config } = site;
+  const linkWarnings: string[] = [];
+  for (const doc of visible) {
     const anchorLinks = doc.frontmatter.insert_anchor_links || [...doc.ancestors].reverse().map(source => bySource.get(source)?.frontmatter.insert_anchor_links).find(Boolean) || 'none';
     const referencedSources = publicSources.has(doc.relativePath) ? new Set<string>() : undefined;
-    const rendered = renderMarkdown(doc.body, {
+    const rendered = renderBody(doc.body, {
       root, document: doc, config, documentsBySource: bySource, insertAnchorLinks: anchorLinks, referencedSources,
     });
     Object.assign(doc, rendered);
@@ -321,12 +303,17 @@ async function readSite(options: LoadSiteOptions, renderBodies: boolean): Promis
     if (config.markdown?.strict_content_links === true) throw new Error(message);
     console.warn(message);
   }
-  const site: Site = {
-    root, config, data, localizedData, sections, languages, defaultLanguage, assets,
-    documents: visible.filter(doc => doc.kind !== 'section'),
-  };
-  if (renderBodies && config.extra.activity?.enable) {
+  if (config.extra.activity?.enable) {
     site.referenceIndex = buildReferenceIndex(site, bySource, publicSources);
   }
   return site;
+}
+
+export async function loadSite(options: LoadSiteOptions = {}): Promise<Site> {
+  return renderSite(await readSiteIndex(options));
+}
+
+export async function loadSiteAssets(root: string): Promise<Pick<Site, 'config' | 'assets'>> {
+  const { site } = await readSiteIndex({ root });
+  return { config: site.config, assets: site.assets };
 }

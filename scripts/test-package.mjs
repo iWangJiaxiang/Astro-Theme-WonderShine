@@ -3,11 +3,19 @@ import sharp from 'sharp';
 import { appendFile, mkdtemp, cp, readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const root=process.cwd(), temporary=await mkdtemp(path.join(tmpdir(),'wondershine-package-'));
-function run(args,cwd=root){const r=spawnSync('npm',args,{cwd,encoding:'utf8',maxBuffer:32*1024*1024,timeout:240000});assert.ifError(r.error);assert.equal(r.status,0,r.stdout+r.stderr);return r.stdout;}
+function run(args, cwd = root, env = process.env) {
+  const result = spawnSync('npm', args, { cwd, env, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 240000 });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  return result.stdout;
+}
 try {
- run(['run','build:theme']);
+ // npm pack runs prepack. Seed its cleanup probes without building twice.
+ await mkdir('packages/theme/dist', { recursive: true });
+ await mkdir('packages/theme/assets/dist', { recursive: true });
  await writeFile('packages/theme/dist/stale-build-probe.mjs', 'export const stale = true;');
  await writeFile('packages/theme/assets/dist/stale-build-probe.css', 'body { color: red; }');
  const [packed]=JSON.parse(run(['pack','./packages/theme','--pack-destination',temporary,'--json']));
@@ -87,6 +95,8 @@ try {
  ].join('\n'));
  run(['run','build'],site);
  const builtPage = route => readFile(path.join(site, 'dist', route, 'index.html'), 'utf8');
+ assert.match(await builtPage('articles/older'), /href="\/js\/abstract\/local\.js"/);
+ assert.doesNotMatch(await builtPage('collections/field-notes/first'), /(?:href|src)="\/js\/abstract\//);
  const equipment = await builtPage('equipment');
  const [keyboard] = equipment.match(/<picture\b[^>]*equipment-item-content-item-image[^>]*>[\s\S]*?<\/picture>/g) || [];
  const avif = keyboard?.match(/<source\b(?=[^>]*type="image\/avif")[^>]*srcset="([^"]+)"/)?.[1];
@@ -133,6 +143,11 @@ try {
  const html=await readFile(path.join(site,'dist/index.html'),'utf8');
  const localized=await readFile(path.join(site,'dist/zh-CN/index.html'),'utf8');
  for (const [page, prefix] of [[html, ''], [localized, '/zh-CN']]) {
+   const language = prefix ? 'zh-CN' : 'en';
+   const articles = '/_wondershine/articles/' + language + '.json';
+   assert.ok(page.includes('var ASTRO_ARTICLES=' + JSON.stringify(articles)));
+   const urls = JSON.parse(await readFile(path.join(site, 'dist', articles), 'utf8'));
+   assert.ok(urls.includes(prefix + '/articles/welcome/'));
    const months = [...page.matchAll(/class="card-archive-list-link" href="([^"#]+)#(\d{4}-\d{2})"/g)];
    assert.ok(months.length, 'the installed theme links from the month list to its archive');
    for (const [, archive, month] of months) {
@@ -158,6 +173,142 @@ try {
    assert.equal(build.status, 1);
    assert.ok((build.stdout + build.stderr).includes(`Equipment image "${invalidPath}" not found`));
  }
+
+ // Exercise the packed adapter without a production account or network reads.
+ await writeFile(dataFile, equipmentData);
+ run(['install', '--no-save', '--no-audit', '--no-fund', '@edgeone/astro@1.2.0'], site);
+ await cp('examples/edgeone/astro.config.mjs', path.join(site, 'edgeone.mjs'));
+ const fixture = path.join(site, 'fixture.mjs');
+ await writeFile(fixture, `
+   export function getStore(name) {
+     if (name !== 'wondershine-blog') throw new Error('Unexpected store');
+     return {
+       async get(key, options) {
+         if (key === 'current' && options.consistency !== 'strong') throw new Error('Stale pointer');
+         globalThis.blogReads.push(key);
+         const value = globalThis.blogStore.get(key);
+         if (value == null) return null;
+         return options.type === 'stream' ? new Response(value).body : value;
+       },
+     };
+   }
+ `);
+ await writeFile(path.join(site, 'astro.config.mjs'), `
+   import config from './edgeone.mjs';
+   export default {
+     ...config,
+     vite: { resolve: { alias: { '@edgeone/pages-blob': ${JSON.stringify(fixture)} } } },
+   };
+ `);
+ run(['run', 'build'], site, { ...process.env, WONDERSHINE_MODE: 'server' });
+ const { publishSite } = await import(pathToFileURL(path.join(site, 'node_modules/@wondershine/theme/dist/publish.mjs')));
+ const { default: handle } = await import(pathToFileURL(path.join(site, '.edgeone/cloud-functions/ssr-node/handler.js')));
+ const request = (url, headers = {}) => handle({ url, method: 'GET', headers: { host: 'blog.example', ...headers } });
+ const store = new Map();
+ globalThis.blogStore = store;
+ globalThis.blogReads = [];
+ const unavailable = await request('/');
+ assert.equal(unavailable.status, 503);
+ assert.equal(unavailable.headers.get('cache-control'), 'no-store');
+ const options = { root: site, store };
+ const draft = path.join(site, 'content/articles/hidden.md');
+ await writeFile(draft, '+++\ndate = "2020-01-01"\ndraft = true\n+++\nUnpublished text');
+ const bundle = path.join(site, 'content/articles/welcome');
+ const uploads = path.join(site, 'public/uploads');
+ await mkdir(uploads, { recursive: true });
+ await writeFile(path.join(bundle, 'style.css'), 'p { color: blue; }');
+ await writeFile(path.join(bundle, 'main.js'), '/* bundle */');
+ await writeFile(path.join(bundle, 'module.mjs'), 'export default 1;');
+ await writeFile(path.join(uploads, 'main.js'), '/* bundle */');
+ await publishSite(options);
+ for (const [url, expectedType] of [
+   ['/articles/welcome/style.css', /^text\/css\b/],
+   ['/articles/welcome/main.js', /^(text|application)\/javascript\b/],
+   ['/zh-CN/articles/welcome/module.mjs', /^(text|application)\/javascript\b/],
+   ['/uploads/main.js', /^application\/octet-stream\b/],
+ ]) {
+   const response = await request(url);
+   assert.equal(response.status, 200, url);
+   assert.equal(response.headers.get('x-content-type-options'), 'nosniff', url);
+   assert.match(response.headers.get('content-type'), expectedType, url);
+ }
+ const sitemapResponse = await request('/sitemap.xml');
+ assert.match(await sitemapResponse.text(), /<urlset/);
+ const tag = sitemapResponse.headers.get('etag');
+ assert.ok(tag);
+ globalThis.blogReads.length = 0;
+ assert.equal((await request('/sitemap.xml', { 'if-none-match': tag })).status, 304);
+ assert.deepEqual(globalThis.blogReads, ['current']);
+ const home = await request('/');
+ assert.equal(home.status, 200);
+ assert.match(home.headers.get('eo-cdn-cache-control'), /s-maxage=300, stale-while-revalidate=600/);
+ assert.match(await home.text(), /A small place for big ideas/);
+ assert.equal((await request('/articles/hidden/')).status, 404);
+ assert.doesNotMatch(store.get('indexes/' + store.get('current')), /Unpublished text/);
+ for (let visit = 0; visit < 2; visit++) {
+   const article = await (await request('/articles/older/')).text();
+   assert.match(article, /Older text/);
+   assert.match(article, /href="\/js\/abstract\/local\.js"/);
+ }
+ assert.equal(globalThis.blogReads.filter(key => key.startsWith('bodies/')).length, 1);
+ const unchanged = await publishSite(options);
+ assert.equal(unchanged.rendered, 0);
+ assert.equal(unchanged.uploaded, 0);
+ await appendFile(path.join(site, 'content/articles/older.md'), '\n\n<!-- more -->\n\nUpdated after deployment.');
+ const first = store.get('current');
+ const broken = {
+   get: key => store.get(key),
+   set() { throw new Error('storage unavailable'); },
+ };
+ await assert.rejects(publishSite({ ...options, store: broken }), /storage unavailable/);
+ assert.equal(store.get('current'), first);
+ await assert.rejects(publishSite({ ...options, invalidate() { throw new Error('purge failed'); } }), /purge failed/);
+ const retry = await publishSite({
+   ...options,
+   invalidate(paths) {
+     assert.ok(paths.includes('/articles/older/'));
+     assert.ok(paths.includes('/'));
+     assert.ok(!paths.includes('/zh-CN/'));
+   },
+ });
+ assert.equal(retry.uploaded, 0);
+ assert.match(await (await request('/articles/older/')).text(), /Updated after deployment/);
+
+ // A folder can group visible chapters without publishing its own page or metadata.
+ const folder = path.join(site, 'content/collections/field-notes/part');
+ await mkdir(folder);
+ await writeFile(path.join(folder, '_index.md'), [
+   '+++', 'title = "Part one"', 'render = false', 'description = "Private folder data"', '+++', 'Hidden folder text',
+ ].join('\n'));
+ await writeFile(path.join(folder, 'chapter.md'), '+++\ntitle = "Public chapter"\n+++\nChapter text');
+ await writeFile(path.join(folder, 'private.txt'), 'Private folder data');
+ const referenced = path.join(site, 'content/articles/older.md');
+ const threadSource = path.join(threads, 'index.md');
+ const source = await readFile(threadSource, 'utf8');
+ await writeFile(threadSource, source.replace('articles/welcome/index.md', 'articles/older.md'));
+ await publishSite({ ...options, invalidate(paths) {
+   assert.ok(paths.includes('/collections/field-notes/'));
+ } });
+ assert.match(await (await request('/collections/field-notes/')).text(), /Public chapter/);
+ assert.equal((await request('/collections/field-notes/part/')).status, 404);
+ assert.equal((await request('/collections/field-notes/part/private.txt')).status, 404);
+ assert.doesNotMatch(store.get('indexes/' + store.get('current')), /Private folder data|Hidden folder text/);
+ const threadWithPreview = await (await request('/' + threadPath)).text();
+ assert.match(threadWithPreview, /Earlier article/);
+ assert.match(threadWithPreview, /Older text/);
+ assert.doesNotMatch(threadWithPreview, /Updated after deployment/);
+ // Withdrawing the article must invalidate every cached copy of its reference.
+ const articleSource = await readFile(referenced, 'utf8');
+ await writeFile(referenced, articleSource.replace('+++\n', '+++\ndraft = true\n'));
+ await publishSite({ ...options, invalidate(paths) {
+   assert.ok(paths.includes('/' + threadPath));
+   assert.ok(paths.includes('/threads/'));
+   assert.ok(paths.includes('/collections/field-notes/part/chapter/'));
+   assert.ok(!paths.includes('/zh-CN/'));
+ } });
+ assert.doesNotMatch(await (await request('/' + threadPath)).text(), /Earlier article/);
+ delete globalThis.blogStore;
+ delete globalThis.blogReads;
 
  await mkdir('temp',{recursive:true});await cp(path.join(temporary,packed.filename),path.join('temp',packed.filename));
  await cp(path.join(temporary, cli.filename), path.join('temp', cli.filename));

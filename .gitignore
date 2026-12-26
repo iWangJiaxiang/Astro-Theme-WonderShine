@@ -2,6 +2,7 @@ node_modules/
 dist/
 .astro/
 .astro-assets/
+.edgeone/
 .env
 .env.*
 !.env.example

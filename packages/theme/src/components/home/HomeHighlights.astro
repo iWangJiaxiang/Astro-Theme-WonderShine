@@ -39,7 +39,7 @@ const uniqueSlides = recommendationsList.filter((slide, index) =>
 );
 const slides = await Promise.all(uniqueSlides.map(async slide => ({
   ...slide,
-  color: await coverColor(slide.cover, slide.cover_color, config.base_url, publicDir),
+  color: await coverColor(slide.cover, slide.cover_color, config.base_url, site.publication ? undefined : publicDir),
 })));
 
 function homeLimit(key: keyof typeof homeThreadDefaults) {

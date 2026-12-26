@@ -5,7 +5,7 @@ import type {TransitionBeforePreparationEvent, TransitionBeforeSwapEvent} from '
 type LegacyWindow = Window & {
   pjax?: {loadUrl: (url: string) => void; refresh: () => void};
   GLOBAL_CONFIG?: {loadProgressBar?: boolean};
-  ASTRO_ARTICLES?: string[];
+  ASTRO_ARTICLES?: string[] | string;
   $rightside?: HTMLElement | null;
   Pace?: {restart: () => void; stop: () => void};
   tocbot?: {destroy: () => void};
@@ -13,7 +13,6 @@ type LegacyWindow = Window & {
   initializationRegistry?: Set<string>;
   globalFn?: {pjax?: Record<string, () => void>};
   refreshFn?: () => void;
-  runPostAbstract?: () => void;
   toRandomPost?: () => void;
   progressiveLoad?: (image: Element) => void;
   preloader?: {initLoading: () => void; endLoading: () => void};
@@ -108,7 +107,6 @@ document.addEventListener('astro:before-swap', event => {
   }
 });
 
-let guardedAbstract = false;
 let initializedBody: HTMLElement | undefined;
 document.addEventListener('astro:page-load', () => {
   // A superseded navigation can finish its scripts after the new page is ready.
@@ -120,16 +118,24 @@ document.addEventListener('astro:page-load', () => {
   document.getElementById('loading-box')?.setAttribute('aria-label', document.documentElement.lang.startsWith('zh') ? '页面加载中' : 'Loading page');
   host.$rightside = document.getElementById('rightside');
   previousScroll = scrollY;
-  if (!guardedAbstract && host.runPostAbstract) {
-    const original = host.runPostAbstract;
-    host.runPostAbstract = () => {
-      if (['abstract-content','abstract-tag','abstract-intro','abstract-generate','abstract-recommend','abstract-home','abstract-hide'].every(id => document.getElementById(id))) original();
-    };
-    guardedAbstract = true;
-  }
-  host.toRandomPost = () => {
-    const articles = host.ASTRO_ARTICLES || [];
-    if (articles.length) void navigate(articles[Math.floor(Math.random() * articles.length)]);
+  host.toRandomPost = async () => {
+    let articles = host.ASTRO_ARTICLES;
+    if (typeof articles === 'string') {
+      // Both deployment modes share one list per language, fetched only on click.
+      const source = articles;
+      const currentPage = document.body;
+      try {
+        const response = await fetch(source);
+        if (!response.ok) return;
+        articles = await response.json();
+        if (source !== host.ASTRO_ARTICLES || currentPage !== document.body) return;
+      } catch {
+        return;
+      }
+    }
+    if (!Array.isArray(articles) || !articles.length) return;
+    const destination = articles[Math.floor(Math.random() * articles.length)];
+    if (typeof destination === 'string' && /^\/(?![\/\\])/.test(destination)) void navigate(destination);
   };
   host.refreshFn?.();
   document.dispatchEvent(new Event('pjax:complete'));

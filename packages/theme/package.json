@@ -20,6 +20,7 @@
   "exports": {
     ".": "./integration.mjs",
     "./site": "./dist/site.mjs",
+    "./publish": "./dist/publish.mjs",
     "./content": "./src/lib/content.ts",
     "./components/*": "./src/components/*",
     "./layouts/*": "./src/layouts/*",
@@ -54,6 +55,7 @@
     "markdown-it-emoji": "^3.0.0",
     "markdown-it-footnote": "^4.0.0",
     "markdown-it-task-lists": "^2.1.1",
+    "mrmime": "2.0.1",
     "node-snackbar": "0.1.16",
     "pace-js": "1.2.4",
     "parse5": "^8.1.1",

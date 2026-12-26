@@ -1,7 +1,8 @@
 import {createProvider, searchMatches, SearchSession, type SearchConfig, type SearchPage} from '../components/search/provider';
 
 type SearchWindow = Window & {
-  GLOBAL_CONFIG?: {search?: SearchConfig; keyboard?: boolean};
+  GLOBAL_CONFIG?: {search?: SearchConfig};
+  wjx?: {shiftShortcut?: (event: KeyboardEvent) => string | undefined};
   selectTextNow?: string;
   rm?: {hideRightMenu?: () => void};
 };
@@ -122,9 +123,9 @@ function initSearch(dialog: HTMLDialogElement) {
     links[index].focus();
   });
   document.addEventListener('keydown', event => {
-    const target = event.target;
-    if (!host.GLOBAL_CONFIG?.keyboard || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || !event.shiftKey || event.key.toLowerCase() !== 's' || target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-    event.preventDefault(); open(window.getSelection()?.toString() || '');
+    if (host.wjx?.shiftShortcut?.(event) !== 's') return;
+    event.preventDefault();
+    open(window.getSelection()?.toString() || '');
   }, {signal: listeners.signal});
   return () => {cancel(); if (dialog.open) dialog.close(); listeners.abort();};
 }

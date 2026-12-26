@@ -1,10 +1,18 @@
 function runPostAbstract() {
     const container = document.getElementById('abstract-container');
     const output = document.getElementById('abstract-content');
-    if (!container || !output || !document.querySelector('#post #article-container')) return;
+    const article = document.querySelector('#post #article-container');
+    if (!container?.dataset.labels || !output || !article) return;
 
+    const settings = GLOBAL_CONFIG.source.postAi;
+    const labels = JSON.parse(container.dataset.labels);
+    const refresh = container.querySelector('#abstract-refresh');
+    const toggle = container.querySelector('#abstract-toggle');
+    const tag = container.querySelector('#abstract-tag');
     const summary = Array.from(output.childNodes);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let useTianli = settings.modeName === 'tianli';
+    let request;
     let observer;
     let timer;
 
@@ -12,6 +20,8 @@ function runPostAbstract() {
         clearTimeout(timer);
         observer?.disconnect();
         observer = undefined;
+        request?.abort();
+        request = undefined;
     }
 
     function typeMessage(nodes) {
@@ -54,7 +64,43 @@ function runPostAbstract() {
     }
 
     function introduce() {
-        typeMessage([document.createTextNode('我是文章摘要助手，是一个基于文章元数据的摘要生成器，在不久的将来我会进化为基于大模型的版本哟~ 点击下方的按钮，让我为你生成本文简介、推荐相关文章吧~')]);
+        typeMessage([document.createTextNode(useTianli ? labels.tianli_intro : labels.intro)]);
+    }
+
+    function showFallback() {
+        stop();
+        output.replaceChildren(labels.failed, document.createElement('br'), ...summary);
+    }
+
+    async function generate() {
+        if (!useTianli) {
+            typeMessage(summary);
+            return;
+        }
+        if (!settings.keys || settings.keys === 'xxxx') {
+            showFallback();
+            return;
+        }
+        if (!labels.confirm || !window.confirm(labels.confirm)) return;
+
+        stop();
+        const current = new AbortController();
+        request = current;
+        timer = setTimeout(showFallback, 15000);
+        output.textContent = labels.loading;
+        try {
+            if (typeof window.requestTianliSummary !== 'function') {
+                await window.getScript('/js/abstract/tianli.js');
+                if (request !== current || !container.isConnected) return;
+            }
+            const text = await window.requestTianliSummary(article, settings, current.signal);
+            // The user may have switched modes, opened another page or started a new request.
+            if (request !== current || !container.isConnected) return;
+            request = undefined;
+            typeMessage([document.createTextNode(text)]);
+        } catch {
+            if (request === current) showFallback();
+        }
     }
 
     function recommend() {
@@ -66,30 +112,39 @@ function runPostAbstract() {
         const list = document.createElement('div');
         list.className = 'ai-recommend';
         for (const link of links) {
-            if (!link.title || link.href === location.href) continue;
+            if (!link.title || (link.origin === location.origin && link.pathname === location.pathname)) continue;
             const item = document.createElement('div');
             item.className = 'ai-recommend-item';
             const anchor = document.createElement('a');
             anchor.href = link.href;
             anchor.textContent = link.title;
-            item.append(`推荐${list.childElementCount + 1}：`, anchor);
+            item.append(anchor);
             list.append(item);
         }
         if (!list.childElementCount) {
-            output.textContent = '暂无相关文章。';
+            output.textContent = labels.none;
             return;
         }
-        output.replaceChildren(related ? '推荐文章：' : '你也可以看看本站最新发布的文章：', list);
+        output.replaceChildren(related ? labels.related : labels.recent, list);
     }
 
-    container.querySelector('#abstract-tag')?.addEventListener('click', introduce);
+    if (useTianli && toggle && refresh && tag) {
+        toggle.addEventListener('click', () => {
+            useTianli = !useTianli;
+            toggle.setAttribute('aria-pressed', String(useTianli));
+            refresh.hidden = !useTianli;
+            tag.textContent = useTianli ? 'Tianli GPT' : container.dataset.localName;
+            typeMessage(summary);
+        });
+    }
+    refresh?.addEventListener('click', generate);
+    tag?.addEventListener('click', introduce);
     container.querySelector('#abstract-intro')?.addEventListener('click', introduce);
-    container.querySelector('#abstract-generate')?.addEventListener('click', () => typeMessage(summary));
+    container.querySelector('#abstract-generate')?.addEventListener('click', generate);
     container.querySelector('#abstract-recommend')?.addEventListener('click', recommend);
     container.querySelector('#abstract-home')?.addEventListener('click', () => {
         stop();
-        output.textContent = '正在前往主页...';
-        timer = setTimeout(() => pjax.loadUrl('/'), 1000);
+        pjax.loadUrl(container.dataset.home);
     });
     container.querySelector('#abstract-hide')?.addEventListener('click', () => {
         stop();

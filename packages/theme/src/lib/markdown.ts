@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it';
+import { escapeHtml } from './escape-html';
 import { parseFragment, serialize, type DefaultTreeAdapterMap } from 'parse5';
 import {defaultFeedFilename, siteFeedFilenames} from './feed-config';
 import {highlightCode} from './code-highlight';
@@ -20,9 +21,7 @@ export interface MarkdownContext {
   referencedSources?: Set<string>;
 }
 
-export function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
-}
+export { escapeHtml } from './escape-html';
 
 function decode(value: string): string {
   try { return decodeURIComponent(value); } catch { return value; }
@@ -246,26 +245,48 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
     const highlighted = context.config.extra?.code?.enable ? highlightCode(token.content, language) : escapeHtml(token.content);
     return `<pre${attributes}><code${attributes}>${highlighted}</code></pre>\n`;
   };
+  // Strip IDs before inline parsing so links and footnotes use the document's definitions.
+  md.core.ruler.before('inline', 'heading_ids', state => {
+    for (const [index, heading] of state.tokens.entries()) {
+      if (heading.type !== 'heading_open') continue;
+      const inline = state.tokens[index + 1];
+      const explicit = /\s*\{#([^\s}]+)(?:\s+[^}]*)?\}\s*$/.exec(inline.content);
+      if (explicit) {
+        heading.attrSet('id', explicit[1]);
+        inline.content = inline.content.slice(0, explicit.index);
+      }
+    }
+  });
   const environment = {};
   const tokens = md.parse(body, environment);
   const toc: TocEntry[] = [];
   const parents: TocEntry[] = [];
   const usedIds = new Set<string>();
+  const aliases = context.config.headingAliases?.[context.document.path] || {};
+  const headings: { heading: Token; inline: Token; title: string; id: string }[] = [];
   for (let index = 0; index < tokens.length; index++) {
     const heading = tokens[index];
     if (heading.type !== 'heading_open') continue;
     const inline = tokens[index + 1];
-    const explicit = /\s*\{#([^\s}]+)(?:\s+[^}]*)?\}\s*$/.exec(inline.content);
-    if (explicit) {
-      inline.content = inline.content.slice(0, explicit.index);
-      inline.children = md.parseInline(inline.content, {})[0].children;
-    }
     const title = plainText(inline.children || []);
-    let id = explicit?.[1] || slugify(title);
+    let id = heading.attrGet('id') || slugify(title);
     const base = id;
     let suffix = 1;
     while (usedIds.has(id)) id = `${base}-${suffix++}`;
     usedIds.add(id);
+    headings.push({ heading, inline, title, id });
+  }
+  // Reserve existing IDs and aliases before naming the first empty slug.
+  const emptyHeading = headings.find(item => !item.id);
+  if (emptyHeading) {
+    const reserved = new Set([...usedIds, ...Object.values(aliases)]);
+    let id = 'section';
+    let suffix = 1;
+    while (reserved.has(id)) id = `section-${suffix++}`;
+    usedIds.add(id);
+    emptyHeading.id = id;
+  }
+  for (const { heading, inline, title, id } of headings) {
     heading.attrSet('id', id);
     const entry: TocEntry = { id, title, level: Number(heading.tag.slice(1)), permalink: `${context.document.path}#${id}`, children: [] };
     while (parents.length && parents[parents.length - 1].level >= entry.level) parents.pop();
@@ -275,13 +296,23 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
       const start = new Token('link_open', 'a', 1);
       start.attrs = [['class', 'heading-anchor'], ['href', `#${id}`], ['aria-label', `Anchor link for: ${id}`]];
       const end = new Token('link_close', 'a', -1);
-      inline.children = [start, ...(inline.children || []), end];
+      const children = inline.children || [];
+      const containsLink = children.some(token =>
+        token.type === 'link_open' || token.type === 'footnote_ref' ||
+        (token.type === 'html_inline' && /<a(?:\s|>)/i.test(token.content))
+      );
+      if (containsLink) {
+        const marker = new Token('text', '', 0);
+        marker.content = ' #';
+        inline.children = [...children, start, marker, end];
+      } else {
+        inline.children = [start, ...children, end];
+      }
     }
   }
-  const aliases = context.config.headingAliases?.[context.document.path] || {};
   md.renderer.rules.heading_open = (headingTokens, index, options, _env, renderer) => {
     const current = headingTokens[index].attrGet('id') || '';
-    const legacy = aliases[current];
+    const legacy = Object.hasOwn(aliases, current) && typeof aliases[current] === 'string' ? aliases[current] : undefined;
     const alias = legacy && !usedIds.has(legacy)
       ? `<span id="${escapeHtml(legacy)}" class="legacy-anchor" aria-hidden="true" style="display:block;position:relative;top:-80px;height:0;overflow:hidden"></span>`
       : '';

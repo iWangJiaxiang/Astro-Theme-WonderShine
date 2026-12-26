@@ -8,7 +8,8 @@ import { appStoreConnectClient } from '../scripts/release/app-store-connect.mjs'
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { buildPlan, stableVersion, releaseContext } from '../scripts/release/context.mjs';
+import { buildPlan, stableVersion, releaseContext, onlyThemeCanaryBump } from '../scripts/release/context.mjs';
+import { checkWithCleanup } from './check-with-cleanup.mjs';
 import { validateIOSSdk, validateIOSExportCompliance } from '../scripts/release/verify-ios-sdk.mjs';
 import { validateSigningConfiguration } from '../scripts/release/signing-preflight.mjs';
 import { checkTestFlight } from '../scripts/release/testflight-status.mjs';
@@ -386,6 +387,83 @@ test('Apple CI selects build and interaction coverage from changed paths', () =>
   }
   assert.equal(desktopMatrix(true).include.length, 6);
   assert.equal(desktopMatrix(false).include.length, 4);
+});
+
+test('Studio accepts a theme canary stamp but rejects changed build dependencies', () => {
+  function lock(version) {
+    return { packages: {
+      'packages/theme': { version },
+      'packages/cli': { version },
+      'examples/demo': { dependencies: { '@wondershine/theme': version } },
+      'examples/starter': { dependencies: { '@wondershine/theme': version, '@wondershine/cli': version } },
+      'node_modules/react': { version: '19.3.0' },
+    } };
+  }
+  const previous = lock('1.0.0');
+  const current = lock('1.0.1-canary.123');
+  assert.equal(onlyThemeCanaryBump(previous, current), true);
+  assert.equal(onlyThemeCanaryBump(previous, lock('1.0.1')), false);
+  const partial = structuredClone(current);
+  partial.packages['packages/cli'].version = '1.0.0';
+  assert.equal(onlyThemeCanaryBump(previous, partial), false);
+  assert.equal(onlyThemeCanaryBump(partial, current), false);
+  current.packages['node_modules/react'].version = '19.3.1';
+  assert.equal(onlyThemeCanaryBump(previous, current), false);
+  const changedSource = ['packages/theme/src/lib/content.ts', 'packages/theme/package.json', 'package-lock.json'];
+  assert.equal(releaseContext('push', {}, '1.0.0', 'head', false, changedSource).webChanged, true);
+});
+
+test('native acceptance preserves the first error and still attempts every cleanup', async () => {
+  const original = new Error('keyboard assertion');
+  const disconnect = new Error('WebView disconnected');
+  const restore = new Error('adb closed');
+  const actions = [];
+  function inspect() {
+    throw original;
+  }
+  await assert.rejects(checkWithCleanup(inspect, () => {}), error => error === original);
+  const check = () => checkWithCleanup(inspect, async () => {
+    actions.push('disconnect');
+    throw disconnect;
+  });
+  await assert.rejects(checkWithCleanup(
+    check,
+    () => {
+      actions.push('font');
+      throw restore;
+    },
+    () => actions.push('keyboard'),
+    () => actions.push('stop'),
+  ), error => {
+    assert.deepEqual(error.cause.errors, [original, disconnect]);
+    assert.equal(error.errors[1], restore);
+    return true;
+  });
+  assert.deepEqual(actions, ['disconnect', 'font', 'keyboard', 'stop']);
+});
+
+test('Makers poll timeouts require a known deployment and consistent diagnostics', async () => {
+  const { canVerifyAfterPollTimeout, diagnoseMakersLine } = await import('../scripts/release/edgeone-cli.mjs');
+  const timeout = {
+    stage: 'poll deployment',
+    details: new Set(['HTTP 522']),
+    createdId: 'dp123456',
+    projectId: 'project',
+    report: { status: 'error' },
+  };
+  assert.equal(canVerifyAfterPollTimeout(timeout), true);
+  assert.equal(canVerifyAfterPollTimeout({ ...timeout, details: new Set(['HTTP 524']) }), true);
+  for (const conflict of [
+    { stage: 'create deployment' },
+    { createdId: 'invalid' },
+    { report: undefined },
+    { report: { status: 'error', projectId: 'other' } },
+    { report: { status: 'error', deploymentId: 'dp654321' } },
+    { details: new Set(['HTTP 522', 'platform deployment failed']) },
+    { details: new Set(diagnoseMakersLine('HTTP 522 and HTTP 403')) },
+  ]) {
+    assert.equal(canVerifyAfterPollTimeout({ ...timeout, ...conflict }), false);
+  }
 });
 
 test('Makers diagnostics never forward signed URLs, token values or arbitrary CLI text', async () => {

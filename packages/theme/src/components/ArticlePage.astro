@@ -7,23 +7,56 @@ import Comments from './Comments.astro';
 import TopicLinks from './TopicLinks.astro';
 import ArticleCopyright from './article/ArticleCopyright.astro';
 import CitingThreads from './article/CitingThreads.astro';
-import {articles,cover,taxonomyDocuments} from '../lib/queries';
-import {t,localizeConfig} from '../lib/locale';
+import { abstractMode } from './shell/config';
+import { articleNeighbors, cover, relatedArticles } from '../lib/queries';
+import { localeHome, localizeConfig, t } from '../lib/locale';
 import type {Site,Document} from '../lib/types';
 interface Props {site:Site;document:Document;lang:string}
 const {site,document:doc,lang}=Astro.props;
 const config=localizeConfig(site,lang),tr=(key:string)=>t(key,lang,site);
-const posts = articles(site, lang);
-const index = posts.findIndex(post => post.url === doc.url);
-const older = index >= 0 ? posts[index + 1] : undefined;
-const newer = index > 0 ? posts[index - 1] : undefined;
-const category=doc.taxonomies.categories?.[0],quantity=config.extra.post.recommendQuantity;
-const related=category&&['two','six'].includes(quantity)?taxonomyDocuments(site,lang,'categories').filter(p=>p.url!==doc.url&&p.kind!=='thread'&&p.taxonomies.categories.includes(category)).slice(0,quantity==='two'?2:6):[];
-const abstract=config.extra.post.abstract;
-const summary=doc.extra.abstract||doc.description||(lang.startsWith('zh')?'本文章还没有摘要哦~':'No summary has been added yet.');
+const { older, newer } = articleNeighbors(site, doc);
+const quantity = config.extra.post.recommendQuantity;
+const related = relatedArticles(site, doc, quantity === 'two' ? 2 : quantity === 'six' ? 6 : 0);
+const abstract = config.extra.post.abstract;
+const summary = doc.extra.abstract || doc.description || tr('summary_empty');
+const mode = abstractMode(abstract?.mode);
+const tianli = mode === 'tianli';
+const localName = abstract?.gpt_name && abstract.gpt_name !== '本地' ? abstract.gpt_name : tr('summary_local');
+const summaryActions = [
+  ['intro', 'ui_introduce_yourself'],
+  ['generate', 'ui_summarize_this_article'],
+  ['recommend', 'ui_suggest_related_articles'],
+  ['home', 'ui_visit_homepage'],
+  ['hide', 'ui_hide_summary'],
+];
+const summaryLabels = ['intro', 'related', 'recent', 'none'];
+if (tianli) summaryLabels.push('tianli_intro', 'confirm', 'loading', 'failed');
 ---
 <main class={`layout ${config.extra.sidebar.location}`} id="content-inner"><div id="post">
-  {abstract?.enable&&<div id="abstract-container"><div class="abstract-title"><i class="icon-bilibili"></i><div class="abstract-title-text">{lang.startsWith('zh')?(abstract.mode==='local'?'文章摘要':'AI-摘要'):(abstract.mode==='local'?'Article summary':'AI summary')}</div>{abstract.switch_btn&&<div id="abstract-toggle">{tr('ui_switch')}</div>}{abstract.mode==='tianli'&&<i class="icon-arrow-rotate-right"></i>}<div id="abstract-tag">{abstract.mode==='tianli'?'Tianli GPT':abstract.gpt_name}</div></div><div id="abstract-content" style="display:block" set:html={summary}/><div class="abstract-btn-box">{[['intro','ui_introduce_yourself'],['generate','ui_summarize_this_article'],['recommend','ui_suggest_related_articles'],['home','ui_visit_homepage'],['hide','ui_hide_summary']].map(([id,key])=><button type="button" class="abstract-btn-item" id={`abstract-${id}`} style={id==='hide'?'margin-left:auto':undefined}>{tr(key)}</button>)}</div></div>}
+  {abstract?.enable && (
+    <div id="abstract-container" data-home={localeHome(lang, site)} data-local-name={localName}
+      data-labels={JSON.stringify(Object.fromEntries(summaryLabels.map(key => [key, tr('summary_' + key)])))}>
+      <div class="abstract-title">
+        <i class="icon-bilibili" aria-hidden="true"></i>
+        <div class="abstract-title-text">{tr('summary_title')}</div>
+        {abstract.switch_btn && mode !== 'local' && (
+          <button type="button" id="abstract-toggle" aria-pressed={tianli}>{tr('ui_switch')}</button>
+        )}
+        {tianli && (
+          <button type="button" id="abstract-refresh" aria-label={tr('ui_summarize_this_article')}>
+            <i class="icon-arrow-rotate-right" aria-hidden="true"></i>
+          </button>
+        )}
+        <button type="button" id="abstract-tag">{tianli ? 'Tianli GPT' : localName}</button>
+      </div>
+      <div id="abstract-content" aria-live="polite" set:html={summary}/>
+      <div class="abstract-btn-box">
+        {summaryActions.map(([id, key]) => (
+          <button type="button" class="abstract-btn-item" id={`abstract-${id}`}>{tr(key)}</button>
+        ))}
+      </div>
+    </div>
+  )}
   <div class="note simple warning" id="passage-tip" data-tip-enable={doc.extra.update_tip_enable&&config.extra.post.passage_tip?.enable||undefined} data-update-date={calendarDay((doc.updated||doc.date), site.config.timezone)} title={dateTitle(doc.updated||doc.date, site.config.timezone)}></div>
   <article class:list={['post-content',{'line-numbers':config.extra.code.enable_line}]} id="article-container" data-pagefind-body><Fragment set:html={doc.html}/><TopicLinks site={site} document={doc} lang={lang}/></article>
   <ArticleCopyright site={site} document={doc} lang={lang}/>

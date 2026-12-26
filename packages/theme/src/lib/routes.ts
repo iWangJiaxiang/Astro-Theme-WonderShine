@@ -1,5 +1,5 @@
 import type { Document, Site } from './types';
-import { normalizeLayout, paginationSize } from './content';
+import { normalizeLayout, paginationSize } from './site-config';
 import { activityIndex, articles, isPublic, threads, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
 
 export interface ActivityView {

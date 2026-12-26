@@ -5,17 +5,9 @@ import { getValue } from './content.js';
 import { threadLanguages } from './threads.js';
 import type { Repository, WriteGuard } from '../shared/repository.js';
 import { StudioError } from './errors.js';
+import { localizedSettings, mergeData } from '../../../packages/theme/src/lib/site-config.js';
 
 const parseFile = (file: FileSnapshot | null): Record<string, unknown> => file ? file.path.endsWith('.json') ? JSON.parse(file.text) : parse(file.text) : {};
-const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date);
-
-// Tables inherit individual fields; arrays and authored scalar values replace the base.
-export function mergeLocaleData(base: unknown, override: unknown): unknown {
-  if (!object(base) || !object(override)) return override === undefined ? base : override;
-  return Object.fromEntries([...new Set([...Object.keys(base), ...Object.keys(override)])]
-    .filter(key => !['__proto__', 'constructor', 'prototype'].includes(key))
-    .map(key => [key, Object.hasOwn(override, key) ? mergeLocaleData(base[key], override[key]) : base[key]]));
-}
 
 export async function settingsSource(repository: Repository, schema: SettingsSchema, language?: string) {
   const fields = schema.fields;
@@ -53,13 +45,9 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
   }
   const target = path === schema.file ? baseData : parseFile(file);
   const overrides = localizedFields.map(field => field.path).filter(field => getValue(target, mapPath(field)) !== undefined);
-  let data: Record<string, unknown>;
-  if (path === 'config.toml') {
-    const localized = mergeLocaleData(baseData, getValue(baseData, `languages.${language}`)) as Record<string, unknown>;
-    data = { ...localized, extra: mergeLocaleData(localized.extra, getValue(baseData, `extra.locale.${language}`)) };
-  } else {
-    data = mergeLocaleData(baseData, target) as Record<string, unknown>;
-  }
+  const { data, inherited } = path === 'config.toml'
+    ? localizedSettings(baseData, language)
+    : { data: mergeData(baseData, target), inherited: baseData };
   const identity = (targetRevision: string | null) => JSON.stringify([
     'settings-v2', language, path, targetRevision, schema.file === path ? targetRevision : base?.revision ?? null,
     path === 'config.toml' ? targetRevision : config?.revision ?? null,
@@ -67,7 +55,7 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
   const revision = await identity(file?.revision ?? null);
   return {
     path, file, data, revision, fields: localizedFields, mapPath,
-    localization: { defaultLanguage: languages.defaultLanguage, baseData, overrides },
+    localization: { defaultLanguage: languages.defaultLanguage, baseData: inherited, overrides },
     revisionAfter: (next: string) => identity(next || null),
     guard: async (current: Repository) => {
       const latest = await settingsSource(current, schema, language);

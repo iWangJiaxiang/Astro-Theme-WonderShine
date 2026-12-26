@@ -17,6 +17,7 @@
 
 .abstract-title {
     display: flex;
+    flex-wrap: wrap;
     color: var(--wjx-fontcolor);
     border-radius: 8px;
     align-items: center;
@@ -40,7 +41,6 @@
     border: var(--style-border-always);
     font-size: 15.8px;
     line-height: 1.4;
-    display: none;
 }
 
 .abstract-source {
@@ -109,4 +109,8 @@ ins.adsbygoogle {
 #abstract-toggle:hover {
     background: var(--wjx-fontcolor);
     color: var(--wjx-card-bg);
+}
+
+#abstract-hide {
+    margin-left: auto;
 }

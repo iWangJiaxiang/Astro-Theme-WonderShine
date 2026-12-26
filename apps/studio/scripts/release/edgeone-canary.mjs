@@ -84,9 +84,12 @@ async function readLiveJson(path) {
   });
 }
 
-async function verifyLiveBuild() {
+async function verifyLiveBuild({ requireCurrentCommit = false } = {}) {
   const live = await readLiveJson(marker);
   if (live?.digest !== digest) throw new Error('Canary artifact digest differs from the build.');
+  if (requireCurrentCommit && (!live.commit || live.commit !== process.env.GITHUB_SHA)) {
+    throw new Error('Canary commit differs from the current push.');
+  }
   const auth = await readLiveJson('/api/auth/config');
   if (auth?.password !== true && !auth?.oidc?.label) throw new Error('No Studio authentication method available.');
 }
@@ -104,11 +107,12 @@ if (process.env.GITHUB_EVENT_NAME === 'push') {
 }
 
 const deployment = await runMakers('deploy', [bundle, '--env', 'production', '--skip-ai-gateway-sync']);
-console.log(`EdgeOne deployment ${deployment.deploymentId} completed. Checking the Canary origin.`);
+const unconfirmed = deployment.status === 'unconfirmed';
+console.log(`EdgeOne deployment ${deployment.deploymentId}: ${deployment.status}. Checking the Canary origin.`);
 const verificationStart = Date.now();
 for (let attempt = 1; attempt <= 12; attempt++) {
   try {
-    await verifyLiveBuild();
+    await verifyLiveBuild({ requireCurrentCommit: unconfirmed });
     console.log(`Canary digest and authentication API verified in ${Date.now() - verificationStart} ms.`);
     break;
   } catch (error) {
@@ -120,5 +124,6 @@ for (let attempt = 1; attempt <= 12; attempt++) {
     await delay(5000);
   }
 }
+const verification = unconfirmed ? ' (poll timed out, verified live)' : '';
 appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-  `[Studio Canary](${origin.origin}) / ${process.env.GITHUB_SHA} / EdgeOne ${deployment.deploymentId}\n`);
+  `[Studio Canary](${origin.origin}) / ${process.env.GITHUB_SHA} / EdgeOne ${deployment.deploymentId}${verification}\n`);

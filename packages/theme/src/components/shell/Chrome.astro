@@ -1,19 +1,23 @@
 ---
-import {archiveNavigation,t,localizeConfig,localizeData,taxonomyUrl} from '../../lib/locale';
+import {archiveNavigation,t,localizeConfig,taxonomyUrl} from '../../lib/locale';
 import MobileNavigation from './MobileNavigation.astro';
 import SearchDialog from '../search/SearchDialog.astro';
+import { taxonomyLinks, type TermLink } from '../home/data';
 import {navigationCounts} from '../../lib/queries';
 import {commentsEnabled,hasCommentArea} from '../../lib/comments';
 const {site,lang,pageType,document,showBarrage} = Astro.props;
-const config=localizeConfig(site,lang), data=localizeData(site,lang), e=config.extra;
+const config=localizeConfig(site,lang), e=config.extra;
 const tr = (key: string, count?: number) => t(key, lang, site, 'theme', count);
 const archive = archiveNavigation(site, lang);
 const {tags, months} = navigationCounts(site, lang);
-const tagList = [...tags].flatMap(([id, count]) => {
-  const url = taxonomyUrl(site, lang, 'tags', id);
-  const name = data.post?.tags?.find((tag: any) => tag.id === id)?.name || id;
-  return url ? [{name, count, url}] : [];
-}).slice(0, Math.max(0, e.sidebar.tag_quantity ?? 40));
+const availableTags = taxonomyLinks(site, lang, 'tags');
+const tagLimit = Math.max(0, e.sidebar.tag_quantity ?? 40);
+const tagList: TermLink[] = [];
+for (const id of tags.keys()) {
+  if (tagList.length >= tagLimit) break;
+  const link = availableTags.get(id);
+  if (link) tagList.push(link);
+}
 const categoriesUrl = taxonomyUrl(site, lang, 'categories');
 const tagsUrl = taxonomyUrl(site, lang, 'tags');
 const menuItems=[

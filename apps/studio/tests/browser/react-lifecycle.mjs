@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkWithCleanup } from '../check-with-cleanup.mjs';
 import { checkWorkspaceNotice } from './workspace-notice.mjs';
 import { checkDashboardPreview } from './dashboard-preview.mjs';
 import { checkLegacyRecovery } from './legacy-recovery.mjs';
@@ -14,6 +15,10 @@ import { build } from 'esbuild';
 import puppeteer from 'puppeteer-core';
 import { fileURLToPath } from 'node:url';
 
+const started = performance.now();
+process.once('exit', code => {
+  console.log(`React lifecycle process exited with ${code} after ${Math.round(performance.now() - started)} ms`);
+});
 const studio = fileURLToPath(new URL('../../', import.meta.url));
 const fixture = await build({
   stdin: {
@@ -73,7 +78,7 @@ Object.assign(window, {
 const executablePath = process.env.STUDIO_TEST_BROWSER || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/chromium', '/usr/bin/google-chrome'].find(existsSync);
 if (!executablePath) throw new Error('Set STUDIO_TEST_BROWSER to Chrome/Chromium.');
 const browser = await puppeteer.launch({ headless: true, executablePath });
-try {
+await checkWithCleanup(async () => {
   await checkWorkspaceNotice(browser);
   await checkDashboardPreview(browser);
   await checkLegacyRecovery(browser);
@@ -82,8 +87,21 @@ try {
   await checkSelectionField(browser);
   await checkAppLocaleScope(browser);
   await checkAppLocaleEditors(browser);
-  await checkSettingsRelationsOwnership(browser);
-  await checkLocalizedContentOwnership(browser);
+  // Keep each suite's scenarios in order, with independent storage and pages.
+  // Wait for both cleanups before closing Chrome, even if a scenario fails.
+  const suites = [checkSettingsRelationsOwnership, checkLocalizedContentOwnership];
+  const results = await Promise.allSettled(suites.map(async check => {
+    const context = await browser.createBrowserContext();
+    console.time(check.name);
+    await checkWithCleanup(
+      () => check(context),
+      () => context.close(),
+      () => console.timeEnd(check.name),
+    );
+  }));
+  const failures = results.filter(result => result.status === 'rejected').map(result => result.reason);
+  if (failures.length) throw new AggregateError(failures, 'Studio settings or translation checks failed');
+
   const page = await browser.newPage(), errors = [], warnings = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') warnings.push(message.text()); });
@@ -131,5 +149,9 @@ try {
   for (let i=1; i<=5; i++) { await page.click('#ref-parent'); await page.waitForFunction(i=>document.querySelector('#ref-parent')?.textContent === 'true:'+i,{},i); }
   assert.deepEqual(errors, []);
   assert.deepEqual(warnings, []);
-  console.log('PASS: React StrictMode replay, prop updates, async guards, real unmount/remount and abandoned Suspense renders.');
-} finally { await browser.close(); }
+}, async () => {
+  console.time('Closing Chrome');
+  await browser.close();
+  console.timeEnd('Closing Chrome');
+});
+console.log('PASS: React StrictMode replay, prop updates, async guards, real unmount/remount and abandoned Suspense renders.');

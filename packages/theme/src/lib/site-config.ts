@@ -1,0 +1,51 @@
+import type { DataRecord, Site } from './types';
+
+function isTable(value: unknown): value is DataRecord {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date);
+}
+
+// Only tables inherit fields. An empty array, false, zero or an empty string is an explicit override.
+export function mergeData(base: DataRecord, override: DataRecord): DataRecord {
+  const result: DataRecord = {};
+  const keys = new Set([...Object.keys(base), ...Object.keys(override)]);
+  for (const key of keys) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+    const inherited = Object.hasOwn(base, key) ? base[key] : undefined;
+    const value = Object.hasOwn(override, key) ? override[key] : undefined;
+    if (isTable(value)) {
+      result[key] = mergeData(isTable(inherited) ? inherited : {}, value);
+    } else {
+      result[key] = value === undefined ? inherited : value;
+    }
+  }
+  return result;
+}
+
+export function localizedSettings(config: DataRecord, lang: string) {
+  const localized = mergeData(config, config.languages?.[lang] ?? {});
+  // The origin and time zone belong to the whole site, including translated pages.
+  localized.base_url = config.base_url;
+  localized.timezone = config.timezone;
+  // Resetting extra.locale must still expose legacy languages.<lang>.extra.
+  // Top-level title and description reset directly to the site values.
+  const inherited = { ...config, extra: localized.extra ?? {} };
+  localized.extra = mergeData(inherited.extra, config.extra?.locale?.[lang] ?? {});
+  return { data: localized, inherited };
+}
+
+export function localeConfig(site: Pick<Site, 'config'>, lang: string): DataRecord {
+  return localizedSettings(site.config, lang).data;
+}
+
+export function paginationSize(value: unknown, source: string): number {
+  if (value == null) return 0;
+  const size = typeof value === 'string' && value.trim() ? Number(value) : value;
+  if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) {
+    throw new Error(`Invalid paginate_by in ${source}: expected a nonnegative integer`);
+  }
+  return size;
+}
+
+export function normalizeLayout(value: unknown): string | undefined {
+  return typeof value === 'string' ? value.replace(/^page\//, '').replace(/\.html$/, '') : undefined;
+}

@@ -114,12 +114,7 @@ jobs:
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - run: npm ci
       - name: Reuse responsive image encodings
-        uses: actions/cache@v6.1.0
-        with:
-          path: .astro/image-cache
-          key: ${{ runner.os }}-theme-images-v1-${{ hashFiles('package-lock.json', 'packages/theme/scripts/responsive-images.ts') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-theme-images-v1-${{ hashFiles('package-lock.json', 'packages/theme/scripts/responsive-images.ts') }}-
+        uses: ./.github/actions/theme-images
       - run: node --test tests/npm-release.test.mjs
       - run: npm run build
         env:

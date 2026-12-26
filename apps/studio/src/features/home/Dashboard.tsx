@@ -80,7 +80,7 @@ export function Dashboard({
     );
   }
 
-  const [expanded, setExpanded] = useState(() => hasDraft(identity));
+  const [expanded, setExpanded] = useState(() => Boolean(identity) && hasDraft(identity));
   // Mount once on first expansion, then retain the editor and any unsaved draft.
   const [composerMounted, setComposerMounted] = useState(!deferComposer || expanded);
   const [focusRequested, setFocusRequested] = useState(false);
@@ -155,7 +155,7 @@ export function Dashboard({
               )}
             </div>
             <Collapsible.Trigger asChild>
-              <Action icon={expanded ? 'close' : 'pen'} data-quick-thread="">
+              <Action icon={expanded ? 'close' : 'pen'} data-quick-thread="" disabled={!identity}>
                 {t(expanded ? '收起' : '写动态')}
               </Action>
             </Collapsible.Trigger>

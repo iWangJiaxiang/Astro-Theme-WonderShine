@@ -3,10 +3,10 @@ import type { Document, Site } from './types';
 import { activeMilliseconds, articleReferences, byDate, documentAuthors, isPublic, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
 import {
   automaticThreadTitle, defaultFeedFilenames, defaultThreadTitleLength, feedFilenames,
-  limitFeedText, limitThreadText, siteFeedFilenames, threadSummaryLength,
+  limitFeedText, limitThreadText, siteFeedFilenames, threadSummaryLength, usesEnglishWords,
 } from './feed-config';
 import { localeHome, t } from './locale';
-import { localeConfig } from './content';
+import { localeConfig } from './site-config';
 import { dateTitle } from './date-display';
 
 export const xml = (value: unknown) => String(value ?? '')
@@ -140,14 +140,24 @@ export function visibleText(html: string): string {
   return readerText(parseFragment(html)).replace(/\s+/g, ' ').trim();
 }
 
-// A document can appear on multiple pages of the same build. Parse its excerpt once.
-const excerptTexts = new WeakMap<Document, string>();
-export function excerptText(doc: Document): string {
-  const cached = excerptTexts.get(doc);
-  if (cached !== undefined) return cached;
-  const text = visibleText(doc.excerpt ?? doc.html);
-  excerptTexts.set(doc, text);
+// The same text can appear in SEO metadata and several kinds of feeds.
+// Preserve explicit empty excerpts and refresh if a preview edits the document.
+type ParsedText = { source: string; text: string };
+const excerptTexts = new WeakMap<Document, ParsedText>();
+const fullTexts = new WeakMap<Document, ParsedText>();
+export function excerptText(doc: Document, full = false): string {
+  const source = full ? doc.html : doc.excerpt ?? doc.html;
+  const cache = source === doc.html ? fullTexts : excerptTexts;
+  const cached = cache.get(doc);
+  if (cached?.source === source) return cached.text;
+  const text = visibleText(source);
+  cache.set(doc, { source, text });
   return text;
+}
+
+export function referenceExcerpt(document: Document) {
+  const limit = usesEnglishWords(document.lang) ? threadSummaryLength : 160;
+  return limitThreadText(excerptText(document), limit, document.lang);
 }
 
 function threadEntry(site: Site, doc: Document, config: Site['config'], fullText: boolean) {
@@ -158,10 +168,10 @@ function threadEntry(site: Site, doc: Document, config: Site['config'], fullText
   }).join('');
 
   const content = fullText ? doc.html : doc.excerpt ?? doc.html;
-  const body = visibleText(content);
+  const body = excerptText(doc, fullText);
   let title = doc.title.trim();
   if (!title) {
-    const intro = fullText && doc.excerpt !== undefined ? visibleText(doc.excerpt) : body;
+    const intro = excerptText(doc);
     let text = intro || references[0]?.title;
     if (!text) {
       const label = t('thread', doc.lang, site, 'activity');
@@ -184,7 +194,7 @@ function threadEntry(site: Site, doc: Document, config: Site['config'], fullText
 }
 
 function articleEntry(doc: Document, kind: string, fullContent: boolean) {
-  const title = doc.title || limitFeedText(visibleText(doc.excerpt ?? doc.html), 70) || doc.url;
+  const title = doc.title || limitFeedText(excerptText(doc), 70) || doc.url;
   const hasSummary = doc.excerpt !== undefined || Boolean(doc.description);
   if (kind === 'timeline' || (kind === 'articles' && !hasSummary)) {
     return { title, summary: doc.html, htmlSummary: true, content: '' };
@@ -194,13 +204,13 @@ function articleEntry(doc: Document, kind: string, fullContent: boolean) {
   const automaticSummary = !hasSummary && !fullContent;
   return {
     title,
-    summary: automaticSummary ? limitFeedText(visibleText(doc.html), 160) : doc.excerpt ?? doc.description,
+    summary: automaticSummary ? limitFeedText(excerptText(doc), 160) : doc.excerpt ?? doc.description,
     htmlSummary: doc.excerpt !== undefined,
     content: fullContent || automaticSummary ? doc.html : '',
   };
 }
 
-export function renderFeed(site: Site, feed: Feed): string {
+export function renderFeed(site: Site, feed: Feed, generatedAt = new Date()): string {
   const config = localeConfig(site, feed.lang);
   const absolute = (pathname: string) => new URL(pathname, config.base_url).href;
   const limit = Number.isInteger(config.feed_limit) && config.feed_limit >= 0 ? config.feed_limit : feed.items.length;
@@ -274,7 +284,7 @@ export function renderFeed(site: Site, feed: Feed): string {
       `<link href="${xml(link)}" rel="alternate" type="text/html"/>`,
       `<id>${xml(self)}</id>`,
       '<generator uri="https://astro.build/">Astro</generator>',
-      `<updated>${new Date().toISOString()}</updated>`,
+      `<updated>${generatedAt.toISOString()}</updated>`,
       config.author ? `<author><name>${xml(config.author)}</name></author>` : '',
       follow?.feed_id ? `<follow_challenge><feedId>${xml(follow.feed_id)}</feedId><userId>${xml(follow.user_id)}</userId></follow_challenge>` : '',
       entries,

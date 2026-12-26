@@ -43,8 +43,9 @@ export function diagnoseMakersLine(line) {
   const details = [];
   const networkCode = line.match(transient)?.[0];
   if (networkCode) details.push(networkCode);
-  const status = line.match(/(?:HTTP |status code |API request failed \()([45]\d\d)\b/i)?.[1];
-  if (status) details.push(`HTTP ${status}`);
+  for (const match of line.matchAll(/(?:HTTP |status code |API request failed \()([45]\d\d)\b/gi)) {
+    details.push(`HTTP ${match[1]}`);
+  }
   for (const [pattern, description] of failures) {
     if (pattern.test(line)) details.push(description);
   }
@@ -60,6 +61,13 @@ export function canRetryMakers(stage, details) {
     /network timeout|project lookup failed|HTTP (408|429|502|503|504|522|524)/.test(detail));
 }
 
+export function canVerifyAfterPollTimeout({ stage, details, createdId, report, projectId }) {
+  if (stage !== 'poll deployment' || !deploymentId.test(createdId) || !report?.status) return false;
+  if (report.projectId !== undefined && report.projectId !== projectId) return false;
+  if (report.deploymentId !== undefined && report.deploymentId !== createdId) return false;
+  return details.size === 1 && (details.has('HTTP 522') || details.has('HTTP 524'));
+}
+
 export async function runMakers(command, args) {
   const { EDGEONE_PROJECT, EDGEONE_API_TOKEN, EDGEONE_PROJECT_ID, RUNNER_TEMP } = process.env;
   const cli = join(RUNNER_TEMP, 'eo/node_modules/.bin/edgeone');
@@ -68,6 +76,7 @@ export async function runMakers(command, args) {
     let stage = command;
     let started = Date.now();
     let report;
+    const createdIds = new Set();
     let creationStarted = false;
     const details = new Set();
     console.log(`EdgeOne ${command} (attempt ${attempt}/3)`);
@@ -88,14 +97,16 @@ export async function runMakers(command, args) {
         }
         const next = milestones.find(([pattern]) => pattern.test(line))?.[1];
         if (next && next !== stage) {
+          // Only a timeout during polling can trigger live verification.
+          details.clear();
           if (next === 'create deployment' || next === 'poll deployment') creationStarted = true;
           console.log(`EdgeOne ${stage} (${Date.now() - started} ms) → ${next}`);
           stage = next;
           started = Date.now();
-          details.clear();
         }
         const created = line.match(/Created deployment with Deployment ID: (\S+)$/)?.[1];
         if (deploymentId.test(created)) {
+          createdIds.add(created);
           console.log(`EdgeOne deployment ID: ${created}`);
         }
         const diagnostics = diagnoseMakersLine(line);
@@ -111,6 +122,10 @@ export async function runMakers(command, args) {
       throw new Error('Could not start the EdgeOne CLI.');
     });
     console.log(`EdgeOne ${stage} (${Date.now() - started} ms), exit ${exit ?? signal}`);
+    const [createdId] = createdIds;
+    if (createdIds.size > 1 || (createdId && report?.deploymentId && report.deploymentId !== createdId)) {
+      throw new Error('EdgeOne reported conflicting deployment IDs.');
+    }
     if (exit === 0 && report?.status === 'success') {
       if (report.projectId !== EDGEONE_PROJECT_ID) throw new Error('Check the Canary project ID and token workspace.');
       if (command === 'deploy' && !deploymentId.test(report.deploymentId)) {
@@ -125,6 +140,13 @@ export async function runMakers(command, args) {
     if (!report) details.add('no JSON report');
     const reason = [...details].join(', ') || 'unrecognized CLI error (details withheld)';
     const message = `EdgeOne ${command} failed during ${stage}: ${reason}`;
+    // A manual redeploy must be confirmed by Makers. An earlier upload could
+    // already serve the same build and commit, masking a failed manual request.
+    if (command === 'deploy' && process.env.GITHUB_EVENT_NAME === 'push' && !signal &&
+        canVerifyAfterPollTimeout({ stage, details, createdId, report, projectId: EDGEONE_PROJECT_ID })) {
+      console.warn(`${message}. Verifying the live build without redeploying.`);
+      return { status: 'unconfirmed', deploymentId: createdId };
+    }
     if (attempt === 3 || creationStarted || report?.deploymentId || !canRetryMakers(stage, [...details])) {
       throw new Error(message);
     }

@@ -11,7 +11,11 @@ export async function checkTestFlight(metadata, get, platform = 'IOS') {
   const { CFBundleIdentifier: bundle, CFBundleShortVersionString: version, CFBundleVersion: build } = metadata;
   const label = `TestFlight ${platform} ${version} (${build})`;
   let appId;
-  const deadline = Date.now() + 8 * 60_000;
+  // Upload acceptance and availability in the builds API are independent.
+  // Leave time for setup and upload within the 35-minute release job.
+  const started = Date.now();
+  const deadline = started + 20 * 60_000;
+  let lastStatus;
   while (Date.now() < deadline) {
     let buildRecord, related;
     try {
@@ -31,6 +35,11 @@ export async function checkTestFlight(metadata, get, platform = 'IOS') {
       buildRecord = result.data.find(item => item.attributes.version === build && related.some(rel =>
         rel.type === 'preReleaseVersions' && rel.id === item.relationships?.preReleaseVersion?.data?.id &&
         rel.attributes.version === version && (!rel.attributes.platform || rel.attributes.platform === platform)));
+      const status = buildRecord?.attributes.processingState ?? 'waiting for build to appear';
+      if (status !== lastStatus) {
+        lastStatus = status;
+        console.log(`${label}: ${status} after ${Math.round((Date.now() - started) / 1000)}s.`);
+      }
     } catch (error) {
       if (/HTTP 40[13]|not visible/.test(error.message)) throw new Error(`${label}: cannot verify Apple processing with this key.`);
       const status = /HTTP \d{3}/.exec(error.message)?.[0] || 'connection unavailable';
@@ -49,9 +58,9 @@ export async function checkTestFlight(metadata, get, platform = 'IOS') {
         return;
       }
     }
-    await delay(30_000);
+    await delay(Math.min(30_000, Math.max(0, deadline - Date.now())));
   }
-  throw new Error(`${label}: Apple processing was not confirmed before timeout.`);
+  throw new Error(`${label}: Apple processing was not confirmed before timeout. Last status: ${lastStatus ?? 'unavailable'}.`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

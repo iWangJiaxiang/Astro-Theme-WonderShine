@@ -69,6 +69,10 @@ test('provider errors, malformed JSON and missing protected tokens never create 
     async () => new Response('test-only-secret', { status: 401 }),
     async () => response('not-json'),
     async () => response(JSON.stringify({ title: 'T', description: '', body: 'Dropped code' })),
+    async (_url: string | URL | Request, init?: RequestInit) => {
+      const fields = JSON.parse(JSON.parse(String(init?.body)).messages[1].content);
+      return response(JSON.stringify({ ...fields, description: ' ' }));
+    },
     async () => { throw new Error('test-only-secret'); },
   ]) {
     const { repo, source, service } = await fixture(t, fetcher);
