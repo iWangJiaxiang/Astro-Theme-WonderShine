@@ -240,7 +240,7 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
 .native-connect .connection-form-fields { display: grid; gap: 20px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .native-connect .field { min-width: 0; margin: 0; }
 .native-connect .form-switch { display: grid; }
-.native-connect .field > span { font-size: 13px; }
+.native-connect .field > span, .native-connect .connection-url > label { font-size: 13px; }
 .native-connect .field input, .native-connect .field select { min-width: 0; max-width: 100%; min-height: 42px; }
 .connection-folder { min-width: 0; }
 .connection-folder .folder-picker {

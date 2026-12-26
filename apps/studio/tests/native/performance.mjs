@@ -346,6 +346,7 @@ async function session(binary, kind, tag, body) {
       await writeFile(join(output, tag + '.json'), JSON.stringify(data, null, 2));
       return data;
     } catch (error) {
+      console.error('Native performance session failed', tag, error);
       await command('GET', sid + '/screenshot').then(data =>
         writeFile(join(output, tag + '-failure.png'), Buffer.from(data, 'base64'))).catch(() => {});
       throw error;
@@ -412,7 +413,8 @@ try {
         await writeFile(join(output, 'runs.json'), JSON.stringify(results, null, 2));
       } finally {
         await stop(driver);
-        await rm(data, { recursive: true, force: true });
+        // WebKit helpers can finish writing to XDG_CACHE_HOME after the driver exits.
+        await rm(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
       }
     }
   }

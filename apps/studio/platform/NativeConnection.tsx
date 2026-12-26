@@ -206,6 +206,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   const progressValue = progress?.total && progress.total > 0 ? Math.min(100, Math.max(0, Math.floor(progress.loaded / progress.total * 100))) : undefined;
   const savedProfile = profiles.find(item => item.id === profile.id);
   const existing = !!savedProfile;
+  const showNewAuthorHint = !folderAvailable && !existing;
   const local = connection === 'local';
   const [manualProfile, setManualProfile] = useState<WorkspaceProfile | null>(null);
   const savedAccount = connection === 'clone' && savedProfile?.username
@@ -629,9 +630,11 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
                           )}
                         </div>
                       ) : (
-                        <label className="field connection-url">
-                          <span>{t('仓库地址')}</span>
+                        <div className="field connection-url">
+                          <label htmlFor="repository-url">{t('仓库地址')}</label>
                           <input
+                            id="repository-url"
+                            aria-describedby={showNewAuthorHint ? 'repository-setup-hint' : undefined}
                             type="url"
                             required
                             readOnly={existing}
@@ -641,12 +644,12 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
                             autoCapitalize="none"
                             spellCheck={false}
                           />
-                          {!folderAvailable && !existing && (
-                            <small className="muted">
+                          {showNewAuthorHint && (
+                            <small className="muted" id="repository-setup-hint">
                               {t('还没有博客？先在桌面 App 或本地 Web 版建站并推送，再到这里下载。')}
                             </small>
                           )}
-                        </label>
+                        </div>
                       )}
                       {(!local || profile.localPath) && (
                         <details className="connection-options">
