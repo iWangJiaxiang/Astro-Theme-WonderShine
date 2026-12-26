@@ -30,6 +30,10 @@ on:
     paths-ignore: *theme_ignore
 permissions:
   contents: read
+# Superseded PR revisions can stop. Never cancel a main check or a manual review.
+concurrency:
+  group: theme-verify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   windows-migration:
     if: github.event_name != 'workflow_dispatch' || inputs.studio_ux == 'off'
@@ -40,7 +44,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - run: npx --no-install tsx --test tests/migration.test.ts
   studio-ux:
     if: github.event_name == 'workflow_dispatch' && inputs.studio_ux != 'off'
@@ -54,7 +58,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - run: npm run studio:build
       - uses: browser-actions/setup-chrome@v2.2.0
         id: chrome
@@ -117,12 +121,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Reuse responsive image encodings
-        uses: actions/cache@v6.1.0
-        with:
-          path: .astro/image-cache
-          key: ${{ runner.os }}-theme-images-v1-${{ hashFiles('package-lock.json', 'packages/theme/scripts/responsive-images.ts') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-theme-images-v1-${{ hashFiles('package-lock.json', 'packages/theme/scripts/responsive-images.ts') }}-
+        uses: ./.github/actions/theme-images
       - run: npm run build
         env:
           ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
@@ -148,21 +147,25 @@ jobs:
       - run: npm run test:package
         env:
           ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
-      - uses: browser-actions/setup-chrome@v2.2.0
-        id: chrome
-      - name: Enable Chromium sandbox namespaces on the ephemeral runner
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: Install fonts for multilingual browser screenshots
-        uses: ./.github/actions/browser-fonts
-      - run: npm run test:browser
-        env:
-          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
-      # Keep the smoke test against this workflow's own production build.
-      # Only the source-based React fixtures can be shared across workflows.
-      - run: npx --no-install tsx apps/studio/tests/browser/smoke.mjs
-        env:
-          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
-      - name: Find a completed Studio component check for this revision
+      - uses: ./.github/actions/studio-browser
+      - name: Verify the theme and Studio in independent browsers
+        run: |
+          # Both suites read this job's builds and write separate screenshots.
+          # Manual runs have no companion Studio workflow to supply fixtures.
+          npm run test:browser &
+          checks=("$!")
+          npx --no-install tsx apps/studio/tests/browser/smoke.mjs &
+          checks+=("$!")
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            node apps/studio/tests/browser/react-lifecycle.mjs &
+            checks+=("$!")
+          fi
+          status=0
+          for pid in "${checks[@]}"; do
+            wait "$pid" || status=1
+          done
+          exit "$status"
+      - name: Reuse the Studio component check for this revision
         id: components
         if: github.event_name != 'workflow_dispatch'
         env:
@@ -172,14 +175,23 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           actions="repos/$GITHUB_REPOSITORY/actions"
-          # Missing, pending or inaccessible evidence falls back to running locally in this job.
+          # A PR head alone is insufficient if the merge base changed.
           run=$(gh api "$actions/workflows/studio.yml/runs?head_sha=$HEAD_SHA&event=$GITHUB_EVENT_NAME&per_page=10" |
             jq -r '[.workflow_runs[] | select(.event == "push" or any(.pull_requests[];
               .base.sha == env.BASE_SHA and (.number | tostring) == env.PR_NUMBER))][0].id // empty') || exit 0
-          if [[ -n "$run" ]] && gh api "$actions/runs/$run/jobs?per_page=100" |
-            jq -e 'any(.jobs[]; .name == "validation / isolated (components)" and .conclusion == "success")' >/dev/null; then
-            echo "run=$run" >> "$GITHUB_OUTPUT"
-          fi
+          if [[ -z "$run" ]]; then exit 0; fi
+          # Only wait for an identical check already executing. Another full
+          # run takes several minutes. Fall back immediately on missing evidence.
+          for attempt in {1..11}; do
+            state=$(gh api "$actions/runs/$run/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == "validation / isolated (components)") | .conclusion // .status') || exit 0
+            if [[ "$state" == success ]]; then
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              break
+            fi
+            if [[ "$state" != in_progress || "$attempt" == 11 ]]; then break; fi
+            sleep 15
+          done
       - uses: actions/download-artifact@v8.0.2
         id: evidence
         if: steps.components.outputs.run != ''
@@ -189,10 +201,8 @@ jobs:
           run-id: ${{ steps.components.outputs.run }}
           name: studio-browser-part-components
           path: apps/studio/test-results
-      - if: steps.evidence.outcome != 'success'
+      - if: github.event_name != 'workflow_dispatch' && steps.evidence.outcome != 'success'
         run: node apps/studio/tests/browser/react-lifecycle.mjs
-        env:
-          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:

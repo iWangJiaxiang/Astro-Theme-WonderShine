@@ -1,5 +1,5 @@
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
-import { escapeHtml } from '../../lib/markdown';
+import { escapeHtml } from '../../lib/escape-html';
 
 const formatting = new Set(['strong', 'b', 'em', 'i', 'code', 's', 'del', 'mark', 'u']);
 const blocks = new Set(['p', 'div', 'li', 'blockquote', 'pre', 'tr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);

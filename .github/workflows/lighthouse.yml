@@ -71,12 +71,7 @@ jobs:
         if: inputs.deployed_url == ''
       - name: Reuse responsive image encodings
         if: inputs.deployed_url == ''
-        uses: actions/cache@v6.1.0
-        with:
-          path: .astro/image-cache
-          key: ${{ runner.os }}-theme-images-v1-${{ hashFiles('package-lock.json', 'packages/theme/scripts/responsive-images.ts') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-theme-images-v1-${{ hashFiles('package-lock.json', 'packages/theme/scripts/responsive-images.ts') }}-
+        uses: ./.github/actions/theme-images
       - name: Enable the loopback Umami fixture
         if: matrix.analytics == 'on'
         run: |

@@ -20,6 +20,7 @@
   "exports": {
     ".": "./integration.mjs",
     "./site": "./dist/site.mjs",
+    "./publish": "./dist/publish.mjs",
     "./content": "./src/lib/content.ts",
     "./components/*": "./src/components/*",
     "./layouts/*": "./src/layouts/*",

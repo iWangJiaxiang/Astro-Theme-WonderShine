@@ -23,7 +23,10 @@ export function browserConfig(
   const abstractMode = typeof abstract?.mode === 'string' && /^[a-z0-9-]+$/i.test(abstract.mode)
     ? abstract.mode
     : 'local';
-  const friends=['public','static'].some(dir=>existsSync(resolve(site.root,dir,`data/friends.${lang}.json`)))?`/data/friends.${lang}.json`:'/data/friends.json';
+  const localized = `data/friends.${lang}.json`;
+  const friends = site.publication
+    ? site.publication.friends[lang]?.path ?? '/data/friends.json'
+    : ['public', 'static'].some(dir => existsSync(resolve(site.root, dir, localized))) ? '/' + localized : '/data/friends.json';
   return {
     htmlType:isPost?'post':'page',postTitle:title,language:lang,timeZone:site.config.timezone,isPost,isHome:pageType==='index',isMusic:pageType==='music',
     i18n:Object.fromEntries(['back_top','today','old_browser','close','outdated','download_failed','paste_failed'].map(key=>[key,tr(key)])),

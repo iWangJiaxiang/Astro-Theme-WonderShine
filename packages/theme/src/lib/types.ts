@@ -26,6 +26,7 @@ export interface Document {
   extra: DataRecord;
   taxonomies: Record<string, string[]>;
   body: string;
+  hasMath?: boolean;
   html: string;
   excerpt?: string;
   toc: TocEntry[];
@@ -65,6 +66,11 @@ export interface ReferenceIndex {
 }
 
 export interface Site {
+  /** Only present on a published, immutable content revision. */
+  publication?: {
+    catalogs: Record<string, DataRecord>;
+    friends: Record<string, { path: string; groups: DataRecord[] }>;
+  };
   referenceIndex?: ReferenceIndex;
   root: string;
   config: DataRecord;

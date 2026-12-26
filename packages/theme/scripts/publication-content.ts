@@ -1,0 +1,84 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { parse } from 'smol-toml';
+import { readSiteIndex, renderSite, mergeData } from '../src/lib/content';
+import { readFriends } from '../src/lib/friends';
+import { renderMarkdown } from '../src/lib/markdown';
+import { themePath } from '../src/lib/theme-paths';
+import type { Site } from '../src/lib/types';
+
+export function digest(value: string | Uint8Array) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+interface CachedBody {
+  result: ReturnType<typeof renderMarkdown>;
+  links: [string, string][];
+}
+
+async function cachedBodies(filename: string): Promise<Record<string, CachedBody>> {
+  try {
+    return JSON.parse(await readFile(filename, 'utf8'));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+    return {};
+  }
+}
+
+export async function publicContent(root: string) {
+  const index = await readSiteIndex({ root });
+  const { site, publicSources } = index;
+  index.visible = index.visible.filter(document => publicSources.has(document.relativePath));
+  for (const document of index.visible) {
+    document.translations = document.translations.filter(other => publicSources.has(other.relativePath));
+  }
+  site.documents = index.visible.filter(document => document.kind !== 'section');
+  // Preserve non-rendering sections for explicitly enabled feeds only.
+  const cacheFile = path.join(root, '.astro/wondershine/markdown.json');
+  const previous = await cachedBodies(cacheFile);
+  const next: Record<string, CachedBody> = {};
+  const theme = JSON.parse(await readFile(themePath('package.json'), 'utf8'));
+  const renderer = digest(JSON.stringify([1, theme.version, site.config]));
+  let rendered = 0;
+  renderSite(index, (body, context) => {
+    const { relativePath, path, lang } = context.document;
+    const key = digest(JSON.stringify([renderer, relativePath, path, lang, context.insertAnchorLinks, body]));
+    const cached = previous[key];
+    if (cached && cached.links.every(([source, target]) => context.documentsBySource.get(source)?.path === target)) {
+      for (const [source] of cached.links) context.referencedSources?.add(source);
+      next[key] = cached;
+      return cached.result;
+    }
+    // Images belong to the publication. Never link to local SSG variants.
+    const result = renderMarkdown(body, { ...context, root: undefined });
+    const links: [string, string][] = [];
+    for (const source of context.referencedSources ?? []) {
+      links.push([source, context.documentsBySource.get(source)!.path]);
+    }
+    next[key] = { result, links };
+    rendered++;
+    return result;
+  });
+  if (rendered || Object.keys(previous).length !== index.visible.length) {
+    await mkdir(path.dirname(cacheFile), { recursive: true });
+    await writeFile(cacheFile, JSON.stringify(next));
+  }
+  return { site, visible: index.visible, rendered };
+}
+
+export async function publicationSettings(site: Site) {
+  const publication: NonNullable<Site['publication']> = { catalogs: {}, friends: {} };
+  const paths = site.config.extra.i18n ?? {};
+  for (const kind of ['theme', 'activity']) {
+    const bundled = parse(await readFile(themePath('locales', kind + '.toml'), 'utf8'));
+    const override = kind === 'theme' ? paths.catalog_path : paths.activity_catalog_path;
+    const custom = override ? parse(await readFile(path.resolve(site.root, override), 'utf8')) : {};
+    publication.catalogs[kind] = mergeData(bundled, custom);
+  }
+  for (const lang of site.languages) {
+    const friends = readFriends(site.root, lang);
+    if (friends) publication.friends[lang] = friends;
+  }
+  return publication;
+}

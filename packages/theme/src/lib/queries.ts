@@ -5,17 +5,38 @@ import type { ArticleReference, Document, ReferenceIndex, Site } from './types';
 import { safePathSegment } from './content-paths';
 import { slugify } from './slugify';
 
+export function hasMathMarkup(document: Document) {
+  return document.hasMath ?? /(?:\$[^$]+\$|\\\(|\\\[|class=["'][^"']*\b(?:math|katex)\b)/.test(document.body);
+}
+
 export const plain = (html: string) => html.replace(/<[^>]+>/g, '').trim();
 const milliseconds = (date?: string) => date ? Date.parse(date) || 0 : 0;
 export const timestamp = (date?: string) => Math.floor(milliseconds(date) / 1000);
 export const byDate = (a: Document, b: Document) => milliseconds(b.date) - milliseconds(a.date) || a.url.localeCompare(b.url);
 
+const draftSections = new WeakMap<Document[], Set<string>>();
+type VisibilityContext = Pick<Site, 'config' | 'sections' | 'publication'> & {
+  bySource?: ReadonlyMap<string, Document>;
+};
+
 /** One public-content boundary for lists, feeds, references, and generated routes. */
-export function isPublic(doc: Document, site: Pick<Site, 'config' | 'sections'>, now = Date.now()): boolean {
+export function isPublic(doc: Document, site: VisibilityContext, now = Date.now()): boolean {
   if (doc.draft || doc.render === false) return false;
   if (['thread', 'topic'].includes(doc.kind) && !site.config.extra?.activity?.enable) return false;
   if (doc.date && !publicationDue(doc.date, now, site.config.timezone)) return false;
-  return !doc.ancestors.some(source => site.sections.find(section => section.relativePath === source)?.draft);
+  if (!doc.ancestors.length) return true;
+  // During the content scan the source index already contains every section.
+  const { bySource } = site;
+  if (bySource) return !doc.ancestors.some(source => bySource.get(source)?.draft);
+  if (!site.publication && !process.env.WONDERSHINE_BUILD_ID) {
+    return !doc.ancestors.some(source => site.sections.find(section => section.relativePath === source)?.draft);
+  }
+  let drafts = draftSections.get(site.sections);
+  if (!drafts) {
+    drafts = new Set(site.sections.filter(section => section.draft).map(section => section.relativePath));
+    draftSections.set(site.sections, drafts);
+  }
+  return drafts.size === 0 || !doc.ancestors.some(source => drafts.has(source));
 }
 
 type NavigationCounts = {tags: Map<string, number>; months: Map<string, number>};
@@ -53,7 +74,53 @@ export function activeMilliseconds(doc: Document, now = Date.now()): number {
 
 export const activeTimestamp = (doc: Document, now = Date.now()) => Math.floor(activeMilliseconds(doc, now) / 1000);
 
-export const articles = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'article' && isPublic(d, site)).sort(byDate);
+const listsBySite = new WeakMap<Site, Map<string, Document[]>>();
+
+function sortedList(site: Site, lang: string, taxonomy?: string) {
+  const key = JSON.stringify([lang, taxonomy]);
+  const lists = listsBySite.get(site) ?? new Map<string, Document[]>();
+  const cached = lists.get(key);
+  if (cached) return cached;
+  const documents = site.documents.filter(document =>
+    document.lang === lang &&
+    (taxonomy ? document.taxonomies[taxonomy]?.length : document.kind === 'article') &&
+    isPublic(document, site)
+  ).sort(byDate);
+  if (site.publication || process.env.WONDERSHINE_BUILD_ID) {
+    lists.set(key, documents);
+    listsBySite.set(site, lists);
+  }
+  return documents;
+}
+
+export function articles(site: Site, lang: string) {
+  return sortedList(site, lang);
+}
+
+export function articleListPath(lang: string) {
+  return '/_wondershine/articles/' + encodeURIComponent(lang) + '.json';
+}
+
+export function articleList(site: Site, lang: string) {
+  return JSON.stringify(articles(site, lang).map(article => article.url));
+}
+
+const neighborsByList = new WeakMap<Document[], Map<string, number>>();
+
+export function articleNeighbors(site: Site, document: Document) {
+  const posts = articles(site, document.lang);
+  let positions = neighborsByList.get(posts);
+  if (!positions) {
+    positions = new Map(posts.map((post, position) => [post.url, position]));
+    neighborsByList.set(posts, positions);
+  }
+  const position = positions.get(document.url);
+  return {
+    older: position === undefined ? undefined : posts[position + 1],
+    newer: position === undefined ? undefined : posts[position - 1],
+  };
+}
+
 const byActivity = (a: Document, b: Document) => activeMilliseconds(b) - activeMilliseconds(a) || byDate(a, b);
 export const threads = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'thread' && isPublic(d, site)).sort(byActivity);
 export const topics = (site: Site, lang: string) => site.documents.filter(d => d.lang === lang && d.kind === 'topic' && isPublic(d, site));
@@ -143,20 +210,54 @@ export function activityIndex(site: Site, lang: string) {
   return index;
 }
 
+const namesByDictionary = new WeakMap<unknown[], Map<string, string>>();
+
 export function taxonomyName(site: Site, kind: string, term: string, lang: string) {
   const data = site.localizedData?.[lang] || site.data;
   const dictionary = data.post?.[kind];
   if (!Array.isArray(dictionary)) return term;
-  return dictionary.find(item => item?.id === term)?.name || term;
+  if (!site.publication && !process.env.WONDERSHINE_BUILD_ID) {
+    return dictionary.find(item => item?.id === term)?.name || term;
+  }
+  let names = namesByDictionary.get(dictionary);
+  if (!names) {
+    names = new Map<string, string>();
+    for (const item of dictionary) {
+      if (item?.id && !names.has(item.id)) names.set(item.id, item.name);
+    }
+    namesByDictionary.set(dictionary, names);
+  }
+  return names.get(term) || term;
 }
+
 export function taxonomySlug(site: Site, term: string): string {
   const strategy = site.config.slugify?.taxonomies || 'on';
   return strategy === 'on' ? slugify(term) : safePathSegment(term);
 }
 export function taxonomyDocuments(site: Site, lang: string, name: string): Document[] {
-  return site.documents.filter(doc => doc.lang === lang && doc.taxonomies[name]?.length && isPublic(doc, site)).sort(byDate);
+  return sortedList(site, lang, name);
 }
+const categoriesByList = new WeakMap<Document[], Map<string, Document[]>>();
+
+export function relatedArticles(site: Site, document: Document, count: number) {
+  const category = document.taxonomies.categories?.[0];
+  if (!category || count === 0) return [];
+  const posts = taxonomyDocuments(site, document.lang, 'categories');
+  let categories = categoriesByList.get(posts);
+  if (!categories) {
+    categories = groupTaxonomyDocuments(posts.filter(post => post.kind !== 'thread'), 'categories');
+    categoriesByList.set(posts, categories);
+  }
+  const candidates = categories.get(category) ?? [];
+  return candidates.slice(0, count + 1).filter(post => post.url !== document.url).slice(0, count);
+}
+
+// Route generation and the sidebar receive the same sorted list during a build.
+const groupsByList = new WeakMap<Document[], { name: string; groups: Map<string, Document[]> }>();
+
 export function groupTaxonomyDocuments(documents: Document[], name: string): Map<string, Document[]> {
+  const cached = groupsByList.get(documents);
+  if (cached?.name === name) return cached.groups;
   const groups = new Map<string, Document[]>();
   for (const document of documents) {
     for (const term of new Set(document.taxonomies[name])) {
@@ -165,6 +266,7 @@ export function groupTaxonomyDocuments(documents: Document[], name: string): Map
       else groups.set(term, [document]);
     }
   }
+  groupsByList.set(documents, { name, groups });
   return groups;
 }
 

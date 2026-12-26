@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it';
+import { escapeHtml } from './escape-html';
 import { parseFragment, serialize, type DefaultTreeAdapterMap } from 'parse5';
 import {defaultFeedFilename, siteFeedFilenames} from './feed-config';
 import {highlightCode} from './code-highlight';
@@ -20,9 +21,7 @@ export interface MarkdownContext {
   referencedSources?: Set<string>;
 }
 
-export function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
-}
+export { escapeHtml } from './escape-html';
 
 function decode(value: string): string {
   try { return decodeURIComponent(value); } catch { return value; }

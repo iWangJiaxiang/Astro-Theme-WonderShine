@@ -12,21 +12,21 @@ import {browserConfig} from '../components/shell/config';
 import {localizeConfig,localeHome,t} from '../lib/locale';
 import {discoveryFilenames,feedFilenames,siteFeedFilenames} from '../lib/feed-config';
 import {sectionFeedFilenames} from '../lib/feeds';
-import {articles, citingThreads} from '../lib/queries';
-import {pageAt} from '../lib/page-site';
+import {articleListPath, citingThreads, hasMathMarkup} from '../lib/queries';
+import {pageAt} from '../lib/route-index';
 import {canIndex} from '../lib/robots';
 import {pageMetadata, searchAlternates, structuredDataForPage} from '../lib/seo';
 import type {Route} from '../lib/routes';
 import '../styles/shell.css';
 import '../styles/responsive.css';
 import type {Site,Document} from '../lib/types';
-interface Props {site:Site;lang:string;title:string;description?:string;canonical?:string;feedBase?:string;document?:Document;pageType?:string;bodyClass?:string;}
+interface Props {site:Site;route?:Route;lang:string;title:string;description?:string;canonical?:string;feedBase?:string;document?:Document;pageType?:string;bodyClass?:string;}
 const {site,lang,title,document:doc,pageType='page',bodyClass=''}=Astro.props;
 const config=localizeConfig(site,lang), e=config.extra;
 const showTwikoo = hasCommentArea(pageType, config, doc) && Boolean(e.comments.twikoo?.env_id);
 const showBarrage = showTwikoo && e.comments.barrage?.enable;
 const pathname = Astro.props.canonical || doc?.url || Astro.url.pathname;
-const route: Route = pageAt(site, pathname) ?? {path: pathname, lang, type: pageType, title, document: doc};
+const route: Route = Astro.props.route ?? pageAt(site, pathname) ?? {path: pathname, lang, type: pageType, title, document: doc};
 const metadata = pageMetadata(site, route, config, Astro.props.description);
 const {pageTitle, heading, canonical, description, image, authors, isPosting, tags, categories} = metadata;
 const indexable = pageType !== '404' && canIndex(site, route);
@@ -48,7 +48,7 @@ const feedScopes = [
   ...(Astro.props.feedBase ? [{base:Astro.props.feedBase, names:feedFilenames(site.config,lang), title}] : []),
   {base:home, names:siteFeeds, title:config.title},
 ];
-const articleURLs=articles(site,lang).map(item=>item.url);
+const articleURLs = articleListPath(lang);
 const renderedBodies = doc ? [doc] : [];
 if (pageType === 'threads' || pageType === 'taxonomy') {
   for (const item of route.items ?? []) {
@@ -56,9 +56,7 @@ if (pageType === 'threads' || pageType === 'taxonomy') {
   }
 }
 const hasCode = e.code.enable && renderedBodies.some(item => /<pre[\s>]/.test(item.html));
-const hasMath = e.lib?.katex && renderedBodies.some(item =>
-  /(?:\$[^$]+\$|\\\(|\\\[|class=["'][^"']*\b(?:math|katex)\b)/.test(item.body)
-);
+const hasMath = e.lib?.katex && renderedBodies.some(hasMathMarkup);
 const hasToc=Boolean(e.other.toc_enable && isPost && doc?.toc.length);
 const activityList=['timeline','topic','topics','threads'].includes(pageType);
 const needsActivityStyles = !isPost || doc?.extra?.topics?.length || (doc && citingThreads(site, doc).length > 0);

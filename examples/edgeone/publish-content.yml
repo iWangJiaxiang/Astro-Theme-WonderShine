@@ -1,0 +1,41 @@
+name: Publish blog content
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'content/**'
+      - 'data*.toml'
+      - 'public/uploads/**'
+permissions:
+  contents: read
+concurrency:
+  group: wondershine-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # A queued publish should always see the newest production content.
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/cache@v6.1.0
+        with:
+          path: .astro/wondershine/markdown.json
+          key: markdown-v2-${{ hashFiles('package-lock.json') }}-${{ hashFiles('config.toml', 'compatibility/heading-aliases.json', 'content/**/*.md') }}
+          restore-keys: |
+            markdown-v2-${{ hashFiles('package-lock.json') }}-
+      - run: node scripts/publish-edgeone.mjs
+        env:
+          EDGEONE_ORIGIN: ${{ vars.EDGEONE_ORIGIN }}
+          EDGEONE_PROJECT_ID: ${{ vars.EDGEONE_PROJECT_ID }}
+          EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
+          PURGE_TOKEN: ${{ secrets.PURGE_TOKEN }}
