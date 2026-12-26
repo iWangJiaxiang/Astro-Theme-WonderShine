@@ -37,6 +37,8 @@ jobs:
           ref: ${{ fromJSON(inputs.plan).sha }}
           persist-credentials: false
       - uses: ./.github/actions/studio-node
+        with:
+          use-cache: ${{ fromJSON(inputs.plan).useCache != 'false' }}
       - name: Validate Android signing configuration
         if: env.STUDIO_RELEASE == 'true'
         run: node apps/studio/scripts/release/signing-preflight.mjs
@@ -66,11 +68,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
-      - uses: Swatinem/rust-cache@v2
+      - if: fromJSON(inputs.plan).useCache != 'false'
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/studio/src-tauri
           key: android
       - uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          cache-disabled: ${{ fromJSON(inputs.plan).useCache == 'false' }}
       - run: node apps/studio/scripts/release/version.mjs
       - uses: ./.github/actions/studio-client
         with:

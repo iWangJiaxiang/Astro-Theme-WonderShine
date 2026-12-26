@@ -2,9 +2,13 @@ name: Source contracts
 on: [push, pull_request]
 permissions:
   contents: read
+concurrency:
+  group: source-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   tracked-files:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -18,3 +22,5 @@ jobs:
         run: node scripts/check-source.mjs "$BASE" "$HEAD_SHA"
       - name: Verify compiled Repo Assist secret bindings
         run: sh scripts/patch_ghaw_codex_secrets.sh .github/workflows/repo-assist.lock.yml --check
+      - name: Audit source distribution before building
+        run: node scripts/audit-distribution.mjs

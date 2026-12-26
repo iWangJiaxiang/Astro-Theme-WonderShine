@@ -1,5 +1,13 @@
 name: Studio browser
 description: Configure Chromium and multilingual fonts on Ubuntu
+inputs:
+  use-cache:
+    description: Restore and save verified font packages
+    default: 'true'
+outputs:
+  chrome-path:
+    description: Chromium executable for runners such as Lighthouse
+    value: ${{ steps.chrome.outputs.chrome-path }}
 runs:
   using: composite
   steps:
@@ -12,3 +20,5 @@ runs:
         sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
         echo "STUDIO_TEST_BROWSER=$CHROME_PATH" >> "$GITHUB_ENV"
     - uses: ./.github/actions/browser-fonts
+      with:
+        use-cache: ${{ inputs.use-cache }}

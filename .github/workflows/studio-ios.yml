@@ -47,7 +47,10 @@ jobs:
         with:
           ref: ${{ fromJSON(inputs.plan).sha }}
           persist-credentials: false
-      - uses: ./.github/actions/studio-node
+      - &workspace
+        uses: ./.github/actions/studio-node
+        with:
+          use-cache: ${{ fromJSON(inputs.plan).useCache != 'false' }}
       - name: Select Xcode and validate iOS SDK for App Store Connect
         run: |
           sudo xcode-select --switch "$DEVELOPER_DIR"
@@ -68,7 +71,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim
-      - uses: Swatinem/rust-cache@v2
+      - if: fromJSON(inputs.plan).useCache != 'false'
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/studio/src-tauri
           key: ios-xcode27.2
@@ -125,7 +129,7 @@ jobs:
         with:
           ref: ${{ fromJSON(inputs.plan).sha }}
           persist-credentials: false
-      - uses: ./.github/actions/studio-node
+      - *workspace
       - name: Select Xcode and validate iOS SDK for App Store Connect
         run: |
           sudo xcode-select --switch "$DEVELOPER_DIR"
@@ -134,7 +138,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim
-      - uses: Swatinem/rust-cache@v2
+      - if: fromJSON(inputs.plan).useCache != 'false'
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/studio/src-tauri
           key: ios-xcode27.2
@@ -187,7 +192,7 @@ jobs:
         with:
           ref: ${{ fromJSON(inputs.plan).sha }}
           persist-credentials: false
-      - uses: ./.github/actions/studio-node
+      - *workspace
       - uses: actions/download-artifact@v8.0.2
         with:
           name: ${{ fromJSON(inputs.plan).iosRelease == 'true' && 'studio-ios-simulator' || 'studio-app-ios' }}

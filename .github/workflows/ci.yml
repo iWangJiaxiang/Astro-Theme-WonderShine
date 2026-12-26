@@ -2,6 +2,15 @@ name: Verify theme and Studio
 on:
   workflow_dispatch:
     inputs:
+      scope:
+        description: 'Verification scope when Studio screenshots are off'
+        type: choice
+        default: full
+        options: [full, packages, integration]
+      use_cache:
+        description: 'Reuse npm, responsive image and font caches'
+        type: boolean
+        default: true
       studio_ux:
         description: 'Studio Web screenshot review stage'
         type: choice
@@ -20,50 +29,61 @@ on:
         options: [all, content, editor, settings, document, actions]
   push:
     branches: [main]
-    paths-ignore: &theme_ignore
-      - 'apps/studio/**'
-      - 'docs/**'
-      - 'plan/**'
-      - '.github/workflows/studio*.yml'
-      - '.github/actions/studio-*/**'
   pull_request:
-    paths-ignore: *theme_ignore
 permissions:
   contents: read
+concurrency:
+  # PR diffs are cumulative. Consecutive pushes to main can affect different modules.
+  group: theme-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  windows-migration:
+  changes:
     if: github.event_name != 'workflow_dispatch' || inputs.studio_ux == 'off'
-    runs-on: windows-2022
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.plan.outputs.scope }}
+      migration: ${{ steps.plan.outputs.migration }}
+      studio: ${{ steps.plan.outputs.studio }}
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
         with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && 1 || '0' }}
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/ci-changes.mjs
+            /apps/studio/scripts/release/apple-checks.mjs
+      - id: plan
+        run: node scripts/ci-changes.mjs
+  windows-migration:
+    needs: changes
+    if: needs.changes.outputs.migration == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - &checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - &workspace
+        uses: ./.github/actions/studio-node
+        with: &cache_settings
+          use-cache: ${{ github.event_name != 'workflow_dispatch' || inputs.use_cache }}
       - run: npx --no-install tsx --test tests/migration.test.ts
   studio-ux:
     if: github.event_name == 'workflow_dispatch' && inputs.studio_ux != 'off'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
+      - *checkout
+      - *workspace
       - run: npm run studio:build
-      - uses: browser-actions/setup-chrome@v2.2.0
-        id: chrome
-      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - uses: ./.github/actions/browser-fonts
+      - uses: ./.github/actions/studio-browser
+        with: *cache_settings
       - name: Capture Studio Web evidence
         run: npx --no-install tsx apps/studio/tests/browser/form-audit.mjs
         env:
-          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
           STUDIO_UX_CAPTURE: '1'
           STUDIO_UX_GROUP: ${{ inputs.studio_ux_group }}
           STUDIO_UX_EXTRA: ${{ inputs.studio_ux_extra && '1' || '0' }}
@@ -78,13 +98,11 @@ jobs:
         run: |
           npm test -w @wondershine/studio
           npx --no-install tsx --test tests/responsiveness-budgets.test.ts
-      - name: Build the demo used by the production browser suite
+      - name: Build the theme used by the production browser suite
         if: ${{ !cancelled() && inputs.studio_ux == 'current' && !inputs.studio_ux_extra }}
-        run: npm run build
+        run: npm run build:theme
       - name: Run Studio Web, focus, modal and settings regressions
         if: ${{ !cancelled() && inputs.studio_ux == 'current' && !inputs.studio_ux_extra }}
-        env:
-          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
         run: |
           npm run test:browser -w @wondershine/studio
           npx --no-install tsx apps/studio/tests/browser/root-modals-runner.mjs
@@ -100,71 +118,81 @@ jobs:
           retention-days: 30
       - name: Verify relationship choices, errors and retries
         if: ${{ !cancelled() && inputs.studio_ux == 'current' && inputs.studio_ux_extra && inputs.studio_ux_group == 'all' }}
-        env:
-          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
         run: node apps/studio/tests/browser/settings-relations-ownership.mjs
   verify:
+    needs: changes
+    if: >-
+      !cancelled() && (needs.changes.result == 'failure' ||
+      (needs.changes.result == 'success' && needs.changes.outputs.scope != 'skip'))
     permissions:
       contents: read
       actions: read
-    if: github.event_name != 'workflow_dispatch' || inputs.studio_ux == 'off'
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SCOPE: ${{ needs.changes.outputs.scope }}
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - name: Reuse responsive image encodings
-        uses: actions/cache@v6.1.0
-        with:
-          path: .astro/image-cache
-          key: ${{ runner.os }}-theme-images-v1-${{ hashFiles('package-lock.json', 'packages/theme/scripts/responsive-images.ts') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-theme-images-v1-${{ hashFiles('package-lock.json', 'packages/theme/scripts/responsive-images.ts') }}-
-      - run: npm run build
-        env:
+      - name: Require a valid verification scope
+        run: |
+          test "${{ needs.changes.result }}" = success
+          [[ "$SCOPE" =~ ^(full|packages|integration)$ ]]
+      - *checkout
+      - *workspace
+      - if: github.event_name == 'workflow_dispatch'
+        run: npm run audit:distribution
+      - if: env.SCOPE != 'integration'
+        run: node --test tests/npm-release.test.mjs
+      - if: github.event_name != 'workflow_dispatch' || inputs.use_cache
+        uses: ./.github/actions/theme-images
+      - if: env.SCOPE == 'full'
+        run: |
+          npm run build
+          npm run verify -w @wondershine/starter
+        env: &image_cache
           ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
-      - run: npm run verify -w @wondershine/starter
-        env:
-          ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
-      # studio:build below already checks Studio TypeScript before building.
-      - run: npx --no-install astro check && npx --no-install tsc --noEmit -p packages/cli
-      - run: npm test
-      - run: node --test tests/npm-release.test.mjs
-      - run: npm run test:integration
-      - run: npm run studio:build
-      - run: npm run audit:distribution
+      - if: env.SCOPE == 'packages'
+        run: npm run build:starter
+        env: *image_cache
+      - if: env.SCOPE == 'integration'
+        run: npm run build:theme
+      # The CLI build already uses tsc with noEmitOnError, studio:build checks Studio.
+      - if: env.SCOPE == 'full'
+        run: npx --no-install astro check
+      - if: env.SCOPE == 'full'
+        run: npm test
+      - if: env.SCOPE == 'integration' && needs.changes.outputs.migration == 'true'
+        run: npx --no-install tsx --test tests/migration.test.ts
+      - if: env.SCOPE != 'packages'
+        run: npm run test:integration
+        env: *image_cache
+      - if: env.SCOPE == 'full'
+        run: npm run studio:build
       - name: Build a new site using the published stable theme
+        if: env.SCOPE == 'full'
         run: |
           site=$(mktemp -d)
           git archive HEAD:examples/starter | tar -x -C "$site"
           cd "$site"
           npm run theme:install
-          npm ci
+          npm ci --no-audit --no-fund
           npm run build
           test -s dist/index.html
-      - run: npm run test:package
-        env:
-          ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
-      - uses: browser-actions/setup-chrome@v2.2.0
-        id: chrome
-      - name: Enable Chromium sandbox namespaces on the ephemeral runner
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: Install fonts for multilingual browser screenshots
-        uses: ./.github/actions/browser-fonts
-      - run: npm run test:browser
-        env:
-          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
+      - if: env.SCOPE != 'integration'
+        run: npm run test:package
+        env: *image_cache
+      - if: env.SCOPE == 'full'
+        uses: ./.github/actions/studio-browser
+        with: *cache_settings
+      - if: env.SCOPE == 'full'
+        run: npm run test:browser
       # Keep the smoke test against this workflow's own production build.
       # Only the source-based React fixtures can be shared across workflows.
-      - run: npx --no-install tsx apps/studio/tests/browser/smoke.mjs
-        env:
-          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
+      - if: env.SCOPE == 'full'
+        run: npx --no-install tsx apps/studio/tests/browser/smoke.mjs
+        env: *image_cache
       - name: Find a completed Studio component check for this revision
         id: components
-        if: github.event_name != 'workflow_dispatch'
+        if: env.SCOPE == 'full' && github.event_name != 'workflow_dispatch' && needs.changes.outputs.studio == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -189,14 +217,13 @@ jobs:
           run-id: ${{ steps.components.outputs.run }}
           name: studio-browser-part-components
           path: apps/studio/test-results
-      - if: steps.evidence.outcome != 'success'
+      - if: env.SCOPE == 'full' && steps.evidence.outcome != 'success'
         run: node apps/studio/tests/browser/react-lifecycle.mjs
-        env:
-          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
       - uses: actions/upload-artifact@v7.0.2
-        if: always()
+        if: always() && env.SCOPE == 'full'
         with:
           name: theme-browser-results
+          retention-days: 7
           path: |
             temp/browser/
             apps/studio/test-results/

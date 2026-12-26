@@ -17,7 +17,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: lighthouse-${{ github.ref }}-${{ inputs.report_run_id || 'audit' }}
+  group: >-
+    lighthouse-${{ github.ref }}-${{ inputs.report_run_id ||
+      (inputs.deployed_url != '' && github.run_id) || (inputs.compare_umami && 'compare') || 'demo' }}
   cancel-in-progress: true
 jobs:
   report:
@@ -50,33 +52,21 @@ jobs:
             }
           }
           NODE
-  audit:
-    if: inputs.report_run_id == ''
+  build-demo:
+    if: inputs.report_run_id == '' && inputs.deployed_url == ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        device: [mobile, desktop]
-        analytics: ${{ fromJSON(inputs.compare_umami && inputs.deployed_url == '' && '["off","on"]' || '["default"]') }}
+        analytics: &analytics ${{ fromJSON(inputs.compare_umami && inputs.deployed_url == '' && '["off","on"]' || '["default"]') }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - &checkout
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-        if: inputs.deployed_url == ''
-      - name: Reuse responsive image encodings
-        if: inputs.deployed_url == ''
-        uses: actions/cache@v6.1.0
-        with:
-          path: .astro/image-cache
-          key: ${{ runner.os }}-theme-images-v1-${{ hashFiles('package-lock.json', 'packages/theme/scripts/responsive-images.ts') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-theme-images-v1-${{ hashFiles('package-lock.json', 'packages/theme/scripts/responsive-images.ts') }}-
+      - uses: ./.github/actions/studio-node
+      - uses: ./.github/actions/theme-images
       - name: Enable the loopback Umami fixture
         if: matrix.analytics == 'on'
         run: |
@@ -87,15 +77,52 @@ jobs:
           js = "http://127.0.0.1:4400/script.js"
           id = "11111111-2222-4333-8444-555555555555"
           EOF
-      - run: npm run build
-        if: inputs.deployed_url == ''
+      - name: Build one preview for both devices
+        run: |
+          npm run build:theme
+          npm run build -w @wondershine/demo
         env:
           ASTRO_IMAGE_CACHE_DIR: ${{ github.workspace }}/.astro/image-cache
-      - uses: browser-actions/setup-chrome@v2.2.0
+      # Astro preview loads the demo config and the compiled theme integration.
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: demo-preview-${{ matrix.analytics }}
+          path: |
+            examples/demo/config.toml
+            examples/demo/dist/
+            packages/theme/dist/
+            packages/theme/assets/dist/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  audit:
+    needs: build-demo
+    if: >-
+      !cancelled() && inputs.report_run_id == '' &&
+      (inputs.deployed_url != '' || needs.build-demo.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [mobile, desktop]
+        analytics: *analytics
+    steps:
+      - *checkout
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - if: inputs.deployed_url == ''
+        run: npm ci --no-audit --no-fund -w @wondershine/demo -w @wondershine/theme
+      - if: inputs.deployed_url == ''
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: demo-preview-${{ matrix.analytics }}
+          path: .
+      - uses: ./.github/actions/studio-browser
         id: chrome
-      - name: Enable Chromium sandbox namespaces on the ephemeral runner
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - uses: ./.github/actions/browser-fonts
       - name: Audit page (three cold runs per page)
         run: node scripts/lighthouse-audit.mjs
         env:

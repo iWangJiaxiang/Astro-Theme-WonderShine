@@ -107,7 +107,7 @@ Setup 中选择你的独立站点目录，并设置登录账号。App 的本地�
 | `examples/demo/` | 示例站点 |
 | `docs/` | 使用与架构文档 |
 
-常用验证入口：
+GitHub Actions 的[自动检查范围和手动运行示例](docs/releasing.md#仓库-ci-与手动验证)涵盖主题、CLI 和 Studio。常用验证命令如下。
 
 ```sh
 npm run check

@@ -36,10 +36,13 @@ jobs:
           ref: ${{ fromJSON(inputs.plan).sha }}
           persist-credentials: false
       - uses: ./.github/actions/studio-node
+        with:
+          use-cache: ${{ fromJSON(inputs.plan).useCache != 'false' }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
+      - if: fromJSON(inputs.plan).useCache != 'false'
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/studio/src-tauri
           key: ${{ matrix.platform }}
