@@ -111,9 +111,11 @@ async function checkWorkspaceActions(page,capture,checkout,bare,gate) {
   await clickButton(page,'.sidebar nav button','工作区同步');
   await page.waitForSelector('.workspace-panel .loading-panel',{visible:true});
   await capture('workspace-check-pending',{page});
-  assert.ok(gate.request);
+  assert.ok(gate.requests.length > 0);
   gate.waiting = false;
-  await gate.request.continue();
+  // The publish button and the panel can both refresh while capturing widths.
+  // Release every intercepted read so the panel can finish its own request.
+  await Promise.all(gate.requests.map(request => request.continue()));
   await page.waitForSelector('.workspace-status-grid');
   const prefix = 'content/articles/fixture-notes/';
   const count = 12;
@@ -197,10 +199,10 @@ export async function captureExtraContent({ browser, base, studio, capture }) {
     git(checkout,'commit','-qm','Five invalid synthetic documents');
     git(checkout,'push',bare,'main');
     git(checkout,'update-ref','refs/remotes/origin/main','HEAD');
-    const gate = {waiting:false,request:null};
+    const gate = { waiting: false, requests: [] };
     const holdRead = request => {
       if (!gate.waiting || new URL(request.url()).pathname !== '/api/workspace') return false;
-      gate.request = request;
+      gate.requests.push(request);
       return true;
     };
     await withGitStudio({...options,holdRead},async page => {
