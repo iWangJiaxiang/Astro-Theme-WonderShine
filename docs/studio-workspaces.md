@@ -2,7 +2,9 @@
 
 The existing HTTP API and cloud-function deployment remain supported. No WebSocket or Rust/WASM server runtime is required.
 
-## Native App workspace chooser (desktop and iOS)
+## Native App workspace chooser (desktop, iOS and Android)
+
+Desktop **New blog** creates the first commit in a selected empty folder. The folder becomes a local workspace. It has no remote until you or your deployment assistant add one. See the [first deployment guide](ai-deployment.md#english-prompt).
 
 The App starts with a single list of saved local Git repositories, downloaded remote Git repositories, and HTTPS Studio service connections. Select a record to open its connection form; use **Add workspace** for another repository, or the self-hosted Studio connection action for a service. Only one workspace is active at a time. Desktop supports selecting existing Git folders. iOS/Android do not offer the desktop folder picker; they use clones or remote services.
 
@@ -16,7 +18,7 @@ Service records contain only an ID, display label and HTTPS origin (no path, que
 
 ## Choose storage deliberately
 
-- `STUDIO_SITE_ROOT`: edit an existing local site directory. Saving writes files; Studio does not manage Git for this mode.
+- `STUDIO_SITE_ROOT` opens a local site. For a new site, choose option 3 in Setup to enable `STUDIO_INIT_SITE=1` on localhost. After the initial commit, saving writes files. Use an external Git tool to commit and push.
 - `STUDIO_GIT_URL` without a workspace: the existing online/cloud workflow. Each save creates a temporary checkout, commits the edited files, and pushes.
 - `STUDIO_GIT_URL` with `STUDIO_GIT_WORKSPACE`: retain a local checkout across application restarts. Save locally, commit locally, then explicitly synchronize.
 

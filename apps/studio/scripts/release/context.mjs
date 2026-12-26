@@ -51,9 +51,13 @@ export function onlyThemeCanaryBump(before, after) {
 function webInputsChanged(paths, before, after) {
   const sourceChanged = paths.some(path =>
     studioWorkflow(path) || path === 'package.json' ||
+    path === 'docs/ai-deployment.md' ||
+    (path.startsWith('examples/starter/') && path !== 'examples/starter/package.json') ||
     (/^packages\/theme\/(src\/lib|assets)\//.test(path) && !path.endsWith('.md')) ||
     (path.startsWith('apps/studio/') && !path.endsWith('.md') && !/^apps\/studio\/(tests|src-tauri|stories)\//.test(path)));
-  if (sourceChanged || !paths.includes('package-lock.json')) return sourceChanged;
+  if (sourceChanged || !paths.includes('package-lock.json')) {
+    return sourceChanged || paths.includes('examples/starter/package.json');
+  }
   if (!before || !after || /^0+$/.test(before) || !paths.includes('packages/theme/package.json')) return true;
   function lockAt(revision) {
     const contents = execFileSync('git', ['show', revision + ':package-lock.json'], {

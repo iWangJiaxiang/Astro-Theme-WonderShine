@@ -10,6 +10,8 @@ import { NativeUpdates } from './NativeUpdates';
 export default function NativeShell() {
   useTranslation();
   useApiState();
+  const [createdSite, setCreatedSite] = useState(false);
+  const [blogFolder, setBlogFolder] = useState<string>();
   const [connected, setConnected] = useState(false);
   const resumeOnLaunch = useRef(true);
   const dispose = useRef<() => void>(() => {});
@@ -20,7 +22,9 @@ export default function NativeShell() {
       return <NativeConnection
         updateControls={controls}
         resumeOnLaunch={resumeOnLaunch.current}
-        onConnected={cleanup => {
+        onConnected={(cleanup, created, folder) => {
+          setCreatedSite(created);
+          setBlogFolder(folder);
           dispose.current = cleanup;
           setConnected(true);
         }}
@@ -29,7 +33,7 @@ export default function NativeShell() {
     }
     return <>
       {!session.value && <button className="native-change-connection" disabled={pendingMutations.value > 0} onClick={disconnect}>{t('切换工作区')}</button>}
-      <App workspaceSwitcher updateControls={controls} />
+      <App workspaceSwitcher createdSite={createdSite} blogFolder={blogFolder} updateControls={controls} />
     </>;
   }
   return <div className={connected ? 'native-shell' : 'native-shell native-shell-connecting'}>

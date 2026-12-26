@@ -10,6 +10,7 @@ import { Glass } from './glass/glass';
 import { TextField } from '@radix-ui/themes';
 import Icon from './Icon';
 import LanguageSwitcher from './LanguageSwitcher';
+import StudioResources from './StudioResources';
 import LoadingState from './LoadingState';
 type Methods = { password: boolean; oidc: { label: string } | null };
 
@@ -155,6 +156,7 @@ export default function LoginView({ expired = false }: { expired?: boolean }) {
               )}
             </p>
             <p>{t('连接失败时运行 npm run doctor；完整步骤见 docs/deployment.md。')}</p>
+            <StudioResources />
           </details>
         </section>
       </Glass>

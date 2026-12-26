@@ -1,3 +1,4 @@
+import { readStarterFiles } from './server/starter-files';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { Hono } from 'hono';
@@ -6,6 +7,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { vditorRoot } from './server/vendor';
 
 export default defineConfig({
+  define: { __STUDIO_STARTER__: JSON.stringify(readStarterFiles()) },
   plugins: [react(), {
     name: 'studio-editor-assets',
     configureServer(server) {

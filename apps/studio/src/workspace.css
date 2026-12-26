@@ -452,3 +452,16 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
   margin-inline-start: 0;
   --save-sidebar: 0px;
 }
+
+.new-site-destination { display: grid; gap: 8px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.new-site-destination p { margin: 0; }
+.studio-resources { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 20px; margin-top: 12px; font-size: 13px; }
+.studio-resources a { display: inline-flex; align-items: center; min-height: 40px; gap: 6px; }
+.studio-resources a:hover { text-decoration: underline; }
+.studio-resources p { flex-basis: 100%; overflow-wrap: anywhere; user-select: text; }
+.guide-deploy { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--studio-line); }
+.guide-deploy .row { margin-top: 12px; gap: 6px 12px; }
+.guide-deploy .studio-resources { justify-content: flex-start; margin-top: 4px; }
+.guide-deploy .field, .guide-deploy [role="status"]:not(:empty) { display: grid; margin-top: 10px; }
+.guide-deploy textarea { user-select: text; }
+.guide-page .notice { font-size: 13px; line-height: 1.65; }

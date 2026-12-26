@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths: &studio_paths
       - 'apps/studio/**'
+      - 'docs/ai-deployment.md'
+      - 'examples/starter/**'
       - 'packages/**'
       - 'package.json'
       - 'package-lock.json'
@@ -69,6 +71,7 @@ env:
   VITE_STUDIO_GITHUB_CLIENT_ID: ${{ vars.STUDIO_GITHUB_CLIENT_ID }}
   VITE_STUDIO_CNB_CLIENT_ID: ${{ vars.STUDIO_CNB_LOGIN_ENABLED == 'true' && vars.STUDIO_CNB_CLIENT_ID || '' }}
   VITE_STUDIO_RELEASE_REPOSITORY: ${{ github.repository }}
+  VITE_STUDIO_COMMUNITY_URL: ${{ vars.STUDIO_COMMUNITY_URL }}
   VITE_STUDIO_IOS_UPDATE_URL: ${{ vars.STUDIO_IOS_UPDATE_URL }}
 jobs:
   retest-upgrade:

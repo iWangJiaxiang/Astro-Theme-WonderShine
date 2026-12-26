@@ -98,6 +98,14 @@ export class NativeGitEngine implements WorkspaceControl {
         const detectedBranch = await git.currentBranch({ fs: { promises: this.files }, dir: staging });
         validateBranch(detectedBranch || '');
         if (this.profile.branch && detectedBranch !== this.profile.branch) throw new Error('Clone branch mismatch');
+        // Check a new download before adopting it. Older content repositories may
+        // omit data.toml, but the blog source always has a root config.toml.
+        const config = await this.files.lstat(staging + '/config.toml').catch(error => {
+          if (!missingFile(error)) throw error;
+        });
+        if (!config?.isFile() || config.isSymbolicLink()) {
+          throw new StudioError(400, '此分支根目录缺少 config.toml。请选择博客源码分支，或返回「新建博客」创建新站。');
+        }
         if (includeSubmodules) {
           await downloadSubmodules(this.files, staging, this.profile.url, this.httpFor ?? (() => this.http), this.credentials, onProgress);
         }

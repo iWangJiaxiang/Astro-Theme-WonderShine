@@ -14,7 +14,9 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { Configuration } from 'openid-client';
 import type { StudioConfig } from './config.js';
-import type { Repository } from './repository.js';
+import { basename } from 'node:path';
+import { LocalRepository, type Repository } from './repository.js';
+import { initializeLocalSite, siteNeedsSetup } from './site-setup.js';
 import type { StateStore } from './state.js';
 import { Authentication, type Session } from './auth.js';
 import { OidcAuthentication } from './oidc.js';
@@ -31,6 +33,8 @@ import { applyThemeUpdate, checkThemeUpdate } from '../core/theme-update.js';
 export interface AppOptions { config: StudioConfig; repository: Repository; state: StateStore; mediaLimit?: number; translationFetch?: typeof fetch; aiFetch?: typeof fetch; themeFetch?: typeof fetch; oidcDiscover?: () => Promise<Configuration>; summaryRuntime?: SummaryRuntime; summaryStore?: SummaryIndexStore; summaryScope?: string }
 export function createApp(options: AppOptions) {
   const app = new Hono<{ Variables: { session: Session } }>();
+  const setupRoot = options.config.allowSiteSetup && options.repository instanceof LocalRepository
+    ? options.repository.root : undefined;
   const onlineGit = options.repository instanceof GitRepository ? options.repository : undefined;
   const auth = new Authentication(options.config, options.state);
   const oidc = new OidcAuthentication(auth, options.oidcDiscover);
@@ -128,6 +132,23 @@ export function createApp(options: AppOptions) {
     await next();
   });
   app.post('/api/auth/logout', async c => { await auth.revoke(c); return c.json({ ok: true }); });
+  if (setupRoot) {
+    app.post('/api/site/initialize', async c => {
+      await initializeLocalSite(setupRoot, await c.req.json());
+      runtime.invalidate();
+      return c.json({ ok: true }, 201);
+    });
+    app.use('/api/*', async (c, next) => {
+      if (!await siteNeedsSetup(setupRoot)) return next();
+      // Bootstrap and both content reads start in parallel after login.
+      if (c.req.method === 'GET') {
+        if (c.req.path === '/api/bootstrap') return c.json({ newSiteDirectory: basename(setupRoot) });
+        if (c.req.path === '/api/content') return c.json([]);
+        if (c.req.path === '/api/content-preview') return c.json(null);
+      }
+      throw new StudioError(409, '请先完成站点初始化。');
+    });
+  }
   // Only cache repository data after authentication. Responses, sessions and
   // write preflights never enter this cache. Local folders may change at any time.
   function snapshotRead<T>(load: (snapshot?: object) => Promise<T>) {

@@ -2,6 +2,43 @@
 
 Starter 是 WonderShine 的博客模板。Astro 主题从仓库中的 Markdown 文件生成页面。文章和动态可以用 [Studio](#5-连接-studio-编辑器) 或其他 Markdown 编辑器维护。已有 Zola 站点见[迁移指南](migration.md)。
 
+## 用 Studio 创建博客
+
+| 当前情况 | 从哪里开始 |
+| --- | --- |
+| 第一次用桌面 App | 选择「新建博客」，指定一个专用空文件夹。已有其他工作区时，先选「切换工作区 → 添加工作区」 |
+| 使用本地 Web 版 | 在项目源码内按下方的命令启动 Studio，在 Setup 选择「3 在 Studio 新建博客」，登录后填写建站表单 |
+| 有现成的 WonderShine 站点 | 用「本地文件夹」打开站点的 Git 根目录，或在「远程仓库」粘贴已有源码分支的 HTTPS 克隆地址。Web Setup 分别选 1 或 2 |
+| 只有手机或平板 | 可以下载已推送的 Git 仓库，或连接自建 Studio。首次创建请先使用桌面 App 或本地 Web 版 |
+| 从 Zola 迁移 | 先按[迁移指南](migration.md)准备新目录，保留旧站和历史 |
+
+桌面 App 建站可以离线完成，无需安装 Node.js、Git 或注册托管账号。选择空目录时，隐藏文件和已有的 `.git/` 也算内容。请新建专用文件夹，保留原文件。安装包见[项目发行页](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/releases)，请选 Studio 对应平台的版本。
+
+以下功能以 main 分支为准。已发行的旧版 App 如无新建入口，请使用本地 Web 版。
+
+本地 Web 版需要 Node.js 22.23.4 或更高版本和 npm。在下载的主题源码根目录运行以下命令。
+
+```sh
+npm ci
+npm run setup -w @wondershine/studio
+npm run doctor -w @wondershine/studio
+npm run studio:dev
+```
+
+Setup 默认选择 3，指定一个可写的空目录，或在已有目录下指定新文件夹。保留默认地址 `http://localhost:5173`，设置管理员和至少 12 个字符的密码。按终端提示登录。已有 `apps/studio/.env` 时，Setup 会保留它，切换站点请参考[本地配置](deployment.md#creator-studio)并先备份配置。
+
+### 第一次登录后
+
+1. 填入公开显示的名称和作者，可选填简介。选择博客主语言，检查站点时区。主语言会决定无语言后缀文件的含义，与 Studio 的界面语言分开。
+2. 选择初始导航。精简模式只有文章和关于，默认模式增加动态和时间线，完整模式再加入系列和话题。确认后点「创建并打开博客」。Studio 创建独立的 `main` 分支和首次提交，不下载依赖、不推送、不带演示文章。
+3. 在「使用指南」检查站点信息、导航菜单和关于页。顶部、左侧、页脚链接可单独修改。自动添加的动态和时间线由「动态页面 → 全站」控制。检查手动添加的链接是否有对应页面。
+4. [写第一篇文章](studio-first-article.md)。先保存草稿，确认内容和日期后再设为已发布。文件写入、Git 推送和网站上线分别确认。
+5. 在「工具与帮助 → 使用指南」复制[首次部署提示词](ai-deployment.md)，让 AI 编程助手打开刚才的博客目录。它会指导你确认源码可见性、注册账号、配置仓库和托管。没有域名时可用平台分配的根域名，上线前把 `https://blog.invalid` 改成该网址。
+
+**到这里就已完成初始化。** 想自行预览时，在博客目录运行 `npm run theme:install` 和 `npm run dev`。请保留生成的锁文件。中途退出后可以重开原工作区。中断导致文件不完整时，请保留原目录并换空目录重试。遇到问题可在[项目社群与反馈](https://github.com/iWangJiaxiang/Astro-Theme-WonderShine/issues)提供脱敏信息。
+
+新站使用精简导航时，首页横幅默认跟随站名和简介。Studio 保存站点信息时只更新仍与原值一致的横幅文字，保留自定义 HTML。需要完全独立编辑时，可将 `config.toml` 中 `[extra.top.banner_left]` 下的 `follow_site_info` 设为 `false`。
+
 ## 1. 准备目录和环境
 
 安装 Node.js **22.23.4+** 和 npm。已从官网下载 `my-blog.zip` 的话，解压后在包含 `package.json` 的目录里[安装并预览](#3-安装并预览)。
@@ -140,7 +177,7 @@ npm run studio:dev
 - 后台地址默认 `http://localhost:5173`。
 - Studio 管理员账号独立于 Git 账号，密码至少 12 个字符。
 
-Setup 写入 `apps/studio/.env`，不覆盖已有文件。复用配置时核对 `STUDIO_SITE_ROOT`，相对路径以 `apps/studio/` 为基准。从 Git 模式切换时，清除 `STUDIO_GIT_URL` 和 `STUDIO_GIT_WORKSPACE`。
+Setup 写入 `apps/studio/.env`，不覆盖已有文件。复用配置时核对 `STUDIO_SITE_ROOT`，相对路径以 `apps/studio/` 为基准。连接已有站点时使用选项 1，取消 STUDIO_INIT_SITE。从 Git 模式切换时，清除 `STUDIO_GIT_URL` 和 `STUDIO_GIT_WORKSPACE`。
 
 本地模式直接写入博客目录，不执行 Git 提交或推送。保留博客的 `npm run dev` 进程即可预览修改。
 

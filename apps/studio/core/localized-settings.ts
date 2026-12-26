@@ -35,9 +35,11 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
   if (!schema.id.startsWith('page-') && !supportsLanguageSettings(schema.id)) throw new StudioError(400, '此配置分组使用全站设置，不支持单独语言覆盖');
   const path = schema.file === 'config.toml' ? schema.file : schema.file === 'data.toml' ? `data.${language}.toml` : `public/data/friends.${language}.json`;
   const file = path === schema.file ? base : await repository.read(path);
-  const localizedFields = schema.id === 'site'
-    ? fields.filter(field => ['title', 'description', 'extra.site.seo'].includes(field.path))
-    : fields;
+  const localizedFields = fields.filter(field => {
+    if (schema.id === 'site') return ['title', 'description', 'extra.site.seo'].includes(field.path);
+    // Thread publication checks the global switch regardless of content language.
+    return field.path !== 'extra.activity.enable';
+  });
   function mapPath(field: string) {
     if (schema.file !== 'config.toml') return field;
     if (field.startsWith('extra.')) return `extra.locale.${language}.${field.slice('extra.'.length)}`;

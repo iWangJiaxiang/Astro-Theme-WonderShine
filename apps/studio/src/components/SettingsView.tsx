@@ -548,6 +548,10 @@ export default function SettingsView(props: Props) {
     ],
     activity: [
       {
+        title: '全站',
+        paths: ['extra.activity.enable'],
+      },
+      {
         title: '首页动态',
         paths: homeThreadFields.map((field) => field.path),
       },

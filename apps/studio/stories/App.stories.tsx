@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import App from '../src/App';
 import { GitMaintenance, LoginView, LocalizedSettings, SettingsView } from '../src/components';
-import { prepareStudio } from './studio-fixture';
+import { prepareNewBlog, prepareStudio } from './studio-fixture';
 
 const meta = {
   title: 'Design/Application',
@@ -13,6 +13,18 @@ type Story = StoryObj<typeof meta>;
 export const Workspace: Story = {
   name: '工作台与正式导航',
   render: (_args, context) => <App key={context.globals.theme} />,
+};
+
+export const NewBlog: Story = {
+  ...Workspace,
+  name: '首次建站与部署指引',
+  beforeEach: prepareNewBlog,
+};
+
+export const NewBlogNarrow: Story = {
+  ...NewBlog,
+  name: '首次建站 / 窄屏',
+  globals: { viewport: { value: '320', isRotated: false } },
 };
 
 export const Mobile: Story = {

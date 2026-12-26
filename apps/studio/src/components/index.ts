@@ -21,6 +21,8 @@ export { default as LocalizedSettings } from './LocalizedSettings';
 export { default as LoginView } from './LoginView';
 export { default as MediaLibrary } from './MediaLibrary';
 export { default as Modal } from './Modal';
+export { default as NewSiteForm } from './NewSiteForm';
+export { default as StudioResources } from './StudioResources';
 export { default as PageBackButton } from './PageBackButton';
 export { default as DateTimeInput } from './DateTimeInput';
 export { default as PublicationDateField } from './PublicationDateField';

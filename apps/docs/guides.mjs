@@ -34,6 +34,7 @@ export const groups = [
     label: '部署与维护',
     items: [
       { slug: 'deployment', label: '静态部署与自建服务', description: '静态博客和自建 Studio 服务' },
+      { slug: 'ai-deployment', label: 'AI 首次部署', description: '从 Studio 建站到首次上线的提示词与操作步骤' },
       { slug: 'on-demand', label: '按需渲染', description: 'EdgeOne 按需渲染' },
       { slug: 'blog-ci', label: '博客自动检查', description: '博客的持续集成' },
       { slug: 'upgrading', label: '主题升级与回退', description: '主题版本升级与回退' },

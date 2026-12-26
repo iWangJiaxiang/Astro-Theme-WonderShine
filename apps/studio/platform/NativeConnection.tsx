@@ -12,7 +12,9 @@ import { ErrorNotice } from "../src/components/ErrorNotice";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { GitProgressEvent } from 'isomorphic-git';
 import { open } from '@tauri-apps/plugin-dialog';
-import { hostingProviders, type HostingKind, type WorkspaceProfile } from './hosting';
+import { NewSiteForm, StudioResources } from '../src/components';
+import type { SiteSetup } from '../shared/site-setup';
+import { validateLocalPath, hostingProviders, type HostingKind, type WorkspaceProfile } from './hosting';
 import { tauriFiles } from './tauri-filesystem';
 import LoadingState from '../src/components/LoadingState';
 import LanguageSwitcher from '../src/components/LanguageSwitcher';
@@ -30,13 +32,20 @@ function savedProfiles(): { records: SavedWorkspace[]; error: string } {
   catch { return { records: [], error: '无法读取工作区记录，请检查存储权限或恢复备份。' }; }
 }
 const blank = (): WorkspaceProfile => ({ id: crypto.randomUUID(), label: '', provider: 'generic', url: '', branch: '', username: '', authorName: '', authorEmail: '' });
-type Connection = 'local' | 'clone' | 'remote';
+type Connection = 'create' | 'local' | 'clone' | 'remote';
 const progressLabels: Record<string, string> = {
   'Receiving objects': '接收仓库数据', 'Resolving deltas': '整理仓库数据',
   'Updating workdir': '写入本地文件', 'Analyzing workdir': '检查本地文件',
   'Counting objects': '统计仓库文件', 'Compressing objects': '准备仓库数据',
 };
-export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, updateControls }: { updateControls?: ReactNode; resumeOnLaunch: boolean; onConnected: (dispose: () => void) => void; onDisconnect: () => void }) {
+type Props = {
+  updateControls?: ReactNode;
+  resumeOnLaunch: boolean;
+  onConnected(dispose: () => void, createdSite: boolean, blogFolder?: string): void;
+  onDisconnect(): void;
+};
+
+export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, updateControls }: Props) {
   useTranslation();
   const { prompt, showPrompt } = useStudioPrompt();
   const mounted = useRef(true);
@@ -58,7 +67,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   useEffect(() => {
     if (!resumeTarget || attemptedResume.current) return;
     attemptedResume.current = true;
-    void openWorkspace({ ...resumeTarget }, '', true);
+    void openWorkspace({ ...resumeTarget }, '', 'resume');
   }, [resumeTarget]);
   const [records, setRecords] = useState(initial.records);
   const activeRecords = records.filter(item => !item.archived);
@@ -157,7 +166,12 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     finally { setBusy(false); }
   }
   const [profile, setProfile] = useState<WorkspaceProfile>(() => (folderAvailable ? profiles[0] : profiles.find(item => item.source !== 'local')) || blank());
-  const [connection, setConnection] = useState<Connection>(() => folderAvailable && (profiles[0]?.source === 'local' || !profiles.length) ? 'local' : 'clone');
+  const [newDirectory, setNewDirectory] = useState('');
+  const [connection, setConnection] = useState<Connection>(() => {
+    if (!folderAvailable) return 'clone';
+    if (!initial.records.length && !initial.error) return 'create';
+    return profiles[0]?.source === 'local' || !profiles.length ? 'local' : 'clone';
+  });
   const parentConnection = useRef({ mode: connection, form: showForm });
   function rememberConnection() {
     if (connection !== 'remote') parentConnection.current = { mode: connection, form: showForm };
@@ -211,7 +225,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   }, [showForm, savedAccount, resuming]);
   function field(key: keyof WorkspaceProfile, value: string) { if (key === 'url' || key === 'provider' || key === 'username') setToken(''); setProfile(current => ({ ...current, [key]: value })); }
   function switchConnection(value: Connection, adding = false) {
-    if (value === 'local' && !folderAvailable) value = 'clone';
+    if ((value === 'local' || value === 'create') && !folderAvailable) value = 'clone';
     if (!adding && value === connection && showForm) return;
     if (value === 'remote') rememberConnection();
     setConnection(value);
@@ -221,7 +235,10 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     setAddress('');
     setShowForm(true);
     setIncludeSubmodules(false);
-    if (value !== 'remote') {
+    if (value === 'create') {
+      setNewDirectory('');
+      setProfile(blank());
+    } else if (value !== 'remote') {
       const recent = profiles.find(item => value === 'local' ? item.source === 'local' : item.source !== 'local');
       setProfile(!adding && existing && recent ? recent : blank());
     }
@@ -229,14 +246,54 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   async function chooseFolder() {
     setBusy(true); setError(''); setToken('');
     try {
-      const selected = await open({ directory: true, multiple: false, recursive: true, title: t('选择本地仓库'), ...(profile.localPath ? { defaultPath: profile.localPath } : {}) });
+      const creating = connection === 'create';
+      const selected = await open({
+        directory: true, multiple: false, recursive: true,
+        title: creating ? t('选择空文件夹') : t('选择本地仓库'),
+        defaultPath: creating ? newDirectory || undefined : profile.localPath,
+      });
       if (typeof selected !== 'string') return;
+      if (creating) {
+        setNewDirectory('');
+        if (selected.startsWith('/') && selected.includes('\\')) throw new Error('请选择有效的本地仓库文件夹');
+        const root = validateLocalPath(selected);
+        const { requireEmptyFolder } = await import('./initialize-site');
+        await requireEmptyFolder(tauriFiles(root), root);
+        if (records.some(record => record.source === 'local' && record.localPath === root)) {
+          throw new Error('这个文件夹已有关联的工作区记录。请换一个空文件夹，避免混用草稿。');
+        }
+        setNewDirectory(root);
+        return;
+      }
       const { inspectLocalRepository } = await import('./local-workspace');
       const detected = await inspectLocalRepository(tauriFiles(selected), selected);
       const previous = profiles.find(item => item.localPath === detected.localPath);
       setProfile({ ...detected, ...(previous ? { id: previous.id, authorName: detected.authorName || previous.authorName, authorEmail: detected.authorEmail || previous.authorEmail, username: previous.username } : {}) });
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
     finally { setBusy(false); }
+  }
+  async function createBlog(input: SiteSetup) {
+    if (busy || !folderAvailable || !newDirectory || initial.error) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { validateSiteSetup } = await import('../core/site-setup');
+      const site = validateSiteSetup(input);
+      const { initializeSite, studioAuthor } = await import('./initialize-site');
+      const { inspectLocalRepository } = await import('./local-workspace');
+      const files = tauriFiles(newDirectory);
+      await initializeSite(files, newDirectory, __STUDIO_STARTER__, site);
+      // Creation is complete. Any retry must open this folder, never initialize it again.
+      setConnection('local');
+      const detected = await inspectLocalRepository(files, newDirectory);
+      const created = { ...detected, label: site.title, authorName: studioAuthor.name, authorEmail: studioAuthor.email };
+      setProfile(created);
+      await openWorkspace(created, '', 'created');
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
   }
   function openAccountRepository(account: ProviderAccount, repository: AccountRepository) {
     const selected: WorkspaceProfile = {
@@ -262,7 +319,8 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     // Git fills in the default branch during cloning. Keep the retry form independent.
     void openWorkspace({ ...selected }, token);
   }
-  async function openWorkspace(item: SavedWorkspace, credential: string, resume = false) {
+  async function openWorkspace(item: SavedWorkspace, credential: string, action: 'open' | 'resume' | 'created' = 'open') {
+    const resume = action === 'resume';
     setBusy(true); setError(''); setProgress(null);
     try {
       const match = matchWorkspace(records, item);
@@ -303,7 +361,8 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       if (!mounted.current) { dispose(); return; }
       try { if (!resume) persist([item, ...records.filter(record => record.id !== item.id)]); }
       catch (reason) { dispose(); throw reason; }
-      setToken(''); onConnected(dispose);
+      setToken('');
+      onConnected(dispose, action === 'created', item.source === 'local' ? item.localPath : undefined);
     } catch (reason) {
       if (mounted.current) {
         if (resume) selectWorkspace(item);
@@ -426,12 +485,10 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       </main>
     );
   }
-  const backLabel =
-    connection !== 'remote' || !parentConnection.current.form
-      ? '工作区'
-      : parentConnection.current.mode === 'local'
-        ? '本地文件夹'
-        : '远程仓库';
+  const connectionLabels = { create: '新建博客', local: '本地文件夹', clone: '远程仓库', remote: '工作区' };
+  const backLabel = connection === 'remote' && parentConnection.current.form
+    ? connectionLabels[parentConnection.current.mode]
+    : '工作区';
   const matchingProfiles = profiles.filter((item) => (local ? item.source === 'local' : item.source !== 'local'));
 
   return (
@@ -461,6 +518,16 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
           {showForm && folderAvailable && !accountRepository && (
             <Glass variant="liquid" className="connection-modes" role="group" aria-label={t('连接方式')}>
               <Action
+                className="new-site-mode"
+                tone={connection === 'create' ? 'secondary' : 'quiet'}
+                disabled={busy || !!initial.error}
+                aria-pressed={connection === 'create'}
+                icon="plus"
+                onClick={() => switchConnection('create')}
+              >
+                {t('新建博客')}
+              </Action>
+              <Action
                 tone={local ? 'secondary' : 'quiet'}
                 disabled={busy}
                 aria-pressed={local}
@@ -481,8 +548,21 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
             </Glass>
           )}
           {(error || initial.error) && <ErrorNotice source="NativeConnection" message={error || initial.error} />}
-          {showForm && (
+          {showForm && connection === 'create' && (
+            <NewSiteForm
+              directory={newDirectory}
+              busy={busy}
+              onChooseDirectory={chooseFolder}
+              onCreate={createBlog}
+            />
+          )}
+          {showForm && connection !== 'create' && (
             <>
+              {connection === 'clone' && !folderAvailable && !existing && (
+                <p className="connection-storage-note muted small">
+                  {t('还没有博客？先在桌面 App 或本地 Web 版建站并推送，再到这里下载。')}
+                </p>
+              )}
               {connection === 'clone' && (!accountRepository || error) && (
                 <AccountLogin disabled={busy} onSelect={openAccountRepository} />
               )}
@@ -680,6 +760,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
             </>
           )}
           {showForm && !accountRepository && serviceSwitch && <div className="connection-footer">{serviceSwitch}</div>}
+          {showForm && !accountRepository && <StudioResources />}
           {records.length > 0 && !(showForm && accountRepository) && (
             <section className="workspace-chooser" aria-label={t('工作区')}>
               {activeRecords.map(renderRecord)}
