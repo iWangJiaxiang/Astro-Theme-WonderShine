@@ -113,7 +113,9 @@ npm run password -w @wondershine/studio
 
 上游仓库默认在 Studio Web 源码、主题共享库或资源（`packages/theme/src/lib/`、`packages/theme/assets/`）、根依赖清单、锁文件或 Studio 工作流变更合入 `main` 后自动部署，无需手动运行。fork 要启用自动部署时，在仓库 Actions 变量中设置 `STUDIO_DEPLOY_CANARY=true`。只改文档、测试、Storybook stories 或 `src-tauri/` 不触发上传。
 
-工作流先在 `studio-canary` 环境中校验项目变量。建议 `EDGEONE_ORIGIN` 填完整 HTTPS 源，也接受裸域名并自动补上 HTTPS。仅部署步骤读取令牌。验证通过后，工作流检查线上 `/studio-canary.json` 的产物摘要和 `/api/auth/config` 的认证配置。摘要一致且认证接口健康时跳过上传。
+主题准备 Canary 时会同步更新主题、CLI 和两个示例的版本号。仅这五个锁文件字段同步变化时，Studio 不会重新部署，也不会中断已通过验证的当前构建。若主线上出现更新的 Studio 源码、构建输入或实际依赖变化，旧构建仍会停止发布。
+
+工作流先在 `studio-canary` 环境中校验项目变量。建议 `EDGEONE_ORIGIN` 填完整 HTTPS 源，也接受裸域名并自动补上 HTTPS。仅部署步骤读取令牌。验证通过后，自动推送会检查线上 `/studio-canary.json` 的产物摘要和 `/api/auth/config` 的认证配置。摘要一致且认证接口健康时跳过上传。
 
 在 Actions 检查 `canary-config`、`verify`、`deploy-canary` 结果。首次启用后应核对线上登录、刷新、退出及测试分支草稿保存。仅修改环境变量或需要强制重新上传时可从 main 选择 `target=studio`，不勾选 publish，其他文本输入留空。
 
@@ -125,7 +127,7 @@ npm run password -w @wondershine/studio
 | --- | --- |
 | `link`、`project lookup`、`API validation` | 尚未上传。HTTP 522 表示网关连接上游超时，即使没有 JSON 报告也可以识别。持续出现 401 或 403 时再核对工作空间和令牌权限。 |
 | `COS upload`、`COS transfer` | 尚未创建部署。区分临时凭证申请失败和文件传输失败，此时控制台可能没有部署记录。 |
-| `create deployment`、`poll deployment` | 先按时间或部署 ID 核对 Makers 记录，避免在结果未知时重复提交。 |
+| `create deployment`、`poll deployment` | 先按时间或部署 ID 核对 Makers 记录，避免在结果未知时重复提交。自动推送取得部署 ID 且轮询只报 HTTP 522 或 524 时，脚本会核对 CLI 报告，再只读检查线上提交、产物摘要和认证接口。三者均符合才通过。缺失报告、标识冲突或另有故障时停止发布。手动部署仍须 CLI 确认成功。 |
 | `Checking the Canary origin` | 核对线上版本标记的 digest 与日志中的产物摘要，以及认证配置接口。刚上线时短暂的版本差异会自动复查。 |
 
 脚本仅对创建部署前识别出的临时故障进行重试，每条命令最多尝试三次。持续超时时，记录失败时间、阶段和状态码供平台排查。
