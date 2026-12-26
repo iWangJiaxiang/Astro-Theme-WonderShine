@@ -369,6 +369,7 @@ const results = [];
 await writeFile(join(output, 'environment.json'), JSON.stringify({
   versions, fixture, os: release(), logicalCores: availableParallelism(), cpu: cpus()[0]?.model,
   webkit: execFileSync('dpkg-query', ['-W', '-f=${Version}', 'libwebkit2gtk-4.1-0'], { encoding: 'utf8' }),
+  softwareRendering: process.env.WEBKIT_DISABLE_COMPOSITING_MODE === '1',
   desktop: { width: 1440, height: 1000, videoFramesPerSecond: 30 },
 }, null, 2));
 

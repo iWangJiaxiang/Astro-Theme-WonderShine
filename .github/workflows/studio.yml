@@ -187,6 +187,8 @@ jobs:
         env:
           STUDIO_PERFORMANCE_RUNS: ${{ inputs.performance_runs }}
           WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+          # Xvfb has no DRI3 device. Use WebKit's software rendering path for both runs.
+          WEBKIT_DISABLE_COMPOSITING_MODE: '1'
         run: |
           xvfb-run -a -s '-screen 0 1440x1000x24' dbus-run-session -- bash -e -c '
             openbox > temp/openbox.log 2>&1 &
