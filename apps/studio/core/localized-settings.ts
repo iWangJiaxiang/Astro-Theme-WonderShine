@@ -5,7 +5,7 @@ import { getValue } from './content.js';
 import { threadLanguages } from './threads.js';
 import type { Repository, WriteGuard } from '../shared/repository.js';
 import { StudioError } from './errors.js';
-import { localeConfig, mergeData } from '../../../packages/theme/src/lib/site-config.js';
+import { localizedSettings, mergeData } from '../../../packages/theme/src/lib/site-config.js';
 
 const parseFile = (file: FileSnapshot | null): Record<string, unknown> => file ? file.path.endsWith('.json') ? JSON.parse(file.text) : parse(file.text) : {};
 
@@ -45,9 +45,9 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
   }
   const target = path === schema.file ? baseData : parseFile(file);
   const overrides = localizedFields.map(field => field.path).filter(field => getValue(target, mapPath(field)) !== undefined);
-  const data = path === 'config.toml'
-    ? localeConfig({ config: baseData }, language)
-    : mergeData(baseData, target);
+  const { data, inherited } = path === 'config.toml'
+    ? localizedSettings(baseData, language)
+    : { data: mergeData(baseData, target), inherited: baseData };
   const identity = (targetRevision: string | null) => JSON.stringify([
     'settings-v2', language, path, targetRevision, schema.file === path ? targetRevision : base?.revision ?? null,
     path === 'config.toml' ? targetRevision : config?.revision ?? null,
@@ -55,7 +55,7 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
   const revision = await identity(file?.revision ?? null);
   return {
     path, file, data, revision, fields: localizedFields, mapPath,
-    localization: { defaultLanguage: languages.defaultLanguage, baseData, overrides },
+    localization: { defaultLanguage: languages.defaultLanguage, baseData: inherited, overrides },
     revisionAfter: (next: string) => identity(next || null),
     guard: async (current: Repository) => {
       const latest = await settingsSource(current, schema, language);

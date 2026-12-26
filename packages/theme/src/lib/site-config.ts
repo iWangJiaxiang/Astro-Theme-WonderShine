@@ -21,14 +21,20 @@ export function mergeData(base: DataRecord, override: DataRecord): DataRecord {
   return result;
 }
 
-export function localeConfig(site: Pick<Site, 'config'>, lang: string): DataRecord {
-  const { config } = site;
+export function localizedSettings(config: DataRecord, lang: string) {
   const localized = mergeData(config, config.languages?.[lang] ?? {});
   // The origin and time zone belong to the whole site, including translated pages.
   localized.base_url = config.base_url;
   localized.timezone = config.timezone;
-  localized.extra = mergeData(localized.extra ?? {}, config.extra?.locale?.[lang] ?? {});
-  return localized;
+  // Resetting extra.locale must still expose legacy languages.<lang>.extra.
+  // Top-level title and description reset directly to the site values.
+  const inherited = { ...config, extra: localized.extra ?? {} };
+  localized.extra = mergeData(inherited.extra, config.extra?.locale?.[lang] ?? {});
+  return { data: localized, inherited };
+}
+
+export function localeConfig(site: Pick<Site, 'config'>, lang: string): DataRecord {
+  return localizedSettings(site.config, lang).data;
 }
 
 export function paginationSize(value: unknown, source: string): number {
