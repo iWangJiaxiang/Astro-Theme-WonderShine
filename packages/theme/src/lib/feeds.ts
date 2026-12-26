@@ -3,7 +3,7 @@ import type { Document, Site } from './types';
 import { activeMilliseconds, articleReferences, byDate, documentAuthors, isPublic, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
 import {
   automaticThreadTitle, defaultFeedFilenames, defaultThreadTitleLength, feedFilenames,
-  limitFeedText, limitThreadText, siteFeedFilenames, threadSummaryLength,
+  limitFeedText, limitThreadText, siteFeedFilenames, threadSummaryLength, usesEnglishWords,
 } from './feed-config';
 import { localeHome, t } from './locale';
 import { localeConfig } from './site-config';
@@ -153,6 +153,11 @@ export function excerptText(doc: Document, full = false): string {
   const text = visibleText(source);
   cache.set(doc, { source, text });
   return text;
+}
+
+export function referenceExcerpt(document: Document) {
+  const limit = usesEnglishWords(document.lang) ? threadSummaryLength : 160;
+  return limitThreadText(excerptText(document), limit, document.lang);
 }
 
 function threadEntry(site: Site, doc: Document, config: Site['config'], fullText: boolean) {

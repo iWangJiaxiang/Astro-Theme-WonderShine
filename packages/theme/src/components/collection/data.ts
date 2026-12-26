@@ -2,7 +2,7 @@ import type {Document,Site} from '../../lib/types';
 import {isPublic} from '../../lib/queries';
 
 // A section without its own HTML page can still organize public chapters.
-function visibleFolder(section: Document, site: Site): boolean {
+export function visibleFolder(section: Document, site: Site): boolean {
   return isPublic(section.render ? section : { ...section, render: true }, site);
 }
 

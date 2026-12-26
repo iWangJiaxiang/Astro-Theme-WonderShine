@@ -1,9 +1,11 @@
 import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { walk } from '../src/lib/content';
-import { feeds, renderFeed } from '../src/lib/feeds';
+import { feeds, referenceExcerpt, renderFeed } from '../src/lib/feeds';
+import { escapeHtml } from '../src/lib/escape-html';
+import { visibleFolder } from '../src/components/collection/data';
 import { localeHome } from '../src/lib/locale';
-import { activeMilliseconds, articleList, articleListPath, articleNeighbors, hasMathMarkup, plain } from '../src/lib/queries';
+import { activeMilliseconds, activityIndex, articleList, articleListPath, articleNeighbors, hasMathMarkup, plain } from '../src/lib/queries';
 import { pageRoutes } from '../src/lib/route-index';
 import { renderRobots } from '../src/lib/robots';
 import { renderSitemap } from '../src/lib/sitemap';
@@ -60,15 +62,63 @@ function pathname(value: string) {
 function routeHashes(site: Site, snapshot: Publication) {
   const settings = digest(JSON.stringify([snapshot.settings, snapshot.publication]));
   const hashes = new Map<string, string>();
-  const byLanguage = new Map<string, string[]>();
+  const topicLinks = new Map<string, Map<string, string[]>>();
+  if (site.config.extra.activity?.enable) {
+    for (const language of site.languages) {
+      const links = new Map<string, string[]>();
+      for (const topic of activityIndex(site, language).publicTopics) {
+        links.set(topic.extra.id, [topic.title, topic.url]);
+      }
+      topicLinks.set(language, links);
+    }
+  }
+  const collectionTotals = new Map<string, { words: number; minutes: number }>();
   for (const document of snapshot.documents) {
-    const hash = digest(JSON.stringify(document));
-    hashes.set(document.relativePath, hash);
-    const language = byLanguage.get(document.lang) ?? [];
-    language.push(hash);
-    byLanguage.set(document.lang, language);
+    const links = topicLinks.get(document.lang);
+    const topics = Array.isArray(document.extra.topics)
+      ? document.extra.topics.map(id => links?.get(id))
+      : undefined;
+    hashes.set(document.relativePath, digest(JSON.stringify([document, topics])));
+    if (document.kind === 'section') continue;
+    for (const ancestor of document.ancestors) {
+      const totals = collectionTotals.get(ancestor) ?? { words: 0, minutes: 0 };
+      totals.words += document.wordCount;
+      totals.minutes += document.readingTime;
+      collectionTotals.set(ancestor, totals);
+    }
   }
   const content = (document?: Document) => document && hashes.get(document.relativePath);
+  // Hash what a card renders, in dependency order. A reference may disappear
+  // or resolve to a different translation without the thread itself changing.
+  for (const [source, references] of site.referenceIndex?.referencesByThread ?? []) {
+    const targets = references.map(reference => content(reference?.chosen));
+    hashes.set(source, digest(JSON.stringify([hashes.get(source), targets])));
+  }
+  if (site.config.extra.activity?.enable) {
+    for (const language of site.languages) {
+      const { publicTopics, members } = activityIndex(site, language);
+      for (const topic of publicTopics) {
+        const entries = members.get(topic.extra.id) ?? [];
+        hashes.set(topic.relativePath, digest(JSON.stringify([content(topic), entries.map(content)])));
+      }
+    }
+  }
+
+  // Every chapter shares a navigation tree. Compute it once per language
+  // without invalidating every chapter when only the body of one page changes.
+  const collections = new Map<string, string>();
+  const homePages = new Map<string, string>();
+  for (const language of site.languages) {
+    const documents = snapshot.documents.filter(document => document.lang === language);
+    const navigation = documents
+      .filter(document => document.relativePath.startsWith('collections/'))
+      .map(document => [
+        document.relativePath, document.parent, document.render, document.url, document.title,
+        document.weight, document.description, document.extra.cover, document.extra.global_cover, document.extra.tags,
+      ]);
+    collections.set(language, digest(JSON.stringify(navigation)));
+    homePages.set(language, digest(JSON.stringify(documents.map(document => hashes.get(document.relativePath)))));
+  }
   const routes: Record<string, string> = {};
   for (const { document, items, ...route } of pageRoutes(site)) {
     const url = pathname(route.path);
@@ -79,8 +129,10 @@ function routeHashes(site: Site, snapshot: Publication) {
     const home = route.path === localeHome(route.lang, site);
     const dependencies = [
       settings, route, content(document), items?.map(content), citations?.map(content),
-      neighbors?.newer?.url, neighbors?.older?.url, document?.translations.map(other => other.url),
-      home ? byLanguage.get(route.lang) : undefined,
+      content(neighbors?.newer), content(neighbors?.older), document?.translations.map(other => other.url),
+      route.type.startsWith('collection-') ? collections.get(route.lang) : undefined,
+      route.type === 'collection-detail' && document ? collectionTotals.get(document.relativePath) : undefined,
+      home ? homePages.get(route.lang) : undefined,
     ];
     routes[url] = digest(JSON.stringify(dependencies));
   }
@@ -152,10 +204,24 @@ export async function publishSite({ root = process.cwd(), store, invalidate }: P
       const detail = JSON.stringify({ html, excerpt, toc });
       const bodyKey = 'bodies/' + digest(detail);
       queue(bodyKey, detail);
-      snapshot.documents.push({ ...entry, bodyKey, html: plain(html).slice(0, 300), toc: [] });
+      const preview = escapeHtml(referenceExcerpt(document));
+      snapshot.documents.push({ ...entry, bodyKey, html: plain(html).slice(0, 300), excerpt: preview, toc: [] });
     } else {
       snapshot.documents.push({ ...entry, html, excerpt, toc });
     }
+  }
+
+  // Non-rendering folders organize public chapters, but their own text,
+  // arbitrary metadata and assets must never be sent to the public reader.
+  for (const section of site.sections) {
+    if (section.render || !section.relativePath.startsWith('collections/') || !visibleFolder(section, site)) continue;
+    const { relativePath, lang, parent, title, weight, ancestors } = section;
+    snapshot.documents.push({
+      relativePath, lang, parent, title, weight, ancestors, kind: 'section', render: false,
+      id: relativePath, draft: false, url: '', path: '', slug: '', description: '', transparent: false,
+      body: '', html: '', frontmatter: {}, extra: {}, taxonomies: {}, toc: [], aliases: [], translations: [],
+      wordCount: 0, readingTime: 0, paginateBy: 0,
+    });
   }
 
   function addFile(url: string, key: string) {
