@@ -136,6 +136,18 @@ export class NativeGitEngine implements WorkspaceControl {
     // statusMatrix's filter omits result rows but still descends into excluded directories.
     const files: WorkspaceFiles = Object.create(this.files);
     files.readdir = path => internal(path.slice(this.root.length + 1)) ? Promise.resolve([]) : this.files.readdir(path);
+    if (this.profile.source !== 'local') {
+      // isomorphic-git checks the index again for each tracked file. Studio
+      // serializes writes to its private clone, and this walk never refreshes
+      // the index. Share only that stat for the lifetime of this single walk.
+      const indexPath = this.root + '/.git/index';
+      let indexInfo: ReturnType<WorkspaceFiles['lstat']> | undefined;
+      files.lstat = path => {
+        if (path !== indexPath) return this.files.lstat(path);
+        indexInfo ??= this.files.lstat(path);
+        return indexInfo;
+      };
+    }
     return (await git.statusMatrix({ fs: { promises: files }, dir: this.root, cache, refresh: false, filter: path => !internal(path) }))
       .filter(([, head, worktree, stage]) => head !== worktree || head !== stage);
   }

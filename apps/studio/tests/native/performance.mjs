@@ -369,7 +369,6 @@ const results = [];
 await writeFile(join(output, 'environment.json'), JSON.stringify({
   versions, fixture, os: release(), logicalCores: availableParallelism(), cpu: cpus()[0]?.model,
   webkit: execFileSync('dpkg-query', ['-W', '-f=${Version}', 'libwebkit2gtk-4.1-0'], { encoding: 'utf8' }),
-  softwareRendering: process.env.WEBKIT_DISABLE_COMPOSITING_MODE === '1',
   desktop: { width: 1440, height: 1000, videoFramesPerSecond: 30 },
 }, null, 2));
 
@@ -403,7 +402,10 @@ try {
           });
           assert.equal(document.length, 1, 'The editor did not write the fixture article');
           await command('POST', sid + '/window/rect', { width: 650, height: 900 });
-          await step('more-page', { action: 'click', target: '.mobile-tabbar button[data-destination=more]', ready: 'main h1', readyText: '更多' });
+          await step('more-page', {
+            action: 'click', target: '.mobile-tabbar button[data-destination=more]',
+            ready: '.more-page .more-groups button[data-view=workspace]', readyText: '工作区同步',
+          });
           await call(() => window.scrollTo(0, 0));
         });
         const warm = await session(binary, 'warm', run + '-warm-' + repeat, async ({ step }) => {
