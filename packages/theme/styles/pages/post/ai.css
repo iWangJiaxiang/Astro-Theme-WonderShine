@@ -104,8 +104,13 @@
     line-height: 20px;
 }
 
-.abstract-title .icon.icon-arrow-rotate-right {
-    font-size: 14px;
-    margin-left: 4px;
+#abstract-refresh {
+    padding: 4px;
+    background: transparent;
+    color: inherit;
     cursor: pointer;
+}
+
+#abstract-refresh .icon-arrow-rotate-right {
+    font-size: 14px;
 }

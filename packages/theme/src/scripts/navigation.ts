@@ -77,6 +77,8 @@ document.addEventListener('astro:before-swap', event => {
   if (current.dataset.theme) next.dataset.theme = current.dataset.theme;
   for (const name of ['color-scheme-dark', 'hide-aside']) next.classList.toggle(name, current.classList.contains(name));
   document.dispatchEvent(new Event('pjax:send'));
+  // Each article loads its own summary handler, including custom modes.
+  host.runPostAbstract = undefined;
   host.tocbot?.destroy();
   host.typed?.destroy();
   host.typed = undefined;
@@ -108,7 +110,6 @@ document.addEventListener('astro:before-swap', event => {
   }
 });
 
-let guardedAbstract = false;
 let initializedBody: HTMLElement | undefined;
 document.addEventListener('astro:page-load', () => {
   // A superseded navigation can finish its scripts after the new page is ready.
@@ -120,13 +121,6 @@ document.addEventListener('astro:page-load', () => {
   document.getElementById('loading-box')?.setAttribute('aria-label', document.documentElement.lang.startsWith('zh') ? '页面加载中' : 'Loading page');
   host.$rightside = document.getElementById('rightside');
   previousScroll = scrollY;
-  if (!guardedAbstract && host.runPostAbstract) {
-    const original = host.runPostAbstract;
-    host.runPostAbstract = () => {
-      if (['abstract-content','abstract-tag','abstract-intro','abstract-generate','abstract-recommend','abstract-home','abstract-hide'].every(id => document.getElementById(id))) original();
-    };
-    guardedAbstract = true;
-  }
   host.toRandomPost = async () => {
     let articles = host.ASTRO_ARTICLES;
     if (typeof articles === 'string') {

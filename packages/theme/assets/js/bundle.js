@@ -889,8 +889,9 @@ window.initBlogLazy = runOnce('initBlogLazy')(() => {
     initializePageWidgets();
     if (GLOBAL_CONFIG.isPost) {
         tocFn();
-        // 二维码
-        typeof window.runPostAbstract === 'function' && runPostAbstract()
+        if (GLOBAL_CONFIG.source.postAi.enabled && typeof window.runPostAbstract === 'function') {
+            window.runPostAbstract()
+        }
         setPostDate()
         wjx.qrcodeCreate()
     } else {

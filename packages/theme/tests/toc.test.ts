@@ -55,7 +55,8 @@ test('article and collection reading pages initialize the existing TOC and artic
     const { calls, selector, config } = initializePage(type);
     assert.equal(config.isPost, true, type);
     assert.equal(config.htmlType, 'post', type);
-    assert.deepEqual(calls, ['toc', 'abstract', 'qrcode'], type);
+    const expected = type === 'post' ? ['toc', 'abstract', 'qrcode'] : ['toc', 'qrcode'];
+    assert.deepEqual(calls, expected, type);
     assert.equal(selector, '.post-content', type);
   }
 });
@@ -90,11 +91,98 @@ test('only an enabled external article summary receives its browser key', () => 
   assert.equal(publicConfig('post', 'tianli').source.postAi.keys, key);
 });
 
+test('Tianli waits for consent, restores the author summary and discards late results', async () => {
+  const clicks = new Map<string, () => void | Promise<void>>();
+  const labels = { confirm: 'Send to Tianli?', none: 'No links', loading: 'Loading', failed: 'Unavailable', tianli_intro: 'About Tianli' };
+  const container = {
+    dataset: { labels: JSON.stringify(labels), home: '/en/' },
+    hidden: false,
+    isConnected: true,
+    querySelector: (selector: string) => ({
+      setAttribute() {},
+      addEventListener: (_event: string, click: () => void) => clicks.set(selector, click),
+    }),
+  };
+  const output = {
+    childNodes: ['Author summary'],
+    textContent: '',
+    replaceChildren(...nodes: string[]) { this.textContent = nodes.join(''); },
+  };
+  const document = Object.assign(new EventTarget(), {
+    title: 'Article',
+    getElementById: (id: string) => id === 'abstract-container' ? container : output,
+    querySelector: () => ({ querySelectorAll: () => [{innerText: 'Excerpt https://private.test/'}] }),
+    querySelectorAll: () => [],
+    createElement: () => ({ childElementCount: 0 }),
+    createTextNode: (text: string) => text,
+  });
+  let consent = false;
+  let destination = '';
+  const requests: { signal: AbortSignal; body: string; respond: (response: Response) => void }[] = [];
+  const read = (name: string) => readFileSync(new URL(`../assets/js/abstract/${name}.js`, import.meta.url), 'utf8');
+  runInNewContext(`const window = globalThis;\n${read('local')}\n${read('tianli')}\nrunPostAbstract();`, {
+    document, AbortController, setTimeout, clearTimeout,
+    location: new URL('https://site.test/article/?private=1#secret'),
+    GLOBAL_CONFIG: { source: { postAi: { modeName: 'tianli', keys: 'public' } } },
+    matchMedia: () => ({ matches: true }),
+    pjax: { loadUrl: (path: string) => { destination = path; } },
+    confirm: (message: string) => consent && message === labels.confirm,
+    fetch: (_url: string, options: { signal: AbortSignal; body: string }) => {
+      const { promise, resolve } = Promise.withResolvers<Response>();
+      requests.push({ ...options, respond: resolve });
+      return promise;
+    },
+  });
+  const click = (name: string) => clicks.get('#abstract-' + name)!();
+  assert.equal(output.textContent, 'Author summary');
+  click('intro');
+  assert.equal(output.textContent, labels.tianli_intro);
+  click('recommend');
+  assert.equal(output.textContent, labels.none);
+  await click('generate');
+  assert.equal(requests.length, 0);
+
+  consent = true;
+  const first = click('refresh');
+  assert.equal(requests.length, 1);
+  assert.equal(JSON.parse(requests[0].body).url, 'https://site.test/article/');
+  assert.doesNotMatch(requests[0].body, /private|secret/);
+  click('toggle');
+  assert.equal(requests[0].signal.aborted, true);
+  requests[0].respond(Response.json({ summary: 'Late' }));
+  await first;
+  assert.equal(output.textContent, 'Author summary');
+  await click('generate');
+  assert.equal(output.textContent, 'Author summary');
+  click('toggle');
+  assert.equal(requests.length, 1);
+
+  const failed = click('generate');
+  requests[1].respond(Response.error());
+  await failed;
+  assert.match(output.textContent, /Unavailable.*Author summary/);
+  const success = click('generate');
+  requests[2].respond(Response.json({ summary: 'Generated' }));
+  await success;
+  assert.equal(output.textContent, 'Generated');
+  click('home');
+  assert.equal(destination, '/en/');
+
+  const pending = click('generate');
+  document.dispatchEvent(new Event('pjax:send'));
+  assert.equal(requests[3].signal.aborted, true);
+  requests[3].respond(Response.json({ summary: 'Stale' }));
+  await pending;
+  assert.equal(output.textContent, 'Loading');
+  click('hide');
+  assert.equal(container.hidden, true);
+});
+
 test('missing TOC library, omitted widget and heading-free chapters preserve subsequent initialization', () => {
   for (const options of [{ library: false }, { card: false }]) {
-    assert.deepEqual(initializePage('collection-content', options).calls, ['abstract', 'qrcode']);
+    assert.deepEqual(initializePage('collection-content', options).calls, ['qrcode']);
   }
-  assert.deepEqual(initializePage('collection-content', { headings: 0 }).calls, ['remove-toc', 'abstract', 'qrcode']);
+  assert.deepEqual(initializePage('collection-content', { headings: 0 }).calls, ['remove-toc', 'qrcode']);
 });
 
 test('theme document classes remain independent from route-specific behavior', () => {

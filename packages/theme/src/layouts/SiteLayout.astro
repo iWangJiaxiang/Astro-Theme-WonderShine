@@ -35,6 +35,7 @@ const alternates = indexable ? searchAlternates(site, route) : [];
 const clientConfig = browserConfig(site, lang, route.type, title, stylesheets['/dist/css/fancybox.css'], config);
 const { htmlType, isPost } = clientConfig;
 const abstract = clientConfig.source.postAi;
+const abstractScript = abstract.modeName === 'tianli' ? 'local' : abstract.modeName;
 const safeJSON=(value:unknown)=>JSON.stringify(value).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
 const themeColors=`[data-theme=light]{--wjx-theme:${e.style.theme_light_skin};--wjx-theme-op:${e.style.theme_light_skin}23;--wjx-theme-op-deep:${e.style.theme_light_skin}dd;--wjx-theme-none:${e.style.theme_light_skin}00}[data-theme=dark]{--wjx-theme:${e.style.theme_dark_skin};--wjx-theme-op:${e.style.theme_dark_skin}23;--wjx-theme-op-deep:${e.style.theme_dark_skin}dd;--wjx-theme-none:${e.style.theme_dark_skin}00}:root{--wjx-main:var(--wjx-theme)!important;--wjx-main-op:var(--wjx-theme-op)!important;--wjx-main-op-deep:var(--wjx-theme-op-deep)!important;--wjx-main-none:var(--wjx-theme-none)!important}`;
 // Accept family names and fallback lists, never arbitrary CSS or a closing style tag.
@@ -181,7 +182,8 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   {hasToc&&<script is:inline defer src="/libs/tocbot/4.18.2/tocbot.min.js"/>}
   <script is:inline defer src="/js/main.js"/>
   {e.tool.right_menu?.enable&&<script is:inline defer src="/js/rightmenu.js"/>}
-  {abstract.enabled && <script is:inline defer src={`/js/abstract/${abstract.modeName}.js`}/>}
+  {abstract.enabled && abstract.modeName === 'tianli' && <script is:inline defer src="/js/abstract/tianli.js"/>}
+  {abstract.enabled && <script is:inline defer data-astro-rerun src={`/js/abstract/${abstractScript}.js`}/>}
   <script is:inline defer src="/js/bundle.js"/>
   {e.style.translate?.enable&&<script is:inline defer src="/js/tw_cn.js"/>}
   <script is:inline defer src="/js/i18n.js"/>
