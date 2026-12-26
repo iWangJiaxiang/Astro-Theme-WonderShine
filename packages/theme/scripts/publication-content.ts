@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parse } from 'smol-toml';
-import { readSiteIndex, renderSite, mergeData } from '../src/lib/content';
+import { readSiteIndex, renderSite } from '../src/lib/content';
 import { readFriends } from '../src/lib/friends';
 import { renderMarkdown } from '../src/lib/markdown';
 import { themePath } from '../src/lib/theme-paths';
@@ -34,7 +34,7 @@ export async function publicContent(root: string) {
     document.translations = document.translations.filter(other => publicSources.has(other.relativePath));
   }
   site.documents = index.visible.filter(document => document.kind !== 'section');
-  // Preserve non-rendering sections for explicitly enabled feeds only.
+  // Keep sections for explicitly enabled feeds and the public chapter hierarchy.
   const cacheFile = path.join(root, '.astro/wondershine/markdown.json');
   const previous = await cachedBodies(cacheFile);
   const next: Record<string, CachedBody> = {};
@@ -68,13 +68,15 @@ export async function publicContent(root: string) {
 }
 
 export async function publicationSettings(site: Site) {
-  const publication: NonNullable<Site['publication']> = { catalogs: {}, friends: {} };
+  const publication: NonNullable<Site['publication']> = { catalogs: {}, customCatalogs: {}, friends: {} };
   const paths = site.config.extra.i18n ?? {};
   for (const kind of ['theme', 'activity']) {
     const bundled = parse(await readFile(themePath('locales', kind + '.toml'), 'utf8'));
     const override = kind === 'theme' ? paths.catalog_path : paths.activity_catalog_path;
-    const custom = override ? parse(await readFile(path.resolve(site.root, override), 'utf8')) : {};
-    publication.catalogs[kind] = mergeData(bundled, custom);
+    publication.catalogs[kind] = bundled;
+    if (override && publication.customCatalogs) {
+      publication.customCatalogs[kind] = parse(await readFile(path.resolve(site.root, override), 'utf8'));
+    }
   }
   for (const lang of site.languages) {
     const friends = readFriends(site.root, lang);

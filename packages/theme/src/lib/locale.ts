@@ -56,7 +56,10 @@ export function t(key: string, lang: string, site?: Site, kind = 'theme', count?
   // Framework attribution follows the actual renderer after migration.
   if (key === 'built_with') return lang.startsWith('zh') ? '本站及主题基于 Astro 构建' : 'Built with Astro';
   const overridePath = kind === 'theme' ? config.extra?.i18n?.catalog_path : config.extra?.i18n?.activity_catalog_path;
-  const custom = !site?.publication && overridePath ? readToml(resolve(site?.root || '.', overridePath)) : {};
+  // A custom generic label takes precedence even over a bundled singular form.
+  const custom = site?.publication
+    ? site.publication.customCatalogs?.[kind] ?? {}
+    : overridePath ? readToml(resolve(site?.root || '.', overridePath)) : {};
   const bundled = site?.publication ? site.publication.catalogs[kind] ?? {} : readToml(themePath('locales', kind + '.toml'));
   for (const code of [lang, lang.startsWith('zh') ? 'zh' : 'en', 'en']) {
     const label = custom[code]?.[form] ?? custom[code]?.[key] ?? bundled[code]?.[form] ?? bundled[code]?.[key];
