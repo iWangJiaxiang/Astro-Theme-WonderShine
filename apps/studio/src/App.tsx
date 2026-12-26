@@ -119,6 +119,12 @@ function App(props: Props) {
     [data, setData] = useState<Bootstrap | null>(null),
     [error, setError] = useState<Message>(''),
     [view, setView] = useState('home');
+  // A new login or transport must establish its own draft scope. Refreshing
+  // credentials for the same identity must keep the current editor mounted.
+  const [savingSession, setSavingSession] = useState<{ identity: number; transport: number }>();
+  const savingReady = savingSession?.identity === identityEpoch.value &&
+    savingSession.transport === apiTransportGeneration.value;
+  const threadOwner = savingReady ? saveContext.value.threadOwner : '';
   const dirty = useRef(false);
   // Capture before the shell becomes inert, including focus inside portalled dialogs.
   const reauthenticationFocus = useRef<HTMLElement | null>(null);
@@ -300,6 +306,7 @@ function App(props: Props) {
         String(result.site.base_url || ''),
         scopeThreadDrafts(`${session.value?.identity.method}:${session.value?.identity.id}`, result.saveScope),
       );
+      setSavingSession({ identity: identityEpoch.value, transport: apiTransportGeneration.value });
       setData(result);
     } catch (e) {
       if (isCurrent()) setError(errorMessage(e));
@@ -1037,7 +1044,9 @@ function App(props: Props) {
                       viewId={document?.editorKey ?? document?.path ?? (view === 'collection' ? collectionFolder : view)}
                       mode={document?.mode ?? 'section'}
                     >
-                      {document?.mode === 'detail' ? (
+                      {!savingReady && (document || view === 'thread' || view === 'media-cleanup' || view === 'photo-optimize') ? (
+                        loadingSite && <LoadingState label="正在加载站点…" layout="text" />
+                      ) : document?.mode === 'detail' ? (
                         <ThreadDetail
                           ref={attachEditor}
                           key={`detail:${document.path}`}
@@ -1069,8 +1078,8 @@ function App(props: Props) {
                         </section>
                       ) : view === 'home' ? (
                         <Dashboard
-                          key={JSON.stringify([session.value.identity.method, session.value.identity.id])}
-                          identity={saveContext.value.threadOwner}
+                          key={threadOwner}
+                          identity={threadOwner}
                           deferComposer={hasGitDashboard}
                           recent={dashboardArticles}
                           timeZone={data?.contentLanguages?.timezone}
@@ -1084,7 +1093,7 @@ function App(props: Props) {
                           ready={articlesReady}
                           cached={showingPreview}
                           mobile={mobileNavigation}
-                          blocked={reauthentication.value}
+                          blocked={reauthentication.value || !savingReady}
                           onNavigate={navigate}
                           onCreate={(kind) => {
                             if (kind === 'article') {
@@ -1103,7 +1112,7 @@ function App(props: Props) {
                             )
                           }
                         >
-                          <ThreadComposer
+                          {savingReady && <ThreadComposer
                             ref={attachEditor}
                             onDirty={(value) => {
                               dirty.current = value;
@@ -1111,7 +1120,7 @@ function App(props: Props) {
                             onSaved={() => {
                               void loadArticles();
                             }}
-                          />
+                          />}
                         </Dashboard>
                       ) : view === 'thread' || view === 'topic' ? (
                         <LocalizedContentLibrary

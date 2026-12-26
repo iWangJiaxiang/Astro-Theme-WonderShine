@@ -47,6 +47,7 @@ export async function checkLoading({ browser, origin, screenshots }) {
     await Promise.all([page.goto(origin, { waitUntil: 'domcontentloaded' }), initialReads]);
     await page.waitForSelector('.home-grid .loading-panel');
     assert.equal(pending.size, 2, 'bootstrap and content start in parallel');
+    assert.equal(await page.$('.thread-composer'), null, 'the dashboard must wait for the current draft owner');
     const counts = await page.$$eval('.stat-card strong', nodes => nodes.map(node => node.textContent));
     assert.ok(counts.length > 0 && counts.every(value => value === '—'), 'all content counts remain placeholders until loaded');
     assert.equal(await page.$('.home-grid .empty-state'), null, 'loading is not an empty library');
@@ -71,6 +72,8 @@ export async function checkLoading({ browser, origin, screenshots }) {
     // Content invalidation already aborts older fetches: leave their obsolete
     // interception IDs alone. Bootstrap is not aborted, so release every generation.
     // Only the last content request is live; its interception failures must propagate.
+    // A scoped editor can start its own read after the dashboard request fails.
+    failContent = true;
     await Promise.all(heldBootstrap.map(request => request.continue()));
     const currentContent = heldContent.at(-1);
     const [initialFailure] = await Promise.all([
@@ -84,7 +87,8 @@ export async function checkLoading({ browser, origin, screenshots }) {
     assert.equal(await page.$('.home-grid .empty-state'), null, 'failure must not claim there is no content');
     // Exercise another live 502 through the original forced workspace retry,
     // then recover through the same manual retry path.
-    failContent = true;
+    const optionsError = '.thread-composer .metadata-card > .notice.error';
+    await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('选项载入失败：请求失败，请稍后再试'), {}, optionsError);
     const [failedRetry] = await Promise.all([
       page.waitForResponse(response => response.url() === origin + '/api/content?refresh=1'),
       page.click(workspaceRetry),
@@ -105,8 +109,7 @@ export async function checkLoading({ browser, origin, screenshots }) {
     // Editor options own their failed read; refreshing dashboard counts does not
     // reload them. The notice remains in the collapsed publishing-settings DOM.
     await expandQuickThread(page);
-    const optionsError = '.thread-composer .metadata-card > .notice.error';
-    await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('选项载入失败：连接已更换，请重试'), {}, optionsError);
+    assert.ok(await page.$(optionsError), 'refreshing dashboard counts preserves the editor option error');
     await page.click('.thread-composer .composer-tools > .composer-more[aria-expanded="false"]');
     await page.waitForSelector(optionsError + ' > button:not([aria-haspopup]):not(.toast-dismiss)', { visible: true });
     const [optionsContent, optionsTaxonomies] = await Promise.all([
