@@ -181,7 +181,7 @@ async function captureVariantFlows(primaryPage, capture) {
     await page.locator('.language-version-bar > button[aria-expanded]').click();
     await page.select('.language-target select', 'zh-CN');
     await page.locator('.language-version-create button.secondary').click();
-    await page.waitForFunction(path => document.querySelector('.path-label')?.textContent === path, {}, path);
+    await page.waitForFunction(() => document.querySelector('.language-select select')?.value === 'zh-CN');
     await page.waitForFunction(value => document.querySelector('.markdown-source')?.value === value, {}, original);
     assert.equal(manualCopies, 1);
     await shot('article-manual-translation');
