@@ -122,8 +122,8 @@ function App(props: Props) {
   // A new login or transport must establish its own draft scope. Refreshing
   // credentials for the same identity must keep the current editor mounted.
   const [savingSession, setSavingSession] = useState<{ identity: number; transport: number }>();
-  const savingReady = savingSession?.identity === identityEpoch.value &&
-    savingSession.transport === apiTransportGeneration.value;
+  const sameIdentity = savingSession?.identity === identityEpoch.value;
+  const savingReady = sameIdentity && savingSession.transport === apiTransportGeneration.value;
   const threadOwner = savingReady ? saveContext.value.threadOwner : '';
   const dirty = useRef(false);
   // Capture before the shell becomes inert, including focus inside portalled dialogs.
@@ -852,6 +852,13 @@ function App(props: Props) {
       window.removeEventListener('studio:before-install', protect);
     };
   }, []);
+  // Mounted settings handle a transport reset themselves, including an exit
+  // that preserves dirty text. Draft readers need the new workspace first.
+  const readsDrafts = document
+    ? document.path.startsWith('content/threads/')
+    : ['thread', 'media', 'media-cleanup', 'photo-optimize', 'cover-generator'].includes(view);
+  const needsWorkspace = Boolean(document) || !['home', 'more', 'help', 'appearance'].includes(view);
+  const waitingForOwner = (!sameIdentity && needsWorkspace) || (!savingReady && readsDrafts);
   const mobileHome = mobileNavigation && view === 'home' && !document;
   const mobilePublish = mobileHome && data?.workspace && data.workspaceCanSync !== false;
   function refreshAction() {
@@ -1044,7 +1051,7 @@ function App(props: Props) {
                       viewId={document?.editorKey ?? document?.path ?? (view === 'collection' ? collectionFolder : view)}
                       mode={document?.mode ?? 'section'}
                     >
-                      {!savingReady && (document || view === 'thread' || view === 'media-cleanup' || view === 'photo-optimize') ? (
+                      {waitingForOwner ? (
                         loadingSite && <LoadingState label="正在加载站点…" layout="text" />
                       ) : document?.mode === 'detail' ? (
                         <ThreadDetail
