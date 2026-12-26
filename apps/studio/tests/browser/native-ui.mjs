@@ -1202,7 +1202,16 @@ try {
   execFileSync('git', ['-C', phoneRepo, 'add', syncArticle]);
   execFileSync('git', ['-C', phoneRepo, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.org', 'commit', '-m', 'Quick sync fixture']);
   assert.equal(await page.$$eval('.topbar .navigation-refresh', buttons => buttons.length), 1);
-  await page.locator('.topbar .navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]').click();
+  const quickSyncButton = '.topbar .navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]';
+  const currentRemoteCommit = () => execFileSync('git', [...remoteArgs, 'rev-parse', 'release/blog']).toString().trim();
+  const beforeQuickSync = currentRemoteCommit();
+  await page.locator(quickSyncButton).click();
+  await page.waitForFunction(() => document.querySelector('.quick-sync-progress')?.textContent.includes('请确认仓库可见性'));
+  await click('稍后');
+  await page.waitForSelector('.quick-sync-progress', { hidden: true });
+  assert.equal(currentRemoteCommit(), beforeQuickSync, 'Deferring first sync must not publish the local commit');
+  await page.locator(quickSyncButton).click();
+  await click('确认同步');
   await waitForToast('分支已同步');
   assert.equal(execFileSync('git', [...remoteArgs, 'log', '-1', '--format=%s', 'release/blog']).toString().trim(), 'Quick sync fixture');
   await page.waitForSelector('.quick-sync-progress', { hidden: true });
@@ -1317,6 +1326,9 @@ try {
     await finishReauthorization();
     assert.notEqual(remoteHead(), 'CNB quick sync after reauthorization', 'Signing in alone does not push');
     await click('重试同步');
+    await page.waitForFunction(() => document.querySelector('.quick-sync-progress')?.textContent.includes('请确认仓库可见性'));
+    assert.notEqual(remoteHead(), 'CNB quick sync after reauthorization', 'The new workspace still requires first push approval');
+    await click('确认同步');
     await waitForToast('分支已同步');
     assert.equal(remoteHead(), 'CNB quick sync after reauthorization');
     const authLog = await fs.readFile(debugPath, 'utf8');

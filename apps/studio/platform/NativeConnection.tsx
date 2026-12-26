@@ -559,11 +559,6 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
           )}
           {showForm && connection !== 'create' && (
             <>
-              {connection === 'clone' && !folderAvailable && !existing && (
-                <p className="connection-storage-note muted small">
-                  {t('还没有博客？先在桌面 App 或本地 Web 版建站并推送，再到这里下载。')}
-                </p>
-              )}
               {connection === 'clone' && (!accountRepository || error) && (
                 <AccountLogin disabled={busy} onSelect={openAccountRepository} />
               )}
@@ -646,6 +641,11 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
                             autoCapitalize="none"
                             spellCheck={false}
                           />
+                          {!folderAvailable && !existing && (
+                            <small className="muted">
+                              {t('还没有博客？先在桌面 App 或本地 Web 版建站并推送，再到这里下载。')}
+                            </small>
+                          )}
                         </label>
                       )}
                       {(!local || profile.localPath) && (

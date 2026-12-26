@@ -35,7 +35,7 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
   }
 }
 
-.connection-storage-note { margin: 20px 0 0; }
+.connection-url small { line-height: 1.5; }
 .workspace-panel .workspace-sync-card { padding: 28px; }
 /* Keep the heading from covering fields during reverse keyboard navigation. */
 .settings-page.workspace-panel > .page-heading { position: static; }
@@ -225,7 +225,8 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
 }
 @media (max-width: 410px) {
   .connection-brand .brand-mark { width: 32px; height: 32px; margin-top: 6px; }
-  .connection-about > summary { padding-inline-start: 40px; font-size: .8125rem; }
+  .connection-about > summary { padding-inline-start: 40px; font-size: .8125rem; max-width: 100%; }
+  .connection-brand .language-switcher { grid-area: 2 / 1 / 3 / -1; justify-self: start; }
   .connection-modes .ws-action { font-size: .8125rem; }
 }
 @media (max-width: 370px) {

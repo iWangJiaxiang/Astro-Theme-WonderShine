@@ -66,6 +66,8 @@ export const english: Record<string, string> = {
   "缺少 package.json，请核对源码目录或构建仓库": "Missing package.json. Check your source directory or build repository.",
   "依赖锁文件 package-lock.json": "Dependency lockfile (package-lock.json)",
   "首次上线检查": "First launch checklist",
+  "更多建站操作": "More setup tasks",
+  "发表首篇文章后，再核对上线结果。": "Publish your first post before confirming the launch.",
   "已检查": "Checked",
   "无法读取检查结果。请检查连接和站点配置后重试。": "Could not read the checklist. Check the connection and site settings, then try again.",
   "前往": "Open",

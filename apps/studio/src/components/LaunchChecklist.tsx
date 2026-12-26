@@ -117,7 +117,14 @@ export default function LaunchChecklist({ owner, workspace, onNavigate }: Props)
           {review.dependencies === 'no-lock' && <p>{t('新建站点请在博客目录运行 npm run theme:install，并把锁文件提交到 Git。')}</p>}
           {!!review.errors && <p role="alert">{t('有 {count} 个条目无法读取，请到内容列表修复。', { count: review.errors })}</p>}
           <p>{t('仓库中有 {count} 份草稿。公开源码会暴露历史记录，public 下未引用的图片也可能上线。', { count: review.drafts })}</p>
-          {review.address && <LaunchConfirmation key={review.address} owner={owner} address={review.address} />}
+          {review.address && (review.publicArticles > 0 ? (
+            <LaunchConfirmation key={review.address} owner={owner} address={review.address} />
+          ) : (
+            <div className="row">
+              <StudioResources links={[{ label: t('访问主站'), url: review.address }]} />
+              <span>{t('发表首篇文章后，再核对上线结果。')}</span>
+            </div>
+          ))}
         </>
       )}
       {workspace && (

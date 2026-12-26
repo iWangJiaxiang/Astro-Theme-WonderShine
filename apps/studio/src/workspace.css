@@ -464,6 +464,8 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
 .guide-deploy .studio-resources { justify-content: flex-start; margin-top: 4px; }
 .guide-deploy .field, .guide-deploy [role="status"]:not(:empty) { display: grid; margin-top: 10px; }
 .guide-deploy textarea { user-select: text; }
+.getting-started .guide-steps + .row { flex-wrap: wrap; gap: 8px 16px; }
+.guide-publish { scroll-margin-block-start: 80px; }
 .blog-tools strong { display: block; margin-top: 16px; }
 .blog-tools .field { margin-bottom: 8px; }
 .guide-deploy .field :is(input, select) { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
@@ -476,3 +478,9 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
 .launch-review p { margin: 8px 0; line-height: 1.6; }
 .launch-review .form-switch { margin-block: 10px; }
 .launch-review .studio-resources { justify-content: start; margin: 0; }
+@media (max-width: 410px) {
+  .launch-review li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding-block: 6px; }
+  .launch-review li > :first-child { justify-self: start; }
+  .launch-review li > :nth-child(2) { grid-column: 1; }
+  .launch-review li > button { grid-area: 1 / 2 / 3 / 3; }
+}

@@ -82,6 +82,8 @@ function Guide(props: Props & { owner: string }) {
   const t = useTranslation();
   const storageKey = 'studio-guide:v2:' + props.owner;
   const [showingSteps, setShowingSteps] = useState(false);
+  const [showingMore, setShowingMore] = useState(false);
+  const deployment = useRef<HTMLDivElement>(null);
   const [dismissed, setDismissed] = useState(() => {
     try {
       return localStorage.getItem(storageKey) === 'dismissed' ||
@@ -205,15 +207,9 @@ function Guide(props: Props & { owner: string }) {
       {props.mode && needsAddress && (props.expanded || showingSteps || props.siteAddress === pendingSiteAddress) && (
         <p className="notice">{t('正式网址待设置。确定托管地址后，打开「站点信息」替换占位网址，再构建发布。')}</p>
       )}
-      {props.expanded && props.mode && (
-        <LaunchChecklist key={props.siteAddress} owner={props.owner} workspace={props.workspace} onNavigate={props.onNavigate} />
-      )}
-      {!props.expanded && showingSteps && (
-        <Action onClick={() => props.onNavigate?.('help')}>{t('首次上线检查')}</Action>
-      )}
       {props.expanded || showingSteps ? (
         <div className="guide-steps">
-          {steps.map((step) => (
+          {(showingMore ? steps : steps.slice(0, 3)).map((step) => (
             <button
               key={step.view}
               type="button"
@@ -232,8 +228,25 @@ function Guide(props: Props & { owner: string }) {
           ))}
         </div>
       ) : null}
+      {(props.expanded || showingSteps) && (
+        <div className="row">
+          <Action onClick={() => {
+            deployment.current?.focus({ preventScroll: true });
+            deployment.current?.scrollIntoView({ block: 'start' });
+          }}>{t('用 AI 完成首次部署')}</Action>
+          {!props.expanded && (
+            <Action onClick={() => props.onNavigate?.('help')}>{t('首次上线检查')}</Action>
+          )}
+          <ContentGroupToggle expanded={showingMore} onClick={() => setShowingMore(!showingMore)}>
+            {t('更多建站操作')}
+          </ContentGroupToggle>
+        </div>
+      )}
+      {props.expanded && props.mode && (
+        <LaunchChecklist key={props.siteAddress} owner={props.owner} workspace={props.workspace} onNavigate={props.onNavigate} />
+      )}
       {props.expanded || showingSteps ? (
-        <div className="guide-publish">
+        <div className="guide-publish" ref={deployment} tabIndex={-1}>
           <strong>{t('保存之后，如何上线？')}</strong>
           <p>{t(publishHelp)}</p>
           <p>

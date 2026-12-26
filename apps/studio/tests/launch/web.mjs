@@ -59,11 +59,30 @@ test('a packaged Web server creates a blog, supports offline prompt copy and reo
   await page.waitForSelector('.launch-review li');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.match(await readFile(join(root, 'config.toml'), 'utf8'), /Summer reading/);
+  assert.equal(await page.$('.launch-review [role=switch]'), null, 'An empty site cannot confirm its first published article');
+  const saved = await page.evaluate(async () => {
+    const session = await fetch('/api/auth/session').then(response => response.json());
+    const response = await fetch('/api/document', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrf },
+      body: JSON.stringify({
+        path: 'content/articles/first/index.md', revision: null, body: 'My first post',
+        changes: { title: 'First post', draft: false, date: '2020-01-01' },
+      }),
+    });
+    return response.status;
+  });
+  assert.equal(saved, 200);
+  await page.click('.launch-review h2 + button');
+  await page.waitForSelector('.launch-review [role=switch]');
+  await page.click('.guide-steps + .row button');
+  assert.equal(await page.evaluate(() => document.activeElement.classList.contains('guide-publish')), true);
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   await page.click('.guide-publish .guide-deploy button');
   await page.waitForSelector('.guide-deploy textarea');
   assert.match(await page.$eval('.guide-deploy textarea', field => field.value), /GitHub Pages/);
   await page.click('.launch-review [role=switch]');
+  await page.waitForSelector('.launch-review [role=switch][aria-checked=true]');
   await mkdir(join(studio, 'test-results'), { recursive: true });
   await page.screenshot({ path: join(studio, 'test-results/first-blog-web.png'), fullPage: true });
   await page.reload({ waitUntil: 'networkidle0' });
