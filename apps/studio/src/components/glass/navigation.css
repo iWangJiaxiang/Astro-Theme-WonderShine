@@ -388,6 +388,12 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
     padding-block: 2px;
     line-height: 1.2;
   }
+  /* Allow two touch targets for the save label and one for the mode menu.
+     Extra horizontal padding on longer labels would push the title off center. */
+  .topbar .page-actions .save-button-main:where(:not(:only-child)) {
+    max-width: calc(2 * var(--bar-target));
+    padding-inline: var(--bar-padding);
+  }
   .topbar .save-mode-label:lang(en) { display: none; }
 }
 @media (max-width: 389px) {

@@ -413,10 +413,11 @@
   background: transparent;
 }
 /* Keep one visible focus ring on the field that receives keyboard input. */
-.login-panel .rt-TextFieldRoot:has(.rt-TextFieldInput:focus-visible) {
+.login-panel .rt-TextFieldRoot:has(.rt-TextFieldInput:focus-visible),
+.ws-search.rt-TextFieldRoot:has(.rt-TextFieldInput:focus-visible) {
   outline: none;
 }
-.login-panel .rt-TextFieldInput:focus-visible {
+:is(.login-panel, .ws-search) .rt-TextFieldInput:focus-visible {
   outline: var(--studio-focus-ring);
   outline-offset: -2px;
 }

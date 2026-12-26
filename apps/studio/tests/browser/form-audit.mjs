@@ -183,6 +183,9 @@ async function auditForms() {
        try {
          const {capturePageKeyboard} = await import('./ux-page-keyboard.mjs');
          evidence.keyboard = await capturePageKeyboard(page);
+         for (const issue of evidence.keyboard.issues) {
+           issues.push({ type: 'keyboard-navigation', message: issue });
+         }
        } catch (error) { issues.push({type:'keyboard-navigation', message:error.message}); }
      }
      records.push({name, width, height, issues, ...evidence});

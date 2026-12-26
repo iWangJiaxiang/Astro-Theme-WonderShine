@@ -2,7 +2,10 @@ import { expandQuickThread } from './dashboard-actions.mjs';
 import assert from 'node:assert/strict';
 
 export async function checkLoading({ browser, origin, screenshots }) {
-  const page = await browser.newPage();
+  // Reference edits can leave a recovery draft. Share only the signed-in session
+  // with the launch checks, never their local storage.
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
   const pending = new Map();
   let holdInitial = true, failContent = false, failDocument = false;
   const requests = [], responses = [], failures = [], pageErrors = [];
@@ -27,6 +30,9 @@ export async function checkLoading({ browser, origin, screenshots }) {
   });
   page.on('pageerror', error => pageErrors.push(error.message));
   try {
+    const hostname = new URL(origin).hostname;
+    const cookies = await browser.defaultBrowserContext().cookies();
+    await context.setCookie(...cookies.filter(cookie => cookie.domain === hostname));
     await page.evaluateOnNewDocument(() => localStorage.setItem('studio-language', 'zh-CN'));
     await page.setViewport({ width: 1280, height: 900 });
     await page.setRequestInterception(true);
@@ -199,6 +205,6 @@ export async function checkLoading({ browser, origin, screenshots }) {
     throw error;
   } finally {
     for (const requests of pending.values()) for (const request of requests) await request.abort().catch(() => {});
-    await page.close();
+    await context.close();
   }
 }

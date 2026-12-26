@@ -98,6 +98,8 @@ async function checkWorkspaceLayout(page, screenshots) {
         const card = rect('.stat-card');
         const modesVisible = !!document.querySelector('.composer-mode-tabs')?.getClientRects().length;
         const bar = rect('.mobile-tabbar');
+        const quickThread = document.querySelector('[data-quick-thread][aria-expanded="false"]:enabled');
+        const action = quickThread?.getBoundingClientRect();
         const overflow = [...document.querySelectorAll('.topbar :is(button, select, a), .composer-tools :is(button, select)')]
           .filter(node => node.getClientRects().length)
           .some(node => node.getBoundingClientRect().right > innerWidth + 1 || node.getBoundingClientRect().left < 0);
@@ -106,7 +108,7 @@ async function checkWorkspaceLayout(page, screenshots) {
           docked: Math.abs(bar.bottom - innerHeight) < 1 && bar.width === innerWidth,
           barHeight: bar.height,
           headerHeight: topbar.height,
-          primaryAboveNavigation: rect('.composer-send').bottom <= bar.top,
+          primaryAboveNavigation: Boolean(action && action.height > 0 && action.top >= 0 && action.bottom <= bar.top),
           modesVisible,
           cardWidth: card.width,
         };
