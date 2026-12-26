@@ -302,6 +302,16 @@ async function session(binary, kind, tag, body) {
     await command('POST', sid + '/timeouts', { script: 65_000 });
     const call = (fn, ...args) => command('POST', sid + '/execute/sync', { script: 'return (' + fn + ')(...arguments)', args });
     async function step(name, input) {
+      console.log('Starting', tag, name);
+      if (name === 'article-list') {
+        if (process.env.DIAGNOSTIC === 'wait') await delay(10000);
+        if (process.env.DIAGNOSTIC === 'motion') await call(() => document.documentElement.style.setProperty('--studio-page-transition', ' '));
+        console.log(await call(() => ({
+          agent: navigator.userAgent,
+          motion: getComputedStyle(document.documentElement).getPropertyValue('--studio-page-transition'),
+          links: Array.from(document.querySelectorAll('#studio-navigation button'), item => item.textContent).slice(0,12),
+        })));
+      }
       const result = await command('POST', sid + '/execute/async', { script: '(' + measure + ')(...arguments)', args: [{ name, ...input }] });
       assert.ok(!result.error, result.error);
       console.log(tag, name, result.ms + ' ms');

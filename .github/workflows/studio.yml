@@ -148,6 +148,10 @@ jobs:
           script: python3 apps/studio/tests/native/released-upgrade.py
   native-performance:
     if: github.event_name == 'workflow_dispatch' && inputs.performance_runs != '' && inputs.upgrade_run == ''
+    strategy:
+      fail-fast: false
+      matrix:
+        diagnostic: [wait, motion, jit]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:
@@ -188,16 +192,19 @@ jobs:
           STUDIO_PERFORMANCE_RUNS: ${{ inputs.performance_runs }}
           WEBKIT_DISABLE_DMABUF_RENDERER: '1'
           # Xvfb has no DRI3 device. Use WebKit's software rendering path for both runs.
-          WEBKIT_DISABLE_COMPOSITING_MODE: '1'
+          DIAGNOSTIC: ${{ matrix.diagnostic }}
         run: |
           xvfb-run -a -s '-screen 0 1440x1000x24' dbus-run-session -- bash -e -c '
             openbox > temp/openbox.log 2>&1 &
+            if [[ "$DIAGNOSTIC" == jit ]]; then export JSC_useJIT=false; fi
             node apps/studio/tests/native/performance.mjs
           '
+      - if: failure()
+        run: sudo journalctl -k --since "5 min ago" | grep -Ei 'WebKit|wondershine|segfault|out of memory' | tail -30 || true
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: studio-native-performance
+          name: studio-native-performance-${{ matrix.diagnostic }}
           path: |
             temp/studio-native-performance/
             temp/openbox.log
