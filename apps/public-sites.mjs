@@ -1,4 +1,4 @@
-export const repository = 'https://github.com/iWangJiaxiang/Astro-Theme-WonderShine';
+export const repository = 'https://github.com/iWangJiaxiang/WonderShine';
 
 function siteRoot(value) {
   const developing = process.env.NODE_ENV === 'development' || process.env.npm_lifecycle_event === 'predev';
@@ -13,12 +13,18 @@ function siteRoot(value) {
   return value.replace(/\/+$/, '') + '/';
 }
 
-// Host both builds under one origin by default, or supply independent HTTPS roots.
-export const websiteRoot = siteRoot(process.env.WEBSITE_URL || '/');
-export const docsRoot = siteRoot(process.env.DOCS_URL || websiteRoot + 'docs/');
-
-export function siteOptions(root) {
+function siteOptions(root) {
   if (root.startsWith('/')) return { base: root };
   const url = new URL(root);
   return { site: url.origin, base: url.pathname };
 }
+
+const websiteUrl = siteRoot(process.env.WEBSITE_URL || '/');
+const docsUrl = siteRoot(process.env.DOCS_URL || websiteUrl + 'docs/');
+export const websiteOptions = siteOptions(websiteUrl);
+export const docsOptions = siteOptions(docsUrl);
+
+// Keep canonical URLs in Astro, but let previews follow same-origin links locally.
+const sameOrigin = websiteOptions.site === docsOptions.site;
+export const websiteRoot = sameOrigin ? websiteOptions.base : websiteUrl;
+export const docsRoot = sameOrigin ? docsOptions.base : docsUrl;

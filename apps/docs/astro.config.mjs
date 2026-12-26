@@ -1,11 +1,11 @@
 import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
-import { docsRoot, repository, siteOptions } from '../public-sites.mjs';
+import { docsOptions, repository } from '../public-sites.mjs';
 import { groups, guideLinks } from './guides.mjs';
 
 export default defineConfig({
-  ...siteOptions(docsRoot),
+  ...docsOptions,
   trailingSlash: 'always',
   markdown: { processor: unified({ remarkPlugins: [guideLinks] }) },
   integrations: [
