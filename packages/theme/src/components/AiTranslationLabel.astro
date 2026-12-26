@@ -1,5 +1,5 @@
 ---
-import { t } from '../lib/locale';
+import { aiTranslationLabel } from '../lib/locale';
 import type { Document, Site } from '../lib/types';
 import LanguageIcon from './LanguageIcon.astro';
 
@@ -10,11 +10,7 @@ interface Props {
 }
 
 const { document, site, lang } = Astro.props;
-const unreviewed = document.extra.ai_translation === true && document.extra.translation_reviewed === false;
-const label = t('ai_translation', lang, site, 'activity');
-const text = unreviewed
-  ? t('ai_translation_unreviewed', lang, site, 'activity').replace('{label}', () => label)
-  : label;
+const { text, unreviewed } = aiTranslationLabel(document, lang, site);
 ---
 <span class:list={['ai-translation-label', { 'ai-translation-label--unreviewed': unreviewed }]}>
   <LanguageIcon/>

@@ -51,7 +51,7 @@ function serverSource(root, options) {
 export default function wondershine(options = {}) {
   const mode = options.mode ?? 'static';
   if (!['static', 'server'].includes(mode)) throw new Error('Expected WonderShine mode static or server');
-  let root, files, user, publicDir, timer, closed = false, refresh = Promise.resolve();
+  let root, files, user, publicDir, timer;
   let stylesheets = {};
   const stylesheetModule = {
     name: 'wondershine:stylesheets',
@@ -82,8 +82,11 @@ export default function wondershine(options = {}) {
         devToolbar: { enabled: false }, vite: { plugins, server: { fs: { allow: [root, fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(config.root)] },
           watch: { ignored: ['**/.astro-assets/**'] } } } });
       for (const file of files) addWatchFile(file);
+      // Group changes outside the module graph into one Astro site refresh.
+      if (command === 'dev') addWatchFile(root);
       const routes = server ? [['/[...path]', 'server.astro']] : [
         ['/[...path]', '[...path].astro'], ['/[...feed].xml', '[...feed].xml.ts'],
+        ['/[...geo].txt', '[...geo].txt.ts'], ['/[...geo].md', '[...geo].md.ts'],
         ['/[...alias].html', '[...alias].html.ts'], ['/sitemap.xml', 'sitemap.xml.ts'],
         ['/robots.txt', 'robots.txt.ts'], ['/robot.txt', 'robot.txt.ts'], ['/404', '404.astro']];
       for (const [pattern, component] of routes) {
@@ -93,20 +96,19 @@ export default function wondershine(options = {}) {
         stylesheets = await prepareAssets(root, publicDir, { server, buildId: process.env.WONDERSHINE_BUILD_ID });
       }
     },
-    'astro:server:setup': ({ server, logger }) => {
-      closed = false;
+    'astro:server:setup': ({ server }) => {
       server.watcher.add([path.join(root, 'src/assets/equipments'), path.join(root, 'content'), ...assetSourceDirectories(root), ...files,
         ...['data.toml', '_headers', '_redirects', ...Object.keys(user.languages || {}).map(lang => 'data.' + lang + '.toml')].map(file => path.join(root, file))]);
       server.watcher.on('all', (event, file) => {
-        if (closed || files.includes(path.resolve(file)) || !['add','change','unlink','addDir','unlinkDir'].includes(event) || !isSiteInput(file, root, user.extra?.i18n?.catalog_path, user.extra?.i18n?.activity_catalog_path)) return;
+        if (!['add', 'change', 'unlink', 'addDir', 'unlinkDir'].includes(event)) return;
+        if (!isSiteInput(file, root, user.extra?.i18n?.catalog_path, user.extra?.i18n?.activity_catalog_path)) return;
         clearTimeout(timer);
-        timer = setTimeout(() => { refresh = refresh.then(async () => {
-          if (closed) return;
-          stylesheets = await prepareAssets(root, publicDir);
-          if (!closed) await server.restart();
-        }).catch(error => logger.error('Content reload failed: ' + error.message)); }, 150);
+        if (files.includes(path.resolve(file))) return;
+        // Restarting Vite directly drops Astro's config listeners. Let Astro
+        // refresh the public assets, static paths and watchers together.
+        timer = setTimeout(() => server.watcher.emit('change', root), 150);
       });
     },
-    'astro:server:done': () => { closed = true; clearTimeout(timer); },
+    'astro:server:done': () => { clearTimeout(timer); },
   } };
 }
