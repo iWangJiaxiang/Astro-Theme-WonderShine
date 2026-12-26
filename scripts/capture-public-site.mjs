@@ -150,7 +150,7 @@ async function checkViewport(browser, width, height) {
     await capture(name);
   }
   try {
-    await page.setViewport({ width, height });
+    await page.setViewport({ width, height, isMobile: mobileWebsite, hasTouch: mobileWebsite });
     await page.setCacheEnabled(false);
     await page.setBypassServiceWorker(true);
     page.on('pageerror', error => problems.push(String(error)));
@@ -163,6 +163,10 @@ async function checkViewport(browser, width, height) {
     assert.equal(await page.$eval('#coast', coast => coast.animationsPaused()), true);
     await page.locator('#motion').click();
     assert.equal(await page.$eval('#coast', coast => coast.animationsPaused()), false);
+    await page.$eval('#playground', section => section.scrollIntoView({ behavior: 'instant' }));
+    await page.waitForFunction(() => document.getElementById('coast').animationsPaused());
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.waitForFunction(() => !document.getElementById('coast').animationsPaused());
     await page.locator('#motion').click();
     await page.emulateMediaFeatures([reducedMotion, { name: 'prefers-color-scheme', value: 'dark' }]);
     await page.locator('.backlink').click();

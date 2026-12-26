@@ -40,6 +40,7 @@ import { docsRoot } from '../../../public-sites.mjs';
     --signature: light-dark(#105491, #a7ddff);
 
     position: relative;
+    container-type: inline-size;
     isolation: isolate;
     min-height: max(100svh, 560px);
     overflow: hidden;
@@ -211,5 +212,20 @@ import { docsRoot } from '../../../public-sites.mjs';
   @media (orientation: landscape) and (max-height: 380px) {
     .intro p { font-size: .875rem; margin-top: 5px; }
     .actions { margin-top: 6px; }
+  }
+  /* Allow the cover to grow with enlarged text and stacked actions. */
+  @container (width < 20rem) {
+    .intro {
+      position: relative;
+      inset: auto;
+      padding-block: max(90px, 14svh) max(180px, 38svh);
+    }
+    .actions { row-gap: .5rem; }
+    .start { padding: .4em .85em; border-radius: .62em; background: var(--sheet); }
+  }
+  @supports not (color: light-dark(white, black)) {
+    .cover { min-height: 0; background: var(--wash); }
+    .intro { position: relative; inset: auto; padding-block: max(100px, 20svh) 4rem; }
+    .cover :global(#coast), .still { display: none; }
   }
 </style>

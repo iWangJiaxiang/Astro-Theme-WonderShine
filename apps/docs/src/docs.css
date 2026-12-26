@@ -5,16 +5,10 @@
   --sl-color-white: var(--ink);
   --sl-color-black: var(--paper);
   --sl-color-gray-1: var(--ink);
-  --sl-color-gray-2: light-dark(#203954, #d8e5ff);
   --sl-color-gray-3: var(--muted);
-  --sl-color-gray-4: light-dark(#59718c, #879dc4);
   --sl-color-gray-5: var(--rule);
-  --sl-color-gray-6: light-dark(#e7f3fc, #1e3456);
-  --sl-color-accent-low: light-dark(#d8f3f4, #164059);
   --sl-color-accent: var(--sea);
   --sl-color-accent-high: var(--link);
-  --sl-color-bg-nav: light-dark(#d4edff, #132744);
-  --sl-color-bg-sidebar: light-dark(#f2f9ff, #101f3a);
   --sl-color-hairline: var(--rule);
   --sl-color-hairline-light: var(--rule);
   --sl-color-hairline-shade: var(--rule);
@@ -25,10 +19,22 @@
   --sl-nav-gap: .5rem;
   --sl-menu-button-size: 2.75rem;
   --sl-line-height-headings: 1.4;
-  --sl-text-h1: clamp(1.75rem, 3vw, 2.5rem);
+  --sl-text-h1: min(12vw, clamp(1.75rem, 3vw, 2.5rem));
   --sl-text-h2: clamp(1.3rem, 2vw, 1.55rem);
   --sl-text-h3: 1.175rem;
   --sl-text-h4: 1.0625rem;
+}
+
+/* Keep Starlight's theme defaults on browsers without light-dark(). */
+@supports (color: light-dark(white, black)) {
+  :root {
+    --sl-color-gray-2: light-dark(#203954, #d8e5ff);
+    --sl-color-gray-4: light-dark(#59718c, #879dc4);
+    --sl-color-gray-6: light-dark(#e7f3fc, #1e3456);
+    --sl-color-accent-low: light-dark(#d8f3f4, #164059);
+    --sl-color-bg-nav: light-dark(#d4edff, #132744);
+    --sl-color-bg-sidebar: light-dark(#f2f9ff, #101f3a);
+  }
 }
 
 /* Keep search centred whether the current page includes a table of contents or not. */
@@ -285,6 +291,18 @@ main :is(h1, h2) {
 }
 
 @media (max-width: 49.99rem) {
+  header .title-wrapper {
+    flex: 1;
+    container-type: inline-size;
+  }
+
+  /* Without native popovers, place the chapter links after the article. */
+  @supports not selector(:popover-open) {
+    .sl-menu-button { display: none; }
+    .sidebar { order: 1; }
+    .sidebar-pane { display: block; position: static; }
+  }
+
   .sl-menu-button,
   site-search [data-open-modal] {
     align-items: center;
@@ -298,10 +316,6 @@ main :is(h1, h2) {
   }
 
   /* The guide index has no sidebar to hold Starlight's mobile theme selector. */
-  :root:has(.chapters) header .title-wrapper {
-    margin-inline-end: auto;
-  }
-
   :root:has(.chapters) header .right-group {
     display: flex;
   }

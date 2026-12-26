@@ -78,12 +78,6 @@ function frameCoast() {
   }
 }
 
-const framing = new ResizeObserver(frameCoast);
-framing.observe(coast);
-framing.observe(underline);
-document.fonts.ready.then(frameCoast);
-frameCoast();
-
 // All movement shares the SVG clock. Visibility changes must preserve a manual pause.
 let pausedByUser = reducedMotion.matches;
 let inView = true;
@@ -107,20 +101,31 @@ function resetPlayback(still: boolean) {
   syncPlayback();
 }
 
-control.addEventListener('click', () => {
-  pausedByUser = !pausedByUser;
-  syncPlayback();
-});
-document.getElementById('restart')!.addEventListener('click', () => resetPlayback(false));
-reducedMotion.addEventListener('change', () => resetPlayback(reducedMotion.matches));
-document.addEventListener('visibilitychange', syncPlayback);
-starter.addEventListener('toggle', syncPlayback);
-const visibleFraction = .35;
-new IntersectionObserver(([entry]) => {
-  inView = entry.intersectionRatio >= visibleFraction;
-  syncPlayback();
-}, { threshold: visibleFraction }).observe(coast);
+if (CSS.supports('color', 'light-dark(white, black)')) {
+  const framing = new ResizeObserver(frameCoast);
+  framing.observe(coast);
+  framing.observe(underline);
+  document.fonts.ready.then(frameCoast);
+  frameCoast();
 
-if (reducedMotion.matches) resetPlayback(true);
-coast.setAttribute('data-ready', '');
-document.getElementById('playback')!.hidden = false;
+  control.addEventListener('click', () => {
+    pausedByUser = !pausedByUser;
+    syncPlayback();
+  });
+  document.getElementById('restart')!.addEventListener('click', () => resetPlayback(false));
+  reducedMotion.addEventListener('change', () => resetPlayback(reducedMotion.matches));
+  document.addEventListener('visibilitychange', syncPlayback);
+  // Some mobile browsers support modal dialogs without dispatching a toggle event.
+  new MutationObserver(syncPlayback).observe(starter, { attributes: true, attributeFilter: ['open'] });
+  const visibleFraction = .35;
+  new IntersectionObserver(([entry]) => {
+    inView = entry.intersectionRatio >= visibleFraction;
+    syncPlayback();
+  }, { threshold: visibleFraction }).observe(coast);
+
+  if (reducedMotion.matches) resetPlayback(true);
+  coast.setAttribute('data-ready', '');
+  document.getElementById('playback')!.hidden = false;
+} else {
+  coast.pauseAnimations();
+}

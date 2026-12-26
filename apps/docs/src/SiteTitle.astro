@@ -6,7 +6,7 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
 <div class="brand">
   <a href={websiteRoot} aria-label="WonderShine 官网">
     <img src={mark} alt="" width="32" height="32" />
-    WonderShine
+    <span>WonderShine</span>
   </a>
   <span aria-hidden="true">/</span>
   <a href={siteTitleHref}>文档</a>
@@ -28,7 +28,7 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
 
   img { width: 1.53em; height: 1.53em; }
 
-  .brand span {
+  .brand > span {
     font-weight: 400;
     color: var(--sl-color-gray-4);
   }
@@ -52,5 +52,11 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
   @media (max-width: 49.99rem) {
     .brand { font-size: clamp(1rem, 4.9vw, 1.1875rem); }
     .brand, a { gap: .4rem; }
+  }
+  @container (width < 11.25rem) {
+    a span { display: none; }
+  }
+  @container (width < 4.25rem) {
+    .brand > span { display: none; }
   }
 </style>

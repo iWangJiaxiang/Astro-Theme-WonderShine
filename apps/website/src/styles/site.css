@@ -164,3 +164,8 @@ p a:hover, .text-link:hover {
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
 }
+
+@supports not (color: light-dark(white, black)) {
+  .horizon, .postmark, #delivery { display: none; }
+  .writing-box { border: 1px solid var(--rule); }
+}

@@ -45,7 +45,7 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
     <a class="skip" href="#content">跳到正文</a>
     <header>
       <a class="brand" href={home} aria-label="WonderShine 官网首页">
-        <Fragment set:html={mark} /> WonderShine
+        <Fragment set:html={mark} /> <span>WonderShine</span>
       </a>
       <a class="mobile-docs" href={docsRoot}>文档</a>
       <button class="menu" type="button" aria-label="主导航" aria-expanded="false" aria-controls="navigation">
@@ -176,6 +176,7 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
 
   footer {
     color: white;
+    background: var(--navy);
     background: linear-gradient(110deg, light-dark(#0b3456, #0a1630), light-dark(#124a64, #152949));
     font-size: .9375rem;
     padding-block: 1.6rem;
@@ -200,7 +201,7 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
   }
 
   @media (max-width: 860px) {
-    header { padding: 14px 6vw 0; gap: .75rem; }
+    header { container-type: inline-size; padding: 14px 6vw 0; gap: .75rem; }
     .brand { font-size: 1.1875rem; }
     .mobile-docs { display: flex; margin-left: auto; }
     .menu { display: flex; width: 44px; justify-content: center; margin-right: -10px; }
@@ -229,7 +230,7 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
     .download { margin: 0; padding: 0; border: 0; border-radius: 0; border-top: 1px solid var(--rule); }
     footer { font-size: .875rem; }
     footer .frame { gap: .25rem 1.2rem; }
-    .signature { width: 100%; }
+    .signature { width: 100%; flex-wrap: wrap; }
     .up { margin-left: auto; }
 
     @media (scripting: none) {
@@ -239,6 +240,12 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
       nav .download { display: flex; border: 0; font-size: 0; }
       nav .download svg { width: 22px; height: 22px; }
     }
+  }
+
+  /* Leave the navigation controls in view when the reader enlarges text. */
+  @container (width < 17.5rem) {
+    .brand span { display: none; }
+    nav a { white-space: normal; }
   }
 
   @media (max-height: 615px) { header { padding-top: 7px; } }

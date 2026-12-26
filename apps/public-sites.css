@@ -21,6 +21,25 @@
   --sans: system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 }
 
+/* System colours keep both themes readable in older mobile WebViews. */
+@supports not (color: light-dark(white, black)) {
+  :root {
+    --coast-sky: Canvas;
+    --paper: Canvas;
+    --sheet: Canvas;
+    --wash: ButtonFace;
+    --sea: LinkText;
+    --coral: LinkText;
+    --ink: CanvasText;
+    --muted: CanvasText;
+    --rule: GrayText;
+    --link: LinkText;
+    --action-bg: var(--navy);
+    --action-fg: white;
+    --action-hover: #125483;
+  }
+}
+
 ::selection {
   color: var(--navy);
   background-color: var(--sky);
