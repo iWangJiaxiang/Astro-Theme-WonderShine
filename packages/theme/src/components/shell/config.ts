@@ -3,6 +3,10 @@ import { resolve } from 'node:path';
 import { localizeConfig,t } from '../../lib/locale';
 import type { Site } from '../../lib/types';
 
+export function abstractMode(value: unknown): string {
+  return typeof value === 'string' && /^[a-z0-9-]+$/i.test(value) ? value : 'local';
+}
+
 /** Serialized into public HTML. Never use server credentials here. */
 export function browserConfig(
   site: Site,
@@ -20,9 +24,8 @@ export function browserConfig(
   // Only ArticlePage renders the summary controls. Other reading pages share the TOC.
   const abstract = e.post?.abstract;
   const showAbstract = pageType === 'post' && Boolean(abstract?.enable);
-  const abstractMode = typeof abstract?.mode === 'string' && /^[a-z0-9-]+$/i.test(abstract.mode)
-    ? abstract.mode
-    : 'local';
+  const modeName = abstractMode(abstract?.mode);
+  const summaryScript = modeName === 'tianli' ? 'local' : modeName;
   const localized = `data/friends.${lang}.json`;
   const friends = site.publication
     ? site.publication.friends[lang]?.path ?? '/data/friends.json'
@@ -54,9 +57,10 @@ export function browserConfig(
       postAi: {
         enabled: showAbstract,
         gptName: abstract?.gpt_name,
-        modeName: abstractMode,
+        modeName,
+        script: showAbstract ? `/js/abstract/${summaryScript}.js` : undefined,
         switchBtn: abstract?.switch_btn,
-        keys: showAbstract && abstractMode !== 'local' ? abstract.key : undefined,
+        keys: showAbstract && modeName !== 'local' ? abstract.key : undefined,
         btnLink: abstract?.btn_link,
         Referers: abstract?.referers,
         basicWordCount: abstract?.basic_word_count,

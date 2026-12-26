@@ -13,7 +13,6 @@ type LegacyWindow = Window & {
   initializationRegistry?: Set<string>;
   globalFn?: {pjax?: Record<string, () => void>};
   refreshFn?: () => void;
-  runPostAbstract?: () => void;
   toRandomPost?: () => void;
   progressiveLoad?: (image: Element) => void;
   preloader?: {initLoading: () => void; endLoading: () => void};
@@ -77,8 +76,6 @@ document.addEventListener('astro:before-swap', event => {
   if (current.dataset.theme) next.dataset.theme = current.dataset.theme;
   for (const name of ['color-scheme-dark', 'hide-aside']) next.classList.toggle(name, current.classList.contains(name));
   document.dispatchEvent(new Event('pjax:send'));
-  // Each article loads its own summary handler, including custom modes.
-  host.runPostAbstract = undefined;
   host.tocbot?.destroy();
   host.typed?.destroy();
   host.typed = undefined;

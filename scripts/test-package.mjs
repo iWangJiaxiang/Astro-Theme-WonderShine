@@ -95,8 +95,8 @@ try {
  ].join('\n'));
  run(['run','build'],site);
  const builtPage = route => readFile(path.join(site, 'dist', route, 'index.html'), 'utf8');
- assert.match(await builtPage('articles/older'), /src="\/js\/abstract\/local\.js"/);
- assert.doesNotMatch(await builtPage('collections/field-notes/first'), /src="\/js\/abstract\//);
+ assert.match(await builtPage('articles/older'), /href="\/js\/abstract\/local\.js"/);
+ assert.doesNotMatch(await builtPage('collections/field-notes/first'), /(?:href|src)="\/js\/abstract\//);
  const equipment = await builtPage('equipment');
  const [keyboard] = equipment.match(/<picture\b[^>]*equipment-item-content-item-image[^>]*>[\s\S]*?<\/picture>/g) || [];
  const avif = keyboard?.match(/<source\b(?=[^>]*type="image\/avif")[^>]*srcset="([^"]+)"/)?.[1];
@@ -230,13 +230,13 @@ try {
  for (let visit = 0; visit < 2; visit++) {
    const article = await (await request('/articles/older/')).text();
    assert.match(article, /Older text/);
-   assert.match(article, /src="\/js\/abstract\/local\.js"/);
+   assert.match(article, /href="\/js\/abstract\/local\.js"/);
  }
  assert.equal(globalThis.blogReads.filter(key => key.startsWith('bodies/')).length, 1);
  const unchanged = await publishSite(options);
  assert.equal(unchanged.rendered, 0);
  assert.equal(unchanged.uploaded, 0);
- await appendFile(path.join(site, 'content/articles/older.md'), '\n\nUpdated after deployment.');
+ await appendFile(path.join(site, 'content/articles/older.md'), '\n\n<!-- more -->\n\nUpdated after deployment.');
  const first = store.get('current');
  const broken = {
    get: key => store.get(key),
@@ -263,6 +263,7 @@ try {
    '+++', 'title = "Part one"', 'render = false', 'description = "Private folder data"', '+++', 'Hidden folder text',
  ].join('\n'));
  await writeFile(path.join(folder, 'chapter.md'), '+++\ntitle = "Public chapter"\n+++\nChapter text');
+ await writeFile(path.join(folder, 'private.txt'), 'Private folder data');
  const referenced = path.join(site, 'content/articles/older.md');
  const threadSource = path.join(threads, 'index.md');
  const source = await readFile(threadSource, 'utf8');
@@ -272,8 +273,12 @@ try {
  } });
  assert.match(await (await request('/collections/field-notes/')).text(), /Public chapter/);
  assert.equal((await request('/collections/field-notes/part/')).status, 404);
+ assert.equal((await request('/collections/field-notes/part/private.txt')).status, 404);
  assert.doesNotMatch(store.get('indexes/' + store.get('current')), /Private folder data|Hidden folder text/);
- assert.match(await (await request('/' + threadPath)).text(), /Earlier article/);
+ const threadWithPreview = await (await request('/' + threadPath)).text();
+ assert.match(threadWithPreview, /Earlier article/);
+ assert.match(threadWithPreview, /Older text/);
+ assert.doesNotMatch(threadWithPreview, /Updated after deployment/);
  // Withdrawing the article must invalidate every cached copy of its reference.
  const articleSource = await readFile(referenced, 'utf8');
  await writeFile(referenced, articleSource.replace('+++\n', '+++\ndraft = true\n'));

@@ -77,7 +77,7 @@ function runPostAbstract() {
             typeMessage(summary);
             return;
         }
-        if (!settings.keys || settings.keys === 'xxxx' || typeof window.requestTianliSummary !== 'function') {
+        if (!settings.keys || settings.keys === 'xxxx') {
             showFallback();
             return;
         }
@@ -89,6 +89,10 @@ function runPostAbstract() {
         timer = setTimeout(showFallback, 15000);
         output.textContent = labels.loading;
         try {
+            if (typeof window.requestTianliSummary !== 'function') {
+                await window.getScript('/js/abstract/tianli.js');
+                if (request !== current || !container.isConnected) return;
+            }
             const text = await window.requestTianliSummary(article, settings, current.signal);
             // The user may have switched modes, opened another page or started a new request.
             if (request !== current || !container.isConnected) return;
@@ -108,7 +112,7 @@ function runPostAbstract() {
         const list = document.createElement('div');
         list.className = 'ai-recommend';
         for (const link of links) {
-            if (!link.title || link.href === location.href) continue;
+            if (!link.title || (link.origin === location.origin && link.pathname === location.pathname)) continue;
             const item = document.createElement('div');
             item.className = 'ai-recommend-item';
             const anchor = document.createElement('a');

@@ -7,6 +7,7 @@ import Comments from './Comments.astro';
 import TopicLinks from './TopicLinks.astro';
 import ArticleCopyright from './article/ArticleCopyright.astro';
 import CitingThreads from './article/CitingThreads.astro';
+import { abstractMode } from './shell/config';
 import { articleNeighbors, cover, relatedArticles } from '../lib/queries';
 import { localeHome, localizeConfig, t } from '../lib/locale';
 import type {Site,Document} from '../lib/types';
@@ -18,7 +19,8 @@ const quantity = config.extra.post.recommendQuantity;
 const related = relatedArticles(site, doc, quantity === 'two' ? 2 : quantity === 'six' ? 6 : 0);
 const abstract = config.extra.post.abstract;
 const summary = doc.extra.abstract || doc.description || tr('summary_empty');
-const tianli = abstract?.mode === 'tianli';
+const mode = abstractMode(abstract?.mode);
+const tianli = mode === 'tianli';
 const localName = abstract?.gpt_name && abstract.gpt_name !== '本地' ? abstract.gpt_name : tr('summary_local');
 const summaryActions = [
   ['intro', 'ui_introduce_yourself'],
@@ -37,7 +39,7 @@ if (tianli) summaryLabels.push('tianli_intro', 'confirm', 'loading', 'failed');
       <div class="abstract-title">
         <i class="icon-bilibili" aria-hidden="true"></i>
         <div class="abstract-title-text">{tr('summary_title')}</div>
-        {abstract.switch_btn && abstract.mode !== 'local' && (
+        {abstract.switch_btn && mode !== 'local' && (
           <button type="button" id="abstract-toggle" aria-pressed={tianli}>{tr('ui_switch')}</button>
         )}
         {tianli && (

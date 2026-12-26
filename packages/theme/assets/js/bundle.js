@@ -837,12 +837,35 @@ function initializePageWidgets() {
     if (GLOBAL_CONFIG.isMusic) wjx.changeMusicBg(false);
 }
 
+const abstractHandlers = new Map();
+async function initializePostAbstract(script) {
+    const page = document.body;
+    if (!abstractHandlers.has(script)) {
+        // Legacy scripts export the same global. Capture it once for each URL,
+        // before another mode can replace it or accidentally reuse it.
+        const handler = window.getScript(script).then(() => {
+            const initialize = window.runPostAbstract;
+            window.runPostAbstract = undefined;
+            return initialize;
+        }, error => {
+            abstractHandlers.delete(script);
+            throw error;
+        });
+        abstractHandlers.set(script, handler);
+    }
+    const initialize = await abstractHandlers.get(script);
+    if (page === document.body && typeof initialize === 'function') {
+        return initialize.call(window);
+    }
+}
+
 window.initBlogLazy = runOnce('initBlogLazy')(() => {
     initializePageWidgets();
     if (GLOBAL_CONFIG.isPost) {
         tocFn();
-        if (GLOBAL_CONFIG.source.postAi.enabled && typeof window.runPostAbstract === 'function') {
-            window.runPostAbstract()
+        const script = GLOBAL_CONFIG.source.postAi.script;
+        if (script) {
+            initializePostAbstract(script).catch(error => console.warn('Article summary unavailable', error));
         }
         setPostDate()
         wjx.qrcodeCreate()
