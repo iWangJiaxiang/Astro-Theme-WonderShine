@@ -44,8 +44,8 @@
 需要 **Node.js ≥ 22.23.4**、npm 和 Git。在新目录中执行：
 
 ```sh
-git clone https://github.com/iWangJiaxiang/Astro-Theme-WonderShine.git
-cd Astro-Theme-WonderShine
+git clone https://github.com/iWangJiaxiang/WonderShine.git
+cd WonderShine
 npm ci
 npm run dev
 ```

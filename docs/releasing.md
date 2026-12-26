@@ -1,6 +1,6 @@
 # 打包与发布
 
-主题与 Studio 源码托管在 Astro-Theme-WonderShine；主题包和 App 使用各自的发行流程。
+主题与 Studio 源码托管在 [WonderShine](https://github.com/iWangJiaxiang/WonderShine)。主题包和 App 使用各自的发行流程。
 
 推荐在 GitHub Actions 的 **Theme npm package** 中手动运行远程 dry-run，完成打包、独立安装与浏览器验证。正式主题发行使用 `theme-vX.Y.Z` Release，经验证后通过 OIDC 发布 npm；beta / RC 进入 `next`，main 的主题变更自动发布到 `canary`。首次 npm 权限配置、触发规则与失败恢复见 [npm 自动发布](npm-releases.md)。普通手动运行不会发布公共包。
 

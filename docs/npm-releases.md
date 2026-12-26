@@ -42,7 +42,7 @@
 1. 确认拥有 `@wondershine` scope、`@wondershine/theme` 和 `@wondershine/cli` 的发布权限。若尚未创建包，先按 npm 当前的包初始化流程建立包；不要假定未注册的包已能配置 trusted publisher。首次登记/发布由包所有者完成。
 2. 分别在两个包的 Settings → Trusted Publisher 中添加 GitHub Actions，填写：
    - Organization or user：`iWangJiaxiang`
-   - Repository：`Astro-Theme-WonderShine`
+   - Repository：`WonderShine`
    - Workflow filename：`npm-publish.yml`（不是完整路径）
    - Environment name：`npm`（与 workflow 的 environment 完全一致）
    - Allowed actions：启用 **npm publish**。2026-09-03 之后新建的配置默认只允许 staged publishing，本工作流使用直接发布，需要明确开启此项。
