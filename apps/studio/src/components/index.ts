@@ -12,6 +12,8 @@ export { Dock, NavigationBar } from './glass/navigation';
 export { Glass } from './glass/glass';
 export { default as GitMaintenance } from './GitMaintenance';
 export { default as GettingStarted } from './GettingStarted';
+export { default as LaunchChecklist } from './LaunchChecklist';
+export { default as BlogTools } from './BlogTools';
 export { default as HeaderPublish } from './HeaderPublish';
 export { default as Icon } from './Icon';
 export { default as LanguageSwitcher } from './LanguageSwitcher';

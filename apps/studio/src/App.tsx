@@ -78,6 +78,8 @@ type Props = {
   workspaceSwitcher?: boolean;
   createdSite?: boolean;
   blogFolder?: string;
+  remote?: string;
+  onReconnect?(address?: string): Promise<void>;
   updateControls?: import('react').ReactNode;
 };
 function App(props: Props) {
@@ -1171,6 +1173,7 @@ function App(props: Props) {
                               <GettingStarted
                                 identityKey={`${session.value.identity.method}:${session.value.identity.id}`}
                                 siteAddress={String(data.site.base_url || '')}
+                                saveScope={data.saveScope}
                                 blogFolder={props.blogFolder}
                                 canSync={data.workspaceCanSync}
                                 onNewArticle={() => open(newArticlePath, { draft: true })}
@@ -1237,8 +1240,12 @@ function App(props: Props) {
                           expanded
                           identityKey={`${session.value.identity.method}:${session.value.identity.id}`}
                           siteAddress={String(data?.site.base_url || '')}
+                          saveScope={data?.saveScope}
                           blogFolder={props.blogFolder}
                           canSync={data?.workspaceCanSync}
+                          articles={articles}
+                          remote={props.remote}
+                          onReconnect={props.onReconnect}
                           createdSite={createdSite}
                           onNewArticle={() => open(newArticlePath, { draft: true })}
                           mode={data?.mode}

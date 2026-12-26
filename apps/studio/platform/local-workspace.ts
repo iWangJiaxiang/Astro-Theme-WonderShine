@@ -1,9 +1,23 @@
 import './buffer';
-import { currentBranch, getConfig } from 'isomorphic-git';
+import { addRemote, currentBranch, getConfig } from 'isomorphic-git';
 import { parse } from 'smol-toml';
 import { hasPendingSetup } from './initialize-site';
 import type { WorkspaceFiles } from './filesystem';
-import { validateLocalPath, validateProfile, type WorkspaceProfile } from './hosting';
+import { validateLocalPath, validateProfile, validateRemote, type WorkspaceProfile } from './hosting';
+
+export async function connectOrigin(files: WorkspaceFiles, directory: string, address?: string) {
+  const profile = await inspectLocalRepository(files, directory);
+  if (!address) {
+    if (!profile.url) throw new Error('尚未找到 origin。请填写 HTTPS 仓库地址或先让 AI 完成连接。');
+    validateRemote(profile.url);
+    return;
+  }
+  if (profile.url) throw new Error('仓库已有 origin。请重新读取，Studio 不会替换已有远端。');
+  const url = validateRemote(address).href;
+  // addRemote rejects existing remotes by default. Never store a credential,
+  // change the branch or initiate a push when attaching the first origin.
+  await addRemote({ fs: { promises: files }, dir: directory, remote: 'origin', url });
+}
 
 /** Read only: selecting a folder must never clone, checkout or replace its files. */
 export async function inspectLocalRepository(files: WorkspaceFiles, directory: string): Promise<WorkspaceProfile> {

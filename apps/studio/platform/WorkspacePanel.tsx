@@ -201,6 +201,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, beforeTh
           {status.ahead > 0 && ' ' + t('同时发送此前保存的 {count} 个版本。', { count: status.ahead })}</p> : <p>{t('将 {count} 个已保存版本发送到 {branch}。', { count: status.ahead, branch: status.branch })}</p>}
         {beforeThread && <p>{t('先同步工作区，再确认发布动态。新选照片仍保留在本机。')}</p>}
         {publishWorkspace && <p className="muted small">{t('只发布已保存的更改。草稿会保留草稿状态。')}</p>}
+        <p>{t('请确认仓库可见性。推送会发送历史提交、草稿和图片，公开仓库的读者也能查看。')}</p>
         {status.diverged && status.canMerge && <p>{t(mergeNotice)}</p>}
         {!!status.managedChanges?.length && <details open={status.managedChanges.some(path => path !== publishPath)}>
           <ContentGroupSummary>{t('查看文件')}</ContentGroupSummary>
@@ -267,6 +268,7 @@ export function WorkspacePanel({ publishPath, publishWorkspace = false, beforeTh
             <WorkspaceFiles paths={pending === 'discard' ? status.discardPaths : status.managedChanges} />
           </details>}
           {(pending === 'publish' || pending === 'sync') && status.diverged && status.canMerge && <p>{t(mergeNotice)}</p>}
+          {(pending === 'publish' || pending === 'sync') && <p>{t('请确认仓库可见性。推送会发送历史提交、草稿和图片，公开仓库的读者也能查看。')}</p>}
           {pending !== 'discard' && pending !== 'uncommit' && pending !== 'merge' && <p>{t('请核对以上文件范围与待推送提交。未保存的编辑不会包含在内；失败时本地文件和提交会保留。')}</p>}
           {(pending === 'sync' || pending === 'publish') && blocked && <ErrorNotice source="WorkspacePanel" message={blocked} />}
           {operationNotice}

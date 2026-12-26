@@ -3,6 +3,7 @@ import type { SiteSetup } from '../../shared/site-setup';
 import { locale, useTranslation } from '../i18n';
 import { Action } from './design/Controls';
 import { ContentGroupSummary } from './ContentGroup';
+import { newSiteAddress, validateSiteTimezone } from '../../core/site-settings';
 
 type Props = {
   directory: string;
@@ -19,19 +20,41 @@ export default function NewSiteForm({ directory, busy, onChooseDirectory, onCrea
     event.preventDefault();
     if (busy || !directory) return;
     const fields = new FormData(event.currentTarget);
+    const address = String(fields.get('address')).trim();
+    const timezone = String(fields.get('timezone')).trim();
+    for (const name of ['address', 'timezone']) {
+      const input = event.currentTarget.elements.namedItem(name) as HTMLInputElement;
+      input.setCustomValidity('');
+      try {
+        if (name === 'address') newSiteAddress(address);
+        if (name === 'timezone') validateSiteTimezone(timezone);
+      } catch (error) {
+        input.closest('details')!.open = true;
+        input.setCustomValidity(t((error as Error).message));
+        input.reportValidity();
+        return;
+      }
+    }
     onCreate({
       title: String(fields.get('title')).trim(),
       author: String(fields.get('author')).trim(),
       description: String(fields.get('description')).trim(),
-      address: String(fields.get('address')).trim(),
-      timezone: String(fields.get('timezone')).trim(),
+      address,
+      timezone,
       language,
       navigation,
     });
   }
 
   return (
-    <form onSubmit={submit} className="new-site-form">
+    <form onSubmit={submit} className="new-site-form"
+      onInvalid={event => {
+        const details = (event.target as HTMLElement).closest('details');
+        if (details) details.open = true;
+      }}
+      onInput={event => {
+        if (event.target instanceof HTMLInputElement) event.target.setCustomValidity('');
+      }}>
       <fieldset disabled={busy} className="connection-form-fields">
         <div className="new-site-destination">
           {onChooseDirectory && (

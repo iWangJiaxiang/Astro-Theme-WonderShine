@@ -4,13 +4,15 @@ import Icon from './Icon';
 import { locale, useTranslation } from '../i18n';
 import { useRef, useState } from 'react';
 import StudioResources from './StudioResources';
+import LaunchChecklist from './LaunchChecklist';
+import BlogTools, { type BlogToolsProps } from './BlogTools';
 import { pendingSiteAddress } from '../../shared/site-setup';
 import deploymentGuide from '../../../../docs/ai-deployment.md?raw';
 
 // Keep the offline copy and the published guide on the same prompts.
 const prompts = [...deploymentGuide.matchAll(/```text\r?\n([\s\S]*?)```/g)].map(match => match[1].trim());
 
-function DeploymentPrompt({ blogFolder }: { blogFolder?: string }) {
+function DeploymentPrompt() {
   const t = useTranslation();
   const prompt = prompts[locale.value === 'zh-CN' ? 0 : 1];
   const field = useRef<HTMLTextAreaElement>(null);
@@ -34,12 +36,6 @@ function DeploymentPrompt({ blogFolder }: { blogFolder?: string }) {
     <div className="guide-deploy">
       <strong>{t('用 AI 完成首次部署')}</strong>
       <p>{t('在 AI 编程助手中打开博客目录，粘贴提示词。AI 会检查项目、准备部署，并逐步引导你注册账号、创建仓库和配置静态托管。')}</p>
-      {blogFolder && (
-        <label className="field">
-          <span>{t('本地博客目录')}</span>
-          <input dir="auto" readOnly value={blogFolder} onFocus={event => event.currentTarget.select()} />
-        </label>
-      )}
       <p>{t('复制的只有提示词。不要把密码、令牌或私密草稿交给 AI。公开仓库会公开源码和历史记录。')}</p>
       {prompt && (
         <>
@@ -63,13 +59,13 @@ function DeploymentPrompt({ blogFolder }: { blogFolder?: string }) {
   );
 }
 
-type Props = {
+type Props = BlogToolsProps & {
   identityKey: string;
+  saveScope?: string;
   mode?: string;
   workspace?: boolean;
   canSync?: boolean;
   createdSite?: boolean;
-  blogFolder?: string;
   siteAddress?: string;
   onNewArticle?(): void;
   expanded?: boolean;
@@ -77,16 +73,18 @@ type Props = {
 };
 
 export default function GettingStarted(props: Props) {
-  return <Guide key={props.identityKey} {...props} />;
+  const owner = JSON.stringify([props.identityKey, props.saveScope]);
+  return <Guide key={owner} {...props} owner={owner} />;
 }
 
-function Guide(props: Props) {
+function Guide(props: Props & { owner: string }) {
   const t = useTranslation();
-  const storageKey = 'studio-guide:v1:' + props.identityKey;
+  const storageKey = 'studio-guide:v2:' + props.owner;
   const [showingSteps, setShowingSteps] = useState(false);
   const [dismissed, setDismissed] = useState(() => {
     try {
-      return localStorage.getItem(storageKey) === 'dismissed';
+      return localStorage.getItem(storageKey) === 'dismissed' ||
+        localStorage.getItem('studio-guide:v1:' + props.identityKey) === 'dismissed';
     } catch {
       return false;
     }
@@ -206,6 +204,12 @@ function Guide(props: Props) {
       {props.mode && needsAddress && (props.expanded || showingSteps || props.siteAddress === pendingSiteAddress) && (
         <p className="notice">{t('正式网址待设置。确定托管地址后，打开「站点信息」替换占位网址，再构建发布。')}</p>
       )}
+      {props.expanded && props.mode && (
+        <LaunchChecklist key={props.siteAddress} owner={props.owner} workspace={props.workspace} onNavigate={props.onNavigate} />
+      )}
+      {!props.expanded && showingSteps && (
+        <Action onClick={() => props.onNavigate?.('help')}>{t('首次上线检查')}</Action>
+      )}
       {props.expanded || showingSteps ? (
         <div className="guide-steps">
           {steps.map((step) => (
@@ -236,7 +240,9 @@ function Guide(props: Props) {
               '「已发布」是内容状态，网站需要完成部署才能显示最新内容；未来日期的动态或话题还需到期后重新构建。',
             )}
           </p>
-          <DeploymentPrompt key={locale.value} blogFolder={props.blogFolder} />
+          <DeploymentPrompt key={locale.value} />
+          {props.expanded && <BlogTools {...props} localPreview={!!props.blogFolder ||
+            (props.mode === 'local' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))} />}
         </div>
       ) : null}
       {!props.expanded && showingSteps ? (

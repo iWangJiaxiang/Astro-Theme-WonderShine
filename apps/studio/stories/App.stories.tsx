@@ -33,6 +33,13 @@ export const Mobile: Story = {
   globals: { viewport: { value: '390', isRotated: false } },
 };
 
+export const BlogFolder: Story = {
+  name: '博客目录与远程仓库',
+  render: () => <App createdSite blogFolder="/Users/author/我的博客" onReconnect={async () => {
+    throw new Error('尚未找到 origin。请填写 HTTPS 仓库地址或先让 AI 完成连接。');
+  }} />,
+};
+
 export const Maintenance: Story = {
   name: '本地 Git 瘦身',
   render: () => <main className="main-content"><GitMaintenance /></main>,

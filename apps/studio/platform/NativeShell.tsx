@@ -12,19 +12,32 @@ export default function NativeShell() {
   useApiState();
   const [createdSite, setCreatedSite] = useState(false);
   const [blogFolder, setBlogFolder] = useState<string>();
+  const [remote, setRemote] = useState<string>();
   const [connected, setConnected] = useState(false);
   const resumeOnLaunch = useRef(true);
   const dispose = useRef<() => void>(() => {});
   useEffect(() => () => dispose.current(), []);
   function disconnect() { resumeOnLaunch.current = false; dispose.current(); dispose.current = () => {}; session.value = null; reauthentication.value = false; setConnected(false); }
+  async function reconnect(address?: string) {
+    if (!blogFolder || pendingMutations.value) throw new Error('正在保存或生成译文，请稍候。');
+    const owner = session.value;
+    const { tauriFiles } = await import('./tauri-filesystem');
+    const { connectOrigin } = await import('./local-workspace');
+    if (owner !== session.value) throw new Error('连接已更换，请重试');
+    await connectOrigin(tauriFiles(blogFolder), blogFolder, address);
+    if (owner !== session.value || pendingMutations.value) return;
+    disconnect();
+    resumeOnLaunch.current = true;
+  }
   function renderWorkspace(controls: ReactNode) {
     if (!connected) {
       return <NativeConnection
         updateControls={controls}
         resumeOnLaunch={resumeOnLaunch.current}
-        onConnected={(cleanup, created, folder) => {
+        onConnected={(cleanup, created, folder, url) => {
           setCreatedSite(created);
           setBlogFolder(folder);
+          setRemote(url);
           dispose.current = cleanup;
           setConnected(true);
         }}
@@ -33,7 +46,8 @@ export default function NativeShell() {
     }
     return <>
       {!session.value && <button className="native-change-connection" disabled={pendingMutations.value > 0} onClick={disconnect}>{t('切换工作区')}</button>}
-      <App workspaceSwitcher createdSite={createdSite} blogFolder={blogFolder} updateControls={controls} />
+      <App workspaceSwitcher createdSite={createdSite} blogFolder={blogFolder} remote={remote}
+        onReconnect={blogFolder ? reconnect : undefined} updateControls={controls} />
     </>;
   }
   return <div className={connected ? 'native-shell' : 'native-shell native-shell-connecting'}>

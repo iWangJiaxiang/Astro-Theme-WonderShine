@@ -7,6 +7,22 @@ mod native_workspace_stat;
 mod mobile_git;
 #[cfg(all(debug_assertions, feature = "native-smoke", target_os = "macos"))]
 mod native_smoke;
+
+#[cfg(desktop)]
+#[tauri::command]
+fn open_blog_folder(app: tauri::AppHandle, webview: tauri::Webview, path: String) -> Result<(), &'static str> {
+    use tauri_plugin_fs::FsExt;
+    use tauri_plugin_opener::OpenerExt;
+
+    let root = std::path::Path::new(&path);
+    if webview.label() != "main" || !root.is_absolute() || !app.fs_scope().is_allowed(root)
+        || root.is_symlink() || !root.is_dir() || !root.join(".git").is_dir()
+        || !root.join("config.toml").is_file() {
+        return Err("Invalid workspace");
+    }
+    app.opener().open_path(path, None::<&str>).map_err(|_| "Cannot open workspace")
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default().on_page_load(|webview, payload| {
@@ -53,12 +69,20 @@ pub fn run() {
     let builder = builder.invoke_handler(tauri::generate_handler![cnb_account::cnb_account_get, native_review::native_review_owner, native_workspace_stat::native_workspace_stat, mobile_git::mobile_git]);
     #[cfg(all(desktop, feature = "mac-app-store"))]
     let builder = builder.invoke_handler(tauri::generate_handler![
+        open_blog_folder,
         cnb_account::cnb_account_get,
         native_review::native_review_owner,
         native_workspace_stat::native_workspace_stat,
     ]);
     #[cfg(all(desktop, not(feature = "mac-app-store")))]
-    let builder = builder.invoke_handler(tauri::generate_handler![cnb_account::cnb_account_get, native_review::native_review_owner, native_workspace_stat::native_workspace_stat, desktop_update::download_studio_update, desktop_update::install_studio_update]);
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        open_blog_folder,
+        cnb_account::cnb_account_get,
+        native_review::native_review_owner,
+        native_workspace_stat::native_workspace_stat,
+        desktop_update::download_studio_update,
+        desktop_update::install_studio_update,
+    ]);
     let builder = builder
         .manage(native_review::ReviewOwnership::default())
         .plugin(tauri_plugin_fs::init())

@@ -1,7 +1,7 @@
 import { stringify } from 'smol-toml';
 import { z } from 'zod';
 import { pendingSiteAddress, type SiteSetup } from '../shared/site-setup.js';
-import { siteBanner, validateSiteAddress, validateSiteTimezone } from './site-settings.js';
+import { siteBanner, newSiteAddress, validateSiteTimezone } from './site-settings.js';
 import { StudioError } from './errors.js';
 
 const publicName = z.string().trim().min(1).max(100).regex(/^[^\x00-\x1f\x7f]+$/);
@@ -20,13 +20,7 @@ export function validateSiteSetup(input: unknown): SiteSetup {
   if (!result.success) throw new StudioError(400, '请填写站点名称和作者，并检查建站选项。');
   const site = result.data;
   validateSiteTimezone(site.timezone);
-  if (site.address) {
-    const url = validateSiteAddress(site.address);
-    if (url.pathname !== '/' || /[?#\\]/.test(site.address)) {
-      throw new StudioError(400, '请使用域名根地址，暂不支持部署在子路径下。');
-    }
-    site.address = url.origin;
-  }
+  site.address = newSiteAddress(site.address);
   return site;
 }
 

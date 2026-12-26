@@ -41,7 +41,7 @@ const progressLabels: Record<string, string> = {
 type Props = {
   updateControls?: ReactNode;
   resumeOnLaunch: boolean;
-  onConnected(dispose: () => void, createdSite: boolean, blogFolder?: string): void;
+  onConnected(dispose: () => void, createdSite: boolean, blogFolder?: string, remote?: string): void;
   onDisconnect(): void;
 };
 
@@ -362,7 +362,8 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       try { if (!resume) persist([item, ...records.filter(record => record.id !== item.id)]); }
       catch (reason) { dispose(); throw reason; }
       setToken('');
-      onConnected(dispose, action === 'created', item.source === 'local' ? item.localPath : undefined);
+      onConnected(dispose, action === 'created', item.source === 'local' ? item.localPath : undefined,
+        item.source === 'service' ? undefined : item.url);
     } catch (reason) {
       if (mounted.current) {
         if (resume) selectWorkspace(item);

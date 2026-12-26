@@ -30,3 +30,12 @@ export function validateSiteAddress(address: string) {
   }
   return url;
 }
+
+export function newSiteAddress(address: string) {
+  if (!address) return '';
+  const url = validateSiteAddress(address);
+  if (url.pathname !== '/' || /[?#\\]/.test(address)) {
+    throw new StudioError(400, '请使用域名根地址，暂不支持部署在子路径下。');
+  }
+  return url.origin;
+}

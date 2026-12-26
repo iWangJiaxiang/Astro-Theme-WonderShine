@@ -17,10 +17,12 @@ function communityLink() {
   return project + '/issues';
 }
 
-export default function StudioResources({ deployment = false }: { deployment?: boolean }) {
+type Resource = { label: string; url: string };
+
+export default function StudioResources({ deployment = false, links }: { deployment?: boolean; links?: Resource[] }) {
   const t = useTranslation();
   const [failed, setFailed] = useState('');
-  const links = [
+  const resources = links ?? [
     {
       label: deployment ? t('AI 部署文档') : t('建站指南'),
       url: guides + (deployment ? 'ai-deployment/' : 'getting-started/'),
@@ -29,7 +31,7 @@ export default function StudioResources({ deployment = false }: { deployment?: b
   ];
   return (
     <div className="studio-resources">
-      {links.map(({ label, url }) => (
+      {resources.map(({ label, url }) => (
         <a key={url} href={url} target="_blank" rel="noopener noreferrer" onClick={event => {
           if (!('__TAURI_INTERNALS__' in window)) return;
           event.preventDefault();

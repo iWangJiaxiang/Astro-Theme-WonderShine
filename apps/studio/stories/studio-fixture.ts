@@ -278,6 +278,11 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
         return Response.json(session.value);
       case '/auth/config':
         return Response.json({ password: true, oidc: null });
+      case '/launch-review':
+        return Response.json({
+          siteInfo: true, address: 'https://studio.example/', links: 5, unchecked: 1, sampleContact: false,
+          dependencies: 'locked', publicArticles: 3, drafts: 2, errors: 0,
+        });
       case '/bootstrap':
         return Response.json({
           site: { title: '演示工作区', base_url: 'https://studio.example/' },
@@ -425,6 +430,12 @@ export function prepareNewBlog() {
     }
     if (site && path === '/content-languages') {
       return Response.json({ defaultLanguage: site.language, languages: [site.language], timezone: site.timezone });
+    }
+    if (site && path === '/launch-review') {
+      return Response.json({
+        siteInfo: true, address: site.address, links: 2, unchecked: 0, sampleContact: false,
+        dependencies: 'no-lock', publicArticles: 0, drafts: 0, errors: 0,
+      });
     }
     if (site && path.startsWith('/settings/') && options.method === 'GET') {
       const schema = settingsSchemas.find(group => path === '/settings/' + group.id);

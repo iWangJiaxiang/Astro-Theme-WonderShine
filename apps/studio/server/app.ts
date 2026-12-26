@@ -17,6 +17,7 @@ import type { StudioConfig } from './config.js';
 import { basename } from 'node:path';
 import { LocalRepository, type Repository } from './repository.js';
 import { initializeLocalSite, siteNeedsSetup } from './site-setup.js';
+import { reviewLaunch } from '../core/launch-review.js';
 import type { StateStore } from './state.js';
 import { Authentication, type Session } from './auth.js';
 import { OidcAuthentication } from './oidc.js';
@@ -175,7 +176,11 @@ export function createApp(options: AppOptions) {
   }
 
   const articles = snapshotRead(snapshot => runtime.list({ fresh: true, snapshot }));
+  app.get('/api/launch-review', async c => c.json(await reviewLaunch(options.repository, await articles())));
   const bootstrap = snapshotRead(async () => {
+    if (onlineGit && !await options.repository.read('config.toml')) {
+      throw new StudioError(400, '此分支根目录缺少 config.toml。请选择博客源码分支，首次建站请使用桌面版或本地 Web 版。');
+    }
     const [site, appearance] = await Promise.all([content.settings('site'), content.settings('appearance')]);
     return {
       site: site.values,

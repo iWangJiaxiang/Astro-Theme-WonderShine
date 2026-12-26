@@ -464,4 +464,15 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
 .guide-deploy .studio-resources { justify-content: flex-start; margin-top: 4px; }
 .guide-deploy .field, .guide-deploy [role="status"]:not(:empty) { display: grid; margin-top: 10px; }
 .guide-deploy textarea { user-select: text; }
+.blog-tools strong { display: block; margin-top: 16px; }
+.blog-tools .field { margin-bottom: 8px; }
+.blog-tools .field select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .guide-page .notice { font-size: 13px; line-height: 1.65; }
+.launch-review { margin-block: 16px; font-size: var(--studio-control); overflow-wrap: anywhere; }
+.launch-review .row { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+.launch-review h2 { margin: 0; font-size: var(--studio-body); }
+.launch-review ul { display: grid; padding: 0; list-style: none; gap: 4px 24px; grid-template-columns: repeat(auto-fit,minmax(min(100%, 22rem),1fr)); }
+.launch-review li { display: grid; align-items: center; grid-template-columns: auto minmax(0,1fr) auto; min-height: 38px; gap: 8px; }
+.launch-review p { margin: 8px 0; line-height: 1.6; }
+.launch-review .form-switch { margin-block: 10px; }
+.launch-review .studio-resources { justify-content: start; margin: 0; }
