@@ -13,6 +13,7 @@ export function readStarterFiles(): Record<string, string> {
   ];
   const starter = new URL('../../../examples/starter/', import.meta.url);
   const files = Object.fromEntries(paths.map(path => [path, readFileSync(new URL(path, starter), 'utf8')]));
+  files['.gitignore'] += '\nstudio-draft*.json\nstudio-writing-*.json\n';
   files['scripts/site-address.mjs'] = readFileSync(new URL('../shared/site-address.mjs', import.meta.url), 'utf8');
   files['scripts/check-site-address.mjs'] = readFileSync(new URL('../shared/check-site-address.mjs', import.meta.url), 'utf8');
   // Do not ship the monorepo's canary or its Astro version. The stable

@@ -278,6 +278,8 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
         return Response.json(session.value);
       case '/auth/config':
         return Response.json({ password: true, oidc: null });
+      case '/content-backup':
+        return Response.json([{ path: paths.article, text: '# 晨光' }]);
       case '/launch-review':
         return Response.json({
           siteInfo: true, address: 'https://studio.example/', links: 5, unchecked: 1, sampleContact: false,

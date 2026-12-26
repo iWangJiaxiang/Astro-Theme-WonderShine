@@ -466,7 +466,7 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
 .guide-deploy textarea { user-select: text; }
 .blog-tools strong { display: block; margin-top: 16px; }
 .blog-tools .field { margin-bottom: 8px; }
-.blog-tools .field select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+.guide-deploy .field :is(input, select) { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .guide-page .notice { font-size: 13px; line-height: 1.65; }
 .launch-review { margin-block: 16px; font-size: var(--studio-control); overflow-wrap: anywhere; }
 .launch-review .row { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }

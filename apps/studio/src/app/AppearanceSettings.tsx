@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { WorkspaceStatus } from '../../shared/workspace';
 import { blogStyleFields } from '../../shared/settings';
 import { NativeAiSettings } from '../../platform/NativeAiSettings';
-import { pendingMutations } from '../api';
+import { api, pendingMutations } from '../api';
 import {
   Action,
   ContentGroupSummary,
@@ -21,11 +22,23 @@ type Props = {
   nativeAi: boolean;
   updateControls?: ReactNode;
   onSwitchWorkspace?: () => void;
+  workspace?: boolean;
   onDirty: (dirty: boolean) => void;
 };
 
-export function AppearanceSettings({ ready, nativeAi, updateControls, onSwitchWorkspace, onDirty }: Props) {
+export function AppearanceSettings({ ready, nativeAi, updateControls, onSwitchWorkspace, workspace, onDirty }: Props) {
   const t = useTranslation();
+  const [status, setStatus] = useState<WorkspaceStatus>();
+  useEffect(() => {
+    if (!workspace) return;
+    let active = true;
+    void api<WorkspaceStatus>('/workspace').then(result => {
+      if (active) setStatus(result);
+    }).catch(() => {
+      // Keep the switcher available even if the checkout is unavailable.
+    });
+    return () => { active = false; };
+  }, [workspace]);
   const { values, failed, customized, reset, change } = useAppearance();
   function renderAppearanceField(field: (typeof blogStyleFields)[number]) {
     return (
@@ -75,6 +88,14 @@ export function AppearanceSettings({ ready, nativeAi, updateControls, onSwitchWo
         </SettingsSection>
         {ready && <NativeAiSettings nativeAi={nativeAi} app={!!onSwitchWorkspace} onDirty={onDirty} />}
         <SettingsSection title={t('高级设置')}>
+          {workspace && (
+            <p className="muted small">
+              {status && t('分支 {branch}，本地修改 {changes} 项，待推送 {ahead} 个提交', {
+                branch: status.branch, changes: status.changes, ahead: status.ahead,
+              })}{' '}
+              {t('切换设备、清理数据或卸载前，请先同步并备份。切换工作区不会自动推送。')}
+            </p>
+          )}
           {onSwitchWorkspace && (
             <Action
               tone="quiet"

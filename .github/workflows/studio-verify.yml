@@ -87,6 +87,9 @@ jobs:
       - if: matrix.suite == 'form-audit'
         run: npx --no-install tsx apps/studio/tests/browser/form-audit.mjs
       - if: matrix.suite == 'web-integration'
+        name: Check a first Web login against the packaged Studio server
+        run: npx --no-install tsx --test apps/studio/tests/launch/web.mjs
+      - if: matrix.suite == 'web-integration'
         id: theme
         run: npm run build
       - if: matrix.suite == 'web-integration'

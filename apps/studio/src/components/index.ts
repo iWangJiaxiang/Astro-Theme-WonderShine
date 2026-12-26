@@ -14,6 +14,7 @@ export { default as GitMaintenance } from './GitMaintenance';
 export { default as GettingStarted } from './GettingStarted';
 export { default as LaunchChecklist } from './LaunchChecklist';
 export { default as BlogTools } from './BlogTools';
+export { default as WritingBackup } from './WritingBackup';
 export { default as HeaderPublish } from './HeaderPublish';
 export { default as Icon } from './Icon';
 export { default as LanguageSwitcher } from './LanguageSwitcher';

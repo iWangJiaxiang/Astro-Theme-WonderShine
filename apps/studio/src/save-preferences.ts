@@ -6,6 +6,17 @@ export function useSaving() {
   useSyncExternalStore(changes.subscribe, changes.version);
 }
 import type { SaveCapabilities, SaveMode } from '../shared/save';
+import type { Identity } from '../shared/types';
+
+// Native workspaces already have distinct identity IDs. A Web login may be
+// reused after an administrator changes the checkout behind the same origin.
+export function documentOwner(identity: Pick<Identity, 'method' | 'id'>) {
+  const login = identity.method + ':' + identity.id;
+  const { scope, threadOwner } = saveContext.value;
+  if (!scope.startsWith(identity.id + ':') || scope === identity.id + ':' + identity.id) return login;
+  const expected = JSON.stringify([login, scope.slice(identity.id.length + 1)]);
+  return threadOwner === expected ? expected : login;
+}
 export const saveContext = {
   value: {
     scope: '',

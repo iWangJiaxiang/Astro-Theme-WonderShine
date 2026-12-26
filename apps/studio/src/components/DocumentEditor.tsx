@@ -32,7 +32,7 @@ import SaveButton from './SaveButton';
 import { articleBundle, isArticlePath, validArticleSlug } from '../../shared/library';
 import { createDraftBackup } from '../draft-backup';
 import { createRichEditorSync } from '../rich-editor-sync';
-import { nonDraftStatusLabel, saveContext } from '../save-preferences';
+import { documentOwner, nonDraftStatusLabel, saveContext } from '../save-preferences';
 import type { SaveMode } from '../../shared/save';
 import {
   activateEditorLanguage,
@@ -719,7 +719,7 @@ export default function DocumentEditor(props: Props) {
   }
   const [draftPrefix] = useState(() => {
     const identity = session.value?.identity;
-    const key = isThread ? saveContext.value.threadOwner : identity?.method + ':' + identity?.id;
+    const key = isThread || !identity ? saveContext.value.threadOwner : documentOwner(identity);
     return 'studio-draft:' + key + ':';
   });
   function storageKey() {
@@ -866,6 +866,17 @@ export default function DocumentEditor(props: Props) {
         }
       }
       try {
+        const identity = session.value?.identity;
+        if (!isThread && runtime.alive && identity && !localStorage.getItem(storageKey())) {
+          // Adopt a legacy backup only for the exact document revision it was
+          // based on. Never claim a different site's draft just by filename.
+          const legacyKey = 'studio-draft:' + identity.method + ':' + identity.id + ':' + runtime.path;
+          const legacy = localStorage.getItem(legacyKey);
+          if (legacy && live.current.revision && JSON.parse(legacy).revision === live.current.revision) {
+            localStorage.setItem(storageKey(), legacy);
+            localStorage.removeItem(legacyKey);
+          }
+        }
         update({ recovery: !!localStorage.getItem(storageKey()) });
       } catch {
         /* Storage can be disabled. */
@@ -1962,6 +1973,7 @@ export default function DocumentEditor(props: Props) {
                 ))}
               </div>
               <small className="muted">{t('新照片仅存本机，发布时一起发送')}</small>
+              <small className="muted">{t('新选 JPEG 默认移除定位和相机信息。请先检查其他格式及旧备份中的照片。')}</small>
             </>
           )}
           {publication && !props.embedded && <p role="status">

@@ -31,6 +31,10 @@ npm run start -w @wondershine/studio
 
 ## 配置
 
+「使用指南」可检查主语言配置、导航、文章、示例联系方式和锁文件。桌面本地目录支持添加或重新读取 HTTPS origin，GitHub 和 GitLab 仓库可跳转到流水线。确认首次上线需作者在未登录时实际访问站点。详见[首次上线与第二次发文](../../docs/getting-started.md#预览上线与第二次发文)。
+
+文稿备份包含当前工作区的托管 Markdown 与本机文字草稿，不包含图片、Git 历史、配置文件或系统凭据。JSON 试读仅在设备上进行。请使用私密目录保存，先试读，再清理设备数据。
+
 完整变量示例见 [.env.example](.env.example)，部署与认证说明见 [独立部署](../../docs/deployment.md)。
 
 - 本地文件模式：`STUDIO_SITE_ROOT` 指向包含 `config.toml` 和 `content/` 的站点。

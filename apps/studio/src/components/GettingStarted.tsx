@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import StudioResources from './StudioResources';
 import LaunchChecklist from './LaunchChecklist';
 import BlogTools, { type BlogToolsProps } from './BlogTools';
+import WritingBackup from './WritingBackup';
 import { pendingSiteAddress } from '../../shared/site-setup';
 import deploymentGuide from '../../../../docs/ai-deployment.md?raw';
 
@@ -117,7 +118,7 @@ function Guide(props: Props & { owner: string }) {
     {
       view: 'navigation',
       title: '调整导航菜单',
-      description: '编辑顶部、左侧和页脚链接，核对每个入口都有对应的公开页面。',
+      description: '编辑顶部、左侧和页脚链接。自动插入的动态与时间线在「动态页面」设置。',
     },
     {
       view: 'article',
@@ -127,7 +128,7 @@ function Guide(props: Props & { owner: string }) {
     {
       view: 'about',
       title: '介绍自己',
-      description: '设置关于页的问候语、个人介绍和展示模块，检查公开的联系方式。',
+      description: '在关于页设置问候语、个人介绍和组件顺序。页面正文单独保存。',
     },
     {
       view: 'taxonomies',
@@ -243,6 +244,7 @@ function Guide(props: Props & { owner: string }) {
           <DeploymentPrompt key={locale.value} />
           {props.expanded && <BlogTools {...props} localPreview={!!props.blogFolder ||
             (props.mode === 'local' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))} />}
+          {props.expanded && <WritingBackup />}
         </div>
       ) : null}
       {!props.expanded && showingSteps ? (

@@ -24,6 +24,7 @@ const profile = { id: 'f6347560-bbe9-4c35-9d89-b0429108882b', label: '本地写�
   url: 'https://git.example.test/ui-fixture.git', branch: 'main', username: 'fixture', authorName: '本地作者', authorEmail: 'fixture@example.com' };
 const root = join(appData, 'workspaces', profile.id, 'repo');
 const localRoot = join(base, 'selected local blog');
+const newBlog = join(base, '第一次建站 Studio blog');
 let selectedFolder = null, folderGranted = false;
 let browser, server, page, mobile;
 const errors = [], cspErrors = [], failedResources = [], ipcFailures = [];
@@ -99,7 +100,8 @@ try {
   const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon' };
   function confined(path) {
     const location = resolve(path);
-    if (location !== appData && !location.startsWith(appData + sep) && !(folderGranted && (location === localRoot || location.startsWith(localRoot + sep)))) throw new Error('Fixture filesystem request escaped AppData');
+    const selected = folderGranted && selectedFolder && (location === selectedFolder || location.startsWith(selectedFolder + sep));
+    if (location !== appData && !location.startsWith(appData + sep) && !selected) throw new Error('Fixture filesystem request escaped AppData');
     return location;
   }
   function fileInfo(stat) {
@@ -559,6 +561,40 @@ try {
   await click('添加工作区'); await screenshot('connection-folder-desktop'); await auditNativePage('folder');
   await page.click('.folder-picker');
   assert.equal(await page.$('.selected-repository'), null, 'cancelled picker does not select a folder');
+  await click('新建博客');
+  await fs.mkdir(newBlog);
+  selectedFolder = newBlog;
+  await click('选择空文件夹');
+  await page.waitForSelector('.new-site-destination strong');
+  await page.type('.new-site-form input[name=title]', 'First blog');
+  await page.type('.new-site-form input[name=author]', 'Writer');
+  await page.select('.language-switcher select', 'en');
+  await page.waitForFunction(() => document.querySelector('.new-site-form button[type=submit]')?.textContent.includes('Create'));
+  assert.equal(await page.$eval('.new-site-form input[name=title]', field => field.value), 'First blog');
+  assert.equal(await page.$eval('.new-site-form select', field => field.value), 'zh-CN');
+  await page.select('.language-switcher select', 'zh-CN');
+  await setViewport({width:320,height:700});
+  await noOverflow('new blog form');
+  await page.focus('.new-site-form input[name=author]');
+  await page.keyboard.press('Enter');
+  await heading('使用指南');
+  await page.waitForSelector('.launch-review li');
+  await noOverflow('new blog launch checklist');
+  await screenshot('new-blog-launch-checklist');
+  assert.equal(execFileSync('git', ['-C', newBlog, 'branch', '--show-current']).toString().trim(), 'main');
+  assert.equal(execFileSync('git', ['-C', newBlog, 'status', '--porcelain']).toString(), '');
+  await setViewport({width:1440,height:1000});
+  const added = await page.evaluate(() => JSON.parse(localStorage.getItem('wondershine.native.workspaces.v1'))[0]);
+  assert.equal(added.localPath, newBlog);
+  await page.reload({ waitUntil: 'networkidle0' });
+  await heading('今天，写点什么？');
+  await click('设置');
+  await click('切换工作区');
+  await heading('连接创作工作区');
+  await recordAction(added.id, '删除记录');
+  await answerStudioPrompt(page, true);
+  await page.waitForSelector(`[data-workspace-id="${added.id}"]`, { hidden: true });
+  await click('添加工作区');
   selectedFolder = localRoot; await page.click('.folder-picker'); await page.waitForSelector('.selected-repository');
   await click('本地文件夹');
   assert.ok(await page.$('.selected-repository'), 'Reselecting the active mode preserves the unsaved folder');

@@ -3,5 +3,5 @@
   "webviews": ["main"],
   "local": true,
   "platforms": ["windows", "macOS", "linux"],
-  "permissions": ["allow-open-blog-folder"]
+  "permissions": ["allow-open-blog-folder", "dialog:allow-save"]
 }

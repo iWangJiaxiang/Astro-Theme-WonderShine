@@ -51,6 +51,8 @@ test('first login creates only the configured blog and never overwrites an exist
   const headers = { cookie, origin: 'http://localhost:5173', 'content-type': 'application/json' };
   const request = { method: 'POST', headers, body: JSON.stringify(site) };
   assert.equal((await app.request(endpoint, { method: 'POST' })).status, 401);
+  assert.equal((await app.request('/api/content-backup')).status, 401);
+  assert.equal((await app.request('/api/launch-review')).status, 401);
   assert.equal((await app.request(endpoint, request)).status, 403);
   const authorized = { ...request, headers: { ...headers, 'x-csrf-token': session.csrf } };
   async function bootstrap() {
@@ -62,6 +64,9 @@ test('first login creates only the configured blog and never overwrites an exist
   assert.equal((await app.request(endpoint, { ...authorized, body: redirected })).status, 400);
   assert.equal((await app.request(endpoint, authorized)).status, 201);
   assert.equal((await bootstrap()).site.title, site.title);
+  const documents = await (await app.request('/api/content-backup', { headers })).json();
+  assert.ok(documents.some((item: { path: string }) => item.path === 'content/pages/about.md'));
+  assert.ok(documents.every((item: { path: string }) => item.path.startsWith('content/')));
   const branch = join(root, 'blog/.git/refs/heads/main');
   const firstCommit = await readFile(branch, 'utf8');
   assert.match(firstCommit.trim(), /^[0-9a-f]{40}$/);

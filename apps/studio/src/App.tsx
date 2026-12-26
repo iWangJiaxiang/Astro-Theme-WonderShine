@@ -43,7 +43,7 @@ import { navigation, primaryNavigation, studioMenuGroups } from './components/de
 import { NavigationGitSync, NavigationRefresh, PageActionHost, RefreshHost, type GitSyncAction } from './navigation-refresh';
 import { LegacyRecovery } from '../platform/LegacyRecovery';
 import { scopeThreadDrafts } from './thread-session';
-import { configureSaving, saveContext } from './save-preferences';
+import { configureSaving, documentOwner, saveContext } from './save-preferences';
 import { pendingSiteAddress, type SiteSetup } from '../shared/site-setup';
 import type { SaveCapabilities } from '../shared/save';
 import { WorkspacePanel } from '../platform/WorkspacePanel';
@@ -261,7 +261,7 @@ function App(props: Props) {
     const identity = session.value?.identity;
     const backups = new Set<string>();
     if (identity && !showingPreview) {
-      const prefix = `studio-draft:${identity.method}:${identity.id}:`;
+      const prefix = 'studio-draft:' + documentOwner(identity) + ':';
       try {
         for (const key of Object.keys(localStorage)) {
           if (key.startsWith(prefix)) backups.add(key.slice(prefix.length));
@@ -1258,6 +1258,7 @@ function App(props: Props) {
                         <AppearanceSettings
                           ready={!!data}
                           nativeAi={!!data?.nativeAi}
+                          workspace={data?.workspace}
                           updateControls={props.updateControls}
                           onSwitchWorkspace={props.workspaceSwitcher ? logout : undefined}
                           onDirty={(value) => { dirty.current = value; }}

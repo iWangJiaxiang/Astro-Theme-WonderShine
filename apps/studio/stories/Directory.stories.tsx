@@ -41,6 +41,7 @@ const directory = {
   GettingStarted: ['design-application', 'Workspace', '入门指引'],
   LaunchChecklist: ['design-application', 'NewBlog', '检查建站文件并确认首次上线'],
   BlogTools: ['design-application', 'BlogFolder', '本地预览、打开目录和连接远端'],
+  WritingBackup: ['design-application', 'BlogFolder', '导出文稿与只读恢复演练'],
   HeaderPublish: ['design-application', 'Workspace', '发布入口与确认'],
   Icon: ['components-library', 'Button', '按钮图标'],
   ImageAction: ['editors-studio', 'Toolbar', '插入图片'],
