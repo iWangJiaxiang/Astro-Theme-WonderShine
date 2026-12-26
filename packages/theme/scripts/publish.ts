@@ -27,6 +27,7 @@ interface PublishState {
   revision: string;
   objects: string[];
   routes: Record<string, string>;
+  documents?: Record<string, { lang: string; url: string }>;
   pending: string[];
 }
 
@@ -280,14 +281,29 @@ export async function publishSite({ root = process.cwd(), store, invalidate }: P
   for (const [url, file] of Object.entries(snapshot.files)) routes[url] = file.key;
   const index = JSON.stringify(snapshot);
   const revision = digest(index);
+  const changed = previous?.revision !== revision;
+  const documents = Object.fromEntries(snapshot.documents.map(({ relativePath, lang, url }) => [
+    relativePath, { lang, url },
+  ]));
   const pending = new Set(previous?.pending);
-  if (previous && invalidate) {
+  if (previous && changed && invalidate) {
     for (const url of new Set([...Object.keys(previous.routes), ...Object.keys(routes)])) {
       if (previous.routes[url] !== routes[url]) pending.add(url);
     }
+    // Sidebars and recommendations can repeat a withdrawn document on any
+    // page in its language, even if another document takes over the same URL.
+    const withdrawnLanguages = new Set<string>();
+    for (const [source, before] of Object.entries(previous.documents ?? {})) {
+      const after = documents[source];
+      if (after?.lang !== before.lang || after.url !== before.url) withdrawnLanguages.add(before.lang);
+    }
+    if (!previous.documents || withdrawnLanguages.size) {
+      for (const route of pageRoutes(site)) {
+        if (!previous.documents || withdrawnLanguages.has(route.lang)) pending.add(pathname(route.path));
+      }
+    }
   }
-  const changed = previous?.revision !== revision;
-  const next: PublishState = { revision, objects: [...objects], routes, pending: [...pending] };
+  const next: PublishState = { revision, objects: [...objects], routes, documents, pending: [...pending] };
   if (changed) {
     await store.set('indexes/' + revision, index);
     await store.set('publish-state', JSON.stringify(next));

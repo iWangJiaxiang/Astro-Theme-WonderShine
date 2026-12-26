@@ -45,8 +45,10 @@ async function invalidate(paths) {
     });
     if (!response.ok) throw new Error('EdgeOne purge failed with status ' + response.status);
     const result = await response.json();
-    if (!result.revalidated || result.purged !== batch.length) {
-      throw new Error('EdgeOne did not purge all requested paths');
+    const confirmed = new Set(result.urls);
+    if (!result.revalidated || result.purged !== batch.length ||
+        !batch.every(path => confirmed.has(origin.origin + path))) {
+      throw new Error('EdgeOne did not confirm all requested URLs on the configured origin');
     }
   }
 }

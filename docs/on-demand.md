@@ -30,7 +30,7 @@
    | Actions Variables | `EDGEONE_PROJECT_ID`、`EDGEONE_ORIGIN` | 项目 ID 和完整 HTTPS 源，如 `https://blog.example.com` |
    | Actions Secrets | `EDGEONE_API_TOKEN` | 仅供发布任务写入 Pages Blob |
 
-4. 为项目启用 Pages Blob。先在 Actions 手动运行一次 **Publish blog content** 写入首个版本。然后用 Pages 的 Astro 适配器构建 `npm run build`，部署 `.edgeone/`。函数通过项目身份读取 `wondershine-blog`，不需要 Git 凭据。首次同步前请求会收到不可缓存的 503。
+4. 为项目启用 Pages Blob。先确认页面与附件路径没有适配器会跳过的模式字符 `*`、`:`、`[`、`]`，再在 Actions 手动运行一次 **Publish blog content** 写入首个版本。然后用 Pages 的 Astro 适配器构建 `npm run build`，部署 `.edgeone/`。函数通过项目身份读取 `wondershine-blog`，不需要 Git 凭据。首次同步前请求会收到不可缓存的 503。
 5. 给原有全站构建和 Pages 自动部署设置路径过滤，跳过只改 `content/**`、`data*.toml`、`public/uploads/**` 的提交。若托管平台无法按路径过滤，关闭自动构建，用独立部署流水线更新代码。配置、语言包、装备图片、`static/` 和其余 `public/` 文件变更需重新部署并再同步一次。保留 `npm run dev` 本地预览。
 
 **验证** 在同一域名连续请求同一篇文章，检查 CDN 命中和函数调用日志。改正文后确认只有同步任务运行，日志里的 `rendered`、`uploaded`、`invalidated` 分别表示重新处理的 Markdown 数、上传的内容对象数和刷新的 URL 数。修改配置可能刷新全站。不要给全站设置覆盖主题响应头的强制缓存规则。
@@ -41,7 +41,8 @@
 - 每次回源都校验版本指针。同一函数实例复用当前版本索引，最多缓存 8 篇较短的正文。正文按内容摘要读取，改稿后会使用新键。附件和订阅源支持 `ETag`，命中时返回 304，跳过文件读取。
 - 发布时同一份附件只读一次，多语言路径共用存储对象。函数不克隆 Git，不编译 Markdown，不进行封面取色和文章图片转码。图片沿用原图，可在 CDN 配置图片优化。
 - 同一个存储只允许一个发布任务写入。先上传不可变对象，最后切换 `current`。切换前失败继续使用上一版。切换后刷新失败可重跑同一任务，待刷新的路径会保留。旧对象不会自动删除，按回滚和缓存保留期管理存储。
-- 发布任务通过 `POST /__edgeone_revalidate` 分批提交具体路径，包括已删除的路由和附件。共享侧栏、推荐等跨页信息可等缓存过期后刷新。撤回敏感内容时同时清理 CDN 和历史对象。不要在站点数据里写入密钥，`public/uploads/` 的内容均视为公开文件。
+- 发布任务通过 `POST /__edgeone_revalidate` 分批提交具体路径，包括已删除的路由和附件。普通编辑按页面依赖刷新，共享侧栏和推荐可能等到缓存过期才更新。撤回文档、改址或更换语言时，还会刷新原语言的所有页面，清除这些位置的旧标题与节选。升级旧发布记录后第一次内容变更会刷新所有页面。
+- 脚本会核对适配器返回的域名和每个网址。刷新仅作用于 `EDGEONE_ORIGIN`，同一项目的其他域名需单独清理。撤回敏感内容时还需核查 CDN 刷新结果并清理历史对象。不要在站点数据里写入密钥，`public/uploads/` 的内容均视为公开文件。
 - 回退到纯静态时暂停同步工作流，去掉 `WONDERSHINE_MODE`，恢复静态构建触发条件，部署 `dist/` 并清理旧缓存。也可以直接还原为 `wondershine()`，移除平台依赖。
 
 ## 接入其他平台

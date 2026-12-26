@@ -285,6 +285,8 @@ try {
  await publishSite({ ...options, invalidate(paths) {
    assert.ok(paths.includes('/' + threadPath));
    assert.ok(paths.includes('/threads/'));
+   assert.ok(paths.includes('/collections/field-notes/part/chapter/'));
+   assert.ok(!paths.includes('/zh-CN/'));
  } });
  assert.doesNotMatch(await (await request('/' + threadPath)).text(), /Earlier article/);
  delete globalThis.blogStore;
