@@ -12,6 +12,10 @@ npx wondershine verify
 
 Checks cover generated pages, canonical links, navigation, main content, local links, fragments, media, content assets, feed envelopes and sitemap URLs. External sites are never fetched by the checker. There are no required posts, thread IDs, languages or tag names. Historical URL lists and link exceptions belong to individual sites.
 
+When the theme reports GEO indexes, `check` also verifies that each language's `llms.txt` and `llms-full.txt` exist and are nonempty. The local link check covers Markdown alternates declared in the HTML.
+
+When the theme reports crawl rules, `check` compares the generated `robots.txt` and `robot.txt` with the current site configuration. For custom files, it checks only that the files exist.
+
 ## Blog CI
 
 ```sh

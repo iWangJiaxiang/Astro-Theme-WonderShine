@@ -30,6 +30,7 @@
 - 发条动态引用旧文章，文章末尾会自动显示这条近况。
 - 每种语言的文章和动态都能单独订阅。把 `/articles.xml` 发给只看长文的读者，`/rss.xml` 包含两者。
 - 译文和原稿保存在同一目录。文章、动态可以按话题归档，连续写作可以编成系列。
+- [GEO](docs/configuration.md#生成式引擎优化geo) 默认按语言生成 `llms.txt`、`llms-full.txt` 和可索引正文的 Markdown 版本。主题默认请求 GPTBot、ClaudeBot 和 CCBot 停止抓取，AI 搜索爬虫沿用通用规则。
 - 站点默认生成静态页面，构建时处理图片尺寸和 AVIF、WebP 格式。配置、正文和图片都留在自己的仓库。
 
 ## 先运行示例
@@ -93,6 +94,7 @@ Setup 中选择你的独立站点目录，并设置登录账号。App 的本地�
 | 调整导航、页面与多语言内容 | [配置与内容格式](docs/configuration.md) / [导航配置](docs/configuration.md#导航配置) |
 | 配置动态与引用 | [动态与订阅](docs/configuration.md#动态与订阅) |
 | 分享订阅地址、设置抓取许可 | [订阅与公开范围](docs/reader-access.md) |
+| 调整 AI 搜索和训练爬虫的访问范围 | [GEO](docs/configuration.md#生成式引擎优化geo) / [抓取许可](docs/configuration.md#抓取许可) |
 | 更新已有 Astro 博客的主题 | [主题升级与回退](docs/upgrading.md) |
 | 部署博客或 Studio 服务 | [部署指南](docs/deployment.md) / [按需渲染](docs/on-demand.md) |
 | 了解保存、分支与同步 | [工作区说明](docs/studio-workspaces.md) |

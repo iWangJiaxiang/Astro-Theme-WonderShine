@@ -1,6 +1,8 @@
 import type { Route } from './routes';
 import type { Site } from './types';
 
+export const robotsPaths = ['/robots.txt', '/robot.txt'];
+
 export function canCrawl(site: Site, route: Route): boolean {
   const rules = site.config.extra?.robots;
   if (rules?.allow === false || route.document?.extra.allow_crawling === false) return false;
@@ -66,6 +68,10 @@ export function renderRobots(site: Site, routes: Route[]): string {
     // Also match the slashless URL and its query strings without matching sibling names.
     const exact = path.replace(/\/$/, '');
     lines.push(`${directive}: ${exact}$`, `${directive}: ${exact}?`);
+  }
+  // Search and user-triggered crawlers must still follow the full wildcard group.
+  if (site.config.extra?.robots?.block_ai_training !== false) {
+    lines.push('', 'User-agent: GPTBot', 'User-agent: ClaudeBot', 'User-agent: CCBot', 'Disallow: /', '');
   }
   lines.push(`Sitemap: ${new URL('/sitemap.xml', site.config.base_url).href}`);
   return lines.join('\n') + '\n';

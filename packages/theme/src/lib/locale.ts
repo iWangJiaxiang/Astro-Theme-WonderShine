@@ -67,6 +67,15 @@ export function t(key: string, lang: string, site?: Site, kind = 'theme', count?
   }
   return key;
 }
+export function aiTranslationLabel(document: Document, lang: string, site: Site) {
+  const unreviewed = document.extra.ai_translation === true && document.extra.translation_reviewed === false;
+  const label = t('ai_translation', lang, site, 'activity');
+  const text = unreviewed
+    ? t('ai_translation_unreviewed', lang, site, 'activity').replace('{label}', () => label)
+    : label;
+  return { text, unreviewed };
+}
+
 export function languageName(code: string, site?: Site): string {
   return site?.config.extra?.i18n?.language_names?.[code] ||
     (code.startsWith('zh') ? '中文' : code.startsWith('en') ? 'English' : code);

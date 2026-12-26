@@ -36,6 +36,11 @@ export const Site: Story = {
   render: () => <main className="main-content"><SettingsView group="site" /></main>,
 };
 
+export const Robots: Story = {
+  name: '抓取许可与 GEO',
+  render: () => <main className="main-content"><SettingsView group="robots" /></main>,
+};
+
 export const Activity: Story = {
   name: '动态设置与语言覆盖',
   render: () => <main className="main-content"><LocalizedSettings group="activity" /></main>,
