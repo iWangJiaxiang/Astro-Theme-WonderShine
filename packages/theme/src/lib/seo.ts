@@ -48,9 +48,10 @@ export function searchAlternates(site: Site, route: Route) {
   return links;
 }
 
-export function siteDescription(site: Site, lang: string, config: DataRecord) {
+export function siteDescription(site: Site, lang: string, config: DataRecord): string {
   const seo = lang === site.defaultLanguage ? config.extra.site.seo : site.config.extra?.locale?.[lang]?.site?.seo;
-  return seo || config.description;
+  if (typeof seo === 'string' && seo) return seo;
+  return typeof config.description === 'string' ? config.description : '';
 }
 
 export function pageMetadata(site: Site, route: Route, config: DataRecord, descriptionOverride?: string) {
@@ -70,7 +71,7 @@ export function pageMetadata(site: Site, route: Route, config: DataRecord, descr
         indexableLink(site, new URL(reference.url, canonical))
       )
     : [];
-  let description = descriptionOverride || document?.description;
+  let description = descriptionOverride || document?.description || '';
   if (!description && document && (isPosting || type === 'topic')) {
     const text = excerptText(document) || references[0]?.title || '';
     // Bound generated snippets by grapheme count, including for English and emoji.
