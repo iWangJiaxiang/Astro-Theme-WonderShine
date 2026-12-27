@@ -54,6 +54,7 @@ export function newItem(path: string, today: string, example?: Json): Json {
   if (path === 'shortlinks.channels') return { name: '', code: '', source: '', medium: 'social' };
   if (path === 'shortlinks.sites') return { name: '', domain: '', mode: 'standard' };
   if (path === 'shortlinks.parameters') return { key: '', value: '' };
+  if (path === 'extra.subscribe.channels') return { type: 'link', name: '', url: '' };
   if (path === 'extra.about.widget_list') return 'hello-about';
   if (path === 'equipment.groups') return { name: '新分组', description: '', items: [] };
   if (/^equipment\.groups\.\d+\.items$/.test(path)) return { name: '', img: '', model: '', description: '', button_title: '详情', button_url: '' };

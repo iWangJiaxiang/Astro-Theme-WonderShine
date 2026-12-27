@@ -1,8 +1,39 @@
 import type { Field, Json, SettingsSchema } from './types.js';
 import { threadFeedFields } from './settings.js';
+import { storedMediaPath } from './media.js';
+import { isChannelIcon, isChannelUrl, isSubscriptionFeed } from '../../../packages/theme/src/lib/subscription-channels.js';
 
 const field = (path: string, label: string, value: Json = '', kind: Field['kind'] = 'text', hint?: string): Field => ({ path, label, default: value, kind, hint });
 const group = (id: string, title: string, file: string, description: string, fields: Field[]): SettingsSchema => ({ id, title, file, description, fields });
+
+export const subscriptionChannelsPath = 'extra.subscribe.channels';
+export const subscriptionPromptPath = 'extra.subscribe.feed_prompt';
+
+// Older versions of Studio can still save the original link fields.
+export const legacySubscriptionFields = [
+  field('extra.subscribe.wechat_url', '公众号订阅链接'),
+  field('extra.subscribe.follow_url', 'Follow 订阅链接'),
+  field('extra.subscribe.rss_url', 'RSS 订阅链接'),
+];
+
+export function channelError(channel: Json): string {
+  if (!channel || typeof channel !== 'object' || Array.isArray(channel)) return '请选择渠道类型。';
+  const type = channel.type ?? 'link';
+  if (!isSubscriptionFeed(type)) {
+    if (type !== 'link' && type !== 'qrcode') return '请选择渠道类型。';
+    if (typeof channel.name !== 'string' || !channel.name.trim()) return '请填写渠道名称。';
+    if (type === 'qrcode') {
+      const image = channel.image;
+      if (typeof image !== 'string' || !image.startsWith('/') || !storedMediaPath(image, 'public')) {
+        return '请选择或上传二维码图片。';
+      }
+    } else if (!isChannelUrl(channel.url)) {
+      return '请输入完整的 HTTP(S) 链接或以 / 开头的站内路径。';
+    }
+  }
+  if (channel.icon !== undefined && !isChannelIcon(channel.icon)) return '请从图标库选择图标。';
+  return '';
+}
 
 // These groups are available from their page layout, not in the global sidebar.
 export const pageSettingsSchemas: SettingsSchema[] = [
@@ -49,15 +80,17 @@ export const pageSettingsSchemas: SettingsSchema[] = [
     field('extra.sidebar.recent_posts_count', '最近文章数量', 4, 'number', '本组设置与首页侧栏共用。'), field('extra.sidebar.category_quantity', '分类数量', 0, 'number'),
     field('extra.sidebar.tag_quantity', '标签数量', 6, 'number'), field('extra.sidebar.archives_quantity', '归档数量', 0, 'number'),
   ]),
-  group('page-subscribe', '订阅入口', 'config.toml', '用于正文中的 subscribe_list shortcode。修改订阅卡片不会改写正文内自行添加的链接。', [
-    field('extra.subscribe.wechat_url', '公众号订阅链接', '/wechat/'), field('extra.subscribe.follow_url', 'Follow 订阅链接', ''),
-    field('extra.subscribe.rss_url', 'RSS 订阅链接', ''),
-    field('extra.feed.full_content_in_feed', '综合 RSS 和 Atom 输出全文', false, 'boolean'),
+  group('page-subscribe', '订阅入口', 'config.toml', '开关控制卡片显示，上下箭头调整顺序。隐藏卡片不影响订阅文件的生成。', [
+    field(subscriptionChannelsPath, '订阅渠道', [], 'structured'),
+    field(subscriptionPromptPath, '默认订阅提示模板', '', 'textarea', '支持 {name}、{format} 和 {url}。省略 {url} 时，地址自动另起一行。'),
+    field('generate_feeds', '生成 RSS 和 Atom 订阅源', false, 'boolean', '按当前语言的输出格式生成文件。关闭后对应卡片暂时隐藏，显示偏好和排序会保留。'),
+    field('extra.feed.full_content_in_feed', '综合 RSS 和 Atom 输出全文', false, 'boolean', '在综合订阅中附上全文，方便读者在阅读器里直接阅读。'),
     ...threadFeedFields,
   ]),
 ];
 
 export interface PageProfile { label: string; description: string; groups: { id: string; label: string }[] }
+const subscriptionGroup = { id: 'page-subscribe', label: '订阅入口' };
 const profiles: Record<string, PageProfile> = {
   'about': { label: '关于页', description: '正文和关于页组件分别维护；组件位置由「组件顺序」控制。', groups: [
     { id: 'about', label: '介绍与组件' }, { id: 'page-about-profile', label: '个人信息' }, { id: 'page-about-skills', label: '技能清单' }, { id: 'page-about-reward', label: '赞赏名单' },
@@ -70,6 +103,11 @@ const profiles: Record<string, PageProfile> = {
   ] },
   'music': { label: '音乐页', description: '页面显示歌单播放器，页面标题来自文稿标题；此模板不显示 Markdown 正文。', groups: [{ id: 'page-music', label: '播放器' }] },
   'wechat': { label: '公众号页', description: '页面显示公众号名片；此模板不显示 Markdown 正文。', groups: [{ id: 'page-wechat', label: '公众号名片' }] },
+  'subscribe': {
+    label: '订阅页',
+    description: '订阅卡片默认显示在正文上方。可在「页面设置」中管理订阅源、链接和二维码。',
+    groups: [subscriptionGroup],
+  },
   'archives': { label: '归档页', description: '文章列表自动生成，无需填写正文；标签名称在「标签与分类」中统一维护。', groups: [
     { id: 'page-archives', label: '侧栏' }, { id: 'taxonomies', label: '标签与分类' },
   ] },
@@ -79,6 +117,12 @@ const profiles: Record<string, PageProfile> = {
 export const childLayoutChoices = Object.entries(profiles).map(([value, profile]) => ({ value, label: profile.label }));
 export function pageProfile(layout: string, body = ''): PageProfile {
   const profile = profiles[layout || 'empty'] || { label: '自定义模板', description: '此模板尚未登记专属配置表单；可编辑页面正文与属性。', groups: [] };
-  if (/\{\{\s*subscribe_list\s*\(/.test(body)) return { ...profile, groups: [...profile.groups, { id: 'page-subscribe', label: '订阅入口' }] };
-  return profile;
+  if (!/\{\{\s*subscribe_list\s*\(/.test(body)) return profile;
+  const description = '订阅地址和自定义渠道会显示在正文中 subscribe_list 短代码的位置。可在「页面设置」中调整。';
+  if (layout === 'subscribe') return { ...profile, description };
+  return {
+    ...profile,
+    description: layout && layout !== 'empty' ? profile.description : description,
+    groups: [...profile.groups, subscriptionGroup],
+  };
 }

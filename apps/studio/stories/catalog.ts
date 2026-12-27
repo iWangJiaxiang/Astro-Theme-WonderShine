@@ -64,7 +64,7 @@ function themeDestination(path: string): Destination {
   if (/^extra\.robots/.test(path)) return 'robots';
   if (/^extra\.theme/.test(path)) return 'version';
   if (/^extra\.wechat/.test(path)) return 'wechat';
-  if (/^extra\.subscribe/.test(path)) return 'feeds';
+  if (/^extra\.subscribe/.test(path)) return 'subscribe';
   return 'site';
 }
 

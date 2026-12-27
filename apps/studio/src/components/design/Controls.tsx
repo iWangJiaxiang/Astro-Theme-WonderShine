@@ -4,6 +4,7 @@ import { Spinner, TextField } from '@radix-ui/themes';
 import { StatusBadge, type StatusLabel } from './StatusBadge';
 import { useId, useRef, useState, type ComponentPropsWithRef, type ReactNode } from 'react';
 import { useTranslation } from '../../i18n';
+import { ContentGroupSummary } from '../ContentGroup';
 import Icon from '../Icon';
 import './design.css';
 
@@ -173,10 +174,22 @@ export function TaskRow({
 type SettingsSectionProps = {
   title?: string;
   heading?: 'h2' | 'h3' | 'h4';
+  collapsible?: boolean;
   children: ReactNode;
 };
 
-export function SettingsSection({ title, heading: Heading = 'h2', children }: SettingsSectionProps) {
+export function SettingsSection({ title, heading: Heading = 'h2', collapsible, children }: SettingsSectionProps) {
+  const fields = <div className="settings-grid">{children}</div>;
+  if (collapsible && title) {
+    return (
+      <Glass asChild intensity="strong">
+        <details className="settings-form-group">
+          <ContentGroupSummary>{title}</ContentGroupSummary>
+          {fields}
+        </details>
+      </Glass>
+    );
+  }
   return (
     <Glass asChild intensity="strong">
       <section className={title ? 'settings-form-group has-heading' : 'settings-form-group'}>
@@ -185,7 +198,7 @@ export function SettingsSection({ title, heading: Heading = 'h2', children }: Se
             <Heading>{title}</Heading>
           </header>
         )}
-        <div className="settings-grid">{children}</div>
+        {fields}
       </section>
     </Glass>
   );

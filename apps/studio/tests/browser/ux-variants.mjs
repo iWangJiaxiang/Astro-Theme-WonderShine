@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { chooser, revealField } from './controls.mjs';
+import { chooser } from './controls.mjs';
 import { prepareCapture } from './ux-capture.mjs';
 import { clickButton } from './ux-workspace.mjs';
 
@@ -43,10 +43,12 @@ export async function captureUxVariants({ page, capture, click }) {
   await page.waitForSelector('.embedded-settings[data-settings-group="page-music"] .settings-grid');
   assert.deepEqual(await page.$$eval(tabs, buttons => buttons.map(node => node.textContent.trim())), ['播放器', '订阅入口']);
   await click('订阅入口');
-  const follow = '.embedded-settings input[name="extra.subscribe.follow_url"]';
-  await revealField(page, follow);
-  const original = await page.$eval(follow, node => node.value);
-  await page.locator(follow).fill('/studio-ux/weekly/');
+  const firstChannel = '.channel-list [data-edit-entry="extra.subscribe.channels.0"]';
+  await page.waitForSelector(firstChannel);
+  const original = await page.$eval(firstChannel, row => row.innerText);
+  await page.locator(firstChannel).click();
+  await page.locator('.entry-dialog [name$=".name"]').fill('每周更新');
+  await click('应用更改');
   const music = '.settings-group-tabs button:first-child';
   await page.waitForSelector(music + ':disabled');
   await capture('page-subscribe-appended-dirty', {
@@ -54,7 +56,7 @@ export async function captureUxVariants({ page, capture, click }) {
   });
   await page.locator('.embedded-settings .settings-discard').click();
   await page.waitForSelector(music + ':enabled');
-  assert.equal(await page.$eval(follow, node => node.value), original);
+  assert.equal(await page.$eval(firstChannel, row => row.innerText), original);
 
   await click('合集管理');
   const create = '.topbar .library-create';

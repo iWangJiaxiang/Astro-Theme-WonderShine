@@ -26,7 +26,7 @@ export const groups = [
     label: '博客与读者',
     items: [
       { slug: 'configuration', label: '配置与内容格式', description: '站点配置与 Markdown 格式' },
-      { slug: 'reader-access', label: '订阅与抓取许可', description: 'RSS 订阅与抓取许可' },
+      { slug: 'reader-access', label: '订阅与抓取许可', description: '设置订阅页、分享 RSS 和 Atom 地址、添加二维码渠道，管理内容的公开范围。' },
     ],
   },
   {

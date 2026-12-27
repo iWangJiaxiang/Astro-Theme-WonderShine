@@ -13,7 +13,8 @@ import { validatePromotion, promotionSettings, type Promotion } from '../../../p
 import { trackingScript } from '../../../packages/theme/src/lib/tracking-script.js';
 import { isHomeThreadLimit } from '../../../packages/theme/src/lib/home-thread-config.js';
 import { publicProfileUrl } from '../../../packages/theme/src/lib/site-config.js';
-import { defaultThreadTitleLength } from '../../../packages/theme/src/lib/feed-config.js';
+import { defaultThreadTitleLength, feedFilenames } from '../../../packages/theme/src/lib/feed-config.js';
+import { subscriptionChannels, subscriptionFeedUrls } from '../../../packages/theme/src/lib/subscription-channels.js';
 import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadata, removeTomlFields } from './content.js';
 import { type Repository, type RepositoryWrite, validatePath } from '../shared/repository.js';
 import { StudioError } from './errors.js';
@@ -27,7 +28,7 @@ import { confirmedTopicWrites, publicationTopics } from './publication-topics.js
 import { topicIds, validateContentRelations } from './content-relations.js';
 import { topicChanges } from './topics.js';
 import { threadLanguages, threadWriteGuard, threadRouteChanges } from './threads.js';
-import { pageSettingsSchemas } from '../shared/page-settings.js';
+import { channelError, legacySubscriptionFields, pageSettingsSchemas, subscriptionChannelsPath } from '../shared/page-settings.js';
 import { translationLocation } from '../shared/translation.js';
 import { contentLanguages, localeSectionWrites } from './content-locales.js';
 import { guardTermRemoval, prepareDocumentTerms } from './taxonomy-terms.js';
@@ -52,7 +53,13 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
     }
     const valid = field.kind === 'structured' ? Array.isArray(field.default) ? Array.isArray(value) : value !== null && typeof value === 'object' && !Array.isArray(value)
       : field.kind === 'boolean' ? typeof value === 'boolean' : field.kind === 'number' ? typeof value === 'number' && Number.isFinite(value) : typeof value === 'string';
-    if (!valid && !(path === 'generate_feeds' && value === null)) throw new StudioError(400, '字段“{path}”的格式不正确', { path });
+    if (!valid && !(path === 'generate_feeds' && field.default === null && value === null)) throw new StudioError(400, '字段“{path}”的格式不正确', { path });
+    if (path === subscriptionChannelsPath) {
+      for (const channel of value) {
+        const error = channelError(channel);
+        if (error) throw new StudioError(400, error);
+      }
+    }
     if (path === 'extra.site.analytics.custom.script') {
       try {
         trackingScript(String(value));
@@ -110,12 +117,18 @@ async function hasCollectionParent(repository: Repository, path: string, languag
 
 export class ContentService {
   constructor(private repository: Repository, private now: () => Date = () => new Date(), private themeFetch: typeof fetch = fetch) {}
-  async settings(id: string, language?: string): Promise<Settings> {
+  async settings(id: string, language?: string, legacyShortcode = false): Promise<Settings> {
     const schema = allSettingsSchemas.find(s => s.id === id);
     if (!schema) throw new StudioError(404, '未找到配置分组');
     const source = await settingsSource(this.repository, schema, language);
+    const pageLanguage = language || String(source.data.default_language || 'en');
     function valuesFrom(data: Record<string, unknown>) {
       return Object.fromEntries(source.fields.map(field => {
+        if (field.path === subscriptionChannelsPath) {
+          // A language-specific legacy URL is part of the default list until channels is set.
+          const channelData = source.localization?.overrides.includes(field.path) ? data : source.data;
+          return [field.path, asJson(subscriptionChannels(channelData, pageLanguage, legacyShortcode))];
+        }
         const value = asJson(getValue(data, field.path) ?? field.default);
         return [field.path, fillFieldDefaults(field.path, value, field.default)];
       }));
@@ -128,6 +141,12 @@ export class ContentService {
       ...schema, fields: source.fields, file: source.path, values, social, revision: source.revision,
       geo: id === 'geo' ? geoSettings(source.siteConfig, language) : undefined,
       contentLanguages: id === 'site' && !language ? contentLanguages(source.data) : undefined,
+      // Include configured files so the editor can reflect a toggle before saving.
+      subscription: id === 'page-subscribe' ? {
+        language: pageLanguage,
+        baseUrl: String(source.data.base_url || ''),
+        feeds: subscriptionFeedUrls(source.data, pageLanguage, feedFilenames(source.data, pageLanguage)),
+      } : undefined,
       localization: localization && {
         defaultLanguage: localization.defaultLanguage,
         inherited: valuesFrom(localization.baseData),
@@ -141,10 +160,12 @@ export class ContentService {
     const schema = allSettingsSchemas.find(s => s.id === id);
     if (!schema) throw new StudioError(404, '未找到配置分组');
     const source = await settingsSource(this.repository, schema, language);
-    // Clients with an old form may still submit same_as until the directory takes over.
-    const fields = id === 'site' && !source.localization
-      ? [...source.fields, { path: 'extra.site.author.same_as', kind: 'structured' as const, label: '作者公开资料链接', default: [] }]
-      : source.fields;
+    // Older clients can still submit legacy fields within the original settings group.
+    const fields = [...source.fields];
+    if (id === 'site' && !source.localization) {
+      fields.push({ path: 'extra.site.author.same_as', kind: 'structured', label: '作者公开资料链接', default: [] });
+    }
+    if (id === 'page-subscribe') fields.push(...legacySubscriptionFields);
     validateChanges(changes, fields);
     if (!Array.isArray(resetFields) || resetFields.some(path =>
       typeof path !== 'string' || !source.localization?.overrides.includes(path) || Object.hasOwn(changes, path))) {

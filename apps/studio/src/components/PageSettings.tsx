@@ -65,6 +65,7 @@ export default function PageSettings(props: Props) {
               key={`${active}:${props.language}`}
               group={active}
               language={props.language}
+              legacyShortcode={active === 'page-subscribe' && props.layout !== 'subscribe'}
               embedded
               singleGroup={singleGroup}
               groupLabel={

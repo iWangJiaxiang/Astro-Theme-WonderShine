@@ -142,6 +142,8 @@ test('subscription cards render configured URLs with HTML escaping', async t => 
   assert.match(html, /class="rss-plan-item rss-plan-wechat" href="\/custom-wechat\/"/);
   assert.match(html, /class="rss-plan-item rss-plan-mail" href="https:\/\/example.com\/follow\?one=1&amp;two=2"/);
   assert.match(html, /class="rss-plan-item rss-plan-rss" href="\/custom-feed.xml"/);
+  assert.match(html, /class="rss-plan-item rss-plan-rss" href="\/articles.xml"/);
+  assert.match(html, /class="rss-plan-item rss-plan-rss" href="\/threads.xml"/);
 });
 
 test('subscription cards and paginated taxonomy discovery link to generated feeds', async t => {
@@ -151,6 +153,10 @@ test('subscription cards and paginated taxonomy discovery link to generated feed
   await writeFile(join(series, '_index.en.md'), '+++\ntitle="Series"\nlayout="collection-detail"\ngenerate_feeds=true\n+++\n');
   await writeFile(join(fixture.root, 'content/pages/timeline.md'), '+++\ntitle="Timeline"\nlayout="timeline"\npath="/timeline/"\n+++\n');
   const service = new ContentService(new LocalRepository(fixture.root));
+  const legacy = await service.settings('page-subscribe', 'zh-CN', true);
+  assert.equal(legacy.values['extra.subscribe.channels'][0].url, '/wechat/');
+  const subscription = await service.settings('page-subscribe', 'zh-CN');
+  assert.deepEqual(subscription.values['extra.subscribe.channels'], [{ type: 'rss' }]);
   for (const slug of ['one', 'two']) {
     await service.saveDocument(`content/articles/${slug}.md`, { title:slug, date:'2020-01-01', draft:false, 'taxonomies.tags':['design'] }, 'Body', null);
   }

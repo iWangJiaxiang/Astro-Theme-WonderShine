@@ -66,7 +66,7 @@ async function checkBrowserZoom(browser, page, studio) {
 export async function captureExtraDocument({browser, studio, origin, capture, password}) {
   await withExtraPage({browser, origin, password}, async page => {
     await clickButton(page, '.sidebar nav button', '页面');
-    await page.locator('.content-row[data-path="content/pages/subscribe.md"]').click();
+    await page.locator('.content-row[data-path="content/pages/legacy-subscribe.md"]').click();
     await clickButton(page, '.page-editor-tabs button', '正文与属性');
     await page.waitForSelector('.editor-page .markdown-source', {visible:true});
     const source = '.editor-page .markdown-source';

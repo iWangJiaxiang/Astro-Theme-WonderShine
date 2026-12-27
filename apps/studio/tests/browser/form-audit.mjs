@@ -425,7 +425,7 @@ async function auditForms() {
   await page.waitForSelector('.page-editor-tabs');
   await click('页面设置');
   await page.waitForSelector('.embedded-settings .settings-grid');
-  const groups=pageProfile(layout==='subscribe'?'empty':layout,layout==='subscribe'?'{{ subscribe_list() }}':'').groups;
+  const groups = pageProfile(layout).groups;
   assert.equal(await page.$$eval('.settings-group-tabs button', buttons => buttons.length), groups.length > 1 ? groups.length : 0);
   for(const [index,group] of groups.entries()){
    if(groups.length > 1) await page.click(`.settings-group-tabs button:nth-child(${index+1})`);

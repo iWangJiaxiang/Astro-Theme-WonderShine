@@ -18,7 +18,7 @@ import {
   sectionTrail,
 } from '../../shared/library';
 import { childLayoutChoices, pageProfile } from '../../shared/page-settings';
-import { translationLocation } from '../../shared/translation';
+import { subscriptionPagePath, translationLocation } from '../../shared/translation';
 import type { ArticleSummary, ContentLanguages, Json } from '../../shared/types';
 import { publicationDateLabel } from '../../shared/form-fields';
 import { languageName, locale, useTranslation, translateOptions, type Message } from '../i18n';
@@ -217,6 +217,9 @@ export default function ContentLibrary(props: Props) {
     if (props.kind === 'page') {
       path = `content/pages/${slug}.md`;
       metadata.layout = childLayout;
+      if (childLayout === 'subscribe') {
+        metadata.path = languages ? subscriptionPagePath(slug, createLanguage, languages.defaultLanguage) : slug;
+      }
     }
     if (props.kind === 'collection') {
       if (subtype !== 'chapter') {
@@ -486,7 +489,9 @@ export default function ContentLibrary(props: Props) {
                 label={t('页面类型')}
                 options={translateOptions(childLayoutChoices)}
                 onChange={($event) => {
-                  setChildLayout(String($event));
+                  const layout = String($event);
+                  if (layout === 'subscribe' && !slug) setSlug('subscribe');
+                  setChildLayout(layout);
                 }}
               />
             ) : null}

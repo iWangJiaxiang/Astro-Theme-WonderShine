@@ -220,9 +220,13 @@ export function archiveUrl(site: Site, lang: string) {
 export function subscriptionUrl(site: Site, lang: string): string | undefined {
   const home = localeHome(lang, site);
   const localized = localizeUrl('/subscribe/', lang, site);
-  const page = [...site.documents, ...site.sections].find(doc =>
-    doc.lang === lang && (doc.url === home + 'subscribe/' || doc.url === localized || doc.aliases.includes(home + 'subscribe/')) && isPublic(doc, site));
+  const pages = [...site.documents, ...site.sections];
+  const standardPath = home + 'subscribe/';
+  const page = pages.find(doc =>
+    doc.lang === lang && (doc.url === standardPath || doc.url === localized || doc.aliases.includes(standardPath)) && isPublic(doc, site));
   if (page) return page.url;
+  const customPage = pages.find(doc => doc.lang === lang && doc.layout === 'subscribe' && isPublic(doc, site));
+  if (customPage) return customPage.url;
   const filename = defaultFeedFilename(siteFeedFilenames(site.config, lang));
   return filename && home + filename;
 }

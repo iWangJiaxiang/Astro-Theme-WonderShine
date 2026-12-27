@@ -1,4 +1,5 @@
 import { configureSaving } from '../src/save-preferences';
+import { PageActionHost } from '../src/navigation-refresh';
 import { MediaCleanup } from '../src/features/MediaCleanup';
 import {
   Action,
@@ -6,6 +7,7 @@ import {
   CoverGenerator,
   DocumentEditor,
   MediaLibrary,
+  NavigationBar,
   FormField,
   RepositoryImage,
   ThreadComposer,
@@ -45,11 +47,28 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+function PageEditorExample({ path }: { path: string }) {
+  const [actions, setActions] = useState<HTMLDivElement | null>(null);
+  return (
+    <PageActionHost.Provider value={actions}>
+      <NavigationBar
+        title="编辑内容"
+        leading={null}
+        trailing={<div className="page-actions" ref={setActions} />}
+      />
+      <DocumentEditor path={path} />
+    </PageActionHost.Provider>
+  );
+}
+
 function documentStory(key: keyof typeof paths, name: string): Story {
+  const path = paths[key];
   return {
     name,
     parameters: { showMedia: true, publishThread: key === 'thread' },
-    render: () => <DocumentEditor key={key} path={paths[key]} />,
+    render: () => path.startsWith('content/pages/')
+      ? <PageEditorExample key={key} path={path} />
+      : <DocumentEditor key={key} path={path} />,
   };
 }
 
@@ -274,6 +293,17 @@ export const Collection = documentStory('collection', '合集 / 栏目');
 export const Series = documentStory('series', '合集 / 系列');
 export const Chapter = documentStory('chapter', '合集 / 章节');
 export const Page = documentStory('page', '页面 / 正文和模板');
+export const Subscribe = documentStory('subscribe', '订阅页 / 订阅源、链接和二维码');
+export const NarrowSubscribe: Story = {
+  ...Subscribe,
+  name: '订阅页 / 窄屏选择二维码',
+  globals: { viewport: { value: '320', isRotated: false } },
+};
+export const SubscribeError: Story = {
+  ...Subscribe,
+  name: '订阅页 / 渠道保存失败',
+  parameters: { showMedia: true, failSave: true },
+};
 export const Shortcode = documentStory('shortcode', '页面 / shortcode 保护');
 export const LongTitle = documentStory('long', '长标题与窄屏');
 export const Translation = documentStory('review', '译文校对');

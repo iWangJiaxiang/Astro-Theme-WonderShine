@@ -350,7 +350,7 @@ details[open] > .content-group-summary > .content-group-title,
   min-height: 44px;
   padding: 0;
 }
-.friend-list .friend-order .ws-action:disabled {
+.grouped-list .friend-order .ws-action:disabled {
   opacity: .35;
 }
 @container structured-list (max-width: 22rem) {

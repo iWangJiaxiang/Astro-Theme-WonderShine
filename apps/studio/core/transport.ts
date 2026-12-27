@@ -154,7 +154,10 @@ export function createContentTransport(repository: Repository, options: ContentT
       if (path === '/api/theme-update' && method === 'POST') return json(await applyThemeUpdate(repository, options.themeFetch ?? fetch, new Date(), await input(request)));
       if (path.startsWith('/api/settings/')) {
         const id = decodeURIComponent(path.slice('/api/settings/'.length)), language = url.searchParams.get('language') ?? undefined;
-        if (method === 'GET') return json(await content.settings(id, language));
+        if (method === 'GET') {
+          const legacyShortcode = url.searchParams.get('legacyShortcode') === '1';
+          return json(await content.settings(id, language, legacyShortcode));
+        }
         if (method === 'PUT') {
           const body = await input<{ revision: string | null; changes: unknown; saveMode?: unknown; retryPackage?: unknown; resetFields?: unknown }>(request);
           return json(await content.saveSettings(id, body.changes, body.revision, language, body.saveMode, body.retryPackage, body.resetFields));
