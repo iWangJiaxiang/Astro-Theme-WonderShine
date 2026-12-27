@@ -35,7 +35,9 @@
 
 ## 创建自己的博客
 
-在桌面 Studio 选择「新建博客」，选一个空文件夹，填入站点名称、作者、主语言和初始导航。没有域名可以稍后填写。Studio 会在本机创建独立 Git 仓库。打开「使用指南」可以继续调整导航、写第一篇文章并复制 [AI 首次部署提示词](docs/ai-deployment.md)。
+第一次打开桌面 Studio，可选择「接入 Git 仓库」「打开本地博客」或「从零新建博客」。
+
+新建时选一个空文件夹，填入站点名称、作者、主语言和初始导航。没有域名可以稍后填写。Studio 会在本机创建独立 Git 仓库。打开「使用指南」可以继续调整导航、写第一篇文章并复制 [AI 首次部署提示词](docs/ai-deployment.md)。
 
 已有站点可以直接打开本地 Git 文件夹或下载 HTTPS 远程仓库。浏览器版和移动端的操作见[从零搭建](docs/getting-started.md)。
 
@@ -85,7 +87,7 @@ npm run setup -w @wondershine/studio
 npm run studio:dev
 ```
 
-Setup 中选择已有站点、HTTPS Git 或「3 在 Studio 新建博客」，并设置登录账号。保存与同步的区别见[工作区说明](docs/studio-workspaces.md)。
+Setup 中选择已有站点、HTTPS Git 或「3 从零新建博客」，并设置登录账号。保存与同步的区别见[工作区说明](docs/studio-workspaces.md)。
 
 博客默认使用纯静态构建。开启[按需渲染](docs/on-demand.md)后，提交文章只需同步内容，首次访问由云函数渲染，后续访问由 CDN 提供缓存。Studio 仍是独立应用。App 的平台条件与限制见 [Studio apps](docs/studio-apps.md)。
 

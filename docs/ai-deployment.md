@@ -52,4 +52,4 @@ Help me deploy this standalone WonderShine blog as a static site. Do the local w
 
 - [构建与部署](deployment.md) 和 [博客 CI](blog-ci.md) 说明锁文件、检查命令与平台差异。CLI 创建的检查流程还需要接上部署步骤。
 - [工作区与同步](studio-workspaces.md) 说明本地、在线 Git 和独立分支的保存范围。
-- [项目社群与反馈](https://github.com/iWangJiaxiang/WonderShine/issues) 可提交脱敏后的错误信息。请勿粘贴完整配置、私人文章或任何凭据。
+- [项目问题反馈](https://github.com/iWangJiaxiang/WonderShine/issues) 可提交脱敏后的错误信息。请勿粘贴完整配置、私人文章或任何凭据。

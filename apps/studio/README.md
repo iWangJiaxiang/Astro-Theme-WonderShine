@@ -4,7 +4,7 @@
 
 ## 先准备站点
 
-- 尚无站点可在桌面 App 选择「新建博客」，或在本地 Web 版完成[首次建站](../../docs/getting-started.md)。建站后从「工具与帮助 → 使用指南」复制 [AI 部署提示词](../../docs/ai-deployment.md)。
+- 桌面首屏提供「接入 Git 仓库」「打开本地博客」「从零新建博客」。尚无站点可选择第三项，或在本地 Web 版完成[首次建站](../../docs/getting-started.md)。建站后从「工具与帮助 → 使用指南」复制 [AI 部署提示词](../../docs/ai-deployment.md)。
 - 使用 Zola 旧主题：[先迁移到新目录](../../docs/migration.md)，再连接新 Studio。
 
 创作中心编辑内容，不负责将 Zola 模板转换成 Astro 模板。
@@ -43,7 +43,7 @@ npm run start -w @wondershine/studio
 - 账号密码或 OIDC 均由服务端配置，密钥不能使用 `VITE_` 前缀。
 - 本机 Web 建站使用 `STUDIO_SITE_ROOT` 和 `STUDIO_INIT_SITE=1`。只对本机 origin 的本地文件模式生效。建站后可移除开关。后续 Git 操作由外部工具完成。
 - 桌面 App 支持在空文件夹新建博客、原地编辑本地 Git 仓库、下载远程仓库到 App 私有目录。移动端支持下载远程仓库。目录权限通过系统选择器授予，重启后保留。参见 [App 说明](../../docs/studio-apps.md)。
-- 「社群与反馈」默认打开项目 Issues。自建版本构建前设置 `VITE_STUDIO_COMMUNITY_URL`，官方 Actions 构建读取仓库变量 `STUDIO_COMMUNITY_URL`。请填写允许公开的 HTTPS 页面，可放微信二维码、QQ 群号和备用联系方式。不要放密钥或私有邀请凭据。
+- 「问题反馈」默认打开项目 Issues。仅在配置公开社群链接后显示「社群与反馈」。自建版本构建前设置 `VITE_STUDIO_COMMUNITY_URL`，官方 Actions 构建读取仓库变量 `STUDIO_COMMUNITY_URL`。请填写允许公开的 HTTPS 页面，可放微信二维码、QQ 群号和备用联系方式。不要放密钥或私有邀请凭据。
 - App 下载的工作区可在「工具与帮助 → 本地 Git 瘦身」检查 Git 对象占用。提交并推送所有修改后，联网核对分支并确认，即可只保留最近一次提交。此操作会移除本机旧历史和引用日志，保留当前文件、草稿和远端历史。后续提交和同步仍会增加占用。
 - 在「设置 → AI 接口」配置摘要、封面和翻译。Web 和连接自建服务的 App 默认使用环境变量，也能切换到浏览器或本机保存。App 直连 Git 时使用系统凭据库。详见[密钥存储与部署](../../docs/deployment.md#ai-密钥)。
 - 在「站点管理 → 抓取许可 → AI 搜索与训练」管理 [GEO](../../docs/configuration.md#生成式引擎优化geo) 和「禁止 AI 训练爬虫抓取」。两个开关默认开启，彼此独立，适用于所有语言。生成目录和正文无需 AI 密钥。保存后重新发布站点生效。

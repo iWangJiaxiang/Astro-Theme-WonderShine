@@ -3,7 +3,7 @@ import { repository, docsRoot } from '../../../public-sites.mjs';
 import Layout from '../components/Layout.astro';
 import Icon from '../components/Icon.astro';
 
-// Studio 1.0.0 shipped before the current artifact naming scheme.
+// Both builds of Studio 1.0.0 use the same public download URLs.
 const version = '1.0.0';
 const tag = 'studio-v' + version;
 const release = repository + '/releases/tag/' + tag;
@@ -13,8 +13,8 @@ const platforms = [
     name: 'macOS',
     format: 'DMG',
     files: [
-      ['Apple Silicon', 'macos-arm64-WonderShine-Studio_1.0.0_aarch64.dmg'],
-      ['Intel', 'macos-x64-WonderShine-Studio_1.0.0_x64.dmg'],
+      ['Apple 芯片 (ARM64)', 'macos-arm64-WonderShine-Studio_1.0.0_aarch64.dmg'],
+      ['Intel (x64)', 'macos-x64-WonderShine-Studio_1.0.0_x64.dmg'],
     ],
   },
   {
@@ -78,12 +78,13 @@ const platforms = [
 
       <aside aria-label="安装说明">
         <h2>安装前</h2>
-        <p>当前安装包版本为 {version}。作者指南基于 main 分支，部分功能仅限源码版。</p>
+        <p>在 Mac 的苹果菜单打开「关于本机」。看到 Apple M 系列芯片选 ARM64，看到 Intel 处理器选 x64。</p>
+        <p>首发前已安装 {version} 的用户，请核对发行说明中的源码提交号。同版本不会提醒更新，换包前请备份未同步的内容。</p>
         <p>Windows 和 macOS 安装包未签名，macOS 版也未公证。下载后请核对 SHA-256 校验值。</p>
         <p>Linux 另提供 <a href={release}>DEB 和 RPM</a>。</p>
 
         <h2>连接博客</h2>
-        <p>桌面版和移动版均支持<a href={docsRoot + 'getting-started/#用-app-连接-git-仓库'}>远程 Git 仓库</a>和<a href={docsRoot + 'deployment/#creator-studio'}>自建服务</a>。桌面版还支持本地仓库。</p>
+        <p>桌面版可以<a href={docsRoot + 'getting-started/#用-studio-创建博客'}>接入 Git 仓库、打开本地博客或从零新建博客</a>。手机可以下载远程仓库或连接<a href={docsRoot + 'deployment/#creator-studio'}>自建服务</a>。</p>
         <a class="web" href={docsRoot + 'getting-started/#5-连接-studio-编辑器'}>
           从源码启动网页版 <Icon name="arrow" />
         </a>
@@ -152,6 +153,9 @@ const platforms = [
   .files a {
     justify-content: center;
     gap: .55rem;
+    text-align: center;
+    min-width: 0;
+    flex-wrap: wrap;
     min-height: 48px;
     padding: .5rem;
     background: var(--sheet);
