@@ -20,8 +20,8 @@ Release 标题统一为 `WonderShine Studio X.Y.Z`，例如 `WonderShine Studio 
 
 | 平台 | 架构 | 代码变更构建 | 正式 Release |
 | --- | --- | --- | --- |
-| Windows | x64、ARM64 | NSIS `.exe` | `.exe`，当前未配置 Windows 代码签名 |
-| macOS 直装 | Intel x64、Apple Silicon arm64 | 两个独立的 `.dmg` | 分架构下载与更新。当前未配置 Developer ID 签名及公证 |
+| Windows | x64、ARM64 | NSIS `.exe` | 可启用 Azure Artifact Signing 或 SSL.com eSigner 验证发布者和时间戳 |
+| macOS 直装 | Intel x64、Apple Silicon arm64 | 两个独立的 `.dmg` | 分架构下载与更新，可启用 Developer ID 签名、应用与 DMG 公证 |
 | macOS TestFlight | Intel 和 Apple Silicon 通用包 | 按变更路径验证沙盒打包 | 可选上传 Mac App Store 签名的 `.pkg`，不附加到 GitHub Release |
 | Linux | x64、ARM64 | `.deb`、`.rpm`、`.AppImage` | 同左 |
 | Android | ARM64、ARMv7、x86、x64 | debug APK | 固定密钥签名的通用 APK |
@@ -35,7 +35,7 @@ Release 标题统一为 `WonderShine Studio X.Y.Z`，例如 `WonderShine Studio 
 
 通常，Release 安装包和桌面更新包使用 `WonderShine-Studio-<平台>-<版本>.<扩展名>`，例如 `WonderShine-Studio-linux-arm64-1.0.0.AppImage` 和 `WonderShine-Studio-macos-x64-1.0.0.app.tar.gz`。桌面平台名包含架构，移动端使用 `android` 或 `ios`。仅识别旧 APK 文件名的 Android 客户端首次升级时，需要从 Release 页面下载新版 APK 并安装。
 
-桌面未签名安装包可能被系统拦截；当前工作流没有声称它们已经获得 Windows/macOS 签名或 macOS 公证。移动正式发行不会退化成 unsigned/debug 包。iOS 模拟器包不能装在真机，App Store IPA 也不能像 APK 一样公开侧载。
+桌面系统签名默认关闭，未签名安装包可能被系统拦截。参见[站外签名与公证操作手册](./studio-desktop-signing.md)了解费用、环境配置和不发布的签名演练。启用后，工作流先完成系统签名再生成 Tauri 更新签名，并将已验证的平台状态记入 `studio-release.json` 和发布说明。移动正式发行不会退化成 unsigned/debug 包。iOS 模拟器包不能装在真机，App Store IPA 也不能像 APK 一样公开侧载。
 
 GitHub Releases 是当前桌面/Android 的部署入口；Google Play 上架需要另行构建并提交 AAB。iOS IPA 通过 App Store Connect/TestFlight 分发，商店审核和公开上架不会由本工作流自动完成。
 
