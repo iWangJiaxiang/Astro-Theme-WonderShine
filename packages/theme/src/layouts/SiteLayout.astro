@@ -24,6 +24,8 @@ import type {Site,Document} from '../lib/types';
 interface Props {site:Site;route?:Route;lang:string;title:string;description?:string;canonical?:string;feedBase?:string;document?:Document;pageType?:string;bodyClass?:string;}
 const {site,lang,title,document:doc,pageType='page',bodyClass=''}=Astro.props;
 const config=localizeConfig(site,lang), e=config.extra;
+const promotion = site.data.shortlinks;
+const customTracker = site.config.extra.site.analytics?.custom;
 const showTwikoo = hasCommentArea(pageType, config, doc) && Boolean(e.comments.twikoo?.env_id);
 const showBarrage = showTwikoo && e.comments.barrage?.enable;
 const pathname = Astro.props.canonical || doc?.url || Astro.url.pathname;
@@ -75,7 +77,33 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   <script>import '../scripts/navigation'; import '../scripts/code-tools';</script>
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="format-detection" content="telephone=no"/>
   <meta name="generator" content="Astro"/>
+  {(promotion?.aliases || customTracker?.enable) && (
+    <script is:inline data-astro-rerun data-aliases={JSON.stringify(promotion?.aliases ?? {})}
+      data-restore={promotion?.restore_url ? 'yes' : undefined}>
+      (() => {
+        const { aliases, restore } = document.currentScript.dataset;
+        const normalized = new URL(location.href);
+        const params = normalized.searchParams;
+        for (const [field, alias] of Object.entries(JSON.parse(aliases))) {
+          if (!alias || alias === field || !params.has(alias)) continue;
+          if (!params.has(field)) params.set(field, params.get(alias));
+          params.delete(alias);
+        }
+        if (restore && normalized.href !== location.href) {
+          history.replaceState(history.state, '', normalized.href);
+        }
+        const campaign = {
+          original: location.href,
+          url: normalized.href,
+          utm: Object.fromEntries([...params].filter(([key]) => key.startsWith('utm_'))),
+        };
+        window.wondershineCampaign = campaign;
+        window.dispatchEvent(new CustomEvent('wondershine:campaign', { detail: campaign }));
+      })();
+    </script>
+  )}
   <title>{pageTitle}</title>
+  {customTracker?.enable && <Fragment set:html={customTracker.script} />}
   {abstractScript && <link rel="preload" as="script" href={abstractScript}/>}
   <meta name="description" content={description}/>
   {authors.map(name => <meta name="author" content={name}/>)}

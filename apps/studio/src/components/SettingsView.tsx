@@ -44,6 +44,8 @@ import { useApiState, subscribeConnection } from '../api';
 import { useTranslation, subscribeLocale } from '../i18n';
 import { useRef, useState, useLayoutEffect, Fragment } from 'react';
 import FormField from './FormField';
+import PromotionSettings from './PromotionSettings';
+import type { Promotion } from '../../../../packages/theme/src/lib/promotion';
 import LoadingState from './LoadingState';
 import ValueEditor from './ValueEditor';
 import type { ThemeUpdateCheck, ThemeUpdateResult } from '../../shared/theme-update';
@@ -518,6 +520,18 @@ export default function SettingsView(props: Props) {
       paths: string[];
     }[]
   > = {
+    analytics: [
+      { title: 'Umami', paths: [
+        'extra.site.analytics.umami.enable', 'extra.site.analytics.umami.js',
+        'extra.site.analytics.umami.id', 'extra.site.analytics.umami.shortlink_id',
+        'extra.site.analytics.umami.remote_url', 'extra.site.analytics.umami.domain',
+        'extra.site.analytics.umami.track_external_link',
+      ] },
+      { title: '自定义统计脚本', paths: [
+        'extra.site.analytics.custom.enable', 'extra.site.analytics.custom.script',
+        'extra.site.analytics.custom.shortlinks',
+      ] },
+    ],
     robots: [
       {
         title: '全站',
@@ -1521,6 +1535,16 @@ export default function SettingsView(props: Props) {
                         field.path !== 'extra.theme.version' || live.current.values['extra.theme.pinned'],
                     )
                     .map((field) => {
+                      if (field.path === 'shortlinks') {
+                        return (
+                          <PromotionSettings key={field.path} settings={snapshot.values.shortlinks as Promotion}
+                            savedLinks={(snapshot.baseline.shortlinks as Promotion)?.links.length ?? 0}
+                            address={saveContext.value.siteAddress} changed={derived.dirty}
+                            onChange={shortlinks => {
+                              if (canInteract()) update({ values: { ...live.current.values, shortlinks } });
+                            }} />
+                        );
+                      }
                       const control = (
                         <>
                           {inheritanceControl(field)}

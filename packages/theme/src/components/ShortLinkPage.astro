@@ -1,0 +1,78 @@
+---
+import type { Site } from '../lib/types';
+import { trackShortLinkOpens, type ShortLinkTarget } from '../lib/promotion';
+
+interface Props { site: Site; target: ShortLinkTarget }
+const { site, target } = Astro.props;
+const tracking = trackShortLinkOpens(site);
+const analytics = site.config.extra?.site?.analytics;
+const umami = tracking && analytics?.umami?.enable ? analytics.umami : undefined;
+const custom = tracking && analytics?.custom?.enable && analytics.custom.shortlinks;
+const website = umami?.shortlink_id || umami?.id;
+const english = site.defaultLanguage.startsWith('en');
+---
+<!doctype html>
+<html lang={site.defaultLanguage}>
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <meta name="robots" content="noindex,nofollow"/>
+    <meta name="referrer" content="no-referrer"/>
+    <link rel="canonical" href={target.destination}/>
+    <title>{target.event.target_host}</title>
+    <meta http-equiv="refresh" content={'2;url=' + target.destination}/>
+    <noscript><meta http-equiv="refresh" content={'0;url=' + target.destination}/></noscript>
+  </head>
+  <body>
+    <a id="destination" href={target.destination} rel="noreferrer nofollow">
+      {english ? 'Continue to' : '继续前往'} {target.event.target_host}
+    </a>
+    <script is:inline data-forward={JSON.stringify(target.forward)}
+      data-event={tracking ? JSON.stringify(target.event) : undefined}
+      data-website={website} data-src={umami?.js} data-host={umami?.remote_url}
+      data-domains={umami?.domain} data-custom={custom ? 'yes' : undefined}>
+      (() => {
+        const config = document.currentScript.dataset;
+        const link = document.getElementById('destination');
+        const destination = new URL(link.href);
+        const incoming = new URLSearchParams(location.search);
+        for (const key of JSON.parse(config.forward)) {
+          if (destination.searchParams.has(key)) continue;
+          for (const value of incoming.getAll(key)) destination.searchParams.append(key, value);
+        }
+        link.href = destination.href;
+        const leave = () => location.replace(destination.href);
+        if (!config.event || (!config.custom && !(config.website && config.src))) {
+          leave();
+          return;
+        }
+        // A blocked analytics request must never strand a visitor on this page.
+        const data = JSON.parse(config.event);
+        window.wondershineShortLink = data;
+        const visit = () => {
+          setTimeout(leave, 200);
+          if (config.custom) {
+            // The snippet immediately below can read the payload or subscribe during parsing.
+            const notify = () => window.dispatchEvent(new CustomEvent('wondershine:shortlink', { detail: data }));
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notify, { once: true });
+            else notify();
+          }
+          if (!config.website || !config.src) return;
+          const tracker = document.createElement('script');
+          tracker.dataset.websiteId = config.website;
+          tracker.dataset.autoTrack = 'false';
+          if (config.host) tracker.dataset.hostUrl = config.host;
+          if (config.domains) tracker.dataset.domains = config.domains;
+          tracker.onload = () => window.umami?.track(defaults => ({
+            ...defaults, url: location.origin + location.pathname, name: 'shortlink_open', data,
+          }));
+          tracker.src = config.src;
+          document.head.append(tracker);
+        };
+        if (document.prerendering) document.addEventListener('prerenderingchange', visit, { once: true });
+        else visit();
+      })();
+    </script>
+    {custom && <Fragment set:html={analytics.custom.script} />}
+  </body>
+</html>

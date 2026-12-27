@@ -9,6 +9,8 @@ import {
   settingsSchemas, legacyAppearance, documentFields, homeThreadFields, expandedThreadCountPath,
   threadPrefixPath, threadLengthPath, threadTitleError,
 } from '../shared/settings.js';
+import { validatePromotion, promotionSettings, type Promotion } from '../../../packages/theme/src/lib/promotion.js';
+import { trackingScript } from '../../../packages/theme/src/lib/tracking-script.js';
 import { isHomeThreadLimit } from '../../../packages/theme/src/lib/home-thread-config.js';
 import { defaultThreadTitleLength } from '../../../packages/theme/src/lib/feed-config.js';
 import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadata, removeTomlFields } from './content.js';
@@ -42,6 +44,14 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
     const valid = field.kind === 'structured' ? Array.isArray(field.default) ? Array.isArray(value) : value !== null && typeof value === 'object' && !Array.isArray(value)
       : field.kind === 'boolean' ? typeof value === 'boolean' : field.kind === 'number' ? typeof value === 'number' && Number.isFinite(value) : typeof value === 'string';
     if (!valid && !(path === 'generate_feeds' && value === null)) throw new StudioError(400, '字段“{path}”的格式不正确', { path });
+    if (path === 'shortlinks' || path === 'extra.site.analytics.custom.script') {
+      try {
+        if (path === 'shortlinks') validatePromotion(promotionSettings(value as Promotion));
+        else trackingScript(String(value));
+      } catch (error) {
+        throw new StudioError(400, error instanceof Error ? error.message : '推广设置无效');
+      }
+    }
     if (path === expandedThreadCountPath && !isHomeThreadLimit(value, 1)) {
       throw new StudioError(400, '展开后的动态条数必须是正整数。');
     }
@@ -138,6 +148,14 @@ export class ContentService {
       if (error) throw new StudioError(400, error);
     }
     const mapped = Object.fromEntries(Object.entries(changes).map(([path, value]) => [source.mapPath(path), value]));
+    // Keep existing tables, comments and unedited sections when only one setting changes.
+    if (id === 'promotion' && mapped.shortlinks) {
+      const settings = mapped.shortlinks as Promotion;
+      delete mapped.shortlinks;
+      for (const key of Object.keys(promotionSettings()) as (keyof Promotion)[]) {
+        if (Object.hasOwn(settings, key)) mapped['shortlinks.' + key] = settings[key];
+      }
+    }
     let pinnedThemeVersion: string | null | undefined;
     let packages: RepositoryWrite[] = [];
     let dependencyHint: string | undefined;

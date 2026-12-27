@@ -17,5 +17,6 @@
 @import './styles/workbench.css';
 @import './components/glass/navigation.css';
 @import './components/glass/overlays.css';
+@import './styles/promotion.css';
 @import './styles/motion.css';
 @import './accessibility.css';

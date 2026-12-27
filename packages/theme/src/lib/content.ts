@@ -3,6 +3,7 @@ import { articleBundle, filenameInfo, localizedArticlePath } from './article-pat
 import { lstatSync } from 'node:fs';
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { trackingScript } from './tracking-script';
 import { siteTimeZone } from './date-display';
 import { buildReferenceIndex, isPublic } from './queries';
 import { themePath } from './theme-paths';
@@ -122,6 +123,8 @@ export async function siteSettings(root: string) {
   const theme = await readToml(themePath('defaults/config.toml'));
   const config = mergeData({ extra: theme.extra || {} }, userConfig);
   config.timezone = siteTimeZone(userConfig.timezone);
+  const custom = config.extra.site.analytics?.custom;
+  if (custom?.enable) custom.script = trackingScript(custom.script);
   // Theme demo SEO text is not a site's authored description.
   config.extra.site = { ...config.extra.site, seo: userConfig.extra?.site?.seo ?? '' };
   if (process.env.ASTRO_SITE_URL) config.base_url = new URL(process.env.ASTRO_SITE_URL).href.replace(/\/$/, '');

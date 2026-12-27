@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import App from '../src/App';
 import { GitMaintenance, LoginView, LocalizedSettings, SettingsView } from '../src/components';
+import { configureSaving } from '../src/save-preferences';
 import { prepareStudio } from './studio-fixture';
 
 const meta = {
@@ -34,6 +35,19 @@ export const Login: Story = {
 export const Site: Story = {
   name: '站点设置',
   render: () => <main className="main-content"><SettingsView group="site" /></main>,
+};
+
+export const Promotion: Story = {
+  name: '推广与短链',
+  beforeEach() {
+    configureSaving('storybook', { modes: ['local'] }, false, 'https://blog.example.com');
+  },
+  render: () => <main className="main-content"><SettingsView group="promotion" /></main>,
+};
+
+export const Analytics: Story = {
+  name: '访问统计',
+  render: () => <main className="main-content"><SettingsView group="analytics" /></main>,
 };
 
 export const Robots: Story = {

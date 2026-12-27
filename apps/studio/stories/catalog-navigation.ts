@@ -2,7 +2,7 @@
 export const navigation = [
   { title: '创作', icon: 'pen', items: {
     home: '工作台', article: '文章', thread: '动态', topic: '话题', collection: '合集',
-    taxonomies: '标签与分类', media: '媒体库',
+    taxonomies: '标签与分类', media: '媒体库', promotion: '推广与短链',
   } },
   { title: '页面与布局', icon: 'file', items: {
     page: '全部页面', recommendations: '首页与推荐', activity: '动态与时间线',
@@ -36,6 +36,8 @@ export function settingsDestination(group: string, path: string): Destination {
   if (/^extra\.site\.(author\.avatar|logo|favicon|default_cover)$/.test(path)) return 'identity';
   if (path.startsWith('extra.theme.')) return 'version';
   switch (group) {
+    case 'analytics': return 'integrations';
+    case 'promotion': return 'promotion';
     case 'site': case 'robots': case 'navigation': case 'taxonomies': case 'activity':
     case 'recommendations': case 'about': case 'friends': return group;
     case 'theme': return 'style';

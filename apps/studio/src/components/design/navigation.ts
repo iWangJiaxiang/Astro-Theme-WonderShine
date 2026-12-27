@@ -21,6 +21,8 @@ export const primaryNavigation = navigation.filter(item =>
 
 const settingIcons: Record<string, string> = {
   site: 'globe',
+  promotion: 'link',
+  analytics: 'globe',
   robots: 'search',
   navigation: 'menu',
   friends: 'link',
@@ -63,9 +65,9 @@ export function studioMenuGroups(options: MenuOptions | null): MenuGroup[] {
     });
   }
 
-  const writing = take(['home', 'article', 'thread', 'topic', 'collection', 'taxonomies', 'media']);
+  const writing = take(['home', 'article', 'thread', 'topic', 'collection', 'taxonomies', 'media', 'promotion']);
   const pages = take(['page', 'recommendations', 'activity', 'about', 'friends', 'navigation']);
-  const site = take(['site', 'robots', 'theme', 'workspace']);
+  const site = take(['site', 'analytics', 'robots', 'theme', 'workspace']);
   const tools = take(['cover-generator', 'photo-optimize', 'media-cleanup', 'git-maintenance', 'help', 'appearance']);
   // Newly introduced settings remain accessible before they have a dedicated group.
   return [

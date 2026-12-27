@@ -60,6 +60,8 @@ import { createOrFindTopic } from '../topic-selection';
 import AiAssistant from './AiAssistant';
 import CoverGenerator from './CoverGenerator';
 import ArticleReferences from './ArticleReferences';
+import ArticlePromotion from './ArticlePromotion';
+import { publicContentUrl } from '../thread-detail';
 import ChoiceSelect from './ChoiceSelect';
 import DeleteContentDialog from './DeleteContentDialog';
 import FormField from './FormField';
@@ -1848,6 +1850,12 @@ export default function DocumentEditor(props: Props) {
   const pendingTopic = supportsTopics && derived.topicChoices.some(topic =>
     topic.draft && selectedTopics.includes(topic.value));
   const publishDirectly = isThread && !props.embedded && derived.canPublishThread;
+  const savedPath = snapshot.baseline.path;
+  const articlePath = typeof savedPath === 'string' && savedPath
+    ? '/' + savedPath.replace(/^\/+|\/+$/g, '') + '/'
+    : snapshot.topicItems.find(item => item.path === runtime.path)?.publicPath;
+  const articleAddress = article && snapshot.revision && !snapshot.baseline.draft
+    ? publicContentUrl(articlePath, siteAddress) : undefined;
   const siteLabel = siteAddress?.replace(/^https?:\/\//, '').replace(/\/$/, '') || t('当前站点');
   const title = String(snapshot.values.title || '').trim();
   const preview = snapshot.mode === 'preview' ? derived.preview : '';
@@ -2313,6 +2321,7 @@ export default function DocumentEditor(props: Props) {
               <h3>{t('发布设置')}</h3>
               {pendingTopic ? <StatusBadge status="待处理" /> : publicationState()}
             </div>
+            {articleAddress && <ArticlePromotion address={articleAddress} />}
             {isThread && !props.embedded && (
               <small className="property-site muted">
                 <Icon name="globe" size={16} />

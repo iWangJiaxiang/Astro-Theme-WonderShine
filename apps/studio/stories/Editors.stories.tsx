@@ -2,6 +2,7 @@ import { configureSaving } from '../src/save-preferences';
 import { MediaCleanup } from '../src/features/MediaCleanup';
 import {
   Action,
+  ArticlePromotion,
   CoverGenerator,
   DocumentEditor,
   MediaLibrary,
@@ -72,6 +73,23 @@ function PanelWidthExample() {
     </>
   );
 }
+
+export const Promotion: Story = {
+  name: '文章 / 分享与推广',
+  render: () => <ArticlePromotion address="https://blog.example.com/articles/first-light/" />,
+};
+
+export const PromotionNarrow: Story = {
+  ...Promotion,
+  name: '文章 / 窄屏推广链接',
+  globals: { viewport: { value: '320', isRotated: false } },
+};
+
+export const PromotionFailure: Story = {
+  ...Promotion,
+  name: '文章 / 渠道加载失败',
+  parameters: { failSave: true },
+};
 
 export const Cover: Story = {
   name: '封面生成 / 模板、图层与导出',
