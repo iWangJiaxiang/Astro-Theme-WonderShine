@@ -29,6 +29,11 @@ enable = true
 [extra.geo]
 enable = true
 
+# Optional public identity shared by the AI index and structured data.
+[extra.site.author]
+alternate_name = ""
+same_as = []
+
 # Ask training crawlers to stay off the site. AI search follows the general rules.
 [extra.robots]
 block_ai_training = true

@@ -5,8 +5,10 @@ import { homeThreadDefaults } from '../../../packages/theme/src/lib/home-thread-
 const field = (path: string, label: string, value: Json = '', kind: Field['kind'] = 'text', hint?: string): Field => ({ path, label, default: value, kind, hint });
 
 export function supportsLanguageSettings(group: string) {
-  return ['site', 'about', 'friends', 'taxonomies', 'navigation', 'recommendations', 'activity'].includes(group);
+  return ['site', 'about', 'friends', 'taxonomies', 'navigation', 'recommendations', 'geo', 'activity'].includes(group);
 }
+
+export const geoRecommendationsPath = 'geo.recommend_posts';
 
 export const expandedThreadCountPath = 'extra.activity.home_expanded_count';
 export const homeThreadFields = [
@@ -55,6 +57,8 @@ export const legacyAppearance: SettingsSchema = {
 export const settingsSchemas: SettingsSchema[] = [
   { id: 'site', title: '站点信息', description: '让读者认识你的站点。修改会写入 config.toml 对应字段。', file: 'config.toml', fields: [
     field('title', '站点名称'), field('description', '站点简介', '', 'textarea'), field('author', '作者'),
+    field('extra.site.author.alternate_name', '作者别名', '', 'text', '可填英文名或笔名，与站点作者一起用于 AI 索引和网页结构化数据。'),
+    field('extra.site.author.same_as', '作者公开资料链接', [], 'structured', '只添加属于作者本人的公开主页或账号网址。这些链接会公开显示在 AI 索引中。'),
     field('base_url', '站点地址', '/', 'text', '正式站点完整地址，例如 https://blog.example.com'),
     field('timezone', '站点时区', 'Asia/Shanghai', 'text', '所有语言使用同一时区，例如 Asia/Shanghai 或 America/New_York。'),
     field('default_language', '默认语言', 'zh'), field('extra.site.seo', 'SEO 描述', '', 'textarea'),
@@ -93,6 +97,9 @@ export const settingsSchemas: SettingsSchema[] = [
     field('extra.activity.timeline_intro', '时间线说明', '', 'textarea'),
     ...homeThreadFields,
     ...threadFeedFields,
+  ] },
+  { id: 'geo', title: 'AI 索引推荐', description: '按语言设置 llms.txt 的推荐内容，不影响首页。GEO 开关在「抓取许可」中。', file: 'data.toml', fields: [
+    field(geoRecommendationsPath, '文章与章节', 'home', 'structured'),
   ] },
   { id: 'recommendations', title: '首页推荐', description: '管理主站首页推荐内容与今日推荐卡片。', file: 'data.toml', fields: [
     field('post.recommend_posts', '推荐文章', [], 'structured'), field('post.today_recommend.post_path', '今日推荐文章'),

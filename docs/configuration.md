@@ -122,6 +122,22 @@ strict_content_links = true
 
 这些信息帮助搜索引擎和生成式搜索识别正文、作者、日期与来源。是否收录或引用由各服务决定。
 
+### 作者身份
+
+在 Studio 的「站点管理 → 站点信息 → 作者身份」中维护站点作者。默认语言下的设置供所有语言共用。已有的 `author` 继续作为默认署名，别名和公开资料链接均可留空。手写配置时，把 `author` 放在 `config.toml` 顶层，将其余两项合并到已有的 `[extra.site.author]` 中。
+
+```toml
+author = "Alex"
+
+[extra.site.author]
+alternate_name = "阿历克斯"
+same_as = ["https://example.org/alex"]
+```
+
+主题在关于页、本人署名的原创文章、动态和合集里复用同一个 `Person.@id`，例如 `https://blog.example.com/#person`。别名用于 `alternateName`，本人公开资料链接用于 `sameAs`。其他署名和转载不自动关联站点作者。关于页的链接只在对应语言允许收录该页时出现。
+
+这些信息也会出现在自动生成的 AI 目录和全文开头。只填写本人公开的 HTTP 或 HTTPS 地址，不要填写包含凭据或私人令牌的链接。主题不会自动把侧栏、页脚里的社交链接当成作者身份。关闭 GEO 后，网页结构化数据仍会使用这些公开资料。
+
 ## 生成式引擎优化（GEO）
 
 GEO **默认开启**，旧站无需补配置。主题从已发布的页面生成可直接读取的目录和正文，不调用 AI 接口，也不需要密钥。实现参考 [Tw93 的 GEO 实践](https://tw93.fun/2026-05-01/ai-visibility) 和 [llms.txt 提案](https://llmstxt.org/)。
@@ -139,9 +155,38 @@ enable = true
 | `/llms-full.txt` | 按发布日期汇集当前语言的 Markdown 正文，每篇都标明原文网址，便于核对和引用。 |
 | `/articles/welcome/index.md` | 对应 `/articles/welcome/` 的正文。文章使用自定义路径时，在实际网址后追加 `index.md`。HTML 的 `<head>` 通过 `<link rel="alternate" type="text/markdown">` 指向该文件。 |
 
-默认语言使用根目录，其他语言沿用站点的语言前缀，例如 `/zh-CN/llms.txt` 和 `/zh-CN/llms-full.txt`。目录优先列出「首页推荐」中的文章和合集章节，按发布时间补足，最多 6 篇。编辑 `data.toml` 或 `data.<语言>.toml` 的 `post.recommend_posts` 即可调整顺序。未入选的正文仍在全文文件中。
+默认语言使用根目录，其他语言沿用站点的语言前缀，例如 `/zh-CN/llms.txt` 和 `/zh-CN/llms-full.txt`。自动生成的两份文件末尾都有 WonderShine 项目链接和技术栈说明，介绍 Astro、TypeScript、Markdown 与 TOML。单篇 Markdown 不追加该说明。
+
+### 单独设置 AI 索引推荐
+
+在 Studio 的「站点管理 → AI 索引推荐」中选择语言，开启「单独选择 AI 索引推荐」。添加文章或合集章节后可调整顺序。关闭此项会重新使用该语言的首页手选列表。首页轮播和今日推荐不受影响。
+
+也可以编辑 `data.toml` 中的 `[geo]`。每个路径都相对于 `content/`，例如将章节排在欢迎文章之前。
+
+```toml
+[geo]
+recommend_posts = ["collections/field-notes/first.md", "articles/welcome/index.md"]
+```
+
+| `geo.recommend_posts` | 目录中的推荐顺序 |
+| --- | --- |
+| 未配置或设为 `"home"` | 沿用 `post.recommend_posts`，兼容已有站点 |
+| `[]` | 只按发布日期从新到旧列出 |
+| 路径数组 | 优先按手选顺序列出，再按发布日期补足 |
+
+每种语言最多列出 6 篇。只手选 4 篇即可为近期内容留出 2 个位置。生成时按当前语言匹配原文或译文，跳过重复、未发布、禁止收录及没有对应译文的内容。未入选的公开正文仍可进入全文文件。
+
+其他语言默认继承 `data.toml` 的设置。在 `data.<语言>.toml` 覆盖 `geo.recommend_posts` 可替换整份列表。例如默认语言使用手选列表时，可在 `data.zh-CN.toml` 设为 `[]` 只展示近期中文内容，或设为 `"home"` 使用中文首页手选列表。恢复继承会移除该语言的覆盖值。
+
+### 目录与正文格式
+
+- 合集导航使用当前语言的页面标题，缺少标题时回退到「合集」。没有可收录子栏目的空列表不会列入导航。
+- 推荐摘要优先使用文章的 `description`，否则从可见摘要或正文提取。超过 160 个字符时优先保留完整句子。首句过长时再截短并加省略号，尽量保留完整的英文单词。
+- 单篇 Markdown 以篇名为一级标题，正文从二级开始。全文文件以站名为一级标题、篇名为二级标题，正文从三级开始，最深到六级。层级调整仅作用于导出的标题节点，保留代码块、原文和网页锚点。
 
 正文来自页面实际展示的 Markdown 内容，包括文章、动态、话题介绍、合集与章节、关于页及普通页面。主题保留署名、日期、转载来源、AI 翻译及未校对标记、正文链接、代码块和动态引用，不导出 TOML 文件头、隐藏元素或带有 `data-nosnippet` 的片段。纯列表、筛选页、分页和跳转别名不会另存一份正文。
+
+### 公开范围与验证
 
 **公开范围跟随[抓取许可](#抓取许可)。** 草稿、未到发布时间、未渲染和禁止收录的页面均不进入 GEO。只想排除某一页时，在该页的 `[extra]` 下设置 `allow_crawling = false`，这也会把它从站点地图移除。RSS 和 Atom 的 `extra.in_feed` 不控制 GEO。禁止抓取全站时，主题停止生成全部 GEO 文件。
 

@@ -10,6 +10,7 @@ import { TranslationService } from '../../core/translation.ts';
 import { loadSite } from '../../../../packages/theme/src/lib/content.ts';
 import { localizeConfig, localizeData } from '../../../../packages/theme/src/lib/locale.ts';
 import { internalReference, isPublic, cover } from '../../../../packages/theme/src/lib/queries.ts';
+import { geoFiles } from '../../../../packages/theme/src/lib/geo.ts';
 import { feeds, renderFeed } from '../../../../packages/theme/src/lib/feeds.ts';
 import { routes } from '../../../../packages/theme/src/lib/routes.ts';
 
@@ -100,6 +101,17 @@ test('Studio writes multilingual content that Astro routes, links and filters co
   const topicPage = available.find(route => route.path === englishTopic.url);
   assert.ok(topicPage?.items?.includes(englishThread));
   assert.equal(site.documents.find(doc => doc.title === 'Chapter')?.layout, 'collection-content');
+  // The AI index follows its own picks without publishing draft or future content.
+  const geoSettings = await service.settings('geo');
+  assert.equal(geoSettings.values['geo.recommend_posts'], 'home');
+  await service.saveSettings('geo', { 'geo.recommend_posts': [
+    'articles/private/index.md', 'articles/future/index.md', 'collections/series/chapter/index.md',
+  ] }, geoSettings.revision);
+  const files = geoFiles(await loadSite({ root }));
+  const directory = files.get('/llms.txt');
+  assert.match(directory, /\[Chapter\][\s\S]*\[中文文章\]/);
+  assert.doesNotMatch(directory, /Draft article|Future article/);
+  assert.match(files.get('/en/llms.txt'), /English article[\s\S]*WonderShine[\s\S]*Astro/);
   // Deleting one language preserves its sibling and reference fallback.
   await service.removeDocument(translated.path, (await service.document(translated.path)).revision);
   site = await loadSite({ root });
@@ -114,6 +126,7 @@ test('Studio writes multilingual content that Astro routes, links and filters co
 test('Studio localized navigation and page settings use the Astro locale overlays', async t => {
   const { root, service } = await fixture(t);
   for (const [id, changes, language] of [
+    ['geo', { 'geo.recommend_posts': [] }, 'en'],
     ['navigation', { 'menu.nav_menu': [{ name: 'English menu', url: '/en/' }] }, 'en'],
     ['activity', { 'extra.activity.threads_intro': '中文动态说明' }, 'zh-CN'],
     ['activity', { 'extra.activity.threads_intro': 'English threads', 'extra.activity.topics_intro': 'English topics', 'extra.activity.timeline_intro': 'English timeline' }, 'en'],
@@ -126,6 +139,8 @@ test('Studio localized navigation and page settings use the Astro locale overlay
   const site = await loadSite({ root });
   assert.equal(localizeConfig(site, 'en').extra.wechat.name, 'English author');
   assert.notEqual(localizeConfig(site, 'zh-CN').extra.wechat?.name, 'English author');
+  assert.deepEqual(localizeData(site, 'en').geo.recommend_posts, []);
+  assert.equal(localizeData(site, 'zh-CN').geo, undefined);
   assert.equal(localizeData(site, 'en').menu.nav_menu[0].name, 'English menu');
   assert.equal(localizeData(site, 'en').equipment.groups[0].title, 'English equipment');
   assert.equal(localizeConfig(site, 'zh-CN').extra.activity.threads_intro, '中文动态说明');

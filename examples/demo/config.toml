@@ -35,6 +35,10 @@ enable = true
 [extra.geo]
 enable = true
 
+[extra.site.author]
+alternate_name = "阿历克斯"
+same_as = []
+
 [extra.robots]
 block_ai_training = true
 

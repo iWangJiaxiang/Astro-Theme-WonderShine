@@ -7,6 +7,8 @@ email = ""
 start_year = "2026"
 
 [extra.site.author]
+alternate_name = ""
+same_as = []
 avatar = "/img/avatar.svg"
 about_image = "/img/default-cover.svg"
 

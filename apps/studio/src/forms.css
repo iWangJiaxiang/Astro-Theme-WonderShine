@@ -135,6 +135,7 @@
 .settings-card > .notice { margin: 16px 24px; }
 
 /* Repeated data reads as a list with a quiet action gutter. */
+.form-switch + .structured { margin-top: 18px; }
 .structured-heading { margin: 0 0 12px; font-size: .9375rem; font-weight: 600; }
 .structured-heading .count { font-size: 10px; font-weight: 500; padding: 2px 6px; background: var(--form-surface); color: var(--studio-muted); border-radius: 4px; }
 .structured .structured-item { border: 0; border-top: 1px solid var(--form-rule); border-radius: 0; margin: 0; padding: 14px 0; background: transparent; }

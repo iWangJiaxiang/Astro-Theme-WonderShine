@@ -42,6 +42,8 @@ npm install --save-exact "@wondershine/theme@<主题版本>" "astro@<Astro版本
 
 主题默认通过[抓取许可](configuration.md#抓取许可)禁止 GPTBot、ClaudeBot 和 CCBot 抓取全站。旧站无需补配置。若已在 `[extra.robots]` 中写入 `block_ai_training = false`，主题会保留这个选择。此设置独立于 GEO。升级后请检查线上 `/robots.txt`，尤其留意手写文件或托管平台覆盖规则的情况。
 
+升级后未设置 `geo.recommend_posts` 的站点仍沿用首页手选列表。[独立推荐](configuration.md#单独设置-ai-索引推荐)和[作者别名与公开资料](configuration.md#作者身份)均可选。自动生成的目录和全文会追加 WonderShine 技术栈说明。如果已有脚本解析全文，请按二级标题识别篇名，一级标题现在只用于站名。单篇正文标题层级也会自动调整，无需修改源文件。
+
 升级后逐项核对以下内容。
 
 - 首页、文章、关于页、系列，以及已有历史 URL 和标题锚点。

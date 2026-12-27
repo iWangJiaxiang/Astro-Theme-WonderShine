@@ -1,7 +1,7 @@
 import { useStudioPrompt } from './design/Prompt';
 import { StatusBadge } from './design/StatusBadge';
 import { ContentGroupSummary } from './ContentGroup';
-import { Action, SettingsSection } from './design/Controls';
+import { Action, SettingsSection, SwitchField } from './design/Controls';
 import { NavigationRefresh, PageActions } from '../navigation-refresh';
 import type { ReactNode } from 'react';
 import { Toast } from './Toast';
@@ -16,6 +16,7 @@ import type { SaveMode } from '../../shared/save';
 import { stringValues, type Choice } from '../../shared/choices';
 import { isPublishedContent } from '../thread-detail';
 import {
+  geoRecommendationsPath,
   homeThreadFields,
   threadLengthPath,
   threadPrefixPath,
@@ -269,11 +270,48 @@ export default function SettingsView(props: Props) {
     reconcileBoundary();
     if (runtime.alive) props.onExit?.();
   }
-  const recommendationLanguage =
-    initialGroup === 'recommendations' ? initialLanguage || props.languages?.defaultLanguage : undefined;
+  const isGeo = initialGroup === 'geo';
+  const recommendationLanguage = initialGroup === 'recommendations' || isGeo
+    ? initialLanguage || props.languages?.defaultLanguage
+    : undefined;
+  const previousGeoPicks = useRef<Json[]>([]);
+  function structuredControl(field: Field) {
+    const value = live.current.values[field.path];
+    function change(next: Json) {
+      if (!canInteract()) return;
+      update({ values: { ...live.current.values, [field.path]: next } });
+    }
+    const isGeoList = field.path === geoRecommendationsPath;
+    return (
+      <div className="full-width">
+        {isGeoList && (
+          <SwitchField
+            name={field.path}
+            label={t('单独选择 AI 索引推荐')}
+            hint={t('关闭时沿用首页手选列表。开启后可排序，留空只列最新内容。')}
+            checked={Array.isArray(value)}
+            onChange={(enabled) => {
+              if (Array.isArray(value)) previousGeoPicks.current = value;
+              change(enabled ? previousGeoPicks.current : 'home');
+            }}
+          />
+        )}
+        {field.hint && <p className="muted small">{t(field.hint)}</p>}
+        {(!isGeoList || Array.isArray(value)) && (
+          <ValueEditor
+            value={value}
+            name={field.path}
+            label={t(field.label)}
+            sprite={String(live.current.values['skill.svg_sprite'] || '')}
+            onChange={change}
+          />
+        )}
+      </div>
+    );
+  }
   function recommendationNotes() {
     if (!recommendationLanguage || live.current.relationsLoading || live.current.relationsError) return null;
-    const recommended = stringValues(live.current.values['post.recommend_posts']);
+    const recommended = stringValues(live.current.values[isGeo ? geoRecommendationsPath : 'post.recommend_posts']);
     const today = String(live.current.values['post.today_recommend.post_path'] || '');
     const notes: string[] = [];
     for (const path of new Set([...recommended, today])) {
@@ -316,7 +354,9 @@ export default function SettingsView(props: Props) {
     }
     return (
       <div className="settings-language-hint muted small" role="status">
-        {t('推荐列表为空或主题使用最新文章模式时，首页会展示当前语言的最新文章。')}
+        {isGeo
+          ? t('最多展示 6 篇，按发布日期补足。重复、缺少译文或不允许收录的内容会跳过。')
+          : t('推荐列表为空或主题使用最新文章模式时，首页会展示当前语言的最新文章。')}
         {notes.map((note) => (
           <div key={note}>{note}</div>
         ))}
@@ -364,7 +404,8 @@ export default function SettingsView(props: Props) {
       if (!current()) return;
       const nextUnresolved = items.filter((item) => item.linkWarning);
       const nextPosts = items.filter(
-        (item) => !item.error && item.kind !== 'page' && !/\/_index(?:\.[^.]+)?\.md$/.test(item.path),
+        (item) => !item.error && item.kind !== 'page' && !/\/_index(?:\.[^.]+)?\.md$/.test(item.path)
+          && (!isGeo || item.kind === 'article' || item.kind === 'collection'),
       );
       const nextLinks = [
         ...items
@@ -582,13 +623,16 @@ export default function SettingsView(props: Props) {
         title: '基本信息',
         paths: [
           'title',
-          'author',
           'base_url',
           'default_language',
           'timezone',
           'description',
           'extra.site.seo',
         ],
+      },
+      {
+        title: '作者身份',
+        paths: ['author', 'extra.site.author.alternate_name', 'extra.site.author.same_as'],
       },
       {
         title: '站点视觉',
@@ -1390,7 +1434,7 @@ export default function SettingsView(props: Props) {
           <div className="page-heading">
             <div>
               <Heading>{t(props.groupLabel || snapshot.settings.title)}</Heading>
-              {initialGroup === 'robots' && <p className="muted small">{t(snapshot.settings.description)}</p>}
+              {(initialGroup === 'robots' || isGeo) && <p className="muted small">{t(snapshot.settings.description)}</p>}
               {props.singleGroup && (
                 <p className="muted small">{t('同语言、同模板的页面共享设置，需单独保存。')}</p>
               )}
@@ -1525,23 +1569,7 @@ export default function SettingsView(props: Props) {
                         <>
                           {inheritanceControl(field)}
                           {field.kind === 'structured' ? (
-                            <div className="full-width">
-                              <ValueEditor
-                                value={live.current.values[field.path]}
-                                name={field.path}
-                                label={t(field.label)}
-                                sprite={String(live.current.values['skill.svg_sprite'] || '')}
-                                onChange={($event) => {
-                                  if (canInteract())
-                                    update({
-                                      values: {
-                                        ...live.current.values,
-                                        [field.path]: $event,
-                                      },
-                                    });
-                                }}
-                              />
-                            </div>
+                            structuredControl(field)
                           ) : (
                             <FormField
                               value={live.current.values[field.path]}
