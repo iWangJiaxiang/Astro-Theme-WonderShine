@@ -168,7 +168,7 @@ export const documentFields: Field[] = [
 ];
 
 export const fieldLabels: Record<string, string> = {
-  code: '渠道码', source: '流量来源', medium: '媒介', domain: '目标域名', mode: '参数模式',
+  code: '渠道码', source: '流量来源', medium: '媒介', mode: '参数模式',
   key: '参数名', value: '参数值',
   name: '名称', id: '标识', index: '顺序', title: '标题', description: '描述', href: '链接', url: '地址',
   icon: '图标', target: '打开方式', menus: '子菜单', is_vertical: '纵向排列', display_name: '名称',

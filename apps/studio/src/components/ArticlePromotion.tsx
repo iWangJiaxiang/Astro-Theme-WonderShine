@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { promotionSettings, type Campaign, type Promotion } from '../../../../packages/theme/src/lib/promotion';
+import { parameterErrors, promotionSettings, type Campaign, type Promotion } from '../../../../packages/theme/src/lib/promotion';
 import type { Settings } from '../../shared/types';
 import { api, errorMessage } from '../api';
+import { fieldValidation } from '../form-context';
 import { useTranslation, type Message } from '../i18n';
 import { Action } from './design/Controls';
 import { CampaignFields, CampaignLinks } from './CampaignTools';
@@ -45,7 +46,9 @@ export default function ArticlePromotion({ address }: { address: string }) {
             ) : settings ? (
               <>
                 <CampaignLinks address={address} settings={settings} campaign={campaign} />
-                <CampaignFields campaign={campaign} onChange={setCampaign} />
+                <fieldValidation.Provider value={{ errors: parameterErrors(settings.aliases, campaign.parameters) }}>
+                  <CampaignFields campaign={campaign} onChange={setCampaign} />
+                </fieldValidation.Provider>
                 <small className="muted">{t('使用已保存的文章网址。推广参数仅用于本次分享，不会更改原文。')}</small>
               </>
             ) : <p role="status">{t('加载中…')}</p>}

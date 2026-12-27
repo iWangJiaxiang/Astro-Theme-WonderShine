@@ -4,8 +4,37 @@ import { waitFor } from 'storybook/test';
 import { requireStudioPage } from '../scripts/review-page';
 import App from '../src/App';
 import { Glass, LanguageSwitcher, LoginView, WorkspaceChoices } from '../src/components';
-import { useTranslation } from '../src/i18n';
+import { locale, setLocale, useTranslation } from '../src/i18n';
+import type { StoredPromotion } from '../../../packages/theme/src/lib/promotion';
 import { prepareNewBlog, prepareStudio } from './studio-fixture';
+
+const download = {
+  code: 'mac', name: '下载桌面版', url: 'https://app.example.com/download?id=123#install', enabled: true,
+};
+const aliases = { utm_source: 'src', utm_medium: 'via' };
+const promotionExamples = {
+  empty: {},
+  current: {
+    aliases,
+    links: [
+      { ...download, mode: 'standard', utm: { utm_campaign: 'spring_launch' } },
+      { code: 'try', name: '免费试用', url: 'https://app.example.com/trial', enabled: true, mode: 'mapped' },
+      { code: 'file', name: '下载签名文件', url: 'https://app.example.com/file?signature=demo', enabled: true, mode: 'none' },
+    ],
+  },
+  legacy: {
+    aliases,
+    sites: [{ name: '旧版配置', domain: 'APP.example.com', mode: 'mapped' }],
+    links: [download],
+  },
+  long: {
+    aliases,
+    links: [{
+      ...download, mode: 'mapped', name: 'Download the desktop client for the international developer conference',
+      url: 'https://app.example.com/download?edition=professional&ref=' + 'InternationalConference'.repeat(5) + '#install',
+    }],
+  },
+} satisfies Record<string, StoredPromotion>;
 
 const meta = {
   title: 'Design/Application',
@@ -14,13 +43,32 @@ const meta = {
     function Application(Story, context) {
       const nativeAi = context.parameters.nativeAi === true;
       const newBlog = context.parameters.newBlog === true;
+      const example = context.parameters.promotion as keyof typeof promotionExamples | undefined;
+      const english = context.parameters.english === true;
       const [ready, setReady] = useState(false);
       // Storybook reruns beforeEach on toolbar changes. Keep one session per mounted example.
       useLayoutEffect(() => {
-        const cleanup = newBlog ? prepareNewBlog() : prepareStudio(false, true, false, nativeAi);
+        const previousLocale = locale.value;
+        // Reset only this example's drafts and channel choices when replaying it.
+        const saveScope = example && `storybook/${context.id}/`;
+        if (saveScope) {
+          for (const key of Object.keys(sessionStorage)) {
+            if (key.startsWith('studio-') && key.includes(saveScope)) sessionStorage.removeItem(key);
+          }
+        }
+        if (english) setLocale('en');
+        const cleanup = newBlog ? prepareNewBlog() : prepareStudio({
+          showMedia: true,
+          nativeAi,
+          promotion: example && promotionExamples[example],
+          saveScope,
+        });
         setReady(true);
-        return cleanup;
-      }, [nativeAi, newBlog]);
+        return () => {
+          cleanup();
+          if (english) setLocale(previousLocale);
+        };
+      }, [nativeAi, newBlog, example, english, context.id]);
       return ready ? <Story /> : <></>;
     },
   ],
@@ -39,7 +87,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // Enter through Studio's own menu so history, the action host and the dock match the running app.
-function openSettings(view: string): Story['play'] {
+function openSettings(view: string): NonNullable<Story['play']> {
   return async ({ canvasElement, userEvent }) => {
     function visibleElement(selector: string) {
       return waitFor(() => {
@@ -67,6 +115,7 @@ function openSettings(view: string): Story['play'] {
 
 export const Workspace: Story = {
   name: '工作台与正式导航',
+  parameters: { promotion: 'empty' },
 };
 
 function FirstConnectionExample() {
@@ -128,9 +177,62 @@ export const Site: Story = {
   play: openSettings('site'),
 };
 
+const openPromotion = openSettings('promotion');
+
+function editShortLink(action: 'create' | 'invalid' | 'edit'): Story['play'] {
+  return async context => {
+    await openPromotion(context);
+    const { canvasElement, userEvent } = context;
+    const selector = action === 'edit' ? '.promotion-item > .ws-row' : '.promotion-stack > .row button';
+    const button = await waitFor(() => {
+      const button = canvasElement.querySelector<HTMLButtonElement>(selector);
+      if (!button) throw new Error('短链操作未加载');
+      return button;
+    }, { container: canvasElement });
+    await userEvent.click(button);
+    if (action === 'invalid') {
+      await userEvent.type(canvasElement.querySelector('input[name="shortlinks.links.0.name"]')!, '下载桌面版');
+      await userEvent.type(canvasElement.querySelector('input[name="shortlinks.links.0.url"]')!, 'http://app.example.com/file');
+      await userEvent.click(canvasElement.querySelector('.settings-save-actions .save-button-main')!);
+    }
+  };
+}
+
 export const Promotion: Story = {
-  name: '推广与短链',
-  play: openSettings('promotion'),
+  name: '推广与短链 / 同一域名的三种模式',
+  parameters: { promotion: 'current' },
+  play: openPromotion,
+};
+
+export const PromotionEmpty: Story = {
+  name: '推广与短链 / 空配置',
+  parameters: { promotion: 'empty' },
+  play: openPromotion,
+};
+
+export const PromotionCreate: Story = {
+  ...PromotionEmpty,
+  name: '推广与短链 / 首次创建',
+  play: editShortLink('create'),
+};
+
+export const PromotionInvalid: Story = {
+  ...PromotionEmpty,
+  name: '推广与短链 / 网址报错与修正',
+  play: editShortLink('invalid'),
+};
+
+export const PromotionLegacy: Story = {
+  name: '推广与短链 / 编辑旧版配置',
+  parameters: { promotion: 'legacy' },
+  play: editShortLink('edit'),
+};
+
+export const PromotionLong: Story = {
+  name: '推广与短链 / 英文长网址与窄屏',
+  parameters: { promotion: 'long', english: true },
+  globals: { viewport: { value: '320', isRotated: false } },
+  play: editShortLink('edit'),
 };
 
 export const Analytics: Story = {

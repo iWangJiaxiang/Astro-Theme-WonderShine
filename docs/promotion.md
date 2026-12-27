@@ -7,8 +7,10 @@
 先将站点地址 `base_url` 设置为博客的正式域名。进入「创作空间」的「推广与短链」，在「渠道管理」设置渠道名称、渠道码、流量来源和媒介。首次使用提供微信公众号、小红书、知乎和 B站，可自行调整。
 
 - **推广文章**。在已保存的公开文章编辑器中打开「发布设置」下的「分享与推广」。选择渠道，按需填写活动和自定义参数，复制推广链接或下载 PNG。使用文章原有公开路径，参数只用于这次分享。还可以直接复制干净的原文链接。
-- **推广其他网站**。在「目标网站」登记完整主机名，例如 `app.example.com`。新建短链，填写名称、短码和目标 HTTPS 网址。选择渠道，检查最终跳转目标，保存并发布博客后再对外投放。一个网站可以创建多条短链。
+- **推广外部链接**。点击「新建短链」，填写名称并粘贴完整的 HTTPS 目标网址。Studio 会自动生成短码，首次保存前可以修改。按需要选择参数模式和投放渠道，核对跳转目标，复制短链或生成二维码。保存并发布博客后再对外投放。
 - **修改已经分发的短链**。在列表里搜索名称、短码或网址，更新活动或目标，保存后随博客发布。Studio 会锁定已保存的短码。停用后对应路由不再生成，重新启用可恢复。请保留已投放的渠道码，修改或删除会导致对应入口失效。
+
+短链使用保存的完整目标网址，主机名从网址中提取。访客可以使用已开放的渠道和入口参数，无法指定跳转地址。目标网址不能带用户名、密码或自定义端口，启用的短链不能跳转到本站 `/s/` 下的短链。保存遇到错误时，Studio 会展开相关分组，定位到对应字段并提示原因。
 
 二维码在本地生成。以短码 `mac` 和渠道码 `wx` 为例，文字链接使用 `/s/mac/wx/`，二维码使用 `/s/mac/wx/qr/`。不指定渠道时入口为 `/s/mac/` 和 `/s/mac/qr/`。复制并转发二维码里的网址仍归入二维码入口，仅凭此标记无法确认一次真实扫码。
 
@@ -40,7 +42,15 @@ https://blog.example.com/articles/first-light/?src=wechat&via=social&utm_campaig
 
 博客在页面初始化时为内置 Umami 还原标准参数，默认保留访客地址栏中的别名。标准名和别名同时出现时，优先使用第一个非空的标准值，再取非空别名值。重复的别名、与其他标准字段冲突的别名会在输入框下提示。其他统计脚本可以读取 `window.wondershineCampaign.url` 和 `window.wondershineCampaign.utm`，也可监听首屏和站内导航的 `wondershine:campaign` 事件。只读取地址栏的服务可以开启「在地址栏还原标准参数」，用浏览器的 `history.replaceState` 更新网址，无需再次请求页面。
 
-每个外站可选「标准 UTM」「使用参数映射」或「保留原网址」。默认向外站发送标准字段。选择映射时，目标网站也需识别这些别名。保留原网址适用于带签名的链接，不添加任何参数。别名只能改变参数名，平台删除整个查询串或访客屏蔽统计脚本时仍可能丢失归因。修改映射也会影响旧文章链接的识别。
+每条短链独立选择参数模式。同一个域名下的活动页可以使用映射，签名下载地址可以保留原网址。
+
+| 参数模式 | `mode` | 跳转行为 |
+| --- | --- | --- |
+| 标准 UTM（默认） | `standard` | 使用标准字段名，支持自定义参数和允许转发的入口参数 |
+| 使用参数映射 | `mapped` | 采用「UTM 参数映射」中的别名，未映射的字段保留标准名。落地页需要识别别名 |
+| 保留原网址 | `none` | 保留已有查询参数和锚点，不附加 UTM、自定义参数或入口参数。切回其他模式仍可编辑原来的参数 |
+
+切换投放渠道只改变当前预览、复制的链接和二维码。当前标签页会按工作区和短码记住最近选择的渠道，关闭标签页后失效。每条启用的短链都会生成通用入口和各渠道入口。别名只能改变参数名，平台删除整个查询串或访客屏蔽统计脚本时仍可能丢失归因。修改映射也会影响旧文章链接的识别。
 
 ### 合并与转发
 
@@ -85,24 +95,25 @@ HTTP 302 直接跳转，无法在入口执行网页统计脚本。使用统计�
 
 ## 手动配置示例
 
-推广配置存放在站点的 `data.toml`，所有语言共用。下例只配置一个渠道。
+推广配置存放在站点的 `data.toml`，所有语言共用。下例用同一个渠道推广三条短链。
 
 ```toml
 [shortlinks]
 channels = [
   { name = "微信公众号", code = "wx", source = "wechat", medium = "social" },
 ]
-sites = [
-  { name = "产品官网", domain = "app.example.com", mode = "standard" },
-]
 links = [
-  { name = "下载桌面版", code = "mac", url = "https://app.example.com/download?id=123#install", enabled = true, utm = { utm_campaign = "spring_launch" }, parameters = [{ key = "plan", value = "pro" }] },
+  { name = "下载桌面版", code = "mac", url = "https://app.example.com/download?id=123#install", mode = "standard", enabled = true, utm = { utm_campaign = "spring_launch" }, parameters = [{ key = "plan", value = "pro" }] },
+  { name = "免费试用", code = "try", url = "https://app.example.com/trial", mode = "mapped", enabled = true },
+  { name = "签名下载", code = "file", url = "https://app.example.com/file?signature=demo", mode = "none", enabled = true },
 ]
 aliases = { utm_source = "src", utm_medium = "via" }
 restore_url = false
 track_opens = false
 forward = ""
 ```
+
+**已有配置升级**。先更新博客主题，再用新版 Studio 保存短链。新版主题和 Studio 优先读取每条短链的 `mode`。未填写时，按完整主机名匹配旧版 `shortlinks.sites` 中的模式，找不到时使用标准 UTM。打开旧配置不会改写文件。保存短链时，Studio 会将模式写到每条链接上，旧记录保留在原文件里。旧版主题只识别按域名配置的模式，不能区分同一域名下的多种模式。
 
 统计配置存放在 `config.toml`，已有 Umami 时保留原配置。下面两个开关默认关闭，可单独启用。
 

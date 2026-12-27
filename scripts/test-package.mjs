@@ -64,8 +64,7 @@ try {
 track_opens = true
 aliases = { utm_source = "src" }
 channels = [{ name = "WeChat", code = "wx", source = "wechat", medium = "social" }]
-sites = [{ name = "App", domain = "app.example.com", mode = "standard" }]
-links = [{ name = "Install", code = "app", enabled = true, url = "https://app.example.com/get?id=123&utm_campaign=old#install", utm = { utm_campaign = "spring" } }]
+links = [{ name = "Install", code = "app", enabled = true, mode = "standard", url = "https://app.example.com/get?id=123&utm_campaign=old#install", utm = { utm_campaign = "spring" } }]
 `);
  console.log(run(['run', 'verify'], site).trim().split('\n').at(-1));
  const destination = 'https://app.example.com/get?id=123&utm_campaign=spring&utm_source=wechat&utm_medium=social&utm_content=app-wx-link#install';
