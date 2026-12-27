@@ -1,7 +1,7 @@
 ---
 import mark from '../../../../assets/readme/logo.svg?raw';
 import artwork from '../../../../assets/readme/theme-home.png?url';
-import { docsRoot, repository } from '../../../public-sites.mjs';
+import { analyticsScriptUrl, docsRoot, repository } from '../../../public-sites.mjs';
 import Icon from './Icon.astro';
 import '../styles/site.css';
 
@@ -40,6 +40,7 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
         <meta name="twitter:card" content="summary_large_image" />
       </>
     )}
+    <script is:inline src={analyticsScriptUrl} defer></script>
   </head>
   <body id="top" class:list={{ landing }}>
     <a class="skip" href="#content">跳到正文</a>

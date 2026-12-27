@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parse } from 'parse5';
 import puppeteer from 'puppeteer-core';
+import { analyticsScriptUrl } from '../apps/public-sites.mjs';
 import { readDocumentHeader } from '../packages/theme/src/lib/document-header.ts';
 
 const websiteRequire = createRequire(new URL('../apps/website/package.json', import.meta.url));
@@ -159,6 +160,12 @@ async function checkViewport(browser, width, height) {
     await page.setViewport({ width, height, isMobile: mobileWebsite, hasTouch: mobileWebsite });
     await page.setCacheEnabled(false);
     await page.setBypassServiceWorker(true);
+    // Keep automated visits out of production analytics.
+    await page.setRequestInterception(true);
+    page.on('request', request => {
+      if (request.url() === analyticsScriptUrl) return request.abort();
+      return request.continue();
+    });
     page.on('pageerror', error => problems.push(String(error)));
     page.on('response', response => {
       if (response.status() >= 400) problems.push(response.status() + ' ' + response.url());
