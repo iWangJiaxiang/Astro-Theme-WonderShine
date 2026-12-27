@@ -66,6 +66,47 @@ if (demo && new URL(demo).protocol !== 'https:') throw new Error('SITE_DEMO_URL 
   }
   window.addEventListener('hashchange', openFeature);
   openFeature();
+
+  // Leave touch, keyboard navigation and restored positions to the browser.
+  const desktop = matchMedia(
+    '(min-width: 861px) and (min-height: 560px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)'
+  );
+  if (desktop.matches && !location.hash && window.scrollY === 0) {
+    const section = document.getElementById('products')!;
+    const diagram = section.querySelector<HTMLElement>('.ws-flow')!;
+    const listeners = new AbortController();
+    const options = { passive: true, signal: listeners.signal };
+    let pending: number | undefined;
+
+    function cancelAlignment() {
+      window.clearTimeout(pending);
+    }
+
+    function alignDiagram() {
+      if (document.hidden || document.querySelector('dialog[open]')) return;
+      if (window.scrollY < Math.min(window.innerHeight * .2, 210)) return;
+
+      // Only assist the first descent. Never scroll backwards after a fast swipe.
+      listeners.abort();
+      const distance = section.getBoundingClientRect().top;
+      const bottom = diagram.getBoundingClientRect().bottom - distance;
+      if (distance < 1 || bottom > window.innerHeight - 16) return;
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    window.addEventListener('wheel', event => {
+      cancelAlignment();
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.deltaY <= Math.abs(event.deltaX)) return;
+      if (event.target instanceof Element && event.target.closest('dialog, textarea, input, [contenteditable]')) return;
+      pending = window.setTimeout(alignDiagram, 125);
+    }, options);
+    for (const input of ['pointerdown', 'keydown', 'touchstart', 'blur', 'resize']) {
+      window.addEventListener(input, cancelAlignment, options);
+    }
+    desktop.addEventListener('change', () => listeners.abort(), options);
+    window.addEventListener('hashchange', () => listeners.abort(), options);
+    listeners.signal.addEventListener('abort', cancelAlignment);
+  }
 </script>
 
 <style>
@@ -79,6 +120,17 @@ if (demo && new URL(demo).protocol !== 'https:') throw new Error('SITE_DEMO_URL 
   .walkthrough {
     max-width: 1080px;
     margin-bottom: clamp(48px, 6.5vw, 94px);
+  }
+  @media (min-width: 861px) and (min-height: 560px) {
+    .publishing { padding-top: 0; }
+    .walkthrough {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: center;
+      min-height: min(100svh, 960px);
+      padding-block: clamp(40px, 7svh, 96px);
+      margin-bottom: 0;
+    }
   }
   .product-grid {
     display: grid;

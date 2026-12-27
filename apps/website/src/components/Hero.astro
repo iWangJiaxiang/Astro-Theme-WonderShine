@@ -20,6 +20,9 @@ import { docsRoot } from '../../../public-sites.mjs';
       <a class="guide" href={docsRoot}>作者指南 <Icon name="arrow" /></a>
     </div>
   </div>
+  <a class="flow-link" href="#products" aria-label="查看从 Markdown 到博客的演示" title="查看发布流程">
+    <Icon name="up" />
+  </a>
   <div id="playback" role="group" aria-label="海岸动画" hidden>
     <button id="motion" aria-label="暂停动画" title="暂停动画">
       <Icon name="pause" />
@@ -101,15 +104,27 @@ import { docsRoot } from '../../../public-sites.mjs';
   .guide svg { width: 1.34em; height: 1.34em; }
   .guide:hover { text-decoration: underline; text-underline-offset: .36em; }
 
-  #playback {
-    display: flex;
+  #playback, .flow-link {
     position: absolute;
     bottom: max(24px, env(safe-area-inset-bottom));
-    right: max(24px, 3.1vw);
     background: var(--sheet);
     border: 1px solid #10375f30;
     border-radius: 28px;
     box-shadow: 0 2px 10px #1e518024;
+  }
+  .flow-link {
+    display: grid;
+    place-items: center;
+    left: 50%;
+    translate: -50% 0;
+    width: 46px;
+    height: 46px;
+  }
+  .flow-link svg { width: 22px; height: 22px; rotate: 180deg; }
+  .flow-link:hover { color: var(--link); background: var(--wash); }
+  #playback {
+    display: flex;
+    right: max(24px, 3.1vw);
   }
   #playback button {
     width: 44px;
@@ -154,13 +169,18 @@ import { docsRoot } from '../../../public-sites.mjs';
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .actions svg { transition: transform .18s; }
+    .actions svg, .flow-link svg { transition: transform .18s; }
     .action:hover svg { transform: translate(1px, -2px) rotate(-8deg); }
     .guide:hover svg { transform: translateX(4px); }
+    .flow-link:hover svg { transform: translateY(-3px); }
   }
 
   @media (max-width: 860px) {
-    #playback { right: 18px; bottom: max(17px, env(safe-area-inset-bottom)); }
+    #playback, .flow-link { bottom: max(17px, env(safe-area-inset-bottom)); }
+    #playback { right: 18px; }
+  }
+  @media (max-height: 480px), (max-width: 295px) {
+    .flow-link { display: none; }
   }
   @media (min-aspect-ratio: 17/10) {
     .cover :global(#clouds), .cover :global(#drawing use[href="#cloud"]) { translate: 0 67px; }
@@ -222,6 +242,6 @@ import { docsRoot } from '../../../public-sites.mjs';
   @supports not (color: light-dark(white, black)) {
     .cover { min-height: 0; background: var(--wash); }
     .intro { position: relative; inset: auto; padding-block: max(100px, 20svh) 4rem; }
-    .cover :global(#coast), .still { display: none; }
+    .cover :global(#coast), .still, .flow-link { display: none; }
   }
 </style>
