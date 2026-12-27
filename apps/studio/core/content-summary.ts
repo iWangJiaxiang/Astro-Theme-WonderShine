@@ -19,7 +19,7 @@ export interface ContentSummaryFacts {
     references: ArticleReference[]; topics: string[]; draft: boolean; translationReady?: boolean;
     tags: string[]; categories: string[]; displayTags: string[]; layout?: string;
     link: { path?: string; slug?: string };
-    cover?: string; description: string; render: boolean; weight: number;
+    cover?: string; description: string; render: boolean; weight: number; excludeMarkdown?: boolean;
   };
 }
 
@@ -79,6 +79,7 @@ export function readContentSummaryFacts(file: { path: string; text: string }): C
       displayTags: stringValues(getValue(metadata, 'extra.tags')), layout: typeof metadata.layout === 'string' ? metadata.layout : undefined,
       link: { ...(typeof link.path === 'string' ? { path: link.path } : {}), ...(typeof link.slug === 'string' ? { slug: link.slug } : {}) },
       description: typeof metadata.description === 'string' ? metadata.description : '', render: metadata.render !== false,
+      ...((getValue(metadata, 'extra.allow_crawling') === false || (kind !== 'thread' && !body.trim())) && { excludeMarkdown: true }),
       weight: typeof metadata.weight === 'number' ? metadata.weight : 0,
     } };
   } catch {
@@ -113,6 +114,10 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
     if (!fields) throw new Error('Invalid document');
     const localized = (kind === 'thread' || kind === 'topic') && !/\/_index(?:\.[^.]+)?\.md$/.test(path) ? (kind === 'topic' ? topicPath : threadPath)(path, languages) : undefined;
     const locale = translationLocation(path, languages.defaultLanguage, languages);
+    // The Markdown selector accepts published posts and chapters. Undated articles
+    // and ordinary pages do not participate, so keep their existing summaries.
+    const selectable = kind === 'collection' || (kind !== 'page' && !!fields.date);
+    const excludeMarkdown = selectable && (fields.excludeMarkdown || getValue(config, 'extra.robots.' + kind + 's') === false);
     return { path, title: fields.title ?? ((kind === 'thread' && localized ? fields.threadTitle : '') || path.split('/').slice(-2).join('/')), date: fields.date,
       lang: locale.sourceLanguage, translationKey: locale.translationKey,
       ...(localized ? { id: fields.id } : {}), references: summaryReferences(fields.references),
@@ -120,6 +125,7 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
       ...(fields.translationReady && { translationReady: true }),
       tags: [...fields.tags], categories: [...fields.categories], displayTags: [...fields.displayTags], layout: fields.layout,
       ...(fields.cover ? { cover: fields.cover } : {}),
+      ...(excludeMarkdown && { excludeMarkdown: true }),
       ...contentLink(path, fields.link, config), description: fields.description, render: fields.render, weight: fields.weight };
   } catch {
     let lang: string | undefined;

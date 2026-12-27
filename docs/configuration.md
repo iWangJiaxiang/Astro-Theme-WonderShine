@@ -122,6 +122,60 @@ strict_content_links = true
 
 这些信息帮助搜索引擎和生成式搜索识别正文、作者、日期与来源。是否收录或引用由各服务决定。
 
+### 作者身份
+
+在 Studio 的「站点管理 → 站点信息 → 作者身份」中维护姓名、别名和个人简介。姓名和别名全站共用，个人简介可按语言填写。手写配置时，把 `author` 放在 `config.toml` 顶层，其他值合并到对应表中。
+
+```toml
+author = "Alex"
+
+[extra.site.author]
+alternate_name = "阿历克斯"
+bio = "I write about photography and independent publishing."
+
+[extra.locale.zh-CN.site.author]
+bio = "分享摄影和独立写作的经验。"
+```
+
+主题在关于页、本人署名的原创文章、动态和合集里复用同一个 `Person.@id`，例如 `https://blog.example.com/#person`。别名用于 `alternateName`，本人公开资料链接用于 `sameAs`。其他署名和转载不自动关联站点作者。关于页的链接只在对应语言允许收录该页时出现。
+
+个人简介用于关于页、`ProfilePage.mainEntity.description` 和两份 LLMS 开头。站点 SEO 描述继续介绍网站。旧站未配置 `bio` 时保留关于页原有的描述回退。其他语言默认继承，明确写入 `bio = ""` 可隐藏，恢复继承会删除覆盖值。主题不改写文章或关于页正文。
+
+### 社交媒体
+
+在 Studio 的「站点管理 → 社交媒体」添加链接，或点击已有名称修改网址、图标和翻译。可选择侧栏资料卡、页脚 Logo 左侧、页脚 Logo 右侧及 GEO。按展示位置筛选后，用上下箭头调整该处的顺序。要从一处隐藏链接，取消对应位置即可。删除链接会同时移除各处引用和名称翻译。
+
+例如同一个 GitHub 主页出现在侧栏和页脚右侧，邮箱放在 Logo 左侧。在 `config.toml` 中每个地址只需写一次。
+
+```toml
+[extra.social]
+sidebar = ["github"]
+footer_left = ["mail"]
+footer_right = ["github"]
+geo = ["github"]
+
+[[extra.social.links]]
+id = "github"
+name = "GitHub"
+icon = "icon-github"
+url = "https://github.com/your-account"
+author_profile = true
+
+[[extra.social.links]]
+id = "mail"
+name = "Email"
+icon = "icon-envelope"
+url = "mailto:hello@example.org"
+
+[extra.locale.zh-CN.social.labels]
+mail = "邮箱"
+```
+
+- `id` 是各位置和翻译共用的标识。改名或换网址时保留它。清空某个列表会隐藏该处所有链接。`extra.footer.social_media.img_enable` 继续控制中央 Logo，下方的页脚菜单单独维护。
+- **在 GEO 中显示社交媒体**默认关闭。先选择要加入 GEO 的链接，再打开开关。主题只在 `llms.txt` 和 `llms-full.txt` 的简介后各列一次。无有效链接时整段省略。关闭保留选择，单篇 Markdown 不自动添加社交区。
+- **作者本人主页**只控制网页结构化数据中的 `Person.sameAs`。请确认账号归属，不要把订阅源、项目地址或分享短链当成本人主页。两个开关相互独立。关闭社交区不会移除网页图标、身份关联、手写文件和正文中已有的链接。
+- 邮箱和站内相对路径仅用于网页。社交区和作者主页需要公开的 HTTP(S) 网址。主题过滤带凭据的链接和禁止收录的站内页面。请勿填写私密地址或含访问令牌的链接。旧版配置的迁移见[升级说明](upgrading.md)。
+
 ## 生成式引擎优化（GEO）
 
 GEO **默认开启**，旧站无需补配置。主题从已发布的页面生成可直接读取的目录和正文，不调用 AI 接口，也不需要密钥。实现参考 [Tw93 的 GEO 实践](https://tw93.fun/2026-05-01/ai-visibility) 和 [llms.txt 提案](https://llmstxt.org/)。
@@ -131,6 +185,7 @@ GEO **默认开启**，旧站无需补配置。主题从已发布的页面生成
 ```toml
 [extra.geo]
 enable = true
+show_social_links = false
 ```
 
 | 入口 | 内容 |
@@ -140,9 +195,40 @@ enable = true
 | `/llms-full.txt` | 按发布日期汇集当前语言的 Markdown 正文，每篇都标明原文网址，便于核对和引用。 |
 | `/articles/welcome/index.md` | 对应 `/articles/welcome/` 的正文。文章使用自定义路径时，在实际网址后追加 `index.md`。HTML 的 `<head>` 通过 `<link rel="alternate" type="text/markdown">` 指向该文件。 |
 
-默认语言使用根目录，其他语言沿用站点的语言前缀，例如 `/zh-CN/llms.txt` 和 `/zh-CN/llms-full.txt`。目录优先列出「首页推荐」中的文章和合集章节，按发布时间补足，最多 6 篇。编辑 `data.toml` 或 `data.<语言>.toml` 的 `post.recommend_posts` 即可调整顺序。未入选的正文仍在全文文件中。
+默认语言使用根目录，其他语言沿用站点的语言前缀，例如 `/zh-CN/llms.txt` 和 `/zh-CN/llms-full.txt`。自动生成的两份文件末尾都有 WonderShine 项目链接和技术栈说明，介绍 Astro、TypeScript、Markdown 与 TOML。单篇 Markdown 不追加该说明。
+
+### 单独设置 AI 索引推荐
+
+在 Studio 的「站点管理 → GEO 管理」中选择语言，开启「单独选择 AI 索引推荐」。添加文章或合集章节后可调整顺序。关闭此项会重新使用该语言的首页手选列表。首页轮播和今日推荐不受影响。
+
+从同一页可进入作者身份、社交媒体和抓取许可。「检查配置」核对工作区的抓取许可、训练限制、作者简介和社交选择。**线上链接**按正式站点地址和当前语言提供目录、全文、关于页、单篇 Markdown、站点地图和抓取规则的打开与复制操作。单篇使用工作区已知的公开路径。Studio 不在本地拼装文件或后台探测线上内容。保存后请先部署再核对。当前工作区和线上版本可能不同，手写的同名文件也可能优先于自动输出。
+
+也可以编辑 `data.toml` 中的 `[geo]`。每个路径都相对于 `content/`，例如将章节排在欢迎文章之前。
+
+```toml
+[geo]
+recommend_posts = ["collections/field-notes/first.md", "articles/welcome/index.md"]
+```
+
+| `geo.recommend_posts` | 目录中的推荐顺序 |
+| --- | --- |
+| 未配置或设为 `"home"` | 沿用 `post.recommend_posts`，兼容已有站点 |
+| `[]` | 只按发布日期从新到旧列出 |
+| 路径数组 | 优先按手选顺序列出，再按发布日期补足 |
+
+每种语言最多列出 6 篇。只手选 4 篇即可为近期内容留出 2 个位置。生成时按当前语言匹配原文或译文，跳过重复、未发布、禁止收录及没有对应译文的内容。未入选的公开正文仍可进入全文文件。
+
+其他语言默认继承 `data.toml` 的设置。在 `data.<语言>.toml` 覆盖 `geo.recommend_posts` 可替换整份列表。例如默认语言使用手选列表时，可在 `data.zh-CN.toml` 设为 `[]` 只展示近期中文内容，或设为 `"home"` 使用中文首页手选列表。恢复继承会移除该语言的覆盖值。
+
+### 目录与正文格式
+
+- 合集导航使用当前语言的页面标题，缺少标题时回退到「合集」。没有可收录子栏目的空列表不会列入导航。
+- 推荐摘要优先使用文章的 `description`，否则从可见摘要或正文提取。超过 160 个字符时优先保留完整句子。首句过长时再截短并加省略号，尽量保留完整的英文单词。
+- 单篇 Markdown 以篇名为一级标题，正文从二级开始。全文文件以站名为一级标题、篇名为二级标题，正文从三级开始，最深到六级。层级调整仅作用于导出的标题节点，保留代码块、原文和网页锚点。
 
 正文来自页面实际展示的 Markdown 内容，包括文章、动态、话题介绍、合集与章节、关于页及普通页面。主题保留署名、日期、转载来源、AI 翻译及未校对标记、正文链接、代码块和动态引用，不导出 TOML 文件头、隐藏元素或带有 `data-nosnippet` 的片段。纯列表、筛选页、分页和跳转别名不会另存一份正文。
+
+### 公开范围与验证
 
 **公开范围跟随[抓取许可](#抓取许可)。** 草稿、未到发布时间、未渲染和禁止收录的页面均不进入 GEO。只想排除某一页时，在该页的 `[extra]` 下设置 `allow_crawling = false`，这也会把它从站点地图移除。RSS 和 Atom 的 `extra.in_feed` 不控制 GEO。禁止抓取全站时，主题停止生成全部 GEO 文件。
 

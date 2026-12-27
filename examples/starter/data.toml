@@ -25,3 +25,8 @@ name = "Design"
 [[post.categories]]
 id = "journal"
 name = "Journal"
+
+# "home" follows post.recommend_posts. Use [] for recent content only,
+# or an ordered list such as ["articles/welcome/index.md"] for the AI index.
+[geo]
+recommend_posts = "home"

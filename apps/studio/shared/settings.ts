@@ -5,8 +5,10 @@ import { homeThreadDefaults } from '../../../packages/theme/src/lib/home-thread-
 const field = (path: string, label: string, value: Json = '', kind: Field['kind'] = 'text', hint?: string): Field => ({ path, label, default: value, kind, hint });
 
 export function supportsLanguageSettings(group: string) {
-  return ['site', 'about', 'friends', 'taxonomies', 'navigation', 'recommendations', 'activity'].includes(group);
+  return ['site', 'about', 'friends', 'taxonomies', 'navigation', 'recommendations', 'geo', 'activity'].includes(group);
 }
+
+export const geoRecommendationsPath = 'geo.recommend_posts';
 
 export const expandedThreadCountPath = 'extra.activity.home_expanded_count';
 export const homeThreadFields = [
@@ -55,6 +57,8 @@ export const legacyAppearance: SettingsSchema = {
 export const settingsSchemas: SettingsSchema[] = [
   { id: 'site', title: '站点信息', description: '让读者认识你的站点。修改会写入 config.toml 对应字段。', file: 'config.toml', fields: [
     field('title', '站点名称'), field('description', '站点简介', '', 'textarea'), field('author', '作者'),
+    field('extra.site.author.alternate_name', '作者别名', '', 'text', '可填英文名或笔名，与站点作者一起用于 AI 索引和网页结构化数据。'),
+    field('extra.site.author.bio', '个人简介', '', 'textarea', '用于关于页和两份 AI 索引。可按语言单独填写，明确留空时隐藏。'),
     field('base_url', '站点地址', '/', 'text', '正式站点完整地址，例如 https://blog.example.com'),
     field('timezone', '站点时区', 'Asia/Shanghai', 'text', '所有语言使用同一时区，例如 Asia/Shanghai 或 America/New_York。'),
     field('default_language', '默认语言', 'zh'), field('extra.site.seo', 'SEO 描述', '', 'textarea'),
@@ -62,6 +66,11 @@ export const settingsSchemas: SettingsSchema[] = [
     field('extra.site.email', '联系邮箱'), field('extra.site.start_year', '建站年份'), field('extra.site.compliance_icp', 'ICP备案号'),
     field('extra.site.compliance_security', '公安备案号'), field('extra.site.compliance_security_link', '公安备案链接'),
     field('extra.site.author.avatar', '作者头像'), field('extra.site.author.about_image', '关于页横幅'),
+  ] },
+  { id: 'social', title: '社交媒体', description: '统一管理侧栏、页脚 Logo 两侧和 AI 索引的链接。各处可独立排序。', file: 'config.toml', fields: [
+    field('extra.geo.show_social_links', '在 GEO 中显示社交媒体', false, 'boolean', '只控制 llms.txt 和 llms-full.txt 的社交区。关闭后保留选择，网页和作者身份不受影响。'),
+    field('extra.footer.social_media.img_enable', '显示页脚中央 Logo', true, 'boolean'),
+    field('extra.social', '社交链接', {}, 'structured'),
   ] },
   { id: 'robots', title: '抓取许可', description: '抓取规则和 GEO 设置适用于所有语言。重新构建并发布后生效。', file: 'config.toml', fields: [
     field('extra.robots.allow', '允许爬虫抓取本站', true, 'boolean', '关闭后禁止抓取全站，保留下方各项设置。'),
@@ -93,6 +102,9 @@ export const settingsSchemas: SettingsSchema[] = [
     field('extra.activity.timeline_intro', '时间线说明', '', 'textarea'),
     ...homeThreadFields,
     ...threadFeedFields,
+  ] },
+  { id: 'geo', title: 'GEO 管理', description: '按语言设置 llms.txt 的推荐内容，不影响首页。GEO 开关在「抓取许可」中。', file: 'data.toml', fields: [
+    field(geoRecommendationsPath, '文章与章节', 'home', 'structured'),
   ] },
   { id: 'recommendations', title: '首页推荐', description: '管理主站首页推荐内容与今日推荐卡片。', file: 'data.toml', fields: [
     field('post.recommend_posts', '推荐文章', [], 'structured'), field('post.today_recommend.post_path', '今日推荐文章'),
