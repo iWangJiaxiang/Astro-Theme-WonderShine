@@ -5,7 +5,6 @@ trap 'rm -rf "$scratch"' EXIT
 
 case "$STUDIO_SIGNING" in
   developer-id)
-    [[ "$GITHUB_REF" == refs/heads/main ]] || { echo 'Sign only on main'; exit 1; }
     : "${APPLE_CERTIFICATE:?Set DEVELOPER_ID_CERTIFICATE}"
     : "${APPLE_CERTIFICATE_PASSWORD:?Set DEVELOPER_ID_CERTIFICATE_PASSWORD}"
     : "${APPLE_DEVELOPMENT_TEAM:?Set APPLE_DEVELOPMENT_TEAM}"

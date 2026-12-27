@@ -143,7 +143,19 @@ test('automatic TestFlight signs only main Studio changes and leaves public rele
   assert.throws(() => releaseContext('workflow_dispatch', { ...feature, inputs: { target: 'ios', publish: 'true' } }, '0.2.0', 'abc'), /from main/);
 });
 
-test('desktop signing separates rehearsal builds from main-only publisher credentials', () => {
+test('desktop signing accepts the matching published tag on main and rejects other tag refs', () => {
+  const env = { STUDIO_WINDOWS_SIGNING: 'azure', STUDIO_MACOS_SIGNING: 'developer-id' };
+  const event = {
+    ref: 'refs/tags/studio-v1.0.1',
+    release: { tag_name: 'studio-v1.0.1', target_commitish: 'main' },
+  };
+  const context = releaseContext('release', event, '1.0.1', 'abc');
+  assert.deepEqual(desktopSigning(event, context, env), { windowsSigning: 'azure', macSigning: 'developer-id' });
+  assert.throws(() => desktopSigning({ ...event, ref: 'refs/tags/other' }, context, env), /matching Studio release/);
+  assert.throws(() => desktopSigning({ ref: event.ref }, context, env), /matching Studio release/);
+});
+
+test('desktop signing separates rehearsal builds from publisher credentials', () => {
   const env = { STUDIO_WINDOWS_SIGNING: 'sslcom', STUDIO_MACOS_SIGNING: 'developer-id' };
   const context = { target: 'custom', release: 'false' };
   const inputs = { platforms: 'macos-arm64,windows-x64', desktop_signing: 'test' };

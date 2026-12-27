@@ -45,6 +45,14 @@ jobs:
       STUDIO_SIGNING: ${{ matrix.signing || 'off' }}
       STUDIO_RELEASE: ${{ fromJSON(inputs.plan).signInstallers }}
     steps:
+      - name: Match the signing source to the verified main or release commit
+        if: matrix.signingEnvironment != ''
+        shell: bash
+        env:
+          EXPECTED_REF: ${{ github.event_name == 'release' && format('refs/tags/{0}', fromJSON(inputs.plan).tag) || 'refs/heads/main' }}
+        run: |
+          test "$GITHUB_REF" = "$EXPECTED_REF"
+          test "$GITHUB_SHA" = "$STUDIO_SOURCE"
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ fromJSON(inputs.plan).sha }}
@@ -80,7 +88,7 @@ jobs:
         if: env.STUDIO_SIGNING != 'off'
         run: npm exec -w @wondershine/studio -- tauri build --ci --target ${{ matrix.target }} --no-bundle -- --locked
       - name: Authenticate to Azure Artifact Signing
-        if: env.STUDIO_SIGNING == 'azure' && github.ref == 'refs/heads/main'
+        if: env.STUDIO_SIGNING == 'azure'
         uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.STUDIO_AZURE_CLIENT_ID }}

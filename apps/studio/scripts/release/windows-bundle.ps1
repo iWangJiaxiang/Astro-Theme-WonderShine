@@ -1,6 +1,5 @@
 $ErrorActionPreference = 'Stop'
 $testSigning = $env:STUDIO_SIGNING -eq 'test'
-if (!$testSigning -and $env:GITHUB_REF -ne 'refs/heads/main') { throw 'Sign only on main' }
 
 $signTool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" |
     Sort-Object { [version]$_.Directory.Parent.Name } -Descending |

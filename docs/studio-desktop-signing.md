@@ -24,7 +24,7 @@
 操作人需要仓库管理员权限。先配置保护规则，再存凭据。等包含这套工作流的代码通过审查进入 `main` 后，才运行真实演练。两端可分开办理。
 
 1. 打开 [仓库 Settings → Environments](https://github.com/iWangJiaxiang/WonderShine/settings/environments)，为需要启用的平台选择 New environment，分别建立 `studio-macos-signing` 和 `studio-windows-signing`，点击 Configure environment。
-2. 在 Deployment branches and tags 选择 Selected branches and tags，添加 **Branch** 规则 `main`，保存并确认列表只有该分支，不放开同名 Tag、通配符或 PR。可配置 Required reviewers 让另一位维护者审核签名。如只有本人一位审批人，启用 Prevent self-review 会使本人发起的任务无人可批。仓库的 `main` 也应限制直接推送，重点审查工作流、依赖和发布脚本的修改。
+2. 在 Deployment branches and tags 选择 Selected branches and tags，添加 **Branch** 规则 `main`。日常演练和从 Actions 主动发版只需要这个分支，不放开同名 Tag、通配符或 PR。可配置 Required reviewers 让另一位维护者审核签名。如只有本人一位审批人，启用 Prevent self-review 会使本人发起的任务无人可批。仓库的 `main` 也应限制直接推送，重点审查工作流、依赖和发布脚本的修改。
 3. 在各环境的 Environment secrets 中选择 Add secret 写入下文指定的敏感值。Environment variables 用于非敏感参数。新证书和 eSigner 凭据只放对应环境。仓库级的 [Actions variables](https://github.com/iWangJiaxiang/WonderShine/settings/variables/actions) 仅用来选择签名方案及保留现有公钥。切勿把密码、私钥、证件、二维码或一次性验证码发到聊天、Issue、PR 或构建日志。
 4. 真实演练与发布沿用原有 `STUDIO_UPDATER_PUBLIC_KEY` 变量和 `TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 仓库 Secrets。不要因本次签名更换更新密钥，否则现有客户端可能无法升级。
 5. **最后再开对应平台的开关**。在仓库级 Actions variables 点 New repository variable 设置下表值。没有配置时沿用原有未做系统签名的流程。已启用的方案缺少材料、签名或公证失败时会停止该构建，禁止以未签名包替代。
@@ -35,6 +35,8 @@
 | `STUDIO_WINDOWS_SIGNING` | `sslcom`、`azure` 或 `off` | Windows x64 与 ARM64 |
 
 启用后，真实演练、`upgrade_from` 升级验收和完整的 Beta 或正式发布都会使用所选服务并可能计费。普通推送、PR、常规自定义构建和测试签名演练不使用这些身份。不要在未完成验收时运行发布。GitHub 环境的规则和 Secrets 可参阅[官方指南](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)。
+
+**仅当以后采用 GitHub Release 的 published 事件构建稳定版时**，GitHub 会使用标签引用。先在 Settings → Rules → Rulesets 限制该版本标签的创建、修改和删除权限，再给两个已启用的签名环境增加 **Tag** 类型的精确版本规则（例如 `studio-v1.0.1`），并设置发布审核。不要允许任意标签。审批前确认 Release 目标为 `main`、标签对应的提交已通过同一 SHA 的完整验证。任务会再次检查提交归属、标签和版本，结束后可移除这条临时环境规则。签名演练和从 `main` 发 Beta 均不需要此例外。
 
 ## Mac 操作清单
 

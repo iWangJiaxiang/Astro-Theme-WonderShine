@@ -156,8 +156,12 @@ export function desktopSigning(event, context, env) {
   if (rehearsal === 'trusted' && ((windows && windowsSigning === 'off') || (mac && macSigning === 'off'))) {
     throw new Error('Enable a signing provider for each selected platform before a trusted rehearsal.');
   }
-  if ((windowsSigning !== 'off' || macSigning !== 'off') && event.ref !== 'refs/heads/main') {
-    throw new Error('Dispatch desktop signing from main.');
+  // A published release uses a tag ref. The prepare job checks its commit against
+  // main, the prior full verification and the GitHub release before signing.
+  const publishedTag = context.release === 'true' && event.release?.target_commitish === 'main' &&
+    event.release.tag_name === context.tag && event.ref === `refs/tags/${context.tag}`;
+  if ((windowsSigning !== 'off' || macSigning !== 'off') && event.ref !== 'refs/heads/main' && !publishedTag) {
+    throw new Error('Sign from main or a matching Studio release targeting main.');
   }
   return { windowsSigning, macSigning };
 }
