@@ -21,7 +21,7 @@ const entries = new Map<string, CatalogEntry>();
 for (const group of [...settingsSchemas, ...pageSettingsSchemas]) {
   for (const field of group.fields) {
     const localized = group.id === 'site'
-      ? ['title', 'description', 'extra.site.seo'].includes(field.path)
+      ? ['title', 'description', 'extra.site.seo', 'extra.site.author.bio'].includes(field.path)
       : group.id.startsWith('page-') || supportsLanguageSettings(group.id);
     const key = group.file + '/' + field.path;
     const source = group.title + (localized ? ' / 可按语言覆盖' : ' / 全站');
@@ -50,6 +50,7 @@ function themeDestination(path: string): Destination {
   if (/^extra\.(top|layout\.navs)/.test(path)) return 'recommendations';
   if (/^extra\.(nav\.right\.search|search|comments|site\.analytics)/.test(path)) return 'integrations';
   if (/^extra\.(nav\.right\.nav_music|tool\.nav_music)/.test(path)) return 'music';
+  if (/^extra\.(social|footer\.social_media|sidebar\.profile\.socialMedia)/.test(path)) return 'social';
   if (/^extra\.(nav|footer)/.test(path)) return 'navigation';
   if (/^extra\.sidebar/.test(path)) return 'sidebar';
   if (/^extra\.(layout|post|code)/.test(path)) return 'post';

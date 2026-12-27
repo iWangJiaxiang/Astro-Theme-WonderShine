@@ -17,3 +17,7 @@ icon = "icon-hashtag"
 name = "关于"
 href = "/zh-CN/about/"
 icon = "icon-user"
+
+# 默认继承 data.toml 的 AI 索引推荐。需要单独排序时取消下面两行的注释。
+# [geo]
+# recommend_posts = ["articles/welcome/index.zh-CN.md"]

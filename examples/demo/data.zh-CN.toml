@@ -26,3 +26,7 @@ icon = "icon-hashtag"
 name = "关于"
 href = "/zh-CN/about/"
 icon = "icon-user"
+
+# 中文 AI 索引只按发布日期推荐，不影响首页。
+[geo]
+recommend_posts = []

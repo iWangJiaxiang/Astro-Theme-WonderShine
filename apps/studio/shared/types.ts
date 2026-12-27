@@ -8,12 +8,18 @@ export interface ArticleSummary {
   id?: string; topics?: string[]; updated?: string; lang?: string; availableLanguages?: string[];
   translationKey?: string; references?: ArticleReference[];
   cover?: string; publicPath?: string; linkWarning?: string; description?: string; render?: boolean; weight?: number;
+  excludeMarkdown?: boolean;
 }
 export interface DocumentVersion { path: string; language: string; revision: string }
 export interface Article extends FileSnapshot { body: string; metadata: Record<string, Json> }
 export interface Field { path: string; label: string; hint?: string; kind: 'text' | 'textarea' | 'boolean' | 'number' | 'structured'; default: Json }
 export interface SettingsSchema { id: string; title: string; description: string; file: string; fields: Field[] }
 export interface Settings extends SettingsSchema {
+  social?: { legacy: boolean; overrides: string[]; geoEnabled: boolean; oldVersion?: string };
+  geo?: {
+    siteUrl: string; allow: boolean; enabled: boolean; blockTraining: boolean;
+    hasAuthor: boolean; hasBio: boolean; showSocial: boolean; validLinks: number; selectedLinks: number;
+  };
   values: Record<string, Json>;
   revision: string;
   contentLanguages?: ContentLanguages;

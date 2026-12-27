@@ -1,10 +1,11 @@
 ---
 import ResponsiveImage from '../ResponsiveImage.astro';
+import { webSocialLinks } from '../../lib/social';
 import {localizeConfig,localizeUrl,t} from '../../lib/locale';
 const {site,lang}=Astro.props;
 const config=localizeConfig(site,lang),profile=config.extra.sidebar.profile;
 const one=profile.profile_style==='one';
-const social=profile.socialMedia||[];
+const social = webSocialLinks(site, lang, config, 'sidebar');
 const tr=(key:string)=>t(key,lang,site);
 import profileStyles from './profile-default.css?raw';
 import oneStyles from './profile-one.css?raw';
