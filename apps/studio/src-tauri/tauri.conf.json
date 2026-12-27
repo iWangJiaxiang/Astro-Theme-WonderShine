@@ -48,7 +48,6 @@
       "infoPlist": "Info.apple.plist"
     },
     "linux": {
-      "appimage": { "desktopTemplate": "studio.desktop" },
       "deb": { "desktopTemplate": "studio.desktop" },
       "rpm": { "desktopTemplate": "studio.desktop" }
     },
