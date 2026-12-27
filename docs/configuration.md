@@ -40,7 +40,7 @@ cover = "cover.svg"
 | 动态和时间线 | `threads`、`thread`、`timeline` |
 | 话题 | `topics`、`topic` |
 | 合集和章节 | `collection-list`、`collection-category`、`collection-detail`、`collection-content` |
-| 独立页面 | `empty`、`about`、`friends`、`equipment`、`music`、`wechat` |
+| 独立页面 | `empty`、`about`、`friends`、`equipment`、`music`、`wechat`、[`subscribe`](#订阅页) |
 
 Studio 把动态保存在 `content/threads/<UUID>/index.md`，公开地址为 `/threads/<UUID>/`。动态在 `extra.references` 中按源文件路径引用站内文章，显示时优先选用同语言的版本。
 
@@ -452,6 +452,81 @@ path = "articles/welcome/index.md"
 
 在桌面端，将鼠标移到引用上或用键盘聚焦引用，可以预览完整标题和最多三行简介。在手机上，点按引用可以查看简介，再点「阅读全文」打开文章。外链只显示标题和网址。即使禁用 JavaScript，读者仍可直接打开引用。
 
+### 订阅页
+
+在 Studio 的「页面与布局 → 页面」中新建页面，类型选「订阅页」。网址标识默认填入 `subscribe`。也可以把已有页面的「页面模板」改为「订阅页」，保留原网址。
+
+1. 在「正文与属性」写标题和正文，在顶栏保存。
+2. 在「页面设置 → RSS 和 Atom 输出设置」开启「生成 RSS 和 Atom 订阅源」。可用文件由 `feed_filenames` 决定。首次使用时，默认展示综合 RSS 和 Atom 中可用的地址。如果只生成了分类订阅源，默认选择其中一个。
+3. 在「订阅渠道」逐条打开或隐藏卡片。用上下箭头调整顺序，订阅源、自定义链接和二维码可以交错排列。点卡片名称可改名称、提示文字和图标。点「添加渠道」可以选择「自定义链接」或「二维码」。
+4. 点「应用更改」回到列表，最后在顶栏保存页面设置。设置和正文分别保存。
+
+手动建页时，将以下内容保存为 `content/pages/subscribe.md`。默认语言的网址是 `/subscribe/`。中文为第二语言时，译文文件名为 `subscribe.zh-CN.md`，公开路径写成 `path = "zh-CN/subscribe"`。
+
+```markdown
++++
+title = "订阅"
+layout = "subscribe"
+path = "subscribe"
++++
+
+## 如何订阅
+
+复制上方的订阅地址，粘贴到你的阅读器中。
+```
+
+标题下方先显示渠道卡片，再显示 Markdown 正文。正文可以留空，也可以写介绍、插入二维码。想先写一段导语，可在正文中单独一行写 `{{ subscribe_list() }}`，让卡片移到该位置。原有普通页面中的短代码仍可使用。
+
+#### 点击卡片查看二维码
+
+在「页面设置 → 订阅渠道 → 添加渠道」选择「二维码」。填写渠道名称，点击「选择或上传」，从媒体库选取公共图片或上传新图片，点「使用这张图片」确认。
+
+「卡片说明」显示在渠道名称下方。「弹窗提示文字」显示在读者点击后打开的二维码下方，可以分行写明使用哪个应用、如何扫码。留空时显示通用扫码提示。点「应用更改」再在顶栏保存设置。上传图片和保存渠道是两个操作，删除渠道会保留媒体库中的图片。
+
+每个二维码渠道都能独立选图、改名、换图标和调整顺序。读者可以点击「查看原图」打开完整图片。浏览器禁用 JavaScript 时，卡片会直接打开原图。
+
+#### 订阅提示与显示顺序
+
+在「RSS 和 Atom 输出设置 → 默认订阅提示模板」填写所有订阅源共用的提示。点某个订阅源，在「提示文字模板」里可以单独改写并预览，留空时沿用默认提示。提示为纯文本，支持换行。
+
+| 占位符 | 显示内容 |
+| --- | --- |
+| `{name}` | 卡片名称，例如「全部更新」 |
+| `{format}` | `RSS` 或 `Atom` |
+| `{url}` | 当前语言的完整订阅地址。省略时，地址自动显示在提示下方 |
+
+例如，`复制 {format} 地址，添加到阅读器` 会在 RSS 卡片上先显示「复制 RSS 地址，添加到阅读器」，再另起一行显示地址。点击复制图标只会复制网址。
+
+同一语言的订阅页和短代码共用 `config.toml` 里的 `channels` 列表。下面的示例依次显示综合 RSS、每周通讯和读者群二维码，并隐藏 Atom。使用时请将 `image` 换成实际图片路径。
+
+```toml
+[extra.subscribe]
+feed_prompt = "复制 {format} 地址，添加到阅读器"
+channels = [
+  { type = "rss", name = "全部更新", description = "在阅读器中订阅「{name}」" },
+  { type = "atom", enabled = false },
+  { type = "link", name = "每周通讯", url = "https://example.com/newsletter/", icon = "icon-envelope", description = "每周五发送" },
+  { type = "qrcode", name = "读者群", image = "/uploads/readers.png", description = "加入读者交流", tips = "请使用聊天应用扫码加入读者群。" },
+]
+```
+
+| `type` | 订阅地址 |
+| --- | --- |
+| `link`（默认） | 填写 `name` 和 `url`，地址可用以 `/` 开头的站内路径或完整的 HTTP(S) 链接 |
+| `qrcode` | 填写 `name` 和 `image`，例如 `public/uploads/readers.png` 对应 `/uploads/readers.png`。可用 `tips` 设置弹窗提示 |
+| `rss` | 综合订阅的 `rss.xml` |
+| `articles` | 文章和合集章节的 `articles.xml` |
+| `threads` | 动态的 `threads.xml` |
+| `atom` | 综合订阅的 `atom.xml` |
+| `timeline` | 始终输出全文的 `timeline.xml` |
+
+订阅源的名称留空时，主题按当前语言生成名称。`description` 在订阅源上是提示模板，在自定义链接和二维码上是卡片说明。图标 `icon` 可在 Studio 图标库选择，写成空字符串可以隐藏。同一个地址只显示一次。
+
+- 已设置 `channels` 时，只显示列表中已开启且可用的渠道，按列表顺序排列。没有列出的订阅源不会自动补回。`channels = []` 或关闭全部卡片后，页面只显示正文。
+- 关闭某张卡片的开关会保留配置、排序和订阅文件。关闭「生成 RSS 和 Atom 订阅源」会停止生成当前语言的站点级订阅文件，相关卡片会暂时隐藏，二维码、自定义链接和正文仍可用。
+- 译文默认继承列表，订阅地址按当前语言生成。要为译文单独设置渠道，在对应语言的页面设置里编辑列表，或在 `[extra.locale.zh-CN.subscribe]` 等语言表中写入完整的 `channels`。提示模板 `feed_prompt` 也支持按语言设置。
+- 不写 `channels` 时，仍会读取旧站设置的 `wechat_url`、`follow_url` 和 `rss_url`。原普通页短代码仍兼容原来的公众号地址。[首页公众号卡片](#首页公众号订阅)可以单独配置。
+
 ### RSS 和 Atom
 
 在 `config.toml` 的第一个表头之前写入 `generate_feeds = true` 即可开启订阅。Demo 和 Starter 默认启用这项功能。分享订阅地址前，可以先[核对订阅条目](reader-access.md#核对发布结果)。
@@ -464,7 +539,7 @@ path = "articles/welcome/index.md"
 | `/threads.xml` | 只收录动态，提供全文 |
 | `<合集网址>/rss.xml` | 当前合集及子目录中有日期的公开条目，从合集详情页订阅 |
 
-点页脚的「订阅」会打开当前语言的订阅页。如果没有订阅页，就直接打开该语言已生成的订阅源。Demo 用 `{{ subscribe_list() }}` 列出当前语言已启用的综合、文章和动态订阅。
+页脚的「订阅」优先打开当前语言的 `/subscribe/`、对应译文或别名，其次查找使用 [`subscribe` 模板](#订阅页)的公开页面。没有订阅页时直接打开该语言已生成的订阅源。
 
 订阅源中的动态会附上所引用文章的标题和链接。如果某篇站内文章不在订阅范围内，订阅源也会省略它的引用卡片。
 

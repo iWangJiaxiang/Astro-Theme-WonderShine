@@ -13,17 +13,27 @@ export async function checkPageManagement({ page, base, screenshots, click, head
     await page.waitForSelector('.page-editor-tabs');
     await click('页面设置');
   };
-  const saveSettings = async () => { await click('本地保存设置'); await page.waitForSelector('.embedded-settings .notice.success'); };
+  const checkSaveOwner = async owner => {
+    const selector = `.topbar .page-actions .${owner}-save-actions .save-button-toggle`;
+    assert.ok(await page.$(selector), `${owner} save options belong in the navigation bar`);
+    assert.equal(await page.$$eval('.save-button-toggle', buttons => buttons.length), 1, 'Only the active tab offers save options');
+  };
+  const saveSettings = async () => {
+    await checkSaveOwner('settings');
+    await click('本地保存设置');
+    await page.waitForSelector('.embedded-settings .notice.success');
+  };
   const config = async () => parse(await readFile(base + '/site/config.toml', 'utf8'));
   const data = async () => parse(await readFile(base + '/site/data.toml', 'utf8'));
 
   await openPage('content/pages/equipment.md');
   await page.waitForSelector('[name="extra.equipment.big_title"]');
   assert.equal(await page.$eval('.page-editor-tabs [aria-pressed="true"]', el => el.textContent), '页面设置');
-  assert.equal(await page.$('.editor-save-actions'), null, 'template settings expose only their own save action');
+  await checkSaveOwner('settings');
   await fill('[name="extra.equipment.big_title"]', 'Studio gear banner');
   assert.equal(await page.$$eval('.settings-group-tabs button', buttons => buttons.find(button => button.textContent === '设备清单').disabled), true);
   await click('正文与属性');
+  await checkSaveOwner('editor');
   assert.equal(await page.$eval('button[name="layout"]', select => select.disabled), true);
   await page.click('.page-editor-tabs button:last-child');
   assert.equal(await page.$eval('[name="extra.equipment.big_title"]', input => input.value), 'Studio gear banner');
@@ -68,7 +78,24 @@ export async function checkPageManagement({ page, base, screenshots, click, head
 
   await openPage('content/pages/wechat.md');
   await page.waitForSelector('[name="extra.wechat.name"]');
-  await fill('[name="extra.wechat.name"]', 'Studio WeChat'); await saveSettings();
+  await checkSaveOwner('settings');
+  await fill('[name="extra.wechat.name"]', 'Studio WeChat');
+  const desktop = page.viewport();
+  await page.setViewport({ width: 320, height: 568 });
+  await page.waitForSelector('.mobile-tabbar:not([hidden])');
+  const buttonsFit = await page.$$eval('.topbar .settings-save-actions button', buttons => {
+    const header = document.querySelector('.topbar').getBoundingClientRect();
+    return buttons.length === 2 && buttons.every(button => {
+      const rect = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return rect.left >= header.left && rect.right <= header.right && rect.top >= header.top &&
+        rect.bottom <= header.bottom && button.contains(hit);
+    });
+  });
+  assert.ok(buttonsFit, 'Both save controls must fit inside the phone navigation bar and be tappable');
+  await page.setViewport(desktop);
+  await page.waitForSelector('.mobile-tabbar[hidden]');
+  await saveSettings();
   assert.equal((await config()).extra.wechat.name, 'Studio WeChat');
 
   await openPage('content/pages/music.md');
@@ -77,17 +104,19 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   await fill('[name="extra.tool.nav_music.id"]', '987654321'); await saveSettings();
   assert.equal((await config()).extra.tool.nav_music.id, '987654321');
 
-  await openPage('content/pages/subscribe.md');
-  await page.waitForSelector('[name="extra.subscribe.follow_url"]');
-  await fill('[name="extra.subscribe.follow_url"]', '/studio-subscription/');
+  await openPage('content/pages/legacy-subscribe.md');
+  await click('添加渠道');
+  await fill('.entry-dialog [name$=".name"]', 'Weekly updates');
+  await fill('.entry-dialog [name$=".url"]', '/studio-subscription/');
+  await click('应用更改');
   await click('正文与属性');
   assert.equal(await page.$eval('[role=switch][data-field="extra.in_feed"]', input => input.getAttribute('aria-checked') === 'true'), true);
   const subscriptionBody = await page.$eval('.markdown-source', textarea => textarea.value);
   await fill('.markdown-source', '# Subscription without shortcode'); await click('本地保存');
   await page.waitForFunction(() => document.querySelector('.editor-page > .notice.error')?.textContent.includes('先保存或放弃页面设置'));
-  assert.ok((await readFile(base + '/site/content/pages/subscribe.md', 'utf8')).includes('subscribe_list'));
+  assert.ok((await readFile(base + '/site/content/pages/legacy-subscribe.md', 'utf8')).includes('subscribe_list'));
   await page.click('.page-editor-tabs button:last-child');
-  assert.equal(await page.$eval('[name="extra.subscribe.follow_url"]', input => input.value), '/studio-subscription/');
+  assert.equal(await page.$eval('.channel-list .entry-line:last-child small', link => link.textContent), '/studio-subscription/');
   await saveSettings();
   await click('正文与属性');
   await page.$eval('[name="date"]', input => {
@@ -104,11 +133,11 @@ export async function checkPageManagement({ page, base, screenshots, click, head
     assert.equal(await page.$eval('.page-settings-pane', pane => pane.inert), true, 'settings must stay inert during a pending content save');
   } finally { releaseSave(); }
   await page.waitForSelector('.editor-page > .notice.success');
-  assert.match(await readFile(base + '/site/content/pages/subscribe.md', 'utf8'), /^date\s*=\s*"?2020-06-15/m);
+  assert.match(await readFile(base + '/site/content/pages/legacy-subscribe.md', 'utf8'), /^date\s*=\s*"?2020-06-15/m);
   await fill('.markdown-source', subscriptionBody); await click('本地保存');
   await page.waitForSelector('.editor-page > .notice.success');
   await page.click('.page-editor-tabs button:last-child');
-  assert.equal((await config()).extra.subscribe.follow_url, '/studio-subscription/');
+  assert.equal((await config()).extra.subscribe.channels.at(-1).url, '/studio-subscription/');
 
   await openPage('content/pages/archives.md');
   await page.waitForSelector('.embedded-settings .settings-grid');
@@ -116,6 +145,7 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   await openPage('content/pages/privacy.md');
   await page.waitForFunction(() => document.querySelector('.template-intro')?.innerText.includes('没有独立的模板配置'));
   assert.equal(await page.$('.embedded-settings'), null);
+  assert.equal(await page.$('.save-button-toggle'), null, 'Pages without settings have no save action on this tab');
 
   await openPage('content/pages/friends.md');
   await page.waitForSelector('.embedded-settings .settings-grid');

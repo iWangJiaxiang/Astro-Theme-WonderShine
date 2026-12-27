@@ -23,6 +23,11 @@ export interface Settings extends SettingsSchema {
   values: Record<string, Json>;
   revision: string;
   contentLanguages?: ContentLanguages;
+  subscription?: {
+    language: string;
+    baseUrl: string;
+    feeds: Record<string, string>;
+  };
   localization?: {
     defaultLanguage: string;
     inherited: Record<string, Json>;

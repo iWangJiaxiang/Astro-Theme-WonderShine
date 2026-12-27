@@ -4,12 +4,12 @@ import { useTranslation, type Message } from "./i18n";
 import Icon from "./components/Icon";
 
 export const RefreshHost = createContext<HTMLElement | null | undefined>(undefined);
-// Standalone stories and nested forms keep their own actions in place.
+// Standalone stories have no host. A null host suppresses actions on inactive tabs.
 export const PageActionHost = createContext<HTMLElement | null | undefined>(undefined);
 
-export function PageActions({ children, inline = false }: { children: ReactNode; inline?: boolean }) {
+export function PageActions({ children }: { children: ReactNode }) {
   const host = useContext(PageActionHost);
-  if (inline || host === undefined) return children;
+  if (host === undefined) return children;
   return host && createPortal(children, host);
 }
 

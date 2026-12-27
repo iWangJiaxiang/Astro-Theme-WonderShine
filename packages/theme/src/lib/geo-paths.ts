@@ -42,7 +42,7 @@ export function geoIndexes(site: Site) {
 // Only include layouts that actually display the authored body. A topic's
 // filters and paginated views all share the same document.
 const bodyLayouts = new Set([
-  'post', 'thread', 'topic', 'page', 'empty', 'about', 'equipment', 'friends',
+  'post', 'thread', 'topic', 'page', 'empty', 'about', 'equipment', 'friends', 'subscribe',
   'collection-list', 'collection-category', 'collection-detail', 'collection-content',
 ]);
 

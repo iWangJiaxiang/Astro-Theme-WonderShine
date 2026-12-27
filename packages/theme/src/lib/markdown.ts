@@ -1,7 +1,7 @@
 import MarkdownIt from 'markdown-it';
 import { escapeHtml } from './escape-html';
 import { parseFragment, serialize, type DefaultTreeAdapterMap } from 'parse5';
-import { defaultFeedFilename, isSubscriptionLink, siteFeedFilenames } from './feed-config';
+import { subscriptionMarkup } from './subscription';
 import {highlightCode} from './code-highlight';
 import footnote from 'markdown-it-footnote';
 import taskLists from 'markdown-it-task-lists';
@@ -14,7 +14,7 @@ import type { DataRecord, Document, TocEntry } from './types';
 
 export interface MarkdownContext {
   root?: string;
-  document: Pick<Document, 'path' | 'relativePath' | 'lang'>;
+  document: Pick<Document, 'path' | 'relativePath' | 'lang' | 'layout'>;
   config: DataRecord;
   documentsBySource: Map<string, Pick<Document, 'path'>>;
   insertAnchorLinks?: string;
@@ -60,58 +60,7 @@ function shortcodeArguments(source: string): Record<string, string | number | bo
   return result;
 }
 
-function subscriptionMarkup(context: MarkdownContext): string {
-  const lang = context.document.lang;
-  const config = { ...context.config.extra?.subscribe, ...context.config.extra?.locale?.[lang]?.subscribe };
-  const english = !lang.startsWith('zh');
-  const prefix = context.document.lang === (context.config.default_language || 'en') ? '' : `/${context.document.lang}`;
-  const names = siteFeedFilenames(context.config, lang);
-  const defaultFeed = defaultFeedFilename(names);
-  const labels: Record<string, { name: string; detail: string }> = {
-    'rss.xml': {
-      name: english ? 'Timeline RSS' : '综合时间线 RSS',
-      detail: english ? 'Articles and threads' : '文章与动态，按时间排列',
-    },
-    'timeline.xml': {
-      name: english ? 'Timeline RSS' : '综合时间线 RSS',
-      detail: english ? 'Full articles and threads' : '文章与动态，推送全文',
-    },
-    'articles.xml': {
-      name: english ? 'Articles RSS' : '文章 RSS',
-      detail: english ? 'Articles and chapters' : '只看文章与合集章节',
-    },
-    'threads.xml': {
-      name: english ? 'Threads RSS' : '动态 RSS',
-      detail: english ? 'Full threads only' : '只看动态，推送全文',
-    },
-    'atom.xml': {
-      name: english ? 'Timeline Atom' : '综合时间线 Atom',
-      detail: english ? 'Articles and threads' : '文章与动态，按时间排列',
-    },
-  };
-  const feedCards: { href: string; name: string; detail: string }[] = [];
-  if (isSubscriptionLink(config.rss_url)) {
-    feedCards.push({ href: config.rss_url, name: 'RSS', detail: english ? 'Subscribe in a feed reader' : '使用阅读器订阅' });
-  } else if (defaultFeed) {
-    feedCards.push({ href: `${prefix}/${defaultFeed}`, ...labels[defaultFeed] });
-  }
-  for (const filename of ['articles.xml', 'threads.xml']) {
-    const href = `${prefix}/${filename}`;
-    if (names.includes(filename) && !feedCards.some(card => card.href === href)) {
-      feedCards.push({ href, ...labels[filename] });
-    }
-  }
-  const cards = [
-    { type: 'wechat', href: config.wechat_url || `${prefix}/wechat/`, name: english ? 'WeChat subscription' : '公众号订阅', detail: english ? 'Selected articles<br>Full text' : '推送精选文章<br>推送全文', recommended: true, icon: 'wechat' },
-    { type: 'mail', href: config.follow_url || '', name: english ? 'Follow subscription' : 'Follow 订阅', detail: english ? 'All articles<br>Covers and descriptions' : '推送全部文章<br>推送封面与简介', recommended: true, icon: 'mail' },
-    ...feedCards.map(card => ({ ...card, type: 'rss', recommended: false, icon: 'rss' })),
-  ];
-  return `<div class="rss-plan-list">${cards.filter(card => isSubscriptionLink(card.href)).map(card => `<a class="rss-plan-item rss-plan-${card.type}" href="${escapeHtml(card.href)}" target="_blank" rel="noopener"><div class="rss-plan-description">${card.detail}</div><div class="rss-plan-info-group"><div class="rss-plan-title">${card.name}</div><div class="rss-plan-info">${english ? (card.recommended ? 'Recommended' : 'Alternative') : (card.recommended ? '推荐的订阅方式' : '备用订阅方式')}</div><img class="rss-plan-icon no-lightbox" src="/img/${card.icon}.svg" alt="" loading="lazy" decoding="async"></div></a>`).join('')}</div>`;
-}
-
-function shortcodeMarkup(name: string, args: Record<string, string | number | boolean>, context: MarkdownContext): string {
-  if (name === 'subscribe_list') return subscriptionMarkup(context);
-  if (name !== 'image') throw new Error(`Unsupported shortcode ${name} in ${context.document.relativePath}`);
+function imageMarkup(args: Record<string, string | number | boolean>, context: MarkdownContext): string {
   if (typeof args.img_name !== 'string' || !args.img_name) throw new Error('image shortcode requires img_name');
   const requestedWidth = typeof args.width === 'number' && args.width > 0 ? args.width : 1000;
   const original = resolveContentUrl(args.img_name, context);
@@ -177,13 +126,24 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
   md.use(footnote as unknown as (markdown: MarkdownIt) => void);
   md.use(taskLists);
   if (settings.render_emoji) md.use(emoji as unknown as (markdown: MarkdownIt) => void);
+  const subscriptionPage = context.document.layout === 'subscribe';
+  let placedSubscriptions = false;
+  // Count only parsed shortcodes. Code examples must not suppress the automatic list.
+  function renderShortcode(call: RegExpExecArray) {
+    const args = shortcodeArguments(call[2]);
+    if (call[1] === 'image') return imageMarkup(args, context);
+    if (subscriptionPage && placedSubscriptions) return '';
+    placedSubscriptions = true;
+    return subscriptionMarkup(context);
+  }
+
   md.block.ruler.before('paragraph', 'site_shortcode_block', (state, startLine, _endLine, silent) => {
     const line = state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine]);
     const call = /^\{\{\s*([a-z_]\w*)\(([^]*?)\)\s*\}\}\s*$/i.exec(line);
     if (!call || !['image', 'subscribe_list'].includes(call[1])) return false;
     if (!silent) {
       const token = state.push('html_block', '', 0);
-      token.content = shortcodeMarkup(call[1], shortcodeArguments(call[2]), context) + '\n';
+      token.content = renderShortcode(call) + '\n';
       token.map = [startLine, startLine + 1];
       state.line = startLine + 1;
     }
@@ -196,7 +156,7 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
     if (!call || !['image', 'subscribe_list'].includes(call[1])) return false;
     if (!silent) {
       const token = state.push('html_inline', '', 0);
-      token.content = shortcodeMarkup(call[1], shortcodeArguments(call[2]), context);
+      token.content = renderShortcode(call);
     }
     state.pos += call[0].length;
     return true;
@@ -314,6 +274,9 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
     // Keep aliases inside headings so they do not interrupt adjacent margin collapse.
     return renderer.renderToken(headingTokens, index, options) + alias;
   };
-  const html = md.renderer.render(tokens, md.options, environment);
-  return { ...markdownExcerpt(html), toc, ...readingAnalytics(body) };
+  const rendered = markdownExcerpt(md.renderer.render(tokens, md.options, environment));
+  if (subscriptionPage && !placedSubscriptions) {
+    rendered.html = subscriptionMarkup(context) + rendered.html;
+  }
+  return { ...rendered, toc, ...readingAnalytics(body) };
 }

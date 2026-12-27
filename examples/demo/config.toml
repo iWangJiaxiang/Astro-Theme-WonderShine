@@ -29,6 +29,24 @@ enable = true
 [extra.locale.zh-CN.comments]
 enable = false
 
+[extra.subscribe]
+feed_prompt = "Paste this {format} URL into your reader"
+channels = [
+  { type = "rss" },
+  { type = "atom", description = "Use this URL for an {format} reader" },
+  { type = "articles", description = "Get articles and new chapters only" },
+  { type = "link", name = "GitHub Releases", url = "https://github.com/iWangJiaxiang/WonderShine/releases", icon = "icon-github", description = "Follow WonderShine releases" },
+]
+
+[extra.locale.zh-CN.subscribe]
+feed_prompt = "复制 {format} 地址，添加到阅读器"
+channels = [
+  { type = "rss" },
+  { type = "atom", description = "在支持 {format} 的阅读器中添加此地址" },
+  { type = "articles", description = "只接收长文与合集新章节" },
+  { type = "link", name = "GitHub 版本通知", url = "https://github.com/iWangJiaxiang/WonderShine/releases", icon = "icon-github", description = "关注 WonderShine 新版本" },
+]
+
 [extra.activity]
 enable = true
 

@@ -1,4 +1,4 @@
-import { PageActions } from '../navigation-refresh';
+import { PageActionHost, PageActions } from '../navigation-refresh';
 import { useTranslation } from '../i18n';
 import { useSaving } from '../save-preferences';
 import { useApiState } from '../api';
@@ -57,7 +57,7 @@ import { articleFilePath, contentLabel, newArticleDirectory, topicOptions, type 
 import { languageName, locale, t, translateOptions, type Message } from '../i18n';
 import { richEditorBody, unsavedThreadChanged } from '../thread-session';
 import { classes } from '../ui';
-import { useId, useLayoutEffect, useEffect, useState, useRef, useImperativeHandle, Fragment } from 'react';
+import { useContext, useId, useLayoutEffect, useEffect, useState, useRef, useImperativeHandle, Fragment } from 'react';
 import { createOrFindTopic } from '../topic-selection';
 import AiAssistant from './AiAssistant';
 import CoverGenerator from './CoverGenerator';
@@ -133,6 +133,7 @@ export default function DocumentEditor(props: Props) {
   useTranslation();
   useSaving();
   useApiState();
+  const pageActionHost = useContext(PageActionHost);
   const editorId = useId();
   const runtime = useRef({
     autosaveTimer: undefined as ReturnType<typeof setInterval> | undefined,
@@ -652,6 +653,7 @@ export default function DocumentEditor(props: Props) {
     }
   }
   const isPage = props.path.startsWith('content/pages/') && !isSection;
+  const editingPageSettings = isPage && snapshot.pageTab === 'settings';
   function showPageSettings() {
     if (live.current.busy) return;
     flush();
@@ -1901,7 +1903,7 @@ export default function DocumentEditor(props: Props) {
         'thread-editor': isThread,
         'article-editor': articleTabs,
         'new-article': newArticle,
-        'editing-page-settings': isPage && snapshot.pageTab === 'settings',
+        'editing-page-settings': editingPageSettings,
         'embedded-editor': props.embedded,
       })}
     >
@@ -2073,26 +2075,22 @@ export default function DocumentEditor(props: Props) {
         <div
           inert={snapshot.busy}
           className="page-settings-pane"
-          style={Object.assign(
-            {},
-            {
-              display: snapshot.pageTab === 'settings' ? undefined : 'none',
-            },
-          )}
+          hidden={!editingPageSettings}
         >
           {!snapshot.revision || derived.templateChanged ? (
             <p className="notice">{t('请先保存页面内容与模板，再编辑对应的页面设置。')}</p>
           ) : snapshot.documentLanguage ? (
-            <PageSettings
-              key={derived.savedTemplate}
-              layout={derived.savedTemplate}
-              body={snapshot.originalBody}
-              language={snapshot.documentLanguage}
-              onExit={() => props.onExit?.()}
-              onDirty={($event) => {
-                update({ settingsDirty: $event });
-              }}
-            />
+            // Keep the form draft mounted. Its portal lives outside the hidden or inert pane.
+            <PageActionHost.Provider value={editingPageSettings && !snapshot.busy ? pageActionHost : null}>
+              <PageSettings
+                key={derived.savedTemplate}
+                layout={derived.savedTemplate}
+                body={snapshot.originalBody}
+                language={snapshot.documentLanguage}
+                onExit={() => props.onExit?.()}
+                onDirty={(settingsDirty) => update({ settingsDirty })}
+              />
+            </PageActionHost.Provider>
           ) : (
             <p className="notice">
               {t('正在确认内容语言，确认后可编辑页面设置。')}{' '}

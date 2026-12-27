@@ -156,7 +156,7 @@ function Studio({ start = 'home' }: { start?: Destination }) {
           <TaskHeader title={destination.label} scope={task?.[1] || '菜单方案 / 归属与影响范围'} />
           {task && <p>{task[2]}</p>}
           {current === 'page' && <div className="card">{destinations.filter(item =>
-            ['about', 'friends', 'equipment', 'music', 'wechat', 'sidebar'].includes(item.id)).map(item =>
+            ['about', 'friends', 'equipment', 'music', 'wechat', 'subscribe', 'sidebar'].includes(item.id)).map(item =>
             <TaskRow key={item.id} title={item.label} detail="查看共享设置" onClick={() => navigate(item.id)} />)}</div>}
           {current === 'article' && <FieldList fields={metadata} />}
           {fields.length > 0 && <FieldList fields={fields} />}

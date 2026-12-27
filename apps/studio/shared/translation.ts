@@ -24,6 +24,15 @@ export function translationLocation(path: string, language: string, config: Cont
   return { path: `${stem}${language === config.defaultLanguage ? '' : `.${language}`}.md`, sourceLanguage, translationKey: `${stem}.md` };
 }
 
+export function subscriptionPagePath(path: string, language: string, defaultLanguage: string, sourceLanguage = defaultLanguage) {
+  const route = path.replace(/^\/+|\/+$/g, '');
+  const sourcePrefix = sourceLanguage + '/';
+  const base = sourceLanguage !== defaultLanguage && route.startsWith(sourcePrefix)
+    ? route.slice(sourcePrefix.length)
+    : route;
+  return language === defaultLanguage ? base : `${language}/${base}`;
+}
+
 export function translationTextChanged(before: Record<string, Json>, after: Record<string, Json>, oldBody: string, body: string): boolean {
   return oldBody !== body || ['title', 'description'].some(key => String(before[key] ?? '') !== String(after[key] ?? ''));
 }
