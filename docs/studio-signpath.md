@@ -18,6 +18,8 @@
 | 角色、审核及多因素认证 | 公开政策列出拟由 [Jiaxiang Wang](https://github.com/iWangJiaxiang) 担任 Author、Reviewer、Approver | 本人核实名单和职责，确认单人兼任可被接受。所有成员在 [GitHub](https://github.com/settings/security) 和 SignPath 都开启 MFA，分别保存恢复码。所有非提交者的改动都须经成员审查，重点复核工作流、打包脚本与依赖。每个签名请求均由人批准，收到投诉时配合调查 |
 | 公开披露 | [仓库首页](../README.md)、[Studio 说明](../apps/studio/README.md)、[官网页脚源码](../apps/website/src/components/Layout.astro)、[下载页源码](../apps/website/src/pages/download.astro)及[发行说明生成器](../apps/studio/scripts/release/publish.mjs) | 合并与官网部署分开。申请时先提供 GitHub 已生效的政策链接，告知官网更新进度。按要求在官网实际上线后用无痕窗口核对首页和下载页的 “Code signing policy” 链接。只对实际签过的文件使用基金会署名 |
 
+**需要额外说明的许可**　两种 Windows 架构的常规依赖都包含 [webpki-roots 1.0.11](https://crates.io/crates/webpki-roots/1.0.11)。它使用的 CCADB 根证书数据按 [CDLA-Permissive-2.0](../apps/studio/public/licenses/webpki-roots.txt) 分发。[SPDX 清单](https://spdx.org/licenses/licenses.json)没有将该数据许可标为 OSI 批准。请让基金会明确其对数据的要求后再确认资格。另附 [libgit2 的 GPLv2 链接例外](https://github.com/libgit2/libgit2/blob/v1.9.7/COPYING)，不要仅引用 Rust 包装库的许可。
+
 ## 2. 提交申请
 
 1. 使用维护者本人可长期收信的邮箱，打开 [SignPath Foundation 申请页](https://signpath.org/apply)。选择免费开源服务及基金会证书。若表单外部组件未加载，允许该页加载表单或换浏览器重试。页面为动态表单，下面按内容准备，实际字段以当天界面为准。
@@ -48,6 +50,7 @@ The proposed author, reviewer and signing approver is Jiaxiang Wang. The CI iden
 - Is a single maintainer allowed to hold the three roles if each request requires a separate human approval and MFA is enforced?
 - Can the two proposed artifact configurations be used for each architecture, including the uninstaller generated from our NSIS build? Is a numeric Windows product version shared by a beta and its corresponding release acceptable?
 - Is the Microsoft Edge WebView2 runtime, obtained separately when absent, acceptable as a system dependency?
+- Does your license policy allow the CCADB root certificate data in webpki-roots under CDLA-Permissive-2.0? We include the agreement text. We also use libgit2 under GPLv2 with the upstream linking exception.
 - Do periodic requests for public GitHub release metadata require an installer privacy screen and an installation-time opt-out under your policy? Please confirm any changes you require before activation.
 - Please let us know what further evidence of maintenance, adoption, source provenance or licensing you need.
 
