@@ -1,4 +1,5 @@
 export const repository = 'https://github.com/iWangJiaxiang/WonderShine';
+export const analyticsScriptUrl = 'https://web.jiaxiang.wang/api/script.js?siteId=73d406fc64ca';
 
 function siteRoot(value) {
   const developing = process.env.NODE_ENV === 'development' || process.env.npm_lifecycle_event === 'predev';
