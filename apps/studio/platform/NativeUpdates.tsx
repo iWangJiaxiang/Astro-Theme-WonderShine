@@ -96,7 +96,7 @@ export function NativeUpdates({ children }: { children?: (controls: ReactNode) =
     try {
       const current = await getVersion();
       if (controller.signal.aborted) return;
-      setVersion(current);
+      setVersion(import.meta.env.VITE_STUDIO_RELEASE_VERSION || current);
       const latest = await checkAppRelease(current, repository, nativeFetch, controller.signal);
       if (controller.signal.aborted) return;
       if (!latest || (!manual && (latest.version === read(skippedKey) || latest.version === dismissed.current))) {

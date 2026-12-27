@@ -39,6 +39,14 @@ Release 标题统一为 `WonderShine Studio X.Y.Z`，例如 `WonderShine Studio 
 
 GitHub Releases 是当前桌面/Android 的部署入口；Google Play 上架需要另行构建并提交 AAB。iOS IPA 通过 App Store Connect/TestFlight 分发，商店审核和公开上架不会由本工作流自动完成。
 
+### 单独发布 Beta
+
+在已通过 `full-verification` 的 `main` 提交上，手动选择 `target=all`，在 `version` 填写完整版本号，例如 `1.0.0-beta.1`，开启 `publish`。保持 `replace_initial_100` 关闭，升级演练和性能测试参数留空。关闭 `publish` 可以只验证构建。每次对外发布使用新的 Beta 序号，从 1 开始。
+
+工作流创建单独的 GitHub 预发布，标签为 `studio-v1.0.0-beta.1`，不会设为 Latest。安装包文件名、发行清单和应用内版本显示使用完整 Beta 版本号。Android 和 Apple 原生版本仍为仓库提交的数字版本，例如 `1.0.0`。已启用的 TestFlight 分发沿用原有设置。正式版更新检查跳过预发布。
+
+Beta 与同版本正式版共用应用标识和工作区。安装前请备份未同步内容，手动安装后在更新设置中核对完整版本和源码提交号。切回同版本正式版也需要手动安装。
+
 ### 首发前仅一次的 Studio 1.0.0 切换
 
 Studio 公开版本和标签保持 `1.0.0` 和 `studio-v1.0.0`。此规则仅适用于上游原始 Release `476489396`、源码 `8b856898` 和对应的完成清单摘要。正常发布仍拒绝覆盖已完成的版本。旧客户端不会收到同版本升级提示，覆盖安装前先备份工作区和未推送内容。用户可通过版本旁的八位源码提交号与发行说明核对安装来源。

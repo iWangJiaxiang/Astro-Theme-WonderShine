@@ -34,7 +34,7 @@ on:
         description: 'custom only: comma-separated linux-x64, linux-arm64, macos-x64, macos-arm64, windows-x64, windows-arm64, android, ios'
         type: string
       version:
-        description: 'Stable Studio version (e.g. 0.2.0); blank uses package.json'
+        description: 'Studio version, e.g. 1.0.0-beta.1 for a GitHub prerelease (all only). Blank uses the stable package version.'
         type: string
         required: false
       publish:
@@ -220,11 +220,12 @@ jobs:
     permissions:
       contents: read
       actions: read
-    if: inputs.performance_runs == '' && inputs.upgrade_run == '' && (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'studio-v'))
+    if: inputs.performance_runs == '' && inputs.upgrade_run == '' && (github.event_name != 'release' || (!github.event.release.prerelease && startsWith(github.event.release.tag_name, 'studio-v')))
     runs-on: ubuntu-24.04
     outputs:
       runChecks: ${{ steps.context.outcome == 'success' }}
       version: ${{ steps.context.outputs.version }}
+      releaseVersion: ${{ steps.context.outputs.releaseVersion }}
       tag: ${{ steps.context.outputs.tag }}
       release: ${{ steps.context.outputs.release }}
       upgradeFrom: ${{ inputs.replace_initial_100 && '1.0.0' || inputs.upgrade_from }}
@@ -300,7 +301,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STUDIO_REPLACE_100: ${{ inputs.replace_initial_100 }}
-          STUDIO_VERSION: ${{ steps.context.outputs.version }}
+          STUDIO_VERSION: ${{ steps.context.outputs.releaseVersion }}
           STUDIO_SOURCE: ${{ steps.context.outputs.sha }}
 
   canary-config:
@@ -459,6 +460,7 @@ jobs:
       - run: npm run build:app -w @wondershine/studio
         env:
           VITE_STUDIO_SOURCE: ${{ needs.prepare.outputs.sha }}
+          VITE_STUDIO_RELEASE_VERSION: ${{ needs.prepare.outputs.releaseVersion }}
           VITE_STUDIO_MAC_APP_STORE: ${{ matrix.variant == 'mac-store' && 'true' || '' }}
           VITE_STUDIO_DESKTOP_UPDATER: ${{ matrix.variant == 'desktop' && 'true' || '' }}
       - uses: actions/upload-artifact@v7.0.2
@@ -625,5 +627,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STUDIO_REPLACE_100: ${{ inputs.replace_initial_100 }}
-          STUDIO_VERSION: ${{ needs.prepare.outputs.version }}
+          STUDIO_VERSION: ${{ needs.prepare.outputs.releaseVersion }}
           STUDIO_SOURCE: ${{ needs.prepare.outputs.sha }}

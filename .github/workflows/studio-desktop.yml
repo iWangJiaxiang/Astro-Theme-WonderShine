@@ -101,6 +101,7 @@ jobs:
         run: cargo test --locked --manifest-path apps/studio/src-tauri/Cargo.toml --features custom-protocol --lib native_review::tests -- --test-threads=1
       - run: node apps/studio/scripts/release/collect.mjs
         env:
+          STUDIO_VERSION: ${{ fromJSON(inputs.plan).releaseVersion }}
           STUDIO_BUNDLE_DIR: apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle
       - name: Verify Windows shortcuts and installed names in both languages
         if: matrix.platform == 'windows-x64' && env.STUDIO_RELEASE != 'true'

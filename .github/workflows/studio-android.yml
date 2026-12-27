@@ -97,6 +97,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - run: node apps/studio/scripts/release/collect.mjs
         env:
+          STUDIO_VERSION: ${{ fromJSON(inputs.plan).releaseVersion }}
           STUDIO_BUNDLE_DIR: apps/studio/src-tauri/gen/android/app/build/outputs
       - name: Verify installed Android app names
         run: |

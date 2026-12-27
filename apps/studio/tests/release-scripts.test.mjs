@@ -16,7 +16,7 @@ import { checkTestFlight } from '../scripts/release/testflight-status.mjs';
 import { nextTestFlightBuildNumber } from '../scripts/release/testflight-build-number.mjs';
 
 const script = name => fileURLToPath(new URL(`../scripts/release/${name}.mjs`, import.meta.url));
-test('only stable Studio release tags publish; pushes and PRs never publish', () => {
+test('only stable Studio release events publish; pushes and PRs never publish', () => {
   for (const value of ['0.0.0', '1.2.3-beta', '1.2.3\nmalicious', '1.2', '01.2.3', '2.100.0', '2001.0.0']) assert.throws(() => stableVersion(value));
   assert.equal(stableVersion('0.2.0'), '0.2.0');
   assert.throws(() => releaseContext('workflow_dispatch', { ref: 'refs/heads/main', inputs: { version: '1.0.0', publish: 'true' } }, '0.2.0', 'abc'), /committed/);
@@ -26,6 +26,23 @@ test('only stable Studio release tags publish; pushes and PRs never publish', ()
   assert.equal(releaseContext('release', { release: { tag_name: 'studio-v0.3.0', target_commitish: 'main' } }, '0.3.0', 'abc').version, '0.3.0');
   assert.throws(() => releaseContext('release', { release: { tag_name: 'theme-v1.0.0' } }, '0.1.0', 'abc'));
   assert.throws(() => releaseContext('release', { release: { tag_name: 'studio-v1.0.0', prerelease: true } }, '0.1.0', 'abc'));
+});
+
+test('a beta has a separate release tag and cannot request stable replacement', () => {
+  const inputs = { version: '1.0.0-beta.1', target: 'all', publish: 'true' };
+  const dispatch = overrides => releaseContext('workflow_dispatch', {
+    ref: 'refs/heads/main', inputs: { ...inputs, ...overrides },
+  }, '1.0.0', 'abc');
+  const beta = dispatch({});
+  assert.equal(beta.version, '1.0.0');
+  assert.equal(beta.releaseVersion, '1.0.0-beta.1');
+  assert.equal(beta.tag, 'studio-v1.0.0-beta.1');
+  assert.equal(beta.release, 'true');
+  assert.equal(dispatch({ publish: 'false' }).release, 'false');
+  assert.throws(() => dispatch({ replace_initial_100: 'true' }));
+  assert.throws(() => dispatch({ target: 'ios' }));
+  assert.throws(() => dispatch({ version: '1.0.1-beta.1' }));
+  assert.throws(() => dispatch({ version: '1.0.0-beta.0' }));
 });
 
 test('only a manual full 1.0.0 release can replace the original and failed switches retain the original', async () => {
@@ -246,7 +263,10 @@ test('collector refuses empty outputs and debug Android artifacts for a release'
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('release publication is recoverable after marker upload fails and completed versions are immutable', async () => {
+test('stable publication is recoverable and completed versions are immutable', () => verifyPublication('0.2.0', false));
+test('beta publication stays on its own prerelease channel across retries', () => verifyPublication('1.0.0-beta.1', true));
+
+async function verifyPublication(version, prerelease) {
   const root = await mkdtemp(join(tmpdir(), 'studio-release-publish-'));
   try {
     await mkdir(join(root, 'bin'));
@@ -261,14 +281,21 @@ const save = () => fs.writeFileSync(process.env.FAKE_GH_STATE, JSON.stringify(st
 const fail = text => { save(); console.error(text); process.exit(1); };
 const result = value => { save(); console.log(JSON.stringify(value)); };
 if (args[0] === 'api') {
-  if (args.includes('--method') && args.includes('POST') && args.includes('ref=refs/tags/studio-v0.2.0')) { state.sha = args.at(-1).slice(4); result({}); }
+  if (args.includes('--method') && args.includes('POST') && args.includes('ref=refs/tags/studio-v${version}')) { state.sha = args.at(-1).slice(4); result({}); }
   else if (args[1].includes('/git/ref/')) state.sha ? result({ object: { sha: state.sha } }) : fail('HTTP 404');
   else if (args[1].includes('/commits/')) state.sha ? result({ sha: state.sha }) : fail('HTTP 422');
   else if (args[1].includes('/releases/tags/')) state.release ? result(state.release) : fail('HTTP 404');
   else fail('unexpected API');
 } else if (args[1] === 'create') {
-  if (!state.sha || args[args.indexOf('--target') + 1] !== 'main') fail('wrong release source'); state.release = { draft: true, prerelease: false, assets: [], target_commitish: 'main' }; save();
-} else if (args[1] === 'edit') { state.release.draft = false; save(); }
+  if (!state.sha || args[args.indexOf('--target') + 1] !== 'main') fail('wrong release source');
+  state.release = { draft: args.includes('--draft'), prerelease: args.includes('--prerelease'), assets: [], target_commitish: 'main' };
+  save();
+} else if (args[1] === 'edit') {
+  if (state.release.draft && !args.includes('--latest=false')) fail('must not change Latest');
+  if (args.includes('--prerelease') !== state.release.prerelease) fail('changed release channel');
+  state.release.draft = false;
+  save();
+}
 else if (args[1] === 'view') result({ assets: state.release.assets });
 else if (args[1] === 'upload') {
   for (const path of args.slice(3, args.indexOf('--repo')).filter(x => !x.startsWith('--'))) {
@@ -280,7 +307,7 @@ else if (args[1] === 'upload') {
 } else fail('unexpected gh invocation');
 `;
     await writeFile(join(root, 'bin/gh'), mock, { mode: 0o755 });
-    const env = { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}`, FAKE_GH_STATE: stateFile, GITHUB_REPOSITORY: 'fixture/studio', STUDIO_VERSION: '0.2.0', STUDIO_SOURCE: 'abc123', STUDIO_RELEASE: 'true', STUDIO_BUNDLE_DIR: 'bundle', STUDIO_UPLOAD_TESTFLIGHT: 'false' };
+    const env = { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}`, FAKE_GH_STATE: stateFile, GITHUB_REPOSITORY: 'fixture/studio', STUDIO_VERSION: version, STUDIO_SOURCE: 'abc123', STUDIO_RELEASE: 'true', STUDIO_BUNDLE_DIR: 'bundle', STUDIO_UPLOAD_TESTFLIGHT: 'false' };
     for (const key of ['ANDROID_KEYSTORE_BASE64', 'ANDROID_STORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD', 'IOS_CERTIFICATE', 'IOS_CERTIFICATE_PASSWORD', 'IOS_MOBILE_PROVISION', 'APPLE_DEVELOPMENT_TEAM']) env[key] = 'fixture';
     const run = name => execFileSync(process.execPath, [script(name)], { cwd: root, env, stdio: 'pipe' });
     // An absent tag must use the refs endpoint, not /commits which returns 422 for unknown refs.
@@ -295,7 +322,7 @@ else if (args[1] === 'upload') {
       const files = platform === 'android' ? ['app-release.apk'] : platform === 'ios' ? ['app.ipa'] : platform.startsWith('linux') ? ['app.deb', 'app.rpm', 'app.AppImage'] : platform.startsWith('macos') ? ['app.dmg', 'app.app.tar.gz'] : ['app.exe'];
       for (const file of files) {
         const extension = file.slice(file.indexOf('.'));
-        expectedInstallers.push(`WonderShine-Studio-${platform}-0.2.0${extension}`);
+        expectedInstallers.push(`WonderShine-Studio-${platform}-${version}${extension}`);
         const bundle = platform.startsWith('linux') ? file.split('.').pop().toLowerCase() : '';
         const directory = join(root, 'bundle', bundle);
         await mkdir(directory, { recursive: true });
@@ -315,9 +342,10 @@ else if (args[1] === 'upload') {
     assert.throws(() => run('publish'));
     let state = JSON.parse(await readFile(stateFile));
     assert.equal(state.release.draft, false);
+    assert.equal(state.release.prerelease, prerelease);
     const updater = JSON.parse(await readFile(join(root, 'temp/studio-artifacts/studio-updater.json')));
     assert.equal(Object.keys(updater.platforms).length, 10);
-    assert.match(updater.platforms['linux-aarch64-rpm'].url, /studio-v0\.2\.0\/WonderShine-Studio-linux-arm64-0\.2\.0\.rpm$/);
+    assert.equal(updater.platforms['linux-aarch64-rpm'].url, `https://github.com/fixture/studio/releases/download/studio-v${version}/WonderShine-Studio-linux-arm64-${version}.rpm`);
     assert.equal(updater.platforms['darwin-x86_64-app'].signature, 'fixture signature');
     assert.equal(state.release.assets.some(a => a.name === 'studio-release.json'), false);
     run('preflight');
@@ -326,6 +354,8 @@ else if (args[1] === 'upload') {
     const expectedAssets = [...expectedInstallers, 'studio-updater.json', 'studio-release.json', 'SHA256SUMS'];
     assert.deepEqual(state.release.assets.map(asset => asset.name).sort(), expectedAssets.sort());
     const published = JSON.parse(await readFile(join(root, 'temp/studio-artifacts/studio-release.json')));
+    assert.equal(published.tag, 'studio-v' + version);
+    assert.equal(published.version, version);
     assert.deepEqual(published.assets.map(asset => asset.name).sort(), expectedInstallers.sort());
     const checksums = await readFile(join(root, 'temp/studio-artifacts/SHA256SUMS'), 'utf8');
     assert.deepEqual(checksums.trim().split('\n').map(line => line.split('  ')[1]).sort(), expectedInstallers);
@@ -335,7 +365,7 @@ else if (args[1] === 'upload') {
     await writeFile(stateFile, JSON.stringify(state));
     assert.throws(() => run('publish'), /another source commit/);
   } finally { await rm(root, { recursive: true, force: true }); }
-});
+}
 
 
 test('signed IPA SDK validation rejects old, simulator and missing metadata', () => {
