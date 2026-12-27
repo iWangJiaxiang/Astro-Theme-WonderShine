@@ -2,19 +2,17 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, readlinkSync } from 'node:fs';
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { availableParallelism, cpus, release } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
+import { createImages, fixture, profile, seed, workspaceId } from './performance-fixture.mjs';
+import { firstRun, measure, observe } from './performance-flow.mjs';
+
 const output = resolve('temp/studio-native-performance');
 const packages = resolve('temp/studio-performance-packages');
 const webdriver = 'http://127.0.0.1:9515';
-const workspaceId = '0db26f9a-a18e-4e71-9a15-3bf4100f9f7e';
-const profile = { id: workspaceId, label: 'Performance fixture', provider: 'generic',
-  url: 'https://example.invalid/blog.git', branch: 'main', username: 'fixture',
-  authorName: 'Fixture', authorEmail: 'fixture@example.invalid' };
-const fixture = { articles: 300, threads: 180, images: 384 };
 const runs = process.env.STUDIO_PERFORMANCE_RUNS?.split(',') || [];
 assert.ok(runs.length >= 1 && runs.length <= 2 && runs.every(run => /^[0-9]+$/.test(run)));
 await mkdir(output, { recursive: true });
@@ -94,191 +92,8 @@ function usage(samples) {
 }
 
 const imageDirectory = join(output, '../studio-performance-images');
-await mkdir(imageDirectory, { recursive: true });
-execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1600x1000:rate=10',
-  '-frames:v', '12', '-threads', '1', '-q:v', '3', join(imageDirectory, '%02d.jpg')]);
+await createImages(imageDirectory);
 const executableStat = packagePath => join(packagePath, 'app/usr/bin/wondershine-studio');
-async function seed(data) {
-  const root = join(data, 'wang.jiaxiang.wondershine-studio/workspaces', workspaceId, 'repo');
-  const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' });
-  await mkdir(root, { recursive: true });
-  await writeFile(join(root, 'config.toml'), 'title="Studio performance fixture"\nbase_url="https://example.invalid"\ndefault_language="zh-CN"\n');
-  await writeFile(join(root, 'data.toml'), '');
-  for (const [kind, count] of [['articles', fixture.articles], ['threads', fixture.threads]]) {
-    await mkdir(join(root, 'content', kind), { recursive: true });
-    for (let index = 0; index < count; index++) {
-      const name = 'Core ' + (kind === 'articles' ? 'article' : 'thread') + ' ' + String(index).padStart(3, '0');
-      const directory = join(root, 'content', kind, String(index).padStart(3, '0'));
-      await mkdir(directory);
-      const body = kind === 'articles' ? ('## Fixture heading\n\nA deterministic article for the native editor. **Formatted text**.\n\n').repeat(24)
-        : 'A deterministic thread for reading and navigation.\n';
-      await writeFile(join(directory, 'index.md'), '+++\ntitle="' + name + '"\ndate="2026-11-20T10:00:00+08:00"\ndraft=true\n+++\n' + body);
-    }
-  }
-  for (let index = 0; index < fixture.images; index++) {
-    const directory = join(root, 'public/photos', String(Math.floor(index / 16)).padStart(2, '0'));
-    await mkdir(directory, { recursive: true });
-    await copyFile(join(imageDirectory, String(index % 12 + 1).padStart(2, '0') + '.jpg'),
-      join(directory, String(index).padStart(3, '0') + '.jpg'));
-  }
-  git('init', '-b', 'main');
-  git('add', '.');
-  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Seed isolated fixture');
-  git('remote', 'add', 'origin', profile.url);
-  git('update-ref', 'refs/remotes/origin/main', git('rev-parse', 'HEAD').trim());
-  return root;
-}
-
-// Executed in the installed App's WebKit. Completion is sampled on render frames.
-function observe() {
-  const frameGaps = [];
-  const failedImages = [];
-  const nativeRequests = {};
-  const editorScripts = [];
-  const run = { frameGaps, metrics: [], nativeRequests, failedImages, editorScripts, activeStep: 'connection-visible' };
-  // Script load fires after execution and before Vditor's load callback mounts its editor.
-  document.addEventListener('load', event => {
-    const script = event.target;
-    if (!(script instanceof HTMLScriptElement) || !script.src.includes('/vendor/vditor/')) return;
-    editorScripts.push({ path: new URL(script.src).pathname, executedAt: performance.timeOrigin + performance.now() });
-  }, true);
-  const fetchOriginal = window.fetch.bind(window);
-  window.fetch = (resource, options) => {
-    const match = typeof resource === 'string' && /^ipc:\/\/localhost\/([\w%|-]+)$/.exec(resource);
-    if (!match) return fetchOriginal(resource, options);
-    const commands = nativeRequests[run.activeStep] ??= {};
-    const command = decodeURIComponent(match[1]);
-    const entry = commands[command] ??= { count: 0, totalMs: 0, rejected: 0 };
-    const start = performance.now();
-    entry.count++;
-    return fetchOriginal(resource, options).then(response => {
-      entry.totalMs += Math.round(performance.now() - start);
-      return response;
-    }, error => {
-      entry.rejected++;
-      throw error;
-    });
-  };
-  window.addEventListener('error', event => {
-    const image = event.target;
-    if (!(image instanceof HTMLImageElement) || !image.closest('.media-card')) return;
-    const url = image.currentSrc || image.src;
-    const entry = { path: image.closest('.media-card').dataset.mediaPath,
-      at: performance.timeOrigin + performance.now(), source: new URL(url).protocol };
-    failedImages.push(entry);
-    if (entry.source === 'blob:') {
-      void fetchOriginal(url).then(response => response.arrayBuffer()).then(
-        bytes => { entry.blobBytes = bytes.byteLength; },
-        error => { entry.blobReadError = error.name; },
-      );
-    }
-  }, true);
-  let previous = performance.now();
-  function frame(at) {
-    const interval = at - previous;
-    if (interval >= 50) frameGaps.push({ at: performance.timeOrigin + previous, ms: Math.round(interval) });
-    previous = at;
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
-  window.studioPerformance = run;
-  return {
-    at: performance.timeOrigin + performance.now(),
-    navigationAt: performance.timeOrigin,
-    paints: performance.getEntriesByType('paint').map(entry => ({ name: entry.name, ms: Math.round(entry.startTime) })),
-  };
-}
-
-function measure({ name, action, target, targetText, ready, readyText }, done) {
-  const all = selector => [...document.querySelectorAll(selector)];
-  const visible = node => {
-    const bounds = node.getBoundingClientRect();
-    return bounds.width > 0 && bounds.height > 0 && getComputedStyle(node).visibility === 'visible'
-      && !node.closest('[inert], [hidden]');
-  };
-  const find = (selector, text) => all(selector).find(node => visible(node) && !node.disabled && (!text || node.textContent.trim() === text));
-  const started = performance.now();
-  window.studioPerformance.activeStep = name;
-  const deadline = started + 60_000;
-  let clicked = !action;
-  let trigger = started;
-  function render() {
-    try {
-      if (!clicked) {
-        const node = find(target, targetText);
-        if (node) {
-          trigger = performance.now();
-          if (action === 'type') {
-            node.focus();
-            node.setSelectionRange(node.value.length, node.value.length);
-            document.execCommand('insertText', false, '\nCore Flow edit.\n');
-          } else if (action === 'scroll') {
-            window.scrollBy({ top: node.clientHeight, behavior: 'smooth' });
-          } else node.click();
-          clicked = true;
-        }
-      }
-      let complete;
-      let failedPaths;
-      if (ready === 'first-image') complete = all('.media-card img').some(image => image.complete && image.naturalWidth > 0);
-      else if (ready === 'visible-images') {
-        const tiles = all('.media-card').filter(tile => {
-          const bounds = tile.getBoundingClientRect();
-          return bounds.bottom > 0 && bounds.top < innerHeight;
-        });
-        failedPaths = tiles.filter(tile => tile.closest('.media-error-item')).map(tile => tile.dataset.mediaPath);
-        complete = tiles.length > 0 && tiles.every(tile => {
-          const image = tile.querySelector('img');
-          return tile.closest('.media-error-item') || (image?.complete && image.naturalWidth > 0);
-        });
-      } else if (ready === 'original-image') {
-        const image = document.querySelector('.media-details[open] img');
-        complete = image?.complete && image.naturalWidth > 0;
-      } else if (ready === 'dialog-closed') complete = !document.querySelector('.media-details[open]');
-      else if (ready === 'typed') complete = document.querySelector(target)?.value.includes('Core Flow edit.');
-      else if (ready === 'scrolled') complete = window.scrollY >= 120 && performance.now() - trigger >= 350;
-      else complete = find(ready, readyText);
-      if (clicked && complete) {
-        requestAnimationFrame(() => {
-          const at = performance.now();
-          const result = { name, at: performance.timeOrigin + trigger, ms: Math.round(at - trigger),
-            totalMs: Math.round(at - started), ...(failedPaths?.length && { failedPaths }) };
-          if (name === 'media-list') {
-            result.images = Number(document.querySelector('.media-library .directory-all small')?.textContent);
-          }
-          window.studioPerformance.metrics.push(result);
-          done(result);
-        });
-        return;
-      }
-      if (performance.now() > deadline) {
-        done({ error: name + ': ' + document.body.innerText.trim().slice(0, 950) });
-        return;
-      }
-      requestAnimationFrame(render);
-    } catch (error) { done({ error: name + ': ' + error }); }
-  }
-  requestAnimationFrame(render);
-}
-
-const firstRun = [
-  ['dashboard-articles', { ready: 'main .content-row' }],
-  ['article-list', { action: 'click', target: '#studio-navigation button', targetText: '文章', ready: '.content-library .content-row' }],
-  ['article-open', { action: 'click', target: '.content-library .content-row', ready: '.markdown-source' }],
-  ['rich-editor', { action: 'click', target: '.editor-tabs button', targetText: '可视化编辑', ready: '.vditor-ir [contenteditable=true]' }],
-  ['source-editor', { action: 'click', target: '.editor-tabs button:first-child', ready: '.markdown-source' }],
-  ['editor-input', { action: 'type', target: '.markdown-source', ready: 'typed' }],
-  ['editor-save', { action: 'click', target: '.editor-save-actions button.save-button-main', ready: '.notice.success' }],
-  ['thread-list', { action: 'click', target: '#studio-navigation button', targetText: '动态', ready: 'main .content-row' }],
-  ['thread-detail', { action: 'click', target: 'main .content-row', ready: '.thread-reading-card' }],
-  ['media-list', { action: 'click', target: '#studio-navigation button', targetText: '媒体库', ready: '.media-card' }],
-  ['media-first-image', { ready: 'first-image' }],
-  ['media-viewport', { ready: 'visible-images' }],
-  ['media-preview', { action: 'click', target: '.media-card', ready: 'original-image' }],
-  ['media-preview-close', { action: 'click', target: '.media-details[open] .media-details-close', ready: 'dialog-closed' }],
-  ['media-scroll', { action: 'scroll', target: '.media-library', ready: 'scrolled' }],
-  ['workspace-status', { action: 'click', target: '#studio-navigation button', targetText: '工作区同步', ready: '.workspace-status-grid' }],
-];
 
 const processes = [];
 function stop(child, signal = 'SIGTERM') {
@@ -383,7 +198,8 @@ try {
     const order = repeat % 2 ? [...versions].reverse() : versions;
     for (const { run, binary } of order) {
       const data = join(output, '../studio-performance-fixture', run + '-' + repeat);
-      const root = await seed(data);
+      const root = join(data, 'wang.jiaxiang.wondershine-studio/workspaces', workspaceId, 'repo');
+      await seed(root, imageDirectory);
       const tree = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD^{tree}'], { encoding: 'utf8' }).trim();
       fixtureTree ??= tree;
       assert.equal(tree, fixtureTree, 'Every cold run must start from identical tracked paths and bytes');

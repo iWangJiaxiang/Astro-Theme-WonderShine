@@ -56,7 +56,7 @@ on:
         type: choice
         options: [windows-x64, android, linux-x64, macos-arm64]
       performance_runs:
-        description: 'Profile the Linux App from one or two Studio CI run IDs, comma separated'
+        description: 'Profile one or two Studio run IDs. Blank platforms uses Linux. Also supports macos-arm64, windows-x64, ios, android'
         type: string
 permissions:
   contents: read
@@ -150,8 +150,20 @@ jobs:
           arch: x86_64
           disk-size: 6G
           script: python3 apps/studio/tests/native/released-upgrade.py
+  platform-performance:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.performance_runs != '' && inputs.platforms != '' &&
+      inputs.upgrade_run == '' && inputs.upgrade_from == '' && inputs.target == 'all' &&
+      !inputs.publish && !inputs.replace_initial_100 && inputs.version == ''
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/studio-performance.yml
+    with:
+      platforms: ${{ inputs.platforms }}
+      runs: ${{ inputs.performance_runs }}
   native-performance:
-    if: github.event_name == 'workflow_dispatch' && inputs.performance_runs != '' && inputs.upgrade_run == ''
+    if: github.event_name == 'workflow_dispatch' && inputs.performance_runs != '' && inputs.upgrade_run == '' && inputs.platforms == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:

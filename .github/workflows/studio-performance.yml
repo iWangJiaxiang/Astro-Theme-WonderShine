@@ -1,0 +1,141 @@
+name: Studio platform performance
+on:
+  workflow_call:
+    inputs:
+      platforms:
+        type: string
+        required: true
+      runs:
+        type: string
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Check platforms and trusted Studio builds
+        id: plan
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+          RUNS: ${{ inputs.runs }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RUNS" =~ ^[0-9]+(,[0-9]+)?$ ]]
+          for run in ${RUNS//,/ }; do
+            source_sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq 'select(.path == ".github/workflows/studio.yml" and .head_repository.full_name == .repository.full_name) | .head_sha')
+            [[ "$source_sha" =~ ^[a-f0-9]{40}$ ]]
+            git merge-base --is-ancestor "$source_sha" HEAD
+            echo "$source_sha" > "$run.source"
+          done
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs';
+          const runners = { 'macos-arm64': 'macos-15', 'windows-x64': 'windows-2022', ios: 'macos-15', android: 'ubuntu-24.04' };
+          const include = [...new Set(process.env.PLATFORMS.split(','))].map(platform => {
+            if (!Object.hasOwn(runners, platform)) throw Error('Unknown platform ' + platform);
+            return { platform, runner: runners[platform] };
+          });
+          appendFileSync(process.env.GITHUB_OUTPUT, 'matrix=' + JSON.stringify({ include }) + '\n');
+          NODE
+      - name: Recreate and verify the reference Linux repository
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          node apps/studio/tests/native/performance-prepare.mjs fixture
+          mv *.source temp/
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: large-repository
+          path: |
+            temp/fixture.tar
+            temp/*.source
+          compression-level: 0
+          overwrite: true
+          retention-days: 7
+  benchmark:
+    needs: fixture
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.fixture.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    env:
+      STUDIO_PLATFORM: ${{ matrix.platform }}
+      STUDIO_PERFORMANCE_RUNS: ${{ inputs.runs }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/studio-node
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: large-repository
+          path: temp
+      - name: Download each CI build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$STUDIO_PLATFORM" in
+            ios) artifact=studio-client-mobile ;;
+            macos-arm64) artifact=studio-client-desktop ;;
+            *) artifact=studio-app-$STUDIO_PLATFORM ;;
+          esac
+          for run in ${STUDIO_PERFORMANCE_RUNS//,/ }; do
+            directory="temp/packages/$run"
+            mkdir -p "$directory"
+            cp "temp/$run.source" "$directory/source"
+            if [[ "$artifact" == studio-client-* ]]; then directory="$directory/client"; fi
+            gh run download "$run" --name "$artifact" --dir "$directory"
+          done
+      - if: matrix.platform == 'ios'
+        run: |
+          echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
+          brew install xcodegen
+      - if: runner.os == 'macOS'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - if: runner.os == 'macOS'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/studio/src-tauri
+          key: performance-${{ matrix.platform }}
+      - name: Instrument isolated WebKit builds
+        if: runner.os == 'macOS'
+        env:
+          APPLE_DEVELOPMENT_TEAM: '0000000000'
+        run: bash apps/studio/tests/native/performance-build-apple.sh
+      - if: matrix.platform != 'android'
+        run: node apps/studio/tests/native/performance-platform.mjs
+      - if: matrix.platform == 'android'
+        run: sudo chmod a+rw /dev/kvm
+      - if: matrix.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          disk-size: 6G
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          script: node apps/studio/tests/native/performance-platform.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: performance-${{ matrix.platform }}
+          path: temp/performance/
+          overwrite: true
+          if-no-files-found: warn
+          retention-days: 14

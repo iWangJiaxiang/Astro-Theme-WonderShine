@@ -1,0 +1,236 @@
+// Only for disposable CI runners. Every pair shares hardware and gets a fresh workspace.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { homedir, release } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { build } from 'esbuild';
+import puppeteer from 'puppeteer-core';
+import { fixture, profile } from './performance-fixture.mjs';
+import { webViewForward } from './webview-forward.mjs';
+
+assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
+const platform = process.env.STUDIO_PLATFORM;
+const android = platform === 'android';
+const ios = platform === 'ios';
+const windows = platform === 'windows-x64';
+const apple = ios || platform === 'macos-arm64';
+assert.ok(android || windows || apple);
+const app = android ? 'wang.jiaxiang.wondershine_studio' : 'wang.jiaxiang.wondershine-studio';
+const output = resolve('temp/performance');
+const archive = resolve('temp/fixture.tar');
+const versions = process.env.STUDIO_PERFORMANCE_RUNS.split(',');
+const packages = run => resolve('temp/packages', run);
+mkdirSync(output, { recursive: true });
+const command = (file, ...args) => execFileSync(file, args, { encoding: 'utf8', timeout: 240_000 }).trim();
+const adb = (...args) => command('adb', ...args);
+const simulator = (...args) => command('xcrun', 'simctl', ...args);
+const forward = webViewForward(adb);
+const digest = file => createHash('sha256').update(readFileSync(file)).digest('hex');
+const record = (name, data) => writeFileSync(join(output, name + '.json'), JSON.stringify(data, null, 2));
+const environment = { platform, os: release(), fixture, archive: digest(archive), versions: {} };
+const script = await build({
+  entryPoints: ['apps/studio/tests/native/performance-flow.mjs'],
+  bundle: true, write: false, format: 'iife', globalName: 'studioFlow',
+});
+let device;
+if (ios) {
+  const { devices } = JSON.parse(simulator('list', 'devices', 'available', '-j'));
+  const runtime = 'com.apple.CoreSimulator.SimRuntime.iOS-26-2';
+  device = devices[runtime]?.find(entry => entry.name === 'iPhone 17 Pro' && entry.isAvailable)?.udid;
+  assert.ok(device, 'Missing iPhone 17 Pro running iOS 26.2');
+  simulator('bootstatus', device, '-b');
+  environment.device = runtime;
+}
+if (android) {
+  adb('wait-for-device');
+  adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
+}
+for (const run of versions) {
+  const directory = packages(run);
+  const source = readFileSync(join(directory, 'source'), 'utf8').trim();
+  const info = environment.versions[run] = { source };
+  if (apple) {
+    info.executable = join(directory, ios ? 'Studio.app' : 'Studio');
+    continue;
+  }
+  const manifest = JSON.parse(readFileSync(join(directory, platform + '.json')));
+  assert.equal(manifest.platform, platform);
+  const installer = manifest.files.find(item => item.name.endsWith(android ? '.apk' : '.exe'));
+  info.executable = join(directory, installer.name);
+  info.build = manifest.source;
+  info.sha256 = digest(info.executable);
+  assert.equal(info.sha256, installer.sha256);
+  if (windows) {
+    const target = resolve('temp/install');
+    command(info.executable, '/S', '/D=' + target);
+    const [binary] = readdirSync(target).filter(name => /\.exe$/i.test(name) && !/uninstall/i.test(name));
+    info.executable = join(directory, binary);
+    copyFileSync(join(target, binary), info.executable);
+  }
+}
+record('environment', environment);
+
+async function waitUntil(read, label, timeout = 60_000) {
+  const deadline = Date.now() + timeout;
+  do {
+    const value = await read();
+    if (value) return value;
+    await delay(200);
+  } while (Date.now() < deadline);
+  throw Error('Timed out waiting for ' + label);
+}
+
+async function attach() {
+  if (android) {
+    const pid = await waitUntil(() => adb('shell', 'pidof ' + app + ' || true'), 'Studio process');
+    forward.bind(pid);
+  }
+  const browser = await waitUntil(() => puppeteer.connect({
+    browserURL: forward.url, defaultViewport: null, protocolTimeout: 360_000,
+    _isPageTarget: target => ['webview', 'page'].includes(target.type()) || target.url().includes('tauri.localhost'),
+  }).catch(() => undefined), 'WebView');
+  try {
+    const target = await browser.waitForTarget(target => /^https?:\/\/tauri\.localhost(\/|$)/.test(target.url()));
+    return await target.asPage();
+  } catch (error) {
+    browser.disconnect();
+    throw error;
+  }
+}
+
+async function launch(executable, tag, userData, runSession) {
+  let child;
+  let page;
+  try {
+    if (android) adb('shell', 'monkey', '-p', app, '1');
+    else if (ios) simulator('launch', device, app);
+    else {
+      child = spawn(executable, [], { stdio: 'inherit', env: {
+        ...process.env, WEBVIEW2_USER_DATA_FOLDER: userData,
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1',
+      } });
+    }
+    if (!apple) page = await attach();
+    return await runSession(page);
+  } catch (error) {
+    const capture = join(output, tag + '.png');
+    if (ios) simulator('io', device, 'screenshot', capture);
+    if (android) writeFileSync(capture, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 10_000_000 }));
+    if (windows && page) await page.screenshot({ path: capture }).catch(() => {});
+    throw error;
+  } finally {
+    page?.browser().disconnect();
+    if (android) {
+      forward.remove();
+      adb('shell', 'am', 'force-stop', app);
+    } else if (ios) simulator('terminate', device, app);
+    else if (child?.exitCode === null && child.signalCode === null) {
+      const exited = once(child, 'exit');
+      child.kill();
+      await exited;
+    }
+    await delay(500);
+  }
+}
+
+async function prepare(run, executable, workspace, userData) {
+  if (android) {
+    // Debug signing keys can differ between CI runs.
+    if (adb('shell', 'pm', 'path', app, '||', 'true')) adb('uninstall', app);
+    adb('install', executable);
+  }
+  if (ios) simulator('install', device, executable);
+  return launch(executable, 'setup', userData, async page => {
+    if (apple) {
+      const container = ios ? simulator('get_app_container', device, app, 'data') : join(homedir(), 'Library/Application Support', app);
+      const marker = 'ready-' + run + '.json';
+      const ready = await waitUntil(() => {
+        if (!existsSync(container)) return;
+        return command('find', container, '-name', marker, '-print', '-quit');
+      }, 'WebKit bootstrap in ' + container);
+      unlinkSync(ready);
+      return dirname(ready);
+    }
+    await page.evaluate(item => {
+      localStorage.setItem('wondershine.native.workspaces.v1', JSON.stringify([item]));
+      localStorage.setItem('studio-language', 'zh-CN');
+    }, workspace);
+    await delay(1400);
+    if (android) return 'files/workspaces';
+    return join(process.env.APPDATA, app, 'workspaces');
+  });
+}
+
+function seed(directory) {
+  const root = join(directory, 'repo');
+  if (android) {
+    adb('shell', 'run-as', app, 'mkdir', '-p', directory);
+    execFileSync('adb', ['exec-in', 'run-as', app, 'tar', '-xf', '-', '-C', directory], { input: readFileSync(archive) });
+    return;
+  }
+  mkdirSync(directory, { recursive: true });
+  command('tar', '-xf', archive, '-C', directory);
+  if (windows) {
+    command('git', '-C', root, 'config', 'core.autocrlf', 'false');
+    command('git', '-C', root, 'config', 'core.filemode', 'false');
+  }
+  command('git', '-C', root, 'update-index', '--refresh');
+}
+
+function readWorkspace(root, path) {
+  if (android) return execFileSync('adb', ['exec-out', 'run-as', app, 'cat', join(root, path)]);
+  return readFileSync(join(root, path));
+}
+
+for (let round = 0; round < 3; round++) {
+  for (const run of round === 1 ? versions.toReversed() : versions) {
+    const { executable } = environment.versions[run];
+    const workspace = { ...profile, id: randomUUID() };
+    const userData = resolve('temp', workspace.id);
+    console.log('Preparing', platform, run, round);
+    const parent = await prepare(run, executable, workspace, userData);
+    const directory = join(parent, workspace.id);
+    const root = join(directory, 'repo');
+    seed(directory);
+    const index = readWorkspace(root, '.git/index');
+    assert.ok(index.length > 1000 && index.subarray(0, 4).toString() === 'DIRC');
+    for (const kind of ['cold', 'warm']) {
+      const tag = [run, kind, round].join('-');
+      const request = join(parent, 'request-' + run + '.json');
+      if (apple) writeFileSync(request, JSON.stringify({ tag, kind, profile: workspace }));
+      await launch(executable, tag, userData, async page => {
+        let result;
+        if (apple) {
+          const file = join(parent, tag + '.json');
+          result = await waitUntil(() => {
+            if (!existsSync(file)) return;
+            try { return JSON.parse(readFileSync(file)); } catch { /* file write in progress */ }
+          }, tag, 360_000);
+          unlinkSync(request);
+        } else {
+          await page.evaluate(script.outputFiles[0].text);
+          result = await page.evaluate(kind => window.studioFlow.runFlow(kind), kind);
+        }
+        record(tag, result);
+        console.log(tag, result.metrics?.map(item => [item.name, item.ms]), result.counts, result.paths);
+        assert.ok(!result.error, result.error);
+        assert.equal(result.metrics.find(item => item.name === 'media-list').images, fixture.images);
+        assert.deepEqual(result.metrics.find(item => item.name === 'media-viewport').failedPaths ?? [], []);
+        assert.deepEqual(result.failedImages, []);
+        if (kind === 'cold') {
+          assert.deepEqual(result.counts, [1, 0, 0]);
+          assert.equal(result.paths.length, 1);
+          const [path] = result.paths;
+          assert.match(path, /^content\/articles\/\d{3}\/index\.md$/);
+          assert.ok(readWorkspace(root, path).includes('Core Flow edit.'));
+          if (!android) assert.equal(command('git', '-C', root, 'diff', '--name-only'), path);
+        }
+        assert.ok(readWorkspace(root, '.git/index').equals(index), 'Status modified the Git index');
+      });
+    }
+  }
+}
