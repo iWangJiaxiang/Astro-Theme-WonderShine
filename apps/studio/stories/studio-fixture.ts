@@ -6,7 +6,7 @@ import { session, setApiTransport, type ApiTransport } from '../src/api';
 import { saveContext } from '../src/save-preferences';
 import { setMediaImageLoader } from '../src/components/MediaPreviewImage';
 import { numberedImageName, setMediaResolver, type MediaItem } from '../shared/media';
-import { promotionSettings } from '../../../packages/theme/src/lib/promotion';
+import { promotionSettings, validatePromotion, type StoredPromotion } from '../../../packages/theme/src/lib/promotion';
 import { settingsSchemas } from '../shared/settings';
 import { pageSettingsSchemas } from '../shared/page-settings';
 import type { ArticleSummary } from '../shared/types';
@@ -123,7 +123,19 @@ mediaItems.unshift({
   size: 458836,
 });
 
-function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<string, string>, photos: boolean, nativeAi: boolean, translate: boolean | 'slow'): ApiTransport {
+type StudioExample = {
+  failSave?: boolean;
+  showMedia?: boolean;
+  photos?: boolean;
+  nativeAi?: boolean;
+  translate?: boolean | 'slow';
+  promotion?: StoredPromotion;
+  saveScope?: string;
+};
+
+function exampleTransport(example: StudioExample, images: Map<string, string>): ApiTransport {
+  const { failSave, showMedia, photos, nativeAi, translate } = example;
+  let shortlinks = promotionSettings(example.promotion ?? { aliases: { utm_source: 'src', utm_medium: 'via' } });
   const uploads: MediaItem[] = showMedia ? [...mediaItems] : [];
   if (photos) {
     for (const name of ['spring.jpg', 'summer.png', 'autumn.jpeg']) {
@@ -206,6 +218,13 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
         configuration = { baseUrl, model, imageModel, imageSize, hasKey };
       }
       return Response.json(configuration);
+    }
+    if (options.method === 'PUT' && url.pathname === '/settings/promotion') {
+      const { changes } = JSON.parse(String(options.body));
+      const next = promotionSettings({ ...shortlinks, ...changes.shortlinks });
+      validatePromotion(next, 'https://studio.example/');
+      shortlinks = next;
+      return Response.json({ revision: String(++revision), message: '演示保存完成' });
     }
     if (options.method === 'PUT' && (url.pathname === '/document' || url.pathname === '/settings/page-subscribe')) {
       if (failSave) return Response.json({ error: '保存失败，请保留当前更改并重试。' }, { status: 503 });
@@ -300,7 +319,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
           quickSync: true,
           nativeAi,
           gitMaintenance: true,
-          saveScope: 'storybook',
+          saveScope: example.saveScope ?? 'storybook',
           saveCapabilities: { modes: ['local'] },
         });
       case '/content-preview':
@@ -355,14 +374,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
       const values = Object.fromEntries(schema.fields.map((field) => [field.path, field.default]));
       if (schema.id === 'promotion') {
         if (failSave) return Response.json({ error: '操作失败' }, { status: 503 });
-        values.shortlinks = promotionSettings({
-          sites: [{ name: '产品官网', domain: 'app.example.com', mode: 'standard' }],
-          links: [{
-            code: 'mac', name: '下载桌面版', url: 'https://app.example.com/download?id=123#install',
-            enabled: true, utm: { utm_campaign: 'spring_launch' }, parameters: [],
-          }],
-          aliases: { utm_source: 'src', utm_medium: 'via' },
-        });
+        values.shortlinks = shortlinks;
       }
       if (schema.id === 'geo') {
         const geo = {
@@ -467,9 +479,10 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
   };
 }
 
-export function prepareStudio(failSave = false, showMedia = false, photos = false, nativeAi = false, translate: boolean | 'slow' = false) {
+export function prepareStudio(example: StudioExample = {}) {
   const images = new Map<string, string>();
-  setApiTransport(exampleTransport(failSave, showMedia, images, photos, nativeAi, translate), nativeAi);
+  const { showMedia, nativeAi } = example;
+  setApiTransport(exampleTransport(example, images), nativeAi);
   setMediaResolver(path => images.get(path) ?? exampleImage(path));
   if (showMedia) setMediaImageLoader(async item => images.get(item.path) ?? exampleImage(item.path));
   const previousSaveContext = saveContext.value;
@@ -492,7 +505,7 @@ export function prepareStudio(failSave = false, showMedia = false, photos = fals
 // Exercise the generated settings and guide without writing to a real folder.
 export function prepareNewBlog() {
   const cleanup = prepareStudio();
-  const fallback = exampleTransport(false, false, new Map(), false, false, false);
+  const fallback = exampleTransport({}, new Map());
   let site: SiteSetup | undefined;
   setApiTransport(async (address, options) => {
     const path = address.split('?')[0];
