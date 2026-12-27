@@ -69,7 +69,15 @@ const commentLink = /^https?:\/\//.test(commentUrl) || localComments ? commentUr
     {widget==='archives'&&<div class="card-widget card-archives"><div class="item-headline"><i class="icon-archive"/><span>{tr('archive_title')}</span></div><div class="archives-content"><ul>{[...years].map(([year, href])=><li><a href={href}>{year}</a></li>)}</ul></div></div>}
     {widget==='tags-stat'&&<div class="card-widget card-tags-stat"><div class="item-headline"><i class="icon-tags"/><span>{tr('tag_stats')}</span></div><div class="tags-stat-content"><ul>{tags.map(term=><li><a href={term.url}>{term.name} ({term.count})</a></li>)}</ul></div></div>}
     {widget==='stat'&&<div class="card-widget card-stat"><div class="item-headline"><i class="icon-chart-bar"/><span>{tr('stats')}</span></div><div class="stat-content"><p>{tr('articles')}：{posts.length}</p><p>{tr('categories')}：{categories.length}</p><p>{tr('tags')}：{tags.length}</p></div></div>}
-    {widget==='music'&&<div class="card-widget card-music"><div class="item-headline"><i class="icon-music"/><span>{tr('music_title')}</span></div><a class="music-content" href={url(music.musicUrl||'/music/')}><div id="flip-wrapper-card"><div id="flip-music"><div class="msimg" style={{'--music-light':`url(${music.lightMsimg})`,'--music-dark':`url(${music.darkMsimg})`}}/><div class="back msimg" style={{'--music-light':`url(${music.lightBackMsimg})`,'--music-dark':`url(${music.darkBackMsimg})`}}/></div></div></a></div>}
+    {widget === 'music' && <div class="card-widget card-music">
+      <div class="item-headline"><i class="icon-music"/><span>{tr('music_title')}</span></div>
+      <a class="music-content" href={url(music.musicUrl || '/music/')} aria-label={tr('music_title')}>
+        <div id="flip-wrapper-card"><div id="flip-music">
+          <div class="msimg" style={{'--music-light': `url(${music.lightMsimg})`, '--music-dark': `url(${music.darkMsimg})`}}/>
+          <div class="back msimg" style={{'--music-light': `url(${music.lightBackMsimg})`, '--music-dark': `url(${music.darkBackMsimg})`}}/>
+        </div></div>
+      </a>
+    </div>}
     {widget==='visit-posts'&&<div class="card-widget card-visit-posts"><div class="item-headline"><i class="icon-eye"/><span>{tr('most_visited')}</span></div><div class="visit-posts-content"><p>{tr('visited_empty')}</p></div></div>}
     {widget==='steam'&&<div class="card-widget card-steam"><div class="item-headline"><i class="icon-steam"/><span>{tr('ui_steam_games')}</span></div><div class="steam-content"><a href={url(sidebar.steam?.steamUrl||'/')}><img src={sidebar.steam?.cardSteam} alt="Steam" loading="lazy"/></a></div></div>}
     {['custom_html','adbox','power'].includes(widget)&&custom(widget)?.enable&&<div class={`card-widget card-${widget.replace('_','-')}`}><div class="item-headline"><i class={widget==='power'?'icon-bolt':widget==='adbox'?'icon-ad':'icon-code'}/><span>{custom(widget).title}</span></div><div class={`${widget.replace('_','-')}-content`} set:html={custom(widget).content}/></div>}

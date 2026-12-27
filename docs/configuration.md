@@ -135,6 +135,7 @@ enable = true
 
 | 入口 | 内容 |
 | --- | --- |
+| `/.well-known/ard.json` | 全站共用的 [ARD 资源清单](https://agenticresourcediscovery.org/spec/)，按语言列出 AI 索引、全文合集和站点地图的网址。允许收录的页面通过 `<link rel="ard">` 指向这份清单。 |
 | `/llms.txt` | 站名、作者、当前语言的 SEO 描述或站点简介、实际存在的导航页、站点地图、全文和其他语言的目录链接。页脚的「AI 索引」指向这份目录。 |
 | `/llms-full.txt` | 按发布日期汇集当前语言的 Markdown 正文，每篇都标明原文网址，便于核对和引用。 |
 | `/articles/welcome/index.md` | 对应 `/articles/welcome/` 的正文。文章使用自定义路径时，在实际网址后追加 `index.md`。HTML 的 `<head>` 通过 `<link rel="alternate" type="text/markdown">` 指向该文件。 |
@@ -147,9 +148,15 @@ enable = true
 
 同一路径已有 `public/`、`static/` 或内容目录随附的文件时，主题保留手写文件。比如放置 `public/llms.txt` 可替换默认目录，全文和各页 Markdown 仍从页面生成。手写文件由站点自行维护，主题不会根据抓取规则修改或删除它们。
 
-设置 `enable = false` 后重新构建、发布，即可移除主题生成的文件、页脚入口和 Markdown 声明。原有 HTML、SEO 元数据、站点地图及订阅仍按原设置生成。使用[按需渲染](on-demand.md)时，更新部署后还要同步内容。若托管平台保留旧文件或缓存，请一并核对删除结果。
+设置 `enable = false` 后重新构建、发布，即可移除主题生成的文件、页脚入口、ARD 和 Markdown 声明。原有 HTML、SEO 元数据、站点地图及订阅仍按原设置生成。使用[按需渲染](on-demand.md)时，更新部署后还要同步内容。若托管平台保留旧文件或缓存，请一并核对删除结果。
 
 静态站可用 [`npm run check:site`](deployment.md#发布前检查) 检查构建产物。发布后打开 `/llms.txt`，检查链接域名与 `base_url` 一致，再对照同一篇文章的原文、`index.md` 和 `llms-full.txt`。可向 Google Search Console 和 Bing Webmaster Tools 提交 `/sitemap.xml`。主题不会自动向第三方提交站点或保证收录。
+
+### Lighthouse 的 Agentic Browsing 检查
+
+在 Chrome 开发者工具的 Lighthouse 中选择 Agentic Browsing。报告按「通过项数 / 适用项数」显示结果。开启 GEO 后，请确认托管平台保留 `.well-known` 目录，访问 `/.well-known/ard.json` 时能直接收到 JSON。需要自定义清单时，可放置 `public/.well-known/ard.json`。
+
+支持 [WebMCP](https://developer.chrome.com/docs/ai/webmcp) 的浏览器可以使用已有表单。多页列表提供 `go_to_page`，跳页时保留当前筛选条件。启用并配置站内搜索后，`search_site` 将关键词发送给站点配置的搜索服务，并返回当前页的站内搜索结果。表单随对应功能启用，独立于 GEO。没有这些表单时，相关检查可能显示为不适用。
 
 ## 抓取许可
 

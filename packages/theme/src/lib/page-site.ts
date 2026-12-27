@@ -22,10 +22,10 @@ export function loadPageSite(): Promise<Site> {
   return site;
 }
 
-// The .txt and .md endpoints share one conversion of the rendered documents.
+// All GEO endpoints share one conversion of the rendered documents.
 const geoBySite = new WeakMap<Site, Map<string, string>>();
 
-export async function geoPaths(extension: '.txt' | '.md') {
+export async function geoPaths(extension: '.txt' | '.md' | '.json', prefix = '/') {
   const site = await loadPageSite();
   let files = geoBySite.get(site);
   if (!files) {
@@ -34,8 +34,8 @@ export async function geoPaths(extension: '.txt' | '.md') {
   }
   const paths = [];
   for (const [path, contents] of files) {
-    if (!path.endsWith(extension)) continue;
-    const geo = path.slice(1, -extension.length);
+    if (!path.startsWith(prefix) || !path.endsWith(extension)) continue;
+    const geo = path.slice(prefix.length, -extension.length);
     paths.push({ params: { geo }, props: { contents } });
   }
   return paths;

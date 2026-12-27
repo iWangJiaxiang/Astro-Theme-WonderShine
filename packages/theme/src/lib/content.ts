@@ -68,8 +68,16 @@ export async function walk(directory: string): Promise<string[]> {
 // Astro gives files copied from the site's public directories precedence over endpoints.
 export function hasStaticFile(root: string, url: string): boolean {
   for (const directory of ['public', 'static']) {
-    const file = path.join(root, directory, url);
-    if (lstatSync(file, { throwIfNoEntry: false })?.isFile()) return true;
+    const source = path.join(root, directory);
+    const file = path.join(source, url);
+    if (!lstatSync(file, { throwIfNoEntry: false })?.isFile()) continue;
+    // Match the asset copy filter for overrides such as .well-known/ard.json.
+    let parent = path.dirname(file);
+    while (parent.startsWith(source + path.sep)) {
+      if (!lstatSync(parent, { throwIfNoEntry: false })?.isDirectory()) break;
+      parent = path.dirname(parent);
+    }
+    if (parent === source && lstatSync(source, { throwIfNoEntry: false })?.isDirectory()) return true;
   }
   return false;
 }

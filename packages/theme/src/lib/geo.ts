@@ -2,7 +2,7 @@ import { featuredDocument } from '../components/home/data';
 import { hasStaticFile } from './content';
 import { limitThreadText } from './feed-config';
 import { markdownBody, markdownDestination, markdownLink, markdownText, snippetHtml } from './geo-markdown';
-import { geoIndexes, markdownPath } from './geo-paths';
+import { ardManifestPath, geoIndexes, markdownPath } from './geo-paths';
 import { aiTranslationLabel, languageName, localizeConfig, localizeData, t } from './locale';
 import { byDate } from './queries';
 import { canIndex } from './robots';
@@ -88,15 +88,39 @@ export function geoFiles(site: Site): Map<string, string> {
 
   const pages = pageRoutes(site).filter(route => canIndex(site, route));
   const absolute = (path: string) => new URL(path, site.config.base_url).href;
+  const manifest = ardManifestPath(site);
+  const publisher = new URL(site.config.base_url).hostname;
+  const resources = [];
 
   for (const { lang, home, index, full } of indexes) {
     const config = localizeConfig(site, lang);
     const translate = (key: string) => t(key, lang, site);
     const link = (title: string, path: string) => markdownLink(markdownText(title), absolute(path));
-    const intro = ['# ' + markdownText(config.title || config.author || 'WonderShine')];
+    const siteName = String(config.title || '').trim() || String(config.author || '').trim() || 'WonderShine';
+    const intro = ['# ' + markdownText(siteName)];
     const description = siteDescription(site, lang, config);
     if (description) intro.push('> ' + markdownText(description));
     if (config.author) intro.push(translate('geo_author') + ' ' + markdownText(config.author));
+
+    // Each inline resource is a localized directory of the same public
+    // files listed below. No article bodies or unpublished routes go here.
+    if (manifest) {
+      resources.push({
+        identifier: `urn:air:${publisher}:blog:${lang}`,
+        displayName: `${siteName} - ${translate('geo_index')} (${languageName(lang, site)})`,
+        description,
+        type: 'application/json',
+        data: {
+          language: lang,
+          index: index && absolute(index),
+          fullText: full && absolute(full),
+          sitemap: absolute('/sitemap.xml'),
+        },
+        representativeQueries: ['geo_find_content', 'geo_find_text'].map(key =>
+          translate(key).replace('{site}', () => siteName)
+        ),
+      });
+    }
 
     const localized = pages.filter(route => route.lang === lang && route.path === route.document?.url);
     const archive = archiveRoot(localized, lang, home + 'archives/');
@@ -149,6 +173,9 @@ export function geoFiles(site: Site): Map<string, string> {
       lines.push('', '## ' + translate('language'), '', ...translations);
     }
     addFile(index, lines.join('\n') + '\n');
+  }
+  if (manifest) {
+    addFile(manifest, JSON.stringify({ specVersion: '0.9', entries: resources }, null, 2) + '\n');
   }
   return files;
 }
