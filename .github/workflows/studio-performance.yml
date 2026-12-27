@@ -41,7 +41,7 @@ jobs:
           done
           node --input-type=module <<'NODE'
           import { appendFileSync } from 'node:fs';
-          const runners = { 'macos-arm64': 'macos-15', 'windows-x64': 'windows-2022', ios: 'macos-15', android: 'ubuntu-24.04' };
+          const runners = { 'macos-arm64': 'macos-15', 'windows-x64': 'windows-2022', ios: 'macos-15', android: 'ubuntu-24.04', web: 'ubuntu-24.04' };
           const include = [...new Set(process.env.PLATFORMS.split(','))].map(platform => {
             if (!Object.hasOwn(runners, platform)) throw Error('Unknown platform ' + platform);
             return { platform, runner: runners[platform] };
@@ -91,6 +91,7 @@ jobs:
           case "$STUDIO_PLATFORM" in
             ios) artifact=studio-client-mobile ;;
             macos-arm64) artifact=studio-client-desktop ;;
+            web) artifact=studio-web-runtime ;;
             *) artifact=studio-app-$STUDIO_PLATFORM ;;
           esac
           for run in ${STUDIO_PERFORMANCE_RUNS//,/ }; do
@@ -100,6 +101,8 @@ jobs:
             if [[ "$artifact" == studio-client-* ]]; then directory="$directory/client"; fi
             gh run download "$run" --name "$artifact" --dir "$directory"
           done
+      - if: matrix.platform == 'web'
+        uses: ./.github/actions/studio-browser
       - if: matrix.platform == 'ios'
         run: |
           echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
@@ -130,6 +133,9 @@ jobs:
           target: google_apis
           arch: x86_64
           ram-size: 4096M
+          # Use the same software GPU for both APKs. Avoid the intermittent
+          # emulator exits during repeated WebView restarts on hosted Linux.
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           script: node apps/studio/tests/native/performance-platform.mjs
       - uses: actions/upload-artifact@v7.0.2
         if: always()

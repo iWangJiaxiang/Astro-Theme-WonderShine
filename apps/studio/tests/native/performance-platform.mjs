@@ -1,6 +1,6 @@
 // Only for disposable CI runners. Every pair shares hardware and gets a fresh workspace.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -18,7 +18,8 @@ const android = platform === 'android';
 const ios = platform === 'ios';
 const windows = platform === 'windows-x64';
 const apple = ios || platform === 'macos-arm64';
-assert.ok(android || windows || apple);
+const web = platform === 'web';
+assert.ok(android || windows || apple || web);
 const app = android ? 'wang.jiaxiang.wondershine_studio' : 'wang.jiaxiang.wondershine-studio';
 const output = resolve('temp/performance');
 const archive = resolve('temp/fixture.tar');
@@ -53,6 +54,11 @@ for (const run of versions) {
   const directory = packages(run);
   const source = readFileSync(join(directory, 'source'), 'utf8').trim();
   const info = environment.versions[run] = { source };
+  if (web) {
+    info.executable = join(directory, 'server.mjs');
+    info.sha256 = digest(info.executable);
+    continue;
+  }
   if (apple) {
     info.executable = join(directory, ios ? 'Studio.app' : 'Studio');
     continue;
@@ -105,9 +111,56 @@ async function attach() {
   }
 }
 
+async function launchWeb(executable, tag, userData, runSession) {
+  const { hashPassword } = await import('../../server/password.ts');
+  const origin = 'http://127.0.0.1:5199';
+  const password = randomUUID();
+  const server = spawn(process.execPath, [executable], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+    env: {
+      ...process.env, STUDIO_ORIGIN: origin, STUDIO_HOST: '127.0.0.1', PORT: '5199',
+      STUDIO_STATE: 'file', STUDIO_STATE_DIR: join(userData, 'state'),
+      STUDIO_GIT_WORKSPACE: join(userData, 'repo'), STUDIO_GIT_URL: profile.url, STUDIO_GIT_BRANCH: profile.branch,
+      STUDIO_ADMIN_USER: 'owner', STUDIO_ADMIN_PASSWORD_HASH: await hashPassword(password),
+      STUDIO_SESSION_SECRET: randomUUID(),
+    },
+  });
+  let browser;
+  let page;
+  try {
+    await once(server.stdout, 'data', { signal: AbortSignal.timeout(15000) });
+    // Authenticate before navigation so credential verification isn't part of the dashboard measurement.
+    const login = await fetch(origin + '/api/auth/login', {
+      method: 'POST', headers: { origin, 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'owner', password }),
+    });
+    assert.equal(login.status, 200);
+    const [name, value] = login.headers.get('set-cookie').split(';')[0].split('=');
+    browser = await puppeteer.launch({ executablePath: process.env.STUDIO_TEST_BROWSER, userDataDir: join(userData, 'browser') });
+    await browser.setCookie({ name, value, domain: '127.0.0.1', path: '/', httpOnly: true, sameSite: 'Lax' });
+    page = await browser.newPage();
+    await page.setViewport({ width: 1440, height: 1000 });
+    await page.evaluateOnNewDocument(() => localStorage.setItem('studio-language', 'zh-CN'));
+    await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    return await runSession(page);
+  } catch (error) {
+    if (page) await page.screenshot({ path: join(output, tag + '.png') }).catch(() => {});
+    throw error;
+  } finally {
+    await browser?.close();
+    if (server.exitCode === null && server.signalCode === null) {
+      const exited = once(server, 'exit');
+      server.kill();
+      await exited;
+    }
+  }
+}
+
 async function launch(executable, tag, userData, runSession) {
+  if (web) return launchWeb(executable, tag, userData, runSession);
   let child;
   let page;
+  let offline = false;
   try {
     if (android) adb('shell', 'monkey', '-p', app, '1');
     else if (ios) simulator('launch', device, app);
@@ -122,12 +175,17 @@ async function launch(executable, tag, userData, runSession) {
   } catch (error) {
     const capture = join(output, tag + '.png');
     if (ios) simulator('io', device, 'screenshot', capture);
-    if (android) writeFileSync(capture, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 10_000_000 }));
+    if (android) {
+      offline = spawnSync('adb', ['get-state'], { timeout: 5000 }).status !== 0;
+      if (!offline) {
+        writeFileSync(capture, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 10_000_000 }));
+      }
+    }
     if (windows && page) await page.screenshot({ path: capture }).catch(() => {});
     throw error;
   } finally {
     page?.browser().disconnect();
-    if (android) {
+    if (android && !offline) {
       forward.remove();
       adb('shell', 'am', 'force-stop', app);
     } else if (ios) simulator('terminate', device, app);
@@ -141,10 +199,11 @@ async function launch(executable, tag, userData, runSession) {
 }
 
 async function prepare(run, executable, workspace, userData) {
+  if (web) return dirname(userData);
   if (android) {
     // Debug signing keys can differ between CI runs.
     if (adb('shell', 'pm', 'path', app, '||', 'true')) adb('uninstall', app);
-    adb('install', executable);
+    adb('install', '--no-incremental', executable);
   }
   if (ios) simulator('install', device, executable);
   return launch(executable, 'setup', userData, async page => {

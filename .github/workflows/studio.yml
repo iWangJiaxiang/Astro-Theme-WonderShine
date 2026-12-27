@@ -56,7 +56,7 @@ on:
         type: choice
         options: [windows-x64, android, linux-x64, macos-arm64]
       performance_runs:
-        description: 'Profile one or two Studio run IDs. Blank platforms uses Linux. Also supports macos-arm64, windows-x64, ios, android'
+        description: 'Profile one or two Studio run IDs. Blank platforms uses Linux. Also supports macos-arm64, windows-x64, ios, android, web'
         type: string
 permissions:
   contents: read
