@@ -210,6 +210,12 @@ export async function runFlow(kind) {
       const destination = destinations[name];
       if (destination && document.querySelector('.mobile-tabbar:not([hidden])')) {
         const more = '.mobile-tabbar button[data-destination=more]';
+        if (destination === 'workspace') {
+          // Cancel any residual momentum before opening More. A second scroll
+          // can otherwise collapse the dock between expansion and the tap.
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }
         if (document.querySelector('.mobile-tabbar[data-collapsed]')) {
           await step('expand-menu', { action: 'click', target: more, ready: '.mobile-tabbar:not([data-collapsed])' });
         }
