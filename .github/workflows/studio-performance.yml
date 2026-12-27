@@ -132,10 +132,12 @@ jobs:
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           sdkmanager --licenses < <(yes) > /dev/null
           sdkmanager --install platform-tools emulator "$image" > /dev/null
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           echo no | avdmanager create avd --force -n studio --package "$image" --path "$ANDROID_AVD_HOME/studio.avd"
           echo 'disk.dataPartition.size=6G' >> "$ANDROID_AVD_HOME/studio.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx studio
-          adb start-server
+          "$ANDROID_HOME/platform-tools/adb" start-server
       - run: node apps/studio/tests/native/performance-platform.mjs
       - uses: actions/upload-artifact@v7.0.2
         if: always()
