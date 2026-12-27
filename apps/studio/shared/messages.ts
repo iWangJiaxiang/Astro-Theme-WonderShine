@@ -14,6 +14,10 @@ export const singularEnglish: Record<string, string> = {
 };
 
 export const english: Record<string, string> = {
+  "短链状态": "Link status",
+  "全部短链": "All links",
+  "已启用": "Enabled",
+  "没有匹配的短链": "No matching short links",
   "请使用支持的 UTM 字段，其他字段可添加到自定义参数": "Use supported UTM fields. Add other keys as custom parameters.",
   "参数名无效、重复或与 UTM 字段冲突": "A parameter name is invalid, duplicated or conflicts with a UTM field.",
   "自定义参数值必须是文本": "Custom parameter values must be text.",

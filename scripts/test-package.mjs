@@ -58,7 +58,18 @@ try {
  const threadPath = 'threads/11111111-2222-4333-8444-555555555555/';
  const threads = path.join(site, 'content', threadPath);
  await rm(threads, { recursive: true });
+ // One campaign exercises both deployment modes without any analytics credentials.
+ await appendFile(path.join(site, 'data.toml'), `
+[shortlinks]
+channels = [{ name = "WeChat", code = "wx", source = "wechat", medium = "social" }]
+sites = [{ name = "App", domain = "app.example.com", mode = "standard" }]
+links = [{ name = "Install", code = "app", enabled = true, url = "https://app.example.com/get?id=123&utm_campaign=old#install", utm = { utm_campaign = "spring" } }]
+`);
  console.log(run(['run', 'verify'], site).trim().split('\n').at(-1));
+ const destination = 'https://app.example.com/get?id=123&utm_campaign=spring&utm_source=wechat&utm_medium=social&utm_content=app-wx-link#install';
+ const redirects = await readFile(path.join(site, 'dist/_redirects'), 'utf8');
+ assert.ok(redirects.includes('/s/app/wx/ ' + destination + ' 302'));
+ assert.match(await readFile(path.join(site, 'dist/s/app/wx/index.html'), 'utf8'), /location\.replace/);
  // The same check must fail on a missing fragment and identify its source.
  await appendFile(path.join(site, 'dist/index.html'), '<a href="/#missing-cli-anchor">broken</a>');
  const invalid = spawnSync('npm', ['run', 'check:site'], { cwd: site, encoding: 'utf8', timeout: 60000 });
@@ -221,6 +232,10 @@ try {
  await writeFile(path.join(bundle, 'module.mjs'), 'export default 1;');
  await writeFile(path.join(uploads, 'main.js'), '/* bundle */');
  await publishSite(options);
+ const campaign = await request('/s/app/wx/?utm_campaign=untrusted');
+ assert.equal(campaign.status, 302);
+ assert.equal(campaign.headers.get('location'), destination);
+ assert.equal(campaign.headers.get('cache-control'), 'no-store');
  for (const [url, expectedType] of [
    ['/articles/welcome/style.css', /^text\/css\b/],
    ['/articles/welcome/main.js', /^(text|application)\/javascript\b/],

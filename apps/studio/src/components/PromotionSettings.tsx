@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Promotion, ShortLink } from '../../../../packages/theme/src/lib/promotion';
 import { useTranslation } from '../i18n';
 import { Action, SearchField, SwitchField, TaskRow } from './design/Controls';
 import { ContentGroupSummary } from './ContentGroup';
 import { CampaignFields, CampaignLinks, UtmFields } from './CampaignTools';
 import FormField from './FormField';
+import SelectionField from './SelectionField';
 import ValueEditor from './ValueEditor';
 
 type Props = {
@@ -18,8 +19,20 @@ type Props = {
 export default function PromotionSettings({ settings, savedLinks, address, changed, onChange }: Props) {
   const t = useTranslation();
   const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('all');
   const [selected, select] = useState(-1);
+  const newLinkFields = useRef<HTMLDivElement>(null);
   const query = search.trim().toLowerCase();
+  const visible = settings.links.map((link, index) => ({ link, index })).filter(({ link, index }) => {
+    // Edits should not close a row when its name no longer matches the search.
+    if (index === selected) return true;
+    if (status !== 'all' && link.enabled !== (status === 'active')) return false;
+    return !query || [link.name, link.code, link.url].some(value => value.toLowerCase().includes(query));
+  });
+
+  useEffect(() => {
+    newLinkFields.current?.querySelector('input')?.focus();
+  }, [selected]);
 
   function addLink() {
     let code: string;
@@ -29,6 +42,7 @@ export default function PromotionSettings({ settings, savedLinks, address, chang
     const link = { name: '', code, url: '', enabled: true, utm: {}, parameters: [] };
     onChange({ ...settings, links: [...settings.links, link] });
     select(settings.links.length);
+    setStatus('all');
     setSearch('');
   }
 
@@ -46,18 +60,30 @@ export default function PromotionSettings({ settings, savedLinks, address, chang
       {changed && <p role="status" className="muted small">{t('当前为预览。保存并发布博客后，新增和修改的短链才会生效。')}</p>}
       {!settings.sites.length && <p className="muted">{t('请先在目标网站中登记域名，例如 app.example.com。每个域名可以配置多个短链。')}</p>}
       {settings.links.length > 0 && (
-        <SearchField label={t('搜索名称、短码或目标网址')} value={search} onChange={setSearch} />
+        <>
+          <SearchField label={t('搜索名称、短码或目标网址')} value={search}
+            onChange={value => { select(-1); setSearch(value); }} />
+          {(status !== 'all' || settings.links.some(link => !link.enabled)) && (
+            <SelectionField name="promotion-status" label={t('短链状态')} value={status}
+              options={[
+                { value: 'all', label: t('全部短链') },
+                { value: 'active', label: t('已启用') },
+                { value: 'disabled', label: t('已停用') },
+              ]}
+              onChange={value => { select(-1); setStatus(String(value)); }} />
+          )}
+          {!visible.length && <p className="muted" role="status">{t('没有匹配的短链')}</p>}
+        </>
       )}
-      {settings.links.map((link, index) => {
-        if (query && ![link.name, link.url, link.code].some(value => value.toLowerCase().includes(query))) return null;
+      {visible.map(({ link, index }) => {
         return (
           <div key={index} className="promotion-item">
             <TaskRow title={link.name || t('新建短链')}
-              detail={(link.enabled ? '' : t('已停用') + ' / ') + '/s/' + link.code + '/  →  ' + link.url}
+              detail={(link.enabled ? '' : t('已停用') + '  ') + '/s/' + link.code + '/  →  ' + link.url}
               onClick={() => select(selected === index ? -1 : index)} />
             {index === selected && (
               <div className="promotion-stack">
-                <div className="promotion-fields">
+                <div className="promotion-fields" ref={index >= savedLinks ? newLinkFields : undefined}>
                   <FormField name="promotion.name" label={t('名称')} value={link.name}
                     onChange={value => editLink({ name: String(value) })} />
                   <FormField name="promotion.code" label={t('短码')} value={link.code}

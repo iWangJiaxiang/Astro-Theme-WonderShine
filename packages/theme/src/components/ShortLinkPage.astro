@@ -7,7 +7,7 @@ const { site, target } = Astro.props;
 const tracking = trackShortLinkOpens(site);
 const analytics = site.config.extra?.site?.analytics;
 const umami = tracking && analytics?.umami?.enable ? analytics.umami : undefined;
-const custom = tracking && analytics?.custom?.enable && analytics.custom.shortlinks;
+const custom = tracking && analytics?.custom?.enable === true && analytics.custom.shortlinks === true;
 const website = umami?.shortlink_id || umami?.id;
 const english = site.defaultLanguage.startsWith('en');
 ---

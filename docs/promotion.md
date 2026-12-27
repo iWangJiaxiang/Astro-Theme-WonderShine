@@ -1,0 +1,116 @@
+# 渠道推广与短链
+
+博客本身提供跳转。Studio 负责生成链接、下载二维码和维护设置。两者都可以在关闭 Umami 和自定义统计时使用，无需新增短链服务或数据库。
+
+## 在 Studio 分发链接
+
+先将站点地址 `base_url` 设置为博客的正式域名。进入「创作空间」的「推广与短链」，在「渠道管理」设置渠道名称、渠道码、流量来源和媒介。首次使用提供微信公众号、小红书、知乎和 B站，可自行调整。
+
+- **推广文章**。在已保存的公开文章编辑器中打开「发布设置」下的「分享与推广」。选择渠道，按需填写活动和自定义参数，复制推广链接或下载 PNG。使用文章原有公开路径，参数只用于这次分享。还可以直接复制干净的原文链接。
+- **推广其他网站**。在「目标网站」登记完整主机名，例如 `app.example.com`。新建短链，填写名称、短码和目标 HTTPS 网址。选择渠道，检查最终跳转目标，保存并发布博客后再对外投放。一个网站可以创建多条短链。
+- **修改已经分发的短链**。在列表里搜索名称、短码或网址，更新活动或目标，保存后随博客发布。Studio 会锁定已保存的短码。停用后对应路由不再生成，重新启用可恢复。请保留已投放的渠道码，修改或删除会导致对应入口失效。
+
+二维码在本地生成。以短码 `mac` 和渠道码 `wx` 为例，文字链接使用 `/s/mac/wx/`，二维码使用 `/s/mac/wx/qr/`。不指定渠道时入口为 `/s/mac/` 和 `/s/mac/qr/`。复制并转发二维码里的网址仍归入二维码入口，仅凭此标记无法确认一次真实扫码。
+
+## 设置推广参数
+
+使用小写且稳定的来源和媒介名称，便于不同活动之间比较。相同活动跨渠道使用同一 `utm_campaign`，用 `utm_content` 区分素材和入口。
+
+| 参数 | 用途与默认值 |
+| --- | --- |
+| `utm_source` | 来源平台或发布账号，默认取渠道的来源，例如 `wechat` |
+| `utm_medium` | 媒介，默认取渠道的媒介，例如 `social`、`email` |
+| `utm_campaign` | 活动名称，默认取短码或文章路径最后一段 |
+| `utm_content` | 素材，默认由短码或文章路径、渠道码、`link` 或 `qr` 组成 |
+| `utm_term` | 搜索关键词，可选 |
+| `utm_id` | 活动 ID，可选 |
+| `utm_source_platform` | 投放平台，可选 |
+| `utm_creative_format` | 创意格式，可选 |
+| `utm_marketing_tactic` | 推广策略，可选 |
+
+通用链接默认使用 `shortlink` 和 `referral`。显式填写的字段优先于渠道默认值。自定义素材名可使用 `poster-{channel}-{entry}`，生成 `poster-wx-link` 和 `poster-wx-qr`。固定填写同一个素材名将合并这两种入口的素材维度。其他业务字段可在「自定义参数」添加，例如 `plan=pro`。各服务能识别的维度不同，生成字段不保证报表支持该维度。
+
+### 映射与还原
+
+把 `utm_source` 映射到 `src`，把 `utm_medium` 映射到 `via`。此时文章的文字链接可以是
+
+```text
+https://blog.example.com/articles/first-light/?src=wechat&via=social&utm_campaign=first-light&utm_content=first-light-wx-link
+```
+
+博客在页面初始化时为内置 Umami 还原标准参数，默认保留访客地址栏中的别名。标准名和别名同时出现时，以标准名为准。其他统计脚本可以读取 `window.wondershineCampaign.url` 和 `window.wondershineCampaign.utm`，也可在后续导航监听 `wondershine:campaign`。只读取地址栏的服务可以开启「在地址栏还原标准参数」，用浏览器的 `history.replaceState` 更新网址，无需再次请求页面。
+
+每个外站可选「标准 UTM」「使用参数映射」或「保留原网址」。默认向外站发送标准字段。选择映射时，目标网站也需识别这些别名。保留原网址适用于带签名的链接，不添加任何参数。别名只能改变参数名，平台删除整个查询串或访客屏蔽统计脚本时仍可能丢失归因。修改映射也会影响旧文章链接的识别。
+
+### 合并与转发
+
+目标为 `https://app.example.com/download?id=123&utm_campaign=v1#install` 时，选择微信渠道和 `v2` 活动，标准模式下的文字链接会跳转至
+
+```text
+https://app.example.com/download?id=123&utm_campaign=v2&utm_source=wechat&utm_medium=social&utm_content=mac-wx-link#install
+```
+
+路由通过 URL API 编码和合并参数。推广字段与明确填写的自定义参数会替换目标中的同名值，其他查询项和锚点保留。映射名不得覆盖目标中的同名业务参数。短链入口临时附带的参数默认不由主题转发。在「跳转与统计」填入 `id,ref` 可允许转发这些字段，目标已有值优先。不要将令牌、个人资料或密钥放入网址。静态托管商有自己的查询参数处理规则，投放前请核对实际响应。
+
+## 统计与跳转
+
+| 场景 | 博客行为 | 可分析的数据 |
+| --- | --- | --- |
+| 没有统计服务 | 照常生成链接、二维码和跳转 | 博客不保存访问记录，目标站仍会收到配置的参数 |
+| 文章接入 Umami | 正常发送一次带标准参数的浏览 | 在博客站点按页面、来源、媒介、活动、素材和关键词查看 |
+| 默认外站跳转 | 优先返回 HTTP 302，浏览器不执行跳转页脚本 | 在目标站的统计服务查看落地访问和转化 |
+| 启用打开事件且配置了统计服务 | 返回轻量跳转页，尝试上报后跳转 | 记录入口打开，无法据此判断外站已加载或完成转化 |
+
+**按需渲染**默认返回 `302` 和 `Cache-Control: no-store`，支持按配置转发入口参数。**静态构建**为兼容平台生成 `_redirects` 临时跳转规则和 `_headers` 缓存规则。托管平台不支持规则、优先返回静态文件或需要选择性转发入口参数时，使用 HTML 页面和 `location.replace`。禁用 JavaScript 时由页面刷新指令跳转，无法读取入口参数或执行统计。已有托管规则、缓存和重定向配额也可能影响结果。
+
+在「站点管理」的「访问统计」配置 Umami 或第三方脚本。要统计外站短链打开次数，在「推广与短链」打开「启用短链打开事件」。此时浏览器需要先加载页面，脚本有约 200 毫秒的上报窗口。慢网络、拦截器和机器人预览会影响打开数据。统计不会成为完成跳转的前置条件。
+
+### 在 Umami 分析
+
+- 在博客的 UTM 报表查看 `utm_source`、`utm_medium`、`utm_campaign`、`utm_content`、`utm_term`。页面浏览上报的 URL 还包含扩展字段和业务参数。不要假设这些字段会自动成为 Umami 的原生 UTM 维度。
+- 开启短链打开事件后，在事件中选择 `shortlink_open`，按 `code`、`channel`、`entry`、`target_host` 和已生成的标准 UTM 字段分析。内置脚本关闭跳转页自动浏览统计。默认沿用博客的网站 ID，另填「短链网站 ID」可把事件单独保存到另一个已配置的 Umami 站点。
+- 在产品站按同一活动和素材查看落地浏览、下载或注册事件。需要产品站自行安装统计并记录对应转化。跨域报表可按活动比较，不会自动串联同一访客。不要把短链打开和落地浏览相加当作访问人数。
+
+参阅 [Umami 的 UTM 报表](https://docs.umami.is/docs/utm)、[事件属性](https://docs.umami.is/docs/event-data) 和 [Google Analytics 网址参数](https://support.google.com/analytics/answer/10917952)。
+
+### 接入其他统计脚本
+
+在「网页追踪脚本」粘贴可信服务提供的完整 `<script>` 标签，支持多段脚本、HTTPS 地址和本站根路径。只有启用后才会插入公开页面。支持 Astro 客户端导航的统计服务可沿用其原有配置，其他服务可通过 `astro:page-load` 处理站内切换，注意避免重复记录首屏。
+
+需要在跳转页执行时，还要勾选「也在短链统计页加载脚本」。可通过 `window.wondershineShortLink` 读取打开事件数据，或监听 `wondershine:shortlink`。选其中一种方式上报，避免重复。脚本以站点权限运行，请仅授权可信管理者修改，遵守访客同意和隐私要求。Studio 只编辑文本，不在编辑界面运行这段代码。
+
+## 手动配置示例
+
+推广配置存放在站点的 `data.toml`，所有语言共用。下例只配置一个渠道。
+
+```toml
+[shortlinks]
+channels = [
+  { name = "微信公众号", code = "wx", source = "wechat", medium = "social" },
+]
+sites = [
+  { name = "产品官网", domain = "app.example.com", mode = "standard" },
+]
+links = [
+  { name = "下载桌面版", code = "mac", url = "https://app.example.com/download?id=123#install", enabled = true, utm = { utm_campaign = "spring_launch" }, parameters = [{ key = "plan", value = "pro" }] },
+]
+aliases = { utm_source = "src", utm_medium = "via" }
+restore_url = false
+track_opens = false
+forward = ""
+```
+
+统计配置存放在 `config.toml`，已有 Umami 时保留原配置。下面两个开关默认关闭，可单独启用。
+
+```toml
+[extra.site.analytics.umami]
+enable = false
+js = "https://analytics.example.com/script.js"
+id = ""
+shortlink_id = ""
+
+[extra.site.analytics.custom]
+enable = false
+script = '''<script defer src="https://stats.example.com/tracker.js"></script>'''
+shortlinks = false
+```

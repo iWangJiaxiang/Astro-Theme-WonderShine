@@ -16,6 +16,8 @@ import {
   type EditorPanel,
 } from './design/EditorControls';
 import { Toast } from './Toast';
+import { normalizedDate } from '../../../../packages/theme/src/lib/date-parts';
+import { publicationDue } from '../../../../packages/theme/src/lib/date-display';
 import { currentTimestamp, publicationDateLabel } from '../../shared/form-fields';
 import { ContentGroupToggle } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
@@ -1850,12 +1852,17 @@ export default function DocumentEditor(props: Props) {
   const pendingTopic = supportsTopics && derived.topicChoices.some(topic =>
     topic.draft && selectedTopics.includes(topic.value));
   const publishDirectly = isThread && !props.embedded && derived.canPublishThread;
-  const savedPath = snapshot.baseline.path;
-  const articlePath = typeof savedPath === 'string' && savedPath
-    ? '/' + savedPath.replace(/^\/+|\/+$/g, '') + '/'
-    : snapshot.topicItems.find(item => item.path === runtime.path)?.publicPath;
-  const articleAddress = article && snapshot.revision && !snapshot.baseline.draft
-    ? publicContentUrl(articlePath, siteAddress) : undefined;
+  let articleAddress: string | undefined;
+  const saved = snapshot.baseline;
+  if (article && snapshot.revision && !saved.draft && saved.render !== false) {
+    const date = normalizedDate(String(saved.date || ''));
+    if (!date || publicationDue(date, Date.now(), snapshot.siteTimeZone)) {
+      const path = typeof saved.path === 'string' && saved.path
+        ? '/' + saved.path.replace(/^\/+|\/+$/g, '') + '/'
+        : snapshot.topicItems.find(item => item.path === runtime.path)?.publicPath;
+      articleAddress = publicContentUrl(path, siteAddress);
+    }
+  }
   const siteLabel = siteAddress?.replace(/^https?:\/\//, '').replace(/\/$/, '') || t('当前站点');
   const title = String(snapshot.values.title || '').trim();
   const preview = snapshot.mode === 'preview' ? derived.preview : '';

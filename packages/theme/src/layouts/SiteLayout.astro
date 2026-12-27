@@ -26,6 +26,7 @@ const {site,lang,title,document:doc,pageType='page',bodyClass=''}=Astro.props;
 const config=localizeConfig(site,lang), e=config.extra;
 const promotion = site.data.shortlinks;
 const customTracker = site.config.extra.site.analytics?.custom;
+const customScript = customTracker?.enable === true ? customTracker.script : '';
 const showTwikoo = hasCommentArea(pageType, config, doc) && Boolean(e.comments.twikoo?.env_id);
 const showBarrage = showTwikoo && e.comments.barrage?.enable;
 const pathname = Astro.props.canonical || doc?.url || Astro.url.pathname;
@@ -77,7 +78,7 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   <script>import '../scripts/navigation'; import '../scripts/code-tools';</script>
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="format-detection" content="telephone=no"/>
   <meta name="generator" content="Astro"/>
-  {(promotion?.aliases || customTracker?.enable) && (
+  {(promotion?.aliases || customScript) && (
     <script is:inline data-astro-rerun data-aliases={JSON.stringify(promotion?.aliases ?? {})}
       data-restore={promotion?.restore_url ? 'yes' : undefined}>
       (() => {
@@ -103,7 +104,7 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
     </script>
   )}
   <title>{pageTitle}</title>
-  {customTracker?.enable && <Fragment set:html={customTracker.script} />}
+  {customScript && <Fragment set:html={customScript} />}
   {abstractScript && <link rel="preload" as="script" href={abstractScript}/>}
   <meta name="description" content={description}/>
   {authors.map(name => <meta name="author" content={name}/>)}

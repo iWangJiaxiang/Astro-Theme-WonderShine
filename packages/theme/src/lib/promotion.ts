@@ -186,7 +186,7 @@ export function trackShortLinkOpens(site: Site) {
   const { umami, custom } = site.config.extra?.site?.analytics ?? {};
   return Boolean(
     (umami?.enable && umami.js && (umami.shortlink_id || umami.id)) ||
-    (custom?.enable && custom.shortlinks && custom.script),
+    (custom?.enable === true && custom.shortlinks === true && custom.script),
   );
 }
 

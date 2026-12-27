@@ -124,7 +124,7 @@ export async function siteSettings(root: string) {
   const config = mergeData({ extra: theme.extra || {} }, userConfig);
   config.timezone = siteTimeZone(userConfig.timezone);
   const custom = config.extra.site.analytics?.custom;
-  if (custom?.enable) custom.script = trackingScript(custom.script);
+  if (custom?.enable === true) custom.script = trackingScript(custom.script);
   // Theme demo SEO text is not a site's authored description.
   config.extra.site = { ...config.extra.site, seo: userConfig.extra?.site?.seo ?? '' };
   if (process.env.ASTRO_SITE_URL) config.base_url = new URL(process.env.ASTRO_SITE_URL).href.replace(/\/$/, '');
