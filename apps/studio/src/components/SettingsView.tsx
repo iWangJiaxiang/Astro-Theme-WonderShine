@@ -1610,6 +1610,7 @@ export default function SettingsView(props: Props) {
                         return (
                           <PromotionSettings key={field.path} settings={snapshot.values.shortlinks as Promotion}
                             savedLinks={(snapshot.baseline.shortlinks as Promotion)?.links.length ?? 0}
+                            saving={snapshot.busy}
                             address={saveContext.value.siteAddress} changed={derived.dirty}
                             onChange={shortlinks => {
                               if (canInteract()) update({ values: { ...live.current.values, shortlinks } });

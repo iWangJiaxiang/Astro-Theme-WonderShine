@@ -11,12 +11,13 @@ import ValueEditor from './ValueEditor';
 type Props = {
   settings: Promotion;
   savedLinks: number;
+  saving: boolean;
   address: string;
   changed: boolean;
   onChange(next: Promotion): void;
 };
 
-export default function PromotionSettings({ settings, savedLinks, address, changed, onChange }: Props) {
+export default function PromotionSettings({ settings, savedLinks, saving, address, changed, onChange }: Props) {
   const t = useTranslation();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
@@ -87,7 +88,7 @@ export default function PromotionSettings({ settings, savedLinks, address, chang
                   <FormField name="promotion.name" label={t('名称')} value={link.name}
                     onChange={value => editLink({ name: String(value) })} />
                   <FormField name="promotion.code" label={t('短码')} value={link.code}
-                    disabled={index < savedLinks} hint={t('首次保存后短码固定，可修改目标或停用短链。')}
+                    disabled={saving || index < savedLinks} hint={t('首次保存后短码固定，可修改目标或停用短链。')}
                     onChange={value => editLink({ code: String(value) })} />
                 </div>
                 <FormField name="promotion.destination" label={t('目标网址')} value={link.url}
@@ -106,7 +107,7 @@ export default function PromotionSettings({ settings, savedLinks, address, chang
                 <div className="row">
                   <Action onClick={() => select(-1)}>{t('收起')}</Action>
                   {index >= savedLinks && (
-                    <Action tone="quiet" onClick={() => {
+                    <Action tone="quiet" disabled={saving} onClick={() => {
                       onChange({ ...settings, links: settings.links.filter((_, entry) => entry !== index) });
                       select(-1);
                     }}>{t('移除')}</Action>
