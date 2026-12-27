@@ -17,6 +17,7 @@ export interface WorkspaceFiles {
   readCheckedFile?(path: string, limit: number): Promise<Uint8Array>;
   readCheckedDirectory?(path: string): Promise<DirectoryEntry[]>;
   scanMedia?(): Promise<MediaScan>;
+  readMarkdown?(validation: boolean): Promise<{ path: string; text: string }[]>;
   statChecked?(path: string): Promise<FileInfo>;
   writeFile(path: string, data: Uint8Array | string, options?: unknown): Promise<void>;
   readdir(path: string): Promise<string[]>;

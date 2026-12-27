@@ -95,7 +95,10 @@ async function attach() {
   }).catch(() => undefined), 'WebView');
   try {
     const target = await browser.waitForTarget(target => /^https?:\/\/tauri\.localhost(\/|$)/.test(target.url()));
-    return await target.asPage();
+    // The target can report its destination while still on the opaque initial page.
+    const page = await target.asPage();
+    await page.waitForFunction(() => document.body && location.hostname === 'tauri.localhost' && !!window.__TAURI_INTERNALS__);
+    return page;
   } catch (error) {
     browser.disconnect();
     throw error;

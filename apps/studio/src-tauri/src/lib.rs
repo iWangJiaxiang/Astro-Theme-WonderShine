@@ -24,6 +24,29 @@ fn check_folder_grant(app: &tauri::AppHandle, root: &std::path::Path) -> Result<
     Ok(())
 }
 
+fn workspace_root(
+    app: &tauri::AppHandle, workspace_id: String, local_path: Option<std::path::PathBuf>,
+) -> Result<std::path::PathBuf, &'static str> {
+    use tauri::Manager;
+    let base = app.path().app_data_dir().map_err(|_| "工作区设置无效")?;
+    match local_path {
+        #[cfg(desktop)]
+        Some(root) => {
+            check_folder_grant(app, &root)?;
+            Ok(root)
+        }
+        #[cfg(mobile)]
+        Some(_) => Err("工作区设置无效"),
+        None => {
+            let root = base.join("workspaces").join(workspace_id).join("repo");
+            if !native_workspace_stat::metadata(&base, &root)?.is_some_and(|info| info.is_dir()) {
+                return Err("工作区设置无效");
+            }
+            Ok(root)
+        }
+    }
+}
+
 #[tauri::command]
 async fn native_workspace_media(
     app: tauri::AppHandle,
@@ -32,33 +55,38 @@ async fn native_workspace_media(
     workspace_id: String,
     local_path: Option<std::path::PathBuf>,
 ) -> Result<serde_json::Value, &'static str> {
-    use tauri::Manager;
-
     if webview.label() != "main" || !ownership.owns_workspace(&workspace_id) {
         return Err("工作区设置无效");
     }
-    let base = app.path().app_data_dir().map_err(|_| "工作区设置无效")?;
     tauri::async_runtime::spawn_blocking(move || {
-        let root = match local_path {
-            #[cfg(desktop)]
-            Some(root) => {
-                check_folder_grant(&app, &root)?;
-                root
-            }
-            #[cfg(mobile)]
-            Some(_) => return Err("工作区设置无效"),
-            None => {
-                let root = base.join("workspaces").join(workspace_id).join("repo");
-                if !native_workspace_stat::metadata(&base, &root)?.is_some_and(|info| info.is_dir()) {
-                    return Err("工作区设置无效");
-                }
-                root
-            }
-        };
+        let root = workspace_root(&app, workspace_id, local_path)?;
         studio_mobile_git::list_media(&root)
     })
     .await
     .map_err(|_| "无法读取媒体目录")?
+}
+
+#[tauri::command]
+async fn native_workspace_markdown(
+    app: tauri::AppHandle,
+    webview: tauri::Webview,
+    ownership: tauri::State<'_, native_review::ReviewOwnership>,
+    workspace_id: String,
+    local_path: Option<std::path::PathBuf>,
+    validation: bool,
+    paths: Option<Vec<String>>,
+) -> Result<serde_json::Value, &'static str> {
+    if webview.label() != "main" || !ownership.owns_workspace(&workspace_id) {
+        return Err("工作区设置无效");
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri_plugin_fs::FsExt;
+        let scope = app.fs_scope();
+        let root = workspace_root(&app, workspace_id, local_path)?;
+        studio_mobile_git::workspace_markdown(&root, validation, paths, |path| scope.is_allowed(path))
+    })
+    .await
+    .map_err(|_| "无法读取工作区内容")?
 }
 
 // Desktop only needs the offline inspection. Keep the mobile command, including
@@ -154,6 +182,7 @@ pub fn run() {
         native_review::native_review_owner,
         native_workspace_stat::native_workspace_stat,
         native_workspace_media,
+        native_workspace_markdown,
         mobile_git::mobile_git,
     ]);
     #[cfg(all(desktop, feature = "mac-app-store"))]
@@ -161,6 +190,7 @@ pub fn run() {
         open_blog_folder,
         native_workspace_status,
         native_workspace_media,
+        native_workspace_markdown,
         cnb_account::cnb_account_get,
         native_review::native_review_owner,
         native_workspace_stat::native_workspace_stat,
@@ -170,6 +200,7 @@ pub fn run() {
         open_blog_folder,
         native_workspace_status,
         native_workspace_media,
+        native_workspace_markdown,
         cnb_account::cnb_account_get,
         native_review::native_review_owner,
         native_workspace_stat::native_workspace_stat,

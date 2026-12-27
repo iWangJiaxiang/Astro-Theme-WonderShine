@@ -127,9 +127,11 @@ export class FileRepository implements Repository {
     return this.listFiles(path => this.read(path));
   }
   async listForSummary(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]> {
+    if (this.files.readMarkdown) return this.files.readMarkdown(false);
     return this.listFiles(path => this.readText(path));
   }
   async listContentForValidation() {
+    if (this.files.readMarkdown) return this.files.readMarkdown(true);
     const { paths, truncated } = await this.walk('content', path => path.endsWith('.md'), 20000, true);
     if (truncated) throw new StudioError(413, '仓库文件过多，请缩小工作区');
     return this.readFiles(paths, path => this.readDiscoveredText(path));

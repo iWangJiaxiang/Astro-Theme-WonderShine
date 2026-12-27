@@ -65,6 +65,31 @@ export async function connectNativeWorkspace(profile: WorkspaceProfile, token: s
   const reviews = { store: reviewStore, source: nativeReviewSource(root) };
   const credential = workspaceCredential(profile, grant || (token ? { token } : undefined));
   const localPath = profile.source === 'local' ? root : null;
+  // Only bulk read-only projections use this path. Opening an individual
+  // document and computing write revisions still take the snapshot locks.
+  files.readMarkdown = async validation => {
+    const options = { workspaceId: profile.id, localPath, validation };
+    const documents: { path: string; text: string }[] = [];
+    try {
+      const paths = await invoke<string[]>('native_workspace_markdown', { ...options, paths: null });
+      let offset = 0;
+      while (offset < paths.length) {
+        const batch = paths.slice(offset, offset + 64);
+        const texts = await invoke<(string | null)[]>('native_workspace_markdown', { ...options, paths: batch });
+        // The native reader can stop early to bound the response size.
+        if (!texts.length || texts.length > batch.length) throw new Error('无法读取工作区内容');
+        for (const text of texts) {
+          const path = paths[offset++];
+          if (text !== null) documents.push({ path, text });
+        }
+      }
+      return documents;
+    } catch (error) {
+      if (error === '文件超过编辑或预览限制' || error === '仓库文件过多，请缩小工作区') throw new StudioError(413, error);
+      if (error === '不允许读写符号链接') throw new StudioError(400, error);
+      throw new StudioError(500, '无法读取工作区内容');
+    }
+  };
   files.scanMedia = async () => {
     try { return await invoke<MediaScan>('native_workspace_media', { workspaceId: profile.id, localPath }); }
     catch { throw new StudioError(500, '无法读取媒体目录'); }
