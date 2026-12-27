@@ -5,12 +5,26 @@ import { languageDestinations, localeHome, t, taxonomyUrl } from './locale';
 import { pageAt, pageRoutes } from './route-index';
 import { articleReferences, cover, documentAuthors, taxonomyName } from './queries';
 import { canIndex } from './robots';
+import { socialDirectory, socialProfileUrl } from './social';
 import { pagePath, type Route } from './routes';
 import type { DataRecord, Site } from './types';
 
 function indexablePath(site: Site, path: string) {
   const target = pageAt(site, path);
   return Boolean(target && canIndex(site, target));
+}
+
+// A pasted absolute URL can point back to a page excluded from indexing.
+// Resolve the HTML and Markdown filenames against the same page policy.
+export function indexableLink(site: Site, url: URL): boolean {
+  if (url.origin !== new URL(site.config.base_url).origin) return true;
+  const path = url.pathname;
+  const target = pageAt(site, path);
+  if (target) return canIndex(site, target);
+  const directory = path.replace(/\/index\.(?:html|md)$/, '/');
+  if (directory !== path) return indexablePath(site, directory);
+  // Standalone files such as images and PDFs have no page route.
+  return /\.[^/]+$/.test(path);
 }
 
 export function searchAlternates(site: Site, route: Route) {
@@ -35,6 +49,45 @@ export function searchAlternates(site: Site, route: Route) {
   return links;
 }
 
+export function siteDescription(site: Site, lang: string, config: DataRecord): string {
+  const seo = lang === site.defaultLanguage ? config.extra.site.seo : site.config.extra?.locale?.[lang]?.site?.seo;
+  if (typeof seo === 'string' && seo) return seo;
+  return typeof config.description === 'string' ? config.description : '';
+}
+
+// Missing keeps the old about-page fallback. An explicit empty string hides it.
+export function authorBio(config: DataRecord): string | undefined {
+  const value = config.extra.site.author?.bio;
+  if (typeof value === 'string') return value.trim().replace(/\s+/g, ' ');
+}
+
+// The author has one identity across languages. Only link the profile if its
+// localized page is public and indexable, even when it has a custom path.
+export function siteAuthor(site: Site, lang: string, config: DataRecord) {
+  const name = typeof config.author === 'string' ? config.author.trim() : '';
+  if (!name) return;
+  const settings = config.extra.site.author ?? {};
+  const alias = typeof settings.alternate_name === 'string' ? settings.alternate_name.trim() : '';
+  const profile = pageRoutes(site).find(route => route.lang === lang && route.type === 'about' && canIndex(site, route));
+  const profiles = new Set<string>();
+  const directory = socialDirectory(config);
+  const accounts = directory
+    ? directory.links.filter(link => link?.author_profile === true).map(link => link.url)
+    : Array.isArray(settings.same_as) ? settings.same_as : [];
+  for (const value of accounts) {
+    const url = socialProfileUrl(value);
+    if (url && indexableLink(site, url)) profiles.add(url.href);
+  }
+  return {
+    '@type': 'Person',
+    '@id': new URL('/#person', site.config.base_url).href,
+    name,
+    alternateName: alias && alias !== name ? alias : undefined,
+    url: profile && new URL(profile.path, site.config.base_url).href,
+    sameAs: profiles.size ? [...profiles] : undefined,
+  };
+}
+
 export function pageMetadata(site: Site, route: Route, config: DataRecord, descriptionOverride?: string) {
   const { document, type, lang, path, page = 1 } = route;
   const absolute = (url: string) => new URL(url, config.base_url).href;
@@ -46,12 +99,13 @@ export function pageMetadata(site: Site, route: Route, config: DataRecord, descr
   const isThread = type === 'thread';
   const isPosting = isArticle || isThread;
   const siteSettings = config.extra.site;
-  const siteDescription = lang === site.defaultLanguage ? siteSettings.seo : site.config.extra?.locale?.[lang]?.site?.seo;
 
   const references = isThread && document
-    ? articleReferences(site, document, lang).filter(reference => !reference.chosen || indexablePath(site, reference.url))
+    ? articleReferences(site, document, lang).filter(reference =>
+        indexableLink(site, new URL(reference.url, canonical))
+      )
     : [];
-  let description = descriptionOverride || document?.description;
+  let description = descriptionOverride || document?.description || '';
   if (!description && document && (isPosting || type === 'topic')) {
     const text = excerptText(document) || references[0]?.title || '';
     // Bound generated snippets by grapheme count, including for English and emoji.
@@ -87,7 +141,7 @@ export function pageMetadata(site: Site, route: Route, config: DataRecord, descr
     }
     description = limitThreadText([heading, ...examples].join(' — '), 160, '');
   }
-  description ||= siteDescription || config.description || heading;
+  description ||= siteDescription(site, lang, config) || heading;
 
   const imagePath = document && cover(document, site, isArticle || type === 'collection-detail');
   const image = absolute(imagePath || siteSettings.logo);
@@ -128,9 +182,11 @@ export function structuredDataForPage(site: Site, route: Route, config: DataReco
     inLanguage: lang,
     isPartOf: indexablePath(site, home) ? website : undefined,
   };
+  const author = (isPosting || type === 'about' || type === 'collection-detail') && !document?.extra.reprint_url
+    ? siteAuthor(site, lang, config)
+    : undefined;
+  const byline = authors.map(name => author && name.trim() === author.name ? author : { '@type': 'Person', name });
   if (isPosting && document) {
-    const profile = pageRoutes(site).find(item => item.lang === lang && item.type === 'about' && canIndex(site, item));
-    const profileUrl = profile && absolute(profile.path);
     return {
       ...webPage,
       '@id': canonical + '#posting',
@@ -139,11 +195,7 @@ export function structuredDataForPage(site: Site, route: Route, config: DataReco
       headline: heading,
       datePublished: document.date,
       dateModified: document.updated || document.date,
-      author: authors.length ? authors.map(name => ({
-        '@type': 'Person',
-        name,
-        url: name === config.author ? profileUrl : undefined,
-      })) : undefined,
+      author: byline.length ? byline : undefined,
       publisher: {
         '@type': 'Organization',
         name: config.title,
@@ -155,17 +207,15 @@ export function structuredDataForPage(site: Site, route: Route, config: DataReco
       citation: references.length ? references.map(reference => absolute(reference.url)) : undefined,
     };
   }
-  if (type === 'about' && config.author) {
+  if (type === 'about' && author) {
     return {
       ...webPage,
       '@type': 'ProfilePage',
       dateCreated: document?.date,
       dateModified: document?.updated,
       mainEntity: {
-        '@type': 'Person',
-        name: config.author,
-        url: canonical,
-        description: config.description,
+        ...author,
+        description: (authorBio(config) ?? config.description) || undefined,
         image: absolute(siteSettings.author.avatar || siteSettings.logo),
       },
     };
@@ -175,7 +225,7 @@ export function structuredDataForPage(site: Site, route: Route, config: DataReco
       ...webPage,
       datePublished: document.date,
       dateModified: document.updated,
-      author: authors.length ? authors.map(name => ({ '@type': 'Person', name })) : undefined,
+      author: byline.length ? byline : undefined,
     };
   }
   return webPage;

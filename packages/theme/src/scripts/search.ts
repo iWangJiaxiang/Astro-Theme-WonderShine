@@ -79,8 +79,15 @@ function initSearch(dialog: HTMLDialogElement) {
     cancel(); query = input.value.trim(); page = targetPage;
     if (!query) { state('initial'); return; }
     state('loading');
-    try { const response = await session.run(query, page); if (response && dialog.open) render(response); }
-    catch { if (dialog.open) state('error'); }
+    try {
+      const response = await session.run(query, page);
+      if (response && dialog.open) {
+        render(response);
+        return response;
+      }
+    } catch {
+      if (dialog.open) state('error');
+    }
   }
   function changed() {
     cancel(); query = input.value.trim(); page = 0;
@@ -88,11 +95,16 @@ function initSearch(dialog: HTMLDialogElement) {
     state('loading');
     if (!composing) timer = setTimeout(() => { void search(); }, 300);
   }
+  function showDialog() {
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    oldOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialog.showModal();
+    input.focus();
+  }
   function open(selected = '') {
     if (dialog.open) return;
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    oldOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden';
-    dialog.showModal(); input.focus();
+    showDialog();
     if (selected) { input.value = selected.slice(0,512); void search(); }
     else if (input.value.trim()) { void search(); }
     else state('initial');
@@ -105,7 +117,18 @@ function initSearch(dialog: HTMLDialogElement) {
   input.addEventListener('input', changed);
   input.addEventListener('compositionstart', () => { composing = true; cancel(); });
   input.addEventListener('compositionend', () => { composing = false; changed(); });
-  form.addEventListener('submit', event => { event.preventDefault(); if (!composing) void search(); });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (event.agentInvoked) {
+      // A tool can submit the form while the dialog is closed. Share the
+      // visible search's cancellation and same-site result filtering.
+      if (!dialog.open) showDialog();
+      const results = search().then(response => response ?? { error: label('search_error') });
+      event.respondWith?.(results);
+    } else if (!composing) {
+      void search();
+    }
+  });
   clear.addEventListener('click', () => { input.value = ''; changed(); input.focus(); });
   retry.addEventListener('click', () => { input.focus(); void search(page); });
   previous.addEventListener('click', () => { input.focus(); void search(page - 1); });

@@ -1,0 +1,95 @@
+<defs>
+  <path id="lane" d="M-20 1010C532 899 1001 915 1320 827C1494 779 1408 765 1290 748C1486 755 1531 795 1423 845C1300 902 1225 946 1202 1010Z"/>
+  <path id="fence" d="M-10 860C516 842 1061 864 1328 802Q1450 773 1286 751"/>
+  <linearGradient id="sunlit-needles" x1=".31" x2=".66" y2=".86">
+    <stop stop-color="light-dark(#cee953, #467d80)"/>
+    <stop offset=".23" stop-color="light-dark(#7ec334, #326475)"/>
+    <stop offset=".53" stop-color="light-dark(#168457, #10435b)"/>
+    <stop offset="1" stop-color="light-dark(#054755, #0d203c)"/>
+  </linearGradient>
+  <g id="post">
+    <path fill="light-dark(#b5c8df, #4d679b)" stroke="#35547d" d="M-11 0-6-4H9L13 0V88H-10Z"/>
+    <path fill="white" d="M-10 1-6-3H8L3 1ZM-9 3H-5V88H-9Z"/>
+    <path fill="#475d8d" d="M4 3H12V88H4Z"/>
+    <path stroke="#303f5c" stroke-width="2" d="M-9 6H12M-9 33H12"/>
+  </g>
+  <g id="coastal-pine" fill="var(--bark, #0b3b6c)">
+    <defs>
+      <path id="pine-needles" fill="var(--needles, #0b3b6c)" d="M1 4Q-19 3-12-1q-19-11 5-3-24-16-4-6-16-20 7 2-17-25-3-10-2-17 5 5-1-27 4 0 6-24 4 1 10-21 4-3 12-21-1 6 21-16 4 0 21-10 3 2 17-4-9 4Z"/>
+      <g id="pine-branch">
+        <path d="M-15 3Q20-12 57-6L98-23 78-9 99-6 73-6 49 1 30 0 9 6Z"/>
+        <path fill="var(--twig, #236eaa)" d="m-9-10 23-2 9-10 15 7 24-7 20 4-17 10-45 5Z"/>
+        <use href="#pine-needles" transform="rotate(-31)"/>
+        <use href="#pine-needles" transform="translate(23 -4) rotate(-14) scale(1.2 1.1)"/>
+        <use href="#pine-needles" transform="translate(51 -5) rotate(21)"/>
+        <use href="#pine-needles" transform="translate(69 -10) rotate(-22) scale(.8)"/>
+        <use href="#pine-needles" transform="translate(90 -17) rotate(46)"/>
+        <use href="#pine-needles" transform="translate(78 -4) rotate(86) scale(.66)"/>
+        <use href="#pine-needles" transform="translate(45 -3) rotate(131) scale(.55)"/>
+        <use href="#pine-needles" transform="translate(17 -3) rotate(140) scale(.54)"/>
+        <use href="#pine-needles" transform="translate(1 -15) rotate(-35) scale(.61)"/>
+        <use href="#pine-needles" transform="translate(35 -12) rotate(27) scale(.6)"/>
+        <use href="#pine-needles" transform="translate(56 1) rotate(95) scale(.5)"/>
+        <path fill="var(--twig, #236eaa)" d="M4-8l22 2-13-7 10 3-2-8 9 12 5-8-1 8 20-3-9 5-12 1 18-3-5 3 22-5L40-1l-6-2-9 3-9-2Z"/>
+      </g>
+      <g id="pine-sprig">
+        <path d="m0 0 14 17 14 4 25 2-26 1-15-5Z"/>
+        <use href="#pine-needles" transform="translate(28 23) rotate(156) scale(.42)"/>
+        <use href="#pine-needles" transform="translate(48 22) rotate(62) scale(.6 .75)"/>
+      </g>
+    </defs>
+    <path d="M-55 875Q-41 735 14 647L-16 642 4 637 18 643 22 627Q60 545 33 468L29 443-5 458 31 434 55 399 22 363 61 378 166 400 73 404 50 437 65 469 106 447 73 397 88 405 114 443 148 439 194 454 259 437 201 460 126 452 99 460 68 486Q81 524 79 563L142 552 203 578 311 552 214 587 315 642 412 648 326 652 230 618 160 607 103 650 64 692Q66 755 32 872H1Q54 741 54 687L119 625 53 666Q2 738 4 870ZM63 627L121 606 141 594 96 571 80 580ZM114 569L152 590 193 584 140 561Z" fill-rule="evenodd"/>
+    <path fill="var(--bark-light, #15588f)" d="m5 808 9-78-14 28 42-112-4 38 24-126-7 73 20-62-8-60-10 34-18-67 8 71-17 97-54 102-6 76ZM78 656l52-34 36-28 31-5-44 17Z"/>
+    <path stroke="var(--bark-edge, #85bce2)" stroke-width="2" fill="none" d="M2 768l18-71-3 24 15-48m23-44 12-42m-23 20 10-33-3 26 5-18M8 702l22-45m18-188-5-27 6 8-3-19m25 43 16-10M19 823l25-62-2 15 15-56m2-1 2-26 36-39m-64-24-3 12m11-19-2 11"/>
+    <path d="m101 626 16 10 60 4-63 3-20-11M59 463 35 434 2 446l44-5M3 830l6-64 18-57-7 54m-2-36 24-36 17-48-25 41ZM145 600l-14-30-6 8m-22-151-20-9-25 8 24-13Z"/>
+    <use href="#pine-needles" transform="translate(135 639) rotate(30) scale(.55)"/>
+    <use href="#pine-needles" transform="translate(152 640) rotate(65) scale(.6)"/>
+    <use href="#pine-branch" transform="translate(66 530) rotate(-11) scale(.63)"/>
+    <path d="M93 638 50 665 4 785 43 677 24 715 46 654Zm31-16 20-25 67-24-60 28ZM29 411 66 400 37 440Z"/>
+    <use href="#pine-needles" transform="translate(119 389) scale(.65 .82)"/>
+    <use href="#pine-sprig" x="137" y="450"/>
+    <use href="#pine-sprig" x="202" y="455"/>
+    <use href="#pine-sprig" x="93" y="647"/>
+    <use href="#pine-sprig" x="195" y="609"/>
+    <use href="#pine-sprig" x="256" y="623"/>
+    <use href="#pine-branch" transform="translate(-37 353) rotate(-1)"/>
+    <use href="#pine-branch" transform="translate(-10 369) rotate(10)"/>
+    <use href="#pine-branch" transform="translate(58 389) rotate(12) scale(1.3)"/>
+    <use href="#pine-branch" transform="translate(118 415) rotate(22)"/>
+    <use href="#pine-branch" transform="translate(194 444) rotate(-2)"/>
+    <use href="#pine-branch" transform="translate(-54 450) rotate(-14)"/>
+    <use href="#pine-branch" transform="translate(-14 508) rotate(5)"/>
+    <use href="#pine-branch" transform="translate(62 524) rotate(14) scale(1.27)"/>
+    <use href="#pine-branch" transform="translate(130 551) rotate(28)"/>
+    <use href="#pine-branch" transform="translate(174 564) rotate(2)"/>
+    <use href="#pine-branch" transform="translate(246 563) rotate(1) scale(1.2)"/>
+    <use href="#pine-branch" transform="translate(210 594) rotate(23)"/>
+    <use href="#pine-branch" transform="translate(281 628) rotate(16)"/>
+    <use href="#pine-branch" transform="translate(357 649) scale(.88)"/>
+    <use href="#pine-branch" transform="translate(-52 600) rotate(-29)"/>
+  </g>
+  <g id="bicycle" fill="none" stroke="#162b46" stroke-linejoin="round" stroke-linecap="round">
+    <g id="bike-wheel" transform="translate(45 114)">
+      <circle r="41" stroke-width="5"/>
+      <circle r="38" stroke="white" stroke-width="2"/>
+      <circle r="36"/>
+      <path stroke="#5478a0" stroke-width=".8" d="M-36 0H36M0-36V36M-11-34 11 34M-21-29 21 29M-29-21 29 21M-34-11 34 11M11-34-11 34M21-29-21 29M29-21-29 21M34-11-34 11"/>
+      <circle r="4" fill="#b5daff" stroke-width="3"/>
+    </g>
+    <use href="#bike-wheel" x="110"/>
+    <path d="M45 109H93a10 10 0 0 1 0 20L45 119a5 5 0 0 1 0-10Z" stroke-width="1.6"/>
+    <path d="M142 22Q93 26 74 57M158 22Q127 8 139 66"/>
+    <g stroke-width="5">
+      <path id="bike-frame" d="M45 114 73 57 133 48M45 114 93 119 139 66M93 119 64 29M155 114Q151 114 149 106L126 28 143 22"/>
+    </g>
+    <use href="#bike-frame" stroke="var(--frame-light, #b5daff)" stroke-width="1.8" transform="translate(-.6 -.6)"/>
+    <path fill="white" stroke-width="1.7" d="M91 103 86 87 87 84 86 81 91 79 92 82 95 83 100 100Z"/>
+    <path d="M89 96 98 93M69 51 73 50M135 63 140 61M130 46 135 44" stroke-width="3"/>
+    <path fill="#162b46" d="M48 25Q46 19 57 21L85 23Q90 27 81 27Q67 26 61 31Q53 33 48 25ZM158 24 166 17 171 19 173 37 169 38 165 25Z"/>
+    <path d="M143 22H157C169 23 170 42 152 45" stroke-width="6"/>
+    <path d="M144 20H157Q163 20 165 26M51 23 71 24" stroke="white" stroke-width="1.5"/>
+    <circle cx="93" cy="119" r="10" stroke-width="3"/>
+    <path d="M85 105 101 133M95 133H108M79 105H91" stroke-width="3.5"/>
+    <circle cx="93" cy="119" r="3" fill="white"/>
+  </g>
+</defs>

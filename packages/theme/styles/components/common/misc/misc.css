@@ -154,43 +154,6 @@ code:not([class]) {
   opacity: 1;
 }
 
-/* -------------------- 翻转效果 -------------------- */
-
-#flip-wrapper {
-    -webkit-perspective: 1000;
-    perspective: 1000;
-}
-
-#flip-content {
-    width: 100%;
-    height: 100%;
-    -webkit-transform-style: preserve-3d;
-    transform-style: preserve-3d;
-    transition: cubic-bezier(0, 0, 0, 1.29) 0.3s;
-}
-
-#flip-wrapper:hover #flip-content {
-    -webkit-transform: rotateY(180deg);
-    transform: rotateY(180deg);
-}
-
-.face {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    -webkit-backface-visibility: hidden;
-    backface-visibility: hidden;
-    background-size: 100%;
-}
-
-.back.face {
-    display: block;
-    -webkit-transform: rotateY(180deg);
-    transform: rotateY(180deg);
-    box-sizing: border-box;
-    background-size: 100%;
-}
-
 /* 页首卡片 */
 .author-content.author-content-item.essayPage {
     height: 19rem;

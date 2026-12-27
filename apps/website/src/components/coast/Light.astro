@@ -1,0 +1,36 @@
+<g transform="translate(1296 551)" pointer-events="none">
+  <defs>
+    <linearGradient id="sweep" x1="0" x2="1">
+      <stop stop-color="#ffeab3" stop-opacity="0"/>
+      <stop offset=".25" stop-color="#fff9db" stop-opacity=".38"/>
+      <stop offset=".88" stop-color="#fffde7" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#fffde1"/>
+    </linearGradient>
+    <radialGradient id="light-halo">
+      <stop stop-color="#fffde8"/>
+      <stop offset=".23" stop-color="#ffea97" stop-opacity=".78"/>
+      <stop offset=".64" stop-color="#fffffa" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g opacity="0">
+    <animate attributeName="opacity" begin="2.51s" dur="10.4s" repeatCount="indefinite"
+      values="0;1;.79;.6;0;0" keyTimes="0;.027;.088;.15;.246;1"/>
+    <!-- Sweep the full sky once on arrival. Subsequent flashes stay at the lantern. -->
+    <g id="beacon-beam" fill="url(#sweep)">
+      <set attributeName="display" to="none" begin="5.11s" fill="freeze"/>
+      <animateTransform attributeName="transform" type="rotate" values="4;-8;-20;-38"
+         keyTimes="0;.332;.616;1" begin="2.51s" dur="2.6s" fill="freeze"/>
+      <path d="M0-4-1220-110V123L0 4Z" opacity=".63"/>
+      <path d="M0-2-1190-63V60L0 2Z" opacity=".65"/>
+      <path d="M0-2-1050 0-1000 13Z" fill="white" opacity=".64"/>
+    </g>
+    <circle r="126" fill="url(#light-halo)"/>
+    <g fill="white">
+      <animateTransform attributeName="transform" type="scale" values=".1;1.24;.62;.92;.22;0" keyTimes="0;.04;.076;.15;.225;1" begin="2.51s" dur="10.4s" repeatCount="indefinite"/>
+      <path d="M0-56Q3-5 15-4L95 0 15 3Q2 5 0 54Q-2 5-16 4L-95 0-16-3Q-2-5 0-56Z"/>
+      <circle r="10"/>
+    </g>
+  </g>
+  <circle r="2.6" fill="#fffbd4"/>
+</g>

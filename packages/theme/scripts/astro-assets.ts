@@ -5,6 +5,8 @@ import { copyBrowserAssets } from './browser-assets';
 import { readSiteIndex, siteSettings, localeConfig } from '../src/lib/content';
 import { saveBuildIndex } from '../src/lib/build-index';
 import { articleList, articleListPath } from '../src/lib/queries';
+import { ardPath } from '../src/lib/geo-paths';
+import { robotsPaths } from '../src/lib/robots';
 import type { Site } from '../src/lib/types';
 import { prepareResponsiveImages, publishImageManifest } from './responsive-images';
 
@@ -101,9 +103,15 @@ export async function prepareAssets(root: string, destination: string, options: 
     for (const source of sources) {
       if ((await optionalSourceStat(source))?.isDirectory()) {
         const uploads = path.join(root, 'public/uploads');
-        await fs.cp(source, staging, { recursive: true, filter: async file =>
-          !(options.server && file === uploads) &&
-          !path.basename(file).startsWith('.') && !(await fs.lstat(file)).isSymbolicLink() });
+        const manifest = path.join(source, ardPath);
+        const wellKnown = path.dirname(manifest);
+        await fs.cp(source, staging, { recursive: true, filter: async file => {
+          if (options.server && file === uploads) return false;
+          // Only the authored ARD manifest may pass through this hidden directory.
+          if (file === wellKnown) return (await fs.lstat(file)).isDirectory();
+          if (path.dirname(file) === wellKnown) return file === manifest && (await fs.lstat(file)).isFile();
+          return !path.basename(file).startsWith('.') && !(await fs.lstat(file)).isSymbolicLink();
+        } });
       }
     }
     for (const asset of site.assets) {
@@ -111,6 +119,11 @@ export async function prepareAssets(root: string, destination: string, options: 
       if (!target.startsWith(staging + path.sep)) throw new Error(`Unsafe asset path: ${asset.path}`);
       await fs.mkdir(path.dirname(target), { recursive: true });
       await fs.copyFile(asset.source, target);
+    }
+    for (const url of robotsPaths) {
+      if ((await optionalSourceStat(path.join(staging, url)))?.isFile()) {
+        console.warn(`[WonderShine] A custom file overrides ${url}. Check its crawl and AI training rules separately.`);
+      }
     }
     // Keep the full list of post URLs out of every static page.
     if (index) {

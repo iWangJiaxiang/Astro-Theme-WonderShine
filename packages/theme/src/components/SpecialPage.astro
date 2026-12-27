@@ -35,6 +35,20 @@ type === 'wechat' ? <>
 </main>}
 <style is:global>
   .wechatOA .progressive-content.loaded{opacity:1;position:static}
-  .wechatOA picture.qrcode{display:block}
+  .wechatOA .wechat {
+    max-width: calc(100% - 32px);
+    overflow-wrap: anywhere;
+  }
+  .wechatOA picture.qrcode {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+  @media (max-width: 359px) {
+    .wechatOA .wechat-card {
+      padding-inline: 16px;
+    }
+  }
   .wechatOA img.wechatOA-head{object-fit:cover;display:block}
 </style>

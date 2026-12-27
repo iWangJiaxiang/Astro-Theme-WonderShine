@@ -1,14 +1,15 @@
 import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { lookup } from 'mrmime';
-import { walk } from '../src/lib/content';
+import { hasStaticFile, walk } from '../src/lib/content';
 import { feeds, referenceExcerpt, renderFeed } from '../src/lib/feeds';
+import { geoFiles } from '../src/lib/geo';
 import { escapeHtml } from '../src/lib/escape-html';
 import { visibleFolder } from '../src/components/collection/data';
 import { localeHome } from '../src/lib/locale';
 import { activeMilliseconds, activityIndex, articleList, articleListPath, articleNeighbors, hasMathMarkup, plain } from '../src/lib/queries';
 import { pageRoutes } from '../src/lib/route-index';
-import { renderRobots } from '../src/lib/robots';
+import { renderRobots, robotsPaths } from '../src/lib/robots';
 import { renderSitemap } from '../src/lib/sitemap';
 import type { Publication } from '../src/runtime/reader';
 import type { ContentAsset, Document, Site } from '../src/lib/types';
@@ -149,9 +150,13 @@ function routeHashes(site: Site, snapshot: Publication) {
 
 function generatedFiles(site: Site) {
   const robots = renderRobots(site, pageRoutes(site));
-  const files: [string, string][] = [
-    ['/sitemap.xml', renderSitemap(site)], ['/robots.txt', robots], ['/robot.txt', robots],
-  ];
+  const files: [string, string][] = [['/sitemap.xml', renderSitemap(site)]];
+  for (const url of robotsPaths) {
+    // Static overrides ship with the server. Bundled files are uploaded below.
+    if (site.assets.some(asset => asset.path === url) || hasStaticFile(site.root, url)) continue;
+    files.push([url, robots]);
+  }
+  for (const file of geoFiles(site)) files.push(file);
   for (const feed of feeds(site)) {
     // Stable Atom timestamps keep unchanged feeds byte-identical on retry.
     const updated = feed.items.reduce((latest, item) => Math.max(latest, activeMilliseconds(item)), 0);
@@ -243,7 +248,7 @@ export async function publishSite({ root = process.cwd(), store, invalidate, isC
   }
   for (const [url, contents] of generatedFiles(site)) {
     const key = 'files/' + digest(contents);
-    addFile(url, key);
+    addFile(url, key, url.endsWith('.md') ? 'text/markdown; charset=utf-8' : undefined);
     queue(key, contents);
   }
 

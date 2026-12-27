@@ -415,6 +415,40 @@
     background-color: var(--wjx-main);
     background-blend-mode: soft-light;
 }
+
+/* When the sidebar collapses, keep just the subscription link below the posts. */
+@media (max-width: 1200px) {
+    #home_top + #content-inner:has(#card-wechat) {
+        flex-direction: column;
+    }
+
+    html:not(.hide-aside) #home_top + #content-inner > #aside-content:has(#card-wechat) {
+        display: block;
+        width: 100%;
+        order: 3;
+    }
+
+    #home_top + #content-inner #aside-content .sticky_layout {
+        position: static;
+        margin-top: 0;
+    }
+
+    #home_top + #content-inner #aside-content .card-widget:not(#card-wechat) {
+        display: none;
+    }
+
+    #home_top + #content-inner #aside-content #card-wechat {
+        display: flex;
+        margin-top: 1rem;
+    }
+}
+
+@media (min-width: 900px) and (max-width: 1200px) {
+    #home_top + #content-inner > #aside-content {
+        padding-inline: 0;
+    }
+}
+
 @media (max-width: 768px) {
     .home-highlights {
         --hero-height: clamp(213px, 52vw, 295px);

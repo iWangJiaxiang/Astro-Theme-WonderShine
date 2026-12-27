@@ -710,32 +710,78 @@ li.card-archive-list-item {
 /* -------------------- 微信公众号 -------------------- */
 
 #aside-content .card-widget#card-wechat {
-    background: #07C160;
     display: flex;
-    justify-content: center;
-    align-content: center;
-    padding: 0;
-    cursor: pointer;
+    align-items: center;
+    gap: 7px;
+    min-height: 58px;
+    padding: 10px 23px 10px 20px;
     border: none;
-    height: 110px;
+    color: #fff;
+    background: linear-gradient(123deg, #a2d65f, #57aa2d);
 }
 
-#aside-content .card-widget#card-wechat img {
-    max-height: 110px;
-    object-fit: cover;
+[data-theme="dark"] #aside-content .card-widget#card-wechat {
+    background: linear-gradient(123deg, #75ac3d, #3c8c23);
+}
+
+@media (prefers-contrast: more) {
+    html[data-theme] #aside-content .card-widget#card-wechat {
+        background: #28651f;
+    }
+}
+
+#aside-content .card-widget ~ #card-wechat,
+#aside-content .card-widget ~ .sticky_layout > #card-wechat:first-child,
+#aside-content #card-wechat + .card-widget {
+    margin-top: 10px;
+}
+
+#aside-content .sticky_layout:has(> #card-wechat:first-child),
+#aside-content .sticky_layout > #card-wechat:first-child {
+    margin-top: 0;
+}
+
+#card-wechat i {
+    flex: none;
+    font-size: 32px;
+    line-height: 1;
+}
+
+#card-wechat span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.35;
+    letter-spacing: -0.4px;
+    -webkit-text-stroke: 0.35px;
+}
+
+#card-wechat .icon-arrow-right {
+    display: grid;
+    place-items: center;
+    margin-left: auto;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 16%);
+    font-size: 19px;
+}
+
+#card-wechat:hover .icon-arrow-right,
+#card-wechat:focus-visible .icon-arrow-right {
+    background: rgb(255 255 255 / 30%);
+}
+
+#card-wechat:focus-visible {
+    outline: 3px solid var(--wjx-main);
+    outline-offset: 2px;
 }
 
 .friend-link {
     display: flex;
     justify-content: center;
     align-content: center;
-}
-
-#flip-wrapper {
-    position: relative;
-    width: 235px;
-    height: 110px;
-    z-index: 1;
 }
 
 span.post-meta-wechat {

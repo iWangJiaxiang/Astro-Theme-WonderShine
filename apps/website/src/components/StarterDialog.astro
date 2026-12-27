@@ -1,0 +1,200 @@
+---
+import { docsRoot, repository } from '../../../public-sites.mjs';
+import Icon from './Icon.astro';
+---
+<dialog id="start" aria-labelledby="starter-title">
+  <div class="panel">
+    <div class="row">
+      <h2 id="starter-title">博客建站包</h2>
+      <button class="close" type="button" aria-label="关闭"><Icon name="close" /></button>
+    </div>
+
+    <form id="starter-form" method="dialog" autocomplete="off" data-repository={repository}>
+      <fieldset>
+        <label for="site-name">博客名称</label>
+        <input id="site-name" type="text" maxlength="60" placeholder="我的博客" />
+        <label class="row include">
+          <input type="checkbox" id="include-drafts" />
+          将试写的文章和动态存为草稿
+        </label>
+        <div class="row download">
+          <button class="action" type="submit"><Icon name="download" /> 下载建站包</button>
+          <a class="text-link" href={repository + '/tree/main/examples/starter'} target="_blank" rel="noopener">
+            Starter 源码 <Icon name="external" />
+          </a>
+        </div>
+      </fieldset>
+      <p class="note" id="starter-status" role="status"></p>
+    </form>
+
+    <h3>在本地预览</h3>
+    <p>需要 Node.js 22.23.4+ 和 npm。以下命令在解压后的博客根目录运行。</p>
+    <div class="row command-line">
+      <pre id="commands">{'npm install\nnpm run dev'}</pre>
+      <button class="text-button" type="button" id="copy" aria-live="polite">复制命令</button>
+    </div>
+    <p class="note">建站包使用预发行版主题。默认语言为英语，中文示例位于 <code>/zh-CN/</code>。</p>
+    <a class="text-link" href={docsRoot + 'deployment/#静态博客'} target="_blank" rel="noopener">
+      部署指南 <Icon name="external" />
+    </a>
+  </div>
+</dialog>
+
+<script>
+  import { changedDrafts, readDrafts, validateDrafts } from '../notebook';
+
+  const dialog = document.querySelector<HTMLDialogElement>('#start')!;
+  const form = dialog.querySelector<HTMLFormElement>('#starter-form')!;
+  const fields = form.querySelector('fieldset')!;
+  const siteName = form.querySelector<HTMLInputElement>('#site-name')!;
+  const includeDrafts = form.querySelector<HTMLInputElement>('#include-drafts')!;
+  const status = form.querySelector<HTMLElement>('#starter-status')!;
+  const commands = dialog.querySelector<HTMLElement>('#commands')!;
+  const copy = dialog.querySelector<HTMLButtonElement>('#copy')!;
+  let session = 0;
+
+  if (typeof dialog.showModal === 'function') {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-start]')) {
+      link.setAttribute('aria-haspopup', 'dialog');
+      link.setAttribute('aria-controls', dialog.id);
+      link.addEventListener('click', event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        session++;
+        fields.disabled = false;
+        includeDrafts.checked = changedDrafts();
+        status.textContent = '';
+        dialog.showModal();
+      });
+    }
+  }
+
+  dialog.querySelector('.close')!.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
+  form.addEventListener('input', () => { status.textContent = ''; });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (fields.disabled) return;
+    const name = siteName.value.trim() || siteName.placeholder;
+    const drafts = includeDrafts.checked ? readDrafts() : undefined;
+    if (drafts && Object.values(drafts).some(value => !value.trim())) {
+      dialog.close();
+      validateDrafts();
+      return;
+    }
+    // A slow import must not download old drafts after the dialog is reopened.
+    const submittedSession = session;
+    fields.disabled = true;
+    status.textContent = '正在准备建站包…';
+    try {
+      const { downloadStarter } = await import('../starter');
+      if (!dialog.open || submittedSession !== session) return;
+      downloadStarter(name, form.dataset.repository!, drafts);
+      status.textContent = drafts
+        ? '已生成 my-blog.zip。两份草稿的路径见 README.md。'
+        : '已生成 my-blog.zip，未包含试写草稿。';
+    } catch {
+      if (submittedSession === session) {
+        status.textContent = '生成失败。请检查网络，或从 Starter 源码获取模板。';
+      }
+    } finally {
+      if (submittedSession === session) fields.disabled = false;
+    }
+  });
+
+  let copyTimer: number;
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(commands.textContent!);
+      copy.textContent = '已复制';
+    } catch {
+      window.getSelection()?.selectAllChildren(commands);
+      copy.textContent = '请手动复制';
+    }
+    window.clearTimeout(copyTimer);
+    copyTimer = window.setTimeout(() => { copy.textContent = '复制命令'; }, 2400);
+  });
+</script>
+
+<style>
+  dialog {
+    width: min(33rem, 100% - 1.75rem);
+    max-width: none;
+    max-height: 90vh;
+    max-height: 90dvh;
+    margin: auto;
+    border-radius: 1.25rem;
+    background: var(--sheet);
+    color: var(--ink);
+    box-shadow: 0 1.8rem 5.6rem #08264a3d;
+  }
+  dialog:not([open]) { display: none; }
+  dialog::backdrop { background: #072a4a70; }
+  .panel { padding: clamp(1.25rem, 4vw, 2.25rem); }
+  .row { justify-content: space-between; gap: .75rem; }
+  h2 { font-size: clamp(1.5rem, 4vw, 1.875rem); }
+  h3 { margin: 1.25rem 0 .375rem; font-size: 1.125rem; font-weight: 650; }
+  .close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -.5rem;
+    border-radius: 50%;
+  }
+  .close:hover { background: var(--wash); }
+  form { padding: 1rem 0 1.375rem; border-bottom: 1px solid var(--rule); }
+  fieldset { min-width: 0; }
+  label { font-weight: 600; }
+  #site-name {
+    display: block;
+    width: 100%;
+    margin-top: .375rem;
+    padding: .5rem .75rem;
+    border: 1px solid var(--rule);
+    border-radius: .5rem;
+    background: var(--paper);
+  }
+  #site-name::placeholder { color: var(--muted); }
+  .include {
+    justify-content: flex-start;
+    gap: .5rem;
+    min-height: 44px;
+    margin: .375rem 0 .875rem;
+    font-size: .9375rem;
+    font-weight: 450;
+    cursor: pointer;
+  }
+  #include-drafts { flex: none; width: 18px; height: 18px; accent-color: var(--link); }
+  .download { flex-wrap: wrap; }
+  .action:disabled { opacity: .7; cursor: wait; }
+  #starter-status { color: var(--link); }
+  #starter-status:empty { margin-top: 0; }
+  .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    gap: .2rem;
+    font-size: .9375rem;
+    font-weight: 550;
+  }
+  code { font-size: .925em; }
+  .command-line {
+    flex-wrap: wrap;
+    margin-top: .75rem;
+    padding: .75rem .875rem;
+    border: 1px solid var(--rule);
+    border-radius: .625rem;
+    background: var(--wash);
+    font-size: .875rem;
+  }
+  @media (max-width: 420px) {
+    form { padding: .75rem 0 1rem; }
+    .include, .text-link { font-size: .875rem; }
+    .action { font-size: .9375rem; padding-inline: .875rem; }
+    h3 { margin-top: .875rem; }
+  }
+</style>

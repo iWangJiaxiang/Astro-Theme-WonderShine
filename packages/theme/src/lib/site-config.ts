@@ -37,6 +37,16 @@ export function localeConfig(site: Pick<Site, 'config'>, lang: string): DataReco
   return localizedSettings(site.config, lang).data;
 }
 
+export function publicProfileUrl(value: unknown): URL | undefined {
+  if (typeof value !== 'string' || !/^https?:\/\/\S+$/i.test(value.trim())) return;
+  try {
+    const url = new URL(value);
+    if (!url.username && !url.password) return url;
+  } catch {
+    // Older sites can contain invalid profile links. Skip them during rendering.
+  }
+}
+
 export function paginationSize(value: unknown, source: string): number {
   if (value == null) return 0;
   const size = typeof value === 'string' && value.trim() ? Number(value) : value;

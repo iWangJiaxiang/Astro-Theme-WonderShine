@@ -47,6 +47,16 @@ export function localizeConfig(site: Site, lang: string): Dictionary {
 export function localizeData(site: Site, lang: string): Dictionary {
   return site.localizedData?.[lang] || mergeData(site.data || {}, readToml(resolve(site.root || '.',`data.${lang}.toml`)));
 }
+
+// Older on-demand revisions keep their own copy of the translation catalog.
+const legacyThemeLabels = new Map([
+  ['jump_page_number', 'jump_page'],
+  ['jump_page_tool', 'jump_page'],
+  ['search_keywords', 'search_input'],
+  ['search_tool', 'ui_search_this_site'],
+  ['navigation_shortcuts', 'navigation'],
+]);
+
 export function t(key: string, lang: string, site?: Site, kind = 'theme', count?: number): string {
   const config = site?.config || {};
   const form = count === 1 ? key + '_one' : key;
@@ -65,8 +75,21 @@ export function t(key: string, lang: string, site?: Site, kind = 'theme', count?
     const label = custom[code]?.[form] ?? custom[code]?.[key] ?? bundled[code]?.[form] ?? bundled[code]?.[key];
     if (label != null) return String(label);
   }
+  if (site?.publication && kind === 'theme') {
+    const previousLabel = legacyThemeLabels.get(key);
+    if (previousLabel) return t(previousLabel, lang, site);
+  }
   return key;
 }
+export function aiTranslationLabel(document: Document, lang: string, site: Site) {
+  const unreviewed = document.extra.ai_translation === true && document.extra.translation_reviewed === false;
+  const label = t('ai_translation', lang, site, 'activity');
+  const text = unreviewed
+    ? t('ai_translation_unreviewed', lang, site, 'activity').replace('{label}', () => label)
+    : label;
+  return { text, unreviewed };
+}
+
 export function languageName(code: string, site?: Site): string {
   return site?.config.extra?.i18n?.language_names?.[code] ||
     (code.startsWith('zh') ? '中文' : code.startsWith('en') ? 'English' : code);

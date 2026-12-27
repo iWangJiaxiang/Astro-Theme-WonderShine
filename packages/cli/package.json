@@ -1,12 +1,12 @@
 {
   "name": "@wondershine/cli",
-  "version": "1.0.1-canary.51892065096",
+  "version": "1.0.1-canary.52068313110",
   "description": "Build and verify a WonderShine site using its installed theme",
   "type": "module",
   "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",
-    "url": "https://github.com/iWangJiaxiang/Astro-Theme-WonderShine.git",
+    "url": "https://github.com/iWangJiaxiang/WonderShine.git",
     "directory": "packages/cli"
   },
   "publishConfig": {

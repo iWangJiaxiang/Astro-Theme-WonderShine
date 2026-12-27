@@ -1,27 +1,34 @@
 # 独立部署
 
-部署前先完成 [从零搭建](getting-started.md) 或 [Zola 迁移](migration.md)，确认独立站点能在本机构建。
-
-默认使用静态博客。希望发文时跳过全站构建，可以选择[按需渲染与 EdgeOne 部署](on-demand.md)。
+博客默认生成静态文件。想把发文和站点部署分开，可以选[按需渲染](on-demand.md)。两种方式都能直接编辑 Markdown，只有自建 Web 编辑器才需要部署 [Studio 服务](#creator-studio)。
 
 ## 静态博客
 
-在独立站点目录运行 `npm ci && npm run build`，部署 `dist/`。可用任意静态托管，不依赖 Zola 或运行中的 Node.js 网站服务器。Demo 的 CI 只构建和验证，不会自动发布到个人站点。
+把 `config.toml` 的 `base_url` 设为正式域名，在博客根目录运行以下命令。
+
+```sh
+npm ci
+npm run build
+```
+
+将托管平台的发布目录设为 `dist/`，或由 CI 直接上传该目录的内容，无需单独的静态分支。`public/` 存放源文件，从 Zola [迁移](migration.md)后也要保留。
+
+首次上线后，检查首页、文章和动态的链接，再[核对订阅、站点地图和抓取规则](reader-access.md#核对发布结果)。以后每次更新内容都要重新构建并部署。
 
 ### 初始化博客 CI
 
-如果已安装的 CLI 支持 `ci init`，在博客根目录运行 `npx wondershine ci init --platform github` 即可生成 GitHub Actions 配置。其他平台、运行条件和已有流水线的接入方法见[为博客配置多平台 CI](blog-ci.md)。模板只负责构建和检查，部署步骤由博客自行配置。
+博客安装配套 CLI 后，在根目录执行 `npx wondershine ci init --platform github` 生成 GitHub Actions 配置。[CI 模板](blog-ci.md)只负责构建和检查，需另加部署步骤。
 
 ### 发布前检查
 
-装有 `@wondershine/cli` 的 Starter 可在 GitHub Actions、CNB 或其他流水线中使用同一组命令。先提交站点的 `package.json` 和 `package-lock.json`，再在博客根目录运行以下命令。
+使用带 `@wondershine/cli` 的 [Starter](getting-started.md) 时，可将构建和检查合并为一步。
 
 ```sh
 npm ci
 npm run verify
 ```
 
-`verify` 用站点安装的 Astro 构建，再用站点安装的主题读取配置与内容。命令成功后即可部署 `dist/`。如果流水线已有构建步骤，在它后面加 `npm run check:site` 即可，无需重复构建。原先的 `npm run check` 仍执行 Astro 源码检查。
+`verify` 使用博客安装的 Astro 和主题。已有构建步骤时，在其后运行 `npm run check:site` 即可。`npm run check` 仍用于 Astro 源码检查。
 
 | CLI 命令 | 用途 |
 | --- | --- |
@@ -29,41 +36,52 @@ npm run verify
 | `wondershine check` | 检查已有产物 |
 | `wondershine verify` | 先构建再检查，任一步失败均返回非零退出码 |
 
-从其他目录调用时可以加 `--root ./my-blog`。自定义输出目录可用 `--out-dir ./public-build` 或环境变量 `ASTRO_OUT_DIR` 指定，相对路径以站点根目录为准。输出目录应专用于构建，避免包含源文件。
+`--root ./my-blog` 指定站点根目录。`--out-dir ./public-build` 或 `ASTRO_OUT_DIR` 指定产物目录，相对路径以站点根目录为准。产物目录与源码分开。
 
-检查范围包括各语言的实际页面、分页和重定向、标题与规范网址、站内链接和锚点、图片及附件、已启用的订阅和站点地图。某种语言没有动态时，不要求存在动态详情页。若导航或正文仍链接已删除的内容，错误输出会给出来源页面和目标地址。外部服务、历史网址清单和站点自定义兼容规则由站点自行检查。需要程序化调用时参阅 [CLI 的 Node.js API](../packages/cli/README.md)。
+检查覆盖各语言的页面、分页、重定向、标题、规范网址、站内链接、锚点、资源、订阅源和站点地图。失效链接会标明来源页和目标地址。历史 URL、自定义兼容规则和外部服务需另行验证。参见 [CLI 的 Node.js API](../packages/cli/README.md)。
+
+开启 [GEO](configuration.md#生成式引擎优化geo) 时，配套的 CLI 会检查有可索引页面的各语言目录和全文文件是否存在且非空。页面声明的 Markdown 链接也会随站内链接检查。旧版主题没有提供 GEO 清单时，CLI 会跳过目录和全文检查。
+
+配套的 CLI 还会将主题生成的 `/robots.txt` 和 `/robot.txt` 与当前[抓取许可](configuration.md#抓取许可)对照，能发现改过开关后尚未重新构建的旧规则。手写文件只检查是否存在。托管平台可能另行提供 `/robots.txt`，发布后请再核对线上内容。
 
 ### 用 Studio 选择主题版本
 
-在 Studio 的「主题维护 → 主题版本」选择「最新」(`latest`)、「预览」(`next`) 或「开发」(`canary`)，然后保存。Studio 查询 npm，将具体版本写入博客 `package.json` 的 `dependencies["@wondershine/theme"]`，并同步已有的 npm v3 锁文件。如果目标版本增删了依赖、更改了 Astro 版本要求，或现有锁文件格式不支持直接更新，Studio 会保留原有依赖文件并保存更新请求。可以继续本地编辑和同步。部署流水线可按下文运行 `npm run theme:update` 解析依赖。手动管理的站点请按[主题升级说明](upgrading.md)安装目标版本，并提交清单和锁文件。渠道和固定偏好保存在 `config.toml`。开启「固定版本」时可以填写已发布的版本号，留空则固定到该渠道的当前版本。
+「主题维护 → 主题版本」支持「最新」`latest`、「预览」`next` 和「开发」`canary`。渠道和固定版本偏好保存在 `config.toml`。开启「固定版本」时，留空表示锁定该渠道当前版本。
 
-「检查更新」可以比较仓库版本和 npm 渠道版本。点击「更新到此版本」后，Studio 保存新版本。在线 Git 模式会推送。支持同步的持久工作区会在主题维护页提交修改并同步当前分支，日志显示每一步的结果。推送失败后可以在原页重试同步。本地目录仍需自行提交并推送。普通 `npm ci` 安装仓库锁定的版本。
+Studio 将具体版本写入 `package.json` 的 `dependencies["@wondershine/theme"]`，并同步 npm v3 锁文件。如果依赖项、Astro 版本要求或锁文件格式不允许直接更新，Studio 只记录更新请求，原依赖文件保持不变。此时需在流水线运行 `npm run theme:update` 或[手动升级](upgrading.md)。
 
-要在每次流水线启动时跟随渠道，可使用 Starter 提供的 `npm run theme:update`。已有站点可复制 [theme-channel.mjs](../examples/starter/scripts/theme-channel.mjs)，将该 npm 命令设为 `node scripts/theme-channel.mjs --write-lock`。流水线先用 `npm ci` 安装已提交的依赖，再运行更新命令。关闭固定版本时会查询所选渠道，开启时直接使用保存的版本。只有依赖清单或锁文件发生变化时才需再次执行 `npm ci`，随后按原流程构建。需要记录实际部署版本的站点，可在构建和验证成功后提交这两个文件。手机上的 Studio 可以关闭。
+「检查更新」比较仓库版本与 npm 渠道版本。选择「更新到此版本」后，在线 Git 模式直接推送，持久工作区提交并同步当前分支。本地目录需自行提交和推送。同步失败可在原页重试。
 
-如已使用旧的 `prebuild` 钩子，改用上述流水线步骤时请移除重复调用，保留其他构建步骤。使用本地源码包的站点可按[安装说明](npm-releases.md#选择安装渠道)切换为独立 npm 依赖。
+直接用 `npm ci` 部署会保留锁定版本。若要跟随渠道，再使用 Starter 的 `theme:update` 脚本。未配置 `extra.theme.channel` 时默认跟随 `latest`，可能从预发行版退回[缺少部分功能的稳定版](upgrading.md#2-更新-npm-依赖)。旧站可复制 [theme-channel.mjs](../examples/starter/scripts/theme-channel.mjs)，将命令设为 `node scripts/theme-channel.mjs --write-lock`。
+
+1. 运行 `npm ci` 安装仓库锁定的依赖。
+2. 运行 `npm run theme:update` 解析所选渠道或读取固定版本。
+3. 仅当依赖清单或锁文件变更时，再运行一次 `npm ci`。
+4. 构建并验证。如需记录实际部署版本，提交更新后的依赖清单和锁文件。
+
+移除旧 `prebuild` 中重复的更新调用。本地源码包可按[安装说明](npm-releases.md#选择安装渠道)切换为 npm 依赖。
 
 ## Creator Studio
 
-Studio 位于 `apps/studio`，与主题及个人内容分离。
+以下命令在 WonderShine 源码仓库根目录执行。
 
-1. 在仓库根目录安装依赖，运行 `npm run studio:build`。
+1. 运行 `npm ci` 和 `npm run studio:build`。
 2. `npm run setup -w @wondershine/studio` 生成本地 `.env`，或参照 `.env.example` 配置服务端环境变量。
-3. 本地模式明确指定 `STUDIO_SITE_ROOT`，建议绝对路径；Git 模式指定 `STUDIO_GIT_URL`、分支和访问凭据。
-4. `npm run start -w @wondershine/studio` 启动服务，默认监听配置的服务端端口。
+3. 本地模式明确指定 `STUDIO_SITE_ROOT`，建议用绝对路径。Git 模式指定 `STUDIO_GIT_URL`、分支和访问凭据。
+4. 运行 `npm run start -w @wondershine/studio`。
 5. 反向代理的公开地址与 `STUDIO_ORIGIN` 一致，非本机部署使用 HTTPS。
 
-会话密钥、管理员密码哈希、OIDC、Git token 和服务端 AI 密钥只属于 Studio 服务端环境，不放入主题包、站点公共资源或 VITE_ 变量。在线 Git 模式会推送保存结果；配置持久工作区后改为显式提交与同步，见 [工作区说明](studio-workspaces.md)。静态托管平台需监听内容仓库变更并重新构建。
+会话密钥、管理员密码哈希、OIDC 凭据、Git 令牌和 AI 密钥只放在服务端。禁止写入公共资源、主题包或 `VITE_` 变量。[工作区类型](studio-workspaces.md)决定保存是否触发推送。自动部署需监听内容仓库的部署分支。
 
 ### Web Canary 自动发布到腾讯 EdgeOne Makers 国内版
 
-按以下顺序完成首次上线。GitHub Actions 的 `Studio apps & release` 在 `web-build` 中构建一次 Web Studio。验证成功后，`deploy-canary` 用官方 CLI 将 `apps/studio/dist/makers/` 的前端与云函数一起直传到独立 Canary 项目的 **Production** 环境。
+`Studio apps & release` 的 `web-build` 生成 Web Studio 产物。验证通过后，`deploy-canary` 将 `apps/studio/dist/makers/` 中的前端和云函数直传到独立 Canary 项目的 **Production** 环境。
 
 #### 1. 准备内容分支与账号
 
-从已有博客仓库创建测试分支，例如 `studio-canary`，确认根目录有 `config.toml` 和 `content/`。Studio 在线保存会立即提交并推送，首次验证可选择不触发正式博客构建的分支。为内容仓库创建允许读写该分支的令牌。GitHub 可选仅授权该仓库的 fine-grained PAT，Contents 设为 Read and write。
+在博客仓库创建测试分支 `studio-canary`，根目录需有 `config.toml` 和 `content/`。在线保存会立即推送，测试分支应避开正式部署。GitHub 可用仅授权内容仓库的 fine-grained PAT，Contents 权限设为 Read and write。
 
-在可信终端进入已安装依赖的 WonderShine 源码仓库根目录，分别生成会话密钥与管理员密码哈希。首次安装依赖使用 Node.js 24 和 `npm ci`。
+在源码仓库根目录用 Node.js 24 和 `npm ci` 安装依赖后，生成会话密钥和管理员密码哈希。
 
 ```sh
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
@@ -74,9 +92,9 @@ npm run password -w @wondershine/studio
 
 #### 2. 在 EdgeOne 建项目
 
-登录[国内版 Makers](https://console.cloud.tencent.com/edgeone/makers)，选择目标工作空间，创建**直接上传**项目，例如 `wondershine-studio-canary`。已有 Git 导入项目请另建一个直接上传项目。若控制台要求首次上传，可先上传仅含占位 `index.html` 的目录。
+在[国内版 Makers](https://console.cloud.tencent.com/edgeone/makers) 创建**直接上传**项目，例如 `wondershine-studio-canary`。Git 导入项目不适用。首次上传可用只含 `index.html` 的目录。
 
-记录项目名称和项目 ID。配置独立的 HTTPS 域名，例如 `https://studio-canary.example.com`，按控制台提示完成 DNS 和证书配置。用无痕浏览器确认该地址可直接访问。需要临时访问令牌的预览链接不适合作为固定入口。
+记录项目名和 ID，绑定无需临时访问令牌的 HTTPS 域名，例如 `https://studio-canary.example.com`。
 
 #### 3. 在 EdgeOne 配置 Production 运行环境
 
@@ -96,7 +114,7 @@ npm run password -w @wondershine/studio
 
 可另设 `STUDIO_GIT_AUTHOR` 和 `STUDIO_GIT_EMAIL`。云函数模式请留空 `STUDIO_SITE_ROOT` 和 `STUDIO_GIT_WORKSPACE`。已有 OIDC 的部署可沿用[环境变量示例](../apps/studio/.env.example)中的认证配置。
 
-在同一 Makers 工作空间的 **API Token** 页面创建 CI 部署令牌，复制到下一步的 GitHub Environment Secret。该令牌和内容仓库令牌用途不同。
+在同一 Makers 工作空间的 **API Token** 页面创建 CI 部署令牌，与内容仓库令牌分开。
 
 #### 4. 在 GitHub 配置发布环境
 
@@ -111,7 +129,7 @@ npm run password -w @wondershine/studio
 
 #### 5. 自动发布与验收
 
-上游仓库默认在 Studio Web 源码、主题共享库或资源（`packages/theme/src/lib/`、`packages/theme/assets/`）、根依赖清单、锁文件或 Studio 工作流变更合入 `main` 后自动部署，无需手动运行。fork 要启用自动部署时，在仓库 Actions 变量中设置 `STUDIO_DEPLOY_CANARY=true`。只改文档、测试、Storybook stories 或 `src-tauri/` 不触发上传。
+上游仓库在 Studio Web 源码、主题共享库或资源（`packages/theme/src/lib/`、`packages/theme/assets/`）、根依赖清单、锁文件或 Studio 工作流变更合入 `main` 后自动部署。fork 需将 Actions 变量 `STUDIO_DEPLOY_CANARY` 设为 `true`。仅修改官网、文档站、测试、Storybook stories 或 `src-tauri/` 不触发上传。官网与文档站独有的依赖变更也会跳过自动发布。
 
 主题准备 Canary 时会同步更新主题、CLI 和两个示例的版本号。仅这五个锁文件字段同步变化时，Studio 不会重新部署，也不会中断已通过验证的当前构建。若主线上出现更新的 Studio 源码、构建输入或实际依赖变化，旧构建仍会停止发布。
 
@@ -136,10 +154,9 @@ npm run password -w @wondershine/studio
 
 **排查**　项目关联失败时先核对项目类型、项目名、ID 和 Token 所属工作空间。摘要不匹配时检查域名指向和缓存，认证接口 503 时查生产环境变量，登录 403 时核对 `STUDIO_ORIGIN`，登录后无法保持会话时检查 Blob，保存失败时核对分支保护、仓库权限和云函数到 Git 服务的连通性。
 
-
 ### EdgeOne 缓存与用量
 
-同一个在线 Git 云函数实例最多保留只读快照 5 分钟。普通读取在 30 秒内复用快照，之后首次读取会先核对远端分支，分支未变时继续复用。并发请求共享检查和下载。仪表盘、站点初始配置、文章摘要和媒体列表按快照复用计算结果。手动刷新会重新下载，保存前仍从远端核对版本。不同实例之间没有共享内存，冷启动和写入仍会产生 Git 流量。
+在线 Git 云函数的只读快照按实例缓存，最长 5 分钟。30 秒内直接复用，之后首次读取核对远端分支，未变则继续复用。并发请求共享检查和下载，仪表盘、站点配置、文章摘要和媒体列表按快照缓存。手动刷新强制下载，保存前始终核对远端版本。冷启动和写入仍产生 Git 流量。
 
 只对带内容哈希的 `/assets/*` 静态资源设置一年缓存。无查询参数的 `GET /api/auth/config` 仅含公开登录方式，允许缓存 60 秒。不要为整个 `/api/*` 配置强制 CDN 缓存。图片预览使用浏览器私有缓存，每次复用都要登录校验，Git 对象未变时返回 304。会话、草稿、配置内容和写入结果保持 `private, no-store`。
 
@@ -147,9 +164,9 @@ npm run password -w @wondershine/studio
 
 ## 桌面与移动 App
 
-App 使用同一套 React 编辑界面。直连 Git 时，App 在设备上保存工作区和 AI 配置。连接自建 Studio 时，认证和 Git 由服务端处理，AI 密钥来源可自行选择。
+直连 Git 时，工作区和 AI 配置保存在设备上。连接自建 Studio 时，服务端处理认证和 Git，AI 密钥来源可选。
 
-构建命令、原生工具链要求与已验证范围见 [Studio apps](studio-apps.md)。目前不提供已发布的应用商店安装步骤，移动端仍需开发者准备工具链及签名环境。
+原生构建、签名和平台支持见 [Studio 客户端](studio-apps.md)。
 
 ## AI 密钥
 

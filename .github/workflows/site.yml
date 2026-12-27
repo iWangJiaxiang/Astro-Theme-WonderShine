@@ -1,0 +1,204 @@
+name: Verify public sites
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the verified sites to EdgeOne production (main only)
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: &site_paths
+      - 'apps/website/src/**'
+      - 'apps/website/public/**'
+      - 'apps/website/astro.config.mjs'
+      - 'apps/website/package.json'
+      - 'apps/docs/src/**'
+      - 'apps/docs/public/**'
+      - 'apps/docs/astro.config.mjs'
+      - 'apps/docs/guides.mjs'
+      - 'apps/docs/prepare-guides.mjs'
+      - 'apps/docs/package.json'
+      - 'apps/public-sites.mjs'
+      - 'apps/public-sites.css'
+      - 'apps/Coastline.astro'
+      - 'assets/readme/logo.svg'
+      - 'assets/readme/studio-dashboard.png'
+      - 'assets/readme/theme-home.png'
+      # Source files for the downloadable archive in apps/website/src/starter.ts.
+      - 'examples/starter/.gitignore'
+      - 'examples/starter/astro.config.mjs'
+      - 'examples/starter/config.toml'
+      - 'examples/starter/content/**'
+      - 'examples/starter/data.toml'
+      - 'examples/starter/data.zh-CN.toml'
+      - 'examples/starter/package.json'
+      - 'examples/starter/public/css/custom.css'
+      - 'examples/starter/public/data/friends.json'
+      - 'examples/starter/scripts/install-stable.mjs'
+      - 'examples/starter/scripts/theme-channel.mjs'
+      - 'examples/starter/src/env.d.ts'
+      - 'examples/starter/tsconfig.json'
+      # Only chapters published by apps/docs/guides.mjs.
+      - 'docs/getting-started.md'
+      - 'docs/migration.md'
+      - 'docs/studio-first-thread.md'
+      - 'docs/studio-first-article.md'
+      - 'docs/studio-workspaces.md'
+      - 'docs/configuration.md'
+      - 'docs/reader-access.md'
+      - 'docs/deployment.md'
+      - 'docs/on-demand.md'
+      - 'docs/blog-ci.md'
+      - 'docs/upgrading.md'
+      # Verification and deployment tooling. These alone never publish.
+      - 'scripts/capture-public-site.mjs'
+      - 'scripts/deploy-public-sites.mjs'
+      - 'scripts/public-site-inputs.mjs'
+      - 'packages/theme/src/lib/document-header.ts'
+      - '.github/actions/browser-fonts/action.yml'
+      - '.github/actions/browser-fonts/packages.sha256'
+      - '.github/workflows/site.yml'
+  pull_request:
+    branches: [main]
+    paths: *site_paths
+permissions:
+  contents: read
+env:
+  WEBSITE_URL: https://wondershine.jiaxiang.wang/
+concurrency:
+  group: public-sites-verify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    outputs:
+      verify: ${{ steps.inputs.outputs.verify }}
+      changed: ${{ steps.inputs.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
+          sparse-checkout: |
+            .github/workflows
+            apps/docs
+            scripts
+          persist-credentials: false
+      - name: Check published content and verification inputs
+        id: inputs
+        run: node scripts/public-site-inputs.mjs --scope
+
+  verify:
+    needs: scope
+    if: needs.scope.outputs.verify == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      digest: ${{ steps.bundle.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --include=dev --workspace @wondershine/docs --workspace @wondershine/website --include-workspace-root
+      - run: npm run build:docs
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: docs-preview
+          path: apps/docs/dist/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+      - run: npm run build:website
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: website-preview
+          path: apps/website/dist/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+      - name: Assemble the production directory
+        id: bundle
+        run: |
+          mkdir -p temp
+          cp -R apps/website/dist temp/public
+          cp -R apps/docs/dist temp/public/docs
+          node scripts/deploy-public-sites.mjs --prepare
+      - uses: browser-actions/setup-chrome@v2.2.0
+        id: chrome
+      - uses: ./.github/actions/browser-fonts
+      - name: Check links, draft downloads and both sites in Chrome
+        env:
+          STUDIO_TEST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          python3 -m http.server 4178 --bind 127.0.0.1 --directory temp/public &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node scripts/capture-public-site.mjs
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: public-sites
+          path: temp/public/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: site-browser-screenshots
+          path: temp/site-browser/
+          overwrite: true
+          retention-days: 14
+
+  deploy:
+    needs: [scope, verify]
+    # iWangJiaxiang/WonderShine keeps this ID across renames. Forks have their own IDs.
+    if: >-
+      github.repository_id == '1440477560' &&
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'push' && !github.event.deleted &&
+        vars.WEBSITE_AUTO_DEPLOY == 'true' && needs.scope.outputs.changed == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.deploy))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: website-production
+      url: ${{ env.WEBSITE_URL }}
+    concurrency:
+      group: public-sites-edgeone-production
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          sparse-checkout: |
+            .github/workflows
+            scripts
+            apps/studio/scripts/release
+          persist-credentials: false
+      - name: Check that main still contains this version of the sites
+        run: node scripts/public-site-inputs.mjs --check-source
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: public-sites
+          path: temp/public
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install EdgeOne CLI
+        run: npm install --prefix "$RUNNER_TEMP/eo" --ignore-scripts --no-audit --no-fund edgeone@1.7.8
+      - name: Deploy and verify the public sites
+        env:
+          EXPECTED_DIGEST: ${{ needs.verify.outputs.digest }}
+          EDGEONE_PROJECT: ${{ vars.WEBSITE_EDGEONE_PROJECT }}
+          EDGEONE_PROJECT_ID: ${{ vars.WEBSITE_EDGEONE_PROJECT_ID }}
+          EDGEONE_API_TOKEN: ${{ secrets.WEBSITE_EDGEONE_API_TOKEN }}
+        run: node scripts/deploy-public-sites.mjs --deploy

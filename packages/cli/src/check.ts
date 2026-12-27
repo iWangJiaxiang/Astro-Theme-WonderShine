@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { sitePaths, type SiteOptions } from './build.js';
 import { outputFiles } from './links.js';
@@ -6,6 +6,8 @@ import { outputFiles } from './links.js';
 interface SiteOutput {
   baseUrl: string;
   pages: { path: string; redirect?: string; indexable: boolean }[];
+  robots?: Record<string, string | null>;
+  geoIndexes?: string[];
   feeds: { path: string; kind: string }[];
   assets: string[];
 }
@@ -48,12 +50,32 @@ export async function check(options: SiteOptions = {}): Promise<CheckResult> {
     }
   }
 
-  for (const pathname of ['/404.html', '/robots.txt']) {
-    if (!await output.locate(pathname)) errors.push(`${pathname}: missing static output`);
+  if (!await output.locate('/404.html')) errors.push('/404.html: missing static output');
+
+  // Custom files and older themes have no generated rules to compare against.
+  for (const [pathname, rules] of Object.entries(site.robots ?? { '/robots.txt': null })) {
+    const file = await output.locate(pathname);
+    if (!file || !file.endsWith('.txt')) {
+      errors.push(`${pathname}: missing static output`);
+    } else if (rules !== null) {
+      const contents = await readFile(file, 'utf8');
+      if (contents.replaceAll('\r\n', '\n').trimEnd() !== rules.trimEnd()) {
+        errors.push(`${pathname}: crawl rules differ from the current site configuration`);
+      }
+    }
   }
 
   for (const asset of site.assets) {
     if (!await output.locate(asset)) errors.push(`${asset}: missing content asset`);
+  }
+
+  // The full text is linked from llms.txt, outside the HTML link checker.
+  // Older theme versions do not report any GEO files.
+  for (const pathname of site.geoIndexes ?? []) {
+    const file = await output.locate(pathname);
+    if (!file || !file.endsWith('.txt') || !(await stat(file)).size) {
+      errors.push(`${pathname}: missing or empty GEO file`);
+    }
   }
 
   for (const feed of site.feeds) {

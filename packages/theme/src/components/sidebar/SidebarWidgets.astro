@@ -4,7 +4,8 @@ import ResponsiveImage from '../ResponsiveImage.astro';
 import ProfileCard from '../shell/ProfileCard.astro';
 import { articles, cover } from '../../lib/queries';
 import {archiveNavigation,localizeConfig,subscriptionUrl,localizeUrl,t} from '../../lib/locale';
-import { pageAt } from '../../lib/route-index';
+import { isSubscriptionLink } from '../../lib/feed-config';
+import { pageAt, pageRoutes } from '../../lib/route-index';
 import { taxonomyLinks } from '../home/data';
 import type {Site,Document} from '../../lib/types';
 interface Props {site:Site;lang:string;document?:Document;kind?:string;widgets?:Array<{widget:string}>;}
@@ -18,8 +19,21 @@ const posts = ['recent-posts', 'stat'].some(hasWidget) ? articles(site, lang) : 
 const terms = (name: string) => [...taxonomyLinks(site, lang, name).values()];
 const tags = ['tags', 'tags-stat', 'stat'].some(hasWidget) ? terms('tags') : [];
 const categories = ['categories', 'stat'].some(hasWidget) ? terms('categories') : [];
-const wechat=sidebar.wechat||{},music=sidebar.music||{};
-const wechatUrl = hasWidget('wechat') && (wechat.url ? url(wechat.url) : subscriptionUrl(site, lang));
+const music = sidebar.music || {};
+const wechat = sidebar.wechat || {};
+let wechatUrl: string | undefined;
+let subscriptionHref: string | undefined;
+if (hasWidget('wechat')) {
+  const configuredUrl = [wechat.url, extra.subscribe?.wechat_url].find(isSubscriptionLink);
+  if (configuredUrl) {
+    wechatUrl = url(configuredUrl.trim());
+  } else {
+    wechatUrl = pageRoutes(site).find(route =>
+      route.type === 'wechat' && route.lang === lang && !route.redirect
+    )?.path;
+  }
+  subscriptionHref = wechatUrl || subscriptionUrl(site, lang);
+}
 const years = hasWidget('archives') ? archiveNavigation(site, lang).years : [];
 const custom=(widget:string)=>extra.aside?.[`card_${widget.replace('-','_')}`];
 const commentUrl = hasWidget('comments') && sidebar.newcomment?.newcommentUrl ? url(sidebar.newcomment.newcommentUrl) : '';
@@ -31,9 +45,13 @@ const commentLink = /^https?:\/\//.test(commentUrl) || localComments ? commentUr
 <Fragment>
   {widgets.map(({widget}:any)=> <>
     {widget==='profile'&&<ProfileCard site={site} lang={lang}/>}
-    {widget==='wechat'&&wechatUrl&&<a class="card-widget wjx-right-widget" id="card-wechat" href={wechatUrl} aria-label={tr('wechat')} style={{background:wechat.color,'--wechat-cover':`url(${wechat.wechatImg})`}}>
-      <div id="flip-wrapper"><div id="flip-content"><div class="face" style={{background:`url(${wechat.wechatImgFace}) center center / 100% no-repeat`}}/><div class="back face" style={{background:`url(${wechat.wechatImgBack}) center center / 100% no-repeat`}}/></div></div>
-    </a>}
+    {widget === 'wechat' && subscriptionHref && (
+      <a class="card-widget wjx-right-widget" id="card-wechat" href={subscriptionHref} style={{ background: wechat.color }}>
+        <i class={wechatUrl ? 'icon-weixingongzhonghao' : 'icon-rss'} aria-hidden="true" />
+        <span>{tr(wechatUrl ? 'wechat_subscription' : 'subscribe')}</span>
+        <i class="icon-arrow-right" aria-hidden="true" />
+      </a>
+    )}
     {widget==='toc'&&config.extra.other.toc_enable&&document&&<div class="card-widget" id="card-toc"><div class="item-headline"><i class="icon-bars"/><span>{tr('toc_title')}</span><span class="toc-percentage"/></div><div class="toc-content"/></div>}
     {widget==='comments'&&commentsEnabled(config)&&<div class="card-widget card-recent-post">
       {commentLink&&<a class="card-more-btn" href={commentLink} title={tr('more')} draggable="false"><i class="icon-chevron-right"/></a>}
@@ -51,7 +69,15 @@ const commentLink = /^https?:\/\//.test(commentUrl) || localComments ? commentUr
     {widget==='archives'&&<div class="card-widget card-archives"><div class="item-headline"><i class="icon-archive"/><span>{tr('archive_title')}</span></div><div class="archives-content"><ul>{[...years].map(([year, href])=><li><a href={href}>{year}</a></li>)}</ul></div></div>}
     {widget==='tags-stat'&&<div class="card-widget card-tags-stat"><div class="item-headline"><i class="icon-tags"/><span>{tr('tag_stats')}</span></div><div class="tags-stat-content"><ul>{tags.map(term=><li><a href={term.url}>{term.name} ({term.count})</a></li>)}</ul></div></div>}
     {widget==='stat'&&<div class="card-widget card-stat"><div class="item-headline"><i class="icon-chart-bar"/><span>{tr('stats')}</span></div><div class="stat-content"><p>{tr('articles')}：{posts.length}</p><p>{tr('categories')}：{categories.length}</p><p>{tr('tags')}：{tags.length}</p></div></div>}
-    {widget==='music'&&<div class="card-widget card-music"><div class="item-headline"><i class="icon-music"/><span>{tr('music_title')}</span></div><a class="music-content" href={url(music.musicUrl||'/music/')}><div id="flip-wrapper-card"><div id="flip-music"><div class="msimg" style={{'--music-light':`url(${music.lightMsimg})`,'--music-dark':`url(${music.darkMsimg})`}}/><div class="back msimg" style={{'--music-light':`url(${music.lightBackMsimg})`,'--music-dark':`url(${music.darkBackMsimg})`}}/></div></div></a></div>}
+    {widget === 'music' && <div class="card-widget card-music">
+      <div class="item-headline"><i class="icon-music"/><span>{tr('music_title')}</span></div>
+      <a class="music-content" href={url(music.musicUrl || '/music/')} aria-label={tr('music_title')}>
+        <div id="flip-wrapper-card"><div id="flip-music">
+          <div class="msimg" style={{'--music-light': `url(${music.lightMsimg})`, '--music-dark': `url(${music.darkMsimg})`}}/>
+          <div class="back msimg" style={{'--music-light': `url(${music.lightBackMsimg})`, '--music-dark': `url(${music.darkBackMsimg})`}}/>
+        </div></div>
+      </a>
+    </div>}
     {widget==='visit-posts'&&<div class="card-widget card-visit-posts"><div class="item-headline"><i class="icon-eye"/><span>{tr('most_visited')}</span></div><div class="visit-posts-content"><p>{tr('visited_empty')}</p></div></div>}
     {widget==='steam'&&<div class="card-widget card-steam"><div class="item-headline"><i class="icon-steam"/><span>{tr('ui_steam_games')}</span></div><div class="steam-content"><a href={url(sidebar.steam?.steamUrl||'/')}><img src={sidebar.steam?.cardSteam} alt="Steam" loading="lazy"/></a></div></div>}
     {['custom_html','adbox','power'].includes(widget)&&custom(widget)?.enable&&<div class={`card-widget card-${widget.replace('_','-')}`}><div class="item-headline"><i class={widget==='power'?'icon-bolt':widget==='adbox'?'icon-ad':'icon-code'}/><span>{custom(widget).title}</span></div><div class={`${widget.replace('_','-')}-content`} set:html={custom(widget).content}/></div>}
@@ -63,8 +89,6 @@ const commentLink = /^https?:\/\//.test(commentUrl) || localComments ? commentUr
 #aside-content .aside-list .thumbnail .responsive-image img{width:100%;height:100%;object-fit:cover;transition:all .6s ease}
 #aside-content .aside-list .thumbnail .responsive-image img:hover{transform:scale(1.1)}
 #aside-content .aside-list>.aside-list-item:hover .thumbnail .responsive-image img{transform:scale(1)}
-#aside-content .card-widget#card-wechat::before {position:absolute;width:100%;height:90%;left:0;top:0;background:var(--wechat-cover) center center / cover no-repeat;content:'';transition:.2s cubic-bezier(.45,.04,.43,1.21)}
-#aside-content .card-widget#card-wechat:hover::before {top:100%;opacity:0;transition:.3s ease-out}
 #aside-content #flip-music .msimg {background:var(--music-light) center center / 100% no-repeat}
 [data-theme=dark] #aside-content #flip-music .msimg {background-image:var(--music-dark)}
 </style>

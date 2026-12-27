@@ -4,6 +4,16 @@ export const defaultFeedFilenames = ['rss.xml', 'articles.xml', 'threads.xml', '
 export const defaultThreadTitleLength = 30;
 export const threadSummaryLength = 70;
 
+export function isSubscriptionLink(href: unknown): href is string {
+  if (typeof href !== 'string' || !href.trim()) return false;
+  try {
+    const url = new URL(href, 'https://content.invalid');
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const englishWords = new Intl.Segmenter('en', { granularity: 'word' });
 

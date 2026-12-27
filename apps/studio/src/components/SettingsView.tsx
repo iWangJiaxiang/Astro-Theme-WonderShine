@@ -1,7 +1,7 @@
 import { useStudioPrompt } from './design/Prompt';
 import { StatusBadge } from './design/StatusBadge';
 import { ContentGroupSummary } from './ContentGroup';
-import { Action, SettingsSection } from './design/Controls';
+import { Action, SettingsSection, SwitchField } from './design/Controls';
 import { NavigationRefresh, PageActions } from '../navigation-refresh';
 import type { ReactNode } from 'react';
 import { Toast } from './Toast';
@@ -16,6 +16,7 @@ import type { SaveMode } from '../../shared/save';
 import { stringValues, type Choice } from '../../shared/choices';
 import { isPublishedContent } from '../thread-detail';
 import {
+  geoRecommendationsPath,
   homeThreadFields,
   threadLengthPath,
   threadPrefixPath,
@@ -46,10 +47,13 @@ import { useRef, useState, useLayoutEffect, Fragment } from 'react';
 import FormField from './FormField';
 import LoadingState from './LoadingState';
 import ValueEditor from './ValueEditor';
+import SocialLinksField from './SocialLinksField';
+import GeoOnlineLinks from './GeoOnlineLinks';
 import type { ThemeUpdateCheck, ThemeUpdateResult } from '../../shared/theme-update';
 import { notifyWorkspaceChanged } from '../workspace-events';
 type Props = {
   group: string;
+  onNavigate?(group: string): void;
   onBackAction?(action: PageBackAction | null): void;
   embedded?: boolean;
   singleGroup?: boolean;
@@ -131,6 +135,7 @@ export default function SettingsView(props: Props) {
     baseline: {} as Record<string, Json>,
     unresolvedItems: [] as ArticleSummary[],
     postItems: [] as ArticleSummary[],
+    onlineItems: [] as ArticleSummary[],
     links: [] as Choice[],
     relationsLoading: false,
     relationsError: '' as Message,
@@ -171,8 +176,8 @@ export default function SettingsView(props: Props) {
       ];
     },
     get fieldGroups() {
-      const fields = live.current.settings?.fields || [],
-        definitions = groupDefinitions[initialGroup] || [];
+      const fields = (live.current.settings?.fields || []).filter(field => !field.path.endsWith('.social.labels'));
+      const definitions = groupDefinitions[initialGroup] || [];
       const used = new Set<string>(),
         groups: {
           title: string;
@@ -269,11 +274,53 @@ export default function SettingsView(props: Props) {
     reconcileBoundary();
     if (runtime.alive) props.onExit?.();
   }
-  const recommendationLanguage =
-    initialGroup === 'recommendations' ? initialLanguage || props.languages?.defaultLanguage : undefined;
+  const isGeo = initialGroup === 'geo';
+  const recommendationLanguage = initialGroup === 'recommendations' || isGeo
+    ? initialLanguage || props.languages?.defaultLanguage
+    : undefined;
+  const previousGeoPicks = useRef<Json[]>([]);
+  function structuredControl(field: Field) {
+    if (field.path === 'extra.social' && snapshot.settings) {
+      return <SocialLinksField settings={snapshot.settings} values={snapshot.values} onChange={changes => {
+        if (canInteract()) update({ values: { ...live.current.values, ...changes } });
+      }} />;
+    }
+    const value = live.current.values[field.path];
+    function change(next: Json) {
+      if (!canInteract()) return;
+      update({ values: { ...live.current.values, [field.path]: next } });
+    }
+    const isGeoList = field.path === geoRecommendationsPath;
+    return (
+      <div className="full-width">
+        {isGeoList && (
+          <SwitchField
+            name={field.path}
+            label={t('单独选择 AI 索引推荐')}
+            hint={t('关闭时沿用首页手选列表。开启后可排序，留空只列最新内容。')}
+            checked={Array.isArray(value)}
+            onChange={(enabled) => {
+              if (Array.isArray(value)) previousGeoPicks.current = value;
+              change(enabled ? previousGeoPicks.current : 'home');
+            }}
+          />
+        )}
+        {field.hint && <p className="muted small">{t(field.hint)}</p>}
+        {(!isGeoList || Array.isArray(value)) && (
+          <ValueEditor
+            value={value}
+            name={field.path}
+            label={t(field.label)}
+            sprite={String(live.current.values['skill.svg_sprite'] || '')}
+            onChange={(items) => change(items)}
+          />
+        )}
+      </div>
+    );
+  }
   function recommendationNotes() {
     if (!recommendationLanguage || live.current.relationsLoading || live.current.relationsError) return null;
-    const recommended = stringValues(live.current.values['post.recommend_posts']);
+    const recommended = stringValues(live.current.values[isGeo ? geoRecommendationsPath : 'post.recommend_posts']);
     const today = String(live.current.values['post.today_recommend.post_path'] || '');
     const notes: string[] = [];
     for (const path of new Set([...recommended, today])) {
@@ -305,6 +352,8 @@ export default function SettingsView(props: Props) {
             path,
           }),
         );
+      } else if (isGeo && target.excludeMarkdown) {
+        notes.push(t('该页禁止抓取或没有可收录的正文 {path}', { path }));
       } else if (source !== target) {
         notes.push(
           t('{path} 将显示为「{title}」', {
@@ -316,7 +365,9 @@ export default function SettingsView(props: Props) {
     }
     return (
       <div className="settings-language-hint muted small" role="status">
-        {t('推荐列表为空或主题使用最新文章模式时，首页会展示当前语言的最新文章。')}
+        {isGeo
+          ? t('最多展示 6 篇，按发布日期补足。重复、缺少译文或不允许收录的内容会跳过。')
+          : t('推荐列表为空或主题使用最新文章模式时，首页会展示当前语言的最新文章。')}
         {notes.map((note) => (
           <div key={note}>{note}</div>
         ))}
@@ -344,7 +395,7 @@ export default function SettingsView(props: Props) {
     },
   }));
   async function loadRelations(refresh = false) {
-    if (!canInteract()) return;
+    if (!canInteract() || initialGroup === 'social') return;
     const id = ++runtime.relationsRequestId,
       authentication = authenticationEpoch.value;
     const current = () =>
@@ -364,7 +415,8 @@ export default function SettingsView(props: Props) {
       if (!current()) return;
       const nextUnresolved = items.filter((item) => item.linkWarning);
       const nextPosts = items.filter(
-        (item) => !item.error && item.kind !== 'page' && !/\/_index(?:\.[^.]+)?\.md$/.test(item.path),
+        (item) => !item.error && item.kind !== 'page' && !/\/_index(?:\.[^.]+)?\.md$/.test(item.path)
+          && (!isGeo || item.kind === 'article' || item.kind === 'collection'),
       );
       const nextLinks = [
         ...items
@@ -378,6 +430,7 @@ export default function SettingsView(props: Props) {
       update({
         unresolvedItems: nextUnresolved,
         postItems: nextPosts,
+        onlineItems: isGeo ? items : [],
         links: nextLinks,
       });
     } catch (e) {
@@ -518,10 +571,15 @@ export default function SettingsView(props: Props) {
       paths: string[];
     }[]
   > = {
+    geo: [{ title: 'AI 索引推荐', paths: [geoRecommendationsPath] }],
     robots: [
       {
         title: '全站',
         paths: ['extra.robots.allow'],
+      },
+      {
+        title: 'AI 搜索与训练',
+        paths: ['extra.geo.enable', 'extra.robots.block_ai_training'],
       },
       {
         title: '内容与列表',
@@ -578,13 +636,16 @@ export default function SettingsView(props: Props) {
         title: '基本信息',
         paths: [
           'title',
-          'author',
           'base_url',
           'default_language',
           'timezone',
           'description',
           'extra.site.seo',
         ],
+      },
+      {
+        title: '作者身份',
+        paths: ['author', 'extra.site.author.alternate_name', 'extra.site.author.bio', 'extra.site.author.same_as'],
       },
       {
         title: '站点视觉',
@@ -746,6 +807,7 @@ export default function SettingsView(props: Props) {
       if (!current()) return;
       const result = await api<Settings>(endpoint);
       if (!current()) return;
+      previousGeoPicks.current = [];
       let nextModes: Record<string, boolean> = {};
       let nextValues = structuredClone(result.values),
         nextBaseline = structuredClone(result.values),
@@ -911,6 +973,11 @@ export default function SettingsView(props: Props) {
         });
       }
       update({ baseline: submitted });
+      const socialEdited = Object.keys(input.changes).some(path => path === 'extra.social' || path.endsWith('.social.labels'));
+      if (live.current.settings?.social?.legacy && socialEdited && !result.branchPending) {
+        const settings = live.current.settings!;
+        update({ settings: { ...settings, social: { ...settings.social!, legacy: false } } });
+      }
       runtime.themeBranchRevision = result.themeBranchRevision;
       update({
         branchPending: result.branchPending === true,
@@ -1386,7 +1453,7 @@ export default function SettingsView(props: Props) {
           <div className="page-heading">
             <div>
               <Heading>{t(props.groupLabel || snapshot.settings.title)}</Heading>
-              {initialGroup === 'robots' && <p className="muted small">{t(snapshot.settings.description)}</p>}
+              {(initialGroup === 'robots' || initialGroup === 'social' || isGeo) && <p className="muted small">{t(snapshot.settings.description)}</p>}
               {props.singleGroup && (
                 <p className="muted small">{t('同语言、同模板的页面共享设置，需单独保存。')}</p>
               )}
@@ -1504,6 +1571,14 @@ export default function SettingsView(props: Props) {
               </ErrorNotice>
             ) : null}
             <div className="settings-groups">
+              {props.onNavigate && (isGeo || ['social', 'site', 'robots'].includes(initialGroup)) && (
+                <div className="row geo-settings-nav">
+                  {isGeo && <Action onClick={() => props.onNavigate?.('site')}>{t('作者身份')}</Action>}
+                  {initialGroup !== 'social' && <Action onClick={() => props.onNavigate?.('social')}>{t('社交媒体')}</Action>}
+                  {isGeo && <Action onClick={() => props.onNavigate?.('robots')}>{t('抓取许可')}</Action>}
+                  {!isGeo && <Action onClick={() => props.onNavigate?.('geo')}>{t('GEO 管理')}</Action>}
+                </div>
+              )}
               {derived.fieldGroups.map((section, index) => (
                 <SettingsSection
                   key={section.title || index}
@@ -1521,23 +1596,7 @@ export default function SettingsView(props: Props) {
                         <>
                           {inheritanceControl(field)}
                           {field.kind === 'structured' ? (
-                            <div className="full-width">
-                              <ValueEditor
-                                value={live.current.values[field.path]}
-                                name={field.path}
-                                label={t(field.label)}
-                                sprite={String(live.current.values['skill.svg_sprite'] || '')}
-                                onChange={($event) => {
-                                  if (canInteract())
-                                    update({
-                                      values: {
-                                        ...live.current.values,
-                                        [field.path]: $event,
-                                      },
-                                    });
-                                }}
-                              />
-                            </div>
+                            structuredControl(field)
                           ) : (
                             <FormField
                               value={live.current.values[field.path]}
@@ -1601,6 +1660,8 @@ export default function SettingsView(props: Props) {
                   ) : null}
                 </SettingsSection>
               ))}
+              {isGeo && <GeoOnlineLinks config={snapshot.settings.geo} languages={props.languages}
+                language={initialLanguage} items={snapshot.onlineItems} />}
             </div>
           </div>
           {props.embedded && exitControl()}

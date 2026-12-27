@@ -1,10 +1,28 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { localizeConfig,t } from '../../lib/locale';
-import type { Site } from '../../lib/types';
+import type { DataRecord, Site } from '../../lib/types';
+import type { SearchConfig } from '../search/provider';
 
 export function abstractMode(value: unknown): string {
   return typeof value === 'string' && /^[a-z0-9-]+$/i.test(value) ? value : 'local';
+}
+
+export function searchConfig(extra: DataRecord): SearchConfig {
+  const { algolia, meilisearch } = extra.search || {};
+  return {
+    engine: extra.nav?.right?.search_engine || 'meilisearch',
+    algolia: {
+      appId: algolia?.app_id,
+      apiKey: algolia?.app_key,
+      indexName: algolia?.index_name,
+    },
+    meilisearch: {
+      host: meilisearch?.host,
+      apiKey: meilisearch?.key,
+      indexName: meilisearch?.index_name,
+    },
+  };
 }
 
 /** Serialized into public HTML. Never use server credentials here. */
@@ -18,7 +36,7 @@ export function browserConfig(
 ) {
   const e = config.extra;
   const tr = (key: string) => t(key, lang, site);
-  const comments=e.comments || {}, code=e.code || {}, search=e.search || {};
+  const comments=e.comments || {}, code=e.code || {};
   // Collection chapters use the same TOC and reading controls as standalone articles.
   const isPost=['post','collection-content','collection-detail'].includes(pageType);
   // Only ArticlePage renders the summary controls. Other reading pages share the TOC.
@@ -45,7 +63,15 @@ export function browserConfig(
     Snackbar:{chs_to_cht:tr('traditional_enabled'),cht_to_chs:tr('simplified_enabled'),day_to_night:tr('dark_enabled'),night_to_day:tr('light_enabled'),bgLight:e.style?.theme_light_skin,bgDark:e.style?.theme_dark_skin,position:'top-center'},
     translate:{defaultEncoding:e.style?.translate?.default_encoding||2,translateDelay:0,msgToTraditionalChinese:'繁',msgToSimplifiedChinese:'简',rightMenuMsgToTraditionalChinese:'轉為繁體',rightMenuMsgToSimplifiedChinese:'转为简体'},
     prism:{enable:Boolean(code.enable),enable_title:Boolean(code.enable_title),enable_hr:Boolean(code.enable_hr),enable_line:Boolean(code.enable_line),enable_copy:Boolean(code.enable_copy),enable_expander:Boolean(code.enable_expander),prism_limit:(code.height_limit||300)+30,enable_height_limit:Boolean(code.enable_height_limit)},
-    search:{engine:e.nav?.right?.search_engine||'meilisearch',algolia:{appId:search.algolia?.app_id,apiKey:search.algolia?.app_key,indexName:search.algolia?.index_name},meilisearch:{host:search.meilisearch?.host,apiKey:search.meilisearch?.key,indexName:search.meilisearch?.index_name},hits:{per_page:6},languages:{input_placeholder:tr('search_input'),hits_empty:tr('search_empty'),hits_stats:tr('search_stats')}},
+    search: {
+      ...searchConfig(e),
+      hits: { per_page: 6 },
+      languages: {
+        input_placeholder: tr('search_input'),
+        hits_empty: tr('search_empty'),
+        hits_stats: tr('search_stats'),
+      },
+    },
     source:{
       power:e.sidebar?.power||{},links:{linksUrl:e.friend?.links_url,dataUrl:friends,linksNum:e.footer?.footer_group?.num||3},jQuery:'/libs/jquery/jquery-3.7.1.min.js',
       justifiedGallery:{js:'/libs/justified-gallery/fjGallery.min.js',css:'/libs/justified-gallery/fjGallery.css'},fancybox:{js:'/libs/fancybox/jquery.fancybox.min.js',css:fancyboxCss},

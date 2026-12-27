@@ -38,6 +38,10 @@ name = "Journal"
 [post]
 recommend_posts = ["articles/welcome/index.md", "collections/field-notes/first.md"]
 
+# Feature a chapter first in llms.txt without changing the homepage.
+[geo]
+recommend_posts = ["collections/field-notes/first.md"]
+
 [[equipment.groups]]
 name = "Desk"
 

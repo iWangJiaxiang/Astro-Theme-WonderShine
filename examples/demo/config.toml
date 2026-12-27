@@ -32,6 +32,43 @@ enable = false
 [extra.activity]
 enable = true
 
+[extra.geo]
+enable = true
+show_social_links = false
+
+[extra.site.author]
+alternate_name = "阿历克斯"
+bio = "I write about everyday life, photography and independent publishing."
+
+[extra.locale.zh-CN.site.author]
+bio = "记录日常生活、摄影和独立写作。"
+
+# Each position has its own order. Project links do not identify the author.
+[extra.social]
+sidebar = ["project"]
+footer_left = ["mail"]
+footer_right = ["project"]
+geo = []
+
+[[extra.social.links]]
+id = "project"
+name = "GitHub"
+url = "https://github.com/iWangJiaxiang/WonderShine"
+icon = "icon-github"
+author_profile = false
+
+[[extra.social.links]]
+id = "mail"
+name = "Email"
+url = "mailto:mail@example.com"
+icon = "icon-envelope"
+
+[extra.locale.zh-CN.social.labels]
+mail = "邮箱"
+
+[extra.robots]
+block_ai_training = true
+
 [extra.style]
 package_type = "split"
 
@@ -39,7 +76,12 @@ package_type = "split"
 enable = false
 
 [extra.sidebar.widgets]
-indexWidget = [{ widget = "profile" }, { widget = "tags" }, { widget = "recent-posts" }]
+indexWidget = [
+  { widget = "profile" },
+  { widget = "wechat" },
+  { widget = "tags" },
+  { widget = "recent-posts" },
+]
 
 [extra.sidebar.profile]
 profile_desc = "A space for ideas and everyday moments."
