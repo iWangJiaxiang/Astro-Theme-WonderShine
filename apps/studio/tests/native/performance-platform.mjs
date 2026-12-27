@@ -47,12 +47,6 @@ if (ios) {
   simulator('bootstatus', device, '-b');
   environment.device = runtime;
 }
-if (android) {
-  adb('wait-for-device');
-  adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
-  adb('push', archive, deviceArchive);
-  assert.equal(adb('shell', 'sha256sum', deviceArchive).split(/\s/)[0], environment.archive);
-}
 for (const run of versions) {
   const directory = packages(run);
   const source = readFileSync(join(directory, 'source'), 'utf8').trim();
@@ -166,8 +160,17 @@ async function launch(executable, tag, userData, runSession) {
   let offline = false;
   try {
     if (android) adb('shell', 'monkey', '-p', app, '1');
-    else if (ios) simulator('launch', device, app);
-    else {
+    else if (ios) {
+      try { simulator('launch', device, app); }
+      catch (error) {
+        // As in simulator-smoke, recover a stuck first launch before timing begins.
+        if (tag !== 'setup' || error.code !== 'ETIMEDOUT') throw error;
+        console.warn('Restarting CoreSimulator after a setup launch timeout.');
+        simulator('shutdown', device);
+        simulator('bootstatus', device, '-b');
+        simulator('launch', device, app);
+      }
+    } else {
       child = spawn(executable, [], { stdio: 'inherit', env: {
         ...process.env, WEBVIEW2_USER_DATA_FOLDER: userData,
         WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1',
@@ -204,8 +207,6 @@ async function launch(executable, tag, userData, runSession) {
 async function prepare(run, executable, workspace, userData) {
   if (web) return dirname(userData);
   if (android) {
-    // Debug signing keys can differ between CI runs.
-    if (adb('shell', 'pm', 'path', app, '||', 'true')) adb('uninstall', app);
     adb('install', '--no-incremental', executable);
   }
   if (ios) simulator('install', device, executable);
@@ -258,57 +259,107 @@ function readWorkspace(root, path) {
   return readFileSync(join(root, path));
 }
 
-const rounds = android ? [Number(process.env.STUDIO_ANDROID_ROUND)] : [0, 1, 2];
-for (const round of rounds) {
-  assert.ok([0, 1, 2].includes(round), 'Missing benchmark round');
+async function benchmark(run, round) {
+  const { executable } = environment.versions[run];
+  const workspace = { ...profile, id: randomUUID() };
+  const userData = resolve('temp', workspace.id);
+  console.log('Preparing', platform, run, round);
+  const parent = await prepare(run, executable, workspace, userData);
+  const directory = join(parent, workspace.id);
+  const root = join(directory, 'repo');
+  seed(directory);
+  const index = readWorkspace(root, '.git/index');
+  assert.ok(index.length > 1000 && index.subarray(0, 4).toString() === 'DIRC');
+  if (android) {
+    const reference = execFileSync('tar', ['-xOf', archive, 'repo/.git/index']);
+    assert.ok(index.equals(reference), 'Android checkout differs from the reference Git index');
+  }
+  for (const kind of ['cold', 'warm']) {
+    const tag = [run, kind, round].join('-');
+    const request = join(parent, 'request-' + run + '.json');
+    if (apple) writeFileSync(request, JSON.stringify({ tag, kind, profile: workspace }));
+    await launch(executable, tag, userData, async page => {
+      let result;
+      if (apple) {
+        const file = join(parent, tag + '.json');
+        result = await waitUntil(() => {
+          if (!existsSync(file)) return;
+          try { return JSON.parse(readFileSync(file)); } catch { /* file write in progress */ }
+        }, tag, 360_000);
+        unlinkSync(request);
+      } else {
+        await page.evaluate(script.outputFiles[0].text);
+        result = await page.evaluate(kind => window.studioFlow.runFlow(kind), kind);
+      }
+      record(tag, result);
+      console.log(tag, result.metrics?.map(item => [item.name, item.ms]), result.counts, result.paths);
+      assert.ok(!result.error, result.error);
+      assert.equal(result.metrics.find(item => item.name === 'media-list').images, fixture.images);
+      assert.deepEqual(result.metrics.find(item => item.name === 'media-viewport').failedPaths ?? [], []);
+      assert.deepEqual(result.failedImages, []);
+      if (kind === 'cold') {
+        assert.deepEqual(result.counts, [1, 0, 0]);
+        assert.equal(result.paths.length, 1);
+        const [path] = result.paths;
+        assert.match(path, /^content\/articles\/\d{3}\/index\.md$/);
+        assert.ok(readWorkspace(root, path).includes('Core Flow edit.'));
+        if (!android) assert.equal(command('git', '-C', root, 'diff', '--name-only'), path);
+      }
+      assert.ok(readWorkspace(root, '.git/index').equals(index), 'Status modified the Git index');
+    });
+  }
+}
+
+// The first APK after boot pays for Android's background initialization.
+// Start both versions under the same conditions on the same host. Only the
+// cold and warm sessions of a single APK share a device.
+async function benchmarkAndroid(run, round) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const emulator = spawn(join(process.env.ANDROID_HOME, 'emulator/emulator'), [
+      '-avd', 'studio', '-port', '5554', '-wipe-data', '-no-snapshot', '-memory', '3072', '-cores', '2',
+      '-no-window', '-gpu', 'swiftshader', '-feature', '-Vulkan', '-noaudio', '-no-boot-anim',
+    ], { stdio: 'inherit' });
+    const exited = once(emulator, 'exit');
+    console.log('Starting a clean Android emulator', { run, round, attempt });
+    try {
+      await waitUntil(() => {
+        if (emulator.exitCode !== null || emulator.signalCode) throw Error('Android emulator exited during boot');
+        const boot = spawnSync('adb', ['shell', 'getprop', 'sys.boot_completed'], { encoding: 'utf8', timeout: 5000 });
+        return boot.stdout?.trim() === '1';
+      }, 'Android boot', 150_000);
+      for (const setting of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) {
+        adb('shell', 'settings', 'put', 'global', setting, '0');
+      }
+      adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
+      adb('push', archive, deviceArchive);
+      assert.equal(adb('shell', 'sha256sum', deviceArchive).split(/\s/)[0], environment.archive);
+      // Give system services a fixed settling period, outside the recorded session.
+      await delay(10_000);
+      await benchmark(run, round);
+      return;
+    } catch (error) {
+      const state = spawnSync('adb', ['get-state'], { encoding: 'utf8', timeout: 5000 });
+      console.error({ run, round, attempt, exitCode: emulator.exitCode, signal: emulator.signalCode,
+        device: state.stdout?.trim(), reason: state.stderr?.trim() });
+      // Never retry a product assertion, a slow operation or a WebView crash
+      // with the device still online. A lost emulator invalidates both sessions.
+      if (attempt === 3 || error.code === 'ERR_ASSERTION' || error.code === 'ETIMEDOUT' ||
+          state.stdout?.trim() === 'device') throw error;
+      console.warn('Android device lost, restarting this APK from a clean boot.', error);
+    } finally {
+      if (emulator.exitCode === null && !emulator.signalCode) {
+        spawnSync('adb', ['emu', 'kill'], { timeout: 5000 });
+        const deadline = setTimeout(() => emulator.kill('SIGKILL'), 10_000);
+        await exited;
+        clearTimeout(deadline);
+      }
+    }
+  }
+}
+
+for (const round of [0, 1, 2]) {
   for (const run of round === 1 ? versions.toReversed() : versions) {
-    const { executable } = environment.versions[run];
-    const workspace = { ...profile, id: randomUUID() };
-    const userData = resolve('temp', workspace.id);
-    console.log('Preparing', platform, run, round);
-    const parent = await prepare(run, executable, workspace, userData);
-    const directory = join(parent, workspace.id);
-    const root = join(directory, 'repo');
-    seed(directory);
-    const index = readWorkspace(root, '.git/index');
-    assert.ok(index.length > 1000 && index.subarray(0, 4).toString() === 'DIRC');
-    if (android) {
-      const reference = execFileSync('tar', ['-xOf', archive, 'repo/.git/index']);
-      assert.ok(index.equals(reference), 'Android checkout differs from the reference Git index');
-    }
-    for (const kind of ['cold', 'warm']) {
-      const tag = [run, kind, round].join('-');
-      const request = join(parent, 'request-' + run + '.json');
-      if (apple) writeFileSync(request, JSON.stringify({ tag, kind, profile: workspace }));
-      await launch(executable, tag, userData, async page => {
-        let result;
-        if (apple) {
-          const file = join(parent, tag + '.json');
-          result = await waitUntil(() => {
-            if (!existsSync(file)) return;
-            try { return JSON.parse(readFileSync(file)); } catch { /* file write in progress */ }
-          }, tag, 360_000);
-          unlinkSync(request);
-        } else {
-          await page.evaluate(script.outputFiles[0].text);
-          result = await page.evaluate(kind => window.studioFlow.runFlow(kind), kind);
-        }
-        record(tag, result);
-        console.log(tag, result.metrics?.map(item => [item.name, item.ms]), result.counts, result.paths);
-        assert.ok(!result.error, result.error);
-        assert.equal(result.metrics.find(item => item.name === 'media-list').images, fixture.images);
-        assert.deepEqual(result.metrics.find(item => item.name === 'media-viewport').failedPaths ?? [], []);
-        assert.deepEqual(result.failedImages, []);
-        if (kind === 'cold') {
-          assert.deepEqual(result.counts, [1, 0, 0]);
-          assert.equal(result.paths.length, 1);
-          const [path] = result.paths;
-          assert.match(path, /^content\/articles\/\d{3}\/index\.md$/);
-          assert.ok(readWorkspace(root, path).includes('Core Flow edit.'));
-          if (!android) assert.equal(command('git', '-C', root, 'diff', '--name-only'), path);
-        }
-        assert.ok(readWorkspace(root, '.git/index').equals(index), 'Status modified the Git index');
-      });
-    }
+    if (android) await benchmarkAndroid(run, round);
+    else await benchmark(run, round);
   }
 }
