@@ -21,7 +21,7 @@ const desktopSigning = {
   windows: process.env.STUDIO_WINDOWS_SIGNING || 'off',
   macos: process.env.STUDIO_MACOS_SIGNING || 'off',
 };
-if (!['off', 'azure', 'sslcom'].includes(desktopSigning.windows) || !['off', 'developer-id'].includes(desktopSigning.macos)) {
+if (!['off', 'signpath', 'azure', 'sslcom'].includes(desktopSigning.windows) || !['off', 'developer-id'].includes(desktopSigning.macos)) {
   throw new Error('Cannot publish rehearsal or unknown signing modes');
 }
 for (const platform of expected) {
@@ -53,9 +53,13 @@ const signingNotes = [
   desktopSigning.windows === 'off' ? 'Windows 直装包未做系统代码签名。' : 'Windows 直装包已通过 Authenticode 签名和时间戳验证。',
   desktopSigning.macos === 'off' ? 'macOS 直装包未做 Developer ID 签名和公证。' : 'macOS 应用和磁盘映像均已使用 Developer ID 签名并通过 Apple 公证。',
 ].join('');
+const policy = `[Code signing policy](https://github.com/${repository}/blob/${process.env.STUDIO_SOURCE}/docs/studio-code-signing.md)`;
+const signingInfo = desktopSigning.windows === 'signpath'
+  ? `${signingNotes}\n\n${policy} — Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).\n\n`
+  : `${signingNotes}\n\n${policy}\n\n`;
 await writeFile(join(root, 'studio-release.json'), JSON.stringify({ schema: 1, version, tag, source: process.env.STUDIO_SOURCE, desktopSigning, assets }, null, 2));
 if (original) {
-  replaceInitialRelease(original, root, replacementFiles, signingNotes);
+  replaceInitialRelease(original, root, replacementFiles, signingInfo.trim());
   process.exit(0);
 }
 const gh = args => execFileSync('gh', [...args, '--repo', repository], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -78,7 +82,7 @@ if (release) {
   const channelNotes = prerelease
     ? '这是 Beta 预发布版，需手动下载安装。它与正式版使用相同的应用标识和原生版本号，安装前请备份本机草稿和未推送的改动。可在 Studio 的更新设置中核对 Beta 版本号和源码提交号。'
     : '桌面及 Android 支持在应用内下载并确认安装。';
-  await writeFile(notes, `WonderShine Studio ${version}\n\n${channelNotes}\n\nWindows / macOS / Linux / Android 安装包见下方附件。iOS IPA 需要通过 TestFlight / App Store 分发，不能直接安装。\n\n${signingNotes}安装前请核对 SHA256SUMS。\n\nSource: ${process.env.STUDIO_SOURCE}\n`);
+  await writeFile(notes, `WonderShine Studio ${version}\n\n${channelNotes}\n\nWindows / macOS / Linux / Android 安装包见下方附件。iOS IPA 需要通过 TestFlight / App Store 分发，不能直接安装。\n\n${signingInfo}安装前请核对 SHA256SUMS。\n\nSource: ${process.env.STUDIO_SOURCE}\n`);
   if (!tagRef) {
     execFileSync('gh', ['api', '--method', 'POST', `repos/${repository}/git/refs`, '-f', `ref=refs/tags/${tag}`, '-f', `sha=${process.env.STUDIO_SOURCE}`], { stdio: 'pipe' });
   }

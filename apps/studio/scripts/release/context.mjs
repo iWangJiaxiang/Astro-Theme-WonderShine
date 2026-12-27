@@ -136,7 +136,7 @@ export function desktopSigning(event, context, env) {
   const windows = context.target === 'all' || platforms.some(platform => platform.startsWith('windows-'));
   const mac = context.target === 'all' || platforms.some(platform => platform.startsWith('macos-'));
   if (rehearsal !== 'none') {
-    if (context.target !== 'custom' || !['test', 'trusted'].includes(rehearsal) ||
+    if (context.target !== 'custom' || !['test', 'signpath-test', 'trusted'].includes(rehearsal) ||
         inputs.version || inputs.upgrade_from || inputs.upgrade_run || inputs.performance_runs ||
         platforms.some(platform => !/^(windows|macos)-(arm64|x64)$/.test(platform))) {
       throw new Error('Signing rehearsals require custom Windows or macOS targets and no version, upgrade or performance inputs.');
@@ -144,13 +144,17 @@ export function desktopSigning(event, context, env) {
     if (rehearsal === 'test') {
       return { windowsSigning: windows ? 'test' : 'off', macSigning: mac ? 'test' : 'off' };
     }
+    if (rehearsal === 'signpath-test') {
+      if (mac) throw new Error('Select only Windows platforms for a SignPath rehearsal.');
+      return { windowsSigning: 'signpath-test', macSigning: 'off' };
+    }
   } else if (context.release !== 'true' && !inputs.upgrade_from) {
     return disabled;
   }
 
   const windowsSigning = windows ? env.STUDIO_WINDOWS_SIGNING || 'off' : 'off';
   const macSigning = mac ? env.STUDIO_MACOS_SIGNING || 'off' : 'off';
-  if (!['off', 'sslcom', 'azure'].includes(windowsSigning) || !['off', 'developer-id'].includes(macSigning)) {
+  if (!['off', 'signpath', 'sslcom', 'azure'].includes(windowsSigning) || !['off', 'developer-id'].includes(macSigning)) {
     throw new Error('Invalid STUDIO_WINDOWS_SIGNING or STUDIO_MACOS_SIGNING. Check the desktop signing guide.');
   }
   if (rehearsal === 'trusted' && ((windows && windowsSigning === 'off') || (mac && macSigning === 'off'))) {
@@ -189,7 +193,7 @@ export function buildPlan(context, paths, platforms, signing = {}) {
     const provider = providers[system];
     if (!provider || provider === 'off') continue;
     entry.signing = provider;
-    if (provider !== 'test') entry.signingEnvironment = `studio-${system}-signing`;
+    if (provider !== 'test' && provider !== 'signpath-test') entry.signingEnvironment = `studio-${system}-signing`;
   }
   const macStoreInputsChanged = (paths ?? []).some(path =>
     studioWorkflow(path) || path === 'apps/studio/platform/NativeShell.tsx' ||

@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   id-token: write
 
 env:
@@ -95,7 +96,7 @@ jobs:
           tenant-id: ${{ vars.STUDIO_AZURE_TENANT_ID }}
           subscription-id: ${{ vars.STUDIO_AZURE_SUBSCRIPTION_ID }}
       - name: Sign and verify Windows app, uninstaller and installer
-        if: runner.os == 'Windows' && env.STUDIO_SIGNING != 'off'
+        if: runner.os == 'Windows' && env.STUDIO_SIGNING != 'off' && !startsWith(env.STUDIO_SIGNING, 'signpath')
         shell: pwsh
         run: ./apps/studio/scripts/release/windows-bundle.ps1
         env:
@@ -107,6 +108,25 @@ jobs:
           ESIGNER_PASSWORD: ${{ env.STUDIO_SIGNING == 'sslcom' && secrets.ESIGNER_PASSWORD || '' }}
           ESIGNER_CREDENTIAL_ID: ${{ env.STUDIO_SIGNING == 'sslcom' && secrets.ESIGNER_CREDENTIAL_ID || '' }}
           ESIGNER_TOTP_SECRET: ${{ env.STUDIO_SIGNING == 'sslcom' && secrets.ESIGNER_TOTP_SECRET || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+      - name: Prepare Studio executables for SignPath
+        if: startsWith(env.STUDIO_SIGNING, 'signpath')
+        uses: ./.github/actions/studio-signpath
+        with:
+          batch: payload
+          token: ${{ env.STUDIO_SIGNING == 'signpath' && secrets.SIGNPATH_API_TOKEN || '' }}
+      - name: Package the signed payload and prepare the NSIS installer for SignPath
+        if: startsWith(env.STUDIO_SIGNING, 'signpath')
+        uses: ./.github/actions/studio-signpath
+        with:
+          batch: setup
+          token: ${{ env.STUDIO_SIGNING == 'signpath' && secrets.SIGNPATH_API_TOKEN || '' }}
+      - name: Verify the returned installer and sign the updater
+        if: startsWith(env.STUDIO_SIGNING, 'signpath')
+        shell: pwsh
+        run: ./apps/studio/scripts/release/signpath-bundle.ps1 -Stage finish
+        env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
       - name: Sign and verify macOS app, updater and disk image
@@ -219,7 +239,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python apps/studio/tests/native/released-upgrade.py
       - uses: actions/upload-artifact@v7.0.2
-        if: env.STUDIO_SIGNING != 'test'
+        if: env.STUDIO_SIGNING != 'test' && env.STUDIO_SIGNING != 'signpath-test'
         with:
           name: studio-app-${{ matrix.platform }}
           path: temp/studio-artifacts/

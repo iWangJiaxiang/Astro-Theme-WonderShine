@@ -34,9 +34,9 @@ on:
         description: 'custom only: comma-separated linux-x64, linux-arm64, macos-x64, macos-arm64, windows-x64, windows-arm64, android, ios'
         type: string
       desktop_signing:
-        description: 'custom Windows/Mac only, no publishing. test uses temporary identities. trusted uses real signing services on main.'
+        description: 'custom only, no publishing. test or signpath-test (Windows only) uses temporary certificates. trusted uses real services on main.'
         type: choice
-        options: [none, test, trusted]
+        options: [none, test, signpath-test, trusted]
         default: none
       version:
         description: 'Studio version, e.g. 1.0.0-beta.1 for a GitHub prerelease (all only). Blank uses the stable package version.'
@@ -289,8 +289,7 @@ jobs:
       - name: Verify the signed build belongs to main
         if: >-
           steps.context.outputs.iosRelease == 'true' || steps.context.outputs.macTestflight == 'true' ||
-          steps.context.outputs.windowsSigning == 'azure' || steps.context.outputs.windowsSigning == 'sslcom' ||
-          steps.context.outputs.macSigning == 'developer-id'
+          inputs.desktop_signing == 'trusted' || inputs.upgrade_from != ''
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - name: Check prior full verification on the main commit
         if: steps.context.outputs.release == 'true'
@@ -488,6 +487,7 @@ jobs:
     if: needs.prepare.outputs.desktop == 'true'
     permissions:
       contents: read
+      actions: read
       id-token: write
     uses: ./.github/workflows/studio-desktop.yml
     with:
