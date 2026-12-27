@@ -1,3 +1,4 @@
+import { siteBanner, validateSiteAddress, validateSiteTimezone } from './site-settings.js';
 import { dependencyResolutionHint, checkPackageRevision, readThemePackage, themePackageWrites } from './theme-package.js';
 import { channelPath, pinPath, versionPath, themePin, themeChannel, resolveThemeVersion } from './theme-channel.js';
 import { saveBatch, validateSaveMode } from './save.js';
@@ -86,17 +87,8 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
         }
       }
     }
-    if (path === 'timezone') {
-      try { new Intl.DateTimeFormat('en', { timeZone: String(value) }); }
-      catch { throw new StudioError(400, '请输入有效的站点时区，例如 Asia/Shanghai'); }
-    }
-    if (path === 'base_url') {
-      let url: URL | undefined;
-      try { url = new URL(String(value)); } catch { /* Reject incomplete site addresses below. */ }
-      if (!url || !/^https?:\/\/\S+$/i.test(String(value)) || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash || url.search) {
-        throw new StudioError(400, '站点地址必须是完整的 HTTP(S) 地址，例如 https://blog.example.com');
-      }
-    }
+    if (path === 'timezone') validateSiteTimezone(String(value));
+    if (path === 'base_url') validateSiteAddress(String(value));
     if (path.endsWith('_skin') && !/^#[\da-fA-F]{6}$/.test(String(value))) throw new StudioError(400, '主题色需要使用六位十六进制颜色');
     if (path.endsWith('color_scheme') && !['system', 'dark', 'light'].includes(String(value))) throw new StudioError(400, '颜色模式应为 system、light 或 dark');
     if ((path === 'date' || path === 'updated') && value !== '' && !dateParts(String(value))) throw new StudioError(400, '请选择有效的日期和时间');
@@ -185,6 +177,17 @@ export class ContentService {
       if (error) throw new StudioError(400, error);
     }
     const mapped = Object.fromEntries(Object.entries(changes).map(([path, value]) => [source.mapPath(path), value]));
+    // Only update generated banner text. Respect custom HTML and language overrides.
+    if (id === 'site' && !source.localization && getValue(source.data, 'extra.top.banner_left.follow_site_info') === true) {
+      const title = String(source.data.title ?? '');
+      const description = String(source.data.description ?? '');
+      const current = siteBanner(title, description);
+      const next = siteBanner(String(changes.title ?? title), String(changes.description ?? description));
+      for (const key of ['title_big', 'title_small'] as const) {
+        const path = 'extra.top.banner_left.' + key;
+        if (next[key] !== current[key] && getValue(source.data, path) === current[key]) mapped[path] = next[key];
+      }
+    }
     // Keep existing tables, comments and unedited sections when only one setting changes.
     if (id === 'promotion' && mapped.shortlinks) {
       const settings = mapped.shortlinks as Partial<Promotion>;

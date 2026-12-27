@@ -21,8 +21,10 @@ require(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted", "Requires an is
 platform = os.environ["STUDIO_PLATFORM"]
 baseline = os.environ["UPGRADE_FROM"]
 version = os.environ["STUDIO_VERSION"]
+reinstall = baseline == version == "1.0.0"
 require(re.fullmatch(r"\d+\.\d+\.\d+", baseline) and
-        tuple(map(int, baseline.split("."))) < tuple(map(int, version.split("."))), "Expected an older stable Studio version")
+        (reinstall or tuple(map(int, baseline.split("."))) < tuple(map(int, version.split(".")))),
+        "Expected an older stable Studio version or the initial 1.0.0 reinstall")
 ext = {"linux-x64": ".deb", "windows-x64": ".exe", "macos-arm64": ".dmg", "android": ".apk"}[platform]
 artifacts = Path("temp/studio-artifacts")
 candidate, = artifacts.glob("*" + ext)
@@ -57,7 +59,7 @@ def launch(binary, stage):
 def install(file, expected, directory):
     if platform == "linux-x64":
         require(run("dpkg-deb", "-f", file, "Version") == expected, "Wrong deb version")
-        run("sudo", "apt-get", "install", "-y", str(file.resolve()))
+        run("sudo", "apt-get", "install", "--reinstall", "-y", str(file.resolve()))
         binary, = [Path(p) for p in run("dpkg", "-L", run("dpkg-deb", "-f", file, "Package")).splitlines() if p.startswith("/usr/bin/")]
     elif platform == "macos-arm64":
         mount = directory / "volume"
@@ -88,6 +90,9 @@ with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temporary:
     root = Path(temporary)
     tag = "studio-v" + baseline
     release = json.loads(run("gh", "api", "repos/" + os.environ["GITHUB_REPOSITORY"] + "/releases/tags/" + tag))
+    if reinstall:
+        require(release["id"] == 476489396, "Expected the original 1.0.0 release")
+        require(os.environ["STUDIO_SOURCE"] != "8b856898467177ce66b5cb98381f6a7a5f0d4e7d", "Candidate is the original build")
     require(not release["draft"] and not release["prerelease"] and any(a["name"] == "studio-release.json" for a in release["assets"]), "Incomplete baseline release")
     expected_name = f"WonderShine-Studio-{platform}-{baseline}{ext}"
     asset, = [a for a in release["assets"] if a["name"] == expected_name or
@@ -132,6 +137,10 @@ with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temporary:
         open_draft()
         run("adb", "shell", "am", "force-stop", app)
         run("adb", "install", "-r", candidate)
+        if reinstall:
+            installed = run("adb", "shell", "pm", "path", app).removeprefix("package:")
+            require(run("adb", "shell", "sha256sum", installed).split()[0] == record["sha256"],
+                    "The installed APK does not match the candidate")
         require("versionName=" + version in run("adb", "shell", "dumpsys", "package", app).split(), "Wrong installed APK")
         run("adb", "shell", "svc", "wifi", "disable")
         run("adb", "shell", "svc", "data", "disable")
@@ -144,7 +153,10 @@ with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as temporary:
         draft = repo / "content/articles/qa/index.md"
     else:
         launch(old_binary, "baseline")
-        launch(install(candidate, version, root), "candidate")
+        old_digest = hashlib.sha256(old_binary.read_bytes()).digest()
+        new_binary = install(candidate, version, root)
+        require(hashlib.sha256(new_binary.read_bytes()).digest() != old_digest, "The old executable was not replaced")
+        launch(new_binary, "candidate")
     require(run("git", "-C", repo, "rev-parse", "HEAD") == commit, "Local commit changed")
     require(run("git", "-C", repo, "cat-file", "-t", commit) == "commit", "Commit object missing")
     require(draft.read_text() == '+++\ndraft=true\ntitle="Upgrade check"\n+++\nLocal draft.\n', "Local draft changed")

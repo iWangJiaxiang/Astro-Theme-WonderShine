@@ -27,6 +27,9 @@ import {
   MediaLibrary,
   Modal,
   NavigationBar,
+  NewSiteForm,
+  StudioResources,
+  TaskHeader,
   PageBackButton,
   QuickSync,
   SettingsView,
@@ -40,7 +43,8 @@ import { navigation, primaryNavigation, studioMenuGroups } from './components/de
 import { NavigationGitSync, NavigationRefresh, PageActionHost, RefreshHost, type GitSyncAction } from './navigation-refresh';
 import { LegacyRecovery } from '../platform/LegacyRecovery';
 import { scopeThreadDrafts } from './thread-session';
-import { configureSaving, saveContext } from './save-preferences';
+import { configureSaving, documentOwner, saveContext } from './save-preferences';
+import { pendingSiteAddress, type SiteSetup } from '../shared/site-setup';
 import type { SaveCapabilities } from '../shared/save';
 import { WorkspacePanel } from '../platform/WorkspacePanel';
 import '../platform/native.css';
@@ -72,6 +76,10 @@ import { newArticlePath } from './content-model';
 import { collectionRoot, isLibraryItem, isSection } from '../shared/library';
 type Props = {
   workspaceSwitcher?: boolean;
+  createdSite?: boolean;
+  blogFolder?: string;
+  remote?: string;
+  onReconnect?(address?: string): Promise<void>;
   updateControls?: import('react').ReactNode;
 };
 function App(props: Props) {
@@ -98,6 +106,7 @@ function App(props: Props) {
   const [navigationGit, setNavigationGit] = useState<GitSyncAction | null>(null);
   const [pageActionHost, setPageActionHost] = useState<HTMLDivElement | null>(null);
   const [refreshHost, setRefreshHost] = useState<HTMLSpanElement | null>(null);
+  const [publishHost, setPublishHost] = useState<HTMLSpanElement | null>(null);
   type EditorView = {
     editorId?: string;
     flush: () => void;
@@ -118,7 +127,10 @@ function App(props: Props) {
   const [checking, setChecking] = useState(true),
     [data, setData] = useState<Bootstrap | null>(null),
     [error, setError] = useState<Message>(''),
-    [view, setView] = useState('home');
+    [view, setView] = useState(props.createdSite ? 'help' : 'home');
+  const [setup, setSetup] = useState<{ directory: string; identity: number }>();
+  const newSiteDirectory = setup?.identity === identityEpoch.value ? setup.directory : '';
+  const [createdSite, setCreatedSite] = useState(!!props.createdSite);
   // A new login or transport must establish its own draft scope. Refreshing
   // credentials for the same identity must keep the current editor mounted.
   const [savingSession, setSavingSession] = useState<{ identity: number; transport: number }>();
@@ -241,7 +253,7 @@ function App(props: Props) {
     workspaceRequest: 0,
     workspaceRefreshPending: false,
   }).current;
-  const dashboardArticles = (() => {
+  function recentDashboardArticles() {
     const rows = dashboardArticlesForLanguage(
       dashboardRows,
       data?.contentLanguages,
@@ -250,7 +262,7 @@ function App(props: Props) {
     const identity = session.value?.identity;
     const backups = new Set<string>();
     if (identity && !showingPreview) {
-      const prefix = `studio-draft:${identity.method}:${identity.id}:`;
+      const prefix = 'studio-draft:' + documentOwner(identity) + ':';
       try {
         for (const key of Object.keys(localStorage)) {
           if (key.startsWith(prefix)) backups.add(key.slice(prefix.length));
@@ -265,7 +277,7 @@ function App(props: Props) {
         (a, b) => Number(backups.has(b.path)) - Number(backups.has(a.path)) || timestamp(b) - timestamp(a),
       )
       .slice(0, 5);
-  })();
+  }
   function countContent(kind: string) {
     return dashboardRows.filter(
       (item) => item.kind === kind && isLibraryItem(item) && (kind !== 'collection' || isSection(item)),
@@ -285,6 +297,7 @@ function App(props: Props) {
   const siteUrl = (() => {
     try {
       const url = new URL(String(data?.site.base_url));
+      if (url.origin === pendingSiteAddress) return null;
       return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
     } catch {
       return null;
@@ -296,8 +309,15 @@ function App(props: Props) {
     const isCurrent = () => current === requests.generation && request === requests.bootstrapRequest;
     setLoadingSite(true);
     try {
-      const result = await (combined ?? api<Bootstrap>('/bootstrap' + (refresh ? '?refresh=1' : '')));
+      const result = await (combined ?? api<Bootstrap | { newSiteDirectory: string }>(
+        '/bootstrap' + (refresh ? '?refresh=1' : ''),
+      ));
       if (!isCurrent()) return;
+      if ('newSiteDirectory' in result) {
+        setSetup({ directory: result.newSiteDirectory, identity: identityEpoch.value });
+        return;
+      }
+      setSetup(undefined);
       configureClientAi(result.saveScope, !!props.workspaceSwitcher);
       configureSaving(
         `${session.value?.identity.id}:${result.saveScope}`,
@@ -398,6 +418,21 @@ function App(props: Props) {
         requests.workspaceRefreshPending = false;
     }
   }
+  async function createBlog(site: SiteSetup) {
+    const owner = session.value;
+    if (!owner || pendingMutations.value || !newSiteDirectory) return;
+    setError('');
+    try {
+      await api('/site/initialize', 'POST', site);
+      if (owner !== session.value) return;
+      setSetup(undefined);
+      setCreatedSite(true);
+      setView('help');
+      await refreshWorkspace();
+    } catch (reason) {
+      if (owner === session.value) setError(errorMessage(reason));
+    }
+  }
   async function reloadWorkspace() {
     if (loadingSite || loadingArticles) return;
     await refreshWorkspace();
@@ -444,6 +479,8 @@ function App(props: Props) {
       setError('');
       await loadDashboard();
     } else {
+      setSetup(undefined);
+      setCreatedSite(false);
       setLoadingArticles(false);
       setLoadingSite(false);
       setDocument(null);
@@ -697,6 +734,7 @@ function App(props: Props) {
   function navigate(next: string, create = false) {
     leave(() => {
       transitionPage(() => {
+        setCreatedSite(false);
         setCreateOnEntry(create);
         const returning =
           (!!document && next === view) || (next === 'more' && previous.current.at(-1)?.view === 'more');
@@ -719,7 +757,7 @@ function App(props: Props) {
   ) {
     leave(() => {
       transitionPage(() => {
-        const nextView = view === 'home' ? 'article' : view;
+        const nextView = view === 'home' || view === 'help' ? 'article' : view;
         const destination = positionKey(nextView, { path, mode });
         rememberDestination(destination);
         setDocument({ path, initial, initialBody, mode });
@@ -883,14 +921,6 @@ function App(props: Props) {
       </span>
     );
   }
-  function publishAction() {
-    return data?.workspace && data.workspaceCanSync !== false && !reauthentication.value ? (
-      <HeaderPublish
-        key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.saveScope])}
-        disabled={pendingMutations.value > 0 || media.uploading}
-      />
-    ) : null;
-  }
   function workspaceActions() {
     return (
       <>
@@ -902,7 +932,7 @@ function App(props: Props) {
           </span>
         ) : null}
         {!mobilePublish && visitSite()}
-        {publishAction()}
+        <span className="nav-publish-slot" ref={setPublishHost} />
       </>
     );
   }
@@ -937,6 +967,29 @@ function App(props: Props) {
         <LoadingState label="正在打开创作中心…" layout="launch" />
       ) : !session.value ? (
         <LoginView />
+      ) : newSiteDirectory ? (
+        <main className="native-connect" inert={reauthentication.value}>
+          <Glass asChild>
+            <section className="connection-card">
+              <div className="row">
+                <BrandMark />
+                <LanguageSwitcher />
+              </div>
+              <TaskHeader title={t('新建博客')} scope={t('奇光Studio')}>
+                <Action tone="quiet" onClick={logout} disabled={!!pendingWrites}>{t('退出登录')}</Action>
+              </TaskHeader>
+              {error && (
+                <ErrorNotice source="NewSiteForm" message={error}>
+                  <Action tone="quiet" disabled={!!pendingWrites || loadingSite} onClick={reloadWorkspace}>
+                    {t('重新检查目录')}
+                  </Action>
+                </ErrorNotice>
+              )}
+              <NewSiteForm directory={newSiteDirectory} busy={!!pendingWrites} onCreate={createBlog} />
+              <StudioResources />
+            </section>
+          </Glass>
+        </main>
       ) : (
         <NavigationGitSync.Provider value={navigationGit}>
           <PageActionHost.Provider value={pageActionHost}>
@@ -972,12 +1025,19 @@ function App(props: Props) {
                   onManage={() => navigate('workspace')}
                 />
               ) : null}
+              {data?.workspace && data.workspaceCanSync !== false && !reauthentication.value && (
+                <HeaderPublish
+                  key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.saveScope])}
+                  host={publishHost}
+                  disabled={pendingMutations.value > 0 || media.uploading}
+                />
+              )}
               <Glass asChild>
                 <aside id="studio-navigation" hidden={mobileNavigation || sidebarHidden} className="sidebar">
                   <div className="brand">
                     <BrandMark />
                     <div>
-                      {'Wonder Shine'}
+                      {t('奇光Studio')}
                       <small>{t('创作中心')}</small>
                     </div>
                   </div>
@@ -1087,8 +1147,8 @@ function App(props: Props) {
                         <Dashboard
                           key={threadOwner}
                           identity={threadOwner}
-                          deferComposer={hasGitDashboard}
-                          recent={dashboardArticles}
+                          deferComposer={hasGitDashboard || props.workspaceSwitcher}
+                          recent={recentDashboardArticles()}
                           timeZone={data?.contentLanguages?.timezone}
                           counts={Object.fromEntries(
                             ['article', 'thread', 'collection', 'page'].map((kind) => [
@@ -1112,6 +1172,11 @@ function App(props: Props) {
                             data && (
                               <GettingStarted
                                 identityKey={`${session.value.identity.method}:${session.value.identity.id}`}
+                                siteAddress={String(data.site.base_url || '')}
+                                saveScope={data.saveScope}
+                                blogFolder={props.blogFolder}
+                                canSync={data.workspaceCanSync}
+                                onNewArticle={() => open(newArticlePath, { draft: true })}
                                 mode={data.mode}
                                 workspace={data.workspace}
                                 onNavigate={navigate}
@@ -1174,6 +1239,15 @@ function App(props: Props) {
                         <GettingStarted
                           expanded
                           identityKey={`${session.value.identity.method}:${session.value.identity.id}`}
+                          siteAddress={String(data?.site.base_url || '')}
+                          saveScope={data?.saveScope}
+                          blogFolder={props.blogFolder}
+                          canSync={data?.workspaceCanSync}
+                          articles={articles}
+                          remote={props.remote}
+                          onReconnect={props.onReconnect}
+                          createdSite={createdSite}
+                          onNewArticle={() => open(newArticlePath, { draft: true })}
                           mode={data?.mode}
                           workspace={data?.workspace}
                           onNavigate={navigate}
@@ -1184,6 +1258,7 @@ function App(props: Props) {
                         <AppearanceSettings
                           ready={!!data}
                           nativeAi={!!data?.nativeAi}
+                          workspace={data?.workspace}
                           updateControls={props.updateControls}
                           onSwitchWorkspace={props.workspaceSwitcher ? logout : undefined}
                           onDirty={(value) => { dirty.current = value; }}
@@ -1218,7 +1293,7 @@ function App(props: Props) {
                   </RefreshHost.Provider>
                 </main>
                 {!props.workspaceSwitcher && (
-                  <footer className="studio-footer">{t('Wonder Shine 创作中心')} </footer>
+                  <footer className="studio-footer">{t('奇光Studio')}</footer>
                 )}
               </div>
             </div>

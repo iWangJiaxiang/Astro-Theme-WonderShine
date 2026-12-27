@@ -13,6 +13,7 @@ env:
   VITE_STUDIO_GITHUB_CLIENT_ID: ${{ vars.STUDIO_GITHUB_CLIENT_ID }}
   VITE_STUDIO_CNB_CLIENT_ID: ${{ vars.STUDIO_CNB_LOGIN_ENABLED == 'true' && vars.STUDIO_CNB_CLIENT_ID || '' }}
   VITE_STUDIO_RELEASE_REPOSITORY: ${{ github.repository }}
+  VITE_STUDIO_COMMUNITY_URL: ${{ vars.STUDIO_COMMUNITY_URL }}
   VITE_STUDIO_IOS_UPDATE_URL: ${{ vars.STUDIO_IOS_UPDATE_URL }}
 
 jobs:
@@ -32,6 +33,15 @@ jobs:
       - run: npm test -w @wondershine/studio
       - run: npx --no-install tsx --test tests/responsiveness-budgets.test.ts
       - run: node --test apps/studio/tests/release-scripts.test.mjs
+
+  first-blog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - uses: ./.github/actions/studio-node
+      - name: Verify a new standalone blog against the published stable theme
+        run: npx --no-install tsx --test apps/studio/tests/launch/first-blog.mjs
 
   web-build:
     runs-on: ubuntu-24.04
@@ -76,6 +86,9 @@ jobs:
           path: apps/studio/dist
       - if: matrix.suite == 'form-audit'
         run: npx --no-install tsx apps/studio/tests/browser/form-audit.mjs
+      - if: matrix.suite == 'web-integration'
+        name: Check a first Web login against the packaged Studio server
+        run: npx --no-install tsx --test apps/studio/tests/launch/web.mjs
       - if: matrix.suite == 'web-integration'
         id: theme
         run: npm run build

@@ -1,7 +1,8 @@
 import { lstat, open, readdir, realpath } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { mediaDirectories, imageMime, type MediaFile, type MediaListing } from '../shared/media.js';
+import { mediaDirectories, imageMime, type MediaFile, type MediaItem, type MediaListing } from '../shared/media.js';
+import { readInBatches } from '../shared/repository.js';
 import { StudioError } from '../core/errors.js';
 
 export const MAX_MEDIA_SIZE = 20 * 1024 * 1024;
@@ -32,7 +33,7 @@ export async function listMediaFiles(root: string): Promise<MediaListing> {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
       throw error;
     }
-  });
+  }, 8);
 }
 
 interface MediaEntry {
@@ -41,26 +42,35 @@ interface MediaEntry {
   size(): Promise<number>;
 }
 
-export async function scanMedia(readDirectory: (directory: string) => Promise<MediaEntry[]>): Promise<MediaListing> {
-  const result: MediaListing = { items: [], truncated: false };
+export async function scanMedia(
+  readDirectory: (directory: string) => Promise<MediaEntry[]>, batchSize: 1 | 8 = 1,
+): Promise<MediaListing> {
+  // A Git snapshot may need to inflate blobs to determine size. Only the
+  // local filesystem uses concurrent metadata reads.
+  const images: Array<() => Promise<MediaItem>> = [];
+  let truncated = false;
   let visited = 0;
   const walk = async (directory: string): Promise<void> => {
-    if (result.truncated) return;
+    if (truncated) return;
     const entries = await readDirectory(directory);
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      if (++visited > MAX_VISITED || result.items.length >= MAX_MEDIA_FILES) { result.truncated = true; return; }
+      if (++visited > MAX_VISITED || images.length >= MAX_MEDIA_FILES) { truncated = true; return; }
       if (entry.name.startsWith('.') || ['node_modules', 'processed_images', 'public', 'dist'].includes(entry.name)) continue;
       const path = directory + '/' + entry.name;
-      if (entry.directory) { await walk(path); if (result.truncated) return; }
+      if (entry.directory) { await walk(path); if (truncated) return; }
       else if (imageMime(path)) {
         try { validateMediaPath(path); } catch { continue; }
-        const size = await entry.size();
-        result.items.push({ path, name: entry.name, directory, mime: imageMime(path)!, size, ...(size > MAX_MEDIA_SIZE ? { unavailable: '图片超过 20 MB 预览限制' } : {}) });
+        images.push(async () => {
+          const size = await entry.size();
+          return { path, name: entry.name, directory, mime: imageMime(path)!, size,
+            ...(size > MAX_MEDIA_SIZE ? { unavailable: '图片超过 20 MB 预览限制' } : {}) };
+        });
       }
     }
   };
   for (const directory of mediaDirectories) await walk(directory);
-  return result;
+  const items = await readInBatches(images, read => read(), batchSize);
+  return { items, truncated };
 }
 export async function readMediaFile(root: string, path: string): Promise<MediaFile | null> {
   validateMediaPath(path);

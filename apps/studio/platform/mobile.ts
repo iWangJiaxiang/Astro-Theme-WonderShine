@@ -10,6 +10,8 @@ export function installMobileShell(native = true): () => void {
     root.dataset.nativePlatform = platform;
   } else if (native && navigator.platform.startsWith('Mac')) {
     root.dataset.nativePlatform = 'macos';
+  } else if (native && navigator.platform.startsWith('Linux')) {
+    root.dataset.nativePlatform = 'linux';
   }
   let systemFont: HTMLSpanElement | undefined;
   let fontObserver: ResizeObserver | undefined;

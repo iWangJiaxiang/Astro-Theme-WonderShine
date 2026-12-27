@@ -16,7 +16,7 @@ pub async fn download_studio_update(
     if !target.pre.is_empty() || !target.build.is_empty() || target <= app.package_info().version {
         return Err("Invalid Studio version".into());
     }
-    let repo = option_env!("VITE_STUDIO_RELEASE_REPOSITORY").unwrap_or("iWangJiaxiang/Astro-Theme-WonderShine");
+    let repo = option_env!("VITE_STUDIO_RELEASE_REPOSITORY").unwrap_or("iWangJiaxiang/WonderShine");
     let prefix = format!("https://github.com/{repo}/releases/download/studio-v{target}/");
     let endpoint = format!("{prefix}studio-updater.json").parse().map_err(|_| "Invalid Studio release URL")?;
     let updater = app.updater_builder().timeout(Duration::from_secs(20)).endpoints(vec![endpoint]).and_then(|b| b.build()).map_err(|e| e.to_string())?;

@@ -176,25 +176,32 @@ test('file reader rechecks the current snapshot after two writers replace its di
   const first = createFileSummaryStore(directory, [repository]), second = createFileSummaryStore(directory, [repository]);
   await first.save(record());
   const a = record('workspace:one', 'First writer'), b = record('workspace:one', 'Second writer');
-  let replaced = false;
+  let publishing = false;
+  let replacements = 0;
   const originalLstat = fs.lstat;
   const lookup = t.mock.method(fsPromises, 'lstat', async (...args: Parameters<typeof originalLstat>) => {
-    if (args[0] !== target || replaced) return originalLstat(...args);
-    replaced = true;
+    // Writers may replace the file on every reader lookup, including retries.
+    // Leave the writers' own path checks untouched.
+    if (args[0] !== target || publishing || replacements >= 3) return originalLstat(...args);
+    publishing = true;
     // Hold the looked-up inode while both writers publish. Return the actual
     // metadata that a pathname lookup can observe after its entry is unlinked.
     const old = await fs.open(target, 'r');
     try {
       await Promise.all([first.save(a), second.save(b)]);
+      replacements++;
       const info = await old.stat();
       assert.equal(info.nlink, 0);
       return info;
-    } finally { await old.close(); }
+    } finally {
+      publishing = false;
+      await old.close();
+    }
   });
   syncBuiltinESMExports();
   try {
     const value = await first.load();
-    assert.equal(replaced, true);
+    assert.ok(replacements > 0);
     const current = JSON.parse(await fs.readFile(target, 'utf8'));
     assert.deepEqual(value, current);
     assert.deepEqual(value, current.rows[0].title === a.rows[0].title ? a : b);

@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths: &studio_paths
       - 'apps/studio/**'
+      - 'docs/ai-deployment.md'
+      - 'examples/starter/**'
       - 'packages/**'
       - 'package.json'
       - 'package-lock.json'
@@ -32,11 +34,15 @@ on:
         description: 'custom only: comma-separated linux-x64, linux-arm64, macos-x64, macos-arm64, windows-x64, windows-arm64, android, ios'
         type: string
       version:
-        description: 'Stable Studio version (e.g. 0.2.0); blank uses package.json'
+        description: 'Studio version, e.g. 1.0.0-beta.1 for a GitHub prerelease (all only). Blank uses the stable package version.'
         type: string
         required: false
       publish:
         description: 'Publish: all → GitHub Release; ios or macos → TestFlight only. Leave unchecked for studio.'
+        type: boolean
+        default: false
+      replace_initial_100:
+        description: 'One time only: archive the original Studio 1.0.0 and replace it after signed reinstall checks. Requires all + publish on main.'
         type: boolean
         default: false
       upgrade_from:
@@ -50,7 +56,7 @@ on:
         type: choice
         options: [windows-x64, android, linux-x64, macos-arm64]
       performance_runs:
-        description: 'Profile the Linux App from one or two Studio CI run IDs, comma separated'
+        description: 'Profile one or two Studio run IDs. Blank platforms uses Linux. Also supports macos-arm64, windows-x64, ios, android, web'
         type: string
 permissions:
   contents: read
@@ -69,6 +75,7 @@ env:
   VITE_STUDIO_GITHUB_CLIENT_ID: ${{ vars.STUDIO_GITHUB_CLIENT_ID }}
   VITE_STUDIO_CNB_CLIENT_ID: ${{ vars.STUDIO_CNB_LOGIN_ENABLED == 'true' && vars.STUDIO_CNB_CLIENT_ID || '' }}
   VITE_STUDIO_RELEASE_REPOSITORY: ${{ github.repository }}
+  VITE_STUDIO_COMMUNITY_URL: ${{ vars.STUDIO_COMMUNITY_URL }}
   VITE_STUDIO_IOS_UPDATE_URL: ${{ vars.STUDIO_IOS_UPDATE_URL }}
 jobs:
   retest-upgrade:
@@ -143,8 +150,20 @@ jobs:
           arch: x86_64
           disk-size: 6G
           script: python3 apps/studio/tests/native/released-upgrade.py
+  platform-performance:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.performance_runs != '' && inputs.platforms != '' &&
+      inputs.upgrade_run == '' && inputs.upgrade_from == '' && inputs.target == 'all' &&
+      !inputs.publish && !inputs.replace_initial_100 && inputs.version == ''
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/studio-performance.yml
+    with:
+      platforms: ${{ inputs.platforms }}
+      runs: ${{ inputs.performance_runs }}
   native-performance:
-    if: github.event_name == 'workflow_dispatch' && inputs.performance_runs != '' && inputs.upgrade_run == ''
+    if: github.event_name == 'workflow_dispatch' && inputs.performance_runs != '' && inputs.upgrade_run == '' && inputs.platforms == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:
@@ -201,14 +220,15 @@ jobs:
     permissions:
       contents: read
       actions: read
-    if: inputs.performance_runs == '' && inputs.upgrade_run == '' && (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'studio-v'))
+    if: inputs.performance_runs == '' && inputs.upgrade_run == '' && (github.event_name != 'release' || (!github.event.release.prerelease && startsWith(github.event.release.tag_name, 'studio-v')))
     runs-on: ubuntu-24.04
     outputs:
       runChecks: ${{ steps.context.outcome == 'success' }}
       version: ${{ steps.context.outputs.version }}
+      releaseVersion: ${{ steps.context.outputs.releaseVersion }}
       tag: ${{ steps.context.outputs.tag }}
       release: ${{ steps.context.outputs.release }}
-      upgradeFrom: ${{ inputs.upgrade_from }}
+      upgradeFrom: ${{ inputs.replace_initial_100 && '1.0.0' || inputs.upgrade_from }}
       signInstallers: ${{ steps.context.outputs.release == 'true' || (github.ref == 'refs/heads/main' && inputs.upgrade_from != '') }}
       sha: ${{ steps.context.outputs.sha }}
       target: ${{ steps.context.outputs.target }}
@@ -228,7 +248,7 @@ jobs:
         ${{ github.ref == 'refs/heads/main' && (
           (github.event_name == 'workflow_dispatch' && inputs.target == 'studio') ||
           (github.event_name == 'push' && !github.event.deleted && (vars.STUDIO_DEPLOY_CANARY == 'true' ||
-            (github.repository == 'iWangJiaxiang/Astro-Theme-WonderShine' && vars.STUDIO_DEPLOY_CANARY != 'false')) &&
+            (github.repository_id == '1440477560' && vars.STUDIO_DEPLOY_CANARY != 'false')) &&
             steps.scope.outputs.changes == 'products' && steps.context.outputs.webChanged == 'true')
         ) }}
     steps:
@@ -280,7 +300,8 @@ jobs:
         run: node apps/studio/scripts/release/preflight.mjs
         env:
           GH_TOKEN: ${{ github.token }}
-          STUDIO_VERSION: ${{ steps.context.outputs.version }}
+          STUDIO_REPLACE_100: ${{ inputs.replace_initial_100 }}
+          STUDIO_VERSION: ${{ steps.context.outputs.releaseVersion }}
           STUDIO_SOURCE: ${{ steps.context.outputs.sha }}
 
   canary-config:
@@ -438,6 +459,8 @@ jobs:
           STUDIO_VERSION: ${{ needs.prepare.outputs.version }}
       - run: npm run build:app -w @wondershine/studio
         env:
+          VITE_STUDIO_SOURCE: ${{ needs.prepare.outputs.sha }}
+          VITE_STUDIO_RELEASE_VERSION: ${{ needs.prepare.outputs.releaseVersion }}
           VITE_STUDIO_MAC_APP_STORE: ${{ matrix.variant == 'mac-store' && 'true' || '' }}
           VITE_STUDIO_DESKTOP_UPDATER: ${{ matrix.variant == 'desktop' && 'true' || '' }}
       - uses: actions/upload-artifact@v7.0.2
@@ -590,6 +613,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7.1.0
         with:
@@ -602,5 +626,6 @@ jobs:
       - run: node apps/studio/scripts/release/publish.mjs
         env:
           GH_TOKEN: ${{ github.token }}
-          STUDIO_VERSION: ${{ needs.prepare.outputs.version }}
+          STUDIO_REPLACE_100: ${{ inputs.replace_initial_100 }}
+          STUDIO_VERSION: ${{ needs.prepare.outputs.releaseVersion }}
           STUDIO_SOURCE: ${{ needs.prepare.outputs.sha }}

@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cliLocale, configurationError, diagnose, localSiteProblem, makeSetupEnvironment, serializeEnvironment, writeNewEnvironment } from '../scripts/setup-support.js';
 import { verifyPassword } from '../server/password.js';
+import { inspectConfig } from '../server/config.js';
 
 const base = { STUDIO_SESSION_SECRET: 'x'.repeat(32), STUDIO_ADMIN_USER: 'owner', STUDIO_ADMIN_PASSWORD_HASH: `scrypt$${'a'.repeat(32)}$${'b'.repeat(128)}` };
 async function site(t: { after: (fn: () => Promise<void>) => void }) {
@@ -37,6 +38,16 @@ test('setup generates private, parseable credentials without storing the passwor
   const run = spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), fileURLToPath(new URL('../scripts/setup.ts', import.meta.url)), '--lang', 'en'], { cwd: root, encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr); assert.match(run.stdout, /already exists/);
   assert.equal(await readFile(path, 'utf8'), text);
+});
+test('first login setup is opt-in and limited to a local filesystem on loopback', async t => {
+  const root = await site(t);
+  const environment = { ...base, STUDIO_SITE_ROOT: root, STUDIO_ORIGIN: 'http://localhost:5173' };
+  assert.equal(inspectConfig(environment).config.allowSiteSetup, false);
+  const optedIn = { ...environment, STUDIO_INIT_SITE: '1' };
+  assert.equal(inspectConfig(optedIn).config.allowSiteSetup, true);
+  assert.equal(inspectConfig({ ...optedIn, STUDIO_ORIGIN: 'https://studio.example.org' }).config.allowSiteSetup, false);
+  assert.equal(inspectConfig({ ...optedIn, STUDIO_GIT_URL: 'https://github.com/fixture/blog.git' }).config.allowSiteSetup, false);
+  assert.throws(() => inspectConfig({ ...optedIn, STUDIO_STATE: 'blob' }), /Git/);
 });
 test('dotenv serialization preserves dollars, comments and quotes and rejects line injection', () => {
   for (const value of ["O'Reilly", "a'b\\nTOKEN", 'say "hi"', `O'Reilly says "hi" $TOKEN # literal`, 'token`with$sign', 'C:\\site\\blog']) {

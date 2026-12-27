@@ -32,7 +32,6 @@ pub fn on_page_load(webview: &tauri::Webview, payload: &tauri::webview::PageLoad
     }
 }
 
-#[cfg(mobile)]
 impl ReviewOwnership {
     pub fn owns_workspace(&self, id: &str) -> bool {
         self.0.lock().is_ok_and(|owner| owner.claimed.contains(id))

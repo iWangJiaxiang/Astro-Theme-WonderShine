@@ -16,7 +16,10 @@ function pageTransitionName() {
 export function transitionPage(changePage: () => void) {
   const outgoing = document.querySelector<HTMLElement>('.studio-view');
   const name = pageTransitionName();
-  if (!outgoing || !document.startViewTransition || !name) {
+  // WebKitGTK 2.52 can crash the Linux app while capturing the old page.
+  // Keep the incoming fade, which does not need a native snapshot.
+  const linuxApp = document.documentElement.dataset.nativePlatform === 'linux';
+  if (!outgoing || !document.startViewTransition || !name || linuxApp) {
     changePage();
     return;
   }

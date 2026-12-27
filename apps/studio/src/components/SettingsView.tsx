@@ -11,7 +11,7 @@ import Modal from './Modal';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import SaveButton from './SaveButton';
 import PageBackButton, { type PageBackAction } from './PageBackButton';
-import { saveContext, saveModeLabel } from '../save-preferences';
+import { documentOwner, saveContext, saveModeLabel } from '../save-preferences';
 import type { SaveMode } from '../../shared/save';
 import { stringValues, type Choice } from '../../shared/choices';
 import { isPublishedContent } from '../thread-detail';
@@ -241,7 +241,8 @@ export default function SettingsView(props: Props) {
   if (props.legacyShortcode) query.set('legacyShortcode', '1');
   const parameters = query.toString();
   const endpoint = `/settings/${initialGroup}${parameters ? '?' + parameters : ''}`;
-  const storageKey = `studio-settings:${initialIdentity?.method}:${initialIdentity?.id}:${initialGroup === 'theme' ? 'appearance' : initialGroup}:${initialLanguage || 'default'}`;
+  const [owner] = useState(() => initialIdentity ? documentOwner(initialIdentity) : '');
+  const storageKey = `studio-settings:${owner}:${initialGroup === 'theme' ? 'appearance' : initialGroup}:${initialLanguage || 'default'}`;
   function ownsInstance() {
     return (
       runtime.alive &&
@@ -642,6 +643,10 @@ export default function SettingsView(props: Props) {
     ],
     activity: [
       {
+        title: derived.localization ? '当前语言' : '全站',
+        paths: ['extra.activity.enable'],
+      },
+      {
         title: '首页动态',
         paths: homeThreadFields.map((field) => field.path),
       },
@@ -842,7 +847,17 @@ export default function SettingsView(props: Props) {
         nextRevision = result.revision,
         restored = false;
       try {
-        const draft = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+        let draft = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+        if (!draft && initialIdentity) {
+          const login = initialIdentity.method + ':' + initialIdentity.id;
+          const legacy = storageKey.replace('studio-settings:' + owner + ':', 'studio-settings:' + login + ':');
+          const previous = JSON.parse(sessionStorage.getItem(legacy) || 'null');
+          if (previous && previous.revision === result.revision) {
+            sessionStorage.setItem(storageKey, JSON.stringify(previous));
+            sessionStorage.removeItem(legacy);
+            draft = previous;
+          }
+        }
         if (draft?.values && draft?.baseline && typeof draft.revision === 'string') {
           nextModes = draft.overrideModes ?? {};
           nextValues = draft.values;

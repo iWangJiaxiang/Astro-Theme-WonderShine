@@ -10,6 +10,7 @@ const colors = { success: 'green', draft: 'amber', ready: 'blue', review: 'purpl
 
 const statuses = {
   已上线: { tone: 'success', icon: 'check' },
+  已检查: { tone: 'success', icon: 'check' },
   已发布: { tone: 'success', icon: 'check' },
   待处理: { tone: 'draft', icon: 'alert' },
   草稿: { tone: 'draft', icon: 'pen' },
@@ -61,6 +62,6 @@ export function ContentStatus({ item, cached, className }: ContentStatusProps) {
   else if (item.error) status = '需要检查';
   else if (item.render === false) status = '仅作分组';
   else if (item.draft) status = item.translationReady ? '可发布' : '草稿';
-  else status = nonDraftStatusLabel(item.kind === 'thread');
+  else status = nonDraftStatusLabel();
   return <StatusBadge status={status} className={className} />;
 }

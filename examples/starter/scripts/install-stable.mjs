@@ -12,10 +12,12 @@ const original = readFileSync('package.json', 'utf8');
 const manifest = JSON.parse(original);
 if (release.exports?.['./site']) {
   targets.push('@wondershine/cli@' + release.version);
-} else if (manifest.dependencies?.['@wondershine/cli']) {
+} else {
   // A starter copied from main can be newer than the latest stable theme.
-  delete manifest.dependencies['@wondershine/cli'];
-  writeFileSync('package.json', JSON.stringify(manifest, null, 2) + '\n');
+  if (manifest.dependencies?.['@wondershine/cli']) {
+    delete manifest.dependencies['@wondershine/cli'];
+    writeFileSync('package.json', JSON.stringify(manifest, null, 2) + '\n');
+  }
   console.warn('This stable theme predates WonderShine CLI. Use npm run build until you upgrade.');
 }
 try {

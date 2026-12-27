@@ -22,6 +22,9 @@ let sequence = 0;
 // Keep their CSS material intact; browser tests verify pixels as well as computed CSS.
 function supportsRefraction() {
   return (
+    // Keep the CSS blur on Android without generating and rasterizing
+    // per-control SVG displacement maps in the WebView at startup.
+    document.documentElement.dataset.nativePlatform !== 'android' &&
     /\b(?:Chrome|Chromium|HeadlessChrome)\/\d+/.test(navigator.userAgent) &&
     CSS.supports('backdrop-filter', 'url(#glass)')
   );

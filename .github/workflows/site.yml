@@ -49,6 +49,7 @@ on:
       - 'docs/configuration.md'
       - 'docs/reader-access.md'
       - 'docs/deployment.md'
+      - 'docs/ai-deployment.md'
       - 'docs/on-demand.md'
       - 'docs/blog-ci.md'
       - 'docs/upgrading.md'
@@ -71,6 +72,19 @@ concurrency:
   group: public-sites-verify-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  live-onboarding:
+    if: github.event_name == 'workflow_dispatch' && !inputs.deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Inspect the public Studio journey without deploying
+        run: |
+          for page in studio/ download/ docs/getting-started/ docs/ai-deployment/; do
+            echo "$page"
+            curl --silent --show-error --location --max-time 25 --retry 2 --output page.html \
+              --write-out '%{response_code} %{url_effective}\n' "$WEBSITE_URL$page"
+            grep -Eo '<title>[^<]+|href="[^"]*(download/|releases/|getting-started/|ai-deployment/)[^"]*"|从零新建博客|复制部署提示词' page.html | sort -u || true
+          done
   scope:
     runs-on: ubuntu-24.04
     timeout-minutes: 4

@@ -43,6 +43,7 @@ test('public links stay on the configured site and draft/future content is not p
   assert.equal(publicContentUrl('/en/threads/123/', 'https://blog.example.com'), 'https://blog.example.com/en/threads/123/');
   for (const path of ['//evil.example', 'https://evil.example', '/\\evil.example']) assert.equal(publicContentUrl(path, 'https://blog.example.com'), undefined);
   assert.equal(publicContentUrl('/threads/123/', 'javascript:alert(1)'), undefined);
+  assert.equal(publicContentUrl('/articles/first-post/', 'https://blog.invalid/'), undefined);
   assert.equal(isPublishedContent(original, Date.parse('2026-01-01')), true);
   assert.equal(isPublishedContent({ ...original, draft: true }), false);
   assert.equal(isPublishedContent({ ...original, date: '2999-01-01' }), false);

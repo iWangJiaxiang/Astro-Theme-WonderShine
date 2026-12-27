@@ -41,6 +41,11 @@ assert.ok(app, 'Simulator .app must exist');
 const plist = JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', join(app, 'Info.plist')], { encoding: 'utf8' }));
 assert.equal(plist.CFBundleIdentifier, 'wang.jiaxiang.wondershine-studio');
 validateIOSLocalizations(plist, resource => existsSync(join(app, resource)));
+for (const [language, name] of [['en', 'WonderShine Studio'], ['zh-Hans', '奇光Studio']]) {
+  const strings = join(app, language + '.lproj', 'InfoPlist.strings');
+  const displayName = execFileSync('plutil', ['-extract', 'CFBundleDisplayName', 'raw', strings], { encoding: 'utf8' });
+  assert.equal(displayName.trim(), name);
+}
 assert.equal(plist.CFBundleIcons?.CFBundlePrimaryIcon?.CFBundleIconName, 'AppIcon');
 const icons = plist.CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconFiles;
 assert.ok(icons?.length, 'Compiled app must reference icon files');
@@ -95,15 +100,24 @@ try {
       await new Promise(resolve => setTimeout(resolve, 2000));
       run(['simctl', 'io', device.udid, 'screenshot', capture]);
       const { data, info } = await sharp(capture).resize({ width: 160 }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-      // The full-width submit button distinguishes the painted form from the OS launch screen.
+      // Look for the flat blue fill of the submit button. The coastal scene
+      // during startup can also have wide blue rows, but its pixels vary.
       for (let y = Math.floor(info.height * 0.20); y < info.height * 0.90 && !painted; y++) {
         let width = 0;
+        let start = 0;
         for (let x = 0; x < info.width; x++) {
           const offset = (y * info.width + x) * info.channels;
-          const [r, g, b] = data.subarray(offset, offset + 3);
-          // A clean install uses the Studio blue in both appearance modes.
-          const accent = b - r > 75 && b - g > 45;
-          width = accent ? width + 1 : 0;
+          const [red, green, blue] = data.subarray(offset, offset + 3);
+          if (blue - red <= 75 || blue - green <= 45) {
+            width = 0;
+            continue;
+          }
+          if (!width || Math.abs(red - data[start]) > 10 ||
+              Math.abs(green - data[start + 1]) > 10 || Math.abs(blue - data[start + 2]) > 10) {
+            start = offset;
+            width = 0;
+          }
+          width++;
           if (width > info.width * 0.55) { painted = true; break; }
         }
       }

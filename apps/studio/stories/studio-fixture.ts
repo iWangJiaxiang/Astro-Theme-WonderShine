@@ -1,3 +1,7 @@
+import { parse } from 'smol-toml';
+import { getValue } from '../core/content';
+import { newSiteFiles, validateSiteSetup } from '../core/site-setup';
+import { pendingSiteAddress, type SiteSetup } from '../shared/site-setup';
 import { session, setApiTransport, type ApiTransport } from '../src/api';
 import { saveContext } from '../src/save-preferences';
 import { setMediaImageLoader } from '../src/components/MediaPreviewImage';
@@ -280,6 +284,13 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
         return Response.json(session.value);
       case '/auth/config':
         return Response.json({ password: true, oidc: null });
+      case '/content-backup':
+        return Response.json([{ path: paths.article, text: '# 晨光' }]);
+      case '/launch-review':
+        return Response.json({
+          siteInfo: true, address: 'https://studio.example/', links: 5, unchecked: 1, sampleContact: false,
+          dependencies: 'locked', publicArticles: 3, drafts: 2, errors: 0,
+        });
       case '/bootstrap':
         return Response.json({
           site: { title: '演示工作区', base_url: 'https://studio.example/' },
@@ -476,4 +487,51 @@ export function prepareStudio(failSave = false, showMedia = false, photos = fals
     for (const url of images.values()) URL.revokeObjectURL(url);
     setApiTransport();
   };
+}
+
+// Exercise the generated settings and guide without writing to a real folder.
+export function prepareNewBlog() {
+  const cleanup = prepareStudio();
+  const fallback = exampleTransport(false, false, new Map(), false, false, false);
+  let site: SiteSetup | undefined;
+  setApiTransport(async (address, options) => {
+    const path = address.split('?')[0];
+    if (path === '/site/initialize') {
+      site = validateSiteSetup(JSON.parse(String(options.body)));
+      return Response.json({ ok: true }, { status: 201 });
+    }
+    if (site && path === '/content-languages') {
+      return Response.json({ defaultLanguage: site.language, languages: [site.language], timezone: site.timezone });
+    }
+    if (site && path === '/launch-review') {
+      return Response.json({
+        siteInfo: true, address: site.address, links: 2, unchecked: 0, sampleContact: false,
+        dependencies: 'no-lock', publicArticles: 0, drafts: 0, errors: 0,
+      });
+    }
+    if (site && path.startsWith('/settings/') && options.method === 'GET') {
+      const schema = settingsSchemas.find(group => path === '/settings/' + group.id);
+      if (schema?.file === 'config.toml' || schema?.file === 'data.toml') {
+        const files = newSiteFiles({}, site);
+        const settings = parse(files[schema.file]);
+        const values = Object.fromEntries(schema.fields.map(field => [
+          field.path, getValue(settings, field.path) ?? field.default,
+        ]));
+        return Response.json({ ...schema, values, revision: '1' });
+      }
+    }
+    if (path === '/bootstrap') {
+      if (!site) return Response.json({ newSiteDirectory: 'my-blog' });
+      return Response.json({
+        site: { title: site.title, author: site.author, base_url: site.address || pendingSiteAddress },
+        groups: settingsSchemas.map(({ id, title }) => ({ id, title })),
+        mode: 'local',
+        saveScope: 'storybook-new-blog',
+        saveCapabilities: { modes: ['local'], defaultMode: 'local' },
+      });
+    }
+    if (path === '/content') return Response.json([]);
+    return fallback(address, options);
+  });
+  return cleanup;
 }

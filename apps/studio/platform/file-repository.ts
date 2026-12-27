@@ -1,10 +1,10 @@
-import type { Repository, RepositoryWrite, WriteGuard } from '../shared/repository';
+import { readInBatches, type Repository, type RepositoryWrite, type WriteGuard } from '../shared/repository';
 import type { FileSnapshot, SaveResult } from '../shared/types';
-import { mediaDirectories, imageMime, MAX_UPLOAD_SIZE, type MediaFile, type MediaListing, type MediaUploadResult } from '../shared/media';
+import { mediaDirectories, imageMime, isMediaPath, MAX_UPLOAD_SIZE, type MediaFile, type MediaListing, type MediaUploadResult } from '../shared/media';
 import { isRepositoryPath } from '../shared/repository-path';
 import { StudioError } from '../core/errors';
 import { createUpload, validateUpload, validateMediaPath } from '../core/media-validation';
-import { ensureDirectory, missingFile, parentPath, type FileInfo, type WorkspaceFiles } from './filesystem';
+import { ensureDirectory, missingFile, parentPath, type DirectoryEntry, type MediaMetadata, type WorkspaceFiles } from './filesystem';
 import { withWorkspaceLock } from './queue';
 import { withSnapshotLocks } from './snapshot-queue';
 import { contentRevisions, type RevisionRegistry } from '../core/revision';
@@ -68,44 +68,73 @@ export class FileRepository implements Repository {
     return file ? { ...file, revision: this.revisions.revision(this.revisionScope, path, file.text) } : null;
   }
   private async walk(directory: string, accept: (path: string) => boolean, limit = 20000, includeGenerated = false): Promise<{ paths: string[]; truncated: boolean }> {
-    const paths: string[] = []; let visited = 0, truncated = false;
-    const visit = async (relative: string): Promise<void> => {
-      let entries: { name: string; isFile?: boolean; isDirectory?: boolean; isSymbolicLink?: boolean }[];
+    const paths: string[] = [];
+    let visited = 0;
+    let truncated = false;
+    type Entry = { name: string } & Partial<DirectoryEntry>;
+    const readDirectory = async (relative: string): Promise<Entry[]> => {
       try {
-        entries = this.files.readCheckedDirectory
+        return this.files.readCheckedDirectory
           ? await this.files.readCheckedDirectory(this.location(relative))
           : (await this.files.readdir(await this.safe(relative))).map(name => ({ name }));
-      } catch (error) { if (missingFile(error)) return; throw error; }
-      // Match Array<string>.sort() ordering, independent of the device locale.
-      entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-      for (const entry of entries) {
-        const { name } = entry;
-        if (++visited > limit) { truncated = true; return; }
-        if (name.startsWith('.') || (!includeGenerated && ['node_modules', 'dist', 'processed_images'].includes(name))) continue;
-        const path = relative + '/' + name;
-        // Directory entry types only guide discovery. Reads and recursion recheck paths.
-        if (entry.isSymbolicLink === undefined || (!entry.isFile && !entry.isDirectory && !entry.isSymbolicLink)) {
-          const info = await this.files.lstat(this.location(path));
-          entry.isSymbolicLink = info.isSymbolicLink(); entry.isDirectory = info.isDirectory(); entry.isFile = info.isFile();
-        }
-        if (entry.isSymbolicLink) continue;
-        if (entry.isDirectory) await visit(path);
-        else if (entry.isFile && accept(path)) paths.push(path);
-        if (truncated) return;
+      } catch (error) {
+        if (missingFile(error)) return [];
+        throw error;
       }
     };
-    await visit(directory); return { paths, truncated };
+    const discover = async (relative: string, entry: Entry) => {
+      const { name } = entry;
+      if (name.startsWith('.') || (!includeGenerated && ['node_modules', 'dist', 'processed_images'].includes(name))) return;
+      const path = relative + '/' + name;
+      // Entry types guide discovery only. Reads and recursion recheck paths.
+      let { isFile, isDirectory, isSymbolicLink } = entry;
+      if (isSymbolicLink === undefined || (!isFile && !isDirectory && !isSymbolicLink)) {
+        const info = await this.files.lstat(this.location(path));
+        isSymbolicLink = info.isSymbolicLink();
+        isDirectory = info.isDirectory();
+        isFile = info.isFile();
+      }
+      if (isSymbolicLink) return;
+      if (isDirectory) return { path, children: await readDirectory(path) };
+      if (isFile) return { path };
+    };
+    const visit = async (relative: string, entries: Entry[]): Promise<void> => {
+      // Match Array<string>.sort() ordering, independent of the device locale.
+      entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+      // Prefetch one level of siblings, then consume in the original depth-first
+      // order. No recursive fan-out or pending reads after truncation/failure.
+      let offset = 0;
+      while (offset < entries.length) {
+        if (visited >= limit) { truncated = true; return; }
+        const siblings = entries.slice(offset, offset + Math.min(8, limit - visited));
+        offset += siblings.length;
+        const batch = await Promise.allSettled(siblings.map(entry => discover(relative, entry)));
+        for (const result of batch) {
+          if (++visited > limit) { truncated = true; return; }
+          if (result.status === 'rejected') throw result.reason;
+          if (!result.value) continue;
+          const { path, children } = result.value;
+          if (children) await visit(path, children);
+          else if (accept(path)) paths.push(path);
+          if (truncated) return;
+        }
+      }
+    };
+    await visit(directory, await readDirectory(directory));
+    return { paths, truncated };
   }
   async list(): Promise<FileSnapshot[]> {
     return this.listFiles(path => this.read(path));
   }
   async listForSummary(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]> {
+    if (this.files.readMarkdown) return this.files.readMarkdown(false);
     return this.listFiles(path => this.readText(path));
   }
   async listContentForValidation() {
+    if (this.files.readMarkdown) return this.files.readMarkdown(true);
     const { paths, truncated } = await this.walk('content', path => path.endsWith('.md'), 20000, true);
     if (truncated) throw new StudioError(413, '仓库文件过多，请缩小工作区');
-    return this.readFiles(paths, path => this.readDiscoveredText(path));
+    return readInBatches(paths, path => this.readDiscoveredText(path));
   }
   private async listFiles<T>(read: (path: string) => Promise<T | null>): Promise<T[]> {
     const paths: string[] = [];
@@ -114,25 +143,27 @@ export class FileRepository implements Repository {
       if (result.truncated) throw new StudioError(413, '仓库文件过多，请缩小工作区');
       paths.push(...result.paths);
     }
-    return this.readFiles(paths, read);
+    return readInBatches(paths, read);
   }
-  private async readFiles<T>(paths: string[], read: (path: string) => Promise<T | null>): Promise<T[]> {
-    const snapshots: T[] = [];
-    // Bound native filesystem work while retaining each reader's safety checks.
-    // Drain each batch before rejecting so no reads outlive a failed listing.
-    for (let offset = 0; offset < paths.length; offset += 8) {
-      const batch = await Promise.allSettled(paths.slice(offset, offset + 8).map(read));
-      for (const result of batch) {
-        if (result.status === 'rejected') throw result.reason;
-        if (result.value) snapshots.push(result.value);
-      }
-    }
-    return snapshots;
-  }
-  async listMedia(_refresh?: boolean, onFile?: (path: string, info: FileInfo) => void): Promise<MediaListing> {
+  async listMedia(_refresh?: boolean, onFile?: (path: string, info: MediaMetadata) => void): Promise<MediaListing> {
     const result: MediaListing = { items: [], truncated: false, maxFileSize: MAX_UPLOAD_SIZE };
+    function mediaItem(path: string, info: MediaMetadata) {
+      onFile?.(path, info);
+      return {
+        path, directory: parentPath(path), name: path.split('/').at(-1)!, size: info.size, mime: imageMime(path)!,
+        ...(info.size > MAX_UPLOAD_SIZE ? { unavailable: '图片超过 20 MB 预览限制' } : {}),
+      };
+    }
+    if (this.files.scanMedia) {
+      const listing = await this.files.scanMedia();
+      result.truncated = listing.truncated;
+      for (const item of listing.items) {
+        if (isMediaPath(item.path)) result.items.push(mediaItem(item.path, item));
+      }
+      return result;
+    }
     for (const directory of mediaDirectories) {
-      const listing = await this.walk(directory, path => { try { validateMediaPath(path); return !!imageMime(path); } catch { return false; } });
+      const listing = await this.walk(directory, isMediaPath);
       result.truncated ||= listing.truncated;
       const paths = listing.paths.slice(0, 5000 - result.items.length);
       result.truncated ||= paths.length < listing.paths.length;
@@ -141,9 +172,7 @@ export class FileRepository implements Repository {
           try {
             const info = this.files.statChecked ? await this.files.statChecked(this.location(path)) : await this.files.stat(await this.safe(path));
             if (!info.isFile()) return;
-            onFile?.(path, info);
-            return { path, directory: parentPath(path), name: path.split('/').at(-1)!, size: info.size, mime: imageMime(path)!,
-              ...(info.size > MAX_UPLOAD_SIZE ? { unavailable: '图片超过 20 MB 预览限制' } : {}) };
+            return mediaItem(path, info);
           } catch (error) { if (!missingFile(error)) throw error; }
         }));
         for (const item of batch) {

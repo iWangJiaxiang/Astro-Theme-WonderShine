@@ -7,22 +7,16 @@ import { requireWorkspaceConfirmation } from '../shared/workspace-confirmation';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import type { GitProgressEvent, HttpClient, ProgressCallback } from 'isomorphic-git';
 import { StudioError } from '../core/errors';
-import { validateMediaPath } from '../core/media-validation';
+import { managed, workspaceStatus, type Inspection } from './git-status';
 import { validateRepositoryPath } from '../shared/repository';
 import type { BranchFile, BranchSave } from '../shared/save';
-import type { ReviewRow, WorkspaceReviewAdapter } from '../shared/workspace-confirmation';
+import type { WorkspaceReviewAdapter } from '../shared/workspace-confirmation';
 import type { WorkspaceStatus, MergeFile, MergeChoices } from '../shared/workspace';
 import type { ThemeCommit } from '../shared/theme-update';
 import { missingFile, type WorkspaceFiles } from './filesystem';
 import type { WorkspaceProfile } from './hosting';
 import { createGitMaintenance } from './git-maintenance';
 import { withWorkspaceLock } from './queue';
-
-type Inspection = Pick<WorkspaceStatus, 'head' | 'remoteHead' | 'ahead' | 'behind'> & { rows: ReviewRow[] };
-function managed(path: string) {
-  try { validateRepositoryPath(path); return true; } catch { /* Try media. */ }
-  try { validateMediaPath(path); return true; } catch { return false; }
-}
 
 function gitError(reason: unknown) {
   if (reason && typeof reason === 'object' && 'message' in reason && typeof reason.message === 'string'
@@ -49,12 +43,7 @@ export function mobileGit(files: WorkspaceFiles, root: string, state: string, pr
     return { scope: 'native:' + root, branch: profile.branch, head: current.head, rows: current.rows.filter(([path]) => managed(path)) };
   }
   async function status(current: Inspection): Promise<WorkspaceStatus> {
-    const { rows, ...refs } = current;
-    let lastSync = null;
-    try { lastSync = String(await files.readFile(state + '/last-sync', 'utf8')); }
-    catch (error) { if (!missingFile(error)) throw error; }
-    return { ...refs, branch: profile.branch, lastSync, canUncommit: true, canDiscard: true, canSync: true, canMerge: true, canResolveMerge: true, diverged: refs.ahead > 0 && refs.behind > 0,
-      changes: rows.length, dirty: !!rows.length, managedChanges: reviewState(current).rows.map(([path]) => path) };
+    return { ...await workspaceStatus(files, state, profile.branch, current, true), canResolveMerge: true };
   }
   // The connection owns a private checkout. Another lock holder, an error, an
   // explicit refresh or a reopened session invalidates the changed-path list.

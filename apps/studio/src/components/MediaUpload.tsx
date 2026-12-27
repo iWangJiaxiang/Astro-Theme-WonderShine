@@ -1,4 +1,5 @@
-import { Action } from './design/Controls';
+import { Action, SwitchField } from './design/Controls';
+import { privateJpeg } from '../photo-privacy';
 import Icon from './Icon';
 import { ErrorNotice } from './ErrorNotice';
 import {
@@ -61,6 +62,7 @@ export default function MediaUpload(props: Props) {
   }, [selectedFile]);
   const methodName = useId();
   const [method, setMethod] = useState('file');
+  const [stripMetadata, setStripMetadata] = useState(true);
   const [imageURL, setImageURL] = useState('');
   const [filename, setFilename] = useState('');
   const [results, setResults] = useState<
@@ -194,7 +196,9 @@ export default function MediaUpload(props: Props) {
               throw new ApiError('每张图片不能超过 {limit} MB', 413, {
                 limit: maxFileSize / 1024 / 1024,
               });
-            item = await uploadMedia(target, file.name, file);
+            const uploadFile = stripMetadata ? await privateJpeg(file) : file;
+            if (disposed.current || !ownsBatch()) break;
+            item = await uploadMedia(target, file.name, uploadFile);
           }
           if (!ownsBatch()) break;
           setResults((previous) => [
@@ -340,6 +344,12 @@ export default function MediaUpload(props: Props) {
                 ? props.mode === 'library' ? directory : destination.label
                 : t('请选择保存位置')}
             </small>
+          )}
+          <small className="muted">{t('上传会立即写入仓库。public 中的图片即使未被引用也可能公开。')}</small>
+          {!props.svgOnly && method === 'file' && (
+            <SwitchField label={t('移除本地 JPEG 的定位和相机信息')}
+              hint={t('保留方向。其他格式和链接导入请自行检查。')}
+              checked={stripMetadata} disabled={media.uploading} onChange={setStripMetadata} />
           )}
           {selectedFile && (
             <div className="row prompt-actions">

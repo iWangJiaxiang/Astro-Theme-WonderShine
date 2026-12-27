@@ -61,12 +61,16 @@ const connect = docsRoot + 'getting-started/#连接-studio-编辑器';
       </div>
       <dl>
         <div>
-          <dt>本地目录</dt>
-          <dd>桌面版可以直接打开电脑上的 Git 仓库。如果博客只是一个普通文件夹，可以用<a href={connect}>本地网页版</a>编辑。</dd>
+          <dt>接入 Git 仓库</dt>
+          <dd>桌面版和移动版都能通过 HTTPS 下载博客，之后可离线编辑。同步时会推送本地提交。在动态编辑器中选择「发布」会立即提交并推送这条动态。</dd>
         </div>
         <div>
-          <dt>远程仓库</dt>
-          <dd>桌面版和移动版都能通过 HTTPS 把 Git 仓库克隆到设备上。离线提交的改动会保留在本机，直到你同步仓库。在动态编辑器中选择「发布」则会立即提交并推送这条动态。</dd>
+          <dt>打开本地博客</dt>
+          <dd>桌面版可以直接打开本地 Git 仓库。普通目录适合用<a href={connect}>本地网页版</a>编辑，保存时只写文件。</dd>
+        </div>
+        <div>
+          <dt>从零新建博客</dt>
+          <dd>在桌面 Beta 版或本地网页版用空文件夹<a href={docsRoot + 'getting-started/#用-studio-创建博客'}>创建博客</a>，填写站点信息并选择导航，再按<a href={docsRoot + 'ai-deployment/'}>AI 部署指南</a>发布。</dd>
         </div>
         <div>
           <dt>自建服务</dt>

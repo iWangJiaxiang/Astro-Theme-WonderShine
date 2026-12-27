@@ -59,16 +59,20 @@ export function createFileSummaryStore(privateDirectory: string, forbiddenRoots:
       if (current === directory) privateMode(info, 0o700);
     }
   }
-  async function checkFile(path: string): Promise<void> {
+  async function checkFile(path: string, operation: 'read' | 'modify' = 'modify'): Promise<void> {
     for (let attempt = 0; attempt < 3; attempt++) {
       await checkDirectory(dirname(path));
       const info = await lstat(path);
       if (!info.isFile() || info.isSymbolicLink()) throw unsafe();
       privateMode(info, 0o600);
       if (info.nlink === 1) return;
-      // A rename can unlink the inode during lstat. Recheck the published path
-      // from its root; temporary files must retain their single link throughout.
+      // A rename can unlink the published snapshot during lstat. Temporary
+      // files must retain their single link throughout.
       if (path !== target || info.nlink !== 0) throw unsafe();
+      // Under continuous writes the path may change on every lookup. Readers
+      // can pin the current file with O_NOFOLLOW and validate the handle before
+      // reading any bytes. Changes still require a linked path.
+      if (operation === 'read') return checkDirectory(directory);
     }
     throw new Error('Summary preview changed during path check');
   }
@@ -97,10 +101,14 @@ export function createFileSummaryStore(privateDirectory: string, forbiddenRoots:
   return {
     async load(): Promise<unknown> {
       await checkBoundaries();
-      if (!await optionalFile(target)) return null;
       let handle: FileHandle;
-      try { handle = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); }
-      catch (error) { if (missing(error)) return null; throw error; }
+      try {
+        await checkFile(target, 'read');
+        handle = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      } catch (error) {
+        if (missing(error)) return null;
+        throw error;
+      }
       try {
         const info = await handle.stat();
         privateMode(info, 0o600);
