@@ -12,6 +12,7 @@ export default function ArticlePromotion({ address }: { address: string }) {
   const t = useTranslation();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<Message>('');
+  const [attempt, setAttempt] = useState(0);
   const [settings, setSettings] = useState<Promotion>();
   const [campaign, setCampaign] = useState<Campaign>({ utm: {}, parameters: [] });
   useEffect(() => {
@@ -25,7 +26,7 @@ export default function ArticlePromotion({ address }: { address: string }) {
       if (active) setError(errorMessage(reason));
     });
     return () => { active = false; };
-  }, [open]);
+  }, [open, attempt]);
 
   return (
     <>
@@ -34,7 +35,14 @@ export default function ArticlePromotion({ address }: { address: string }) {
         <Modal className="creation-modal" label={t('分享与推广')} onCancel={() => setOpen(false)}>
           <div className="modal promotion-stack">
             <h3>{t('分享与推广')}</h3>
-            {error ? <ErrorNotice source="ArticlePromotion" message={error} /> : settings ? (
+            {error ? (
+              <ErrorNotice source="ArticlePromotion" message={error}>
+                <Action tone="quiet" onClick={event => {
+                  event.currentTarget.closest('dialog')?.focus({ preventScroll: true });
+                  setAttempt(previous => previous + 1);
+                }}>{t('重试')}</Action>
+              </ErrorNotice>
+            ) : settings ? (
               <>
                 <CampaignLinks address={address} settings={settings} campaign={campaign} />
                 <CampaignFields campaign={campaign} onChange={setCampaign} />

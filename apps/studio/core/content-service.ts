@@ -44,10 +44,9 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
     const valid = field.kind === 'structured' ? Array.isArray(field.default) ? Array.isArray(value) : value !== null && typeof value === 'object' && !Array.isArray(value)
       : field.kind === 'boolean' ? typeof value === 'boolean' : field.kind === 'number' ? typeof value === 'number' && Number.isFinite(value) : typeof value === 'string';
     if (!valid && !(path === 'generate_feeds' && value === null)) throw new StudioError(400, '字段“{path}”的格式不正确', { path });
-    if (path === 'shortlinks' || path === 'extra.site.analytics.custom.script') {
+    if (path === 'extra.site.analytics.custom.script') {
       try {
-        if (path === 'shortlinks') validatePromotion(promotionSettings(value as Promotion));
-        else trackingScript(String(value));
+        trackingScript(String(value));
       } catch (error) {
         throw new StudioError(400, error instanceof Error ? error.message : '推广设置无效');
       }
@@ -150,10 +149,24 @@ export class ContentService {
     const mapped = Object.fromEntries(Object.entries(changes).map(([path, value]) => [source.mapPath(path), value]));
     // Keep existing tables, comments and unedited sections when only one setting changes.
     if (id === 'promotion' && mapped.shortlinks) {
-      const settings = mapped.shortlinks as Promotion;
+      const settings = mapped.shortlinks as Partial<Promotion>;
+      const current = promotionSettings(source.data.shortlinks as Partial<Promotion>);
+      const next = { ...current, ...settings };
+      const config = await this.repository.read('config.toml');
+      const baseUrl = config && parse(config.text).base_url;
+      try {
+        // Validate the complete saved state, including fields omitted by a partial update.
+        validatePromotion(next, typeof baseUrl === 'string' ? baseUrl : undefined);
+      } catch (error) {
+        throw new StudioError(400, error instanceof Error ? error.message : '推广设置无效');
+      }
+      const codes = new Set(next.links.map(link => link.code));
+      if (current.links.some(link => !codes.has(link.code))) {
+        throw new StudioError(400, '已保存的短码不能更改或移除，请停用对应短链');
+      }
       delete mapped.shortlinks;
       for (const key of Object.keys(promotionSettings()) as (keyof Promotion)[]) {
-        if (Object.hasOwn(settings, key)) mapped['shortlinks.' + key] = settings[key];
+        if (Object.hasOwn(settings, key)) mapped['shortlinks.' + key] = next[key];
       }
     }
     let pinnedThemeVersion: string | null | undefined;

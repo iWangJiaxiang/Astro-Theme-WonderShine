@@ -14,6 +14,9 @@ export const singularEnglish: Record<string, string> = {
 };
 
 export const english: Record<string, string> = {
+  "此网站保留原网址。UTM、自定义参数和入口参数均不会附加到目标网址。": "This site keeps the original URL. UTM tags, custom parameters and incoming query parameters are omitted.",
+  "已保存的短码不能更改或移除，请停用对应短链": "Disable a saved link to retire it. Its code cannot be changed or removed.",
+  "短码已被其他链接使用，请填写不同的短码": "Another link already uses this code. Enter a different code.",
   "短链状态": "Link status",
   "全部短链": "All links",
   "已启用": "Enabled",
@@ -110,7 +113,7 @@ export const english: Record<string, string> = {
   "适用于从当前网址读取 UTM 的第三方脚本。默认只还原统计数据。": "For trackers that read tags from the current URL. By default only the analytics payload uses standard names.",
   "跳转与统计": "Redirects and analytics",
   "启用短链打开事件": "Record short link opens",
-  "默认优先 302 临时跳转。启用后使用轻量跳转页，供 Umami 或自定义脚本记录打开事件。": "Prefer a temporary 302 redirect by default. Enable a lightweight page to record opens via Umami or custom scripts.",
+  "默认优先 302 临时跳转。仅在启用此选项并配置可用的短链统计脚本时使用跳转页。": "Prefer a temporary 302 redirect. Tracking pages require this option and an active short link tracker.",
   "允许转发的入口参数": "Allowed incoming parameters",
   "用逗号分隔，例如 id, ref。目标已有的值优先。静态站开启转发后使用跳转页。": "Separate names with commas, e.g. id, ref. Existing target values take priority. Static sites use a redirect page for forwarding.",
   "校对可选，读者不会看到翻译标注。": "Proofreading is optional. Readers will see no translation label.",

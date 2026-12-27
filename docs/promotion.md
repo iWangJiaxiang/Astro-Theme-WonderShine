@@ -20,7 +20,7 @@
 | --- | --- |
 | `utm_source` | 来源平台或发布账号，默认取渠道的来源，例如 `wechat` |
 | `utm_medium` | 媒介，默认取渠道的媒介，例如 `social`、`email` |
-| `utm_campaign` | 活动名称，默认取短码或文章路径最后一段 |
+| `utm_campaign` | 活动名称，未填写时优先保留目标中已有的活动名，否则取短码或文章路径最后一段 |
 | `utm_content` | 素材，默认由短码或文章路径、渠道码、`link` 或 `qr` 组成 |
 | `utm_term` | 搜索关键词，可选 |
 | `utm_id` | 活动 ID，可选 |
@@ -38,7 +38,7 @@
 https://blog.example.com/articles/first-light/?src=wechat&via=social&utm_campaign=first-light&utm_content=first-light-wx-link
 ```
 
-博客在页面初始化时为内置 Umami 还原标准参数，默认保留访客地址栏中的别名。标准名和别名同时出现时，以标准名为准。其他统计脚本可以读取 `window.wondershineCampaign.url` 和 `window.wondershineCampaign.utm`，也可在后续导航监听 `wondershine:campaign`。只读取地址栏的服务可以开启「在地址栏还原标准参数」，用浏览器的 `history.replaceState` 更新网址，无需再次请求页面。
+博客在页面初始化时为内置 Umami 还原标准参数，默认保留访客地址栏中的别名。标准名和别名同时出现时，优先使用第一个非空的标准值，再取非空别名值。重复的别名、与其他标准字段冲突的别名会在输入框下提示。其他统计脚本可以读取 `window.wondershineCampaign.url` 和 `window.wondershineCampaign.utm`，也可监听首屏和站内导航的 `wondershine:campaign` 事件。只读取地址栏的服务可以开启「在地址栏还原标准参数」，用浏览器的 `history.replaceState` 更新网址，无需再次请求页面。
 
 每个外站可选「标准 UTM」「使用参数映射」或「保留原网址」。默认向外站发送标准字段。选择映射时，目标网站也需识别这些别名。保留原网址适用于带签名的链接，不添加任何参数。别名只能改变参数名，平台删除整个查询串或访客屏蔽统计脚本时仍可能丢失归因。修改映射也会影响旧文章链接的识别。
 
@@ -50,7 +50,7 @@ https://blog.example.com/articles/first-light/?src=wechat&via=social&utm_campaig
 https://app.example.com/download?id=123&utm_campaign=v2&utm_source=wechat&utm_medium=social&utm_content=mac-wx-link#install
 ```
 
-路由通过 URL API 编码和合并参数。推广字段与明确填写的自定义参数会替换目标中的同名值，其他查询项和锚点保留。映射名不得覆盖目标中的同名业务参数。短链入口临时附带的参数默认不由主题转发。在「跳转与统计」填入 `id,ref` 可允许转发这些字段，目标已有值优先。不要将令牌、个人资料或密钥放入网址。静态托管商有自己的查询参数处理规则，投放前请核对实际响应。
+路由通过 URL API 编码和合并参数。推广字段与明确填写的自定义参数会替换目标中的同名值，其他查询项和锚点保留。使用映射的目标中，映射名不得覆盖同名业务参数。标准模式的外站可以继续使用这些业务参数，例如博客把 `utm_id` 映射为 `id` 时，标准模式仍可正常传入产品的 `id`。短链入口临时附带的参数默认不由主题转发。在「跳转与统计」填入 `id,ref` 可允许转发这些字段，目标已有值优先。不要将令牌、个人资料或密钥放入网址。静态托管商有自己的查询参数处理规则，投放前请核对实际响应。
 
 ## 统计与跳转
 
@@ -63,7 +63,7 @@ https://app.example.com/download?id=123&utm_campaign=v2&utm_source=wechat&utm_me
 
 **按需渲染**默认返回 `302` 和 `Cache-Control: no-store`，支持按配置转发入口参数。**静态构建**为兼容平台生成 `_redirects` 临时跳转规则和 `_headers` 缓存规则。托管平台不支持规则、优先返回静态文件或需要选择性转发入口参数时，使用 HTML 页面和 `location.replace`。禁用 JavaScript 时由页面刷新指令跳转，无法读取入口参数或执行统计。已有托管规则、缓存和重定向配额也可能影响结果。
 
-在「站点管理」的「访问统计」配置 Umami 或第三方脚本。要统计外站短链打开次数，在「推广与短链」打开「启用短链打开事件」。此时浏览器需要先加载页面，脚本有约 200 毫秒的上报窗口。慢网络、拦截器和机器人预览会影响打开数据。统计不会成为完成跳转的前置条件。
+在「站点管理」的「访问统计」配置 Umami 或第三方脚本。要统计外站短链打开次数，在「推广与短链」打开「启用短链打开事件」。只有启用 Umami 并填写有效的脚本地址和网站 ID，或给短链单独启用已填写的自定义脚本，才会使用统计跳转页。仅打开事件开关、关闭统计或留空配置时，仍优先使用 302。此时浏览器需要先加载页面，脚本有约 200 毫秒的上报窗口。慢网络、拦截器和机器人预览会影响打开数据。统计不会成为完成跳转的前置条件。
 
 ### 在 Umami 分析
 

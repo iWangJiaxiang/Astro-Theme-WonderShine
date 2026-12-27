@@ -7,7 +7,7 @@ import { archiveNavigation, archiveUrl, subscriptionUrl } from '../src/lib/local
 import { feeds, renderFeed } from '../src/lib/feeds';
 import { activeTimestamp, articles, descendants, events, internalReference, isPublic, threads, taxonomySlug, topics } from '../src/lib/queries';
 import { routes } from '../src/lib/routes';
-import { trackShortLinkOpens } from '../src/lib/promotion';
+import { shortLinkTracking } from '../src/lib/analytics';
 import type { Document, Site } from '../src/lib/types';
 
 const repository = path.resolve(import.meta.dirname, '../..');
@@ -464,7 +464,16 @@ test('campaign links merge queries, separate QR attribution and work without an 
     aliases: { utm_source: 'src', utm_campaign: 'campaign' },
     links: [link], track_opens: true,
   };
-  assert.equal(trackShortLinkOpens(site), false);
+  assert.equal(shortLinkTracking(site), undefined);
+  const analytics = { umami: { enable: true, js: ' ', id: 'site', shortlink_id: '' } };
+  site.config.extra.site = { analytics };
+  assert.equal(shortLinkTracking(site), undefined);
+  analytics.umami.js = '/stats.js';
+  assert.equal(shortLinkTracking(site)?.umami?.website, 'site');
+  analytics.umami.shortlink_id = 'opens';
+  assert.equal(shortLinkTracking(site)?.umami?.website, 'opens');
+  analytics.umami.enable = false;
+  assert.equal(shortLinkTracking(site), undefined);
   const paths = routes(site);
   const qr = paths.find(route => route.path === '/s/app/wx/qr/')!.shortLink!;
   const target = new URL(qr.destination);
@@ -475,6 +484,16 @@ test('campaign links merge queries, separate QR attribution and work without an 
   ]);
   assert.equal(qr.event.utm_source, 'wechat');
   assert.equal(paths.find(route => route.path === '/s/app/wx/')?.shortLink?.event.utm_content, 'app-wx-link');
+  const settings = site.data.shortlinks;
+  settings.aliases.utm_id = 'id';
+  assert.throws(() => routes(site), /同名参数/);
+  settings.sites[0].mode = 'standard';
+  settings.forward = 'id';
+  assert.equal(new URL(routes(site).find(route => route.shortLink)!.redirect!).searchParams.get('id'), '123');
+  settings.sites[0].mode = 'none';
+  const unchanged = routes(site).find(route => route.shortLink)!.shortLink!;
+  assert.equal(unchanged.destination, link.url);
+  assert.deepEqual(unchanged.forward, []);
   link.url = 'https://app.example.test.other.test/get';
   assert.throws(() => routes(site), /HTTPS/);
 });

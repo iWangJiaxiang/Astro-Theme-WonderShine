@@ -8,6 +8,8 @@ import Chrome from '../components/shell/Chrome.astro';
 import CommentBarrage from '../components/shell/CommentBarrage.astro';
 import RecentComments from '../components/shell/RecentComments.astro';
 import {hasCommentArea} from '../lib/comments';
+import campaignScript from '../scripts/campaign.js?raw';
+import {umamiTracker} from '../lib/analytics';
 import {browserConfig} from '../components/shell/config';
 import {localizeConfig,localeHome,t} from '../lib/locale';
 import {discoveryFilenames,feedFilenames,siteFeedFilenames} from '../lib/feed-config';
@@ -25,6 +27,8 @@ interface Props {site:Site;route?:Route;lang:string;title:string;description?:st
 const {site,lang,title,document:doc,pageType='page',bodyClass=''}=Astro.props;
 const config=localizeConfig(site,lang), e=config.extra;
 const promotion = site.data.shortlinks;
+const aliases = promotion?.aliases ?? {};
+const umami = umamiTracker(e.site.analytics?.umami, 'page');
 const customTracker = site.config.extra.site.analytics?.custom;
 const customScript = customTracker?.enable === true ? customTracker.script : '';
 const showTwikoo = hasCommentArea(pageType, config, doc) && Boolean(e.comments.twikoo?.env_id);
@@ -78,30 +82,9 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   <script>import '../scripts/navigation'; import '../scripts/code-tools';</script>
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="format-detection" content="telephone=no"/>
   <meta name="generator" content="Astro"/>
-  {(promotion?.aliases || customScript) && (
-    <script is:inline data-astro-rerun data-aliases={JSON.stringify(promotion?.aliases ?? {})}
-      data-restore={promotion?.restore_url ? 'yes' : undefined}>
-      (() => {
-        const { aliases, restore } = document.currentScript.dataset;
-        const normalized = new URL(location.href);
-        const params = normalized.searchParams;
-        for (const [field, alias] of Object.entries(JSON.parse(aliases))) {
-          if (!alias || alias === field || !params.has(alias)) continue;
-          if (!params.has(field)) params.set(field, params.get(alias));
-          params.delete(alias);
-        }
-        if (restore && normalized.href !== location.href) {
-          history.replaceState(history.state, '', normalized.href);
-        }
-        const campaign = {
-          original: location.href,
-          url: normalized.href,
-          utm: Object.fromEntries([...params].filter(([key]) => key.startsWith('utm_'))),
-        };
-        window.wondershineCampaign = campaign;
-        window.dispatchEvent(new CustomEvent('wondershine:campaign', { detail: campaign }));
-      })();
-    </script>
+  {(Object.values(aliases).some(Boolean) || customScript) && (
+    <script is:inline data-astro-rerun data-aliases={JSON.stringify(aliases)}
+      data-restore={promotion?.restore_url === true ? 'yes' : undefined} set:html={campaignScript} />
   )}
   <title>{pageTitle}</title>
   {customScript && <Fragment set:html={customScript} />}
@@ -241,7 +224,8 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   {showBarrage && <CommentBarrage site={site} lang={lang}/>}
   <slot name="scripts"/>
   <RecentComments site={site} lang={lang}/>
-  {e.site.analytics?.umami?.enable&&<script is:inline type="module" src="/js/analytics.js" data-umami-src={e.site.analytics.umami.js} data-website-id={e.site.analytics.umami.id} data-host-url={e.site.analytics.umami.remote_url||undefined} data-domains={e.site.analytics.umami.domain||undefined}/>}
+  {umami && <script is:inline type="module" src="/js/analytics.js" data-umami-src={umami.src}
+    data-website-id={umami.website} data-host-url={umami.host} data-domains={umami.domains}/>}
   {e.site.analytics?.clarity?.enable&&<script is:inline define:vars={{clarityId:e.site.analytics.clarity.id}}>
     (function(c,l,a,r,i){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};const s=l.createElement(r);s.async=true;s.src='https://www.clarity.ms/tag/'+i;l.head.appendChild(s)})(window,document,'clarity','script',clarityId);
   </script>}

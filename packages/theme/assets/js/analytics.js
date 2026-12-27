@@ -120,7 +120,7 @@ function mount() {
   const context = { url, title: document.title, referrer: previousUrl };
   page = { body: document.body, path: location.pathname, lang: document.documentElement.lang,
     surface, context };
-  previousUrl = location.href;
+  previousUrl = url;
   observer?.disconnect();
   overlayObserver?.disconnect();
   if (!enabled) return;

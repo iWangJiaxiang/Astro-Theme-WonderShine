@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Promotion, ShortLink } from '../../../../packages/theme/src/lib/promotion';
+import { targetSite, type Promotion, type ShortLink } from '../../../../packages/theme/src/lib/promotion';
 import { useTranslation } from '../i18n';
 import { Action, SearchField, SwitchField, TaskRow } from './design/Controls';
 import { ContentGroupSummary } from './ContentGroup';
@@ -94,8 +94,12 @@ export default function PromotionSettings({ settings, savedLinks, address, chang
                   hint={t('请填写已登记域名下的 HTTPS 完整网址。')} onChange={value => editLink({ url: String(value) })} />
                 <SwitchField label={t('启用短链')} checked={link.enabled}
                   onChange={enabled => editLink({ enabled })} />
-                <CampaignFields campaign={{ utm: link.utm ?? {}, parameters: link.parameters ?? [] }}
-                  onChange={editLink} />
+                {targetSite(settings, link.url)?.mode === 'none' ? (
+                  <p className="muted small">{t('此网站保留原网址。UTM、自定义参数和入口参数均不会附加到目标网址。')}</p>
+                ) : (
+                  <CampaignFields campaign={{ utm: link.utm ?? {}, parameters: link.parameters ?? [] }}
+                    onChange={editLink} />
+                )}
                 {link.enabled && (
                   <CampaignLinks key={index} settings={settings} address={address} link={link} />
                 )}
@@ -116,13 +120,13 @@ export default function PromotionSettings({ settings, savedLinks, address, chang
       <details className="promotion-options">
         <ContentGroupSummary>{t('目标网站')}</ContentGroupSummary>
         <p className="muted small">{t('外站默认使用标准 UTM。仅在外站也能识别别名时选择参数映射。')}</p>
-        <ValueEditor name="shortlinks.sites" label={t('网站')} value={settings.sites}
+        <ValueEditor allowExtraFields={false} name="shortlinks.sites" label={t('网站')} value={settings.sites}
           onChange={sites => onChange({ ...settings, sites: sites as Promotion['sites'] })} />
       </details>
       <details className="promotion-options">
         <ContentGroupSummary>{t('渠道管理')}</ContentGroupSummary>
         <p className="muted small">{t('删除渠道或更改渠道码会使对应短链失效。渠道码使用小写字母、数字、短横线和下划线。')}</p>
-        <ValueEditor name="shortlinks.channels" label={t('投放渠道')} value={settings.channels}
+        <ValueEditor allowExtraFields={false} name="shortlinks.channels" label={t('投放渠道')} value={settings.channels}
           onChange={channels => onChange({ ...settings, channels: channels as Promotion['channels'] })} />
       </details>
       <details className="promotion-options">
@@ -136,7 +140,7 @@ export default function PromotionSettings({ settings, savedLinks, address, chang
       <details className="promotion-options">
         <ContentGroupSummary>{t('跳转与统计')}</ContentGroupSummary>
         <SwitchField label={t('启用短链打开事件')} checked={settings.track_opens}
-          hint={t('默认优先 302 临时跳转。启用后使用轻量跳转页，供 Umami 或自定义脚本记录打开事件。')}
+          hint={t('默认优先 302 临时跳转。仅在启用此选项并配置可用的短链统计脚本时使用跳转页。')}
           onChange={track_opens => onChange({ ...settings, track_opens })} />
         <FormField name="shortlinks.forward" label={t('允许转发的入口参数')} value={settings.forward}
           hint={t('用逗号分隔，例如 id, ref。目标已有的值优先。静态站开启转发后使用跳转页。')}

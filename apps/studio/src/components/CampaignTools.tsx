@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
-  campaignUrl, genericChannel, shortLinkTarget, utmFields, validatePromotion,
+  campaignUrl, checkParameters, genericChannel, ParameterNameError, promotionSettings,
+  shortLinkTarget, utmFields, validatePromotion,
   type Campaign, type Promotion, type ShortLink, type UtmValues,
 } from '../../../../packages/theme/src/lib/promotion';
 import { useTranslation } from '../i18n';
@@ -31,12 +32,25 @@ export function UtmFields({ values, aliases, onChange }: {
   onChange(values: UtmValues): void;
 }) {
   const t = useTranslation();
+  let invalidAlias: ParameterNameError | undefined;
+  if (aliases) {
+    try {
+      checkParameters(values);
+    } catch (error) {
+      if (error instanceof ParameterNameError) invalidAlias = error;
+    }
+  }
   return (
     <div className="promotion-fields">
       {utmFields.map(field => (
-        <FormField key={field} name={(aliases ? 'aliases.' : 'campaign.') + field}
-          label={t(fieldNames[field]) + ' (' + field + ')'} value={values[field] || ''}
-          onChange={value => onChange({ ...values, [field]: String(value) })} />
+        <div key={field}>
+          <FormField name={(aliases ? 'aliases.' : 'campaign.') + field}
+            label={t(fieldNames[field]) + ' (' + field + ')'} value={values[field] || ''}
+            onChange={value => onChange({ ...values, [field]: String(value) })} />
+          {invalidAlias && invalidAlias.key.toLowerCase() === values[field]?.toLowerCase() && (
+            <p role="alert" className="danger small">{t(invalidAlias.message)}</p>
+          )}
+        </div>
       ))}
     </div>
   );
@@ -52,7 +66,7 @@ export function CampaignFields({ campaign, onChange }: {
       <ContentGroupSummary>{t('UTM 与自定义参数')}</ContentGroupSummary>
       <p className="muted small">{t('留空时使用渠道和目标的默认值。广告内容可填写 {channel} 和 {entry}，分别代表渠道码和入口形式。')}</p>
       <UtmFields values={campaign.utm} onChange={utm => onChange({ ...campaign, utm })} />
-      <ValueEditor label={t('自定义参数')} name="shortlinks.parameters" value={campaign.parameters}
+      <ValueEditor label={t('自定义参数')} name="shortlinks.parameters" value={campaign.parameters} allowExtraFields={false}
         onChange={parameters => onChange({ ...campaign, parameters: parameters as Campaign['parameters'] })} />
       <p className="muted small">{t('同名参数会替换目标网址中的原值。请勿放入个人信息或密钥。')}</p>
     </details>
@@ -71,6 +85,7 @@ export function CampaignLinks({ settings, address, link, campaign }: Props) {
   const [feedback, setFeedback] = useState('');
   const [qr, setQR] = useState<{ image: string; url: string }>();
   const [loading, setLoading] = useState(false);
+  const qrTrigger = useRef<HTMLButtonElement>(null);
   const channels = [genericChannel, ...settings.channels];
   const channel = channels.find(item => item.code === selected) ?? genericChannel;
 
@@ -89,11 +104,17 @@ export function CampaignLinks({ settings, address, link, campaign }: Props) {
 
   let textLink, qrLink;
   try {
-    validatePromotion({ ...settings, links: link ? [link] : [] });
+    if (link) {
+      // Include every owner of this path, but don't let a different unfinished draft block a saved link.
+      const owners = settings.links.filter(item => item.code === link.code);
+      validatePromotion({ ...settings, links: owners }, address);
+    } else {
+      validatePromotion(promotionSettings({ channels: settings.channels, aliases: settings.aliases }));
+    }
     textLink = preview('link');
     qrLink = preview('qr');
   } catch (error) {
-    return <p className="muted small" role="status">{t(error instanceof Error ? error.message : '推广设置无效')}</p>;
+    return <p className="danger small" role="status">{t(error instanceof Error ? error.message : '推广设置无效')}</p>;
   }
 
   async function copy(url: string) {
@@ -130,14 +151,15 @@ export function CampaignLinks({ settings, address, link, campaign }: Props) {
         <Action tone="primary" icon="link" onClick={() => void copy(display.url)}>
           {t(copied === display.url ? '已复制' : link ? '复制短链' : '复制推广链接')}
         </Action>
-        <Action busy={loading} onClick={() => void showQR(qrAddress)}>{t('生成二维码')}</Action>
+        <Action ref={qrTrigger} busy={loading} onClick={() => void showQR(qrAddress)}>{t('生成二维码')}</Action>
         {!link && <Action onClick={() => void copy(address)}>{t(copied === address ? '已复制' : '复制原文链接')}</Action>}
       </div>
       {feedback && <p role="alert">{t(feedback)}</p>}
       <output className="promotion-preview">{display.url}</output>
       {link && <small className="muted">{t('跳转目标')}<br/>{display.destination}</small>}
       {qr && (
-        <Modal label={t('推广二维码')} className="creation-modal" onCancel={() => setQR(undefined)}>
+        <Modal label={t('推广二维码')} className="creation-modal" returnFocus={qrTrigger.current}
+          onCancel={() => setQR(undefined)}>
           <div className="modal promotion-stack">
             <h3>{t('推广二维码')}</h3>
             <img className="promotion-qr" src={qr.image} alt={t('推广二维码')} />

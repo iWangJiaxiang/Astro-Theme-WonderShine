@@ -1,14 +1,14 @@
 ---
 import type { Site } from '../lib/types';
-import { trackShortLinkOpens, type ShortLinkTarget } from '../lib/promotion';
+import { shortLinkTracking } from '../lib/analytics';
+import { shortLinkDestination, type ShortLinkTarget } from '../lib/promotion';
 
 interface Props { site: Site; target: ShortLinkTarget }
 const { site, target } = Astro.props;
-const tracking = trackShortLinkOpens(site);
-const analytics = site.config.extra?.site?.analytics;
-const umami = tracking && analytics?.umami?.enable ? analytics.umami : undefined;
-const custom = tracking && analytics?.custom?.enable === true && analytics.custom.shortlinks === true;
-const website = umami?.shortlink_id || umami?.id;
+// On demand, the visible link and both refresh fallbacks must also work without JavaScript.
+const destination = Astro.isPrerendered ? target.destination : shortLinkDestination(target, Astro.url.searchParams);
+const tracking = shortLinkTracking(site);
+const umami = tracking?.umami;
 const english = site.defaultLanguage.startsWith('en');
 ---
 <!doctype html>
@@ -20,29 +20,31 @@ const english = site.defaultLanguage.startsWith('en');
     <meta name="referrer" content="no-referrer"/>
     <link rel="canonical" href={target.destination}/>
     <title>{target.event.target_host}</title>
-    <meta http-equiv="refresh" content={'2;url=' + target.destination}/>
-    <noscript><meta http-equiv="refresh" content={'0;url=' + target.destination}/></noscript>
+    <meta http-equiv="refresh" content={'2;url=' + destination}/>
+    <noscript><meta http-equiv="refresh" content={'0;url=' + destination}/></noscript>
   </head>
   <body>
-    <a id="destination" href={target.destination} rel="noreferrer nofollow">
+    <a id="destination" href={destination} rel="noreferrer nofollow">
       {english ? 'Continue to' : '继续前往'} {target.event.target_host}
     </a>
-    <script is:inline data-forward={JSON.stringify(target.forward)}
+    <script is:inline data-forward={Astro.isPrerendered ? JSON.stringify(target.forward) : undefined}
       data-event={tracking ? JSON.stringify(target.event) : undefined}
-      data-website={website} data-src={umami?.js} data-host={umami?.remote_url}
-      data-domains={umami?.domain} data-custom={custom ? 'yes' : undefined}>
+      data-website={umami?.website} data-src={umami?.src} data-host={umami?.host}
+      data-domains={umami?.domains} data-custom={tracking?.script ? 'yes' : undefined}>
       (() => {
         const config = document.currentScript.dataset;
         const link = document.getElementById('destination');
         const destination = new URL(link.href);
-        const incoming = new URLSearchParams(location.search);
-        for (const key of JSON.parse(config.forward)) {
-          if (destination.searchParams.has(key)) continue;
-          for (const value of incoming.getAll(key)) destination.searchParams.append(key, value);
+        if (config.forward) {
+          const incoming = new URLSearchParams(location.search);
+          for (const key of JSON.parse(config.forward)) {
+            if (destination.searchParams.has(key)) continue;
+            for (const value of incoming.getAll(key)) destination.searchParams.append(key, value);
+          }
+          link.href = destination.href;
         }
-        link.href = destination.href;
         const leave = () => location.replace(destination.href);
-        if (!config.event || (!config.custom && !(config.website && config.src))) {
+        if (!config.event) {
           leave();
           return;
         }
@@ -73,6 +75,6 @@ const english = site.defaultLanguage.startsWith('en');
         else visit();
       })();
     </script>
-    {custom && <Fragment set:html={analytics.custom.script} />}
+    {tracking?.script && <Fragment set:html={tracking.script} />}
   </body>
 </html>
