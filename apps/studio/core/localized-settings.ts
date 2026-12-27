@@ -38,11 +38,13 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
   if (!schema.id.startsWith('page-') && !supportsLanguageSettings(schema.id)) throw new StudioError(400, '此配置分组使用全站设置，不支持单独语言覆盖');
   const path = schema.file === 'config.toml' ? schema.file : schema.file === 'data.toml' ? `data.${language}.toml` : `public/data/friends.${language}.json`;
   const file = path === schema.file ? base : await repository.read(path);
-  const localizedFields = fields.filter(field => {
-    if (schema.id === 'site') return ['title', 'description', 'extra.site.seo', 'extra.site.author.bio'].includes(field.path);
-    // Thread publication checks the global switch regardless of content language.
-    return field.path !== 'extra.activity.enable';
-  });
+  const localizedFields = schema.id === 'site'
+    ? fields.filter(field => ['title', 'description', 'extra.site.seo', 'extra.site.author.bio'].includes(field.path))
+    : fields.map(field => {
+      // The theme reads this override, but the publisher uses the global switch.
+      if (field.path !== 'extra.activity.enable') return field;
+      return { ...field, hint: '仅影响当前语言的首页动态和自动导航。能否发布动态由默认语言的全站设置决定。' };
+    });
   function mapPath(field: string) {
     if (schema.file !== 'config.toml') return field;
     if (field.startsWith('extra.')) return `extra.locale.${language}.${field.slice('extra.'.length)}`;

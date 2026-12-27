@@ -643,7 +643,7 @@ export default function SettingsView(props: Props) {
     ],
     activity: [
       {
-        title: '全站',
+        title: derived.localization ? '当前语言' : '全站',
         paths: ['extra.activity.enable'],
       },
       {

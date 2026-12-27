@@ -50,6 +50,18 @@ test('config locale overrides deeply inherit fields and never overwrite default-
   assert.equal((await content.settings(reward.id)).values['extra.about_reward.enable'], true);
 });
 
+test('an existing activity override can inherit the global switch again', async t => {
+  const { repo, content } = await fixture(t);
+  const file = (await repo.read('config.toml'))!;
+  await repo.write(file.path, file.text + '\n[extra.activity]\nenable=true\n[extra.locale.en.activity]\nenable=false\n', file.revision);
+  const settings = await content.settings('activity', 'en');
+  assert.equal(settings.values['extra.activity.enable'], false);
+  await content.saveSettings('activity', {}, settings.revision, 'en', undefined, undefined, ['extra.activity.enable']);
+  const restored = await content.settings('activity', 'en');
+  assert.equal(restored.values['extra.activity.enable'], true);
+  assert.equal(restored.localization?.overrides.includes('extra.activity.enable'), false);
+});
+
 test('data and dynamic friends use independent language files with minimal authored overrides', async t => {
   const { repo, content } = await fixture(t);
   const tags = await content.settings('taxonomies', 'en');
