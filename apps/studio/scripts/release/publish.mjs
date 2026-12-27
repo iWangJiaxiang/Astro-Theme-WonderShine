@@ -17,9 +17,18 @@ const entries = await readdir(root);
 const assets = [];
 const replacementFiles = [];
 const platforms = {};
+const desktopSigning = {
+  windows: process.env.STUDIO_WINDOWS_SIGNING || 'off',
+  macos: process.env.STUDIO_MACOS_SIGNING || 'off',
+};
+if (!['off', 'azure', 'sslcom'].includes(desktopSigning.windows) || !['off', 'developer-id'].includes(desktopSigning.macos)) {
+  throw new Error('Cannot publish rehearsal or unknown signing modes');
+}
 for (const platform of expected) {
   const manifest = JSON.parse(await readFile(join(root, `${platform}.json`), 'utf8'));
   if (manifest.platform !== platform || manifest.version !== version || manifest.source !== process.env.STUDIO_SOURCE || !manifest.files.length) throw new Error(`Inconsistent ${platform} artifact`);
+  const system = platform.split('-')[0];
+  if (manifest.signing !== (desktopSigning[system] || 'off')) throw new Error(`Unexpected signing mode for ${platform}`);
   for (const file of manifest.files) {
     if (!/^[a-zA-Z0-9._-]+$/.test(file.name) || !entries.includes(file.name)) throw new Error('Unsafe or missing asset');
     const digest = createHash('sha256').update(await readFile(join(root, file.name))).digest('hex');
@@ -38,9 +47,13 @@ for (const platform of expected) {
 }
 await writeFile(join(root, 'studio-updater.json'), JSON.stringify({ version, platforms }, null, 2));
 await writeFile(join(root, 'SHA256SUMS'), assets.map(file => `${file.sha256}  ${file.name}\n`).join(''));
-await writeFile(join(root, 'studio-release.json'), JSON.stringify({ schema: 1, version, tag, source: process.env.STUDIO_SOURCE, assets }, null, 2));
+const signingNotes = [
+  desktopSigning.windows === 'off' ? 'Windows 直装包未做系统代码签名。' : 'Windows 直装包已通过 Authenticode 签名和时间戳验证。',
+  desktopSigning.macos === 'off' ? 'macOS 直装包未做 Developer ID 签名和公证。' : 'macOS 应用和磁盘映像均已使用 Developer ID 签名并通过 Apple 公证。',
+].join('');
+await writeFile(join(root, 'studio-release.json'), JSON.stringify({ schema: 1, version, tag, source: process.env.STUDIO_SOURCE, desktopSigning, assets }, null, 2));
 if (original) {
-  replaceInitialRelease(original, root, replacementFiles);
+  replaceInitialRelease(original, root, replacementFiles, signingNotes);
   process.exit(0);
 }
 const gh = args => execFileSync('gh', [...args, '--repo', repository], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -63,7 +76,7 @@ if (release) {
   const channelNotes = prerelease
     ? '这是 Beta 预发布版，需手动下载安装。它与正式版使用相同的应用标识和原生版本号，安装前请备份本机草稿和未推送的改动。可在 Studio 的更新设置中核对 Beta 版本号和源码提交号。'
     : '桌面及 Android 支持在应用内下载并确认安装。';
-  await writeFile(notes, `WonderShine Studio ${version}\n\n${channelNotes}\n\nWindows / macOS / Linux / Android 安装包见下方附件。iOS IPA 需要通过 TestFlight / App Store 分发，不能直接安装。\n\nWindows 和 macOS 直装包未做系统代码签名，macOS 直装包也未公证。安装前请核对 SHA256SUMS。\n\nSource: ${process.env.STUDIO_SOURCE}\n`);
+  await writeFile(notes, `WonderShine Studio ${version}\n\n${channelNotes}\n\nWindows / macOS / Linux / Android 安装包见下方附件。iOS IPA 需要通过 TestFlight / App Store 分发，不能直接安装。\n\n${signingNotes}安装前请核对 SHA256SUMS。\n\nSource: ${process.env.STUDIO_SOURCE}\n`);
   if (!tagRef) {
     execFileSync('gh', ['api', '--method', 'POST', `repos/${repository}/git/refs`, '-f', `ref=refs/tags/${tag}`, '-f', `sha=${process.env.STUDIO_SOURCE}`], { stdio: 'pipe' });
   }

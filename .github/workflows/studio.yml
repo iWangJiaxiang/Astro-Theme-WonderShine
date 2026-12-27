@@ -492,16 +492,10 @@ jobs:
     secrets:
       TAURI_SIGNING_PRIVATE_KEY: ${{ needs.prepare.outputs.signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ needs.prepare.outputs.signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
-      DEVELOPER_ID_CERTIFICATE: ${{ needs.prepare.outputs.macSigning == 'developer-id' && secrets.DEVELOPER_ID_CERTIFICATE || '' }}
-      DEVELOPER_ID_CERTIFICATE_PASSWORD: ${{ needs.prepare.outputs.macSigning == 'developer-id' && secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD || '' }}
       APPLE_DEVELOPMENT_TEAM: ${{ needs.prepare.outputs.macSigning == 'developer-id' && secrets.APPLE_DEVELOPMENT_TEAM || '' }}
       APPLE_API_ISSUER: ${{ needs.prepare.outputs.macSigning == 'developer-id' && secrets.APPLE_API_ISSUER || '' }}
       APPLE_API_KEY: ${{ needs.prepare.outputs.macSigning == 'developer-id' && secrets.APPLE_API_KEY || '' }}
       APPLE_API_KEY_BASE64: ${{ needs.prepare.outputs.macSigning == 'developer-id' && secrets.APPLE_API_KEY_BASE64 || '' }}
-      ESIGNER_USERNAME: ${{ needs.prepare.outputs.windowsSigning == 'sslcom' && secrets.ESIGNER_USERNAME || '' }}
-      ESIGNER_PASSWORD: ${{ needs.prepare.outputs.windowsSigning == 'sslcom' && secrets.ESIGNER_PASSWORD || '' }}
-      ESIGNER_CREDENTIAL_ID: ${{ needs.prepare.outputs.windowsSigning == 'sslcom' && secrets.ESIGNER_CREDENTIAL_ID || '' }}
-      ESIGNER_TOTP_SECRET: ${{ needs.prepare.outputs.windowsSigning == 'sslcom' && secrets.ESIGNER_TOTP_SECRET || '' }}
 
   android:
     needs: [prepare, app-clients]

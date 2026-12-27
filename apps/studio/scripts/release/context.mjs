@@ -127,7 +127,7 @@ export function releaseContext(eventName, event, fallback, sha, uploadTestflight
   };
 }
 
-// Ordinary PRs, pushes and custom builds never use a publisher identity.
+// Only main releases, upgrade checks and explicit trusted rehearsals use publisher identities.
 export function desktopSigning(event, context, env) {
   const inputs = event.inputs ?? {};
   const rehearsal = inputs.desktop_signing || 'none';
@@ -146,8 +146,8 @@ export function desktopSigning(event, context, env) {
 
   const windows = context.target === 'all' || platforms.some(platform => platform.startsWith('windows-'));
   const mac = context.target === 'all' || platforms.some(platform => platform.startsWith('macos-'));
-  const windowsSigning = windows && env.STUDIO_WINDOWS_SIGNING || 'off';
-  const macSigning = mac && env.STUDIO_MACOS_SIGNING || 'off';
+  const windowsSigning = windows ? env.STUDIO_WINDOWS_SIGNING || 'off' : 'off';
+  const macSigning = mac ? env.STUDIO_MACOS_SIGNING || 'off' : 'off';
   if (!['off', 'sslcom', 'azure'].includes(windowsSigning) || !['off', 'developer-id'].includes(macSigning)) {
     throw new Error('Invalid STUDIO_WINDOWS_SIGNING or STUDIO_MACOS_SIGNING. Check the desktop signing guide.');
   }
@@ -162,7 +162,7 @@ export function desktopSigning(event, context, env) {
   return { windowsSigning, macSigning };
 }
 
-export function buildPlan(context, paths, platforms) {
+export function buildPlan(context, paths, platforms, signing = {}) {
   const checks = appleChecks(paths);
   const matrix = desktopMatrix(checks.mac);
   let android = context.target === 'all';
@@ -178,6 +178,13 @@ export function buildPlan(context, paths, platforms) {
     iosChecks = requested.has('ios');
   } else if (context.target !== 'all') {
     matrix.include = [];
+  }
+  for (const entry of matrix.include) {
+    const system = entry.platform.split('-')[0];
+    const provider = system === 'windows' ? signing.windowsSigning : system === 'macos' ? signing.macSigning : null;
+    if (!provider || provider === 'off') continue;
+    entry.signing = provider;
+    if (provider !== 'test') entry.signingEnvironment = `studio-${system}-signing`;
   }
   const macStoreInputsChanged = (paths ?? []).some(path =>
     studioWorkflow(path) || path === 'apps/studio/platform/NativeShell.tsx' ||
@@ -215,8 +222,8 @@ if (process.argv[1]?.endsWith('/context.mjs')) {
     paths = readPaths(['diff', '--name-only', '--no-renames', '-z', base.sha + '...' + head.sha]);
   }
   const context = releaseContext(name, { ...event, ref }, pkg.version, sha, uploadTestflight, paths ?? [], uploadMacTestflight);
-  const plan = buildPlan(context, paths, event.inputs?.platforms);
   const signing = desktopSigning({ ...event, ref }, context, process.env);
+  const plan = buildPlan(context, paths, event.inputs?.platforms, signing);
   const outputs = { ...context, ...plan, ...signing };
   for (const [key, value] of Object.entries(outputs)) {
     appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value}\n`);

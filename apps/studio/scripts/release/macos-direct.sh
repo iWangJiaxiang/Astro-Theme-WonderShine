@@ -25,7 +25,7 @@ case "$STUDIO_SIGNING" in
 esac
 
 # Tauri signs, notarizes and staples the app before creating the updater archive.
-printf '{"bundle":{"macOS":{"signingIdentity":"%s","hardenedRuntime":true,"skipStapling":false}}}\n' "$identity" > "$scratch/config.json"
+printf '{"bundle":{"macOS":{"signingIdentity":"%s","hardenedRuntime":true}}}\n' "$identity" > "$scratch/config.json"
 npm exec -w @wondershine/studio -- tauri bundle --ci --target "$STUDIO_TARGET" --bundles app,dmg --config "$scratch/config.json"
 unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 

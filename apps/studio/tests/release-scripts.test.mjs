@@ -8,7 +8,7 @@ import { appStoreConnectClient } from '../scripts/release/app-store-connect.mjs'
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { buildPlan, stableVersion, releaseContext, onlyThemeCanaryBump } from '../scripts/release/context.mjs';
+import { buildPlan, desktopSigning, stableVersion, releaseContext, onlyThemeCanaryBump } from '../scripts/release/context.mjs';
 import { checkWithCleanup } from './check-with-cleanup.mjs';
 import { validateIOSSdk, validateIOSExportCompliance } from '../scripts/release/verify-ios-sdk.mjs';
 import { validateSigningConfiguration } from '../scripts/release/signing-preflight.mjs';
@@ -141,6 +141,29 @@ test('automatic TestFlight signs only main Studio changes and leaves public rele
     assert.equal(skipped.macTestflight, 'false');
   }
   assert.throws(() => releaseContext('workflow_dispatch', { ...feature, inputs: { target: 'ios', publish: 'true' } }, '0.2.0', 'abc'), /from main/);
+});
+
+test('desktop signing separates rehearsal builds from main-only publisher credentials', () => {
+  const env = { STUDIO_WINDOWS_SIGNING: 'sslcom', STUDIO_MACOS_SIGNING: 'developer-id' };
+  const context = { target: 'custom', release: 'false' };
+  const inputs = { platforms: 'macos-arm64,windows-x64', desktop_signing: 'test' };
+  const event = { ref: 'refs/heads/feature', inputs };
+  assert.deepEqual(desktopSigning({}, { target: 'all', release: 'false' }, env), { windowsSigning: 'off', macSigning: 'off' });
+  const rehearsal = desktopSigning(event, context, env);
+  const plan = buildPlan(context, null, inputs.platforms, rehearsal);
+  for (const entry of JSON.parse(plan.desktopMatrix).include) {
+    assert.equal(entry.signing, 'test');
+    assert.equal(entry.signingEnvironment, undefined);
+  }
+  inputs.desktop_signing = 'trusted';
+  assert.throws(() => desktopSigning(event, context, env), /main/);
+  event.ref = 'refs/heads/main';
+  assert.throws(() => desktopSigning(event, context, {}), /Enable a signing provider/);
+  inputs.platforms = 'windows-x64';
+  const trusted = desktopSigning(event, context, env);
+  assert.deepEqual(trusted, { windowsSigning: 'sslcom', macSigning: 'off' });
+  const signedPlan = buildPlan(context, null, inputs.platforms, trusted);
+  assert.equal(JSON.parse(signedPlan.desktopMatrix).include[0].signingEnvironment, 'studio-windows-signing');
 });
 
 test('iOS signing and TestFlight preflight require only Apple credentials and never disclose values', () => {
@@ -339,6 +362,9 @@ else if (args[1] === 'upload') {
       env.STUDIO_PLATFORM = platform;
       run('collect');
     }
+    env.STUDIO_WINDOWS_SIGNING = 'azure';
+    assert.throws(() => run('publish'), /Unexpected signing mode for windows-x64/);
+    delete env.STUDIO_WINDOWS_SIGNING;
     assert.throws(() => run('publish'));
     let state = JSON.parse(await readFile(stateFile));
     assert.equal(state.release.draft, false);

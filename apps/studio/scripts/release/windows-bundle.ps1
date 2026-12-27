@@ -33,10 +33,12 @@ try {
             throw 'Configure all four ESIGNER secrets'
         }
         Install-SigningClient 'https://www.ssl.com/download/codesigntool-for-windows/' '317d429be3aa12a5f2c1ffdd575eab0cb0ce5e2408ab0056bcdcaab29875f73d'
+        $env:STUDIO_JAVA = (Get-Item "$env:JAVA_HOME_17_X64/bin/java.exe").FullName
         $env:STUDIO_SIGN_JAR = Join-Path $env:STUDIO_SIGNING_DIR 'jar/code_sign_tool-1.3.3.jar'
         Push-Location $env:STUDIO_SIGNING_DIR
         try {
-            java -jar $env:STUDIO_SIGN_JAR sign --help
+            '-jar', 'jar/code_sign_tool-1.3.3.jar', 'sign', '--help' | Set-Content 'help.args' -Encoding utf8NoBOM
+            & $env:STUDIO_JAVA '@help.args'
             if ($LASTEXITCODE -ne 0) { throw 'CodeSignTool failed to start' }
         } finally {
             Pop-Location
@@ -54,6 +56,12 @@ try {
                 Endpoint = $env:STUDIO_AZURE_ENDPOINT
                 CodeSigningAccountName = $env:STUDIO_AZURE_ACCOUNT
                 CertificateProfileName = $env:STUDIO_AZURE_PROFILE
+                # azure/login populated the runner's Azure CLI session using OIDC.
+                ExcludeCredentials = @(
+                    'EnvironmentCredential', 'ManagedIdentityCredential', 'WorkloadIdentityCredential',
+                    'SharedTokenCacheCredential', 'VisualStudioCredential', 'VisualStudioCodeCredential',
+                    'AzurePowerShellCredential', 'AzureDeveloperCliCredential', 'InteractiveBrowserCredential'
+                )
             } | ConvertTo-Json | Set-Content $env:STUDIO_AZURE_METADATA
         }
     } else {

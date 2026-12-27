@@ -30,7 +30,7 @@ switch ($env:STUDIO_SIGNING) {
                 if ($_ -match '[\r\n]') { throw 'Signing arguments must be single-line values' }
                 '"' + $_.Replace('\', '\\').Replace('"', '\"') + '"'
             } | Set-Content -LiteralPath $argumentsFile -Encoding utf8NoBOM
-            & java "@$argumentsFile" *> $null
+            & $env:STUDIO_JAVA "@$argumentsFile" *> $null
         } finally {
             Remove-Item -LiteralPath $argumentsFile -Force
             Pop-Location
