@@ -113,12 +113,17 @@ jobs:
       - name: Prepare Studio executables for SignPath
         if: startsWith(env.STUDIO_SIGNING, 'signpath')
         uses: ./.github/actions/studio-signpath
+        env: &signpath_settings
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_POLICY_SLUG: ${{ vars.SIGNPATH_POLICY_SLUG }}
         with:
           batch: payload
           token: ${{ env.STUDIO_SIGNING == 'signpath' && secrets.SIGNPATH_API_TOKEN || '' }}
       - name: Package the signed payload and prepare the NSIS installer for SignPath
         if: startsWith(env.STUDIO_SIGNING, 'signpath')
         uses: ./.github/actions/studio-signpath
+        env: *signpath_settings
         with:
           batch: setup
           token: ${{ env.STUDIO_SIGNING == 'signpath' && secrets.SIGNPATH_API_TOKEN || '' }}

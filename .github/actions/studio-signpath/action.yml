@@ -29,9 +29,9 @@ runs:
       uses: SignPath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
       with:
         api-token: ${{ inputs.token }}
-        organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-        project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-        signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+        organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
+        project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
+        signing-policy-slug: ${{ env.SIGNPATH_POLICY_SLUG }}
         artifact-configuration-slug: studio-${{ inputs.batch }}
         github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
         github-token: ${{ github.token }}
