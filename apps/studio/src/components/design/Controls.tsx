@@ -150,16 +150,21 @@ export function TaskHeader({
 export function TaskRow({
   title,
   detail,
+  icon,
+  disabled,
   status,
   onClick,
 }: {
   title: string;
   detail: string;
+  icon?: string;
+  disabled?: boolean;
   status?: StatusLabel;
   onClick(): void;
 }) {
   return (
-    <button className="ws-row" type="button" onClick={onClick}>
+    <button className="ws-row" type="button" disabled={disabled} onClick={onClick}>
+      {icon && <Icon name={icon} size={22} />}
       <span>
         <strong>{title}</strong>
         <small>{detail}</small>

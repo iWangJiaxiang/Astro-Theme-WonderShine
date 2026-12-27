@@ -12,7 +12,8 @@ import { ErrorNotice } from "../src/components/ErrorNotice";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { GitProgressEvent } from 'isomorphic-git';
 import { open } from '@tauri-apps/plugin-dialog';
-import { NewSiteForm, StudioResources } from '../src/components';
+import { NewSiteForm, StudioResources, WorkspaceChoices } from '../src/components';
+import type { WorkspaceChoice } from '../src/components/WorkspaceChoices';
 import type { SiteSetup } from '../shared/site-setup';
 import { validateLocalPath, hostingProviders, type HostingKind, type WorkspaceProfile } from './hosting';
 import { tauriFiles } from './tauri-filesystem';
@@ -32,7 +33,7 @@ function savedProfiles(): { records: SavedWorkspace[]; error: string } {
   catch { return { records: [], error: '无法读取工作区记录，请检查存储权限或恢复备份。' }; }
 }
 const blank = (): WorkspaceProfile => ({ id: crypto.randomUUID(), label: '', provider: 'generic', url: '', branch: '', username: '', authorName: '', authorEmail: '' });
-type Connection = 'create' | 'local' | 'clone' | 'remote';
+type Connection = WorkspaceChoice | 'choose' | 'remote';
 const progressLabels: Record<string, string> = {
   'Receiving objects': '接收仓库数据', 'Resolving deltas': '整理仓库数据',
   'Updating workdir': '写入本地文件', 'Analyzing workdir': '检查本地文件',
@@ -159,7 +160,13 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       const next = records.filter(record => record.id !== item.id);
       persist(next);
       if (profile.id === item.id || service?.id === item.id || !next.length) {
-        setProfile(blank()); setService(null); setAddress(''); setToken(''); setIncludeSubmodules(false); setShowForm(!next.length);
+        setProfile(blank());
+        setService(null);
+        setAddress('');
+        setToken('');
+        setIncludeSubmodules(false);
+        setConnection(folderAvailable ? 'choose' : 'clone');
+        setShowForm(!next.length);
       }
       setError('');
     } catch (reason) { setError((reason as Error).message); }
@@ -167,11 +174,8 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   }
   const [profile, setProfile] = useState<WorkspaceProfile>(() => (folderAvailable ? profiles[0] : profiles.find(item => item.source !== 'local')) || blank());
   const [newDirectory, setNewDirectory] = useState('');
-  const [connection, setConnection] = useState<Connection>(() => {
-    if (!folderAvailable) return 'clone';
-    if (!initial.records.length && !initial.error) return 'create';
-    return profiles[0]?.source === 'local' || !profiles.length ? 'local' : 'clone';
-  });
+  const [connection, setConnection] = useState<Connection>(folderAvailable ? 'choose' : 'clone');
+  const choosing = connection === 'choose';
   const parentConnection = useRef({ mode: connection, form: showForm });
   function rememberConnection() {
     if (connection !== 'remote') parentConnection.current = { mode: connection, form: showForm };
@@ -182,6 +186,8 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       setShowForm(parentConnection.current.form);
     } else if (accountRepository && !records.length) {
       setProfile(blank());
+    } else if (folderAvailable && !choosing && !records.length) {
+      setConnection('choose');
     } else {
       setShowForm(false);
     }
@@ -236,7 +242,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
     setAddress('');
     setShowForm(true);
     setIncludeSubmodules(false);
-    if (value === 'create') {
+    if (value === 'create' || value === 'choose') {
       setNewDirectory('');
       setProfile(blank());
     } else if (value !== 'remote') {
@@ -396,7 +402,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
   }
   function addWorkspace() {
     setFocusAfterChoice('heading');
-    switchConnection(folderAvailable ? 'local' : 'clone', true);
+    switchConnection(folderAvailable ? 'choose' : 'clone', true);
   }
 
   function restoreWorkspace(item: SavedWorkspace) {
@@ -487,7 +493,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
       </main>
     );
   }
-  const connectionLabels = { create: '新建博客', local: '本地文件夹', clone: '远程仓库', remote: '工作区' };
+  const connectionLabels = { choose: '连接方式', create: '新建博客', local: '本地文件夹', clone: '远程仓库', remote: '工作区' };
   const backLabel = connection === 'remote' && parentConnection.current.form
     ? connectionLabels[parentConnection.current.mode]
     : '工作区';
@@ -501,7 +507,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
           <div className="connection-brand">
             <BrandMark />
             <details className="connection-about">
-              <ContentGroupSummary chevron>WonderShine Studio</ContentGroupSummary>
+              <ContentGroupSummary chevron>{t('奇光Studio')}</ContentGroupSummary>
               <Glass className="connection-settings">
                 {updateControls}
                 <DebugSettings inline />
@@ -510,24 +516,33 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
             <LanguageSwitcher />
           </div>
           <header className="connection-titlebar">
-            {showForm && (connection === 'remote' || records.length > 0 || accountRepository) && (
+            {showForm && (connection === 'remote' || records.length > 0 || accountRepository || (folderAvailable && !choosing)) && (
               <PageBackButton disabled={busy} onClick={returnToConnection} label={t(backLabel)} />
             )}
             <h1 ref={connectionHeading} tabIndex={-1}>
               {t('连接创作工作区')}
             </h1>
           </header>
-          {showForm && folderAvailable && !accountRepository && (
+          {showForm && choosing && (
+            <WorkspaceChoices
+              disabled={busy}
+              canCreate={!initial.error}
+              onChoose={choice => {
+                setFocusAfterChoice('heading');
+                switchConnection(choice, true);
+              }}
+            />
+          )}
+          {showForm && folderAvailable && !choosing && !accountRepository && (
             <Glass variant="liquid" className="connection-modes" role="group" aria-label={t('连接方式')}>
               <Action
-                className="new-site-mode"
-                tone={connection === 'create' ? 'secondary' : 'quiet'}
-                disabled={busy || !!initial.error}
-                aria-pressed={connection === 'create'}
-                icon="plus"
-                onClick={() => switchConnection('create')}
+                tone={connection === 'clone' ? 'secondary' : 'quiet'}
+                disabled={busy}
+                aria-pressed={connection === 'clone'}
+                icon="git"
+                onClick={() => switchConnection('clone')}
               >
-                {t('新建博客')}
+                {t('远程仓库')}
               </Action>
               <Action
                 tone={local ? 'secondary' : 'quiet'}
@@ -539,13 +554,14 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
                 {t('本地文件夹')}
               </Action>
               <Action
-                tone={connection === 'clone' ? 'secondary' : 'quiet'}
-                disabled={busy}
-                aria-pressed={connection === 'clone'}
-                icon="link"
-                onClick={() => switchConnection('clone')}
+                className="new-site-mode"
+                tone={connection === 'create' ? 'secondary' : 'quiet'}
+                disabled={busy || !!initial.error}
+                aria-pressed={connection === 'create'}
+                icon="plus"
+                onClick={() => switchConnection('create')}
               >
-                {t('远程仓库')}
+                {t('新建博客')}
               </Action>
             </Glass>
           )}
@@ -558,7 +574,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
               onCreate={createBlog}
             />
           )}
-          {showForm && connection !== 'create' && (
+          {showForm && !choosing && connection !== 'create' && (
             <>
               {connection === 'clone' && (!accountRepository || error) && (
                 <AccountLogin disabled={busy} onSelect={openAccountRepository} />
@@ -775,9 +791,11 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
                 </details>
               )}
               <div className="connection-footer">
-                <Action icon="plus" disabled={busy} onClick={addWorkspace}>
-                  {t('添加工作区')}
-                </Action>
+                {!(showForm && choosing) && (
+                  <Action icon="plus" disabled={busy} onClick={addWorkspace}>
+                    {t('添加工作区')}
+                  </Action>
+                )}
                 {!showForm && serviceSwitch}
               </div>
             </section>

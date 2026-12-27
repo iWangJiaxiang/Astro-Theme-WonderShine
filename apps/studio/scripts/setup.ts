@@ -37,8 +37,8 @@ async function main() {
     console.log(say('Creator Studio setup. Ctrl+C cancels without saving. Passwords and tokens are hidden.', '创作中心首次设置。Ctrl+C 取消，不写入配置。密码与 token 输入不回显。'));
     let mode = '';
     while (!['1', '2', '3'].includes(mode)) {
-      mode = await ask('1 Open a local site, 2 Connect HTTPS Git, 3 Create a blog in Studio',
-        '1 打开本地站点，2 连接 HTTPS Git 仓库，3 在 Studio 新建博客', '3');
+      mode = await ask('1 Open a local blog\n2 Connect a Git repository (HTTPS)\n3 Start a new blog\nChoose 1, 2 or 3',
+        '1 打开本地博客\n2 接入 Git 仓库（HTTPS）\n3 从零新建博客\n请输入 1、2 或 3');
     }
     let siteRoot: string | undefined;
     let git: { url: string; branch: string; username: string; token: string } | undefined;

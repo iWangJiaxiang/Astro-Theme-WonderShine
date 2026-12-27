@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import App from '../src/App';
-import { GitMaintenance, LoginView, LocalizedSettings, SettingsView } from '../src/components';
+import { Glass, GitMaintenance, LanguageSwitcher, LoginView, LocalizedSettings, SettingsView, WorkspaceChoices } from '../src/components';
+import { useTranslation } from '../src/i18n';
 import { prepareNewBlog, prepareStudio } from './studio-fixture';
 
 const meta = {
@@ -13,6 +15,24 @@ type Story = StoryObj<typeof meta>;
 export const Workspace: Story = {
   name: '工作台与正式导航',
   render: (_args, context) => <App key={context.globals.theme} />,
+};
+
+function FirstConnectionExample() {
+  const t = useTranslation();
+  const [selection, setSelection] = useState('');
+  return (
+    <Glass style={{ maxWidth: 560, margin: 'auto', padding: 20 }}>
+      <LanguageSwitcher />
+      <h1>{t('连接创作工作区')}</h1>
+      <WorkspaceChoices onChoose={setSelection} />
+      <output>{selection}</output>
+    </Glass>
+  );
+}
+
+export const FirstConnection: Story = {
+  name: '首次使用 / 选择博客',
+  render: () => <FirstConnectionExample />,
 };
 
 export const NewBlog: Story = {

@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val releaseRepo = System.getenv("VITE_STUDIO_RELEASE_REPOSITORY") ?: "iWangJiaxiang/Astro-Theme-WonderShine"
+val releaseRepo = System.getenv("VITE_STUDIO_RELEASE_REPOSITORY") ?: "iWangJiaxiang/WonderShine"
 require(Regex("[A-Za-z0-9-]+/[A-Za-z0-9_.-]+").matches(releaseRepo))
 
 android {

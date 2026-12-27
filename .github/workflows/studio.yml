@@ -231,7 +231,7 @@ jobs:
         ${{ github.ref == 'refs/heads/main' && (
           (github.event_name == 'workflow_dispatch' && inputs.target == 'studio') ||
           (github.event_name == 'push' && !github.event.deleted && (vars.STUDIO_DEPLOY_CANARY == 'true' ||
-            (github.repository == 'iWangJiaxiang/Astro-Theme-WonderShine' && vars.STUDIO_DEPLOY_CANARY != 'false')) &&
+            (github.repository_id == '1440477560' && vars.STUDIO_DEPLOY_CANARY != 'false')) &&
             steps.scope.outputs.changes == 'products' && steps.context.outputs.webChanged == 'true')
         ) }}
     steps:

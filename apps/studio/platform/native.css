@@ -157,6 +157,9 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
   color: var(--wjx-fontcolor);
 }
 .connection-titlebar .page-back { min-width: 0; max-width: 40%; }
+.connection-card:has(.workspace-choices) { align-self: safe center; }
+.workspace-choices .ws-row { padding-inline: 6px; }
+.workspace-choices strong { font-size: 1rem; }
 .connection-modes {
   display: flex;
   gap: 4px;

@@ -79,7 +79,7 @@ export default function LoginView({ expired = false }: { expired?: boolean }) {
         <section className="login-panel card">
           <div className="brand">
             <BrandMark />
-            {'WonderShine Studio'}
+            {t('奇光Studio')}
           </div>
           <h1>{t('管理员登录')}</h1>
           {expired && (

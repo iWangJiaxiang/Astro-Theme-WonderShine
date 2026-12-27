@@ -41,6 +41,11 @@ assert.ok(app, 'Simulator .app must exist');
 const plist = JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', join(app, 'Info.plist')], { encoding: 'utf8' }));
 assert.equal(plist.CFBundleIdentifier, 'wang.jiaxiang.wondershine-studio');
 validateIOSLocalizations(plist, resource => existsSync(join(app, resource)));
+for (const [language, name] of [['en', 'WonderShine Studio'], ['zh-Hans', '奇光Studio']]) {
+  const strings = join(app, language + '.lproj', 'InfoPlist.strings');
+  const displayName = execFileSync('plutil', ['-extract', 'CFBundleDisplayName', 'raw', strings], { encoding: 'utf8' });
+  assert.equal(displayName.trim(), name);
+}
 assert.equal(plist.CFBundleIcons?.CFBundlePrimaryIcon?.CFBundleIconName, 'AppIcon');
 const icons = plist.CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconFiles;
 assert.ok(icons?.length, 'Compiled app must reference icon files');

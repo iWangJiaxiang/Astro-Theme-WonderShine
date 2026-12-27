@@ -61,6 +61,27 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+      - name: Verify the Mac architecture and localized names
+        if: runner.os == 'macOS'
+        working-directory: apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle/macos
+        run: |
+          contents="WonderShine Studio.app/Contents"
+          binary=$(plutil -extract CFBundleExecutable raw "$contents/Info.plist")
+          expected=${{ matrix.platform == 'macos-arm64' && 'arm64' || 'x86_64' }}
+          test "$(lipo -archs "$contents/MacOS/$binary")" = "$expected"
+          for key in CFBundleName CFBundleDisplayName; do
+            test "$(plutil -extract "$key" raw "$contents/Resources/en.lproj/InfoPlist.strings")" = 'WonderShine Studio'
+            test "$(plutil -extract "$key" raw "$contents/Resources/zh-Hans.lproj/InfoPlist.strings")" = '奇光Studio'
+          done
+          echo "Verified $expected and both localized app names"
+      - name: Verify installed Linux launcher names
+        if: runner.os == 'Linux'
+        working-directory: apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle/deb
+        run: |
+          dpkg-deb -x ./*.deb "$RUNNER_TEMP/studio-deb"
+          cd "$RUNNER_TEMP/studio-deb/usr/share/applications"
+          grep -Fx 'Name=WonderShine Studio' ./*.desktop
+          grep -Fx 'Name[zh_CN]=奇光Studio' ./*.desktop
       - name: Exercise the native macOS WebView
         if: matrix.platform == 'macos-arm64' && fromJSON(inputs.plan).webview == 'true'
         env:

@@ -147,7 +147,10 @@ try {
     commands.add(command);
     try {
       let value;
-      if (command === 'native_review_owner') {
+      if (command === 'plugin:window|set_title') {
+        assert.equal(args.label, 'main');
+        assert.ok(['奇光Studio', 'WonderShine Studio'].includes(args.value));
+      } else if (command === 'native_review_owner') {
         if (resumeGate) await resumeGate;
         // Mirror the process-lifetime Rust IPC contract, not its OS lock implementation.
         assert.deepEqual(Object.keys(args).sort(), ['claimRecovery', 'epoch', 'workspaceId']);
@@ -348,6 +351,7 @@ try {
       ]));
     }
     window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: 'main' } },
       invoke: async (command, args = {}, options) => {
         const value = args instanceof Uint8Array ? Array.from(args) : args;
         if (value.data instanceof Uint8Array) value.data = Array.from(value.data);
@@ -473,7 +477,7 @@ try {
         const title = header.querySelector('.content-group-title');
         const word = document.createRange();
         word.setStart(title.firstChild, 0);
-        word.setEnd(title.firstChild, 'WonderShine'.length);
+        word.setEnd(title.firstChild, title.textContent.split(' ')[0].length);
         return { width: innerWidth, open: header.querySelector('details').open, font: getComputedStyle(title).fontSize,
           wordRects: [...word.getClientRects()].map(r => r.toJSON()), header: header.getBoundingClientRect().toJSON(),
           about: header.querySelector('details').getBoundingClientRect().toJSON(),
@@ -558,7 +562,9 @@ try {
   await page.waitForSelector('.connection-about .native-update-controls button', { visible: true });
   await page.click('.connection-about summary');
   await screenshot('connection-git-desktop'); await auditNativePage('git'); await noOverflow('desktop connection');
-  await click('添加工作区'); await screenshot('connection-folder-desktop'); await auditNativePage('folder');
+  await click('添加工作区');
+  await page.click('.workspace-choices button:nth-child(2)');
+  await screenshot('connection-folder-desktop'); await auditNativePage('folder');
   await page.click('.folder-picker');
   assert.equal(await page.$('.selected-repository'), null, 'cancelled picker does not select a folder');
   await click('新建博客');
@@ -595,6 +601,7 @@ try {
   await answerStudioPrompt(page, true);
   await page.waitForSelector(`[data-workspace-id="${added.id}"]`, { hidden: true });
   await click('添加工作区');
+  await page.click('.workspace-choices button:nth-child(2)');
   selectedFolder = localRoot; await page.click('.folder-picker'); await page.waitForSelector('.selected-repository');
   await click('本地文件夹');
   assert.ok(await page.$('.selected-repository'), 'Reselecting the active mode preserves the unsaved folder');
@@ -923,6 +930,25 @@ try {
   assert.ok(await fs.stat(root), 'deleting the connection record preserves the checkout');
   assert.ok(await page.evaluate(key => localStorage.getItem(key), recoveryKey), 'deleting the record preserves drafts');
   await page.evaluate(()=>localStorage.setItem('wondershine.native.workspaces.v1','[]'));
+  await page.reload({ waitUntil: 'networkidle0' });
+  await page.waitForSelector('.workspace-choices');
+  assert.deepEqual(await page.$$eval('.workspace-choices strong', items => items.map(item => item.textContent)),
+    ['接入 Git 仓库', '打开本地博客', '从零新建博客']);
+  assert.equal(await page.$('.native-connect form'), null, 'First launch has no preselected mode');
+  await screenshot('first-desktop-choices');
+  await page.select('.language-switcher select', 'en');
+  await page.waitForFunction(() => document.title === 'WonderShine Studio');
+  await setViewport({ width: 320, height: 640 });
+  await screenshot('first-desktop-choices-en');
+  await noOverflow('English desktop choices');
+  await page.select('.language-switcher select', 'zh-CN');
+  for (const [index, selector] of ['.connection-url input', '.folder-picker', '.new-site-form'].entries()) {
+    await page.focus(`.workspace-choices button:nth-child(${index + 1})`);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector(selector);
+    await page.click('.connection-titlebar .page-back');
+    await page.waitForSelector('.workspace-choices');
+  }
   await page.setUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36');
   await setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   await page.reload({waitUntil:'networkidle0'});await heading('连接创作工作区');

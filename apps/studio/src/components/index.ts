@@ -40,6 +40,7 @@ export { Toast } from './Toast';
 export { default as ValueEditor } from './ValueEditor';
 export { default as ViewTransition } from './ViewTransition';
 export { WorkspaceFiles } from './WorkspaceFiles';
+export { default as WorkspaceChoices } from './WorkspaceChoices';
 export { BrandMark } from './design/BrandMark';
 export { Action, SearchField, SettingsSection, SwitchField, TaskHeader, TaskRow } from './design/Controls';
 export {

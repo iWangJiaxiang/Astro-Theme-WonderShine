@@ -14,7 +14,7 @@ import { workspaceOperationsPending } from './queue';
 import { t } from '../src/i18n';
 import './updates.css';
 
-const repository = releaseRepository(import.meta.env.VITE_STUDIO_RELEASE_REPOSITORY || 'iWangJiaxiang/Astro-Theme-WonderShine');
+const repository = releaseRepository(import.meta.env.VITE_STUDIO_RELEASE_REPOSITORY || 'iWangJiaxiang/WonderShine');
 const storeUrl = import.meta.env.VITE_STUDIO_IOS_UPDATE_URL || '';
 const skippedKey = `studio.update.skipped:${repository}`;
 const modeKey = 'studio.update.download';

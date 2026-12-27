@@ -14,7 +14,7 @@ function communityLink() {
       // Keep the public project support channel available on misconfigured builds.
     }
   }
-  return project + '/issues';
+  return null;
 }
 
 type Resource = { label: string; url: string };
@@ -22,12 +22,15 @@ type Resource = { label: string; url: string };
 export default function StudioResources({ deployment = false, links }: { deployment?: boolean; links?: Resource[] }) {
   const t = useTranslation();
   const [failed, setFailed] = useState('');
+  const community = communityLink();
   const resources = links ?? [
     {
       label: deployment ? t('AI 部署文档') : t('建站指南'),
       url: guides + (deployment ? 'ai-deployment/' : 'getting-started/'),
     },
-    { label: t('社群与反馈'), url: communityLink() },
+    community
+      ? { label: t('社群与反馈'), url: community }
+      : { label: t('问题反馈'), url: project + '/issues' },
   ];
   return (
     <div className="studio-resources">

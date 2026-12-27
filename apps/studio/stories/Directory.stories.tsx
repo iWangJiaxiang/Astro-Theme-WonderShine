@@ -83,6 +83,7 @@ const directory = {
   useStudioPrompt: ['components-library', 'Confirmation', '确认、提醒与名称输入'],
   ValueEditor: ['components-library', 'Disclosure', '分组列表弹窗与嵌套配置编辑'],
   ViewTransition: ['design-application', 'Workspace', '页面切换'],
+  WorkspaceChoices: ['design-application', 'FirstConnection', '首次使用桌面版或添加博客'],
   WorkspaceFiles: ['components-library', 'Disclosure', '工作区变更文件'],
   WritingToolbar: ['editors-studio', 'Toolbar', '写作工具栏'],
 } satisfies Record<keyof typeof import('../src/components'), Example>;

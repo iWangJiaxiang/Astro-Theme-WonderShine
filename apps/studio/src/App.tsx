@@ -975,7 +975,7 @@ function App(props: Props) {
                 <BrandMark />
                 <LanguageSwitcher />
               </div>
-              <TaskHeader title={t('新建博客')} scope="WonderShine Studio">
+              <TaskHeader title={t('新建博客')} scope={t('奇光Studio')}>
                 <Action tone="quiet" onClick={logout} disabled={!!pendingWrites}>{t('退出登录')}</Action>
               </TaskHeader>
               {error && (
@@ -1037,7 +1037,7 @@ function App(props: Props) {
                   <div className="brand">
                     <BrandMark />
                     <div>
-                      {'Wonder Shine'}
+                      {t('奇光Studio')}
                       <small>{t('创作中心')}</small>
                     </div>
                   </div>
@@ -1291,7 +1291,7 @@ function App(props: Props) {
                   </RefreshHost.Provider>
                 </main>
                 {!props.workspaceSwitcher && (
-                  <footer className="studio-footer">{t('Wonder Shine 创作中心')} </footer>
+                  <footer className="studio-footer">{t('奇光Studio')}</footer>
                 )}
               </div>
             </div>
