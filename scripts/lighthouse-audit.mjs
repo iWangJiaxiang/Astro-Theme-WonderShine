@@ -1,4 +1,5 @@
 import { startUmamiFixture } from './lighthouse-umami-fixture.mjs';
+import { auditWebMcp, webMcpFlag } from './lighthouse-webmcp.mjs';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -18,12 +19,17 @@ if (deployedUrl && (deployedUrl.protocol !== 'https:' || deployedUrl.username ||
 }
 const origin = deployedUrl?.origin || 'http://127.0.0.1:4399';
 const comparison = ['on', 'off'].includes(process.env.AUDIT_ANALYTICS);
+const webMcpDemo = !comparison && !deployedUrl;
 const pages = comparison ? [['home','/'], ['threads','/threads/'], ['timeline','/timeline/']] : deployedUrl ? [['deployed', deployedUrl.pathname + deployedUrl.search]] : [
-  ['home', '/'], ['article', '/articles/welcome/'], ['timeline', '/timeline/'],
-  ['collection', '/collections/field-notes/'], ['chinese-home', '/zh-CN/'],
+  ['default-chrome', '/timeline/'],
+  ['both', '/timeline/', webMcpFlag],
+  ['chinese-filter', '/zh-CN/timeline/filter/thread/', webMcpFlag],
+  ['search-only', '/articles/welcome/', webMcpFlag],
 ];
-const fixture = comparison ? 'umami-' + process.env.AUDIT_ANALYTICS : deployedUrl ? 'deployed-page' : 'theme-demo';
-const description = deployedUrl ? `Deployed page at ${deployedUrl.href}.` : 'Theme demo production preview.';
+const fixture = comparison ? 'umami-' + process.env.AUDIT_ANALYTICS : deployedUrl ? 'deployed-page' : 'webmcp-demo';
+const description = webMcpDemo
+  ? `WebMCP demo. Chrome uses ${webMcpFlag} except for the default-chrome control.`
+  : deployedUrl ? `Deployed page at ${deployedUrl.href}.` : 'Theme demo production preview.';
 let preview, collector;
 let current;
 async function run(args) {
@@ -69,7 +75,10 @@ try {
     }
     if (!ready) throw new Error('Preview did not become ready: ' + serverLog);
   }
-  for (const [name, route] of pages) {
+  if (webMcpDemo) await auditWebMcp({ site, origin, output, device });
+  for (const [name, route, featureFlag] of pages) {
+    const flags = ['--headless', '--disable-dev-shm-usage'];
+    if (featureFlag) flags.push(featureFlag);
     const response = await fetch(origin + route);
     if (!response.ok) throw new Error(`Audit page ${route}: HTTP ${response.status}`);
     const runs = [];
@@ -78,7 +87,7 @@ try {
       const basename = path.join(output, `${name}-${repeat}`);
       console.log(`Audit ${device} ${route}, run ${repeat}/3`);
       await run([origin + route, '--output=json', '--output=html', `--output-path=${basename}`,
-        '--only-categories=performance,accessibility,best-practices,seo,agentic-browsing', '--chrome-flags=--headless --disable-dev-shm-usage',
+        '--only-categories=performance,accessibility,best-practices,seo,agentic-browsing', '--chrome-flags=' + flags.join(' '),
         '--quiet', ...(device === 'desktop' ? ['--preset=desktop'] : [])]);
       const report = JSON.parse(await readFile(basename + '.report.json', 'utf8'));
       if (collector && !collector.visits.slice(visitCount).includes(route)) throw new Error('Missing Umami PV for ' + route);
