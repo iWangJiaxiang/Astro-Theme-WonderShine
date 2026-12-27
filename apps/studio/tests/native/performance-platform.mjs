@@ -23,6 +23,7 @@ assert.ok(android || windows || apple || web);
 const app = android ? 'wang.jiaxiang.wondershine_studio' : 'wang.jiaxiang.wondershine-studio';
 const output = resolve('temp/performance');
 const archive = resolve('temp/fixture.tar');
+const deviceArchive = '/data/local/tmp/studio-performance.tar';
 const versions = process.env.STUDIO_PERFORMANCE_RUNS.split(',');
 const packages = run => resolve('temp/packages', run);
 mkdirSync(output, { recursive: true });
@@ -49,6 +50,8 @@ if (ios) {
 if (android) {
   adb('wait-for-device');
   adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
+  adb('push', archive, deviceArchive);
+  assert.equal(adb('shell', 'sha256sum', deviceArchive).split(/\s/)[0], environment.archive);
 }
 for (const run of versions) {
   const directory = packages(run);
@@ -234,7 +237,11 @@ function seed(directory) {
   const root = join(directory, 'repo');
   if (android) {
     adb('shell', 'run-as', app, 'mkdir', '-p', directory);
-    execFileSync('adb', ['exec-in', 'run-as', app, 'tar', '-xf', '-', '-C', directory], { input: readFileSync(archive) });
+    // exec-in can finish sending while tar is still extracting. Use the shell
+    // protocol so the next read waits for tar's exit status. The shell feeds
+    // the verified archive to run-as without sharing the app's private files.
+    assert.match(directory, /^\/data\/(?:user\/0|data)\/[\w.]+\/workspaces\/[\da-f-]+$/);
+    adb('shell', '-T', 'cat', deviceArchive, '|', 'run-as', app, 'tar', '-xf', '-', '-C', directory);
     return;
   }
   mkdirSync(directory, { recursive: true });
@@ -247,7 +254,7 @@ function seed(directory) {
 }
 
 function readWorkspace(root, path) {
-  if (android) return execFileSync('adb', ['exec-out', 'run-as', app, 'cat', join(root, path)]);
+  if (android) return execFileSync('adb', ['shell', '-T', 'run-as', app, 'cat', join(root, path)]);
   return readFileSync(join(root, path));
 }
 
@@ -265,6 +272,10 @@ for (const round of rounds) {
     seed(directory);
     const index = readWorkspace(root, '.git/index');
     assert.ok(index.length > 1000 && index.subarray(0, 4).toString() === 'DIRC');
+    if (android) {
+      const reference = execFileSync('tar', ['-xOf', archive, 'repo/.git/index']);
+      assert.ok(index.equals(reference), 'Android checkout differs from the reference Git index');
+    }
     for (const kind of ['cold', 'warm']) {
       const tag = [run, kind, round].join('-');
       const request = join(parent, 'request-' + run + '.json');
