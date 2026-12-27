@@ -30,6 +30,7 @@ type Props = {
   sprite?: string;
   className?: string;
   childListKey?: string;
+  allowExtraFields?: boolean;
   onChange(value: Json): void;
 };
 
@@ -254,6 +255,7 @@ export default function ValueEditor(props: Props) {
               <ValueEditor
                 value={item}
                 name={`${props.name}.${index}`}
+                allowExtraFields={props.allowExtraFields}
                 label={`${label} ${index + 1}`}
                 depth={depth + 1}
                 sprite={props.sprite}
@@ -288,6 +290,7 @@ export default function ValueEditor(props: Props) {
           key={key}
           value={value}
           name={`${props.name}.${key}`}
+          allowExtraFields={props.allowExtraFields}
           label={fieldLabels[key] || key}
           depth={depth + 1}
           sprite={
@@ -304,7 +307,7 @@ export default function ValueEditor(props: Props) {
           }}
         />
       ))}
-      <details className="advanced-field">
+      {props.allowExtraFields !== false && <details className="advanced-field">
         <ContentGroupSummary>
           {t('添加扩展字段')}
           <span className="extension-target" id={`${id}-target`}>
@@ -331,7 +334,7 @@ export default function ValueEditor(props: Props) {
             {t('添加')}
           </Action>
         </div>
-      </details>
+      </details>}
     </div>
   ) : (
     <FormField

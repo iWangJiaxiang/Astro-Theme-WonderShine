@@ -226,6 +226,11 @@ body:has(.home-grid)::before {
   box-shadow: var(--studio-panel-shadow);
   border-radius: 20px;
 }
+/* The app bar owns the title and save actions. Keep descriptions and
+   language controls in the page flow so they cannot cover the form. */
+.studio-view > .settings-page:not(.embedded-settings) > .page-heading {
+  position: static;
+}
 .studio-view > .settings-page:not(.embedded-settings) > .page-heading:has(.settings-languages) {
   padding: 0;
   background: transparent;

@@ -1,3 +1,4 @@
+import { promotionSettings, shortLinkRoutes, type ShortLinkTarget } from './promotion';
 import type { Document, Site } from './types';
 import { normalizeLayout, paginationSize } from './site-config';
 import { activityIndex, articles, isPublic, threads, groupTaxonomyDocuments, taxonomyDocuments, taxonomyName, taxonomySlug } from './queries';
@@ -25,6 +26,7 @@ export interface Route {
   term?: string;
   feedBase?: string;
   redirect?: string;
+  shortLink?: ShortLinkTarget;
 }
 
 function pageCount(length: number, size: number) {
@@ -106,6 +108,19 @@ export function routes(site: Site): Route[] {
         const termBase = `${base}${termPath}/`;
         paginate({ path: termBase, feedBase: taxonomy.feed ? termBase : undefined, lang, type: 'taxonomy', taxonomy: taxonomy.name, term, title: taxonomyName(site, taxonomy.name, term, lang) }, groups.get(term)!, size, taxonomy.paginate_path || 'page');
       }
+    }
+  }
+  if (site.data?.shortlinks) {
+    const settings = promotionSettings(site.data.shortlinks);
+    for (const target of shortLinkRoutes(settings, site.config.base_url)) {
+      add({
+        path: target.path,
+        lang: site.defaultLanguage,
+        type: 'shortlink',
+        title: target.event.target_host,
+        redirect: target.destination,
+        shortLink: target,
+      });
     }
   }
   return [...result.values()];

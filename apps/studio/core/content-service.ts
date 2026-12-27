@@ -10,6 +10,8 @@ import {
   settingsSchemas, legacyAppearance, documentFields, homeThreadFields, expandedThreadCountPath, geoRecommendationsPath,
   threadPrefixPath, threadLengthPath, threadTitleError,
 } from '../shared/settings.js';
+import { validatePromotion, promotionSettings, type Promotion } from '../../../packages/theme/src/lib/promotion.js';
+import { trackingScript } from '../../../packages/theme/src/lib/tracking-script.js';
 import { isHomeThreadLimit } from '../../../packages/theme/src/lib/home-thread-config.js';
 import { publicProfileUrl } from '../../../packages/theme/src/lib/site-config.js';
 import { defaultThreadTitleLength } from '../../../packages/theme/src/lib/feed-config.js';
@@ -52,6 +54,13 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
     const valid = field.kind === 'structured' ? Array.isArray(field.default) ? Array.isArray(value) : value !== null && typeof value === 'object' && !Array.isArray(value)
       : field.kind === 'boolean' ? typeof value === 'boolean' : field.kind === 'number' ? typeof value === 'number' && Number.isFinite(value) : typeof value === 'string';
     if (!valid && !(path === 'generate_feeds' && value === null)) throw new StudioError(400, '字段“{path}”的格式不正确', { path });
+    if (path === 'extra.site.analytics.custom.script') {
+      try {
+        trackingScript(String(value));
+      } catch (error) {
+        throw new StudioError(400, error instanceof Error ? error.message : '推广设置无效');
+      }
+    }
     if (path === expandedThreadCountPath && !isHomeThreadLimit(value, 1)) {
       throw new StudioError(400, '展开后的动态条数必须是正整数。');
     }
@@ -156,6 +165,28 @@ export class ContentService {
       for (const key of ['title_big', 'title_small'] as const) {
         const path = 'extra.top.banner_left.' + key;
         if (next[key] !== current[key] && getValue(source.data, path) === current[key]) mapped[path] = next[key];
+      }
+    }
+    // Keep existing tables, comments and unedited sections when only one setting changes.
+    if (id === 'promotion' && mapped.shortlinks) {
+      const settings = mapped.shortlinks as Partial<Promotion>;
+      const current = promotionSettings(source.data.shortlinks as Partial<Promotion>);
+      const next = { ...current, ...settings };
+      const config = await this.repository.read('config.toml');
+      const baseUrl = config && parse(config.text).base_url;
+      try {
+        // Validate the complete saved state, including fields omitted by a partial update.
+        validatePromotion(next, typeof baseUrl === 'string' ? baseUrl : undefined);
+      } catch (error) {
+        throw new StudioError(400, error instanceof Error ? error.message : '推广设置无效');
+      }
+      const codes = new Set(next.links.map(link => link.code));
+      if (current.links.some(link => !codes.has(link.code))) {
+        throw new StudioError(400, '已保存的短码不能更改或移除，请停用对应短链');
+      }
+      delete mapped.shortlinks;
+      for (const key of Object.keys(promotionSettings()) as (keyof Promotion)[]) {
+        if (Object.hasOwn(settings, key)) mapped['shortlinks.' + key] = next[key];
       }
     }
     if (id === 'social') prepareSocialChanges(source.data, mapped);

@@ -16,6 +16,8 @@ import {
   type EditorPanel,
 } from './design/EditorControls';
 import { Toast } from './Toast';
+import { normalizedDate } from '../../../../packages/theme/src/lib/date-parts';
+import { publicationDue } from '../../../../packages/theme/src/lib/date-display';
 import { currentTimestamp, publicationDateLabel } from '../../shared/form-fields';
 import { ContentGroupToggle } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
@@ -60,6 +62,8 @@ import { createOrFindTopic } from '../topic-selection';
 import AiAssistant from './AiAssistant';
 import CoverGenerator from './CoverGenerator';
 import ArticleReferences from './ArticleReferences';
+import ArticlePromotion from './ArticlePromotion';
+import { publicContentUrl } from '../thread-detail';
 import ChoiceSelect from './ChoiceSelect';
 import DeleteContentDialog from './DeleteContentDialog';
 import FormField from './FormField';
@@ -1866,6 +1870,17 @@ export default function DocumentEditor(props: Props) {
   const pendingTopic = supportsTopics && derived.topicChoices.some(topic =>
     topic.draft && selectedTopics.includes(topic.value));
   const publishDirectly = isThread && !props.embedded && derived.canPublishThread;
+  let articleAddress: string | undefined;
+  const saved = snapshot.baseline;
+  if (article && snapshot.revision && !saved.draft && saved.render !== false) {
+    const date = normalizedDate(String(saved.date || ''));
+    if (!date || publicationDue(date, Date.now(), snapshot.siteTimeZone)) {
+      const path = typeof saved.path === 'string' && saved.path
+        ? '/' + saved.path.replace(/^\/+|\/+$/g, '') + '/'
+        : snapshot.topicItems.find(item => item.path === runtime.path)?.publicPath;
+      articleAddress = publicContentUrl(path, siteAddress);
+    }
+  }
   const siteLabel = siteAddress?.replace(/^https?:\/\//, '').replace(/\/$/, '') || t('当前站点');
   const title = String(snapshot.values.title || '').trim();
   const preview = snapshot.mode === 'preview' ? derived.preview : '';
@@ -2332,6 +2347,7 @@ export default function DocumentEditor(props: Props) {
               <h3>{t('发布设置')}</h3>
               {pendingTopic ? <StatusBadge status="待处理" /> : publicationState()}
             </div>
+            {articleAddress && <ArticlePromotion address={articleAddress} />}
             {isThread && !props.embedded && (
               <small className="property-site muted">
                 <Icon name="globe" size={16} />

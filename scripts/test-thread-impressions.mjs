@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 // Exercise the shipped browser module with a delayed SDK and deterministic card sizes.
 export async function checkThreadImpressions(browser, origin) {
@@ -6,20 +7,29 @@ export async function checkThreadImpressions(browser, origin) {
   try {
     await page.setViewport({ width: 800, height: 300 });
     await page.setRequestInterception(true);
+    const campaignScript = await readFile(new URL('../packages/theme/src/scripts/campaign.js', import.meta.url), 'utf8');
+    const campaign = `<script data-aliases='{"utm_source":"src","utm_medium":"via","utm_campaign":"cid"}'>${campaignScript}</script>`;
     const requestedSdk = page.waitForRequest(request => new URL(request.url()).pathname === '/__test/tracker.js');
     page.on('request', request => {
       const path = new URL(request.url()).pathname;
       if (path === '/__test/tracker.js') return;
       if (path === '/__test/unavailable.js') return request.abort();
+      if (path === '/__test/custom') {
+        return request.respond({ contentType: 'text/html', body: `
+          ${campaign.replace('<script ', '<script data-restore="yes" ')}
+          <script>window.addEventListener('wondershine:campaign', event => window.received = event.detail)</script>` });
+      }
       if (path !== '/__test/cards') return request.continue();
-      return request.respond({ contentType: 'text/html', body: `<!doctype html><html lang="en"><head>
+      return request.respond({ contentType: 'text/html', body: `<!doctype html><html lang="en"><head>${campaign}
         <style>*{margin:0}article{height:100px}</style></head><body>
         <div id="loading-box"></div><main data-thread-surface="home">
         ${Array.from({length:12}, (_, i) => '<article data-thread-id="' + (i === 0 ? 'covered' : i) + '"></article>').join('')}
         </main><script type="module" src="/js/analytics.js" data-umami-src="/__test/tracker.js"
         data-website-id="test"></script></body></html>` });
     });
-    await page.goto(origin + '/__test/cards', {waitUntil:'domcontentloaded'});
+    const shared = origin + '/__test/cards?id=123&src=wechat&via=social&cid=old&utm_campaign=new#section';
+    await page.goto(shared, {waitUntil:'domcontentloaded'});
+    assert.equal(page.url(), shared);
     // Give the observer a rendering opportunity while the loading mask is up.
     const paint = () => page.evaluate(() => new Promise(done =>
       requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -52,7 +62,16 @@ export async function checkThreadImpressions(browser, origin) {
       return sdk && navigation.loadEventEnd > 0 && sdk.startTime >= navigation.loadEventEnd;
     }), 'Download Umami after the first page load');
     let events = await page.evaluate(() => window.testEvents);
-    assert.deepEqual(events.filter(e => !e.name).map(e => new URL(e.url).pathname), ['/__test/cards','/__test/timeline']);
+    const views = events.filter(event => !event.name);
+    assert.equal(views.length, 2);
+    const first = new URL(views[0].url);
+    assert.equal(first.pathname, '/__test/cards');
+    assert.equal(first.hash, '#section');
+    assert.deepEqual(Object.fromEntries(first.searchParams), {
+      id: '123', utm_source: 'wechat', utm_medium: 'social', utm_campaign: 'new',
+    });
+    assert.equal(views[1].url, origin + '/__test/timeline');
+    assert.equal(views[1].referrer, first.href);
     for (const [surface, lang, path] of [['home','en','/__test/cards'],['timeline','zh-CN','/__test/timeline']]) {
       const hits = events.filter(e => e.data?.surface === surface);
       assert.deepEqual(hits.map(e => e.data.thread_id), ['0','1','2']);
@@ -104,6 +123,11 @@ export async function checkThreadImpressions(browser, origin) {
     await paint();
     assert.equal(await page.evaluate(() => window.testEvents.length), count);
 
+    // A custom snippet loaded after normalization can subscribe even when Umami is not installed.
+    await page.goto(origin + '/__test/custom?src=email&utm_source=&cid=a%26b#section');
+    assert.equal(await page.evaluate(() => typeof window.umami), 'undefined');
+    assert.deepEqual(await page.evaluate(() => window.received.utm), { utm_source: 'email', utm_campaign: 'a&b' });
+    assert.equal(page.url(), origin + '/__test/custom?utm_source=email&utm_campaign=a%26b#section');
   } finally {
     await page.close();
   }

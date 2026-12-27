@@ -6,6 +6,7 @@ import { session, setApiTransport, type ApiTransport } from '../src/api';
 import { saveContext } from '../src/save-preferences';
 import { setMediaImageLoader } from '../src/components/MediaPreviewImage';
 import { numberedImageName, setMediaResolver, type MediaItem } from '../shared/media';
+import { promotionSettings } from '../../../packages/theme/src/lib/promotion';
 import { settingsSchemas } from '../shared/settings';
 import { pageSettingsSchemas } from '../shared/page-settings';
 import type { ArticleSummary } from '../shared/types';
@@ -346,6 +347,17 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
     );
     if (schema) {
       const values = Object.fromEntries(schema.fields.map((field) => [field.path, field.default]));
+      if (schema.id === 'promotion') {
+        if (failSave) return Response.json({ error: '操作失败' }, { status: 503 });
+        values.shortlinks = promotionSettings({
+          sites: [{ name: '产品官网', domain: 'app.example.com', mode: 'standard' }],
+          links: [{
+            code: 'mac', name: '下载桌面版', url: 'https://app.example.com/download?id=123#install',
+            enabled: true, utm: { utm_campaign: 'spring_launch' }, parameters: [],
+          }],
+          aliases: { utm_source: 'src', utm_medium: 'via' },
+        });
+      }
       if (schema.id === 'geo') {
         const geo = {
           siteUrl: 'https://studio.example/', enabled: true, allow: true, blockTraining: true,

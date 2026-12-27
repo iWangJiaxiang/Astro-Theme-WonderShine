@@ -33,6 +33,8 @@ export { default as QuickSync } from './QuickSync';
 export { default as RepositoryImage } from './RepositoryImage';
 export { default as SaveButton } from './SaveButton';
 export { default as SelectionField } from './SelectionField';
+export { default as PromotionSettings } from './PromotionSettings';
+export { default as ArticlePromotion } from './ArticlePromotion';
 export { default as SettingsView } from './SettingsView';
 export { default as ThreadComposer } from './ThreadComposer';
 export { default as ThreadDetail } from './ThreadDetail';

@@ -10,6 +10,9 @@ export const aboutWidgets = choices(['about-reward', 'author-career', 'content-i
 export const sidebarWidgets = choices(['adbox', 'archives', 'categories', 'comments', 'custom_html', 'friend-link', 'music', 'power', 'profile', 'recent-posts', 'stat', 'steam', 'tags-stat', 'tags', 'toc', 'visit-posts', 'wechat'], ['广告', '归档', '分类', '最新评论', '自定义 HTML', '通讯录', '音乐', '赞助', '个人卡片', '最近文章', '统计', 'Steam', '标签与归档统计', '标签', '目录', '热门文章', '公众号']);
 export function fieldChoices(path: string): Choice[] | undefined {
   const key = path.split('.').at(-1);
+  if (/^shortlinks\.sites\.\d+\.mode$/.test(path)) {
+    return choices(['standard', 'mapped', 'none'], ['标准 UTM', '使用参数映射', '保留原网址']);
+  }
   if (path === 'extra.theme.channel') return choices(['latest', 'next', 'canary'], ['最新', '预览', '开发']);
   if (key === 'color_scheme') return choices(['system', 'light', 'dark'], ['跟随系统', '浅色', '深色']);
   if (key === 'target') return choices(['_self', '_blank'], ['当前窗口', '新窗口']);
@@ -48,6 +51,9 @@ export function mergeDefaults(value: Json | undefined, defaults: Json): Json {
   return { ...Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [key, mergeDefaults(value[key], fallback)])), ...Object.fromEntries(Object.entries(value).filter(([key]) => !Object.hasOwn(defaults, key))) };
 }
 export function newItem(path: string, today: string, example?: Json): Json {
+  if (path === 'shortlinks.channels') return { name: '', code: '', source: '', medium: 'social' };
+  if (path === 'shortlinks.sites') return { name: '', domain: '', mode: 'standard' };
+  if (path === 'shortlinks.parameters') return { key: '', value: '' };
   if (path === 'extra.about.widget_list') return 'hello-about';
   if (path === 'equipment.groups') return { name: '新分组', description: '', items: [] };
   if (/^equipment\.groups\.\d+\.items$/.test(path)) return { name: '', img: '', model: '', description: '', button_title: '详情', button_url: '' };
