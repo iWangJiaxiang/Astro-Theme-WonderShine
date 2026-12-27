@@ -254,9 +254,20 @@ function seed(directory) {
   command('git', '-C', root, 'update-index', '--refresh');
 }
 
-function readWorkspace(root, path) {
-  if (android) return execFileSync('adb', ['shell', '-T', 'run-as', app, 'cat', join(root, path)]);
-  return readFileSync(join(root, path));
+async function readWorkspace(root, path) {
+  const file = join(root, path);
+  if (!android) return readFileSync(file);
+  // ADB sometimes closes a binary shell stream early, even with the emulator
+  // still online. Discard partial output. Never retry a failed comparison.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return execFileSync('adb', ['shell', '-n', '-T', 'run-as', app, 'cat', file], { timeout: 30_000 });
+    } catch (error) {
+      if (error.status !== 255 || error.stderr?.length || attempt >= 3) throw error;
+      console.warn('Interrupted ADB read, requesting the full file again', { path, attempt, bytes: error.stdout?.length });
+      await delay(250);
+    }
+  }
 }
 
 async function benchmark(run, round) {
@@ -268,7 +279,7 @@ async function benchmark(run, round) {
   const directory = join(parent, workspace.id);
   const root = join(directory, 'repo');
   seed(directory);
-  const index = readWorkspace(root, '.git/index');
+  const index = await readWorkspace(root, '.git/index');
   assert.ok(index.length > 1000 && index.subarray(0, 4).toString() === 'DIRC');
   if (android) {
     const reference = execFileSync('tar', ['-xOf', archive, 'repo/.git/index']);
@@ -302,10 +313,12 @@ async function benchmark(run, round) {
         assert.equal(result.paths.length, 1);
         const [path] = result.paths;
         assert.match(path, /^content\/articles\/\d{3}\/index\.md$/);
-        assert.ok(readWorkspace(root, path).includes('Core Flow edit.'));
+        const article = await readWorkspace(root, path);
+        assert.ok(article.includes('Core Flow edit.'));
         if (!android) assert.equal(command('git', '-C', root, 'diff', '--name-only'), path);
       }
-      assert.ok(readWorkspace(root, '.git/index').equals(index), 'Status modified the Git index');
+      const currentIndex = await readWorkspace(root, '.git/index');
+      assert.ok(currentIndex.equals(index), 'Status modified the Git index');
     });
   }
 }
