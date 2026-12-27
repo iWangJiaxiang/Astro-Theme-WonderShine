@@ -29,11 +29,6 @@ export function subscriptionMarkup({ config, document }: MarkdownContext): strin
   const localized = localizedSettings(config, lang).data;
   const settings = localized.extra.subscribe ?? {};
   const legacy = !Array.isArray(settings.channels);
-  if (legacy && layout !== 'subscribe' && !settings.wechat_url) {
-    // Only the original shortcode assumed a /wechat/ page.
-    const prefix = lang === (config.default_language || 'en') ? '' : `/${lang}`;
-    localized.extra.subscribe = { ...settings, wechat_url: `${prefix}/wechat/` };
-  }
 
   const feeds = subscriptionFeedUrls(localized, lang);
   const absolute = (href: string) => absoluteChannelUrl(href, config.base_url);
@@ -41,7 +36,7 @@ export function subscriptionMarkup({ config, document }: MarkdownContext): strin
   const cards: string[] = [];
   const seen = new Set<string>();
 
-  for (const channel of subscriptionChannels(localized, lang)) {
+  for (const channel of subscriptionChannels(localized, lang, layout !== 'subscribe')) {
     if (!channel || channel.enabled === false) continue;
     const type = channel.type ?? 'link';
     const qr = type === 'qrcode';

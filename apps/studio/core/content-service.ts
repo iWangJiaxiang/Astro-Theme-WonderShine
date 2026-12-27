@@ -117,7 +117,7 @@ async function hasCollectionParent(repository: Repository, path: string, languag
 
 export class ContentService {
   constructor(private repository: Repository, private now: () => Date = () => new Date(), private themeFetch: typeof fetch = fetch) {}
-  async settings(id: string, language?: string): Promise<Settings> {
+  async settings(id: string, language?: string, legacyShortcode = false): Promise<Settings> {
     const schema = allSettingsSchemas.find(s => s.id === id);
     if (!schema) throw new StudioError(404, '未找到配置分组');
     const source = await settingsSource(this.repository, schema, language);
@@ -127,7 +127,7 @@ export class ContentService {
         if (field.path === subscriptionChannelsPath) {
           // A language-specific legacy URL is part of the default list until channels is set.
           const channelData = source.localization?.overrides.includes(field.path) ? data : source.data;
-          return [field.path, asJson(subscriptionChannels(channelData, pageLanguage))];
+          return [field.path, asJson(subscriptionChannels(channelData, pageLanguage, legacyShortcode))];
         }
         const value = asJson(getValue(data, field.path) ?? field.default);
         return [field.path, fillFieldDefaults(field.path, value, field.default)];

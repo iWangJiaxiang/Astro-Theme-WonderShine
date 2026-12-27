@@ -60,6 +60,7 @@ type Props = {
   onBackAction?(action: PageBackAction | null): void;
   embedded?: boolean;
   singleGroup?: boolean;
+  legacyShortcode?: boolean;
   groupLabel?: string;
   language?: string;
   initialMode?: SaveMode;
@@ -235,7 +236,11 @@ export default function SettingsView(props: Props) {
       return themeFields.some((path) => Object.hasOwn(derived.changes, path));
     },
   };
-  const endpoint = `/settings/${initialGroup}${initialLanguage ? `?language=${encodeURIComponent(initialLanguage)}` : ''}`;
+  const query = new URLSearchParams();
+  if (initialLanguage) query.set('language', initialLanguage);
+  if (props.legacyShortcode) query.set('legacyShortcode', '1');
+  const parameters = query.toString();
+  const endpoint = `/settings/${initialGroup}${parameters ? '?' + parameters : ''}`;
   const storageKey = `studio-settings:${initialIdentity?.method}:${initialIdentity?.id}:${initialGroup === 'theme' ? 'appearance' : initialGroup}:${initialLanguage || 'default'}`;
   function ownsInstance() {
     return (

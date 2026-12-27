@@ -89,15 +89,21 @@ export function feedPrompt(template: string, name: string, type: string, languag
 }
 
 // A saved list, even an empty one, is the complete display order.
-export function subscriptionChannels(config: DataRecord, lang: string): SubscriptionChannel[] {
+export function subscriptionChannels(config: DataRecord, lang: string, legacyShortcode = false): SubscriptionChannel[] {
   const settings = config.extra?.subscribe ?? {};
   if (Array.isArray(settings.channels)) return settings.channels;
 
   const channels: SubscriptionChannel[] = [];
   const chinese = lang.startsWith('zh');
-  if (isChannelUrl(settings.wechat_url)) {
+  let wechatUrl = settings.wechat_url;
+  // The original shortcode supplied this entry even without a configured URL.
+  if (legacyShortcode && !wechatUrl) {
+    const prefix = lang === (config.default_language || 'en') ? '' : `/${lang}`;
+    wechatUrl = `${prefix}/wechat/`;
+  }
+  if (isChannelUrl(wechatUrl)) {
     channels.push({
-      type: 'link', url: settings.wechat_url, icon: 'icon-weixingongzhonghao',
+      type: 'link', url: wechatUrl, icon: 'icon-weixingongzhonghao',
       name: chinese ? '公众号订阅' : 'WeChat subscription',
       description: chinese ? '推送精选文章\n推送全文' : 'Selected articles\nFull text',
     });
