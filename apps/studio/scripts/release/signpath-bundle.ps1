@@ -51,7 +51,7 @@ if ($Stage -eq 'finish') {
     $installer = Get-Item "$installerDirectory/*.exe"
     Copy-Item -LiteralPath "$root/signed-setup/setup.exe" -Destination $installer.FullName -Force
     # The standalone signer distinguishes paths from encoded keys, unlike tauri bundle.
-    if (Test-Path -LiteralPath $env:TAURI_SIGNING_PRIVATE_KEY -PathType Leaf -ErrorAction SilentlyContinue) {
+    if ($rehearsal) {
         $env:TAURI_SIGNING_PRIVATE_KEY_PATH = $env:TAURI_SIGNING_PRIVATE_KEY
         Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY
     }

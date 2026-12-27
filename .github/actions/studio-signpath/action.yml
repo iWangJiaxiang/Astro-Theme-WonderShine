@@ -10,6 +10,16 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Check SignPath configuration before uploading files
+      if: env.STUDIO_SIGNING == 'signpath'
+      shell: pwsh
+      env:
+        HAS_TOKEN: ${{ inputs.token != '' }}
+      run: |
+        if ($env:HAS_TOKEN -ne 'true' -or !$env:SIGNPATH_ORGANIZATION_ID -or
+            !$env:SIGNPATH_PROJECT_SLUG -or !$env:SIGNPATH_POLICY_SLUG) {
+            throw 'Configure SignPath in studio-windows-signing before requesting signatures.'
+        }
     - name: Prepare the Windows files
       shell: pwsh
       env:

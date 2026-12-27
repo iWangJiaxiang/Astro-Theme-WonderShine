@@ -167,6 +167,15 @@ test('desktop signing separates rehearsal builds from publisher credentials', ()
     assert.equal(entry.signing, 'test');
     assert.equal(entry.signingEnvironment, undefined);
   }
+  inputs.desktop_signing = 'signpath-test';
+  assert.throws(() => desktopSigning(event, context, env), /only Windows/);
+  inputs.platforms = 'windows-arm64,windows-x64';
+  const signPath = desktopSigning(event, context, env);
+  const signPathPlan = buildPlan(context, null, inputs.platforms, signPath);
+  for (const entry of JSON.parse(signPathPlan.desktopMatrix).include) {
+    assert.equal(entry.signing, 'signpath-test');
+    assert.equal(entry.signingEnvironment, undefined);
+  }
   inputs.desktop_signing = 'trusted';
   assert.throws(() => desktopSigning(event, context, env), /main/);
   event.ref = 'refs/heads/main';
@@ -176,6 +185,8 @@ test('desktop signing separates rehearsal builds from publisher credentials', ()
   assert.deepEqual(trusted, { windowsSigning: 'sslcom', macSigning: 'off' });
   const signedPlan = buildPlan(context, null, inputs.platforms, trusted);
   assert.equal(JSON.parse(signedPlan.desktopMatrix).include[0].signingEnvironment, 'studio-windows-signing');
+  env.STUDIO_WINDOWS_SIGNING = 'signpath';
+  assert.deepEqual(desktopSigning(event, context, env), { windowsSigning: 'signpath', macSigning: 'off' });
 });
 
 test('iOS signing and TestFlight preflight require only Apple credentials and never disclose values', () => {

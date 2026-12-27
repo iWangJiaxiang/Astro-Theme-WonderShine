@@ -6,6 +6,28 @@ WonderShine Studio is an [AGPL-3.0-or-later](../LICENSE) editor for Markdown blo
 
 Windows 1.0.0 和 1.0.0-beta.1 没有系统代码签名。项目正在准备 SignPath Foundation 申请。请核对发行页的版本、架构和 SHA256SUMS。Tauri 更新签名只用于已安装的客户端校验更新。
 
+## Windows 安装前校验
+
+本项目由 [Jiaxiang Wang](https://github.com/iWangJiaxiang) 维护，负责审核外部贡献，并在签名服务启用后逐次审批签名请求。当前公开版本没有经过基金会签名。
+
+1. 从[同一个 Studio 发行页](https://github.com/iWangJiaxiang/WonderShine/releases?q=studio-v)下载与你的设备架构匹配的 EXE 和 `SHA256SUMS`，放入一个新文件夹。正式版和 Beta 的校验文件不能混用。
+2. 在该文件夹打开 PowerShell，复制下面的命令。保留原始文件名。
+
+```powershell
+$files = @(Get-ChildItem -File -Filter '*.exe')
+if ($files.Count -ne 1) { throw '请只保留一个要校验的安装包' }
+$file = $files[0]
+$digest = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+$expected = '^' + $digest + '\s+\*?' + [regex]::Escape($file.Name) + '$'
+if (!(Select-String -LiteralPath './SHA256SUMS' -Pattern $expected -Quiet)) {
+    throw '校验不一致，请停止安装，核对版本并从官方发行页重新下载'
+}
+Write-Host '文件与本版校验清单一致'
+Get-AuthenticodeSignature -LiteralPath $file.FullName | Format-List Status,SignerCertificate,TimeStamperCertificate
+```
+
+3. 哈希匹配只证明文件与发行清单一致。若发行说明明确标有 SignPath 签名，还应看到 `Valid`、发布者 `SignPath Foundation` 和有效时间戳。任一项不符请停止安装，不要关闭系统防护。
+
 ## Who can approve a signature
 
 | Role | Project member | Responsibility |

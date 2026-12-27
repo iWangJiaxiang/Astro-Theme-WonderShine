@@ -88,6 +88,23 @@ jobs:
       - name: Compile before loading signing credentials
         if: env.STUDIO_SIGNING != 'off'
         run: npm exec -w @wondershine/studio -- tauri build --ci --target ${{ matrix.target }} --no-bundle -- --locked
+      - name: Record Windows dependency licenses for Foundation review
+        if: env.STUDIO_SIGNING == 'signpath-test'
+        shell: pwsh
+        run: |
+          $packages = cargo tree --manifest-path apps/studio/src-tauri/Cargo.toml --locked --target $env:STUDIO_TARGET --edges normal --prefix none --format '{p}|{l}' --color never
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to read Windows dependency licenses' }
+          $packages | ForEach-Object {
+              $_ -replace ' \(.*?\)\|', '|' -replace ' \(\*\)$', ''
+          } | Sort-Object -Unique | Set-Content "$env:RUNNER_TEMP/windows-dependencies.txt"
+      - name: Keep the Windows license inventory without the rehearsal executables
+        if: env.STUDIO_SIGNING == 'signpath-test'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: studio-licenses-${{ matrix.platform }}
+          path: ${{ runner.temp }}/windows-dependencies.txt
+          if-no-files-found: error
+          retention-days: 7
       - name: Authenticate to Azure Artifact Signing
         if: env.STUDIO_SIGNING == 'azure'
         uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1

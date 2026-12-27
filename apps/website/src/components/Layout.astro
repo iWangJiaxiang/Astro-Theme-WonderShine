@@ -250,6 +250,15 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
   }
 
   @media (max-height: 615px) { header { padding-top: 7px; } }
+  @media (max-width: 36rem) {
+    footer .frame {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto 44px;
+    }
+    footer .frame a { white-space: normal; }
+    .signature { grid-column: 1 / -1; }
+    .up { grid-column: 3; grid-row: 2 / 4; }
+  }
   @media (max-width: 390px) {
     footer .frame { column-gap: .75rem; }
     footer .frame a { font-size: .8125rem; }
