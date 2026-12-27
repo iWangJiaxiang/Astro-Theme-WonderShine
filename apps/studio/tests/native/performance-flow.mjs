@@ -193,6 +193,7 @@ export async function runFlow(kind) {
     if (value.error) throw new Error(value.error);
     if (name === 'dashboard-articles') {
       result.dashboardMs = Math.round(value.at + value.ms - performance.timeOrigin);
+      result.dashboardRefractions = document.querySelectorAll('[data-glass-refracting]').length;
     }
   };
   try {

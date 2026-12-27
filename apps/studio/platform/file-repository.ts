@@ -1,4 +1,4 @@
-import type { Repository, RepositoryWrite, WriteGuard } from '../shared/repository';
+import { readInBatches, type Repository, type RepositoryWrite, type WriteGuard } from '../shared/repository';
 import type { FileSnapshot, SaveResult } from '../shared/types';
 import { mediaDirectories, imageMime, isMediaPath, MAX_UPLOAD_SIZE, type MediaFile, type MediaListing, type MediaUploadResult } from '../shared/media';
 import { isRepositoryPath } from '../shared/repository-path';
@@ -134,7 +134,7 @@ export class FileRepository implements Repository {
     if (this.files.readMarkdown) return this.files.readMarkdown(true);
     const { paths, truncated } = await this.walk('content', path => path.endsWith('.md'), 20000, true);
     if (truncated) throw new StudioError(413, '仓库文件过多，请缩小工作区');
-    return this.readFiles(paths, path => this.readDiscoveredText(path));
+    return readInBatches(paths, path => this.readDiscoveredText(path));
   }
   private async listFiles<T>(read: (path: string) => Promise<T | null>): Promise<T[]> {
     const paths: string[] = [];
@@ -143,20 +143,7 @@ export class FileRepository implements Repository {
       if (result.truncated) throw new StudioError(413, '仓库文件过多，请缩小工作区');
       paths.push(...result.paths);
     }
-    return this.readFiles(paths, read);
-  }
-  private async readFiles<T>(paths: string[], read: (path: string) => Promise<T | null>): Promise<T[]> {
-    const snapshots: T[] = [];
-    // Bound native filesystem work while retaining each reader's safety checks.
-    // Drain each batch before rejecting so no reads outlive a failed listing.
-    for (let offset = 0; offset < paths.length; offset += 8) {
-      const batch = await Promise.allSettled(paths.slice(offset, offset + 8).map(read));
-      for (const result of batch) {
-        if (result.status === 'rejected') throw result.reason;
-        if (result.value) snapshots.push(result.value);
-      }
-    }
-    return snapshots;
+    return readInBatches(paths, read);
   }
   async listMedia(_refresh?: boolean, onFile?: (path: string, info: MediaMetadata) => void): Promise<MediaListing> {
     const result: MediaListing = { items: [], truncated: false, maxFileSize: MAX_UPLOAD_SIZE };

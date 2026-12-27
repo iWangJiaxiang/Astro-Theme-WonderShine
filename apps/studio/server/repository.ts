@@ -12,7 +12,7 @@ import { DiskRevisionStore, ensurePrivateDirectory } from './revision-store.js';
 export const revisionOf = (text: string) => createHash('sha256').update(text).digest('hex');
 export { validatePath, validateRepositoryPath } from '../shared/repository.js';
 export type { Repository, RepositoryWrite, WriteGuard } from '../shared/repository.js';
-import { validateRepositoryPath, type Repository, type RepositoryWrite, type WriteGuard } from '../shared/repository.js';
+import { readInBatches, validateRepositoryPath, type Repository, type RepositoryWrite, type WriteGuard } from '../shared/repository.js';
 interface SaveJournal {
   id: string;
   files: { path: string; before: string | null; afterHash: string | null }[];
@@ -80,13 +80,16 @@ export class LocalRepository implements Repository {
     const file = await this.readText(path);
     return file ? { ...file, revision: await this.revision(path, file.text) } : null;
   }
-  async list(): Promise<FileSnapshot[]> { return this.listFiles(path => this.read(path)); }
+  // Only read-only projections can batch. Revision snapshots keep their original serialization.
+  async list(): Promise<FileSnapshot[]> { return this.listFiles(path => this.read(path), contentDirectories, 1); }
   async listForSummary(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]> { return this.listFiles(path => this.readText(path)); }
   async listContentForValidation() {
     return this.listFiles(path => this.readDiscoveredText(path), ['content']);
   }
-  private async listFiles<T>(read: (path: string) => Promise<T | null>, directories = contentDirectories): Promise<T[]> {
-    const files: T[] = [];
+  private async listFiles<T>(
+    read: (path: string) => Promise<T | null>, directories = contentDirectories, batchSize: 1 | 8 = 8,
+  ): Promise<T[]> {
+    const paths: string[] = [];
     const walk = async (directory: string): Promise<void> => {
       let entries;
       try { entries = await readdir(await this.checkedLocation(directory), { withFileTypes: true }); }
@@ -95,11 +98,11 @@ export class LocalRepository implements Repository {
         if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue;
         const path = `${directory}/${entry.name}`;
         if (entry.isDirectory()) await walk(path);
-        else if (entry.isFile() && entry.name.endsWith('.md')) { const file = await read(path); if (file) files.push(file); }
+        else if (entry.isFile() && entry.name.endsWith('.md')) paths.push(path);
       }
     };
     for (const directory of directories) await walk(directory);
-    return files;
+    return readInBatches(paths, read, batchSize);
   }
   async listMedia(): Promise<MediaListing> { return listMediaFiles(this.root); }
   async readMedia(path: string): Promise<MediaFile | null> { return readMediaFile(this.root, path); }

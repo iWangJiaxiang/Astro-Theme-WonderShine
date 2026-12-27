@@ -24,6 +24,7 @@ import { StudioError } from '../core/errors.js';
 import { requireWorkspaceConfirmation, type ReviewState } from '../shared/workspace-confirmation.js';
 import { nodeReviewSource, nodeWorkspaceReviews } from './review-store.js';
 import { fetchWorkspace } from '../platform/fetch-workspace.js';
+import { withWorkspaceLock } from '../platform/queue.js';
 
 function managed(path: string): boolean {
   try { validateRepositoryPath(path); return true; } catch { /* Try media paths next. */ }
@@ -311,7 +312,11 @@ export class GitWorkspaceRepository implements Repository {
   listForSummary() { return this.run(() => this.local.listForSummary()); }
   listContentForValidation() { return this.run(() => this.local.listContentForValidation()); }
   listMedia() { return this.run(() => this.local.listMedia()); }
-  readMedia(path: string) { return this.run(() => this.local.readMedia(path)); }
+  readMedia(path: string) {
+    // A gallery requests several images at once. Queue this process's readers
+    // instead of making every image poll the same on-disk lock every 25 ms.
+    return withWorkspaceLock(this.root, () => this.run(() => this.local.readMedia(path)));
+  }
   changeLocalPhoto(path: string, guard: WriteGuard, replacement?: Uint8Array) {
     return this.run(async () => {
       await this.mutable();
