@@ -54,9 +54,10 @@ export default function FormField(props: Props) {
   })();
   const text = String(props.value ?? '');
   const validation = useContext(fieldValidation);
-  const [visited, setVisited] = useState(false);
+  const [edited, setEdited] = useState(false);
   const issue = validation?.errors[props.name];
-  const error = issue && (text || visited || validation?.reveal) ? t(issue) : '';
+  // Inserting a message on blur can move a touch target between pointer down and click.
+  const error = issue && (text || edited || validation?.reveal) ? t(issue) : '';
   const errorId = error ? 'error-' + props.name : undefined;
   const choiceOptions = (() => {
     if (props.name === 'default_language') {
@@ -97,7 +98,9 @@ export default function FormField(props: Props) {
       }).segment(text),
     ].find((item) => /\p{Extended_Pictographic}/u.test(item.segment))?.segment || '';
   function set(value: Json) {
-    if (!props.disabled) props.onChange?.(value);
+    if (props.disabled) return;
+    if (validation) setEdited(true);
+    props.onChange?.(value);
   }
   function chooseEmoji(value: string | string[]) {
     const next = String(value);
@@ -384,8 +387,7 @@ export default function FormField(props: Props) {
               set(normalized);
             }
           })}
-          onBlur={validation && (event => {
-            setVisited(true);
+          onBlur={props.normalizeText && (event => {
             const value = event.currentTarget.value;
             const normalized = props.normalizeText?.(value);
             if (normalized !== undefined && normalized !== value) set(normalized);
