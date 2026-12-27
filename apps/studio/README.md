@@ -121,14 +121,20 @@ Studio 默认使用随应用打包的思源黑体（Noto Sans SC）、海岸插�
 | 开发任务 | Storybook 入口 |
 | --- | --- |
 | 按名称或用途搜索共享组件 | Components / Directory |
-| 正式工作台、菜单、登录、站点设置 | Design / Application |
+| 完整工作台、菜单、登录、站点设置、推广与短链 | Design / Application（`studio-page`） |
 | 按钮、折叠、表单、选择、弹窗、保存 | Components / Library |
 | 发布状态、保存状态和缓存提示 | Components / Status |
 | 主题配置索引与分组方案 | Design / Studio |
 | 列表、筛选、排序、分页、异常数据 | Lists / Studio |
 | 编辑器、动态、媒体库、长标题和保存失败 | Editors / Studio |
 
-视觉验收优先从 **Design / Application** 或实际运行的 Studio 进入目标页面截图。使用独立组件示例时，先在相同视口、主题和操作状态下对照完整应用，确认导航栏、保存操作、间距和样式一致后再采用截图。
+### 视觉验收截图
+
+- 整页验收使用实际运行的 Studio 或 **Design / Application**。设置示例会通过正式菜单进入目标页。等目标表单加载、切页动效结束，再截取完整视口。对照不同页面时保持宽度、主题、滚动位置、焦点和保存状态一致。
+- 手机检查顶栏和底部导航，桌面检查顶栏和侧栏开关。设置页还要检查返回与保存位置。允许底部导航随滚动收起、输入时让位。登录页单独验收。
+- Components、Editors、Lists 等独立示例用于查看控件、弹窗和异常状态。报告中标注「独立组件」，从完整页面另取整页截图。
+
+新增设置页示例时，在 `App.stories.tsx` 复用 `openSettings` 和默认的 `App`。页面示例和表单巡检共用 [requireStudioPage](scripts/review-page.ts)。单独用 Puppeteer 采集已登录页面时，先等待目标内容出现，再调用 `await page.evaluate(requireStudioPage)`。检查失败的截图只用于定位问题。
 
 复用规则见 [Studio 开发约定](AGENTS.md)。演示保存、上传和删除均不操作真实站点。示例中的草稿可能保留在当前浏览器。
 

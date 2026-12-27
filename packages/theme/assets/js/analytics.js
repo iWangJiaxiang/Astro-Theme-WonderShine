@@ -114,10 +114,13 @@ function mount() {
   // Timeline filters use a real Astro swap with a different query on the same path.
   if (surface !== 'timeline' || page?.path !== location.pathname) seen = new Set();
   const enabled = Boolean(config?.dataset.umamiSrc && config.dataset.websiteId);
-  const context = { url: location.href, title: document.title, referrer: previousUrl };
+  // Normalize only the tracking URL. The visitor can keep using the published aliases.
+  const campaign = window.wondershineCampaign;
+  const url = campaign?.original === location.href ? campaign.url : location.href;
+  const context = { url, title: document.title, referrer: previousUrl };
   page = { body: document.body, path: location.pathname, lang: document.documentElement.lang,
     surface, context };
-  previousUrl = location.href;
+  previousUrl = url;
   observer?.disconnect();
   overlayObserver?.disconnect();
   if (!enabled) return;

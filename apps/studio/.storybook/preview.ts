@@ -23,7 +23,10 @@ const preview: Preview = {
   initialGlobals: { theme: 'light', viewport: { value: '390', isRotated: false } },
   decorators: [
     (Story, context) => createElement(StudioTheme, {
-      key: context.globals.theme, preview: context.globals.theme, children: createElement(Story),
+      // Changing appearance should repaint the current page without resetting its route or form.
+      key: context.tags.includes('studio-page') ? context.id : context.globals.theme,
+      preview: context.globals.theme,
+      children: createElement(Story),
     }),
   ],
   parameters: {

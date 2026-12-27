@@ -5,6 +5,8 @@ import { copyBrowserAssets } from './browser-assets';
 import { readSiteIndex, siteSettings, localeConfig } from '../src/lib/content';
 import { saveBuildIndex } from '../src/lib/build-index';
 import { articleList, articleListPath } from '../src/lib/queries';
+import { shortLinkTracking } from '../src/lib/analytics';
+import { promotionSettings, shortLinkRoutes } from '../src/lib/promotion';
 import { ardPath } from '../src/lib/geo-paths';
 import { robotsPaths } from '../src/lib/robots';
 import type { Site } from '../src/lib/types';
@@ -139,6 +141,24 @@ export async function prepareAssets(root: string, destination: string, options: 
       if (!stat || stat.isSymbolicLink()) continue;
       if (!stat.isFile()) throw new Error(`Expected a regular file at ${source}`);
       await fs.copyFile(source, path.join(staging, name));
+    }
+    // Static hosts that understand _redirects can respond before loading the HTML fallback.
+    // Forwarding selected request parameters requires a runtime, so keep it on the page.
+    if (index?.site.data.shortlinks) {
+      const settings = promotionSettings(index.site.data.shortlinks);
+      const rules: string[] = [];
+      if (!shortLinkTracking(index.site)) {
+        for (const target of shortLinkRoutes(settings, site.config.base_url)) {
+          if (target.forward.length) continue;
+          rules.push(target.path + ' ' + target.destination + ' 302');
+        }
+      }
+      if (rules.length) {
+        await fs.appendFile(path.join(staging, '_redirects'), '\n' + rules.join('\n') + '\n');
+      }
+      if (settings.links.some(link => link.enabled)) {
+        await fs.appendFile(path.join(staging, '_headers'), '\n/s/*\n  Cache-Control: no-store\n');
+      }
     }
     const stylesheets = await publishStylesheets(staging);
     const images = options.server ? undefined : await prepareResponsiveImages(root, staging, {

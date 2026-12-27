@@ -8,6 +8,8 @@ import Chrome from '../components/shell/Chrome.astro';
 import CommentBarrage from '../components/shell/CommentBarrage.astro';
 import RecentComments from '../components/shell/RecentComments.astro';
 import {hasCommentArea} from '../lib/comments';
+import campaignScript from '../scripts/campaign.js?raw';
+import {umamiTracker} from '../lib/analytics';
 import {browserConfig} from '../components/shell/config';
 import {localizeConfig,localeHome,t} from '../lib/locale';
 import {discoveryFilenames,feedFilenames,siteFeedFilenames} from '../lib/feed-config';
@@ -24,6 +26,11 @@ import type {Site,Document} from '../lib/types';
 interface Props {site:Site;route?:Route;lang:string;title:string;description?:string;canonical?:string;feedBase?:string;document?:Document;pageType?:string;bodyClass?:string;}
 const {site,lang,title,document:doc,pageType='page',bodyClass=''}=Astro.props;
 const config=localizeConfig(site,lang), e=config.extra;
+const promotion = site.data.shortlinks;
+const aliases = promotion?.aliases ?? {};
+const umami = umamiTracker(e.site.analytics?.umami, 'page');
+const customTracker = site.config.extra.site.analytics?.custom;
+const customScript = customTracker?.enable === true ? customTracker.script : '';
 const showTwikoo = hasCommentArea(pageType, config, doc) && Boolean(e.comments.twikoo?.env_id);
 const showBarrage = showTwikoo && e.comments.barrage?.enable;
 const pathname = Astro.props.canonical || doc?.url || Astro.url.pathname;
@@ -76,7 +83,12 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   <script>import '../scripts/navigation'; import '../scripts/code-tools';</script>
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="format-detection" content="telephone=no"/>
   <meta name="generator" content="Astro"/>
+  {(Object.values(aliases).some(Boolean) || customScript) && (
+    <script is:inline data-astro-rerun data-aliases={JSON.stringify(aliases)}
+      data-restore={promotion?.restore_url === true ? 'yes' : undefined} set:html={campaignScript} />
+  )}
   <title>{pageTitle}</title>
+  {customScript && <Fragment set:html={customScript} />}
   {abstractScript && <link rel="preload" as="script" href={abstractScript}/>}
   <meta name="description" content={description}/>
   {authors.map(name => <meta name="author" content={name}/>)}
@@ -214,7 +226,8 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   {showBarrage && <CommentBarrage site={site} lang={lang}/>}
   <slot name="scripts"/>
   <RecentComments site={site} lang={lang}/>
-  {e.site.analytics?.umami?.enable&&<script is:inline type="module" src="/js/analytics.js" data-umami-src={e.site.analytics.umami.js} data-website-id={e.site.analytics.umami.id} data-host-url={e.site.analytics.umami.remote_url||undefined} data-domains={e.site.analytics.umami.domain||undefined}/>}
+  {umami && <script is:inline type="module" src="/js/analytics.js" data-umami-src={umami.src}
+    data-website-id={umami.website} data-host-url={umami.host} data-domains={umami.domains}/>}
   {e.site.analytics?.clarity?.enable&&<script is:inline define:vars={{clarityId:e.site.analytics.clarity.id}}>
     (function(c,l,a,r,i){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};const s=l.createElement(r);s.async=true;s.src='https://www.clarity.ms/tag/'+i;l.head.appendChild(s)})(window,document,'clarity','script',clarityId);
   </script>}

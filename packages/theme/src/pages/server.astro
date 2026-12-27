@@ -1,5 +1,7 @@
 ---
 import { cachePublicResponse, resolvePage } from '../runtime/server';
+import { shortLinkTracking } from '../lib/analytics';
+import { shortLinkDestination } from '../lib/promotion';
 import RoutePage from '../components/RoutePage.astro';
 import NotFound from '../components/NotFound.astro';
 
@@ -28,6 +30,12 @@ const { site, route } = page;
 if (!route) {
   Astro.response.status = 404;
   Astro.response.headers.set('Cache-Control', 'no-store');
+} else if (route.shortLink) {
+  Astro.response.headers.set('Cache-Control', 'no-store');
+  if (!shortLinkTracking(site)) {
+    const destination = shortLinkDestination(route.shortLink, Astro.url.searchParams);
+    return new Response(null, { status: 302, headers: { ...noStore, Location: destination } });
+  }
 } else {
   const canonical = new URL(route.path, site.config.base_url).pathname;
   if (route.redirect || pathname !== canonical) {

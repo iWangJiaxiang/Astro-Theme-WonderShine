@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { localizeConfig,t } from '../../lib/locale';
+import { umamiTracker } from '../../lib/analytics';
 import type { DataRecord, Site } from '../../lib/types';
 import type { SearchConfig } from '../search/provider';
 
@@ -55,7 +56,8 @@ export function browserConfig(
     copyright:{enable:Boolean(e.post?.copyrights?.copy_info),limitCount:10,languages:{author:tr('copyright_author')+config.author,link:tr('copyright_link'),source:tr('copyright_source')+config.title,info:tr('copyright_info')}},
     lightbox:'fancybox',rightMenuEnable:Boolean(e.tool?.right_menu?.enable),
     lazyload:{enable:Boolean(e.other?.lazyload?.enable),error:e.other?.lazyload?.error_img||'/img/404.svg'},
-    umamiTrackExternalLink:Boolean(e.site.analytics?.umami?.track_external_link),isFriendLinksInFooter:Boolean(e.footer?.footer_group?.enable),
+    umamiTrackExternalLink:umamiTracker(e.site.analytics?.umami, 'page')?.outbound ?? false,
+    isFriendLinksInFooter:Boolean(e.footer?.footer_group?.enable),
     loadingBox:Boolean(e.other?.loading_box?.enable),loadProgressBar:Boolean(e.other?.loading_box?.progress_bar),progress_bar:Boolean(e.other?.loading_box?.progress_bar),
     navMusicEnable:Boolean(e.tool?.nav_music?.enable),helloText:[...(e.about?.author_info_left_tags||[]),...(e.about?.author_info_right_tags||[])],profileStyle:e.sidebar?.profile?.profile_style||'default',
     enable:Boolean(e.tool?.right_menu?.enable),keyboard:Boolean(e.tool?.keyboard),

@@ -100,7 +100,7 @@ strict_content_links = true
 
 资源优先级为主题内置资源 → 旧格式兼容 `static/` → `public/`，同名资源以站点版本为准。公共资源写入 `public/`。同目录文章媒体可直接写相对路径。
 
-站内搜索默认关闭，支持 Meilisearch 和 Algolia。主题不生成 Pagefind 索引。评论、音乐和统计需单独配置。
+站内搜索默认关闭，支持 Meilisearch 和 Algolia。主题不生成 Pagefind 索引。评论、音乐和统计需单独配置。文章分享、外站短链、UTM 映射及第三方统计脚本见[渠道推广与短链](promotion.md)。
 
 ### 多语言界面
 

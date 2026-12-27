@@ -8,9 +8,6 @@ html:has(.topbar) {
   --studio-header-height: calc(var(--bar-inset) + var(--bar-target) + 2 * var(--bar-padding) + 2px + var(--bar-gap));
   scroll-padding-top: calc(var(--studio-header-height) + 8px);
 }
-html:has(.settings-page > .page-heading .settings-languages) {
-  scroll-padding-top: calc(var(--studio-header-height, 0px) + 5rem);
-}
 html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
 
 /* One measure for the bar and its route, independent of sidebar visibility. */

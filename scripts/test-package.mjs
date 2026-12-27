@@ -58,7 +58,25 @@ try {
  const threadPath = 'threads/11111111-2222-4333-8444-555555555555/';
  const threads = path.join(site, 'content', threadPath);
  await rm(threads, { recursive: true });
+ // One campaign exercises both deployment modes without any analytics credentials.
+ await appendFile(path.join(site, 'data.toml'), `
+[shortlinks]
+track_opens = true
+aliases = { utm_source = "src" }
+channels = [{ name = "WeChat", code = "wx", source = "wechat", medium = "social" }]
+sites = [{ name = "App", domain = "app.example.com", mode = "standard" }]
+links = [{ name = "Install", code = "app", enabled = true, url = "https://app.example.com/get?id=123&utm_campaign=old#install", utm = { utm_campaign = "spring" } }]
+`);
  console.log(run(['run', 'verify'], site).trim().split('\n').at(-1));
+ const destination = 'https://app.example.com/get?id=123&utm_campaign=spring&utm_source=wechat&utm_medium=social&utm_content=app-wx-link#install';
+ const redirects = await readFile(path.join(site, 'dist/_redirects'), 'utf8');
+ assert.ok(redirects.includes('/s/app/wx/ ' + destination + ' 302'));
+ const fallback = await readFile(path.join(site, 'dist/s/app/wx/index.html'), 'utf8');
+ assert.match(fallback, /location\.replace/);
+ assert.doesNotMatch(fallback, /data-event=|data-website=/);
+ const landing = await readFile(path.join(site, 'dist/articles/welcome/index.html'), 'utf8');
+ assert.match(landing, /window\.wondershineCampaign/);
+ assert.doesNotMatch(landing, /data-umami-src=/);
  // The same check must fail on a missing fragment and identify its source.
  await appendFile(path.join(site, 'dist/index.html'), '<a href="/#missing-cli-anchor">broken</a>');
  const invalid = spawnSync('npm', ['run', 'check:site'], { cwd: site, encoding: 'utf8', timeout: 60000 });
@@ -175,7 +193,7 @@ try {
  }
 
  // Exercise the packed adapter without a production account or network reads.
- await writeFile(dataFile, equipmentData);
+ await writeFile(dataFile, equipmentData.replace('[shortlinks]', '[shortlinks]\nforward = "id,ref"'));
  run(['install', '--no-save', '--no-audit', '--no-fund', '@edgeone/astro@1.2.0'], site);
  await cp('examples/edgeone/astro.config.mjs', path.join(site, 'edgeone.mjs'));
  const fixture = path.join(site, 'fixture.mjs');
@@ -221,6 +239,12 @@ try {
  await writeFile(path.join(bundle, 'module.mjs'), 'export default 1;');
  await writeFile(path.join(uploads, 'main.js'), '/* bundle */');
  await publishSite(options);
+ const campaign = await request('/s/app/wx/?id=456&ref=A%26B&utm_campaign=untrusted&other=ignored');
+ assert.equal(campaign.status, 302);
+ assert.equal(campaign.headers.get('location'), destination.replace('#install', '&ref=A%26B#install'));
+ assert.equal(campaign.headers.get('cache-control'), 'no-store');
+ assert.equal((await request('/s/app/wx/')).headers.get('location'), destination);
+ assert.equal((await request('/s/app/unknown/')).status, 404);
  for (const [url, expectedType] of [
    ['/articles/welcome/style.css', /^text\/css\b/],
    ['/articles/welcome/main.js', /^(text|application)\/javascript\b/],
@@ -307,6 +331,26 @@ try {
    assert.ok(!paths.includes('/zh-CN/'));
  } });
  assert.doesNotMatch(await (await request('/' + threadPath)).text(), /Earlier article/);
+ // Switching to a custom tracker works on the same publication host with Umami explicitly off.
+ await appendFile(path.join(site, 'config.toml'), `
+[extra.site.analytics.umami]
+enable = false
+js = "/unused-tracker.js"
+id = "inactive"
+[extra.site.analytics.custom]
+enable = true
+shortlinks = true
+script = '<script src="/local-stats.js" defer></script>'
+`);
+ await publishSite(options);
+ const tracked = await request('/s/app/wx/qr/?id=456&ref=test');
+ assert.equal(tracked.status, 200);
+ assert.equal(tracked.headers.get('cache-control'), 'no-store');
+ const trackingPage = await tracked.text();
+ assert.match(trackingPage, /data-event=/);
+ assert.match(trackingPage, /src="\/local-stats\.js"/);
+ assert.match(trackingPage, /ref=test#install/);
+ assert.doesNotMatch(trackingPage, /unused-tracker\.js|data-website=|id=456/);
  delete globalThis.blogStore;
  delete globalThis.blogReads;
 
