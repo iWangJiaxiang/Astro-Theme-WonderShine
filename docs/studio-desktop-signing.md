@@ -7,7 +7,7 @@
 应用名仍然可以显示「奇光Studio」或「WonderShine Studio」。操作系统验证的发布者是证书上的个人法定姓名、企业全称或签名基金会。正式申请前确认能否接受公开该名称。换语言不会改变签名身份。
 
 1. **先做 Mac**。[上次 Beta 构建](https://github.com/iWangJiaxiang/WonderShine/actions/runs/52104224123) 已走通 Mac 和 iOS TestFlight。请先核对原团队会员与现有 Developer ID，避免重复注册或付费。
-2. **再选一个 Windows 方案**。有资格申请微软 Public Trust 的主体优先选 Azure。以中国大陆个人或公司申请，先向 SSL.com 确认当地证件和自动签名支持，再决定是否购买。预算为零、可以接受基金会作为发布者和人工审批的开源项目可先申请 SignPath。
+2. **Windows 先申请 SignPath Foundation**。使用[申请材料与操作步骤](./studio-signpath.md)，等待审核期间保持开关关闭。若申请未获批或需要以个人、企业名义签名，再评估下面两种付费方案。
 3. **先演练，再另行决定发版**。下文操作均不要求发布版本。原有 Beta 和正式版文件不会自动获得系统签名。不要给 Release 里的旧文件补签或覆盖上传，这会破坏原有哈希和更新签名。
 
 | 选择 | 费用和配额 | 需要什么 |
@@ -15,7 +15,7 @@
 | macOS Developer ID Application + Apple 公证 | 有效团队新增费用为 0。新办或续费通常为 99 美元/年，中国大陆个人在 Apple Developer App 的标价为 688 元/年 | Apple Developer Program 账户持有人、Mac、有效团队的 App Store Connect API 团队密钥 |
 | Windows Azure Artifact Signing Basic | 9.99 美元/月，全年 119.88 美元，每月 5,000 次，超额每次 0.005 美元 | 符合地区要求的个人或组织、Azure 订阅、Microsoft Entra 租户、通过 Public Trust 身份审核 |
 | Windows SSL.com IV 个人或 OV 组织 + eSigner Tier 1 | 一年期证书 129 美元，另加云签年付 180 美元含 240 次，合计 **309 美元/年**。云签月付 20 美元含 20 次，连续 12 个月加证书为 369 美元。两种套餐超额均为每次 1 美元 | 通过 IV 或 OV 实名审核、云签凭据和自动化授权。无需给 GitHub 托管机购买 USB 令牌 |
-| Windows SignPath Foundation | 合格开源项目获批后免费 | 接受基金会名称、开源和审核要求。需要单独接入，不能在当前工作流直接点选 |
+| Windows SignPath Foundation | 合格开源项目获批后免费 | 发布者为基金会，要求可信构建和逐次人工审批。双架构每轮共 4 个请求 |
 
 **签名与系统提醒**。Tauri 的更新签名用于已安装的 Studio 验证更新，SHA256SUMS 用于核对文件，二者都不能证明首次安装时的系统发布者。Windows 的有效 Authenticode 签名可以识别发布者，新文件仍可能出现 SmartScreen 提醒，EV 也无法保证立即消除。Mac 站外分发依靠 Developer ID 和公证，TestFlight 的商店证书不能替代。正常的首次联网下载确认提示可能保留。
 
@@ -32,7 +32,7 @@
 | 仓库变量 | 允许值 | 作用范围 |
 | --- | --- | --- |
 | `STUDIO_MACOS_SIGNING` | `developer-id` 或 `off` | Intel 与 Apple 芯片直装版和更新应用 |
-| `STUDIO_WINDOWS_SIGNING` | `sslcom`、`azure` 或 `off` | Windows x64 与 ARM64 |
+| `STUDIO_WINDOWS_SIGNING` | `signpath`、`sslcom`、`azure` 或 `off` | Windows x64 与 ARM64 |
 
 启用后，真实演练、`upgrade_from` 升级验收和完整的 Beta 或正式发布都会使用所选服务并可能计费。普通推送、PR、常规自定义构建和测试签名演练不使用这些身份。不要在未完成验收时运行发布。GitHub 环境的规则和 Secrets 可参阅[官方指南](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)。
 
@@ -69,6 +69,10 @@ gh secret set DEVELOPER_ID_CERTIFICATE_PASSWORD --repo iWangJiaxiang/WonderShine
 参阅 [Developer ID 角色、证书及吊销影响](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/)、[Apple 公证流程](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)和 [Tauri macOS 签名](https://v2.tauri.app/distribute/sign/macos/)。
 
 ## Windows 操作清单
+
+### 首选  SignPath Foundation 免费开源签名
+
+见[项目资格、英文申请稿、两次审批和配置清单](./studio-signpath.md)。无需购买证书。先用 `desktop_signing=signpath-test` 演练，选择 `windows-x64,windows-arm64`，不上传安装包。获批后使用基金会授权的项目和环境凭据，只签主程序、项目生成的卸载程序和完整安装包，跳过上游 DLL。以下 A、B 为备选，均不需要为申请 SignPath 开通。
 
 ### 方案 A  在符合资格的地区使用微软公共信任签名
 
@@ -131,13 +135,6 @@ az role assignment create \
 
 6. 在同一环境的 **Environment variables** 添加 `STUDIO_WINDOWS_PUBLISHER`，填写公开证书主题的 CN 值，不含 `CN=`。把仓库变量 `STUDIO_WINDOWS_SIGNING` 设置成 `sslcom`，先演练单个架构。参阅[自动化 OTP 说明](https://www.ssl.com/how-to/automate-esigner-ev-code-signing/)和[微软对发布者与 SmartScreen 的说明](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options)。
 
-### 方案 C  申请 SignPath Foundation 免费开源签名
-
-- 阅读[项目条件](https://signpath.org/terms)。仓库已公开且有发布历史，仍须确认所有分发组件与许可证、是否商业双授权、第三方依赖、更新联网行为、隐私说明和卸载方式均符合要求。只为团队有权签名的构建产物申请，不把上游第三方 DLL 当成本项目原创代码签名。
-- 准备项目主页、源码及 Windows 下载链接、许可证、构建流程、维护者和审批人名单。团队成员为 GitHub 及 SignPath 启用 MFA。核对来自外部贡献者的变更已由维护者审查。按[申请入口](https://signpath.org/apply)提交并等待人工审核。
-- 获批后按要求在主页和下载页放置 “Code signing policy” 链接，列出签名归属、审查人、审批人、隐私政策，以及 SignPath.io 和 SignPath Foundation 的规定署名。Windows 发布者会显示基金会。
-- 这条路径要求可信构建来源和逐次人工审批。仍需按照获批项目的配置单独接入 NSIS 内外层签名和更新签名顺序。当前支持自动签名的选项为 A 和 B，在该方案正式接入之前请勿填写 `signpath`。
-
 ## 不发布的演练与交付验收
 
 ### 从 GitHub Actions 启动
@@ -165,6 +162,7 @@ gh workflow run studio.yml --repo iWangJiaxiang/WonderShine --ref main \
 ```
 
 - `test` 在托管机用短期自签证书和 Mac 临时签名，检查签名顺序、安装包、更新文件和工具依赖。不会安装受信根证书、使用付费服务、调用 Apple 公证或上传这些测试安装包。它不能证明真实证书有效。
+- `signpath-test` 只接受 Windows 目标，在临时证书下模拟分批审批和返回文件。额外上传各架构的 Rust 依赖许可清单，跳过 SignPath 服务和签名环境。
 - `trusted` 先在 Summary 核对提交、架构、服务商和 `Release: false`。如环境要求审核，在 Review deployments 中核对源码及改动后批准。等待所有目标架构通过，检查签名步骤和 `collect.mjs` 的更新验签。在运行底部的 Artifacts 下载 `studio-app-<平台>`，默认保留 7 天。脱离 Release 的签名包也是真实可用的程序。仓库公开，有权下载 Actions 附件的人可能获得这些包。
 - 预估 SSL.com 费用时，请以日志里的 `Verified ... Authenticode signatures` 和供应商实际账单为准。[x64](https://github.com/iWangJiaxiang/WonderShine/actions/runs/52114615621/job/161145684538) 和 [ARM64](https://github.com/iWangJiaxiang/WonderShine/actions/runs/52114615621/job/161145684582) 演练每包实测 8 次，包括主程序、卸载程序、最终安装包和 5 个 NSIS 插件。按每个文件计一次，一轮共 16 次。年付 240 次可覆盖约 15 轮。若一个月内做一次双架构演练再发一次双架构 Beta，合计 32 次，月付 20 次套餐预计需另付 12 美元。失败前已签的文件和重跑也可能消耗额度。
 - 任何阶段都不应关闭 Gatekeeper、SmartScreen、时间戳或验签检查来放行。真实签名通过后仍需单独决定发布版本和时间。发布流程见[Studio 发布手册](./studio-releases.md)。

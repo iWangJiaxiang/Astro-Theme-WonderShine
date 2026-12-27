@@ -6,6 +6,8 @@ WonderShine Studio is an [AGPL-3.0-or-later](../LICENSE) editor for Markdown blo
 
 Windows 1.0.0 和 1.0.0-beta.1 没有系统代码签名。项目正在准备 SignPath Foundation 申请。请核对发行页的版本、架构和 SHA256SUMS。Tauri 更新签名只用于已安装的客户端校验更新。
 
+[隐私与联网](#privacy-policy) / [安装与卸载](#installation-and-removal)
+
 ## Windows 安装前校验
 
 本项目由 [Jiaxiang Wang](https://github.com/iWangJiaxiang) 维护，负责审核外部贡献，并在签名服务启用后逐次审批签名请求。当前公开版本没有经过基金会签名。
@@ -14,19 +16,22 @@ Windows 1.0.0 和 1.0.0-beta.1 没有系统代码签名。项目正在准备 Sig
 2. 在该文件夹打开 PowerShell，复制下面的命令。保留原始文件名。
 
 ```powershell
-$files = @(Get-ChildItem -File -Filter '*.exe')
-if ($files.Count -ne 1) { throw '请只保留一个要校验的安装包' }
-$file = $files[0]
-$digest = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
-$expected = '^' + $digest + '\s+\*?' + [regex]::Escape($file.Name) + '$'
-if (!(Select-String -LiteralPath './SHA256SUMS' -Pattern $expected -Quiet)) {
-    throw '校验不一致，请停止安装，核对版本并从官方发行页重新下载'
+& {
+    $ErrorActionPreference = 'Stop'
+    $files = @(Get-ChildItem -File -Filter '*.exe')
+    if ($files.Count -ne 1) { throw '请只保留一个要校验的安装包' }
+    $file = $files[0]
+    $digest = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+    $expected = '^' + $digest + '\s+\*?' + [regex]::Escape($file.Name) + '$'
+    if (!(Select-String -LiteralPath './SHA256SUMS' -Pattern $expected -Quiet)) {
+        throw '校验不一致，请停止安装，核对版本并从官方发行页重新下载'
+    }
+    Write-Host '文件与本版校验清单一致'
+    Get-AuthenticodeSignature -LiteralPath $file.FullName | Format-List Status,SignerCertificate,TimeStamperCertificate
 }
-Write-Host '文件与本版校验清单一致'
-Get-AuthenticodeSignature -LiteralPath $file.FullName | Format-List Status,SignerCertificate,TimeStamperCertificate
 ```
 
-3. 哈希匹配只证明文件与发行清单一致。若发行说明明确标有 SignPath 签名，还应看到 `Valid`、发布者 `SignPath Foundation` 和有效时间戳。任一项不符请停止安装，不要关闭系统防护。
+3. 哈希匹配只证明文件与发行清单一致，无法据此确认发布者。Windows 1.0.0 与 1.0.0-beta.1 预计显示 `NotSigned`。若发行说明明确标有 SignPath 签名，还应看到 `Valid`、发布者 `SignPath Foundation` 和有效时间戳。任一项不符请停止安装，不要关闭系统防护。
 
 ## Who can approve a signature
 
@@ -52,6 +57,8 @@ Third-party NSIS plugins and system components are excluded from the signing req
 
 ## Privacy policy
 
+**Windows 隐私与联网说明**
+
 This policy covers the Windows desktop editor. Websites you publish can have their own analytics, external embeds and privacy policies.
 
 - **Local files.** Studio reads and writes the folders you select, stores downloaded workspaces and local drafts on your device, and uses the operating system credential store for protected credentials. Saving a local edit does not itself publish it. Studio does not include a usage analytics or advertising service for the Windows editor.
@@ -63,6 +70,8 @@ This policy covers the Windows desktop editor. Websites you publish can have the
 Windows 桌面版将工作区和草稿保存在本机。检查更新时 GitHub 可见 IP 地址等网络信息，不需要博客内容或仓库凭据。现有 1.0.0 和 Beta 1 的自动下载开关不能关闭检查本身。远程仓库、AI、图床、预览中的外部资源和自建服务器可能接收相关请求或内容，请先核对所选服务的隐私政策。
 
 ## Installation and removal
+
+**Windows 安装与卸载**
 
 The current-user installer creates the application directory, uninstall record, Start menu entry and optional desktop shortcut. The default folder is `%LOCALAPPDATA%\WonderShine Studio`. Close Studio and back up drafts, uncommitted files and unpushed commits first. In Windows Settings → Apps → Installed apps, find **WonderShine Studio** or **奇光Studio** and choose Uninstall. Review any option to remove application data carefully. An external blog folder and a hosted repository are separate from the application. Revoke provider authorizations separately if you no longer use them.
 

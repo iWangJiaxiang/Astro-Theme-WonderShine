@@ -20,7 +20,7 @@ Release 标题统一为 `WonderShine Studio X.Y.Z`，例如 `WonderShine Studio 
 
 | 平台 | 架构 | 代码变更构建 | 正式 Release |
 | --- | --- | --- | --- |
-| Windows | x64、ARM64 | NSIS `.exe` | 可启用 Azure Artifact Signing 或 SSL.com eSigner 验证发布者和时间戳 |
+| Windows | x64、ARM64 | NSIS `.exe` | 优先申请 [SignPath Foundation](./studio-signpath.md)，也支持 Azure Artifact Signing 或 SSL.com eSigner。签名默认关闭，启用后验证发布者和时间戳 |
 | macOS 直装 | Intel x64、Apple Silicon arm64 | 两个独立的 `.dmg` | 分架构下载与更新，可启用 Developer ID 签名、应用与 DMG 公证 |
 | macOS TestFlight | Intel 和 Apple Silicon 通用包 | 按变更路径验证沙盒打包 | 可选上传 Mac App Store 签名的 `.pkg`，不附加到 GitHub Release |
 | Linux | x64、ARM64 | `.deb`、`.rpm`、`.AppImage` | 同左 |
