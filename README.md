@@ -81,6 +81,8 @@ Studio 直接读写博客仓库里的 Markdown 文件。写文章时可以切换
 | 桌面 App | 新建博客、打开本地 Git 仓库或下载远程仓库后离线创作 |
 | 移动 App | 下载远程仓库后编辑，或连接自建 Studio 服务 |
 
+下载 Windows 安装包前，请查阅 [Code signing policy](docs/studio-code-signing.md)，了解发布者、联网行为与卸载方式。
+
 在仓库根目录启动浏览器版：
 
 ```sh
