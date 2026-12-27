@@ -34,7 +34,8 @@ export function fieldControl(path: string): 'color' | 'date' | 'icon' | 'symbol'
   return 'text';
 }
 export const isPostReference = (path: string) => path === 'post.today_recommend.post_path' || /^(post|geo)\.recommend_posts\.\d+$/.test(path);
-export const isLinkField = (path: string) => /(?:^|\.)(?:href|url|link|button_url|btn_url|wechat_url|follow_url)$/.test(path);
+export const isLinkField = (path: string) =>
+  !path.startsWith('shortlinks.') && /(?:^|\.)(?:href|url|link|button_url|btn_url|wechat_url|follow_url)$/.test(path);
 
 export function isFriendGroup(path: string): boolean {
   return /^(?:friend\.)?groups\.\d+$/.test(path);
@@ -53,7 +54,7 @@ export function mergeDefaults(value: Json | undefined, defaults: Json): Json {
 export function newItem(path: string, today: string, example?: Json): Json {
   if (path === 'shortlinks.channels') return { name: '', code: '', source: '', medium: 'social' };
   if (path === 'shortlinks.sites') return { name: '', domain: '', mode: 'standard' };
-  if (path === 'shortlinks.parameters') return { key: '', value: '' };
+  if (path === 'shortlinks.parameters' || /^shortlinks\.links\.\d+\.parameters$/.test(path)) return { key: '', value: '' };
   if (path === 'extra.subscribe.channels') return { type: 'link', name: '', url: '' };
   if (path === 'extra.about.widget_list') return 'hello-about';
   if (path === 'equipment.groups') return { name: '新分组', description: '', items: [] };

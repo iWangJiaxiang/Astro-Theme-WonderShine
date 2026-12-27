@@ -44,7 +44,24 @@ test('all real theme settings load and unrelated TOML survives edits', async t =
     await content.saveSettings(schema.id, { [first.path]: change }, before.revision);
     assert.deepEqual((await content.settings(schema.id)).values[first.path], change);
   }
-  parse(await readFile(join(root, 'config.toml'), 'utf8')); parse(await readFile(join(root, 'data.toml'), 'utf8'));
+  parse(await readFile(join(root, 'config.toml'), 'utf8'));
+
+  // A pasted URL authorizes one host. Only the link keeps the path, query and fragment.
+  const promotion = await content.settings('promotion');
+  const url = 'https://App.example.test/download?id=123#install';
+  const website = { name: 'App', domain: url, mode: 'standard' };
+  const link = { name: 'Download', code: 'get', enabled: true, url };
+  await content.saveSettings('promotion', { shortlinks: { sites: [website], links: [link] } }, promotion.revision);
+  const saved = parse(await readFile(join(root, 'data.toml'), 'utf8')).shortlinks;
+  assert.partialDeepStrictEqual(saved, {
+    sites: [{ ...website, domain: 'app.example.test' }],
+    links: [link],
+  });
+  const current = await content.settings('promotion');
+  const duplicate = { ...website, domain: 'app.example.test' };
+  await assert.rejects(content.saveSettings('promotion', {
+    shortlinks: { sites: [website, duplicate] },
+  }, current.revision), /域名重复/);
 });
 test('new collection entries require a parent and keep their rendering templates', async t => {
   const root = await mkdtemp(join(tmpdir(), 'studio-sections-')); t.after(async () => { await rm(root, { recursive: true, force: true }); await rm(root + '.studio-revisions-v1', { recursive: true, force: true }); });

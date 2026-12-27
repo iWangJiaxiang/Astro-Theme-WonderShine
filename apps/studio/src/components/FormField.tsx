@@ -14,11 +14,11 @@ import {
 import { isSection } from '../../shared/library';
 import { isBackupImageField, isImageField } from '../../shared/media';
 import type { Json } from '../../shared/types';
-import { formContext } from '../form-context';
+import { fieldValidation, formContext } from '../form-context';
 import { languageName, useTranslation } from '../i18n';
 import { emojiChoices, glyphs, iconChoices, symbolChoices } from '../icons';
 import { classes } from '../ui';
-import { useContext, useId, type ReactNode } from 'react';
+import { useContext, useId, useState, type ReactNode } from 'react';
 import DateTimeInput from './DateTimeInput';
 import ImageField from './ImageField';
 import SelectionField from './SelectionField';
@@ -29,6 +29,7 @@ type Props = {
   label: string;
   hint?: string;
   placeholder?: string;
+  normalizeText?(value: string): string;
   kind?: string;
   disabled?: boolean;
   required?: boolean;
@@ -52,6 +53,11 @@ export default function FormField(props: Props) {
     return 'public';
   })();
   const text = String(props.value ?? '');
+  const validation = useContext(fieldValidation);
+  const [visited, setVisited] = useState(false);
+  const issue = validation?.errors[props.name];
+  const error = issue && (text || visited || validation?.reveal) ? t(issue) : '';
+  const errorId = error ? 'error-' + props.name : undefined;
   const choiceOptions = (() => {
     if (props.name === 'default_language') {
       const codes = new Set([text, 'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'fr', 'de', 'es']);
@@ -125,6 +131,7 @@ export default function FormField(props: Props) {
       name={props.name}
       label={label}
       options={choiceOptions}
+      error={issue && t(issue)}
       createOption={
         props.name === 'default_language'
           ? async (value: string) => {
@@ -367,6 +374,22 @@ export default function FormField(props: Props) {
           }
           value={text}
           disabled={props.disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={errorId}
+          onPaste={props.normalizeText && (event => {
+            const pasted = event.clipboardData.getData('text');
+            const normalized = props.normalizeText?.(pasted) ?? pasted;
+            if (normalized !== pasted) {
+              event.preventDefault();
+              set(normalized);
+            }
+          })}
+          onBlur={validation && (event => {
+            setVisited(true);
+            const value = event.currentTarget.value;
+            const normalized = props.normalizeText?.(value);
+            if (normalized !== undefined && normalized !== value) set(normalized);
+          })}
           step={props.kind === 'number' || typeof props.value === 'number' ? 'any' : undefined}
           onInput={($event) => {
             set(
@@ -377,6 +400,7 @@ export default function FormField(props: Props) {
           }}
         />
       )}
+      {error && <small className="danger" id={errorId} role="alert">{error}</small>}
       {sitePicker && optionalPagePicker ? (
         <details className="advanced-field">
           <ContentGroupSummary chevron>{t('选择站内页面')}</ContentGroupSummary>

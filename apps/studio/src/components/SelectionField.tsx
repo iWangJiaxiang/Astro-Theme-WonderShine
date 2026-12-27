@@ -24,6 +24,7 @@ type Props = {
   allowCustomValues?: boolean;
   disabled?: boolean;
   hint?: string;
+  error?: string;
   preview?: string;
   compact?: boolean | 'toolbar';
   inlineAction?: boolean;
@@ -347,7 +348,8 @@ export default function SelectionField(props: Props) {
           tabIndex={-1}
           disabled={props.disabled}
           aria-labelledby={`${id}-label`}
-          aria-describedby={props.hint ? `${id}-hint` : undefined}
+          aria-invalid={props.error ? true : undefined}
+          aria-describedby={props.error ? `${id}-error` : props.hint ? `${id}-hint` : undefined}
           className={classes('choice-options', {
             'radio-options': !props.multiple,
           })}
@@ -383,7 +385,8 @@ export default function SelectionField(props: Props) {
           disabled={props.disabled || (creating && !opened)}
           aria-haspopup="dialog"
           aria-expanded={opened}
-          aria-describedby={props.hint ? `${id}-hint` : undefined}
+          aria-invalid={props.error ? true : undefined}
+          aria-describedby={props.error ? `${id}-error` : props.hint ? `${id}-hint` : undefined}
           aria-labelledby={props.compact && !compactValues.length ? `${id}-label` : `${id}-label ${id}-value`}
           title={
             props.compact && compactValues.length
@@ -481,6 +484,7 @@ export default function SelectionField(props: Props) {
           ))}
         </div>
       ) : null}
+      {props.error && <small id={`${id}-error`} role="alert" className="danger">{props.error}</small>}
       {props.hint ? (
         <small id={`${id}-hint`} className="muted">
           {props.hint}

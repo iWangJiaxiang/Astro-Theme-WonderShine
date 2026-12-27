@@ -287,6 +287,7 @@ export default function SettingsView(props: Props) {
     reconcileBoundary();
     if (runtime.alive) props.onExit?.();
   }
+  const promotionForm = useRef<{ reportValidity(): boolean }>(null);
   const isGeo = initialGroup === 'geo';
   const recommendationLanguage = initialGroup === 'recommendations' || isGeo
     ? initialLanguage || props.languages?.defaultLanguage
@@ -927,6 +928,7 @@ export default function SettingsView(props: Props) {
       live.current.unknownSaveObligation
     )
       return;
+    if (promotionForm.current && !promotionForm.current.reportValidity()) return;
     const operation = {
       authentication: authenticationEpoch.value,
       initiated: false,
@@ -1625,7 +1627,7 @@ export default function SettingsView(props: Props) {
                     .map((field) => {
                       if (field.path === 'shortlinks') {
                         return (
-                          <PromotionSettings key={field.path} settings={snapshot.values.shortlinks as Promotion}
+                          <PromotionSettings key={field.path} ref={promotionForm} settings={snapshot.values.shortlinks as Promotion}
                             savedLinks={(snapshot.baseline.shortlinks as Promotion)?.links.length ?? 0}
                             saving={snapshot.busy}
                             address={saveContext.value.siteAddress} changed={derived.dirty}

@@ -9,7 +9,7 @@ import {
   settingsSchemas, legacyAppearance, documentFields, homeThreadFields, expandedThreadCountPath, geoRecommendationsPath,
   threadPrefixPath, threadLengthPath, threadTitleError,
 } from '../shared/settings.js';
-import { validatePromotion, promotionSettings, type Promotion } from '../../../packages/theme/src/lib/promotion.js';
+import { validatePromotion, promotionSettings, siteHostname, type Promotion } from '../../../packages/theme/src/lib/promotion.js';
 import { trackingScript } from '../../../packages/theme/src/lib/tracking-script.js';
 import { isHomeThreadLimit } from '../../../packages/theme/src/lib/home-thread-config.js';
 import { publicProfileUrl } from '../../../packages/theme/src/lib/site-config.js';
@@ -195,6 +195,9 @@ export class ContentService {
       try {
         // Validate the complete saved state, including fields omitted by a partial update.
         validatePromotion(next, typeof baseUrl === 'string' ? baseUrl : undefined);
+        if (settings.sites) {
+          next.sites = settings.sites.map(site => ({ ...site, domain: siteHostname(site.domain).domain ?? site.domain }));
+        }
       } catch (error) {
         throw new StudioError(400, error instanceof Error ? error.message : '推广设置无效');
       }

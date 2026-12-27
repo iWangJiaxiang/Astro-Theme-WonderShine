@@ -29,6 +29,19 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
+.promotion-stack .structured-summary strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.promotion-domain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+}
+.promotion-domain small { grid-column: 1 / -1; }
 .promotion-qr { display: block; width: min(100%, 300px); margin: auto; }
 .shared-modal .modal.promotion-stack { padding: 22px; display: grid; }
 .promotion-item .ws-row :is(strong, small) { overflow-wrap: anywhere; white-space: normal; }

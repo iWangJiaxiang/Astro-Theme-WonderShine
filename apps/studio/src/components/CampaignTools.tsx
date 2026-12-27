@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import {
-  campaignUrl, checkParameters, genericChannel, ParameterNameError, promotionSettings,
+  campaignUrl, genericChannel, promotionSettings,
   shortLinkTarget, utmFields, validatePromotion,
   type Campaign, type Promotion, type ShortLink, type UtmValues,
 } from '../../../../packages/theme/src/lib/promotion';
@@ -32,32 +32,20 @@ export function UtmFields({ values, aliases, onChange }: {
   onChange(values: UtmValues): void;
 }) {
   const t = useTranslation();
-  let invalidAlias: ParameterNameError | undefined;
-  if (aliases) {
-    try {
-      checkParameters(values);
-    } catch (error) {
-      if (error instanceof ParameterNameError) invalidAlias = error;
-    }
-  }
   return (
     <div className="promotion-fields">
       {utmFields.map(field => (
-        <div key={field}>
-          <FormField name={(aliases ? 'aliases.' : 'campaign.') + field}
-            label={t(fieldNames[field]) + ' (' + field + ')'} value={values[field] || ''}
-            onChange={value => onChange({ ...values, [field]: String(value) })} />
-          {invalidAlias && invalidAlias.key.toLowerCase() === values[field]?.toLowerCase() && (
-            <p role="alert" className="danger small">{t(invalidAlias.message)}</p>
-          )}
-        </div>
+        <FormField key={field} name={(aliases ? 'shortlinks.aliases.' : 'campaign.') + field}
+          label={t(fieldNames[field]) + ' (' + field + ')'} value={values[field] || ''}
+          onChange={value => onChange({ ...values, [field]: String(value) })} />
       ))}
     </div>
   );
 }
 
-export function CampaignFields({ campaign, onChange }: {
+export function CampaignFields({ campaign, onChange, path = 'shortlinks.parameters' }: {
   campaign: Campaign;
+  path?: string;
   onChange(next: Campaign): void;
 }) {
   const t = useTranslation();
@@ -66,7 +54,7 @@ export function CampaignFields({ campaign, onChange }: {
       <ContentGroupSummary>{t('UTM 与自定义参数')}</ContentGroupSummary>
       <p className="muted small">{t('留空时使用渠道和目标的默认值。广告内容可填写 {channel} 和 {entry}，分别代表渠道码和入口形式。')}</p>
       <UtmFields values={campaign.utm} onChange={utm => onChange({ ...campaign, utm })} />
-      <ValueEditor label={t('自定义参数')} name="shortlinks.parameters" value={campaign.parameters} allowExtraFields={false}
+      <ValueEditor label={t('自定义参数')} name={path} value={campaign.parameters} allowExtraFields={false}
         onChange={parameters => onChange({ ...campaign, parameters: parameters as Campaign['parameters'] })} />
       <p className="muted small">{t('同名参数会替换目标网址中的原值。请勿放入个人信息或密钥。')}</p>
     </details>
@@ -104,11 +92,7 @@ export function CampaignLinks({ settings, address, link, campaign }: Props) {
 
   let textLink, qrLink;
   try {
-    if (link) {
-      // Include every owner of this path, but don't let a different unfinished draft block a saved link.
-      const owners = settings.links.filter(item => item.code === link.code);
-      validatePromotion({ ...settings, links: owners }, address);
-    } else {
+    if (!link) {
       validatePromotion(promotionSettings({ channels: settings.channels, aliases: settings.aliases }));
     }
     textLink = preview('link');
