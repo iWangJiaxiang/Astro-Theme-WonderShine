@@ -184,6 +184,38 @@ try {
  assert.equal(activityConfig.activity.timeline_intro, 'Timeline notes in English');
  assert.equal(activityConfig.locale['zh-CN'].activity.timeline_intro, '按时间浏览最新记录。');
  await page.screenshot({path:screenshots+'/activity-settings-desktop.png'});
+
+ // Create the first short link with no preconfigured destinations. Saving must reveal a hidden error.
+ await click('推广与短链');
+ await heading('推广与短链');
+ await click('新建短链');
+ const linkName = 'input[name="shortlinks.links.0.name"]';
+ const linkAddress = 'input[name="shortlinks.links.0.url"]';
+ await page.waitForSelector(linkName, { visible: true });
+ await fill(linkName, 'Download');
+ await fill(linkAddress, 'http://app.example.test/download');
+ await page.locator('.promotion-item > .ws-row').click();
+ await page.waitForSelector(linkAddress, { hidden: true });
+ await click('本地保存');
+ await page.waitForSelector(linkAddress + ':focus[aria-invalid="true"]', { visible: true });
+ const addressError = await page.$eval(linkAddress, field => {
+   const messageId = field.getAttribute('aria-describedby');
+   return document.getElementById(messageId)?.textContent;
+ });
+ assert.match(addressError, /https:\/\//i);
+
+ const landingUrl = 'https://App.example.test/download?id=123#install';
+ await fill(linkAddress, landingUrl);
+ await click('允许此域名');
+ await page.waitForSelector('.promotion-preview', { visible: true });
+ assert.equal(await page.$(linkAddress + '[aria-invalid="true"]'), null);
+ await click('本地保存');
+ await page.waitForSelector('.notice.success');
+ const savedShortlinks = parse(await readFile(join(base, 'site', 'data.toml'), 'utf8')).shortlinks;
+ assert.equal(savedShortlinks.links[0].url, landingUrl);
+ assert.equal(savedShortlinks.sites[0].domain, 'app.example.test');
+ console.log('PASS: first short link, field error recovery and saved destination.');
+
  for(const name of ['导航菜单','友链管理','关于页设置','标签与分类','主题维护']){await click(name);await heading(name);assert.equal(await page.$('.notice.error'),null,name)}
  // Reproduce the Shanghai-after-midnight / previous-UTC-day boundary in the actual editor.
  await page.emulateTimezone('Asia/Shanghai');
