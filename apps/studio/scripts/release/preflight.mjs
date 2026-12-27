@@ -1,7 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { stableVersion } from './context.mjs';
+import { originalRelease } from './initial-100.mjs';
 
 const version = stableVersion(process.env.STUDIO_VERSION);
+if (process.env.STUDIO_REPLACE_100 === 'true') {
+  originalRelease();
+  console.log('Verified the original Studio 1.0.0 and main. Signed reinstall checks are required.');
+  process.exit(0);
+}
 const tag = `studio-v${version}`;
 const api = path => {
   try { return JSON.parse(execFileSync('gh', ['api', `repos/${process.env.GITHUB_REPOSITORY}/${path}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })); }

@@ -6,7 +6,7 @@ Studio 使用 `.github/workflows/studio.yml`。**构建、打包、单元测试�
 
 Release 标题统一为 `WonderShine Studio X.Y.Z`，例如 `WonderShine Studio 0.2.0`；版本标签使用 `studio-vX.Y.Z`。
 
-所有新发行（包括稳定版、预发布及 TestFlight 发布）仅允许从远端 `main` 的已验证提交创建。必须先合入发行代码和版本变更、通过对应远程验证，再创建 `studio-v*` tag 和 GitHub Release（target 为 `main`），或从 `main` 启动 TestFlight 发布。禁止从 feature 或其他非 main 分支创建新发行。非 main 分支可以执行不发布的构建与验证；已发布 tag 和发行不可移动、覆盖或重发。此规则与主题发行一致。
+所有新发行（包括稳定版、预发布及 TestFlight 发布）仅允许从远端 `main` 的已验证提交创建。必须先合入发行代码和版本变更、通过对应远程验证，再创建 `studio-v*` tag 和 GitHub Release（target 为 `main`），或从 `main` 启动 TestFlight 发布。禁止从 feature 或其他非 main 分支创建新发行。其他分支只能构建与验证。已完成的发行禁止移动或重发，仅允许下文指定的首发前 1.0.0 切换。
 
 应用的 Tauri bundle ID 为 `wang.jiaxiang.wondershine-studio`。iOS 和 macOS 共用此 ID 和 App Store Connect 应用记录。Tauri 的 Android 生成器会把连字符转成下划线，因此 Android applicationId 为 `wang.jiaxiang.wondershine_studio`。
 
@@ -21,17 +21,31 @@ Release 标题统一为 `WonderShine Studio X.Y.Z`，例如 `WonderShine Studio 
 | 平台 | 架构 | 代码变更构建 | 正式 Release |
 | --- | --- | --- | --- |
 | Windows | x64、ARM64 | NSIS `.exe` | `.exe`，当前未配置 Windows 代码签名 |
-| macOS | Intel、Apple Silicon | `.dmg` | `.dmg`，当前未配置 Developer ID 签名及公证 |
+| macOS 直装 | Intel x64、Apple Silicon arm64 | 两个独立的 `.dmg` | 分架构下载与更新。当前未配置 Developer ID 签名及公证 |
 | macOS TestFlight | Intel 和 Apple Silicon 通用包 | 按变更路径验证沙盒打包 | 可选上传 Mac App Store 签名的 `.pkg`，不附加到 GitHub Release |
 | Linux | x64、ARM64 | `.deb`、`.rpm`、`.AppImage` | 同左 |
 | Android | ARM64、ARMv7、x86、x64 | debug APK | 固定密钥签名的通用 APK |
 | iOS | Apple Silicon 模拟器 / 真机 ARM64 | 模拟器验收；启用自动 TestFlight 时另产签名 IPA | App Store 签名 IPA；可选上传 TestFlight |
 
-Release 安装包和桌面更新包使用 `WonderShine-Studio-<平台>-<版本>.<扩展名>`，例如 `WonderShine-Studio-linux-arm64-1.0.0.AppImage` 和 `WonderShine-Studio-macos-x64-1.0.0.app.tar.gz`。桌面平台名包含架构，移动端使用 `android` 或 `ios`。仅识别旧 APK 文件名的 Android 客户端首次升级时，需要从 Release 页面下载新版 APK 并安装。
+桌面安装包按架构下载，语言资源包含在同一个包中。简体中文显示「奇光Studio」，英文和回退名称为「WonderShine Studio」。App 内切换语言会更新界面和桌面窗口标题。系统启动器使用各平台的语言设置。
+
+- macOS 和 iOS 从应用包读取本地化名称。Finder 中的实际文件名仍为 `WonderShine Studio.app`，给安装程序和更新工具使用。
+- Windows 使用安装时的语言命名开始菜单、桌面快捷方式和「已安装的应用」。切换系统语言后，已有快捷方式保留上次安装的名称。安装路径、注册表键和应用标识不变。
+- Android 的应用和启动 Activity 使用中文资源。Linux 的 DEB 和 RPM 启动器通过 `.desktop` 提供中文名称。AppImage 文件名仍使用英文。
+
+通常，Release 安装包和桌面更新包使用 `WonderShine-Studio-<平台>-<版本>.<扩展名>`，例如 `WonderShine-Studio-linux-arm64-1.0.0.AppImage` 和 `WonderShine-Studio-macos-x64-1.0.0.app.tar.gz`。桌面平台名包含架构，移动端使用 `android` 或 `ios`。仅识别旧 APK 文件名的 Android 客户端首次升级时，需要从 Release 页面下载新版 APK 并安装。
 
 桌面未签名安装包可能被系统拦截；当前工作流没有声称它们已经获得 Windows/macOS 签名或 macOS 公证。移动正式发行不会退化成 unsigned/debug 包。iOS 模拟器包不能装在真机，App Store IPA 也不能像 APK 一样公开侧载。
 
 GitHub Releases 是当前桌面/Android 的部署入口；Google Play 上架需要另行构建并提交 AAB。iOS IPA 通过 App Store Connect/TestFlight 分发，商店审核和公开上架不会由本工作流自动完成。
+
+### 首发前仅一次的 Studio 1.0.0 切换
+
+Studio 公开版本和标签保持 `1.0.0` 和 `studio-v1.0.0`。此规则仅适用于上游原始 Release `476489396`、源码 `8b856898` 和对应的完成清单摘要。正常发布仍拒绝覆盖已完成的版本。旧客户端不会收到同版本升级提示，覆盖安装前先备份工作区和未推送内容。用户可通过版本旁的八位源码提交号与发行说明核对安装来源。
+
+只有从已完成 `full-verification` 的当前 `main` 手动运行 `target=all`，同时启用 `publish` 和 `replace_initial_100` 才能切换。保留其他输入默认值。工作流自动使用原始 1.0.0 在四个平台验证覆盖安装，检查程序文件确实替换、草稿和 Git 提交保留。仅做签名演练时，关闭两个开关，填写 `upgrade_from=1.0.0`。
+
+切换前，CI 对照原有文件名生成新包和更新清单，保留官网下载链接。在私有草稿中上传全部文件并核对 GitHub 返回的 SHA-256。确认原发行和 `main` 没有变化后，将旧发行和附件归档到 `studio-archive-1.0.0-8b856898`，只有原标签仍指向指定提交时才更新。最后公开已验收的草稿。切换期间旧链接可能短暂不可用。若新稿仍在草稿状态且来源可确认，脚本会尝试恢复旧发行。遇到中断时先核实实际标签、已发布的 Release 和完成清单，再决定是否恢复。替换完成后无法再次触发此例外。
 
 ## 构建与发布边界
 
@@ -86,7 +100,7 @@ iOS 构建与 TestFlight 上传使用 GitHub Actions 的 `xcode-27` runner 和 X
 除 macOS TestFlight 版外，原生 App 启动 3 秒后检查，保持打开时每 6 小时检查一次，恢复到前台也按该间隔判断。检查使用 GitHub 的公开 Release API，与用户连接的内容仓库无关，不发送内容仓库凭据。
 
 - 仅检查当前发行仓库的 `studio-v` 稳定版本，有完成标记才提示。
-- 自动检查网络失败不打断写作；连接页展开「WonderShine Studio」后可查看版本、手动检查更新。
+- 自动检查网络失败不打断写作；连接页展开应用名称后可查看版本、手动检查更新。
 - 支持「稍后」「跳过此版本」；手动检查可以重新显示跳过的版本。
 - 在连接页展开「WonderShine Studio」，或在工作区的「设置 → 高级设置」中切换本机的「自动下载更新，安装前确认」。默认开启。关闭后点击「下载并安装」才下载。安装前需要保存编辑并等待上传、保存和 Git 操作完成。
 - Windows NSIS、macOS App 和 Linux AppImage、deb、rpm 按当前架构及安装格式下载。Tauri updater 校验签名和签名中记录的版本。确认安装后桌面会重启，系统包管理器可要求授权。

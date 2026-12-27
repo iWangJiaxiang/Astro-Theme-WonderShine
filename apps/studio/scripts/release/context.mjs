@@ -93,6 +93,10 @@ export function releaseContext(eventName, event, fallback, sha, uploadTestflight
   const studioPush = eventName === 'push' && event.ref === 'refs/heads/main' && !event.deleted &&
     changedPaths.some(path => path.startsWith('apps/studio/') && !path.endsWith('.md') && !path.includes('/tests/'));
   const release = publish && target === 'all';
+  if (String(event.inputs?.replace_initial_100) === 'true' &&
+      (!manual || !release || fallback !== '1.0.0' || event.inputs.upgrade_from)) {
+    throw new Error('Replacing Studio 1.0.0 requires a manual full release of 1.0.0 without a separate upgrade baseline.');
+  }
   const iosTestflight = (publish && target === 'ios') || (uploadTestflight && (studioPush || release));
   // On main, follow iOS unless explicitly overridden. Stable releases still need a Mac opt-in.
   const macCanary = studioPush && (uploadMacTestflight ?? uploadTestflight);

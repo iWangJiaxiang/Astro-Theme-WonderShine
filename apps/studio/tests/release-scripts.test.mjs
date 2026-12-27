@@ -28,6 +28,30 @@ test('only stable Studio release tags publish; pushes and PRs never publish', ()
   assert.throws(() => releaseContext('release', { release: { tag_name: 'studio-v1.0.0', prerelease: true } }, '0.1.0', 'abc'));
 });
 
+test('only a manual full 1.0.0 release can replace the original and failed switches retain the original', async () => {
+  const inputs = { replace_initial_100: 'true', target: 'all', publish: 'true' };
+  const event = { ref: 'refs/heads/main', inputs };
+  assert.equal(releaseContext('workflow_dispatch', event, '1.0.0', 'abc').release, 'true');
+  for (const override of [{ target: 'ios' }, { publish: 'false' }, { upgrade_from: '0.2.0' }]) {
+    assert.throws(() => releaseContext('workflow_dispatch', { ...event, inputs: { ...inputs, ...override } }, '1.0.0', 'abc'));
+  }
+  assert.throws(() => releaseContext('workflow_dispatch', event, '1.0.1', 'abc'));
+  const root = await mkdtemp(join(tmpdir(), 'studio-initial-100-'));
+  const source = '1'.repeat(40);
+  try {
+    execFileSync(process.execPath, [fileURLToPath(new URL('./initial-release-fixture.mjs', import.meta.url))], {
+      cwd: root,
+      env: {
+        PATH: root, GITHUB_REPOSITORY: 'iWangJiaxiang/WonderShine', GITHUB_REF: event.ref,
+        GITHUB_SHA: source, GITHUB_EVENT_NAME: 'workflow_dispatch', STUDIO_SOURCE: source,
+        STUDIO_REPLACE_100: 'true', STUDIO_VERSION: '1.0.0',
+      },
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('Studio partial builds cannot authorize publication or full verification', () => {
   for (const target of ['verify', 'custom']) {
     const event = { ref: 'refs/heads/main', inputs: { target, publish: 'true' } };

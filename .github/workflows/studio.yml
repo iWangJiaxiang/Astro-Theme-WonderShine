@@ -41,6 +41,10 @@ on:
         description: 'Publish: all → GitHub Release; ios or macos → TestFlight only. Leave unchecked for studio.'
         type: boolean
         default: false
+      replace_initial_100:
+        description: 'One time only: archive the original Studio 1.0.0 and replace it after signed reinstall checks. Requires all + publish on main.'
+        type: boolean
+        default: false
       upgrade_from:
         description: 'Verify a public Studio version upgrades to the committed candidate (all platforms, main only)'
         type: string
@@ -211,7 +215,7 @@ jobs:
       version: ${{ steps.context.outputs.version }}
       tag: ${{ steps.context.outputs.tag }}
       release: ${{ steps.context.outputs.release }}
-      upgradeFrom: ${{ inputs.upgrade_from }}
+      upgradeFrom: ${{ inputs.replace_initial_100 && '1.0.0' || inputs.upgrade_from }}
       signInstallers: ${{ steps.context.outputs.release == 'true' || (github.ref == 'refs/heads/main' && inputs.upgrade_from != '') }}
       sha: ${{ steps.context.outputs.sha }}
       target: ${{ steps.context.outputs.target }}
@@ -283,6 +287,7 @@ jobs:
         run: node apps/studio/scripts/release/preflight.mjs
         env:
           GH_TOKEN: ${{ github.token }}
+          STUDIO_REPLACE_100: ${{ inputs.replace_initial_100 }}
           STUDIO_VERSION: ${{ steps.context.outputs.version }}
           STUDIO_SOURCE: ${{ steps.context.outputs.sha }}
 
@@ -441,6 +446,7 @@ jobs:
           STUDIO_VERSION: ${{ needs.prepare.outputs.version }}
       - run: npm run build:app -w @wondershine/studio
         env:
+          VITE_STUDIO_SOURCE: ${{ needs.prepare.outputs.sha }}
           VITE_STUDIO_MAC_APP_STORE: ${{ matrix.variant == 'mac-store' && 'true' || '' }}
           VITE_STUDIO_DESKTOP_UPDATER: ${{ matrix.variant == 'desktop' && 'true' || '' }}
       - uses: actions/upload-artifact@v7.0.2
@@ -593,6 +599,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7.1.0
         with:
@@ -605,5 +612,6 @@ jobs:
       - run: node apps/studio/scripts/release/publish.mjs
         env:
           GH_TOKEN: ${{ github.token }}
+          STUDIO_REPLACE_100: ${{ inputs.replace_initial_100 }}
           STUDIO_VERSION: ${{ needs.prepare.outputs.version }}
           STUDIO_SOURCE: ${{ needs.prepare.outputs.sha }}

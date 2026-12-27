@@ -16,6 +16,7 @@ import './updates.css';
 
 const repository = releaseRepository(import.meta.env.VITE_STUDIO_RELEASE_REPOSITORY || 'iWangJiaxiang/WonderShine');
 const storeUrl = import.meta.env.VITE_STUDIO_IOS_UPDATE_URL || '';
+const buildSource = import.meta.env?.VITE_STUDIO_SOURCE?.slice(0, 8);
 const skippedKey = `studio.update.skipped:${repository}`;
 const modeKey = 'studio.update.download';
 const interval = 6 * 60 * 60 * 1000;
@@ -159,7 +160,7 @@ export function NativeUpdates({ children }: { children?: (controls: ReactNode) =
   const feedback = message === '未发现可用更新' || message === '当前网络可能计费，可手动下载' ?
     <Toast inline key={message} severity="info">{t(message)}</Toast> : message ? <ErrorNotice source="NativeUpdates" message={message} /> : null;
   const controls = <div className="native-update-controls">
-    <span>Studio{version && ` ${version}`}</span>
+    <span>Studio{version && ` ${version}`}{buildSource && ` (${buildSource})`}</span>
     <Action tone="quiet" disabled={busy} onClick={() => void check(true)}>
       {t(phase === 'checking' ? '正在检查更新' : '检查 Studio 更新')}
     </Action>

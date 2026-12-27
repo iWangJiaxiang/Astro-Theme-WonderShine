@@ -1,13 +1,15 @@
 import { updaterPlatforms } from './updater-manifest.mjs';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { stableVersion } from './context.mjs';
+import { originalRelease, publicName, replaceInitialRelease } from './initial-100.mjs';
 
 const repository = process.env.GITHUB_REPOSITORY;
 const version = stableVersion(process.env.STUDIO_VERSION);
 const tag = `studio-v${version}`;
+const original = process.env.STUDIO_REPLACE_100 === 'true' ? originalRelease() : null;
 const root = 'temp/studio-artifacts';
 const expected = ['linux-x64', 'linux-arm64', 'macos-x64', 'macos-arm64', 'windows-x64', 'windows-arm64', 'android', 'ios'];
 const entries = await readdir(root);
@@ -20,12 +22,23 @@ for (const platform of expected) {
     if (!/^[a-zA-Z0-9._-]+$/.test(file.name) || !entries.includes(file.name)) throw new Error('Unsafe or missing asset');
     const digest = createHash('sha256').update(await readFile(join(root, file.name))).digest('hex');
     if (digest !== file.sha256) throw new Error(`Checksum mismatch: ${file.name}`);
+    if (original) {
+      const name = publicName(original, platform, file.name);
+      await rename(join(root, file.name), join(root, name));
+      file.name = name;
+    }
     if (!file.name.endsWith('.sig')) assets.push({ ...file, platform });
   }
   if (platform.includes('-')) Object.assign(platforms, await updaterPlatforms(manifest.files, root, platform, `https://github.com/${repository}/releases/download/${tag}/`));
   if (platform === 'android' && manifest.files.filter(file => /\.apk$/.test(file.name) && file.size > 0).length !== 1) throw new Error('Expected one universal Android APK');
 }
 await writeFile(join(root, 'studio-updater.json'), JSON.stringify({ version, platforms }, null, 2));
+await writeFile(join(root, 'SHA256SUMS'), assets.map(file => `${file.sha256}  ${file.name}\n`).join(''));
+await writeFile(join(root, 'studio-release.json'), JSON.stringify({ schema: 1, version, tag, source: process.env.STUDIO_SOURCE, assets }, null, 2));
+if (original) {
+  replaceInitialRelease(original, root, assets);
+  process.exit(0);
+}
 const gh = args => execFileSync('gh', [...args, '--repo', repository], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const api = path => {
   try { return JSON.parse(execFileSync('gh', ['api', `repos/${repository}/${path}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })); }
@@ -50,10 +63,8 @@ if (release) {
   gh(['release', 'create', tag, '--verify-tag', '--target', 'main', '--title', `WonderShine Studio ${version}`, '--notes-file', notes, '--draft']);
   release = { isDraft: true };
 }
-await writeFile(join(root, 'SHA256SUMS'), assets.map(file => `${file.sha256}  ${file.name}\n`).join(''));
 // Incomplete runs may be retried; the completion marker must always be uploaded last.
 gh(['release', 'upload', tag, ...assets.map(file => join(root, file.name)), join(root, 'studio-updater.json'), join(root, 'SHA256SUMS'), '--clobber']);
-await writeFile(join(root, 'studio-release.json'), JSON.stringify({ schema: 1, version, tag, source: process.env.STUDIO_SOURCE, assets }, null, 2));
 gh(['release', 'edit', tag, '--title', `WonderShine Studio ${version}`, ...(release.isDraft ? ['--draft=false', '--latest=false'] : [])]);
 gh(['release', 'upload', tag, join(root, 'studio-release.json')]);
 console.log(`Published ${tag} with ${assets.length} assets`);
