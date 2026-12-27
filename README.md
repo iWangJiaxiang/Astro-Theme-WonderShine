@@ -31,6 +31,7 @@
 - 每种语言的文章和动态都能单独订阅。把 `/articles.xml` 发给只看长文的读者，`/rss.xml` 包含两者。
 - 译文和原稿保存在同一目录。文章、动态可以按话题归档，连续写作可以编成系列。
 - [GEO](docs/configuration.md#生成式引擎优化geo) 默认按语言生成 `llms.txt`、`llms-full.txt` 和可索引正文的 Markdown 版本。可在 Studio [单独设置 AI 索引推荐](docs/configuration.md#单独设置-ai-索引推荐)和[作者身份](docs/configuration.md#作者身份)。主题默认请求 GPTBot、ClaudeBot 和 CCBot 停止抓取，AI 搜索爬虫沿用通用规则。
+- 在 Studio 统一管理[社交媒体](docs/configuration.md#社交媒体)，侧栏、页脚 Logo 两侧和 GEO 各自排序。GEO 社交区默认关闭。部署后可从「GEO 管理」打开线上文件。
 - 站点默认生成静态页面，构建时处理图片尺寸和 AVIF、WebP 格式。配置、正文和图片都留在自己的仓库。
 
 ## 先运行示例

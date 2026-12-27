@@ -5,7 +5,7 @@ import { languageDestinations, localeHome, t, taxonomyUrl } from './locale';
 import { pageAt, pageRoutes } from './route-index';
 import { articleReferences, cover, documentAuthors, taxonomyName } from './queries';
 import { canIndex } from './robots';
-import { publicProfileUrl } from './site-config';
+import { socialDirectory, socialProfileUrl } from './social';
 import { pagePath, type Route } from './routes';
 import type { DataRecord, Site } from './types';
 
@@ -55,6 +55,12 @@ export function siteDescription(site: Site, lang: string, config: DataRecord): s
   return typeof config.description === 'string' ? config.description : '';
 }
 
+// Missing keeps the old about-page fallback. An explicit empty string hides it.
+export function authorBio(config: DataRecord): string | undefined {
+  const value = config.extra.site.author?.bio;
+  if (typeof value === 'string') return value.trim().replace(/\s+/g, ' ');
+}
+
 // The author has one identity across languages. Only link the profile if its
 // localized page is public and indexable, even when it has a custom path.
 export function siteAuthor(site: Site, lang: string, config: DataRecord) {
@@ -64,8 +70,12 @@ export function siteAuthor(site: Site, lang: string, config: DataRecord) {
   const alias = typeof settings.alternate_name === 'string' ? settings.alternate_name.trim() : '';
   const profile = pageRoutes(site).find(route => route.lang === lang && route.type === 'about' && canIndex(site, route));
   const profiles = new Set<string>();
-  for (const value of Array.isArray(settings.same_as) ? settings.same_as : []) {
-    const url = publicProfileUrl(value);
+  const directory = socialDirectory(config);
+  const accounts = directory
+    ? directory.links.filter(link => link?.author_profile === true).map(link => link.url)
+    : Array.isArray(settings.same_as) ? settings.same_as : [];
+  for (const value of accounts) {
+    const url = socialProfileUrl(value);
     if (url && indexableLink(site, url)) profiles.add(url.href);
   }
   return {
@@ -205,7 +215,7 @@ export function structuredDataForPage(site: Site, route: Route, config: DataReco
       dateModified: document?.updated,
       mainEntity: {
         ...author,
-        description: config.description,
+        description: (authorBio(config) ?? config.description) || undefined,
         image: absolute(siteSettings.author.avatar || siteSettings.logo),
       },
     };

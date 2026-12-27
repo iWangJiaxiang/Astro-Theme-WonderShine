@@ -47,10 +47,14 @@ import { useRef, useState, useLayoutEffect, Fragment } from 'react';
 import FormField from './FormField';
 import LoadingState from './LoadingState';
 import ValueEditor from './ValueEditor';
+import SocialLinksField from './SocialLinksField';
+import GeoOnlineLinks from './GeoOnlineLinks';
 import type { ThemeUpdateCheck, ThemeUpdateResult } from '../../shared/theme-update';
 import { notifyWorkspaceChanged } from '../workspace-events';
 type Props = {
   group: string;
+  siteUrl?: string;
+  onNavigate?(group: string): void;
   onBackAction?(action: PageBackAction | null): void;
   embedded?: boolean;
   singleGroup?: boolean;
@@ -132,6 +136,7 @@ export default function SettingsView(props: Props) {
     baseline: {} as Record<string, Json>,
     unresolvedItems: [] as ArticleSummary[],
     postItems: [] as ArticleSummary[],
+    onlineItems: [] as ArticleSummary[],
     links: [] as Choice[],
     relationsLoading: false,
     relationsError: '' as Message,
@@ -172,8 +177,8 @@ export default function SettingsView(props: Props) {
       ];
     },
     get fieldGroups() {
-      const fields = live.current.settings?.fields || [],
-        definitions = groupDefinitions[initialGroup] || [];
+      const fields = (live.current.settings?.fields || []).filter(field => !field.path.endsWith('.social.labels'));
+      const definitions = groupDefinitions[initialGroup] || [];
       const used = new Set<string>(),
         groups: {
           title: string;
@@ -276,6 +281,11 @@ export default function SettingsView(props: Props) {
     : undefined;
   const previousGeoPicks = useRef<Json[]>([]);
   function structuredControl(field: Field) {
+    if (field.path === 'extra.social' && snapshot.settings) {
+      return <SocialLinksField settings={snapshot.settings} values={snapshot.values} onChange={changes => {
+        if (canInteract()) update({ values: { ...live.current.values, ...changes } });
+      }} />;
+    }
     const value = live.current.values[field.path];
     function change(next: Json) {
       if (!canInteract()) return;
@@ -343,6 +353,8 @@ export default function SettingsView(props: Props) {
             path,
           }),
         );
+      } else if (isGeo && target.excludeMarkdown) {
+        notes.push(t('该页禁止抓取或没有可收录的正文 {path}', { path }));
       } else if (source !== target) {
         notes.push(
           t('{path} 将显示为「{title}」', {
@@ -419,6 +431,7 @@ export default function SettingsView(props: Props) {
       update({
         unresolvedItems: nextUnresolved,
         postItems: nextPosts,
+        onlineItems: isGeo ? items : [],
         links: nextLinks,
       });
     } catch (e) {
@@ -559,6 +572,7 @@ export default function SettingsView(props: Props) {
       paths: string[];
     }[]
   > = {
+    geo: [{ title: 'AI 索引推荐', paths: [geoRecommendationsPath] }],
     robots: [
       {
         title: '全站',
@@ -632,7 +646,7 @@ export default function SettingsView(props: Props) {
       },
       {
         title: '作者身份',
-        paths: ['author', 'extra.site.author.alternate_name', 'extra.site.author.same_as'],
+        paths: ['author', 'extra.site.author.alternate_name', 'extra.site.author.bio', 'extra.site.author.same_as'],
       },
       {
         title: '站点视觉',
@@ -960,6 +974,10 @@ export default function SettingsView(props: Props) {
         });
       }
       update({ baseline: submitted });
+      if (snapshot.settings?.social?.legacy && Object.hasOwn(input.changes, 'extra.social') && !result.branchPending) {
+        const settings = live.current.settings!;
+        update({ settings: { ...settings, social: { ...settings.social!, legacy: false } } });
+      }
       runtime.themeBranchRevision = result.themeBranchRevision;
       update({
         branchPending: result.branchPending === true,
@@ -1435,7 +1453,7 @@ export default function SettingsView(props: Props) {
           <div className="page-heading">
             <div>
               <Heading>{t(props.groupLabel || snapshot.settings.title)}</Heading>
-              {(initialGroup === 'robots' || isGeo) && <p className="muted small">{t(snapshot.settings.description)}</p>}
+              {(initialGroup === 'robots' || initialGroup === 'social' || isGeo) && <p className="muted small">{t(snapshot.settings.description)}</p>}
               {props.singleGroup && (
                 <p className="muted small">{t('同语言、同模板的页面共享设置，需单独保存。')}</p>
               )}
@@ -1553,6 +1571,14 @@ export default function SettingsView(props: Props) {
               </ErrorNotice>
             ) : null}
             <div className="settings-groups">
+              {props.onNavigate && (isGeo || ['social', 'site', 'robots'].includes(initialGroup)) && (
+                <div className="row geo-settings-nav">
+                  {isGeo && <Action onClick={() => props.onNavigate?.('site')}>{t('作者身份')}</Action>}
+                  {initialGroup !== 'social' && <Action onClick={() => props.onNavigate?.('social')}>{t('社交媒体')}</Action>}
+                  {isGeo && <Action onClick={() => props.onNavigate?.('robots')}>{t('抓取许可')}</Action>}
+                  {!isGeo && <Action onClick={() => props.onNavigate?.('geo')}>{t('GEO 管理')}</Action>}
+                </div>
+              )}
               {derived.fieldGroups.map((section, index) => (
                 <SettingsSection
                   key={section.title || index}
@@ -1634,6 +1660,8 @@ export default function SettingsView(props: Props) {
                   ) : null}
                 </SettingsSection>
               ))}
+              {isGeo && <GeoOnlineLinks siteUrl={props.siteUrl} languages={props.languages}
+                language={initialLanguage} items={snapshot.onlineItems} />}
             </div>
           </div>
           {props.embedded && exitControl()}

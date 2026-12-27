@@ -12,6 +12,8 @@ import type { PageBackAction } from './PageBackButton';
 
 type Props = {
   group: string;
+  siteUrl?: string;
+  onNavigate?(group: string): void;
   initialLanguages?: ContentLanguages;
   onDirty?(value: boolean): void;
   onSaved?(): void;
@@ -81,6 +83,8 @@ export default function LocalizedSettings(props: Props) {
     <SettingsView
       key={selected}
       group={props.group}
+      siteUrl={props.siteUrl}
+      onNavigate={props.onNavigate}
       languages={languages}
       language={languages.languages.length > 1 || props.group === 'activity' ? selected : undefined}
       initialMode={mode}

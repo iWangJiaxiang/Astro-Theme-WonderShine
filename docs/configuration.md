@@ -124,19 +124,57 @@ strict_content_links = true
 
 ### 作者身份
 
-在 Studio 的「站点管理 → 站点信息 → 作者身份」中维护站点作者。默认语言下的设置供所有语言共用。已有的 `author` 继续作为默认署名，别名和公开资料链接均可留空。手写配置时，把 `author` 放在 `config.toml` 顶层，将其余两项合并到已有的 `[extra.site.author]` 中。
+在 Studio 的「站点管理 → 站点信息 → 作者身份」中维护姓名、别名和个人简介。姓名和别名全站共用，个人简介可按语言填写。手写配置时，把 `author` 放在 `config.toml` 顶层，其他值合并到对应表中。
 
 ```toml
 author = "Alex"
 
 [extra.site.author]
 alternate_name = "阿历克斯"
-same_as = ["https://example.org/alex"]
+bio = "I write about photography and independent publishing."
+
+[extra.locale.zh-CN.site.author]
+bio = "分享摄影和独立写作的经验。"
 ```
 
 主题在关于页、本人署名的原创文章、动态和合集里复用同一个 `Person.@id`，例如 `https://blog.example.com/#person`。别名用于 `alternateName`，本人公开资料链接用于 `sameAs`。其他署名和转载不自动关联站点作者。关于页的链接只在对应语言允许收录该页时出现。
 
-这些信息也会出现在自动生成的 AI 目录和全文开头。只填写本人公开的 HTTP 或 HTTPS 地址，不要填写包含凭据或私人令牌的链接。主题不会自动把侧栏、页脚里的社交链接当成作者身份。关闭 GEO 后，网页结构化数据仍会使用这些公开资料。
+个人简介用于关于页、`ProfilePage.mainEntity.description` 和两份 LLMS 开头。站点 SEO 描述继续介绍网站。旧站未配置 `bio` 时保留关于页原有的描述回退。其他语言默认继承，明确写入 `bio = ""` 可隐藏，恢复继承会删除覆盖值。主题不改写文章或关于页正文。
+
+### 社交媒体
+
+在 Studio 的「站点管理 → 社交媒体」添加链接，或点击已有名称修改网址、图标和翻译。可选择侧栏资料卡、页脚 Logo 左侧、页脚 Logo 右侧及 GEO。按展示位置筛选后，用上下箭头调整该处的顺序。要从一处隐藏链接，取消对应位置即可。删除链接会同时移除各处引用和名称翻译。
+
+例如同一个 GitHub 主页出现在侧栏和页脚右侧，邮箱放在 Logo 左侧。在 `config.toml` 中每个地址只需写一次。
+
+```toml
+[extra.social]
+sidebar = ["github"]
+footer_left = ["mail"]
+footer_right = ["github"]
+geo = ["github"]
+
+[[extra.social.links]]
+id = "github"
+name = "GitHub"
+icon = "icon-github"
+url = "https://github.com/your-account"
+author_profile = true
+
+[[extra.social.links]]
+id = "mail"
+name = "Email"
+icon = "icon-envelope"
+url = "mailto:hello@example.org"
+
+[extra.locale.zh-CN.social.labels]
+mail = "邮箱"
+```
+
+- `id` 是各位置和翻译共用的标识。改名或换网址时保留它。清空某个列表会隐藏该处所有链接。`extra.footer.social_media.img_enable` 继续控制中央 Logo，下方的页脚菜单单独维护。
+- **在 GEO 中显示社交媒体**默认关闭。先选择要加入 GEO 的链接，再打开开关。主题只在 `llms.txt` 和 `llms-full.txt` 的简介后各列一次。无有效链接时整段省略。关闭保留选择，单篇 Markdown 不自动添加社交区。
+- **作者本人主页**只控制网页结构化数据中的 `Person.sameAs`。请确认账号归属，不要把订阅源、项目地址或分享短链当成本人主页。两个开关相互独立。关闭社交区不会移除网页图标、身份关联、手写文件和正文中已有的链接。
+- 邮箱和站内相对路径仅用于网页。社交区和作者主页需要公开的 HTTP(S) 网址。主题过滤带凭据的链接和禁止收录的站内页面。请勿填写私密地址或含访问令牌的链接。旧版配置的迁移见[升级说明](upgrading.md)。
 
 ## 生成式引擎优化（GEO）
 
@@ -147,6 +185,7 @@ GEO **默认开启**，旧站无需补配置。主题从已发布的页面生成
 ```toml
 [extra.geo]
 enable = true
+show_social_links = false
 ```
 
 | 入口 | 内容 |
@@ -159,7 +198,9 @@ enable = true
 
 ### 单独设置 AI 索引推荐
 
-在 Studio 的「站点管理 → AI 索引推荐」中选择语言，开启「单独选择 AI 索引推荐」。添加文章或合集章节后可调整顺序。关闭此项会重新使用该语言的首页手选列表。首页轮播和今日推荐不受影响。
+在 Studio 的「站点管理 → GEO 管理」中选择语言，开启「单独选择 AI 索引推荐」。添加文章或合集章节后可调整顺序。关闭此项会重新使用该语言的首页手选列表。首页轮播和今日推荐不受影响。
+
+从同一页可进入作者身份、社交媒体和抓取许可。**线上链接**按正式站点地址和当前语言提供目录、全文、关于页、单篇 Markdown、站点地图和抓取规则的打开与复制操作。单篇使用工作区已知的公开路径。Studio 不在本地拼装文件或后台探测线上内容。保存后请先部署再核对。当前工作区和线上版本可能不同，手写的同名文件也可能优先于自动输出。
 
 也可以编辑 `data.toml` 中的 `[geo]`。每个路径都相对于 `content/`，例如将章节排在欢迎文章之前。
 

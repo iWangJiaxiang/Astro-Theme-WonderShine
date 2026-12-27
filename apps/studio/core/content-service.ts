@@ -30,6 +30,7 @@ import { translationLocation } from '../shared/translation.js';
 import { contentLanguages, localeSectionWrites } from './content-locales.js';
 import { guardTermRemoval, prepareDocumentTerms } from './taxonomy-terms.js';
 import { settingsSource } from './localized-settings.js';
+import { prepareSocialChanges, socialSettings } from './social-settings.js';
 import { contentSummarySteps, createContentSummaryContext, readContentSummaryFacts } from './content-summary.js';
 
 const allSettingsSchemas = [...settingsSchemas, legacyAppearance, ...pageSettingsSchemas];
@@ -111,8 +112,10 @@ export class ContentService {
       }));
     }
     const localization = source.localization;
+    const values = valuesFrom(source.data);
+    const social = id === 'social' ? socialSettings(source.data, values) : undefined;
     return {
-      ...schema, fields: source.fields, file: source.path, values: valuesFrom(source.data), revision: source.revision,
+      ...schema, fields: source.fields, file: source.path, values, social, revision: source.revision,
       contentLanguages: id === 'site' && !language ? contentLanguages(source.data) : undefined,
       localization: localization && {
         defaultLanguage: localization.defaultLanguage,
@@ -127,7 +130,11 @@ export class ContentService {
     const schema = allSettingsSchemas.find(s => s.id === id);
     if (!schema) throw new StudioError(404, '未找到配置分组');
     const source = await settingsSource(this.repository, schema, language);
-    validateChanges(changes, source.fields);
+    // Clients with an old form may still submit same_as until the directory takes over.
+    const fields = id === 'site' && !source.localization
+      ? [...source.fields, { path: 'extra.site.author.same_as', kind: 'structured' as const, label: '作者公开资料链接', default: [] }]
+      : source.fields;
+    validateChanges(changes, fields);
     if (!Array.isArray(resetFields) || resetFields.some(path =>
       typeof path !== 'string' || !source.localization?.overrides.includes(path) || Object.hasOwn(changes, path))) {
       throw new StudioError(400, '只能恢复当前语言已独立配置且未同时修改的字段');
@@ -146,6 +153,10 @@ export class ContentService {
       if (error) throw new StudioError(400, error);
     }
     const mapped = Object.fromEntries(Object.entries(changes).map(([path, value]) => [source.mapPath(path), value]));
+    if (id === 'social') prepareSocialChanges(source.data, mapped);
+    if (Object.hasOwn(mapped, 'extra.site.author.same_as') && Array.isArray(getValue(source.data, 'extra.social.links'))) {
+      throw new StudioError(400, '请在社交媒体中管理作者本人主页。');
+    }
     let pinnedThemeVersion: string | null | undefined;
     let packages: RepositoryWrite[] = [];
     let dependencyHint: string | undefined;

@@ -42,8 +42,13 @@ export const Robots: Story = {
 };
 
 export const GeoRecommendations: Story = {
-  name: 'AI 索引推荐与语言覆盖',
-  render: () => <main className="main-content"><LocalizedSettings group="geo" /></main>,
+  name: 'GEO 管理与线上链接',
+  render: () => <main className="main-content"><LocalizedSettings group="geo" siteUrl="https://studio.example/" /></main>,
+};
+
+export const Social: Story = {
+  name: '社交媒体与页脚 Logo 两侧',
+  render: () => <main className="main-content"><SettingsView group="social" /></main>,
 };
 
 export const Activity: Story = {

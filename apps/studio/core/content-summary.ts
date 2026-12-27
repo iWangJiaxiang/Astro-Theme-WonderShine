@@ -19,7 +19,7 @@ export interface ContentSummaryFacts {
     references: ArticleReference[]; topics: string[]; draft: boolean; translationReady?: boolean;
     tags: string[]; categories: string[]; displayTags: string[]; layout?: string;
     link: { path?: string; slug?: string };
-    cover?: string; description: string; render: boolean; weight: number;
+    cover?: string; description: string; render: boolean; weight: number; excludeMarkdown?: boolean;
   };
 }
 
@@ -79,6 +79,7 @@ export function readContentSummaryFacts(file: { path: string; text: string }): C
       displayTags: stringValues(getValue(metadata, 'extra.tags')), layout: typeof metadata.layout === 'string' ? metadata.layout : undefined,
       link: { ...(typeof link.path === 'string' ? { path: link.path } : {}), ...(typeof link.slug === 'string' ? { slug: link.slug } : {}) },
       description: typeof metadata.description === 'string' ? metadata.description : '', render: metadata.render !== false,
+      ...((getValue(metadata, 'extra.allow_crawling') === false || (kind !== 'thread' && !body.trim())) && { excludeMarkdown: true }),
       weight: typeof metadata.weight === 'number' ? metadata.weight : 0,
     } };
   } catch {
@@ -120,6 +121,7 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
       ...(fields.translationReady && { translationReady: true }),
       tags: [...fields.tags], categories: [...fields.categories], displayTags: [...fields.displayTags], layout: fields.layout,
       ...(fields.cover ? { cover: fields.cover } : {}),
+      ...(fields.excludeMarkdown && { excludeMarkdown: true }),
       ...contentLink(path, fields.link, config), description: fields.description, render: fields.render, weight: fields.weight };
   } catch {
     let lang: string | undefined;

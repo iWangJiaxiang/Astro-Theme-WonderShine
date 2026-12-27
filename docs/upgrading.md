@@ -44,6 +44,10 @@ npm install --save-exact "@wondershine/theme@<主题版本>" "astro@<Astro版本
 
 升级后未设置 `geo.recommend_posts` 的站点仍沿用首页手选列表。[独立推荐](configuration.md#单独设置-ai-索引推荐)和[作者别名与公开资料](configuration.md#作者身份)均可选。自动生成的目录和全文会追加 WonderShine 技术栈说明。如果已有脚本解析全文，请按二级标题识别篇名，一级标题现在只用于站名。单篇正文标题层级也会自动调整，无需修改源文件。
 
+先升级主题，再用新版 Studio 管理[社交媒体](configuration.md#社交媒体)。打开设置或只修改简介不会迁移链接。未设置 `extra.social.links` 时，侧栏继续读取 `extra.sidebar.profile.socialMedia`，页脚读取 `extra.footer.social_media.left` 和 `right`。旧站已有的 `extra.site.author.same_as` 在未指定社交开关时仍显示于作者行。设置 `extra.geo.show_social_links = false` 可关闭自动添加的外链。
+
+首次修改并保存链接时，Studio 按网址合并，保留各位置的顺序、显示差异和旧字段。只有原来明确填写的本人主页会预选进入 GEO，网站图标和主题自带的示例不会自动公开。新列表接管后，即使写入 `links = []` 也不会重新显示旧链接。旧版针对某种语言单独设置的网页位置继续优先，确认网址后可删除对应的旧语言覆盖。回退版本前要核对保留的旧字段，它们不会跟着新表更新。
+
 升级后逐项核对以下内容。
 
 - 首页、文章、关于页、系列，以及已有历史 URL 和标题锚点。

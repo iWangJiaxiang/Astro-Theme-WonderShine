@@ -8,6 +8,8 @@ start_year = "2026"
 
 [extra.site.author]
 alternate_name = ""
+# Omit bio to keep the existing about-page description on older sites.
+# bio = "A short introduction."
 same_as = []
 avatar = "/img/avatar.svg"
 about_image = "/img/default-cover.svg"
@@ -18,6 +20,8 @@ katex = true
 
 [extra.geo]
 enable = true
+# The default is off. Leave unset here so old same_as profiles keep their byline.
+# show_social_links = false
 
 [extra.robots]
 block_ai_training = true
@@ -175,6 +179,7 @@ profile_style = "one"
 background_img = "/img/default-cover.svg"
 profile_desc = "A space for your ideas."
 
+# Legacy fallback only. An explicit extra.social.links list replaces the website defaults.
 [[extra.sidebar.profile.socialMedia]]
 icon = "icon-github"
 name = "GitHub"

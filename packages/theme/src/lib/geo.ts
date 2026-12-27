@@ -9,7 +9,8 @@ import { byDate } from './queries';
 import { canIndex } from './robots';
 import { pageRoutes } from './route-index';
 import { archiveRoot, type Route } from './routes';
-import { pageMetadata, siteAuthor, siteDescription } from './seo';
+import { authorBio, indexableLink, pageMetadata, siteAuthor, siteDescription } from './seo';
+import { orderedSocialLinks, socialDirectory, socialProfileUrl } from './social';
 import type { DataRecord, Document, Site } from './types';
 
 interface Entry {
@@ -122,11 +123,34 @@ export function geoFiles(site: Site): Map<string, string> {
     const description = siteDescription(site, lang, config);
     if (description) intro.push('> ' + markdownText(description));
     const author = siteAuthor(site, lang, config);
+    const directory = socialDirectory(config);
+    const showSocial = config.extra.geo?.show_social_links;
+    const socialLinks = new Map<string, string>();
     if (author) {
       const name = author.alternateName ? author.name + ' (' + author.alternateName + ')' : author.name;
       const identity = author.url ? link(name, author.url) : markdownText(name);
-      const profiles = author.sameAs?.map(url => link(new URL(url).hostname, url)) ?? [];
-      intro.push([translate('geo_author'), identity, ...profiles].join(' '));
+      const byline = [translate('geo_author'), identity];
+      if (!directory && showSocial === undefined) {
+        for (const url of author.sameAs ?? []) byline.push(link(new URL(url).hostname, url));
+      }
+      intro.push(byline.join(' '));
+      const bio = authorBio(config);
+      if (bio) intro.push(translate('geo_bio') + ' ' + markdownText(bio));
+    }
+    if (showSocial === true) {
+      const selected = directory ? orderedSocialLinks(directory, 'geo') : [];
+      for (const item of selected) {
+        const url = socialProfileUrl(item.url);
+        if (!url || !indexableLink(site, url) || socialLinks.has(url.href)) continue;
+        socialLinks.set(url.href, item.name.trim() || url.hostname);
+      }
+      if (!directory) {
+        for (const url of author?.sameAs ?? []) socialLinks.set(url, new URL(url).hostname);
+      }
+      if (socialLinks.size) {
+        const items = Array.from(socialLinks, ([url, name]) => '- ' + link(name, url));
+        intro.push('**' + translate('geo_social') + '**', items.join('\n'));
+      }
     }
     const theme = markdownLink('WonderShine', 'https://github.com/iWangJiaxiang/WonderShine');
     const footer = translate('geo_stack').replace('{theme}', theme);

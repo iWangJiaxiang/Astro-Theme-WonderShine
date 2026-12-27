@@ -3,6 +3,7 @@ import { parse } from 'smol-toml';
 import type { FileSnapshot, SettingsSchema } from '../shared/types.js';
 import { getValue } from './content.js';
 import { threadLanguages } from './threads.js';
+import { socialLabelFields } from './social-settings.js';
 import type { Repository, WriteGuard } from '../shared/repository.js';
 import { StudioError } from './errors.js';
 import { localizedSettings, mergeData } from '../../../packages/theme/src/lib/site-config.js';
@@ -10,9 +11,9 @@ import { localizedSettings, mergeData } from '../../../packages/theme/src/lib/si
 const parseFile = (file: FileSnapshot | null): Record<string, unknown> => file ? file.path.endsWith('.json') ? JSON.parse(file.text) : parse(file.text) : {};
 
 export async function settingsSource(repository: Repository, schema: SettingsSchema, language?: string) {
-  const fields = schema.fields;
   const base = await repository.read(schema.file);
   const baseData = parseFile(base);
+  const fields = schema.id === 'social' ? [...schema.fields, ...socialLabelFields(baseData)] : schema.fields;
   const config = language ? schema.file === 'config.toml' ? base : await repository.read('config.toml') : null;
   const languages = threadLanguages(config ? parse(config.text) : {});
   if (language && (!/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(language) || !languages.languages.includes(language))) throw new StudioError(400, '目标语言未在站点中配置');
@@ -36,7 +37,7 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
   const path = schema.file === 'config.toml' ? schema.file : schema.file === 'data.toml' ? `data.${language}.toml` : `public/data/friends.${language}.json`;
   const file = path === schema.file ? base : await repository.read(path);
   const localizedFields = schema.id === 'site'
-    ? fields.filter(field => ['title', 'description', 'extra.site.seo'].includes(field.path))
+    ? fields.filter(field => ['title', 'description', 'extra.site.seo', 'extra.site.author.bio'].includes(field.path))
     : fields;
   function mapPath(field: string) {
     if (schema.file !== 'config.toml') return field;

@@ -1,6 +1,8 @@
 [zh]
 geo_index = "AI 索引"
 geo_author = "作者"
+geo_bio = "作者简介"
+geo_social = "社交媒体"
 geo_source = "原文"
 geo_published = "发布于"
 geo_navigation = "站点导航"
@@ -280,6 +282,8 @@ language_home_fallback = "暂无译文，前往该语言首页"
 [en]
 geo_index = "AI index"
 geo_author = "Author"
+geo_bio = "Author bio"
+geo_social = "Social links"
 geo_source = "Source"
 geo_published = "Published"
 geo_navigation = "Site navigation"

@@ -10,7 +10,7 @@ export const navigation = [
     wechat: '公众号页', navigation: '导航与页脚', sidebar: '侧栏与归档', post: '文章布局',
   } },
   { title: '站点设置', icon: 'globe', items: {
-    site: '基本信息与语言', identity: '品牌与作者', style: '博客外观', robots: '搜索收录', geo: 'AI 索引推荐',
+    site: '基本信息与语言', identity: '品牌与作者', social: '社交媒体', style: '博客外观', robots: '搜索收录', geo: 'AI 索引推荐',
     feeds: '订阅与分发', integrations: '搜索、评论与统计', tools: '阅读工具',
   } },
   { title: '发布与维护', icon: 'sync', items: {
@@ -33,10 +33,10 @@ export const destinations = navigation.flatMap(group =>
 export function settingsDestination(group: string, path: string): Destination {
   if (path.startsWith('extra.feed.')) return 'feeds';
   if (path === 'extra.site.author.about_image') return 'about';
-  if (path === 'author' || /^extra\.site\.(author\.(avatar|alternate_name|same_as)|logo|favicon|default_cover)$/.test(path)) return 'identity';
+  if (path === 'author' || /^extra\.site\.(author\.(avatar|alternate_name|bio|same_as)|logo|favicon|default_cover)$/.test(path)) return 'identity';
   if (path.startsWith('extra.theme.')) return 'version';
   switch (group) {
-    case 'site': case 'robots': case 'geo': case 'navigation': case 'taxonomies': case 'activity':
+    case 'site': case 'social': case 'robots': case 'geo': case 'navigation': case 'taxonomies': case 'activity':
     case 'recommendations': case 'about': case 'friends': return group;
     case 'theme': return 'style';
     case 'page-about-profile': case 'page-about-skills': case 'page-about-reward': return 'about';

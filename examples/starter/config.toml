@@ -28,11 +28,30 @@ enable = true
 # Publish llms.txt, llms-full.txt and Markdown versions of indexable content.
 [extra.geo]
 enable = true
+show_social_links = false
 
 # Optional public identity shared by the AI index and structured data.
 [extra.site.author]
 alternate_name = ""
-same_as = []
+# bio = "A short introduction."
+
+# [extra.locale.zh-CN.site.author]
+# bio = "个人简介"
+
+# Manage these positions in Studio. Remove links = [] before adding [[extra.social.links]].
+[extra.social]
+sidebar = []
+footer_left = []
+footer_right = []
+geo = []
+links = []
+
+# [[extra.social.links]]
+# id = "profile"
+# name = "GitHub"
+# url = "https://github.com/your-account"
+# icon = "icon-github"
+# author_profile = true
 
 # Ask training crawlers to stay off the site. AI search follows the general rules.
 [extra.robots]
