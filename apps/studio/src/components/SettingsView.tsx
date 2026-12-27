@@ -303,7 +303,7 @@ export default function SettingsView(props: Props) {
             name={field.path}
             label={t(field.label)}
             sprite={String(live.current.values['skill.svg_sprite'] || '')}
-            onChange={change}
+            onChange={(items) => change(items)}
           />
         )}
       </div>
@@ -794,6 +794,7 @@ export default function SettingsView(props: Props) {
       if (!current()) return;
       const result = await api<Settings>(endpoint);
       if (!current()) return;
+      previousGeoPicks.current = [];
       let nextModes: Record<string, boolean> = {};
       let nextValues = structuredClone(result.values),
         nextBaseline = structuredClone(result.values),
