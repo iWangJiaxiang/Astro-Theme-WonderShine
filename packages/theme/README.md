@@ -4,7 +4,7 @@ Astro theme Integration for articles, threads, topics and multilingual publishin
 
 Use `wondershine()` in `astro.config.mjs`. The consumer owns `config.toml`, `data*.toml`, `content/`, `public/`, and optional `compatibility/heading-aliases.json`. Theme defaults, locales and assets are loaded from this package.
 
-[Generative engine optimization (GEO)](https://github.com/iWangJiaxiang/WonderShine/blob/main/docs/configuration.md#生成式引擎优化geo) is on by default. Each language gets `llms.txt` and `llms-full.txt`. Indexable content pages link to a Markdown version at their canonical path followed by `index.md`. Set `enable = false` under `[extra.geo]` to disable these files.
+[Generative engine optimization (GEO)](https://github.com/iWangJiaxiang/WonderShine/blob/main/docs/configuration.md#生成式引擎优化geo) is on by default. The ARD manifest at `/.well-known/ard.json` lists each language's `llms.txt` and `llms-full.txt` and the sitemap. Indexable content pages link to a Markdown version at their canonical path followed by `index.md`. Set `enable = false` under `[extra.geo]` to disable these files.
 
 By default, `robots.txt` asks GPTBot, ClaudeBot and CCBot to avoid the entire site. AI search crawlers follow the general rules. This policy is independent of GEO. Set `block_ai_training = false` under `[extra.robots]` to apply the general rules to these three crawlers as well.
 

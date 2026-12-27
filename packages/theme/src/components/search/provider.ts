@@ -53,24 +53,41 @@ export function normalizePage(payload: unknown, engine: string, query: string, p
   return { items, page, pages: count(engine === 'algolia' ? data.nbPages : data.totalPages), total: count(engine === 'algolia' ? data.nbHits : data.totalHits) };
 }
 
+/** Only advertise search when the browser can construct a request. */
+export function searchEndpoint(config: SearchConfig) {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (config.engine === 'meilisearch') {
+    const { host, apiKey, indexName } = config.meilisearch || {};
+    if (!host || !indexName) return;
+    let endpoint: URL;
+    try {
+      endpoint = new URL(host);
+    } catch {
+      return;
+    }
+    if (!['https:', 'http:'].includes(endpoint.protocol) || endpoint.username || endpoint.password) return;
+    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+    const url = `${host.replace(/\/$/, '')}/indexes/${encodeURIComponent(indexName)}/search`;
+    return { url, headers };
+  }
+  if (config.engine === 'algolia') {
+    const { appId, apiKey, indexName } = config.algolia || {};
+    if (!appId || !/^[a-z0-9-]+$/i.test(appId) || !apiKey || !indexName) return;
+    headers['X-Algolia-Application-Id'] = appId;
+    headers['X-Algolia-API-Key'] = apiKey;
+    const url = `https://${appId}-dsn.algolia.net/1/indexes/${encodeURIComponent(indexName)}/query`;
+    return { url, headers };
+  }
+}
+
 export function createProvider(config: SearchConfig, siteURL: string, request: typeof fetch = fetch): SearchProvider {
+  const endpoint = searchEndpoint(config);
   return async (query, page, signal) => {
-    let url: string, headers: Record<string, string>, body: RecordData;
-    if (config.engine === 'meilisearch') {
-      const {host, apiKey, indexName} = config.meilisearch || {};
-      if (!host || !indexName) throw new Error('Search is not configured');
-      const endpoint = new URL(host);
-      if (!['https:', 'http:'].includes(endpoint.protocol)) throw new Error('Invalid search host');
-      url = `${host.replace(/\/$/, '')}/indexes/${encodeURIComponent(indexName)}/search`;
-      headers = {'Content-Type': 'application/json', ...(apiKey ? {Authorization: `Bearer ${apiKey}`} : {})};
-      body = {q: query, page: page + 1, hitsPerPage: 6};
-    } else if (config.engine === 'algolia') {
-      const {appId, apiKey, indexName} = config.algolia || {};
-      if (!appId || !/^[a-z0-9-]+$/i.test(appId) || !apiKey || !indexName) throw new Error('Search is not configured');
-      url = `https://${appId}-dsn.algolia.net/1/indexes/${encodeURIComponent(indexName)}/query`;
-      headers = {'Content-Type': 'application/json', 'X-Algolia-Application-Id': appId, 'X-Algolia-API-Key': apiKey};
-      body = {query, page, hitsPerPage: 6};
-    } else { throw new Error('Unsupported search provider'); }
+    if (!endpoint) throw new Error('Search is not configured');
+    const { url, headers } = endpoint;
+    const body = config.engine === 'meilisearch'
+      ? { q: query, page: page + 1, hitsPerPage: 6 }
+      : { query, page, hitsPerPage: 6 };
     const response = await request(url, {method: 'POST', headers, body: JSON.stringify(body), signal});
     if (!response.ok) throw new Error(`Search request failed (${response.status})`);
     return normalizePage(await response.json(), config.engine, query, page, siteURL);

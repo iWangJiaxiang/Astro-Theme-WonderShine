@@ -2,17 +2,34 @@
 import {pageNumbers} from './home/data';
 import {t,localizeConfig} from '../lib/locale';
 import {pagePath} from '../lib/routes';
-const {page=1, pages=1, base='/', paginatePath='page', lang='zh-CN', site, type} = Astro.props;
-const above=site?localizeConfig(site,lang).extra.top.above:{};
-const anchor=type==='index'&&(above.enable_above??above.enable)?'#recent-posts':'';
-const href=(number:number)=>pagePath(base, number, paginatePath) + anchor;
-const tr=(key:string)=>t(key,lang,site);
+const { page = 1, pages = 1, base = '/', paginatePath = 'page', lang = 'zh-CN', site, type } = Astro.props;
+const above = site ? localizeConfig(site, lang).extra.top.above : {};
+const anchor = type === 'index' && (above?.enable_above ?? above?.enable) ? '#recent-posts' : '';
+const href = (number: number) => pagePath(base, number, paginatePath) + anchor;
+const tr = (key: string) => t(key, lang, site);
+const pageDescription = tr('jump_page_number').replace('{pages}', String(pages));
 ---
-{pages>1&&<nav id="pagination" aria-label={tr('jump_page')}><div class="pagination">
-  {pageNumbers(page,pages).map(number=>number==='…'?<span class="space">…</span>:number===page?<span class="page-number current" aria-current="page">{number}</span>:<a class="page-number" href={href(number)}>{number}</a>)}
-  {page>1&&<a class="extend prev" href={href(page-1)} rel="prev"><i class="icon-chevron-left fa-fw"/><div class="pagination_tips_prev">{tr('previous')}</div></a>}
-  {page<pages&&<a class="extend next" href={href(page+1)} rel="next"><div class="pagination_tips_next">{tr('next')}</div><i class="icon-chevron-right fa-fw"/></a>}
-  <form hidden class="toPageGroup" data-page-jump data-base={base} data-suffix={paginatePath} data-pages={pages} data-anchor={anchor}><input id="toPageText" name="page" type="number" required min="1" max={pages} inputmode="numeric" aria-label={tr('jump_page')} title={tr('jump_page')}/><button type="submit" id="toPageButton" aria-label={tr('jump_page')}><i class="icon-angles-right"/></button></form>
+{pages > 1 && <nav id="pagination" aria-label={tr('jump_page')}><div class="pagination">
+  {pageNumbers(page, pages).map(number => {
+    if (number === '…') return <span class="space" aria-hidden="true">…</span>;
+    if (number === page) return <span class="page-number current" aria-current="page">{number}</span>;
+    const label = tr('page_number').replace('{number}', String(number));
+    return <a class="page-number" href={href(number)} aria-label={label}>{number}</a>;
+  })}
+  {page > 1 && <a class="extend prev" href={href(page - 1)} rel="prev" aria-label={tr('previous')}>
+    <i class="icon-chevron-left fa-fw" aria-hidden="true"/><div class="pagination_tips_prev">{tr('previous')}</div>
+  </a>}
+  {page < pages && <a class="extend next" href={href(page + 1)} rel="next" aria-label={tr('next')}>
+    <div class="pagination_tips_next">{tr('next')}</div><i class="icon-chevron-right fa-fw" aria-hidden="true"/>
+  </a>}
+  <form hidden class="toPageGroup" data-page-jump data-base={base} data-suffix={paginatePath}
+        data-pages={pages} data-anchor={anchor} toolname="go_to_page" tooldescription={tr('jump_page_tool')} toolautosubmit>
+    <input id="toPageText" name="page" type="number" required min="1" max={pages} inputmode="numeric"
+           aria-label={pageDescription} title={tr('jump_page')} toolparamdescription={pageDescription}/>
+    <button type="submit" id="toPageButton" aria-label={tr('jump_page')}>
+      <i class="icon-angles-right" aria-hidden="true"/>
+    </button>
+  </form>
 </div></nav>}
 <script>
   import {navigate} from 'astro:transitions/client';
@@ -25,10 +42,18 @@ const tr=(key:string)=>t(key,lang,site);
         event.preventDefault();
         const page = Number(new FormData(form).get('page'));
         const maximum = Number(form.dataset.pages);
-        if (!Number.isInteger(page) || page < 1 || page > maximum) return;
+        if (!Number.isInteger(page) || page < 1 || page > maximum) {
+          if (event.agentInvoked) {
+            event.respondWith?.(Promise.resolve({ error: 'invalid_page', maximum }));
+          }
+          return;
+        }
         const base = form.dataset.base!;
         const path = page === 1 ? base : `${base}${form.dataset.suffix}/${page}/`;
-        void navigate(path + (form.dataset.anchor || ''));
+        const destination = path + (form.dataset.anchor || '');
+        // Report the destination before Astro swaps out the form.
+        if (event.agentInvoked) event.respondWith?.(Promise.resolve({ page, url: destination }));
+        void navigate(destination);
       });
       form.hidden = false;
     }

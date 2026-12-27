@@ -14,7 +14,7 @@ import {browserConfig} from '../components/shell/config';
 import {localizeConfig,localeHome,t} from '../lib/locale';
 import {discoveryFilenames,feedFilenames,siteFeedFilenames} from '../lib/feed-config';
 import {sectionFeedFilenames} from '../lib/feeds';
-import {geoIndexPath, markdownPath} from '../lib/geo-paths';
+import {ardManifestPath, geoIndexPath, markdownPath} from '../lib/geo-paths';
 import {articleListPath, citingThreads, hasMathMarkup} from '../lib/queries';
 import {pageAt} from '../lib/route-index';
 import {canIndex} from '../lib/robots';
@@ -39,6 +39,7 @@ const metadata = pageMetadata(site, route, config, Astro.props.description);
 const {pageTitle, heading, canonical, description, image, authors, isPosting, tags, categories} = metadata;
 const indexable = pageType !== '404' && canIndex(site, route);
 const geoIndex = indexable && geoIndexPath(site, lang);
+const ardManifest = indexable && ardManifestPath(site);
 const markdown = indexable && markdownPath(site, route);
 const structuredData = indexable ? structuredDataForPage(site, route, config, metadata) : undefined;
 const alternates = indexable ? searchAlternates(site, route) : [];
@@ -93,6 +94,7 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   {authors.map(name => <meta name="author" content={name}/>)}
   <meta name="theme-color" content={e.style.theme_light_skin}/>
   <link rel="canonical" href={canonical}/>
+  {ardManifest && <link rel="ard" href={ardManifest}/>}
   {markdown && <link rel="alternate" type="text/markdown" href={new URL(markdown, canonical).href}/>}
   <meta property="og:type" content={isPosting ? 'article' : 'website'}/>
   <meta property="og:title" content={heading}/>

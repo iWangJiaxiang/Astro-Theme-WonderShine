@@ -35,6 +35,20 @@ async function run(args) {
   current = undefined;
 }
 const metricIds = ['first-contentful-paint', 'largest-contentful-paint', 'total-blocking-time', 'cumulative-layout-shift', 'speed-index'];
+
+function agenticBrowsingSummary(report) {
+  const category = report.categories['agentic-browsing'];
+  const audits = category.auditRefs.map(({ id, weight }) => {
+    const audit = report.audits[id];
+    return { id, weight, score: audit.score, mode: audit.scoreDisplayMode, display: audit.displayValue };
+  });
+  // Lighthouse zeroes the weight of informative and inapplicable checks.
+  // Its fraction display counts scores of 0.9 or higher as passes.
+  const applicable = audits.filter(audit => audit.weight > 0);
+  const passed = applicable.filter(audit => audit.score >= 0.9);
+  return { fraction: `${passed.length}/${applicable.length}`, audits };
+}
+
 const results = [];
 try {
   if (process.env.AUDIT_ANALYTICS === 'on') collector = await startUmamiFixture();
@@ -64,7 +78,7 @@ try {
       const basename = path.join(output, `${name}-${repeat}`);
       console.log(`Audit ${device} ${route}, run ${repeat}/3`);
       await run([origin + route, '--output=json', '--output=html', `--output-path=${basename}`,
-        '--only-categories=performance,accessibility,best-practices,seo', '--chrome-flags=--headless --disable-dev-shm-usage',
+        '--only-categories=performance,accessibility,best-practices,seo,agentic-browsing', '--chrome-flags=--headless --disable-dev-shm-usage',
         '--quiet', ...(device === 'desktop' ? ['--preset=desktop'] : [])]);
       const report = JSON.parse(await readFile(basename + '.report.json', 'utf8'));
       if (collector && !collector.visits.slice(visitCount).includes(route)) throw new Error('Missing Umami PV for ' + route);
@@ -72,6 +86,7 @@ try {
       const categories = Object.fromEntries(Object.entries(report.categories).map(([key, value]) => [key, value.score === null ? null : Math.round(value.score * 100)]));
       if (Object.values(categories).some(value => value === null)) throw new Error(`Incomplete categories for ${name}`);
       runs.push({ file: path.basename(basename) + '.report.html', categories,
+        agenticBrowsing: agenticBrowsingSummary(report),
         lighthouseVersion: report.lighthouseVersion, userAgent: report.userAgent, configSettings: report.configSettings,
         metrics: Object.fromEntries(metricIds.map(id => [id, { value: report.audits[id]?.numericValue, display: report.audits[id]?.displayValue }])),
         findings: Object.values(report.audits).filter(audit => audit.score !== null && audit.score < 1).map(audit => ({
@@ -86,8 +101,22 @@ try {
     await writeFile(path.join(output, 'summary.json'), JSON.stringify({ source: process.env.GITHUB_SHA, device, fixture,
       limitations: description + ' Default Lighthouse simulated throttling. Three fresh Chrome runs; representative is median performance score.', results }, null, 2));
   }
-  const rows = results.map(({ name, performanceRange, representative: run }) => `| ${name} | ${run.categories.performance} (${performanceRange.join('–')}) | ${run.categories.accessibility} | ${run.categories['best-practices']} | ${run.categories.seo} | ${run.metrics['largest-contentful-paint'].display} | ${run.metrics['total-blocking-time'].display} | ${run.metrics['cumulative-layout-shift'].display} |`);
-  await writeFile(path.join(output, 'summary.md'), `# Lighthouse ${device}\n\n${description} Median performance run of three.\n\n| Page | Performance (range) | Accessibility | Best practices | SEO | LCP | TBT | CLS |\n|---|---:|---:|---:|---:|---:|---:|---:|\n${rows.join('\n')}\n`);
+  const rows = results.map(({ name, performanceRange, representative: run }) => {
+    const cells = [
+      name, `${run.categories.performance} (${performanceRange.join('–')})`,
+      run.categories.accessibility, run.categories['best-practices'], run.categories.seo,
+      run.agenticBrowsing.fraction, run.metrics['largest-contentful-paint'].display,
+      run.metrics['total-blocking-time'].display, run.metrics['cumulative-layout-shift'].display,
+    ];
+    return `| ${cells.join(' | ')} |`;
+  });
+  await writeFile(path.join(output, 'summary.md'), [
+    `# Lighthouse ${device}`, '',
+    `${description} Median performance run of three. Agentic Browsing shows passed/applicable checks.`, '',
+    '| Page | Performance (range) | Accessibility | Best practices | SEO | Agentic Browsing | LCP | TBT | CLS |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ...rows, '',
+  ].join('\n'));
 } finally {
   collector?.server.close();
   current?.kill('SIGTERM');

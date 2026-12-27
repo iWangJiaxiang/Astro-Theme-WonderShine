@@ -4,10 +4,20 @@ import { pageAt, pageRoutes } from './route-index';
 import type { Route } from './routes';
 import type { Site } from './types';
 
+export const ardPath = '/.well-known/ard.json';
+
 export function geoEnabled(site: Site): boolean {
   // A new server can still be reading a revision published before GEO existed.
   if (site.publication) return site.publication.hasGeo === true;
   return site.config.extra?.geo?.enable !== false && site.config.extra?.robots?.allow !== false;
+}
+
+export function ardManifestPath(site: Site): string | undefined {
+  // An older publication may have llms.txt but no discovery manifest.
+  if (site.publication) return site.publication.ardManifest;
+  if (!geoEnabled(site) || pageAt(site, ardPath)) return;
+  // ARD identifiers require a domain as their publisher.
+  if (/^[a-z0-9.-]+$/i.test(new URL(site.config.base_url).hostname)) return ardPath;
 }
 
 export function geoIndexPath(site: Site, lang: string): string | undefined {

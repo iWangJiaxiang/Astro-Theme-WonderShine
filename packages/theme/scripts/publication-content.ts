@@ -4,7 +4,7 @@ import path from 'node:path';
 import { parse } from 'smol-toml';
 import { readSiteIndex, renderSite } from '../src/lib/content';
 import { readFriends } from '../src/lib/friends';
-import { geoEnabled } from '../src/lib/geo-paths';
+import { ardManifestPath, geoEnabled } from '../src/lib/geo-paths';
 import { renderMarkdown } from '../src/lib/markdown';
 import { themePath } from '../src/lib/theme-paths';
 import type { Site } from '../src/lib/types';
@@ -70,7 +70,8 @@ export async function publicContent(root: string) {
 
 export async function publicationSettings(site: Site) {
   const publication: NonNullable<Site['publication']> = {
-    hasGeo: geoEnabled(site), catalogs: {}, customCatalogs: {}, friends: {},
+    hasGeo: geoEnabled(site), ardManifest: ardManifestPath(site),
+    catalogs: {}, customCatalogs: {}, friends: {},
   };
   const paths = site.config.extra.i18n ?? {};
   for (const kind of ['theme', 'activity']) {
