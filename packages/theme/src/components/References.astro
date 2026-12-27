@@ -25,7 +25,8 @@ const visibleCount = citedArticle ? 2 : references.length;
 const remaining = references.slice(visibleCount);
 ---
 {references.length > 0 && (
-  <div class:list={['article-references', { 'compact-references': compact }]} role="group" aria-label={t('references', lang, site)}>
+  <div class:list={['article-references', { 'compact-references': compact }]}
+       role="group" aria-label={t('references', lang, site)}>
     {references.slice(0, visibleCount).map(reference => (
       <ReferenceLink site={site} lang={lang} reference={reference} compact={compact}/>
     ))}

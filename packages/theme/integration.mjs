@@ -87,6 +87,7 @@ export default function wondershine(options = {}) {
       const routes = server ? [['/[...path]', 'server.astro']] : [
         ['/[...path]', '[...path].astro'], ['/[...feed].xml', '[...feed].xml.ts'],
         ['/[...geo].txt', '[...geo].txt.ts'], ['/[...geo].md', '[...geo].md.ts'],
+        ['/.well-known/[geo].json', '[geo].json.ts'],
         ['/[...alias].html', '[...alias].html.ts'], ['/sitemap.xml', 'sitemap.xml.ts'],
         ['/robots.txt', 'robots.txt.ts'], ['/robot.txt', 'robot.txt.ts'], ['/404', '404.astro']];
       for (const [pattern, component] of routes) {

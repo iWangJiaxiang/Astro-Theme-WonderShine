@@ -69,6 +69,7 @@ export interface Site {
   /** Only present on a published, immutable content revision. */
   publication?: {
     hasGeo?: boolean;
+    ardManifest?: string;
     catalogs: Record<string, DataRecord>;
     customCatalogs?: Record<string, DataRecord>;
     friends: Record<string, { path: string; groups: DataRecord[] }>;
