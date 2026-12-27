@@ -1,6 +1,9 @@
 ; Keep Tauri's install directory, uninstall key and AppUserModelID stable.
 ; Only rename a shortcut when it points to this installation and the destination is free.
 !define STUDIO_CHINESE_NAME "奇光Studio"
+; Tauri inserts the finish page before MUI_LANGUAGE defines its constants.
+!define STUDIO_LANG_ZH_CN 2052
+!define STUDIO_LANG_ZH_TW 1028
 
 !macro RenameStudioShortcut folder previous next
   ${If} ${FileExists} "${folder}\${previous}.lnk"
@@ -28,8 +31,8 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  ${If} $LANGUAGE = ${LANG_SIMPCHINESE}
-  ${OrIf} $LANGUAGE = ${LANG_TRADCHINESE}
+  ${If} $LANGUAGE = ${STUDIO_LANG_ZH_CN}
+  ${OrIf} $LANGUAGE = ${STUDIO_LANG_ZH_TW}
     WriteRegStr SHCTX "${UNINSTKEY}" "DisplayName" "${STUDIO_CHINESE_NAME}"
     !insertmacro RenameStudioShortcut "$SMPROGRAMS" "${PRODUCTNAME}" "${STUDIO_CHINESE_NAME}"
     !insertmacro RenameStudioShortcut "$DESKTOP" "${PRODUCTNAME}" "${STUDIO_CHINESE_NAME}"
@@ -42,8 +45,8 @@
   Function CreateStudioDesktopShortcut
     !insertmacro RenameStudioShortcut "$DESKTOP" "${STUDIO_CHINESE_NAME}" "${PRODUCTNAME}"
     Call CreateOrUpdateDesktopShortcut
-    ${If} $LANGUAGE = ${LANG_SIMPCHINESE}
-    ${OrIf} $LANGUAGE = ${LANG_TRADCHINESE}
+    ${If} $LANGUAGE = ${STUDIO_LANG_ZH_CN}
+    ${OrIf} $LANGUAGE = ${STUDIO_LANG_ZH_TW}
       !insertmacro RenameStudioShortcut "$DESKTOP" "${PRODUCTNAME}" "${STUDIO_CHINESE_NAME}"
     ${EndIf}
   FunctionEnd

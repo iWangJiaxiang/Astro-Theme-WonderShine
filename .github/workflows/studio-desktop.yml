@@ -102,6 +102,38 @@ jobs:
       - run: node apps/studio/scripts/release/collect.mjs
         env:
           STUDIO_BUNDLE_DIR: apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle
+      - name: Verify Windows shortcuts and installed names in both languages
+        if: matrix.platform == 'windows-x64' && env.STUDIO_RELEASE != 'true'
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $programs = [Environment]::GetFolderPath('Programs')
+          $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+          $registry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\WonderShine Studio'
+          function Confirm-StudioInstallation($installer, $expectedName) {
+            $process = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "Installation failed with $($process.ExitCode)" }
+            $displayName = Get-ItemPropertyValue -Path $registry -Name DisplayName
+            if ($displayName -ne $expectedName) { throw "Unexpected installed name: $displayName" }
+            foreach ($directory in @($programs, $desktop)) {
+              $shortcut = Join-Path $directory "$expectedName.lnk"
+              if (!(Test-Path -LiteralPath $shortcut)) { throw "Missing $shortcut" }
+              $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
+              if (!(Test-Path -LiteralPath $target)) { throw "Broken shortcut $shortcut" }
+            }
+            Write-Host "Verified installed name and both shortcuts for $expectedName"
+          }
+          # Reuse the executable and force a Chinese-only installer on the English runner.
+          # The distributable installer is already isolated in temp/studio-artifacts.
+          $config = Join-Path $env:RUNNER_TEMP 'zh-installer.json'
+          '{"bundle":{"createUpdaterArtifacts":false,"windows":{"nsis":{"languages":["SimpChinese"]}}}}' | Set-Content -Path $config
+          npm exec -w @wondershine/studio -- tauri bundle --ci --target ${{ matrix.target }} --bundles nsis --config $config
+          if ($LASTEXITCODE -ne 0) { throw 'Chinese installer packaging failed' }
+          Confirm-StudioInstallation (Get-Item 'apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe') '奇光Studio'
+          Confirm-StudioInstallation (Get-Item 'temp/studio-artifacts/*.exe') 'WonderShine Studio'
+          foreach ($directory in @($programs, $desktop)) {
+            if (Test-Path -LiteralPath (Join-Path $directory '奇光Studio.lnk')) { throw 'Stale shortcut after reinstall' }
+          }
       - name: Upgrade the public desktop installation
         if: fromJSON(inputs.plan).upgradeFrom != '' && (matrix.platform == 'linux-x64' || matrix.platform == 'windows-x64' || matrix.platform == 'macos-arm64')
         env:
