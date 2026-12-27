@@ -12,6 +12,8 @@
 .promotion-item > .promotion-stack { padding: 8px 0 16px; }
 .promotion-options > summary { padding: 14px 0; cursor: pointer; }
 .promotion-options[open] > :not(summary) { margin-bottom: 14px; }
+.promotion-options > summary small { display: block; margin-top: 4px; text-wrap: balance; }
+.promotion-options[open] > summary small { display: none; }
 .promotion-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
@@ -28,6 +30,12 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
   user-select: text;
+}
+.promotion-stack .structured-summary strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .promotion-qr { display: block; width: min(100%, 300px); margin: auto; }
 .shared-modal .modal.promotion-stack { padding: 22px; display: grid; }

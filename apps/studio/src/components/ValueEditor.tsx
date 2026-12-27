@@ -17,7 +17,8 @@ import type { Json } from '../../shared/types';
 import { useTranslation } from '../i18n';
 import { classes } from '../ui';
 import { followChoiceChange } from '../choice-focus';
-import { useState, useId } from 'react';
+import { useState, useId, useContext, useLayoutEffect } from 'react';
+import { fieldValidation } from '../form-context';
 import Icon from './Icon';
 import Modal from './Modal';
 import { useStudioPrompt } from './design/Prompt';
@@ -45,6 +46,14 @@ export default function ValueEditor(props: Props) {
   const [newKey, setNewKey] = useState('');
   const [expanded, setExpanded] = useState(new Set<number>());
   const id = useId();
+  const reveal = useContext(fieldValidation)?.reveal;
+  const isList = Array.isArray(props.value);
+  useLayoutEffect(() => {
+    if (!isList || !reveal?.name.startsWith(props.name + '.')) return;
+    const index = Number(reveal.name.slice(props.name.length + 1).split('.')[0]);
+    if (Number.isInteger(index)) setExpanded(previous => new Set([...previous, index]));
+  }, [isList, props.name, reveal]);
+
   function toggle(index: number) {
     const next = new Set(expanded);
     if (next.has(index)) next.delete(index);

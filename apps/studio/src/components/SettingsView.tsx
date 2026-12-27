@@ -47,7 +47,7 @@ import { useTranslation, subscribeLocale } from '../i18n';
 import { useContext, useRef, useState, useLayoutEffect, Fragment } from 'react';
 import FormField from './FormField';
 import PromotionSettings from './PromotionSettings';
-import type { Promotion } from '../../../../packages/theme/src/lib/promotion';
+import { promotionSettings, type Promotion } from '../../../../packages/theme/src/lib/promotion';
 import LoadingState from './LoadingState';
 import ValueEditor from './ValueEditor';
 import SocialLinksField from './SocialLinksField';
@@ -288,6 +288,7 @@ export default function SettingsView(props: Props) {
     reconcileBoundary();
     if (runtime.alive) props.onExit?.();
   }
+  const promotionForm = useRef<{ reportValidity(): boolean }>(null);
   const isGeo = initialGroup === 'geo';
   const recommendationLanguage = initialGroup === 'recommendations' || isGeo
     ? initialLanguage || props.languages?.defaultLanguage
@@ -859,6 +860,11 @@ export default function SettingsView(props: Props) {
           }
         }
         if (draft?.values && draft?.baseline && typeof draft.revision === 'string') {
+          if (initialGroup === 'promotion') {
+            // A restored tab can still contain settings from before modes moved to links.
+            draft.values.shortlinks = promotionSettings(draft.values.shortlinks);
+            draft.baseline.shortlinks = promotionSettings(draft.baseline.shortlinks);
+          }
           nextModes = draft.overrideModes ?? {};
           nextValues = draft.values;
           nextBaseline = draft.baseline;
@@ -942,6 +948,7 @@ export default function SettingsView(props: Props) {
       live.current.unknownSaveObligation
     )
       return;
+    if (promotionForm.current && !promotionForm.current.reportValidity()) return;
     const operation = {
       authentication: authenticationEpoch.value,
       initiated: false,
@@ -1640,7 +1647,7 @@ export default function SettingsView(props: Props) {
                     .map((field) => {
                       if (field.path === 'shortlinks') {
                         return (
-                          <PromotionSettings key={field.path} settings={snapshot.values.shortlinks as Promotion}
+                          <PromotionSettings key={field.path} ref={promotionForm} settings={snapshot.values.shortlinks as Promotion}
                             savedLinks={(snapshot.baseline.shortlinks as Promotion)?.links.length ?? 0}
                             saving={snapshot.busy}
                             address={saveContext.value.siteAddress} changed={derived.dirty}

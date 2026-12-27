@@ -10,7 +10,7 @@ import {
   settingsSchemas, legacyAppearance, documentFields, homeThreadFields, expandedThreadCountPath, geoRecommendationsPath,
   threadPrefixPath, threadLengthPath, threadTitleError,
 } from '../shared/settings.js';
-import { validatePromotion, promotionSettings, type Promotion } from '../../../packages/theme/src/lib/promotion.js';
+import { validatePromotion, promotionSettings, type Promotion, type StoredPromotion } from '../../../packages/theme/src/lib/promotion.js';
 import { trackingScript } from '../../../packages/theme/src/lib/tracking-script.js';
 import { isHomeThreadLimit } from '../../../packages/theme/src/lib/home-thread-config.js';
 import { publicProfileUrl } from '../../../packages/theme/src/lib/site-config.js';
@@ -121,6 +121,9 @@ export class ContentService {
           const channelData = source.localization?.overrides.includes(field.path) ? data : source.data;
           return [field.path, asJson(subscriptionChannels(channelData, pageLanguage, legacyShortcode))];
         }
+        if (field.path === 'shortlinks') {
+          return [field.path, asJson(promotionSettings(data.shortlinks as StoredPromotion))];
+        }
         const value = asJson(getValue(data, field.path) ?? field.default);
         return [field.path, fillFieldDefaults(field.path, value, field.default)];
       }));
@@ -190,25 +193,28 @@ export class ContentService {
     }
     // Keep existing tables, comments and unedited sections when only one setting changes.
     if (id === 'promotion' && mapped.shortlinks) {
-      const settings = mapped.shortlinks as Partial<Promotion>;
-      const current = promotionSettings(source.data.shortlinks as Partial<Promotion>);
-      const next = { ...current, ...settings };
+      const settings = mapped.shortlinks as StoredPromotion;
+      const current = source.data.shortlinks as StoredPromotion | undefined;
+      let next: Promotion;
       const config = await this.repository.read('config.toml');
       const baseUrl = config && parse(config.text).base_url;
       try {
-        // Validate the complete saved state, including fields omitted by a partial update.
+        // Resolve legacy modes before validating, including fields omitted by a partial update.
+        next = promotionSettings({ ...current, ...settings });
         validatePromotion(next, typeof baseUrl === 'string' ? baseUrl : undefined);
       } catch (error) {
         throw new StudioError(400, error instanceof Error ? error.message : '推广设置无效');
       }
       const codes = new Set(next.links.map(link => link.code));
-      if (current.links.some(link => !codes.has(link.code))) {
+      if (current?.links?.some(link => !codes.has(link.code))) {
         throw new StudioError(400, '已保存的短码不能更改或移除，请停用对应短链');
       }
       delete mapped.shortlinks;
-      for (const key of Object.keys(promotionSettings()) as (keyof Promotion)[]) {
+      // Only write link-level modes. Leave any old site records and comments untouched.
+      for (const key of Object.keys(next) as (keyof Promotion)[]) {
         if (Object.hasOwn(settings, key)) mapped['shortlinks.' + key] = next[key];
       }
+      if (settings.sites && !settings.links) mapped['shortlinks.links'] = next.links;
     }
     if (id === 'social') prepareSocialChanges(source.data, mapped);
     if (Object.hasOwn(mapped, 'extra.site.author.same_as') && Array.isArray(getValue(source.data, 'extra.social.links'))) {

@@ -23,13 +23,12 @@ import './studio.css';
 const meta = {
   title: 'Editors/Studio',
   beforeEach(context) {
-    const cleanup = prepareStudio(
-      context.parameters.failSave === true,
-      context.parameters.showMedia === true,
-      context.parameters.photos === true,
-      false,
-      context.parameters.translate === 'slow' ? 'slow' : context.parameters.translate === true,
-    );
+    const cleanup = prepareStudio({
+      failSave: context.parameters.failSave === true,
+      showMedia: context.parameters.showMedia === true,
+      photos: context.parameters.photos === true,
+      translate: context.parameters.translate === 'slow' ? 'slow' : context.parameters.translate === true,
+    });
     if (context.parameters.publishThread) {
       configureSaving('storybook', { modes: ['local'] }, true, 'https://studio.example', 'storybook');
     }

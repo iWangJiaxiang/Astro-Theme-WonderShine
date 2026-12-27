@@ -44,7 +44,28 @@ test('all real theme settings load and unrelated TOML survives edits', async t =
     await content.saveSettings(schema.id, { [first.path]: change }, before.revision);
     assert.deepEqual((await content.settings(schema.id)).values[first.path], change);
   }
-  parse(await readFile(join(root, 'config.toml'), 'utf8')); parse(await readFile(join(root, 'data.toml'), 'utf8'));
+  parse(await readFile(join(root, 'config.toml'), 'utf8'));
+
+  // Old configurations are read without rewriting the file. Save each mode with its link.
+  const dataPath = join(root, 'data.toml');
+  const url = 'https://App.example.test/download?id=123#install';
+  const link = { name: 'Download', code: 'get', enabled: true, url };
+  const sites = [{ name: 'App', domain: 'app.example.test', mode: 'mapped' }];
+  const original = patchToml(await readFile(dataPath, 'utf8'), {
+    'shortlinks.sites': sites, 'shortlinks.links': [link],
+  });
+  await writeFile(dataPath, original);
+  const promotion = await content.settings('promotion');
+  assert.equal(await readFile(dataPath, 'utf8'), original);
+  assert.partialDeepStrictEqual(promotion.values.shortlinks, { links: [{ ...link, mode: 'mapped' }] });
+  assert.equal(Object.hasOwn(promotion.values.shortlinks as object, 'sites'), false);
+
+  const signed = { ...link, code: 'signed', mode: 'none' };
+  await content.saveSettings('promotion', { shortlinks: { links: [link, signed] } }, promotion.revision);
+  const saved = parse(await readFile(dataPath, 'utf8')).shortlinks;
+  assert.partialDeepStrictEqual(saved, { sites, links: [{ ...link, mode: 'mapped' }, signed] });
+  const reopened = await content.settings('promotion');
+  assert.partialDeepStrictEqual(reopened.values.shortlinks, { links: [{ ...link, mode: 'mapped' }, signed] });
 });
 test('new collection entries require a parent and keep their rendering templates', async t => {
   const root = await mkdtemp(join(tmpdir(), 'studio-sections-')); t.after(async () => { await rm(root, { recursive: true, force: true }); await rm(root + '.studio-revisions-v1', { recursive: true, force: true }); });

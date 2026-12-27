@@ -21,7 +21,7 @@ type Example = {
 const directory = {
   Action: ['components-library', 'Button', '操作按钮'],
   ArticlePromotion: ['editors-studio', 'Promotion', '文章原文链接、UTM 与二维码'],
-  PromotionSettings: ['design-application', 'Promotion', '推广渠道、目标网站与短链'],
+  PromotionSettings: ['design-application', 'Promotion', '短链、渠道、参数模式与二维码'],
   BrandMark: ['design-application', 'Login', '品牌标志'],
   ContentGroupSummary: ['components-library', 'Disclosure', '折叠区域标题'],
   ContentGroupToggle: ['components-library', 'Disclosure', '展开与收起'],
