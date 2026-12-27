@@ -10,9 +10,30 @@ on:
         required: false
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
         required: false
+      DEVELOPER_ID_CERTIFICATE:
+        required: false
+      DEVELOPER_ID_CERTIFICATE_PASSWORD:
+        required: false
+      APPLE_DEVELOPMENT_TEAM:
+        required: false
+      APPLE_API_ISSUER:
+        required: false
+      APPLE_API_KEY:
+        required: false
+      APPLE_API_KEY_BASE64:
+        required: false
+      ESIGNER_USERNAME:
+        required: false
+      ESIGNER_PASSWORD:
+        required: false
+      ESIGNER_CREDENTIAL_ID:
+        required: false
+      ESIGNER_TOTP_SECRET:
+        required: false
 
 permissions:
   contents: read
+  id-token: write
 
 env:
   CARGO_TERM_COLOR: always
@@ -24,11 +45,13 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(fromJSON(inputs.plan).desktopMatrix) }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 75
+    timeout-minutes: 100
     env:
       STUDIO_VERSION: ${{ fromJSON(inputs.plan).version }}
       STUDIO_SOURCE: ${{ fromJSON(inputs.plan).sha }}
       STUDIO_PLATFORM: ${{ matrix.platform }}
+      STUDIO_TARGET: ${{ matrix.target }}
+      STUDIO_SIGNING: ${{ startsWith(matrix.platform, 'windows-') && fromJSON(inputs.plan).windowsSigning || startsWith(matrix.platform, 'macos-') && fromJSON(inputs.plan).macSigning || 'off' }}
       STUDIO_RELEASE: ${{ fromJSON(inputs.plan).signInstallers }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -57,8 +80,46 @@ jobs:
           STUDIO_UPDATER_PUBLIC_KEY: ${{ vars.STUDIO_UPDATER_PUBLIC_KEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
       - name: Build desktop installers
+        if: env.STUDIO_SIGNING == 'off'
         run: npm exec -w @wondershine/studio -- tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} -- --locked
         env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+      - name: Compile before loading signing credentials
+        if: env.STUDIO_SIGNING != 'off'
+        run: npm exec -w @wondershine/studio -- tauri build --ci --target ${{ matrix.target }} --no-bundle -- --locked
+      - name: Authenticate to Azure Artifact Signing
+        if: env.STUDIO_SIGNING == 'azure' && github.ref == 'refs/heads/main'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.STUDIO_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.STUDIO_AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.STUDIO_AZURE_SUBSCRIPTION_ID }}
+      - name: Sign and verify Windows app, uninstaller and installer
+        if: runner.os == 'Windows' && env.STUDIO_SIGNING != 'off'
+        shell: pwsh
+        run: ./apps/studio/scripts/release/windows-bundle.ps1
+        env:
+          STUDIO_WINDOWS_PUBLISHER: ${{ vars.STUDIO_WINDOWS_PUBLISHER }}
+          STUDIO_AZURE_ENDPOINT: ${{ vars.STUDIO_AZURE_ENDPOINT }}
+          STUDIO_AZURE_ACCOUNT: ${{ vars.STUDIO_AZURE_ACCOUNT }}
+          STUDIO_AZURE_PROFILE: ${{ vars.STUDIO_AZURE_PROFILE }}
+          ESIGNER_USERNAME: ${{ secrets.ESIGNER_USERNAME }}
+          ESIGNER_PASSWORD: ${{ secrets.ESIGNER_PASSWORD }}
+          ESIGNER_CREDENTIAL_ID: ${{ secrets.ESIGNER_CREDENTIAL_ID }}
+          ESIGNER_TOTP_SECRET: ${{ secrets.ESIGNER_TOTP_SECRET }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+      - name: Sign and verify macOS app, updater and disk image
+        if: runner.os == 'macOS' && env.STUDIO_SIGNING != 'off'
+        run: bash apps/studio/scripts/release/macos-direct.sh
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.DEVELOPER_ID_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
       - name: Verify the Mac architecture and localized names
@@ -149,6 +210,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python apps/studio/tests/native/released-upgrade.py
       - uses: actions/upload-artifact@v7.0.2
+        if: env.STUDIO_SIGNING != 'test'
         with:
           name: studio-app-${{ matrix.platform }}
           path: temp/studio-artifacts/

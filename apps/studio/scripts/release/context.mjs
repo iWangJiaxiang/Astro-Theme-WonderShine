@@ -127,6 +127,41 @@ export function releaseContext(eventName, event, fallback, sha, uploadTestflight
   };
 }
 
+// Ordinary PRs, pushes and custom builds never use a publisher identity.
+export function desktopSigning(event, context, env) {
+  const inputs = event.inputs ?? {};
+  const rehearsal = inputs.desktop_signing || 'none';
+  const disabled = { windowsSigning: 'off', macSigning: 'off' };
+  const platforms = (inputs.platforms || '').split(',').map(platform => platform.trim());
+  if (rehearsal !== 'none') {
+    if (context.target !== 'custom' || !['test', 'trusted'].includes(rehearsal) ||
+        inputs.version || inputs.upgrade_from || inputs.upgrade_run || inputs.performance_runs ||
+        platforms.some(platform => !/^(windows|macos)-(arm64|x64)$/.test(platform))) {
+      throw new Error('Signing rehearsals require custom Windows or macOS targets and no version, upgrade or performance inputs.');
+    }
+    if (rehearsal === 'test') return { windowsSigning: 'test', macSigning: 'test' };
+  } else if (context.release !== 'true' && !inputs.upgrade_from) {
+    return disabled;
+  }
+
+  const windows = context.target === 'all' || platforms.some(platform => platform.startsWith('windows-'));
+  const mac = context.target === 'all' || platforms.some(platform => platform.startsWith('macos-'));
+  const windowsSigning = windows && env.STUDIO_WINDOWS_SIGNING || 'off';
+  const macSigning = mac && env.STUDIO_MACOS_SIGNING || 'off';
+  if (!['off', 'sslcom', 'azure'].includes(windowsSigning) || !['off', 'developer-id'].includes(macSigning)) {
+    throw new Error('Invalid STUDIO_WINDOWS_SIGNING or STUDIO_MACOS_SIGNING. Check the desktop signing guide.');
+  }
+  if (rehearsal === 'trusted') {
+    if (platforms.some(platform => platform.startsWith('windows-') ? windowsSigning === 'off' : macSigning === 'off')) {
+      throw new Error('Enable a signing provider for each selected platform before a trusted rehearsal.');
+    }
+  }
+  if ((windowsSigning !== 'off' || macSigning !== 'off') && event.ref !== 'refs/heads/main') {
+    throw new Error('Dispatch desktop signing from main.');
+  }
+  return { windowsSigning, macSigning };
+}
+
 export function buildPlan(context, paths, platforms) {
   const checks = appleChecks(paths);
   const matrix = desktopMatrix(checks.mac);
@@ -181,7 +216,8 @@ if (process.argv[1]?.endsWith('/context.mjs')) {
   }
   const context = releaseContext(name, { ...event, ref }, pkg.version, sha, uploadTestflight, paths ?? [], uploadMacTestflight);
   const plan = buildPlan(context, paths, event.inputs?.platforms);
-  const outputs = { ...context, ...plan };
+  const signing = desktopSigning({ ...event, ref }, context, process.env);
+  const outputs = { ...context, ...plan, ...signing };
   for (const [key, value] of Object.entries(outputs)) {
     appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value}\n`);
   }
@@ -194,6 +230,7 @@ if (process.argv[1]?.endsWith('/context.mjs')) {
       `### Studio ${context.releaseVersion} / ${context.target}`,
       `Commit ${sha}`,
       `Platforms: ${platforms.join(', ') || 'verification only'}`,
+      `Desktop signing: Windows ${signing.windowsSigning}, macOS ${signing.macSigning}`,
       `Full matrix: ${plan.full} / iOS TestFlight: ${context.testflight} / Mac TestFlight: ${context.macTestflight} / Release: ${context.release}`,
     ].join('\n\n') + '\n');
   }
