@@ -35,15 +35,6 @@ enable = true
 [extra.geo]
 enable = true
 
-# Only used on the isolated WebMCP audit branch.
-[extra.nav.right]
-search = true
-search_engine = "meilisearch"
-
-[extra.search.meilisearch]
-host = "http://127.0.0.1:7700"
-index_name = "demo"
-
 [extra.robots]
 block_ai_training = true
 

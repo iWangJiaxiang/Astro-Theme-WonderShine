@@ -56,7 +56,7 @@ async function indexArticles(site) {
 
 // Use the browser's registered tools and their actual responses. Do not synthesize
 // DOM events or invoke the theme's submit handlers directly.
-async function checkTools(page, origin, scenario, evidence) {
+async function checkTools(page, origin, scenario, evidence, searchEnabled) {
   const session = await page.createCDPSession();
   const tools = new Map();
   const responses = new Map();
@@ -87,13 +87,16 @@ async function checkTools(page, origin, scenario, evidence) {
     return typeof response.output === 'string' ? JSON.parse(response.output) : response.output;
   }
 
-  const result = await invoke('search_site', { query: scenario.query });
-  assert.equal(result.items[0].url, scenario.article);
-  const rendered = await page.$eval('#site-search[open] a.search-result', link => link.getAttribute('href'));
-  assert.equal(rendered, scenario.article);
-  evidence.renderedResult = rendered;
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#site-search:not([open])');
+  assert.equal(tools.has('search_site'), searchEnabled);
+  if (searchEnabled) {
+    const result = await invoke('search_site', { query: scenario.query });
+    assert.equal(result.items[0].url, scenario.article);
+    const rendered = await page.$eval('#site-search[open] a.search-result', link => link.getAttribute('href'));
+    assert.equal(rendered, scenario.article);
+    evidence.renderedResult = rendered;
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#site-search:not([open])');
+  }
   for (const number of [2, 1]) {
     const target = number === 1 ? scenario.route : scenario.route + 'page/2/';
     const jumped = await invoke('go_to_page', { page: number });
@@ -105,18 +108,23 @@ async function checkTools(page, origin, scenario, evidence) {
     { timeout: 10000 }, target, number);
     evidence.locations.push(page.url());
   }
-  const empty = await invoke('search_site', { query: 'wondershinenomatch991' });
-  assert.equal(empty.items.length, 0);
-  await page.waitForSelector('#site-search[open][data-state="empty"]');
+  if (searchEnabled) {
+    const empty = await invoke('search_site', { query: 'wondershinenomatch991' });
+    assert.equal(empty.items.length, 0);
+    await page.waitForSelector('#site-search[open][data-state="empty"]');
+  }
   await session.detach();
 }
 
-export async function auditWebMcp({ site, origin, output, device }) {
-  const report = { device, webMcpFlag, meilisearch: 'v1.22.3', scenarios: [] };
+export async function auditWebMcp({ site, origin, output, device, searchEnabled }) {
+  const report = { device, webMcpFlag, searchEnabled, scenarios: [] };
   let service, browser;
   try {
-    service = await startMeilisearch();
-    await indexArticles(site);
+    if (searchEnabled) {
+      report.meilisearch = 'v1.22.3';
+      service = await startMeilisearch();
+      await indexArticles(site);
+    }
     browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: true, args: [webMcpFlag] });
     report.chrome = await browser.version();
     for (const scenario of scenarios) {
@@ -127,7 +135,7 @@ export async function auditWebMcp({ site, origin, output, device }) {
         await page.setViewport(device === 'mobile'
           ? { width: 390, height: 844, isMobile: true, hasTouch: true }
           : { width: 1440, height: 900 });
-        await checkTools(page, origin, scenario, evidence);
+        await checkTools(page, origin, scenario, evidence, searchEnabled);
         evidence.passed = true;
       } catch (error) {
         evidence.error = error.message;

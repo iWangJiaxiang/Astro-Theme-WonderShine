@@ -1,5 +1,6 @@
 import { startUmamiFixture } from './lighthouse-umami-fixture.mjs';
 import { auditWebMcp, webMcpFlag } from './lighthouse-webmcp.mjs';
+import { parse } from 'smol-toml';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -20,11 +21,12 @@ if (deployedUrl && (deployedUrl.protocol !== 'https:' || deployedUrl.username ||
 const origin = deployedUrl?.origin || 'http://127.0.0.1:4399';
 const comparison = ['on', 'off'].includes(process.env.AUDIT_ANALYTICS);
 const webMcpDemo = !comparison && !deployedUrl;
+const searchEnabled = webMcpDemo && parse(await readFile(path.join(site, 'config.toml'), 'utf8')).extra.nav?.right?.search === true;
 const pages = comparison ? [['home','/'], ['threads','/threads/'], ['timeline','/timeline/']] : deployedUrl ? [['deployed', deployedUrl.pathname + deployedUrl.search]] : [
   ['default-chrome', '/timeline/'],
-  ['both', '/timeline/', webMcpFlag],
+  [searchEnabled ? 'both' : 'pagination-only', '/timeline/', webMcpFlag],
   ['chinese-filter', '/zh-CN/timeline/filter/thread/', webMcpFlag],
-  ['search-only', '/articles/welcome/', webMcpFlag],
+  [searchEnabled ? 'search-only' : 'no-forms', '/articles/welcome/', webMcpFlag],
 ];
 const fixture = comparison ? 'umami-' + process.env.AUDIT_ANALYTICS : deployedUrl ? 'deployed-page' : 'webmcp-demo';
 const description = webMcpDemo
@@ -75,7 +77,7 @@ try {
     }
     if (!ready) throw new Error('Preview did not become ready: ' + serverLog);
   }
-  if (webMcpDemo) await auditWebMcp({ site, origin, output, device });
+  if (webMcpDemo) await auditWebMcp({ site, origin, output, device, searchEnabled });
   for (const [name, route, featureFlag] of pages) {
     const flags = ['--headless', '--disable-dev-shm-usage'];
     if (featureFlag) flags.push(featureFlag);
