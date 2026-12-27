@@ -1,4 +1,4 @@
-import { feedFilenames, isSubscriptionLink, siteFeedFilenames } from './feed-config.js';
+import { defaultFeedFilename, feedFilenames, isSubscriptionLink, siteFeedFilenames } from './feed-config.js';
 import type { DataRecord } from './types.js';
 
 export const subscriptionFeedTypes = ['rss', 'atom', 'articles', 'threads', 'timeline'] as const;
@@ -116,13 +116,33 @@ export function subscriptionChannels(config: DataRecord, lang: string, legacySho
     });
   }
 
-  if (isChannelUrl(settings.rss_url)) {
+  const files = feedFilenames(config, lang);
+  const customFeed = isChannelUrl(settings.rss_url);
+  if (customFeed) {
     channels.push({
       type: 'link', url: settings.rss_url, icon: 'icon-rss', name: 'RSS',
       description: chinese ? '使用阅读器订阅' : 'Subscribe in a feed reader',
     });
-  } else {
-    const files = feedFilenames(config, lang);
+  }
+
+  if (legacyShortcode) {
+    // A custom RSS URL replaced only the primary feed in the original shortcode.
+    const primary = customFeed ? undefined : defaultFeedFilename(files);
+    const urls = subscriptionFeedUrls(config, lang, files);
+    const filenames = new Set<string>();
+    if (primary) filenames.add(primary);
+    filenames.add('articles.xml');
+    filenames.add('threads.xml');
+    for (const filename of filenames) {
+      const type = subscriptionFeedTypes.find(source => `${source}.xml` === filename);
+      if (!type || !urls[type]) continue;
+      const address = absoluteChannelUrl(urls[type], config.base_url);
+      const alreadyLinked = channels.some(channel =>
+        channel.url && absoluteChannelUrl(channel.url, config.base_url) === address,
+      );
+      if (!alreadyLinked) channels.push({ type });
+    }
+  } else if (!customFeed) {
     const available = subscriptionFeedTypes.filter(type => files.includes(`${type}.xml`));
     const main = available.filter(type => type === 'rss' || type === 'atom');
     const defaults = main.length ? main : available.slice(0, 1);

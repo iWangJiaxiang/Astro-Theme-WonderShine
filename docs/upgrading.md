@@ -58,7 +58,9 @@ npm install --save-exact "@wondershine/theme@<主题版本>" "astro@<Astro版本
 
 已有[订阅页](configuration.md#订阅页)可以保留原网址和正文中的 `{{ subscribe_list() }}`。未配置 `channels` 时，主题仍读取 `[extra.subscribe]` 下的 `wechat_url`、`follow_url` 和 `rss_url`。
 
-旧普通页的短代码会自动添加指向 `/wechat/` 的入口。第一次编辑这类页面的渠道时，Studio 会列出这个入口，可以保留、隐藏或删除。新站的订阅页默认只提供订阅源。保存渠道列表后，该语言按列表显示，旧链接不会再自动追加。
+普通页面上的旧短代码沿用原来的订阅顺序。自定义 `rss_url` 只替换首个订阅源，已生成的「文章 RSS」和「动态 RSS」仍会列出。没有指定公众号网址时，Studio 会保留原来的 `/wechat/` 入口，可以手动隐藏或删除。
+
+新站的订阅页默认只提供订阅源。保存渠道列表后，该语言按列表显示，旧链接不会再自动追加。
 
 [静态博客](deployment.md#静态博客)只需发布新构建的 `dist/` 目录，[按需站点](on-demand.md#后续发布)部署新版后还要同步内容。
 
