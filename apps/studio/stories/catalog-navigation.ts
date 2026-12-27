@@ -10,7 +10,7 @@ export const navigation = [
     wechat: '公众号页', navigation: '导航与页脚', sidebar: '侧栏与归档', post: '文章布局',
   } },
   { title: '站点设置', icon: 'globe', items: {
-    site: '基本信息与语言', identity: '品牌与作者', social: '社交媒体', style: '博客外观', robots: '搜索收录', geo: 'AI 索引推荐',
+    site: '基本信息与语言', identity: '品牌与作者', social: '社交媒体', style: '博客外观', robots: '搜索收录', geo: 'GEO 管理',
     feeds: '订阅与分发', integrations: '搜索、评论与统计', tools: '阅读工具',
   } },
   { title: '发布与维护', icon: 'sync', items: {

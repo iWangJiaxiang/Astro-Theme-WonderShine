@@ -68,12 +68,14 @@ function importLegacy(config: DataRecord): SocialDirectory {
     }
   }
   const profiles = config.extra?.site?.author?.same_as;
+  // The old byline only published profile URLs when the site had a named author.
+  const hadByline = typeof config.author === 'string' && config.author.trim() !== '';
   for (const address of Array.isArray(profiles) ? profiles : []) {
     const url = socialProfileUrl(address);
     if (!url) continue;
     const link = add({ name: url.hostname, url: url.href, icon: 'icon-link' });
     link.author_profile = true;
-    if (!directory.geo.includes(link.id)) directory.geo.push(link.id);
+    if (hadByline && !directory.geo.includes(link.id)) directory.geo.push(link.id);
   }
   return directory;
 }

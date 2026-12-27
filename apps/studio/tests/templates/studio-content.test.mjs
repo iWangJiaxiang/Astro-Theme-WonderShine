@@ -129,14 +129,16 @@ test('shared social settings preserve both sides of the footer and keep GEO opt-
   const { root, repository, service } = await fixture(t);
   const config = await repository.read('config.toml');
   const profile = 'https://example.org/alex';
-  await repository.write('config.toml', `author="Alex"
-extra.site.author.same_as=["${profile}"]
+  await repository.write('config.toml', `extra.site.author.same_as=["${profile}"]
 extra.sidebar.profile.socialMedia=[{name="GitHub",url="${profile}",icon="icon-github"}]
 extra.footer.social_media.left=[{name="Mail",url="mailto:a@example.org",icon="icon-envelope"}]
 extra.footer.social_media.right=[{name="Profile",url="${profile}",icon="<b>G</b>",option_social_data="custom"}]
 ${config.text}`, config.revision);
+  const anonymous = await service.settings('social');
+  assert.equal(anonymous.values['extra.geo.show_social_links'], false);
+  assert.deepEqual(anonymous.values['extra.social'].geo, []);
   const author = await service.settings('site');
-  await service.saveSettings('site', { 'extra.site.author.bio': 'A short bio' }, author.revision);
+  await service.saveSettings('site', { author: 'Alex', 'extra.site.author.bio': 'A short bio' }, author.revision);
   const before = await service.settings('social');
   const directory = before.values['extra.social'];
   assert.equal(directory.links.length, 2);
