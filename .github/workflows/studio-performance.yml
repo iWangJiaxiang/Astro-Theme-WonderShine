@@ -125,18 +125,34 @@ jobs:
         run: node apps/studio/tests/native/performance-platform.mjs
       - if: matrix.platform == 'android'
         run: sudo chmod a+rw /dev/kvm
-      - if: matrix.platform == 'android'
+      # Long sequences of reinstalls can take the hosted emulator offline.
+      # Reboot between pairs, keeping both APKs and all three rounds on the
+      # same host. Each pair includes a cold start and a restart for each APK.
+      - name: Android pair 1
+        if: matrix.platform == 'android'
         uses: reactivecircus/android-emulator-runner@v2.38.0
-        with:
+        env:
+          STUDIO_ANDROID_ROUND: '0'
+        with: &android-performance
           disk-size: 6G
           api-level: 35
           target: google_apis
           arch: x86_64
           ram-size: 4096M
-          # Use the same software GPU for both APKs. Avoid the intermittent
-          # emulator exits during repeated WebView restarts on hosted Linux.
           emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           script: node apps/studio/tests/native/performance-platform.mjs
+      - name: Android pair 2
+        if: matrix.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        env:
+          STUDIO_ANDROID_ROUND: '1'
+        with: *android-performance
+      - name: Android pair 3
+        if: matrix.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        env:
+          STUDIO_ANDROID_ROUND: '2'
+        with: *android-performance
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:

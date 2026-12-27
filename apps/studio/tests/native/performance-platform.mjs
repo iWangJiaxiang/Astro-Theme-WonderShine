@@ -251,7 +251,9 @@ function readWorkspace(root, path) {
   return readFileSync(join(root, path));
 }
 
-for (let round = 0; round < 3; round++) {
+const rounds = android ? [Number(process.env.STUDIO_ANDROID_ROUND)] : [0, 1, 2];
+for (const round of rounds) {
+  assert.ok([0, 1, 2].includes(round), 'Missing benchmark round');
   for (const run of round === 1 ? versions.toReversed() : versions) {
     const { executable } = environment.versions[run];
     const workspace = { ...profile, id: randomUUID() };
