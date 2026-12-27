@@ -171,6 +171,12 @@ try {
           assert.ok(reviewClaims.has(args.workspaceId), 'Review operations require a prior recovery claim');
           value = false;
         }
+      } else if (command === 'native_workspace_media') {
+        assert.ok(reviewClaims.has(args.workspaceId));
+        const mediaRoot = args.localPath ?? join(appData, 'workspaces', args.workspaceId, 'repo');
+        if (args.localPath) assert.equal(args.localPath, selectedFolder);
+        mediaDirectoryReads++;
+        value = await mobile.invoke({ root: confined(mediaRoot) });
       } else if (command === 'native_workspace_status') {
         assert.ok(reviewClaims.has(args.profile.id));
         if (args.profile.source === 'local') {

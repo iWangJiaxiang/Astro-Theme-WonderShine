@@ -3,14 +3,14 @@ import { imageMime, MAX_UPLOAD_SIZE, type MediaListing } from '../shared/media';
 import type { MergeChoices } from '../shared/workspace';
 import type { Repository } from '../shared/repository';
 import type { FileRepository } from './file-repository';
-import { comparePathComponents, parentPath, type FileInfo, type WorkspaceFiles } from './filesystem';
+import { comparePathComponents, parentPath, type MediaMetadata, type WorkspaceFiles } from './filesystem';
 import { withSnapshotLocks } from './snapshot-queue';
 import { createNativeSnapshotStore } from './summary-store';
 
 export type MediaSource = [mtime: number, birthtime: number, size: number, inode: number];
 type Snapshot = { version: 2; scope: string; listing: MediaListing; sources?: Record<string, MediaSource> };
 
-export function mediaSource({ mtimeMs, ctimeMs, size, ino }: FileInfo): MediaSource {
+export function mediaSource({ mtimeMs, ctimeMs, size, ino }: MediaMetadata): MediaSource {
   return [mtimeMs, ctimeMs, size, ino];
 }
 

@@ -1,5 +1,6 @@
 //! Mobile Git and offline desktop status. Open each checkout on the calling worker.
 mod merge;
+mod media;
 mod network;
 mod snapshot;
 use git2::{Oid, Repository, RepositoryState, Signature, Status, StatusOptions};
@@ -12,6 +13,7 @@ use std::{
 };
 
 pub use network::initialize;
+pub use media::list_media;
 pub type Result<T> = std::result::Result<T, &'static str>;
 const INVALID: &str = "工作区设置无效";
 const CHANGED: &str = "工作区已变化，请刷新并重新确认提交范围";

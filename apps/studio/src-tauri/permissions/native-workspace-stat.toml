@@ -2,3 +2,8 @@
 identifier = "allow-native-workspace-stat"
 description = "Inspect ordinary paths within AppData workspaces/<id>/repo."
 commands.allow = ["native_workspace_stat"]
+
+[[permission]]
+identifier = "allow-native-workspace-media"
+description = "List image metadata for an owned checkout or an authorized desktop blog folder."
+commands.allow = ["native_workspace_media"]

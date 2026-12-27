@@ -1,5 +1,10 @@
 export interface FileInfo { size: number; mtimeMs: number; ctimeMs: number; mode: number; dev: number; ino: number; uid: number; gid: number; isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }
 export interface DirectoryEntry { name: string; isFile: boolean; isDirectory: boolean; isSymbolicLink: boolean }
+export type MediaMetadata = Pick<FileInfo, 'mtimeMs' | 'ctimeMs' | 'size' | 'ino'>;
+export interface MediaScan {
+  items: (MediaMetadata & { path: string })[];
+  truncated: boolean;
+}
 /** Minimal Node-compatible promises surface consumed by isomorphic-git. */
 export interface WorkspaceFiles {
   /** Stable storage authority, not a user-facing workspace ID. Wrappers of the
@@ -11,6 +16,7 @@ export interface WorkspaceFiles {
    * never authorization for a later read. Adapters without these retain repository checks. */
   readCheckedFile?(path: string, limit: number): Promise<Uint8Array>;
   readCheckedDirectory?(path: string): Promise<DirectoryEntry[]>;
+  scanMedia?(): Promise<MediaScan>;
   statChecked?(path: string): Promise<FileInfo>;
   writeFile(path: string, data: Uint8Array | string, options?: unknown): Promise<void>;
   readdir(path: string): Promise<string[]>;

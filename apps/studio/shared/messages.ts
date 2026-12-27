@@ -2144,6 +2144,8 @@ export const english: Record<string, string> = {
   "账号或密码错误": "Incorrect username or password.",
   "请先登录": "Please sign in first.",
   "仓库中未找到这张图片，请刷新媒体库": "This image was not found. Refresh the media library.",
+  "无法读取媒体目录": "Could not read the media folders.",
+  "无法读取 Git 工作区": "Could not read the Git workspace.",
   "未找到此接口": "This endpoint was not found.",
   "请求来源不匹配": "The request origin does not match.",
   "请求校验失败，请刷新后重试": "Request verification failed. Refresh and try again.",

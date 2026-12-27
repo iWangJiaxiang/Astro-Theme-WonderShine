@@ -20,7 +20,7 @@ pub(crate) fn is_canonical_uuid(value: &str) -> bool {
     })
 }
 
-fn metadata(base: &Path, path: &Path) -> Result<Option<Metadata>, &'static str> {
+pub(crate) fn metadata(base: &Path, path: &Path) -> Result<Option<Metadata>, &'static str> {
     let relative = path.strip_prefix(base).map_err(|_| INVALID)?;
     let mut parts = relative.components();
     let workspace = match (parts.next(), parts.next(), parts.next()) {

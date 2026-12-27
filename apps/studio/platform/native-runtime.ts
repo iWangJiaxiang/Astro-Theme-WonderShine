@@ -29,7 +29,7 @@ import { createGitHttp } from './git-http';
 import { validateProfile, validateRemote, type WorkspaceProfile } from './hosting';
 import { createLoadDiagnostics } from './load-diagnostics';
 import { nativeReviewSource, openNativeWorkspaceReviews } from './review-store';
-import { comparePathComponents, ensureDirectory } from './filesystem';
+import { comparePathComponents, ensureDirectory, type MediaScan } from './filesystem';
 import { createNativeMediaIndex } from './media-index';
 import { createNativeMediaImageLoader } from './media-thumbnails';
 
@@ -64,8 +64,12 @@ export async function connectNativeWorkspace(profile: WorkspaceProfile, token: s
   const reviewStore = await openNativeWorkspaceReviews(state, base);
   const reviews = { store: reviewStore, source: nativeReviewSource(root) };
   const credential = workspaceCredential(profile, grant || (token ? { token } : undefined));
+  const localPath = profile.source === 'local' ? root : null;
+  files.scanMedia = async () => {
+    try { return await invoke<MediaScan>('native_workspace_media', { workspaceId: profile.id, localPath }); }
+    catch { throw new StudioError(500, '无法读取媒体目录'); }
+  };
   async function readNativeStatus() {
-    const localPath = profile.source === 'local' ? root : null;
     try { return await invoke<Inspection | null>('native_workspace_status', { profile, localPath }); }
     catch (error) { throw new StudioError(409, typeof error === 'string' ? error : '无法读取 Git 工作区'); }
   }
