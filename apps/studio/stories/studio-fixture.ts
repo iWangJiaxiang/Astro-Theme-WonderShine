@@ -19,7 +19,8 @@ export const paths = {
   series: 'content/collections/notes/journal/_index.md',
   chapter: 'content/collections/notes/journal/01.md',
   page: 'content/pages/about.md',
-  shortcode: 'content/pages/subscribe.md',
+  subscribe: 'content/pages/subscribe.md',
+  shortcode: 'content/pages/legacy-subscribe.md',
   long: 'content/articles/long-title/index.md',
   review: 'content/articles/first-light/index.en.md',
 } as const;
@@ -32,7 +33,8 @@ const titles: Record<keyof typeof paths, string> = {
   series: '岛屿日记',
   chapter: '第一章 / 码头',
   page: '关于我',
-  shortcode: '订阅更新',
+  subscribe: '订阅更新',
+  shortcode: '使用短代码订阅',
   long: '长标题与窄屏检查 / 从码头到旧灯塔的完整路线 ' + 'CoastalWalkingJournal'.repeat(4),
   review: 'The first ferry at daybreak',
 };
@@ -89,6 +91,7 @@ const content = Object.entries(paths).map(([key, path]): ArticleSummary => {
     path,
     kind,
     title: titles[key as keyof typeof paths],
+    layout: key === 'subscribe' ? 'subscribe' : key === 'page' ? 'about' : undefined,
     date,
     draft: true,
     tags: [],
@@ -103,6 +106,7 @@ const content = Object.entries(paths).map(([key, path]): ArticleSummary => {
 export const landscape = new URL('../src/assets/hills.svg', import.meta.url).href;
 const coast = new URL('../src/assets/coast.webp', import.meta.url).href;
 export function exampleImage(path: string) {
+  if (path === 'public/img/subscription-qr.png') return new URL('./subscription-qr.png', import.meta.url).href;
   return path === 'public/img/coast.webp' ? coast : landscape;
 }
 const mediaItems = ['spring', 'summer', 'autumn', 'winter'].map((season) => {
@@ -203,7 +207,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
       }
       return Response.json(configuration);
     }
-    if (options.method === 'PUT' && url.pathname === '/document') {
+    if (options.method === 'PUT' && (url.pathname === '/document' || url.pathname === '/settings/page-subscribe')) {
       if (failSave) return Response.json({ error: '保存失败，请保留当前更改并重试。' }, { status: 503 });
       return Response.json({ revision: String(++revision), message: '演示保存完成' });
     }
@@ -317,14 +321,16 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
         return Response.json({ items: uploads, truncated: false, localChanges: true });
       case '/document': {
         const item = content.find((entry) => entry.path === path);
-        const body =
-          path === paths.shortcode
-            ? '## 邮件订阅\n\n{{ subscribe_list() }}'
-            : path === paths.thread
-              ? '清晨六点，第一班渡船出港了。'
-              : (path === paths.review || path === translatedThread)
-                ? 'The first ferry left the harbour before sunrise.'
-                : '## 清晨的港口\n\n售票亭刚刚打开。码头边有两辆自行车，车筐里还挂着露水。\n\n### 出发之前\n\n- 查看潮汐表\n- 记下返程时间';
+        let body = '## 清晨的港口\n\n售票亭刚刚打开。码头边有两辆自行车，车筐里还挂着露水。\n\n### 出发之前\n\n- 查看潮汐表\n- 记下返程时间';
+        if (path === paths.subscribe) {
+          body = '## 如何订阅游记？\n\n复制文章 RSS 链接，粘贴到阅读器中，即可收到新游记。';
+        } else if (path === paths.shortcode) {
+          body = '## 订阅方式\n\n{{ subscribe_list() }}';
+        } else if (path === paths.thread) {
+          body = '清晨六点，第一班渡船出港了。';
+        } else if (path === paths.review || path === translatedThread) {
+          body = 'The first ferry left the harbour before sunrise.';
+        }
         return Response.json({
           path,
           revision: String(revision),
@@ -334,7 +340,7 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
             description: item?.description || '一段关于早班渡船、旧灯塔和海边小镇的记录。',
             date: item?.date ?? date,
             draft: item?.draft ?? true,
-            layout: path === paths.page ? 'about' : 'empty',
+            layout: item?.layout ?? 'empty',
             extra: path === paths.review || path === translatedThread
               ? { ai_translation: true, translation_ready: true, translation_reviewed: false, topics: ['field-notes'] }
               : {},
@@ -378,6 +384,36 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
         const labels = { path: 'extra.locale.en.social.labels', label: 'en', kind: 'structured', default: {} };
         values[labels.path] = { mail: 'Email', video: 'Videos' };
         return Response.json({ ...schema, fields: [...schema.fields, labels], values, revision: String(revision) });
+      }
+      if (schema.id === 'page-subscribe') {
+        const image = '/img/subscription-qr.png';
+        if (showMedia && !uploads.some(item => item.path === 'public' + image)) {
+          uploads.push({
+            name: 'subscription-qr.png',
+            path: 'public' + image,
+            directory: 'public/img',
+            mime: 'image/png',
+            size: 2916,
+          });
+        }
+        values.generate_feeds = true;
+        values['extra.subscribe.channels'] = [
+          { type: 'rss' },
+          { type: 'link', name: '每周通讯', description: '每周五收到最新游记', url: 'https://example.com/letter', icon: 'icon-envelope' },
+          { type: 'articles', name: '只看文章与旅行手记', icon: 'icon-book-open' },
+          {
+            type: 'qrcode',
+            name: '扫码订阅',
+            image,
+            description: '用手机接收游记更新',
+            tips: '请使用阅读器扫描二维码，订阅最新游记。',
+          },
+        ];
+        const feeds = {
+          rss: '/rss.xml', atom: '/atom.xml', articles: '/articles.xml', threads: '/threads.xml', timeline: '/timeline.xml',
+        };
+        const subscription = { language: 'zh-CN', baseUrl: 'https://example.com', feeds };
+        return Response.json({ ...schema, values, subscription, revision: String(revision) });
       }
       if (schema.id === 'taxonomies') {
         values['post.tags'] = [

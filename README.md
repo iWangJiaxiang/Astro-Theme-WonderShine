@@ -102,8 +102,9 @@ Setup 中选择已有站点、HTTPS Git 或「3 从零新建博客」，并设�
 | 保留 Zola 内容与历史链接 | [迁移指南](docs/migration.md) |
 | 调整导航、页面与多语言内容 | [配置与内容格式](docs/configuration.md) / [导航配置](docs/configuration.md#导航配置) |
 | 配置动态与引用 | [动态与订阅](docs/configuration.md#动态与订阅) |
+| 在 Studio 设置订阅页、排列 RSS 和 Atom 卡片 | [订阅页](docs/configuration.md#订阅页) / [添加二维码渠道](docs/configuration.md#点击卡片查看二维码) |
 | 推广文章、管理外站短链与分析渠道 | [UTM、二维码与可选统计](docs/promotion.md) |
-| 分享订阅地址、设置抓取许可 | [订阅与公开范围](docs/reader-access.md) |
+| 分享订阅地址、设置抓取许可 | [订阅与抓取许可](docs/reader-access.md) |
 | 调整 AI 搜索和训练爬虫的访问范围 | [GEO](docs/configuration.md#生成式引擎优化geo) / [抓取许可](docs/configuration.md#抓取许可) |
 | 更新已有 Astro 博客的主题 | [主题升级与回退](docs/upgrading.md) |
 | 部署博客或 Studio 服务 | [部署指南](docs/deployment.md) / [按需渲染](docs/on-demand.md) |

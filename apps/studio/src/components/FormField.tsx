@@ -28,6 +28,7 @@ type Props = {
   name: string;
   label: string;
   hint?: string;
+  placeholder?: string;
   kind?: string;
   disabled?: boolean;
   required?: boolean;
@@ -96,7 +97,8 @@ export default function FormField(props: Props) {
     const next = String(value);
     set(emoji ? text.replace(emoji, next) : `${next}${text ? ' ' + text : ''}`);
   }
-  const friendAddress = props.name.endsWith('.url') && isFriendLink(props.name.slice(0, props.name.lastIndexOf('.')));
+  const optionalPagePicker = props.name.endsWith('.url') &&
+    (isFriendLink(props.name.slice(0, props.name.lastIndexOf('.'))) || props.name.startsWith('extra.subscribe.channels.'));
   const sitePicker = isLinkField(props.name) && context ? (
     <SelectionField
       value={text}
@@ -343,6 +345,7 @@ export default function FormField(props: Props) {
         <textarea
           id={`field-${props.name}`}
           name={props.name}
+          placeholder={props.placeholder}
           value={text}
           disabled={props.disabled}
           rows={3}
@@ -354,6 +357,7 @@ export default function FormField(props: Props) {
         <input
           id={`field-${props.name}`}
           name={props.name}
+          placeholder={props.placeholder}
           type={
             props.kind === 'number' || typeof props.value === 'number'
               ? 'number'
@@ -373,7 +377,7 @@ export default function FormField(props: Props) {
           }}
         />
       )}
-      {sitePicker && friendAddress ? (
+      {sitePicker && optionalPagePicker ? (
         <details className="advanced-field">
           <ContentGroupSummary chevron>{t('选择站内页面')}</ContentGroupSummary>
           {sitePicker}

@@ -149,8 +149,22 @@ document.addEventListener('scroll', btf.throttle(function () {
 }, 200))
 
 // 初始化博客
+function initializeFeedCopy() {
+    document.querySelectorAll('.feed-card .feed-copy').forEach(button => {
+        const link = button.parentElement.querySelector('a');
+        const address = link?.querySelector('.feed-url')?.textContent;
+        if (!address || !btf.copyText) return;
+        button.hidden = false;
+        button.onclick = async () => {
+            const copied = await btf.copyText(address.startsWith('/') ? link.href : address);
+            btf.snackbarShow(copied ? GLOBAL_CONFIG.copy.success : GLOBAL_CONFIG.copy.failed);
+        };
+    });
+}
+
 const pendingInitializers = new WeakSet();
 const initBlog = () => {
+    initializeFeedCopy();
     const dependencies = [
         ['/js/bundle.js', typeof window.getTimeState === 'function'],
         ['/js/rightmenu.js', !GLOBAL_CONFIG.rightMenuEnable || typeof window.addRightMenuClickEvent === 'function'],

@@ -3,7 +3,7 @@ import { repository, docsRoot } from '../../../public-sites.mjs';
 import Layout from '../components/Layout.astro';
 import Icon from '../components/Icon.astro';
 
-// Both builds of Studio 1.0.0 use the same public download URLs.
+// Keep the default downloads on the published stable channel.
 const version = '1.0.0';
 const tag = 'studio-v' + version;
 const release = repository + '/releases/tag/' + tag;
@@ -42,7 +42,7 @@ const platforms = [
 ---
 <Layout
   title={'下载 WonderShine Studio ' + version}
-  description="WonderShine Studio 的桌面版和 Android 安装包、SHA-256 校验值及签名说明。"
+  description="WonderShine Studio 提供 macOS、Windows、Linux 和 Android 安装包。这里可以查看版本说明、下载校验文件并了解如何连接博客。"
 >
   <div class="frame">
     <header>
@@ -72,24 +72,25 @@ const platforms = [
         ))}
         <section>
           <h2>iOS</h2>
-          <p>IPA 仅供 App Store 分发，不支持直装。</p>
+          <p>iOS 版的 IPA 文件用于向 App Store 提交应用，不能直接安装。</p>
         </section>
       </div>
 
       <aside aria-label="安装说明">
         <h2>第一次建博客</h2>
-        <p>在电脑上安装 Studio，不用先注册账号或安装开发工具。打开后选「从零新建博客」，再选一个新的空文件夹。没有域名时，正式网址可以留空。</p>
+        <p>上面的正式版 {version} 暂不支持新建博客、将动态草稿「存到本机」和检查动态是否已上线。要新建博客，请从<a href={repository + '/releases?q=studio-v1.0.0-beta'}>GitHub 预发布列表</a>选择标有 Pre-release 的桌面 Beta 版，或使用本地网页版。</p>
+        <p>桌面 Beta 版不用先注册账号或安装开发工具。打开后选「从零新建博客」，再选一个新的空文件夹。没有域名时，正式网址可以留空。</p>
         <p>先<a href={docsRoot + 'studio-first-article/'}>写第一篇文章</a>。准备公开时，在「发布设置」关闭「保留为草稿」并保存。然后按<a href={docsRoot + 'ai-deployment/'}>首次部署指南</a>让 AI 帮你上线。仅保存在电脑里的文章，读者还看不到。</p>
         <h2>安装前</h2>
         <p>在 Mac 的苹果菜单打开「关于本机」。看到 Apple M 系列芯片选 ARM64，看到 Intel 处理器选 x64。</p>
         <p>在 Windows 打开「设置 → 系统 → 系统信息」，查看「系统类型」。基于 x64 的处理器选 x64，基于 ARM 的处理器选 ARM64。</p>
-        <p>首发前已安装 {version} 的用户，请核对发行说明中的源码提交号。同版本不会提醒更新，换包前请备份未同步的内容。</p>
+        <p>Beta 版与正式版使用相同的应用标识。安装前请备份未同步的内容，切换版本需手动安装。</p>
         <p>Windows 和 macOS 安装包未签名，macOS 版也未公证。下载后请核对 SHA-256 校验值。</p>
         <p>Linux 另提供 <a href={release}>DEB 和 RPM</a>。</p>
 
         <h2>连接博客</h2>
-        <p>桌面版可以<a href={docsRoot + 'getting-started/#用-studio-创建博客'}>接入 Git 仓库、打开本地博客或从零新建博客</a>。手机可以下载远程仓库或连接<a href={docsRoot + 'deployment/#creator-studio'}>自建服务</a>。</p>
-        <a class="web" href={docsRoot + 'getting-started/#5-连接-studio-编辑器'}>
+        <p>桌面版可以<a href={docsRoot + 'getting-started/#用-app-连接-git-仓库'}>接入 Git 仓库或打开本地博客</a>。手机可以下载远程仓库或连接<a href={docsRoot + 'deployment/#creator-studio'}>自建服务</a>。</p>
+        <a class="web" href={docsRoot + 'getting-started/#连接-studio-编辑器'}>
           从源码启动网页版 <Icon name="arrow" />
         </a>
       </aside>

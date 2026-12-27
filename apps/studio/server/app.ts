@@ -282,7 +282,10 @@ export function createApp(options: AppOptions) {
     return c.json(await checkThemeUpdate(options.repository, themeFetch));
   });
   app.post('/api/theme-update', async c => c.json(await applyThemeUpdate(options.repository, themeFetch, new Date(), await c.req.json())));
-  app.get('/api/settings/:id', async c => c.json(await content.settings(c.req.param('id'), c.req.query('language'))));
+  app.get('/api/settings/:id', async c => {
+    const legacyShortcode = c.req.query('legacyShortcode') === '1';
+    return c.json(await content.settings(c.req.param('id'), c.req.query('language'), legacyShortcode));
+  });
   app.put('/api/settings/:id', async c => {
     const input = await c.req.json<{ revision: string | null; changes: unknown; saveMode?: unknown; retryPackage?: unknown; resetFields?: unknown }>();
     return c.json(await content.saveSettings(c.req.param('id'), input.changes, input.revision, c.req.query('language'), input.saveMode, input.retryPackage, input.resetFields));

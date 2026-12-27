@@ -22,6 +22,7 @@ on:
       - 'apps/public-sites.mjs'
       - 'apps/public-sites.css'
       - 'apps/Coastline.astro'
+      - 'apps/publishing/**'
       - 'assets/readme/logo.svg'
       - 'assets/readme/studio-dashboard.png'
       - 'assets/readme/theme-home.png'

@@ -228,6 +228,7 @@ async function checkViewport(browser, width, height) {
     await visit('/docs/studio-first-article/', 'article-guide');
     await visit('/docs/reader-access/', 'reader-access');
     await visit('/docs/on-demand/', 'on-demand');
+    await page.waitForSelector('.ws-flow[data-flow="edge"][data-ready]');
     await visit('/docs/getting-started/', 'start');
     if (width < 768) {
       await page.focus('mobile-starlight-toc summary');
@@ -235,6 +236,21 @@ async function checkViewport(browser, width, height) {
       await page.waitForSelector('mobile-starlight-toc details[open]');
       await capture('contents');
     }
+
+    // Exercise the first descent with motion enabled and the real lazy player.
+    await page.goto(origin + '/', { waitUntil: 'networkidle0' });
+    if (mobileWebsite) {
+      await page.tap('.flow-link');
+    } else {
+      await page.mouse.move(width / 2, height / 2);
+      await page.mouse.wheel({ deltaY: Math.round(height / 3) });
+    }
+    await page.waitForFunction(() => {
+      const diagram = document.querySelector('.ws-flow[data-scene]');
+      return diagram && Math.abs(document.getElementById('products').getBoundingClientRect().top) < 1 &&
+        diagram.getBoundingClientRect().bottom <= window.innerHeight;
+    });
+    await capture('publishing');
   } catch (error) {
     await page.screenshot({ path: output + '/failure-' + width + '.png' });
     throw error;

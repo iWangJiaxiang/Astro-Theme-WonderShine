@@ -354,7 +354,7 @@ function SettingsExample() {
           onChange={setDescription}
         />
       </SettingsSection>
-      <SettingsSection title="内容属性">
+      <SettingsSection title="内容属性" collapsible>
         <FormField
           name="draft"
           label="保留为草稿"

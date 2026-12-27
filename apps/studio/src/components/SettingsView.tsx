@@ -2,7 +2,7 @@ import { useStudioPrompt } from './design/Prompt';
 import { StatusBadge } from './design/StatusBadge';
 import { ContentGroupSummary } from './ContentGroup';
 import { Action, SettingsSection, SwitchField } from './design/Controls';
-import { NavigationRefresh, PageActions } from '../navigation-refresh';
+import { NavigationRefresh, PageActionHost, PageActions } from '../navigation-refresh';
 import type { ReactNode } from 'react';
 import { Toast } from './Toast';
 import { ErrorNotice } from './ErrorNotice';
@@ -15,6 +15,7 @@ import { documentOwner, saveContext, saveModeLabel } from '../save-preferences';
 import type { SaveMode } from '../../shared/save';
 import { stringValues, type Choice } from '../../shared/choices';
 import { isPublishedContent } from '../thread-detail';
+import { subscriptionChannelsPath, subscriptionPromptPath } from '../../shared/page-settings';
 import {
   geoRecommendationsPath,
   homeThreadFields,
@@ -43,7 +44,7 @@ import { languageName, locale, t, type Message } from '../i18n';
 import { classes } from '../ui';
 import { useApiState, subscribeConnection } from '../api';
 import { useTranslation, subscribeLocale } from '../i18n';
-import { useRef, useState, useLayoutEffect, Fragment } from 'react';
+import { useContext, useRef, useState, useLayoutEffect, Fragment } from 'react';
 import FormField from './FormField';
 import PromotionSettings from './PromotionSettings';
 import type { Promotion } from '../../../../packages/theme/src/lib/promotion';
@@ -59,6 +60,7 @@ type Props = {
   onBackAction?(action: PageBackAction | null): void;
   embedded?: boolean;
   singleGroup?: boolean;
+  legacyShortcode?: boolean;
   groupLabel?: string;
   language?: string;
   initialMode?: SaveMode;
@@ -75,7 +77,12 @@ const threadTitleGroup = {
   title: '动态订阅标题',
   paths: [threadPrefixPath, threadLengthPath],
 };
+const subscriptionFeedGroup = {
+  title: 'RSS 和 Atom 输出设置',
+  paths: ['generate_feeds', 'extra.feed.full_content_in_feed', subscriptionPromptPath, ...threadTitleGroup.paths],
+};
 export default function SettingsView(props: Props) {
+  const pageActionHost = useContext(PageActionHost);
   useApiState();
   useTranslation();
   const { prompt, showPrompt } = useStudioPrompt();
@@ -229,7 +236,11 @@ export default function SettingsView(props: Props) {
       return themeFields.some((path) => Object.hasOwn(derived.changes, path));
     },
   };
-  const endpoint = `/settings/${initialGroup}${initialLanguage ? `?language=${encodeURIComponent(initialLanguage)}` : ''}`;
+  const query = new URLSearchParams();
+  if (initialLanguage) query.set('language', initialLanguage);
+  if (props.legacyShortcode) query.set('legacyShortcode', '1');
+  const parameters = query.toString();
+  const endpoint = `/settings/${initialGroup}${parameters ? '?' + parameters : ''}`;
   const [owner] = useState(() => initialIdentity ? documentOwner(initialIdentity) : '');
   const storageKey = `studio-settings:${owner}:${initialGroup === 'theme' ? 'appearance' : initialGroup}:${initialLanguage || 'default'}`;
   function ownsInstance() {
@@ -314,9 +325,20 @@ export default function SettingsView(props: Props) {
             value={value}
             name={field.path}
             label={t(field.label)}
+            subscription={snapshot.settings?.subscription && {
+              ...snapshot.settings.subscription,
+              generated: snapshot.values.generate_feeds === true,
+              prompt: String(snapshot.values[subscriptionPromptPath] ?? ''),
+            }}
             sprite={String(live.current.values['skill.svg_sprite'] || '')}
             onChange={(items) => change(items)}
           />
+        )}
+        {field.path === subscriptionChannelsPath && (
+          <div className="subscription-scope">
+            <small className="muted">{t(snapshot.settings?.description)}</small>
+            {inheritanceControl(field)}
+          </div>
         )}
       </div>
     );
@@ -639,16 +661,8 @@ export default function SettingsView(props: Props) {
       threadTitleGroup,
     ],
     'page-subscribe': [
-      {
-        title: '订阅链接',
-        paths: [
-          'extra.subscribe.wechat_url',
-          'extra.subscribe.follow_url',
-          'extra.subscribe.rss_url',
-          'extra.feed.full_content_in_feed',
-        ],
-      },
-      threadTitleGroup,
+      { title: '', paths: [subscriptionChannelsPath] },
+      subscriptionFeedGroup,
     ],
     site: [
       {
@@ -1480,17 +1494,19 @@ export default function SettingsView(props: Props) {
           })}
         >
           <div className="page-heading">
-            <div>
-              <Heading>{t(props.groupLabel || snapshot.settings.title)}</Heading>
-              {(initialGroup === 'robots' || initialGroup === 'social' || isGeo) && <p className="muted small">{t(snapshot.settings.description)}</p>}
-              {props.singleGroup && (
-                <p className="muted small">{t('同语言、同模板的页面共享设置，需单独保存。')}</p>
-              )}
-              {props.headingControl}
-              {languageControls()}
-              {switchDialog()}
-            </div>
-            <PageActions inline={props.embedded || props.singleGroup}>
+            {initialGroup !== 'page-subscribe' && (
+              <div>
+                <Heading>{t(props.groupLabel || snapshot.settings.title)}</Heading>
+                {(initialGroup === 'robots' || initialGroup === 'social' || isGeo) && <p className="muted small">{t(snapshot.settings.description)}</p>}
+                {props.singleGroup && (
+                  <p className="muted small">{t('同语言、同模板的页面共享设置，需单独保存。')}</p>
+                )}
+                {props.headingControl}
+                {languageControls()}
+                {switchDialog()}
+              </div>
+            )}
+            <PageActions>
               <div className="row settings-save-actions">
                 <span
                   role="status"
@@ -1613,6 +1629,7 @@ export default function SettingsView(props: Props) {
                   key={section.title || index}
                   title={section.title ? t(section.title) : undefined}
                   heading={props.singleGroup ? 'h3' : props.embedded ? 'h4' : 'h2'}
+                  collapsible={section.title === subscriptionFeedGroup.title}
                 >
                   {section.title === threadTitleGroup.title ? threadTitleControls() : null}
                   {section.fields
@@ -1634,7 +1651,7 @@ export default function SettingsView(props: Props) {
                       }
                       const control = (
                         <>
-                          {inheritanceControl(field)}
+                          {field.path !== subscriptionChannelsPath && inheritanceControl(field)}
                           {field.kind === 'structured' ? (
                             structuredControl(field)
                           ) : (
@@ -1679,21 +1696,29 @@ export default function SettingsView(props: Props) {
                           )}
                         </>
                       );
-                      return derived.localization ? (
+                      const fieldControl = derived.localization ? (
                         <div
-                          key={field.path}
                           className={classes('settings-localized-field', {
                             'full-width': field.kind === 'structured' || field.kind === 'textarea',
                           })}
                         >
                           {control}
                         </div>
-                      ) : (
-                        <Fragment key={field.path}>{control}</Fragment>
+                      ) : control;
+                      return (
+                        <Fragment key={field.path}>
+                          {section.title === subscriptionFeedGroup.title && field.path === threadPrefixPath && (
+                            <>
+                              <h4 className="full-width">{t(threadTitleGroup.title)}</h4>
+                              {threadTitleControls()}
+                            </>
+                          )}
+                          {fieldControl}
+                        </Fragment>
                       );
                     })}
                   {initialGroup === 'theme' && section.title === '主题版本' ? themeUpdateControls() : null}
-                  {section.title === threadTitleGroup.title ? (
+                  {section.title === threadTitleGroup.title || section.title === subscriptionFeedGroup.title ? (
                     <small className="muted full-width">
                       {t('仅为无标题动态生成标题。摘要不含前缀，标题和摘要截断时会在末尾追加省略号。')}
                     </small>
@@ -1704,7 +1729,7 @@ export default function SettingsView(props: Props) {
                 language={initialLanguage} items={snapshot.onlineItems} />}
             </div>
           </div>
-          {props.embedded && exitControl()}
+          {props.embedded && pageActionHost === undefined && exitControl()}
           {initialGroup === 'robots' && (
             <p className="muted small">
               {t('抓取许可只约束遵守 robots.txt 的爬虫。页面仍可公开访问，订阅内容不受影响。')}

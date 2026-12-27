@@ -1,12 +1,16 @@
-# 为博客配置多平台 CI
+# 用 CI 检查博客
 
-模板构建并检查[静态博客](deployment.md#静态博客)，部署需另行配置。已有流水线可直接[接入现有构建](#接入现有构建)。按需站点的发文流程见[内容同步](on-demand.md#后续发布)。
+已有的 CI 流水线可以在构建成功后、部署之前运行 [`npx --no-install wondershine check`](#接入现有构建)，检查生成的页面、链接和订阅源。发现失效链接时，日志会列出来源页和目标地址。
+
+新建[静态博客](deployment.md#静态博客)时，可以用 CLI 生成 CI 配置。模板包含构建和检查步骤，部署需要另行配置。按需渲染的博客另有[内容同步工作流](on-demand.md#后续发布)。
 
 ## 第一次配置
 
-1. 在博客仓库中提交 `package.json` 和 `package-lock.json`。依赖需包含 Astro、`@wondershine/theme` 和同版本的 `@wondershine/cli`。参见 [Starter](getting-started.md) 和[安装渠道](npm-releases.md#选择安装渠道)。
-2. 在博客根目录运行 `npm ci`。若 `npx --no-install wondershine --help` 未列出 `ci init`，需同步升级 CLI 和主题。
-3. 用 `--platform` 指定平台。生成 GitHub Actions 工作流的命令如下。
+博客需要安装 Astro、`@wondershine/theme` 和 `@wondershine/cli`。主题与 CLI 的版本号必须一致。[Starter](getting-started.md) 已声明这些依赖，已有博客可参照[安装说明](npm-releases.md#选择安装渠道)。
+
+将 `package.json` 和 `package-lock.json` 提交到博客仓库，在根目录运行 `npm ci`。如果 `npx --no-install wondershine --help` 的输出里没有 `ci init`，先升级 CLI 和主题。
+
+用 `--platform` 指定 CI 平台。例如，下面的命令会生成 GitHub Actions 工作流。
 
 ```sh
 npx wondershine ci init --platform github
@@ -20,47 +24,47 @@ npx wondershine ci init --platform github
 | Forgejo Actions | `forgejo` | `.forgejo/workflows/wondershine.yml` |
 | Jenkins | `jenkins` | `Jenkinsfile` |
 
-提交生成的配置。GitHub Actions 中的工作流名为 **Verify WonderShine blog**，日志列出已检查的页面、订阅源和资源数量。
+提交生成的文件后，可以在 GitHub Actions 的 **Verify WonderShine blog** 日志中看到检查过的页面、订阅源和资源数量。
 
 ## 平台设置
 
-| 平台 | 默认触发方式 | 需要确认的设置 |
+| 平台 | 默认触发方式 | 运行条件 |
 | --- | --- | --- |
-| GitHub | 推送、拉取请求、手动运行 | 仓库已启用 Actions，允许使用 `actions/checkout` 和 `actions/setup-node` |
+| GitHub | 推送、拉取请求、手动运行 | 启用 Actions，允许使用 `actions/checkout` 和 `actions/setup-node` |
 | GitLab | 分支流水线、合并请求 | Runner 支持容器镜像。分支已有合并请求时，模板会跳过重复的推送任务 |
-| CNB | 推送、拉取请求 | 已启用云原生构建，可使用 `cnb:arch:amd64` 运行器 |
-| Forgejo | 推送、拉取请求 | 已启用 Actions，Runner 能运行容器。将 `runs-on: docker` 调整为实例实际使用的标签 |
-| Jenkins | 由 Jenkins 任务配置决定 | 选择从 SCM 读取仓库中的 `Jenkinsfile`，配置触发器，安装 Docker Pipeline 插件并提供可运行 Docker 的节点 |
+| CNB | 推送、拉取请求 | 启用云原生构建，使用 `cnb:arch:amd64` 运行器 |
+| Forgejo | 推送、拉取请求 | 启用 Actions，Runner 能运行容器。把 `runs-on: docker` 改为实例使用的标签 |
+| Jenkins | 由 Jenkins 任务配置决定 | 从 SCM 读取仓库中的 `Jenkinsfile`，配置触发器，安装 Docker Pipeline 插件并提供能运行 Docker 的节点 |
 
 ## 接入现有构建
 
-`--print` 只输出模板，不写入文件。
+五种模板都使用 Node.js 24。要在写入文件之前查看某个平台的配置，可以用 `--print` 输出模板。
 
 ```sh
 npx wondershine ci init --platform cnb --print
 ```
 
-五种模板均使用 Node.js 24。在博客根目录执行构建和检查。
+如果流水线还没有构建步骤，在博客根目录运行以下命令。
 
 ```sh
 npm ci
 npx --no-install wondershine verify
 ```
 
-`verify` 调用博客安装的 Astro 构建并检查产物。任一步失败都返回非零退出码。失效链接会在日志中标明来源页面和目标地址。
+`verify` 先用博客项目中安装的 Astro 构建站点，再检查生成的文件。任一步骤失败，命令都会返回非零退出码。
 
-已有构建步骤时，构建成功后只运行 `check`。
+已有构建步骤时，在构建成功后运行 `check` 即可。
 
 ```sh
 npx --no-install wondershine check
 ```
 
-默认检查 `dist/`。自定义目录用 `--out-dir public-build` 指定。详见[发布前检查](deployment.md#发布前检查)。
+`check` 默认检查 `dist/`。如果构建目录是 `public-build/`，加上 `--out-dir public-build`。检查范围见[发布前检查](deployment.md#发布前检查)。
 
-跨任务部署需传递构建产物。模板不会改写仓库或更新主题，自动升级见[用 Studio 选择主题版本](deployment.md#用-studio-选择主题版本)。
+如果构建和部署分属两个任务，请把通过检查的文件传给部署任务。模板不会改写仓库或升级主题。需要自动升级时，参阅[用 Studio 选择主题版本](deployment.md#用-studio-选择主题版本)。
 
 ## 维护配置
 
-- `--root ./my-blog` 指定配置写入目录。生成的任务默认在仓库根目录执行，博客位于子目录时需调整工作目录和锁文件路径。
-- 目标文件与模板一致时跳过写入，有差异时报错并保留原文件。
-- [模板](../packages/cli/templates/ci/)随 CLI 发布。升级 CLI 后，用 `--print` 对照并合入需要的变更。
+`--root ./my-blog` 指定配置文件的写入目录。生成的任务默认在仓库根目录执行，如果博客在子目录里，还要调整工作目录和锁文件路径。
+
+目标文件与模板相同时，CLI 跳过写入。两者有差异时，CLI 会报错并保留原文件。[模板](../packages/cli/templates/ci/)随 CLI 发布，升级后可以用 `--print` 比对新旧配置，按需合并。

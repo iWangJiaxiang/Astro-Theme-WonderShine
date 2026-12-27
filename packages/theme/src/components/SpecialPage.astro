@@ -29,7 +29,7 @@ type === 'wechat' ? <>
   <main class="layout hide-aside" id="content-inner"><div id="page"><div class="music-mask"></div><h1 class="page-title">{title}</h1><div id="anMusic-page"><div id="anMusic-page-meting">
     {music.enable && <meting-js id={music.id} server={music.server || 'tencent'} type="playlist" mutex="true" preload="auto" theme="var(--wjx-main)" order="list" list-max-height="calc(100vh - 169px)!important" />}
   </div></div></div></main>
-</> : <main class={`layout ${config.extra.sidebar.location || ''}`} id="content-inner" style="flex-direction:column;">
+</> : <main class:list={['layout', config.extra.sidebar.location, { 'subscribe-page': type === 'subscribe' }]} id="content-inner" style="flex-direction:column;">
   <h1 id="page-title" style="letter-spacing:6px;margin:0 auto;font-size:2rem;font-weight:bold">{title}</h1>
   <article class:list={['post-content', {'line-numbers': config.extra.code.enable_line}]} id="article-container" set:html={doc?.html || ''} />
 </main>}
