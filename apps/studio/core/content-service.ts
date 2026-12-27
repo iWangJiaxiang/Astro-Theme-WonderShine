@@ -30,7 +30,7 @@ import { translationLocation } from '../shared/translation.js';
 import { contentLanguages, localeSectionWrites } from './content-locales.js';
 import { guardTermRemoval, prepareDocumentTerms } from './taxonomy-terms.js';
 import { settingsSource } from './localized-settings.js';
-import { prepareSocialChanges, socialSettings } from './social-settings.js';
+import { geoSettings, oldSocialTheme, prepareSocialChanges, socialSettings } from './social-settings.js';
 import { contentSummarySteps, createContentSummaryContext, readContentSummaryFacts } from './content-summary.js';
 
 const allSettingsSchemas = [...settingsSchemas, legacyAppearance, ...pageSettingsSchemas];
@@ -114,8 +114,10 @@ export class ContentService {
     const localization = source.localization;
     const values = valuesFrom(source.data);
     const social = id === 'social' ? socialSettings(source.data, values) : undefined;
+    if (social) social.oldVersion = await oldSocialTheme(this.repository, source.data);
     return {
       ...schema, fields: source.fields, file: source.path, values, social, revision: source.revision,
+      geo: id === 'geo' ? geoSettings(source.siteConfig, language) : undefined,
       contentLanguages: id === 'site' && !language ? contentLanguages(source.data) : undefined,
       localization: localization && {
         defaultLanguage: localization.defaultLanguage,

@@ -1191,8 +1191,7 @@ function App(props: Props) {
                       ) : supportsLanguageSettings(view) ? (
                         <LocalizedSettings
                           onBackAction={setLocalBack}
-                          siteUrl={siteUrl || undefined}
-                          onNavigate={navigate}
+                          onNavigate={data?.groups.some(group => group.id === 'social') ? navigate : undefined}
                           key={view}
                           initialLanguages={data?.contentLanguages}
                           group={view}
@@ -1205,7 +1204,7 @@ function App(props: Props) {
                       ) : (
                         <SettingsView
                           onBackAction={setLocalBack}
-                          onNavigate={navigate}
+                          onNavigate={data?.groups.some(group => group.id === 'social') ? navigate : undefined}
                           key={view}
                           group={view}
                           onExit={() => navigate('home')}

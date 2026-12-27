@@ -14,11 +14,13 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
   const base = await repository.read(schema.file);
   const baseData = parseFile(base);
   const fields = schema.id === 'social' ? [...schema.fields, ...socialLabelFields(baseData)] : schema.fields;
-  const config = language ? schema.file === 'config.toml' ? base : await repository.read('config.toml') : null;
-  const languages = threadLanguages(config ? parse(config.text) : {});
+  const needsConfig = language || schema.id === 'geo';
+  const config = needsConfig ? schema.file === 'config.toml' ? base : await repository.read('config.toml') : null;
+  const siteConfig = parseFile(config);
+  const languages = threadLanguages(siteConfig);
   if (language && (!/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(language) || !languages.languages.includes(language))) throw new StudioError(400, '目标语言未在站点中配置');
   if (!language) return {
-    fields, path: schema.file, file: base, data: baseData, revision: base?.revision ?? '',
+    fields, path: schema.file, file: base, data: baseData, siteConfig, revision: base?.revision ?? '',
     mapPath: (path: string) => path, revisionAfter: (revision: string) => revision,
     guard: undefined as WriteGuard | undefined,
   };
@@ -26,7 +28,7 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
     const identity = (revision: string | null) => JSON.stringify(['settings-v2', language, schema.file, revision, schema.file === 'config.toml' ? revision : config?.revision ?? null]);
     const revision = await identity(base?.revision ?? null);
     return {
-      fields, path: schema.file, file: base, data: baseData, revision,
+      fields, path: schema.file, file: base, data: baseData, siteConfig, revision,
       mapPath: (path: string) => path, revisionAfter: (next: string) => identity(next),
       guard: async (current: Repository) => {
         if ((await settingsSource(current, schema, language)).revision !== revision) throw new StudioError(409, '文件已更新，请重新加载并合并修改');
@@ -55,7 +57,7 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
   ]);
   const revision = await identity(file?.revision ?? null);
   return {
-    path, file, data, revision, fields: localizedFields, mapPath,
+    path, file, data, revision, fields: localizedFields, mapPath, siteConfig,
     localization: { defaultLanguage: languages.defaultLanguage, baseData: inherited, overrides },
     revisionAfter: (next: string) => identity(next || null),
     guard: async (current: Repository) => {

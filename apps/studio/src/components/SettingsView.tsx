@@ -53,7 +53,6 @@ import type { ThemeUpdateCheck, ThemeUpdateResult } from '../../shared/theme-upd
 import { notifyWorkspaceChanged } from '../workspace-events';
 type Props = {
   group: string;
-  siteUrl?: string;
   onNavigate?(group: string): void;
   onBackAction?(action: PageBackAction | null): void;
   embedded?: boolean;
@@ -396,7 +395,7 @@ export default function SettingsView(props: Props) {
     },
   }));
   async function loadRelations(refresh = false) {
-    if (!canInteract()) return;
+    if (!canInteract() || initialGroup === 'social') return;
     const id = ++runtime.relationsRequestId,
       authentication = authenticationEpoch.value;
     const current = () =>
@@ -974,7 +973,8 @@ export default function SettingsView(props: Props) {
         });
       }
       update({ baseline: submitted });
-      if (snapshot.settings?.social?.legacy && Object.hasOwn(input.changes, 'extra.social') && !result.branchPending) {
+      const socialEdited = Object.keys(input.changes).some(path => path === 'extra.social' || path.endsWith('.social.labels'));
+      if (live.current.settings?.social?.legacy && socialEdited && !result.branchPending) {
         const settings = live.current.settings!;
         update({ settings: { ...settings, social: { ...settings.social!, legacy: false } } });
       }
@@ -1660,7 +1660,7 @@ export default function SettingsView(props: Props) {
                   ) : null}
                 </SettingsSection>
               ))}
-              {isGeo && <GeoOnlineLinks siteUrl={props.siteUrl} languages={props.languages}
+              {isGeo && <GeoOnlineLinks config={snapshot.settings.geo} languages={props.languages}
                 language={initialLanguage} items={snapshot.onlineItems} />}
             </div>
           </div>

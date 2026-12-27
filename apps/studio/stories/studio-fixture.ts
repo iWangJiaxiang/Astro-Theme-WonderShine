@@ -335,6 +335,13 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
     );
     if (schema) {
       const values = Object.fromEntries(schema.fields.map((field) => [field.path, field.default]));
+      if (schema.id === 'geo') {
+        const geo = {
+          siteUrl: 'https://studio.example/', enabled: true, allow: true, blockTraining: true,
+          hasAuthor: true, hasBio: true, showSocial: false, validLinks: 1, selectedLinks: 1,
+        };
+        return Response.json({ ...schema, values, geo, revision: String(revision) });
+      }
       if (schema.id === 'social') {
         values['extra.social'] = {
           sidebar: ['github'], footer_left: ['mail', 'feed'], footer_right: ['github', 'video'], geo: ['github'],

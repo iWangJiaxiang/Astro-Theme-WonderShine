@@ -8,6 +8,19 @@ import { getValue } from './content.js';
 import { StudioError } from './errors.js';
 import { threadLanguages } from './threads.js';
 import { isDeepStrictEqual } from './portable.js';
+import { localizedSettings } from '../../../packages/theme/src/lib/site-config.js';
+import { readThemePackage } from './theme-package.js';
+import type { Repository } from '../shared/repository.js';
+
+// This was the last canary before the shared directory. A workspace may instead
+// use a local theme or an unresolved channel, so an unknown version is not an error.
+export async function oldSocialTheme(repository: Repository, config: DataRecord) {
+  const installed = await readThemePackage(repository).catch(() => null);
+  const version = installed?.currentVersion ?? (config.extra?.theme?.pinned && config.extra.theme.version);
+  if (typeof version !== 'string') return;
+  const canary = version.match(/^1\.0\.1-canary\.(\d+)$/);
+  if (/^(?:0\.|1\.0\.0(?:-|$))/.test(version) || (canary && Number(canary[1]) <= 52007297020)) return version;
+}
 
 export function socialLabelFields(config: DataRecord): Field[] {
   const { languages, defaultLanguage } = threadLanguages(config);
@@ -84,16 +97,39 @@ export function socialSettings(config: DataRecord, values: Record<string, Json>)
   };
 }
 
+// Only configuration facts go to the Studio review. Deployment and rendering stay with the theme.
+export function geoSettings(config: DataRecord, language?: string): Settings['geo'] {
+  const localized = language ? localizedSettings(config, language).data : config;
+  const current = socialDirectory(localized);
+  const directory = current ?? importLegacy(localized);
+  const order = Array.isArray(directory.geo) ? directory.geo : [];
+  const selected = new Set(order);
+  const links = directory.links.filter(link => selected.has(link?.id) && socialProfileUrl(link?.url));
+  const show = localized.extra?.geo?.show_social_links;
+  return {
+    siteUrl: String(config.base_url || ''),
+    allow: config.extra?.robots?.allow !== false,
+    enabled: config.extra?.geo?.enable !== false,
+    blockTraining: config.extra?.robots?.block_ai_training !== false,
+    hasAuthor: !!String(localized.author || '').trim(),
+    hasBio: !!String(localized.extra?.site?.author?.bio || '').trim(),
+    showSocial: show === true || (!current && show === undefined && selected.size > 0),
+    validLinks: new Set(links.map(link => socialProfileUrl(link.url)?.href)).size,
+    selectedLinks: order.length,
+  };
+}
+
 export function prepareSocialChanges(config: DataRecord, changes: Record<string, Json>) {
+  const current = socialDirectory(config);
+  const labelsChanged = Object.keys(changes).some(path => path.endsWith('.social.labels'));
   for (const [path, labels] of Object.entries(changes)) {
     if (path.endsWith('.social.labels') && Object.values(labels as Record<string, Json>).some(value => typeof value !== 'string')) {
       throw new StudioError(400, '字段“{path}”的格式不正确', { path });
     }
   }
-  if (!Object.hasOwn(changes, 'extra.social')) return;
-  const current = socialDirectory(config);
+  if (!Object.hasOwn(changes, 'extra.social') && (current || !labelsChanged)) return;
   const previous = current ?? importLegacy(config);
-  const next = changes['extra.social'] as SocialDirectory;
+  const next = (changes['extra.social'] ?? previous) as SocialDirectory;
   const invalid = () => new StudioError(400, '请检查社交链接的名称、地址、图标和展示位置。');
   if (!Array.isArray(next.links)) throw invalid();
   const ids = new Set<string>();

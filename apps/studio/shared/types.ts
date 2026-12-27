@@ -15,7 +15,11 @@ export interface Article extends FileSnapshot { body: string; metadata: Record<s
 export interface Field { path: string; label: string; hint?: string; kind: 'text' | 'textarea' | 'boolean' | 'number' | 'structured'; default: Json }
 export interface SettingsSchema { id: string; title: string; description: string; file: string; fields: Field[] }
 export interface Settings extends SettingsSchema {
-  social?: { legacy: boolean; overrides: string[]; geoEnabled: boolean };
+  social?: { legacy: boolean; overrides: string[]; geoEnabled: boolean; oldVersion?: string };
+  geo?: {
+    siteUrl: string; allow: boolean; enabled: boolean; blockTraining: boolean;
+    hasAuthor: boolean; hasBio: boolean; showSocial: boolean; validLinks: number; selectedLinks: number;
+  };
   values: Record<string, Json>;
   revision: string;
   contentLanguages?: ContentLanguages;

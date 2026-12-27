@@ -1,20 +1,23 @@
 import { useState } from 'react';
-import type { ArticleSummary, ContentLanguages } from '../../shared/types';
+import type { ArticleSummary, ContentLanguages, Settings } from '../../shared/types';
 import { isPublishedContent, publicContentUrl } from '../thread-detail';
 import { useTranslation } from '../i18n';
 import { Action, SettingsSection } from './design/Controls';
+import { useStudioPrompt } from './design/Prompt';
 import SelectionField from './SelectionField';
 import Icon from './Icon';
 
 type Props = {
-  siteUrl?: string;
+  config: Settings['geo'];
   languages?: ContentLanguages;
   language?: string;
   items: ArticleSummary[];
 };
 
-export default function GeoOnlineLinks({ siteUrl, languages, language, items }: Props) {
+export default function GeoOnlineLinks({ config, languages, language, items }: Props) {
   const t = useTranslation();
+  const { prompt, showPrompt } = useStudioPrompt();
+  const siteUrl = config?.siteUrl;
   const [selected, setSelected] = useState('');
   const [message, setMessage] = useState('');
   const current = language || languages?.defaultLanguage;
@@ -26,6 +29,20 @@ export default function GeoOnlineLinks({ siteUrl, languages, language, items }: 
   const documents = published.filter(item => item.publicPath?.endsWith('/') && !item.excludeMarkdown
     && ['article', 'collection', 'thread', 'topic'].includes(item.kind) && !/\/_index(?:\.[^.]+)?\.md$/.test(item.path));
   const selectedItem = documents.find(item => item.path === selected);
+
+  function checkSettings() {
+    if (!config) return;
+    const notes = [
+      t('检查的是工作区设置，不代表已经部署。'),
+      !config.allow ? t('全站禁止抓取。') : config.enabled ? t('已允许抓取并开启 GEO。') : t('GEO 已关闭。'),
+      config.blockTraining ? t('已选择禁止 AI 训练爬虫。') : t('训练爬虫沿用通用抓取规则。'),
+      !config.hasAuthor ? t('未填写作者姓名。') : config.hasBio ? t('已填写作者和个人简介。') : t('当前语言没有个人简介。'),
+      config.showSocial ? t('社交区已开启，符合格式的链接有 {count} 个。', { count: config.validLinks }) : t('社交媒体区已关闭。'),
+    ];
+    if (config.selectedLinks !== config.validLinks) notes.push(t('存在重复、无效或已删除的社交链接。'));
+    if (!publicContentUrl('/', siteUrl)) notes.push(t('请先在站点信息中填写正式站点地址。'));
+    showPrompt({ title: t('检查配置'), message: notes.join(' ') });
+  }
 
   async function copy(address: string) {
     try {
@@ -57,6 +74,8 @@ export default function GeoOnlineLinks({ siteUrl, languages, language, items }: 
 
   return (
     <SettingsSection title={t('线上链接')}>
+      {prompt}
+      {config && <div className="full-width"><Action icon="check" onClick={checkSettings}>{t('检查配置')}</Action></div>}
       {!publicContentUrl('/', siteUrl) ? (
         <p className="muted full-width">{t('请先在站点信息中填写正式站点地址。')}</p>
       ) : (

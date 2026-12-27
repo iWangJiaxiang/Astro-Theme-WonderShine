@@ -43,7 +43,7 @@ export const Robots: Story = {
 
 export const GeoRecommendations: Story = {
   name: 'GEO 管理与线上链接',
-  render: () => <main className="main-content"><LocalizedSettings group="geo" siteUrl="https://studio.example/" /></main>,
+  render: () => <main className="main-content"><LocalizedSettings group="geo" /></main>,
 };
 
 export const Social: Story = {
