@@ -10,6 +10,9 @@ import { TranslationService } from '../../core/translation.ts';
 import { loadSite } from '../../../../packages/theme/src/lib/content.ts';
 import { localizeConfig, localizeData } from '../../../../packages/theme/src/lib/locale.ts';
 import { internalReference, isPublic, cover } from '../../../../packages/theme/src/lib/queries.ts';
+import { geoFiles } from '../../../../packages/theme/src/lib/geo.ts';
+import { webSocialLinks } from '../../../../packages/theme/src/lib/social.ts';
+import { siteAuthor } from '../../../../packages/theme/src/lib/seo.ts';
 import { feeds, renderFeed } from '../../../../packages/theme/src/lib/feeds.ts';
 import { routes } from '../../../../packages/theme/src/lib/routes.ts';
 
@@ -100,6 +103,17 @@ test('Studio writes multilingual content that Astro routes, links and filters co
   const topicPage = available.find(route => route.path === englishTopic.url);
   assert.ok(topicPage?.items?.includes(englishThread));
   assert.equal(site.documents.find(doc => doc.title === 'Chapter')?.layout, 'collection-content');
+  // The AI index follows its own picks without publishing draft or future content.
+  const geoSettings = await service.settings('geo');
+  assert.equal(geoSettings.values['geo.recommend_posts'], 'home');
+  await service.saveSettings('geo', { 'geo.recommend_posts': [
+    'articles/private/index.md', 'articles/future/index.md', 'collections/series/chapter/index.md',
+  ] }, geoSettings.revision);
+  const files = geoFiles(await loadSite({ root }));
+  const directory = files.get('/llms.txt');
+  assert.match(directory, /\[Chapter\][\s\S]*\[中文文章\]/);
+  assert.doesNotMatch(directory, /Draft article|Future article/);
+  assert.match(files.get('/en/llms.txt'), /English article[\s\S]*WonderShine[\s\S]*Astro/);
   // Deleting one language preserves its sibling and reference fallback.
   await service.removeDocument(translated.path, (await service.document(translated.path)).revision);
   site = await loadSite({ root });
@@ -111,9 +125,50 @@ test('Studio writes multilingual content that Astro routes, links and filters co
   assert.ok(await repository.read(thread));
 });
 
+test('shared social settings preserve both sides of the footer and keep GEO opt-in separate from identity', async t => {
+  const { root, repository, service } = await fixture(t);
+  const config = await repository.read('config.toml');
+  const profile = 'https://example.org/alex';
+  await repository.write('config.toml', `extra.site.author.same_as=["${profile}"]
+extra.sidebar.profile.socialMedia=[{name="GitHub",url="${profile}",icon="icon-github"}]
+extra.footer.social_media.left=[{name="Mail",url="mailto:a@example.org",icon="icon-envelope"}]
+extra.footer.social_media.right=[{name="Profile",url="${profile}",icon="<b>G</b>",option_social_data="custom"}]
+${config.text}`, config.revision);
+  const anonymous = await service.settings('social');
+  assert.equal(anonymous.values['extra.geo.show_social_links'], false);
+  assert.deepEqual(anonymous.values['extra.social'].geo, []);
+  const author = await service.settings('site');
+  await service.saveSettings('site', { author: 'Alex', 'extra.site.author.bio': 'A short bio' }, author.revision);
+  const before = await service.settings('social');
+  const directory = before.values['extra.social'];
+  assert.equal(directory.links.length, 2);
+  assert.deepEqual(directory.footer_right, directory.sidebar);
+  assert.equal(before.values['extra.geo.show_social_links'], true);
+  const changed = { ...directory, links: directory.links.map(link => link.author_profile ? { ...link, url: profile + '-new' } : link) };
+  await service.saveSettings('social', { 'extra.social': changed, 'extra.geo.show_social_links': false }, before.revision);
+  const site = await loadSite({ root });
+  const localized = localizeConfig(site, 'zh-CN');
+  assert.equal(webSocialLinks(site, 'zh-CN', localized, 'footer_left')[0].url, 'mailto:a@example.org');
+  const right = webSocialLinks(site, 'zh-CN', localized, 'footer_right')[0];
+  assert.equal(right.icon, '<b>G</b>');
+  assert.equal(right.url, profile + '-new');
+  assert.deepEqual(siteAuthor(site, 'zh-CN', localized).sameAs, [right.url]);
+  assert.doesNotMatch(geoFiles(site).get('/llms.txt'), /example\.org/);
+  const saved = await service.settings('social');
+  await service.saveSettings('social', { 'extra.geo.show_social_links': true }, saved.revision);
+  const files = geoFiles(await loadSite({ root }));
+  for (const path of ['/llms.txt', '/llms-full.txt']) {
+    const text = files.get(path);
+    assert.match(text, /A short bio[\s\S]*社交媒体[\s\S]*alex-new[\s\S]*WonderShine/);
+    assert.equal(text.split(right.url).length, 2);
+    assert.doesNotMatch(text, /mailto:|<b>G/);
+  }
+});
+
 test('Studio localized navigation and page settings use the Astro locale overlays', async t => {
   const { root, service } = await fixture(t);
   for (const [id, changes, language] of [
+    ['geo', { 'geo.recommend_posts': [] }, 'en'],
     ['navigation', { 'menu.nav_menu': [{ name: 'English menu', url: '/en/' }] }, 'en'],
     ['activity', { 'extra.activity.threads_intro': '中文动态说明' }, 'zh-CN'],
     ['activity', { 'extra.activity.threads_intro': 'English threads', 'extra.activity.topics_intro': 'English topics', 'extra.activity.timeline_intro': 'English timeline' }, 'en'],
@@ -126,6 +181,8 @@ test('Studio localized navigation and page settings use the Astro locale overlay
   const site = await loadSite({ root });
   assert.equal(localizeConfig(site, 'en').extra.wechat.name, 'English author');
   assert.notEqual(localizeConfig(site, 'zh-CN').extra.wechat?.name, 'English author');
+  assert.deepEqual(localizeData(site, 'en').geo.recommend_posts, []);
+  assert.equal(localizeData(site, 'zh-CN').geo, undefined);
   assert.equal(localizeData(site, 'en').menu.nav_menu[0].name, 'English menu');
   assert.equal(localizeData(site, 'en').equipment.groups[0].title, 'English equipment');
   assert.equal(localizeConfig(site, 'zh-CN').extra.activity.threads_intro, '中文动态说明');

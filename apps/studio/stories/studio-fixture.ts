@@ -38,6 +38,7 @@ export const articleExamples: ArticleSummary[] = [
   {
     title: '在潮水退去之前',
     path: 'content/articles/tide/index.md',
+    publicPath: '/articles/tide/',
     date: '2026-11-27',
     cover: '/img/coast.webp',
     description: '跟着渔船走到港口尽头，记下清晨海岸的第一缕光。',
@@ -345,6 +346,27 @@ function exampleTransport(failSave: boolean, showMedia: boolean, images: Map<str
           }],
           aliases: { utm_source: 'src', utm_medium: 'via' },
         });
+      }
+      if (schema.id === 'geo') {
+        const geo = {
+          siteUrl: 'https://studio.example/', enabled: true, allow: true, blockTraining: true,
+          hasAuthor: true, hasBio: true, showSocial: false, validLinks: 1, selectedLinks: 1,
+        };
+        return Response.json({ ...schema, values, geo, revision: String(revision) });
+      }
+      if (schema.id === 'social') {
+        values['extra.social'] = {
+          sidebar: ['github'], footer_left: ['mail', 'feed'], footer_right: ['github', 'video'], geo: ['github'],
+          links: [
+            { id: 'github', name: 'GitHub', url: 'https://github.com/example', icon: 'icon-github', author_profile: true },
+            { id: 'mail', name: '邮箱', url: 'mailto:hello@example.org', icon: 'icon-envelope' },
+            { id: 'feed', name: 'Follow', url: 'https://example.org/feed/', icon: 'icon-follow' },
+            { id: 'video', name: '视频', url: 'https://example.org/video/', icon: 'icon-tiktok' },
+          ],
+        };
+        const labels = { path: 'extra.locale.en.social.labels', label: 'en', kind: 'structured', default: {} };
+        values[labels.path] = { mail: 'Email', video: 'Videos' };
+        return Response.json({ ...schema, fields: [...schema.fields, labels], values, revision: String(revision) });
       }
       if (schema.id === 'taxonomies') {
         values['post.tags'] = [

@@ -98,6 +98,16 @@ export const Robots: Story = {
   play: openSettings('robots'),
 };
 
+export const GeoRecommendations: Story = {
+  name: 'GEO 管理与线上链接',
+  play: openSettings('geo'),
+};
+
+export const Social: Story = {
+  name: '社交媒体与页脚 Logo 两侧',
+  play: openSettings('social'),
+};
+
 export const Activity: Story = {
   name: '动态设置与语言覆盖',
   play: openSettings('activity'),

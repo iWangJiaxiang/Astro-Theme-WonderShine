@@ -33,7 +33,7 @@ export function fieldControl(path: string): 'color' | 'date' | 'icon' | 'symbol'
   if (key === 'emoji' || /^extra\.about\.author_info_(left|right)_tags\.\d+$/.test(path)) return 'emoji';
   return 'text';
 }
-export const isPostReference = (path: string) => path === 'post.today_recommend.post_path' || /^post\.recommend_posts\.\d+$/.test(path);
+export const isPostReference = (path: string) => path === 'post.today_recommend.post_path' || /^(post|geo)\.recommend_posts\.\d+$/.test(path);
 export const isLinkField = (path: string) => /(?:^|\.)(?:href|url|link|button_url|btn_url|wechat_url|follow_url)$/.test(path);
 
 export function isFriendGroup(path: string): boolean {
