@@ -1,0 +1,91 @@
+---
+import { publishing, onDemand } from './stories.mjs';
+import layout from './flow.css?inline';
+
+interface Props {
+  mode: 'static' | 'edge';
+}
+
+const { mode } = Astro.props;
+const story = mode === 'edge' ? onDemand : publishing;
+const [before, after] = story.title.split(story.accent);
+const places = ['source', 'builder', 'server', 'reader'];
+---
+<!-- Keep the diagram CSS out of unrelated Starlight chapters. -->
+<style is:inline set:html={layout}></style>
+<figure class="ws-flow" data-flow={mode} aria-label={story.title} data-pagefind-ignore>
+  <figcaption>
+    <strong>{before}<em>{story.accent}</em>{after}</strong>
+    <span class="ws-captions" aria-live="off" aria-atomic="true">
+      <span>{story.summary}</span>
+      {story.chapters.map(chapter => <span aria-hidden="true">{chapter.caption}</span>)}
+    </span>
+  </figcaption>
+  <div class="ws-stage">
+    {story.stations.map((station, index) => (
+      <>
+        <div class="ws-stop" data-place={places[index]}>
+          <div class="ws-art" aria-hidden="true"><span>0{index + 1}</span></div>
+          <div class="ws-legend">
+            <strong>{station}</strong>
+            <span>{story.overview[index]}</span>
+          </div>
+        </div>
+        {index < places.length - 1 && <div class="ws-route" aria-hidden="true"></div>}
+      </>
+    ))}
+  </div>
+  <div class="ws-controls" role="group" aria-label="演示控制">
+    <button type="button" class="ws-toggle" aria-label="播放演示">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+        <path class="ws-play" d="M6 3 21 12 6 21Z" />
+        <path class="ws-pause" d="M5 4h5v16H5zM14 4h5v16h-5z" />
+        <path class="ws-replay" d="M4 10a8.5 8.5 0 1 1 1.6 7M4 4v6h6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </button>
+    {story.chapters.map((chapter, index) => (
+      <button type="button" data-chapter={chapter.id} data-states={chapter.states.join('|')}>
+        <span aria-hidden="true">0{index + 1}</span>
+        {'short' in chapter ? (
+          <>
+            <b>{chapter.label}</b>
+            <small>{chapter.short}</small>
+          </>
+        ) : chapter.label}
+        <i aria-hidden="true"></i>
+      </button>
+    ))}
+  </div>
+</figure>
+
+<script>
+  const connection = (navigator as Navigator & { connection?: { saveData: boolean } }).connection;
+
+  async function loadPlayer(figure: HTMLElement, playNow = false) {
+    try {
+      const { mount } = await import('./player.js');
+      mount(figure, playNow);
+    } catch (error) {
+      // Leave the static publishing diagram in place if the optional chunk is unavailable.
+      console.warn('发布演示加载失败', error);
+    } finally {
+      figure.removeAttribute('data-manual');
+    }
+  }
+
+  if ('IntersectionObserver' in window) {
+    for (const figure of document.querySelectorAll<HTMLElement>('.ws-flow')) {
+      if (connection?.saveData) {
+        figure.setAttribute('data-manual', '');
+        figure.querySelector('.ws-toggle')?.addEventListener('click', () => loadPlayer(figure, true), { once: true });
+        continue;
+      }
+      const nearby = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        nearby.disconnect();
+        loadPlayer(figure);
+      });
+      nearby.observe(figure);
+    }
+  }
+</script>

@@ -11,13 +11,13 @@ import { docsRoot } from '../../../public-sites.mjs';
     </svg>
   </noscript>
   <div class="intro">
-    <h1>在自己的<span class="ending">域名下<span class="ink">写作<svg viewBox="0 0 240 24" aria-hidden="true"></svg></span></span></h1>
-    <p>WonderShine 是一套开源博客解决方案，<br />包含 Astro 主题和 Studio 编辑器。</p>
+    <h1>搭建自己的<span class="ink">博客<svg viewBox="0 0 240 24" aria-hidden="true"></svg></span></h1>
+    <p>WonderShine 是一套开源博客解决方案，包含 Astro 主题和 Studio 编辑器。<br />你可以把 Markdown 原稿保存在自己的 Git 仓库里，用独立域名发布文章。</p>
     <div class="actions">
-      <a class="action" href="#playground" data-open-writer>
-        <Icon name="edit" /><span>在线试写</span>
+      <a class="action" href={docsRoot + 'getting-started/'} data-start>
+        <Icon name="download" /> 获取建站包
       </a>
-      <a class="start" href={docsRoot + 'getting-started/'} data-start>搭建博客 <Icon name="arrow" /></a>
+      <a class="guide" href={docsRoot}>作者指南 <Icon name="arrow" /></a>
     </div>
   </div>
   <div id="playback" role="group" aria-label="海岸动画" hidden>
@@ -81,6 +81,7 @@ import { docsRoot } from '../../../public-sites.mjs';
     line-height: 1.65;
     font-weight: 450;
     color: inherit;
+    text-wrap: balance;
   }
   .actions {
     margin-top: clamp(22px, 4.1svh, 56px);
@@ -90,15 +91,15 @@ import { docsRoot } from '../../../public-sites.mjs';
   }
   .action { padding: .58em 1.48em; }
   .action svg { width: 1.16em; height: 1.16em; }
-  .start {
+  .guide {
     display: flex;
     align-items: center;
     min-height: 48px;
     gap: .4em;
     font-weight: 650;
   }
-  .start svg { width: 1.34em; height: 1.34em; }
-  .start:hover { text-decoration: underline; text-underline-offset: .36em; }
+  .guide svg { width: 1.34em; height: 1.34em; }
+  .guide:hover { text-decoration: underline; text-underline-offset: .36em; }
 
   #playback {
     display: flex;
@@ -141,7 +142,6 @@ import { docsRoot } from '../../../public-sites.mjs';
   @media (scripting: none) {
     /* A hidden SVG also disables the gradients used by the still scene and the footer. */
     .cover :global(#coast) { width: 0; height: 0; }
-    .action span { display: none; }
     .cover { background: linear-gradient(var(--coast-sky), var(--canvas)); }
     .still {
       position: absolute;
@@ -151,13 +151,12 @@ import { docsRoot } from '../../../public-sites.mjs';
       z-index: -1;
     }
     .ink svg { border-top: .05em solid var(--signature); border-radius: 50%; }
-    .action::after { content: "查看示例"; }
   }
 
   @media (prefers-reduced-motion: no-preference) {
     .actions svg { transition: transform .18s; }
     .action:hover svg { transform: translate(1px, -2px) rotate(-8deg); }
-    .start:hover svg { transform: translateX(4px); }
+    .guide:hover svg { transform: translateX(4px); }
   }
 
   @media (max-width: 860px) {
@@ -178,8 +177,7 @@ import { docsRoot } from '../../../public-sites.mjs';
   @media (max-width: 640px) {
     .cover { min-height: max(100svh, 555px); }
     .intro { top: 15%; padding-inline: 10px; }
-    h1 { font-size: clamp(47px, min(15.8vw, 7.5svh), 87px); line-height: 1.18; }
-    .ending { display: block; }
+    h1 { font-size: clamp(38px, min(12.4vw, 7.5svh), 80px); line-height: 1.18; }
     .cover :global(#clouds), .cover :global(#drawing use[href="#cloud"]) { translate: 104px 66px; }
     .intro p { margin-top: clamp(16px, 2.9svh, 30px); font-size: clamp(.9375rem, 4.08vw, 1.1875rem); line-height: 1.83; }
     .actions { gap: min(7vw, 30px); margin-top: clamp(18px, 3svh, 32px); font-size: clamp(1rem, 4.1vw, 1.1875rem); }
@@ -191,14 +189,12 @@ import { docsRoot } from '../../../public-sites.mjs';
     .actions { margin-top: 16px; }
   }
   @media (max-height: 615px) and (max-width: 640px) {
-    h1 { font-size: 44px; }
     .intro p { margin-top: 12px; }
     .action { min-height: 44px; padding-block: 9px; }
   }
   @media (max-width: 640px) and (min-aspect-ratio: 4/5) {
     .intro { top: 15%; }
     h1 { font-size: 8.2vw; }
-    .ending { display: inline; }
   }
   @media (orientation: landscape) and (max-height: 560px) {
     .cover { min-height: max(320px, 100svh); }
@@ -221,7 +217,7 @@ import { docsRoot } from '../../../public-sites.mjs';
       padding-block: max(90px, 14svh) max(180px, 38svh);
     }
     .actions { row-gap: .5rem; }
-    .start { padding: .4em .85em; border-radius: .62em; background: var(--sheet); }
+    .guide { padding: .4em .85em; border-radius: .62em; background: var(--sheet); }
   }
   @supports not (color: light-dark(white, black)) {
     .cover { min-height: 0; background: var(--wash); }

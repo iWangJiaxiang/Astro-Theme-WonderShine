@@ -1,6 +1,8 @@
 # 配置与内容格式
 
-站名、域名和功能开关写在 `config.toml`。导航、分类和推荐内容写在 `data.toml`。站点设置覆盖主题默认值，对象按字段合并，数组整体替换，`[]` 清空默认列表。
+站名、域名和默认语言在 `config.toml` 中设置，[导航](#导航配置)、分类和[首页推荐](#首页推荐)在 `data.toml` 中设置。单篇文章的标题、日期和布局写在 Markdown 文件开头。
+
+站点配置优先于主题默认值。对象按字段合并，数组则整体替换。因此，即使只想调整一个菜单项，也要在配置中保留其他需要的菜单项。要清空列表，可以把值设为 `[]`。
 
 ## 基础配置与内容
 
@@ -13,11 +15,11 @@ default_language = "en"
 title = "我的博客"
 ```
 
-所有语言的页面、站点地图和订阅源共用 `base_url`。本例的英文首页为 `/`，中文首页为 `/zh-CN/`。
+这份配置把英文首页放在 `/`，中文首页放在 `/zh-CN/`。各语言的页面、站点地图和订阅源共用 `base_url`。
 
 ### 文件与布局
 
-文章的 TOML 头写在两个 `+++` 之间。
+Markdown 文件开头的两个 `+++` 之间是 TOML 文件头，后面是正文。
 
 ```markdown
 +++
@@ -30,27 +32,41 @@ cover = "cover.svg"
 正文写在这里。
 ```
 
-- `index.md` 是默认语言，`index.zh-CN.md` 是对应译文，`_index.md` 是目录设置。
-- `layout` 选择 Astro 页面布局，`child_layout` 设置目录下内容的默认布局。
-- 支持 `index`、`post`、`archives`、`threads`、`thread`、`timeline`、`topics`、`topic`、`collection-list`、`collection-category`、`collection-detail`、`collection-content`、`empty`、`about`、`friends`、`equipment`、`music`、`wechat`。
-- 动态源码在 `content/threads/<UUID>/index.md`，公开地址为 `/threads/<UUID>/`，由 Studio 维护。
-- 话题是独立内容，标签与分类仍在 `taxonomies` 下。系列是有章节的目录，音乐专辑仍可使用系列组件配置展示。
-- `extra.references` 的站内文章引用按内容路径保存，渲染时优先当前语言。
-- 启用 `extra.ai_translation` 时，只有 `extra.translation_reviewed = false` 显示「AI 翻译（未校对）」。其余情况显示「AI 翻译」。
-- 内置 `image` 与 `subscribe_list` shortcode 是主题提供的 Markdown 扩展，不运行 Tera。其他自定义 Tera 模板不能自动移植。
+按上面的语言设置，英文原文放在 `index.md`，中文译文放在同一目录的 `index.zh-CN.md`。`_index.md` 保存目录设置。页面用 `layout` 选择布局，目录用 `child_layout` 指定子页面的默认布局。
+
+| 页面 | 可用的 `layout` |
+| --- | --- |
+| 首页、文章和归档 | `index`、`post`、`archives` |
+| 动态和时间线 | `threads`、`thread`、`timeline` |
+| 话题 | `topics`、`topic` |
+| 合集和章节 | `collection-list`、`collection-category`、`collection-detail`、`collection-content` |
+| 独立页面 | `empty`、`about`、`friends`、`equipment`、`music`、`wechat` |
+
+Studio 把动态保存在 `content/threads/<UUID>/index.md`，公开地址为 `/threads/<UUID>/`。动态在 `extra.references` 中按源文件路径引用站内文章，显示时优先选用同语言的版本。
+
+话题有独立的内容文件，标签和分类写在 `taxonomies` 里。系列文章按目录组织，每篇对应一个章节。音乐专辑也可以用系列组件展示。
+
+启用 `extra.ai_translation` 后，页面显示「AI 翻译」。只有明确设置了 `extra.translation_reviewed = false`，才会显示「AI 翻译（未校对）」。
+
+主题内置的 `image` 和 `subscribe_list` 两个 Markdown shortcode 都不依赖 Tera。其他自定义 Tera 模板需要单独移植。
 
 ### 日期与发布
 
-- `content/articles/` 下的文章、草稿和译文必须填写 `date`。`date` 和 `updated` 支持日期或日期时间。无效日期（如 `2026-02-30`）即使加引号也会导致构建失败，日志列出源文件和原值。
-- 顶层 `timezone` 使用 IANA 时区，默认 `Asia/Shanghai`，所有语言共用。带偏移的时间按站点时区显示，纯日期从该时区当天零点起可公开。Studio 中可在「站点信息」修改。
-- Studio 保存文章时，`date` 缺失或被清空会自动填入当前 UTC 时间。新译文使用创建时间。
-- 草稿、`render = false`、未来发布和草稿目录下的内容不进入公开页面。定时发布需在到期后[重新构建部署](deployment.md#静态博客)，或在按需站点[重新同步内容](on-demand.md#后续发布)。
+`content/articles/` 下的文章都要填写 `date`，包括草稿和译文。`date` 和 `updated` 可以只写日期，也可以写日期和时间。无效日期（如 `2026-02-30`）即使加上引号也会导致构建失败，日志会列出源文件和原值。
+
+所有语言共用 `timezone` 指定的站点时区。这个顶层字段使用 IANA 时区名，默认为 `Asia/Shanghai`，可以在 Studio 的「站点信息」中修改。主题会将带时区偏移的时间换算为站点时间。如果只填写日期，文章从站点所在时区当天零点起可以公开。
+
+保存文章时，如果 `date` 缺失或已清空，Studio 会填入当前 UTC 时间。新译文使用创建时间。
+
+草稿、设为 `render = false` 的内容、未到发布时间的内容和草稿目录下的文件都不会公开。定时发布还需要在到期后[重新构建并部署](deployment.md#静态博客)，或在按需站点[重新同步内容](on-demand.md#后续发布)。
 
 ### 分页
 
-- 首页默认每页 8 篇，动态列表、时间线、话题索引和单个话题默认每页 12 条，归档和分类词条默认显示全部。页面 frontmatter 或分类配置中的 `paginate_by` 接受非负整数，`0` 表示不分页。
-- 列表首页使用原地址，第二页起使用 `page/2/` 等路径，`paginate_path` 可自定义路径段。时间线和单个话题支持按文章或动态筛选，例如 `/timeline/filter/article/page/2/`。每种有内容的筛选结果独立分页，关闭 JavaScript 也可以浏览。
-- 合集始终展示完整目录树。搜索结果由当前搜索服务分页。
+首页默认每页显示 8 篇文章，动态列表、时间线、话题索引和单个话题页默认每页显示 12 条内容。归档页和分类词条页默认不分页。要调整每页条数，可以在页面的文件头或分类配置中设置 `paginate_by`。它的值必须是非负整数，`0` 表示不分页。
+
+列表首页沿用原地址，从第二页起使用 `page/2/` 等路径。`paginate_path` 可以替换路径中的 `page`。时间线和单个话题可以按文章或动态筛选，例如 `/timeline/filter/article/page/2/`。每组有内容的筛选结果单独分页，关闭 JavaScript 也能浏览。
+
+合集始终显示完整的目录树。搜索结果由搜索服务分页。
 
 ### 文章摘要
 
@@ -60,11 +76,13 @@ cover = "cover.svg"
 - **Tianli** 使用 `mode = "tianli"`，需填写有效的浏览器标识 `key`。进入文章时仍先显示本地摘要。
 - **自定义脚本**从站点加载 `/js/abstract/<mode>.js`，请求行为由脚本控制。模式名仅支持英文字母、数字和连字符，其他值回退到本地模式。
 
-**非本地模式会把 `key` 写入文章页的公开 HTML。** 仅填服务商允许公开的浏览器标识。曾填入 Studio 的 AI 密钥或服务端凭据时，请立即轮换凭据并重新部署。关闭摘要、使用内置本地模式或页面没有摘要控件时，主题不输出 `key`。
+**使用第三方摘要或自定义脚本时，文章页的公开 HTML 会包含 `key`。** 这里只能填写服务商允许公开的浏览器标识。如果误填了 Studio 的 AI 密钥或服务端凭据，请立即更换凭据并重新部署。关闭摘要、使用内置本地模式或页面没有摘要控件时，主题不会输出 `key`。
 
-每次点击 Tianli 的「生成本文简介」或刷新按钮，浏览器都会询问读者是否向 `summary.tianli0.top` 发送文章标题、正文节选、页面地址和本站的公开标识。地址不含查询参数和片段。节选长度由 `basic_word_count` 和 `random_num` 控制，连同标题最多 2000 个字符。取消确认不会发送请求。服务异常或 15 秒未响应时恢复本地内容。
+读者每次点击 Tianli 的「生成本文简介」或刷新按钮，浏览器都会先询问是否向 `summary.tianli0.top` 发送文章标题、正文节选、页面地址和本站的公开标识。取消后不会发送请求。服务出错或 15 秒内未响应时，页面恢复本地摘要。
 
-`switch_btn = true` 允许读者切换 Tianli 和本地摘要。切换不触发第三方请求。切换模式、隐藏摘要或离开文章时，主题会取消进行中的请求。
+发送的页面地址不含查询参数或片段。`basic_word_count` 和 `random_num` 控制节选长度，标题和节选合计最多 2000 个字符。
+
+设置 `switch_btn = true` 后，读者可以在 Tianli 和本地摘要之间切换。切换模式不会触发新的第三方请求。读者切换模式、隐藏摘要或离开文章页时，主题会取消正在进行的请求。
 
 自定义脚本需定义全局函数 `runPostAbstract`。站内切页时每个脚本只加载一次，主题在每次进入对应文章时调用该函数。请在函数中读取当前页面的配置和正文。
 
@@ -79,7 +97,7 @@ name = "设计"
 index = 1
 ```
 
-分类登记在 `[[post.categories]]`。`data.<语言>.toml` 中的标签和分类列表分别覆盖默认列表。构建会检查草稿和译文在内的全部引用，报告使用未知 ID 的文件。
+分类登记在 `[[post.categories]]`。`data.<语言>.toml` 中的标签和分类列表分别覆盖默认列表。构建时会检查所有引用，包括草稿和译文，并列出引用了未知 ID 的文件。
 
 Studio 新建词条时，输入值同时用作 ID 和显示名称，保存文章后写入索引。在「标签与分类」中可修改显示名称和排序。删除词条或修改 ID 前需清理整个 `content/` 下的引用，包括自定义目录、草稿和译文。
 
@@ -89,36 +107,40 @@ AI 译文默认存为草稿，校对不会自动发布。发布文章或动态�
 
 ### 站内链接与资源
 
-Markdown 链接可用 `@/articles/welcome/index.md` 引用 `content/` 下的文件。目标存在但未公开时，默认保留链接，按来源页和目标文件记录一次警告。要让这类引用阻止构建，在 `config.toml` 中启用严格检查。
+用 `@/articles/welcome/index.md` 可以链接到 `content/` 下的 Markdown 文件。如果目标文件存在但尚未公开，主题默认保留链接，同一来源页和目标文件只警告一次。要让这类引用导致构建失败，可以在 `config.toml` 中开启严格检查。
 
 ```toml
 [markdown]
 strict_content_links = true
 ```
 
-两种模式下，引用不存在的源文件都会使 Markdown 渲染失败。
+如果目标文件不存在，无论是否开启严格检查，Markdown 都会渲染失败。
 
-资源优先级为主题内置资源 → 旧格式兼容 `static/` → `public/`，同名资源以站点版本为准。公共资源写入 `public/`。同目录文章媒体可直接写相对路径。
+公共资源放在 `public/`，文章目录里的图片可以用相对路径引用。同名文件优先使用 `public/` 中的版本，其次是旧站的 `static/`，最后是主题内置资源。
 
 站内搜索默认关闭，支持 Meilisearch 和 Algolia。主题不生成 Pagefind 索引。评论、音乐和统计需单独配置。文章分享、外站短链、UTM 映射及第三方统计脚本见[渠道推广与短链](promotion.md)。
 
 ### 多语言界面
 
-`extra.locale.<语言>` 覆盖主题设置，`data.<语言>.toml` 覆盖数据。主题界面翻译位于包内 `locales/`，站点可通过 `translations.theme_<key>`、`languages.<语言>.translations.theme_<key>` 覆盖文案，也可设置 `extra.i18n.catalog_path` 指向自有词典。动态页面使用 `activity_<key>` 文案和 `extra.i18n.activity_catalog_path` 词典。
+`extra.locale.<语言>` 用于覆盖当前语言的主题设置，`data.<语言>.toml` 用于覆盖站点数据。主题自带的译文在包内的 `locales/` 目录中。
+
+修改个别文案时，用 `translations.theme_<key>` 或 `languages.<语言>.translations.theme_<key>` 覆盖原文。要使用自己的词典，把 `extra.i18n.catalog_path` 指向词典文件。动态页面单独使用 `activity_<key>` 和 `extra.i18n.activity_catalog_path`。
 
 ### 添加到主屏幕
 
-主题按默认语言的 `title`、`extra.site.logo` 和 `extra.style.theme_light_skin` 生成 `/manifest.json`，`author` 写入 `description`。自定义清单放在 `public/manifest.json`。
+主题根据默认语言的 `title`、`extra.site.logo` 和 `extra.style.theme_light_skin` 生成 `/manifest.json`，其中 `description` 取自 `author`。要使用自己的清单，把文件放在 `public/manifest.json`。
 
 `/_images/manifest.json` 仅记录响应式图片及尺寸。
 
 ## SEO 与生成式搜索
 
-主题在页面 HTML 中生成规范网址、摘要、分享卡片和 Schema.org JSON-LD。发布前请将 `base_url` 设为实际域名。可在 Studio 的站点设置中按语言填写「SEO 描述」，默认语言写入 `extra.site.seo`，译文写入 `extra.locale.<语言>.site.seo`。
+主题会把规范网址、摘要、分享卡片和 Schema.org JSON-LD 写入页面 HTML。上线前先把 `base_url` 设为正式域名。在 Studio 的站点设置里，可以按语言填写「SEO 描述」。默认语言的描述保存在 `extra.site.seo`，译文保存在 `extra.locale.<语言>.site.seo`。
 
-- 文章、系列章节、动态和话题优先使用自己的 `description`。未填写时，主题提取 `<!-- more -->` 前的可见文字，未设分隔符时从正文提取，最多取 160 个字符并按需附加省略号。无标题动态还会从摘要、引用或日期生成搜索标题。
-- 文章可用顶层 `authors = ["Alex", "Sam"]` 指定署名。未指定时，原创文章使用站点作者。只有当前语言存在允许收录的关于页时，主题才为站点作者附上该链接。动态的结构化数据包含已展示的外部引用和允许收录的站内引用。
-- 分页和筛选页使用各自的规范网址和标题。语言链接只指向实际生成且允许收录的对应页。存在多个版本且包含默认语言时，`x-default` 指向默认语言版本。
+**摘要和标题**　主题优先使用文章、系列章节、动态或话题的 `description` 作为摘要。留空时，主题会提取 `<!-- more -->` 分隔符前的可见文字。如果没有分隔符，就从正文开头提取。摘要最多保留 160 个字符，超出时加省略号。对于没有标题的动态，主题会根据摘要、引用或日期生成搜索标题。
+
+**署名和引用**　文章可以用顶层字段 `authors = ["Alex", "Sam"]` 指定署名。未指定时，原创文章使用站点作者。当前语言有允许收录的关于页时，主题会给作者加上链接。动态的结构化数据包含页面上显示的外部引用和允许收录的站内引用。
+
+**分页和多语言**　分页和筛选页各有自己的规范网址和标题。语言链接只指向已生成且允许收录的对应页。有多个语言版本且包含默认语言时，`x-default` 指向默认语言的页面。
 
 这些信息帮助搜索引擎和生成式搜索识别正文、作者、日期与来源。是否收录或引用由各服务决定。
 
@@ -276,9 +298,11 @@ friends = false
 | `friends`、`about`、`equipment`、`music`、`wechat` | 分别控制友链、关于、装备、音乐和公众号页面 |
 | `index_friends` | 默认关闭，保留友链页允许抓取但要求不收录、不跟踪链接的行为。允许抓取后可单独开启收录 |
 
-在 Studio 的「页面 → 内容属性」中关闭「允许抓取本页」，可单独排除当前语言的某一页，对应 frontmatter 的 `extra.allow_crawling = false`。单页开关不能覆盖全站或页面类型的禁令。主题根据实际生成的网址写入规则，包括自定义路径和别名。
+单独排除某一页时，在 Studio 的「页面 → 内容属性」里关闭「允许抓取本页」，或在对应语言的文件头里设置 `extra.allow_crawling = false`。单页开关不能放宽全站或某类页面的限制。主题会为实际生成的网址写入规则，包括自定义路径和别名。
 
-禁止抓取的页面会从 `/sitemap.xml` 移除并声明 `noindex,nofollow`。爬虫可能读不到声明，已收录的网址不一定立即消失。**禁止抓取不限制访问**，内容仍可能出现在首页、列表和订阅中。[订阅范围](reader-access.md#控制公开范围)单独设置。
+主题会把禁止抓取的页面从 `/sitemap.xml` 中移除，并在页面上声明 `noindex,nofollow`。爬虫可能读不到这条声明，已经收录的网址也可能继续出现在搜索结果中。
+
+**禁止抓取的页面仍可通过网址访问。** 内容也可能出现在首页、列表或订阅源里。[订阅范围](reader-access.md#控制公开范围)需要单独设置。
 
 ## 装备卡片图片
 
@@ -313,7 +337,7 @@ env_id = "https://comments.example.com"
 
 主题通过 npm 提供 Twikoo 客户端。文章沿用原评论路径，动态的不同语言版本共用 `/threads/<ID>/`。在内容的 `[extra]` 下设置 `disable_comment = true` 可关闭单页评论。
 
-旧配置中的 `system = "twikoo"` 仍然有效。曾显式选择 Artalk 或 Waline 的站点会关闭评论。切换时请先把需要保留的评论迁入 Twikoo，再填写 `env_id` 并移除旧的 `system` 设置。主题不会改写评论服务里的数据。
+旧配置 `system = "twikoo"` 仍然有效。原来指定了 Artalk 或 Waline 的站点默认关闭评论。要切换到 Twikoo，先迁移需要保留的评论，再填写 `env_id` 并移除旧的 `system` 设置。主题不会改动评论服务里的数据。
 
 ## 导航配置
 
@@ -337,24 +361,24 @@ name = "About"
 href = "/about/"
 ```
 
-语言文件中的 `menu.nav_menu` 整体覆盖默认菜单。例如英语为默认语言时，在 `data.zh-CN.toml` 中填写完整的中文菜单，链接使用 `/zh-CN/articles/` 等路径。目录列表依赖 `_index.md`，需保留 `content/threads/_index.md`、`content/timeline/_index.md` 及对应译文。
+各语言的 `menu.nav_menu` 会整体替换默认菜单。例如，默认语言是英语时，`data.zh-CN.toml` 需要包含完整的中文菜单，链接使用 `/zh-CN/articles/` 等路径。动态列表和时间线依赖各自的目录文件，请保留 `content/threads/_index.md`、`content/timeline/_index.md` 和对应译文。
 
-中等宽度下收进「更多」的菜单项在 `config.toml` 中设置。
+在中等宽度的屏幕上，部分菜单项会移到「更多」里。可以在 `config.toml` 中指定这些菜单项。
 
 ```toml
 [extra.nav]
 compact_paths = ["/about", "/zh-CN/about"]
 ```
 
-`compact_paths` 匹配去掉尾斜杠的 `href`，保留语言前缀。默认值为 `["/friends", "/about"]`，设为 `[]` 可取消收纳。首页宽度不足时，整个菜单收进右侧抽屉。
+`compact_paths` 按 `href` 匹配菜单项，忽略末尾的斜杠，保留语言前缀。默认值为 `["/friends", "/about"]`。设为 `[]` 后，菜单项不会移到「更多」里。首页宽度不足时，整个菜单会收进右侧抽屉。
 
 桌面与移动端共用 `menu.nav_menu`。开启动态后，主题在首个菜单项之后补入缺失的 `/threads/` 和 `/timeline/`。去重时检查所有子菜单，忽略语言前缀和尾斜杠。移动端和「更多」中的分组若配置了 `href`，展开后会显示主链接。
 
 ## 首页推荐
 
-在 `config.toml` 的 `[extra.top]` 中设置 `recent_top = true` 开启推荐区。文章列表读取 `data.toml` 的 `post.recommend_posts`，今日推荐读取 `post.today_recommend`。各语言可在语言配置和 `data.<语言>.toml` 中覆盖。
+要显示首页推荐区，在 `config.toml` 的 `[extra.top]` 下设置 `recent_top = true`。推荐文章来自 `data.toml` 的 `post.recommend_posts`，今日推荐来自 `post.today_recommend`。不同语言可以在各自的语言配置和 `data.<语言>.toml` 中覆盖这些设置。
 
-启用动态时，左侧轮播推荐文章，右侧显示最近的公开动态，默认收起时最多 3 条，展开后最多 8 条。关闭动态时显示原横幅和 `extra.top.banner_left.category_groups` 分类入口。
+启用动态后，首页左侧轮播推荐文章，右侧显示最近的公开动态。默认收起时最多显示 3 条，展开后最多 8 条。关闭动态后，首页恢复横幅和 `extra.top.banner_left.category_groups` 中的分类入口。
 
 静态构建时，主题提取本地封面的主色，首屏使用第一张封面的配色。时间轴、日期、话题和桌面作者卡随封面换色。外站封面可在文章的 `[extra]` 或自定义链接的 `[post.today_recommend]` 中指定 `cover_color = "#8c5734"`，无法取色时回退到主题色。手机端隐藏作者卡。
 
@@ -370,7 +394,7 @@ compact_paths = ["/about", "/zh-CN/about"]
 
 ## 动态与订阅
 
-`/threads/` 展示动态，`/timeline/` 汇合文章与动态。`config.toml` 的 `[extra.activity]` 中 `enable` 默认为 `true`，首页按有效更新时间展示最近的公开动态。关闭后，动态和话题退出公开查询，自动导航入口一并移除，手写菜单需单独调整。
+`/threads/` 只显示动态，`/timeline/` 同时显示文章和动态。首页按有效更新时间显示最近的公开动态。`config.toml` 中 `[extra.activity]` 下的 `enable` 默认为 `true`。设为 `false` 后，公开页面不再列出动态和话题，自动添加的导航入口也会移除。手写的菜单链接需要单独修改。
 
 ### 首页动态
 
@@ -387,7 +411,7 @@ home_other_lines = 3
 
 `home_disable_expansion = true` 禁止桌面和移动端展开首页动态。滚动手势直接作用于页面，轮播和「更多」链接仍可用。
 
-`home_expanded_count` 是首页构建时取出的公开动态总数上限，须为正整数，缺省或无效时取 8。`home_thread_count` 控制收起时的显示数量，设为 `0` 时仅受展开条数和可用高度限制。
+`home_expanded_count` 限制首页构建时读取的公开动态总数。它必须是正整数，未设置或无效时取 8。`home_thread_count` 控制收起时的显示条数。设为 `0` 后，显示多少条只取决于已读取的条数和可用高度。
 
 正文行数设为 `0` 时不截断。默认首条显示 6 行，其余显示 3 行，下一行渐隐。
 
@@ -413,22 +437,24 @@ kind = "internal"
 path = "articles/welcome/index.md"
 +++
 
-一条日常记录，也可以引用本站文章。
+文章和动态可以放在同一条时间线上，也能按话题浏览。
 ```
 
-每条新动态使用不同 UUID，目录、`extra.id` 与详情 `path` 保持一致。译文放在同目录 `index.zh-CN.md`，保留相同 `extra.id`，显式 `path` 改为 `zh-CN/threads/<UUID>`（默认语言不是中文时）。列表目录使用 `layout = "threads"`，详情使用 `layout = "thread"`，不要混用。
+每条动态使用独立的 UUID，目录名、`extra.id` 和详情页 `path` 中的 UUID 必须一致。列表页使用 `layout = "threads"`，详情页使用 `layout = "thread"`。
 
-`extra.references[].path` 填相对 `content/` 的 Markdown 源路径。内部引用支持 `articles/` 和非 `collections/album/` 的系列内容，不支持 `_index.md`。解析时优先当前语言，再回退到默认语言与其他公开译文。草稿和未来内容不会通过引用公开。
+如果默认语言是英语，中文译文放在同目录的 `index.zh-CN.md`，沿用原文的 `extra.id`。显式指定 `path` 时，中文路径写成 `zh-CN/threads/<UUID>`。
 
-开启动态后，文章和合集章节的文末会自动列出引用它的公开动态。只需在动态中维护 `extra.references`。主题按实际引用的语言版本建立双向索引，同一条动态的译文指向同一篇文章时只计一次，优先显示与文章同语言的版本。外链和正文中的普通链接不会产生反向引用。
+`extra.references[].path` 填写相对于 `content/` 的 Markdown 文件路径。站内引用支持 `articles/` 下的文章和 `collections/` 下的系列章节，不支持专辑（`collections/album/`）或 `_index.md`。主题优先显示同语言的文章，找不到时依次查找默认语言和其他语言的公开版本。引用不会公开草稿或未到发布时间的内容。
 
-文末按发布时间从新到旧显示前三条动态。每条动态省略当前文章，按原顺序列出另外两篇引用，其余引用和动态可分别展开。没有公开引用时隐藏整个区块。
+启用动态后，只需在动态的 `extra.references` 中指定引用的文章或合集章节。主题会在原文末尾列出引用它的公开动态，回链指向实际引用的语言版本。同一条动态的多个译本引用同一篇文章时，文末只显示一次，并优先显示与文章语言一致的版本。外链和正文里的普通链接不会产生回链。
 
-桌面端悬停或聚焦引用可预览完整标题和最多三行简介。手机端点引用显示简介，点「阅读全文」打开文章。外链仅显示标题和网址。禁用 JavaScript 时，引用仍可直接打开。
+文末默认显示最新的三条动态。每条动态下方省略当前文章，按原顺序列出最多两篇其他文章。其余引用和动态可以分别展开。没有公开引用时，文末不显示这个区块。
+
+在桌面端，将鼠标移到引用上或用键盘聚焦引用，可以预览完整标题和最多三行简介。在手机上，点按引用可以查看简介，再点「阅读全文」打开文章。外链只显示标题和网址。即使禁用 JavaScript，读者仍可直接打开引用。
 
 ### RSS 和 Atom
 
-在 `config.toml` 第一个表头之前写入 `generate_feeds = true` 即可开启站点订阅。Demo 和 Starter 已开启。将地址发给读者前，先[核对订阅条目](reader-access.md#核对发布结果)。
+在 `config.toml` 的第一个表头之前写入 `generate_feeds = true` 即可开启订阅。Demo 和 Starter 默认启用这项功能。分享订阅地址前，可以先[核对订阅条目](reader-access.md#核对发布结果)。
 
 | 默认语言地址 | 收录内容 |
 | --- | --- |
@@ -438,9 +464,11 @@ path = "articles/welcome/index.md"
 | `/threads.xml` | 只收录动态，提供全文 |
 | `<合集网址>/rss.xml` | 当前合集及子目录中有日期的公开条目，从合集详情页订阅 |
 
-页脚的「订阅」优先打开当前语言的订阅页，缺少订阅页时直接打开该语言已生成的订阅。Demo 的订阅页使用 `{{ subscribe_list() }}`，列出当前语言已启用的综合、文章和动态订阅。动态中的文章引用会附上标题和链接，退出收录的站内文章也会从订阅中的引用卡片省略。
+点页脚的「订阅」会打开当前语言的订阅页。如果没有订阅页，就直接打开该语言已生成的订阅源。Demo 用 `{{ subscribe_list() }}` 列出当前语言已启用的综合、文章和动态订阅。
 
-各语言独立生成订阅，例如 `/zh-CN/articles.xml`。语言表可覆盖 `generate_feeds` 和 `feed_filenames`。RSS 和 Atom 用 `hreflang` 关联其他语言的订阅，合集使用译本网址，标签和分类使用当前语言的显示名称。
+订阅源中的动态会附上所引用文章的标题和链接。如果某篇站内文章不在订阅范围内，订阅源也会省略它的引用卡片。
+
+每种语言单独生成订阅源，例如 `/zh-CN/articles.xml`。可以在语言表中覆盖 `generate_feeds` 和 `feed_filenames`。RSS 和 Atom 用 `hreflang` 关联其他语言的订阅源。合集使用译本的网址，标签和分类使用当前语言的显示名称。
 
 - 合集详情（`collection-detail`）默认跟随当前语言的 `rss.xml`。显式启用后，详情页列出可发现的格式。仅启用 Atom 时，订阅按钮直接打开合集 Atom。在合集 `_index.md` 顶层设 `generate_feeds = false` 可单独关闭。
 - 标签和分类订阅只收录匹配该词条的内容。词条页及其分页均提供订阅发现链接。
@@ -454,9 +482,13 @@ Studio 的「生成合集订阅」提供跟随主题默认设置、启用、停�
 in_feed = false
 ```
 
-关闭后，该版本会从所有 RSS 和 Atom 订阅移除，页面仍按原有发布设置展示。草稿、隐藏条目、未来发布和无日期内容不会进入订阅。`feed_limit` 按每个订阅单独截取最新条目。Atom 的频道更新时间使用本次生成时间，条目仍保留自身的更新时间。已被阅读器缓存的副本由阅读器管理。
+关闭后，当前语言的版本会从所有 RSS 和 Atom 订阅源中移除，页面的发布状态保持不变。读者的阅读器可能仍然保留已下载的副本。
 
-文章可以用 `<!-- more -->` 指定摘要结束位置，未设置时优先使用文章简介。综合 RSS 和 Atom 共用 `extra.feed.full_content_in_feed` 开关，启用后会在摘要外附上全文。无标题条目从分隔符前提取标题。行内代码和代码块中的示例会原样保留。页面向阅读器推荐订阅时，在同一范围内依次优先选择已启用的 `rss.xml`、`timeline.xml`、`atom.xml`，其余格式按配置顺序排列。
+草稿、隐藏条目、未到发布时间的内容和没有日期的内容都不会进入订阅源。`feed_limit` 分别限制每个订阅源保留的最新条目数。Atom 频道的更新时间取本次生成时间，每条内容保留自己的更新时间。
+
+文章可以用 `<!-- more -->` 标记摘要的结束位置。没设分隔符时，主题优先使用文章简介。综合 RSS 和 Atom 共用 `extra.feed.full_content_in_feed` 开关，开启后会在摘要之外附上全文。没有标题的条目会从分隔符前提取标题。行内代码和代码块里的示例会原样保留。
+
+在同一订阅范围内，页面优先向阅读器推荐已启用的 `rss.xml`，其次是 `timeline.xml` 和 `atom.xml`。其余格式按配置顺序排列。
 
 ### 动态标题与作者
 
@@ -469,7 +501,7 @@ in_feed = false
 | 动态标签 | `【动态】` | 40 |
 | 较长摘要 | 无 | 70 |
 
-标题总长度包含前缀。手写的 `title` 优先使用，只有自动生成的标题和摘要在超出上限时才会追加 `…`，省略号不占用额度。
+如果动态中填写了 `title`，主题就使用这个标题。自动生成的标题会把前缀计入总长度。自动标题和摘要超出长度上限时，主题会在末尾追加 `…`，省略号不计入长度。
 
 - 英文（含 `en-US`、`en-GB` 等）按单词计数，空格和标点不占词数。默认标题最多 30 个词，前缀 `Author says: ` 占 2 个词，正文还可显示 28 个词。摘要最多 70 个词。
 - 中文和其他语言沿用字符计数，空格和标点计入总长度，组合表情按一个字符计算。默认标题最多 30 个字符，前缀「作者说：」占 4 个字符，正文还可显示 26 个字符。摘要最多 70 个字符。
@@ -482,8 +514,8 @@ thread_title_prefix = "作者说："
 thread_title_length = 30
 ```
 
-`/rss.xml`、`/atom.xml`、`/threads.xml` 和 `/timeline.xml` 共用动态标题规则。动态条目的纯文本摘要写入 RSS 的 `atom:summary` 和 Atom 的 `summary`，不含前缀或引用链接。RSS 动态条目省略 `description`，只读取该字段的阅读器可能不显示摘要。带格式的内容和引用链接仍放在 RSS 的 `content:encoded` 和 Atom 的 `content` 中。动态含有 `<!-- more -->` 且未开启全文时，综合订阅只从分隔符前取内容和摘要。
+`/rss.xml`、`/atom.xml`、`/threads.xml` 和 `/timeline.xml` 共用一套动态标题规则。只有图片的动态优先用图片的替代文本作标题。没有替代文本时，主题会采用第一篇允许订阅的引用文章的标题。如果两者都没有，就用「动态」加上按站点时区显示的发布时间。
 
-纯图片动态优先用图片替代文本作标题，其次取第一条允许订阅的文章引用标题，最后回退到「动态」和站点时区的发布时间。
+动态的纯文本摘要写入 RSS 的 `atom:summary` 和 Atom 的 `summary`，不含前缀或引用链接。RSS 动态条目会省略 `description`，只读取这一字段的阅读器可能不显示摘要。带格式的内容和引用链接写入 RSS 的 `content:encoded` 和 Atom 的 `content`。动态里有 `<!-- more -->` 且未开启全文时，综合订阅只使用分隔符前的内容生成正文和摘要。
 
 RSS 频道用 `dc:creator` 标注站点的 `author`，动态频道优先用 `extra.site.author.avatar` 作为图标。每条内容优先使用 frontmatter 顶层的 `authors` 数组，未填写时使用站点作者。Atom 用 `author` 元素提供署名。
