@@ -13,7 +13,7 @@ use std::{
 };
 
 pub use network::initialize;
-pub use media::list_media;
+pub use media::{list_media, media_times};
 pub type Result<T> = std::result::Result<T, &'static str>;
 const INVALID: &str = "工作区设置无效";
 const CHANGED: &str = "工作区已变化，请刷新并重新确认提交范围";

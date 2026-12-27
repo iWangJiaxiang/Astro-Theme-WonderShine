@@ -17,6 +17,14 @@ fn millis(time: std::io::Result<SystemTime>) -> Option<u64> {
         .map(|duration| duration.as_millis() as u64)
 }
 
+// The listing and the per-image stat must generate the same thumbnail key,
+// including on filesystems where creation time isn't available.
+pub fn media_times(info: &fs::Metadata) -> (u64, u64) {
+    let modified = millis(info.modified()).unwrap_or(0);
+    let created = millis(info.created()).unwrap_or(modified);
+    (modified, created)
+}
+
 // Only return discovery metadata. Every preview or edit must still open its
 // source through the checked filesystem, even if the listing is cached.
 pub fn list_media(root: &Path) -> Result<Value> {
@@ -73,14 +81,14 @@ pub fn list_media(root: &Path) -> Result<Value> {
                     truncated = true;
                     break 'roots;
                 }
-                let modified = millis(info.modified()).unwrap_or(0);
+                let (modified, created) = media_times(&info);
                 #[cfg(unix)]
                 let inode = std::os::unix::fs::MetadataExt::ino(&info);
                 #[cfg(not(unix))]
                 let inode = 0_u64;
                 items.push(json!({
                     "path": path, "size": info.len(), "ino": inode, "mtimeMs": modified,
-                    "ctimeMs": millis(info.created()).unwrap_or(modified),
+                    "ctimeMs": created,
                 }));
             }
         }

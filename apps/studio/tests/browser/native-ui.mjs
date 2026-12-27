@@ -189,13 +189,19 @@ try {
         const path = confined(args.path);
         assert.match(path.slice(appData.length), /^\/workspaces\/[0-9a-f-]{36}\/repo(?:\/|$)/);
         if (path === join(root, 'public/uploads/example.png')) thumbnailSourceStats++;
-        const info = await fs.lstat(path).catch(error => {
+        // Rust's Duration::as_millis truncates sub-millisecond fractions.
+        // Node's Date fields round them, which can change the thumbnail key.
+        const info = await fs.lstat(path, { bigint: true }).catch(error => {
           if (error.code !== 'ENOENT') throw error;
           return null;
         });
         if (info?.isSymbolicLink()) throw new Error('Private workspace path contains a symlink');
-        value = info && { ...fileInfo(info), mtimeMs: info.mtime.getTime(), ctimeMs: info.birthtime.getTime(),
-          kind: info.isFile() ? 'file' : info.isDirectory() ? 'directory' : 'other' };
+        value = info && {
+          mtimeMs: Number(info.mtimeNs / 1_000_000n), ctimeMs: Number(info.birthtimeNs / 1_000_000n),
+          size: Number(info.size), mode: Number(info.mode), dev: Number(info.dev),
+          ino: Number(info.ino), uid: Number(info.uid), gid: Number(info.gid),
+          kind: info.isFile() ? 'file' : info.isDirectory() ? 'directory' : 'other',
+        };
       } else if (command === 'plugin:dialog|open') { value = selectedFolder; folderGranted = !!value; }
       else if (command === 'plugin:path|resolve_directory') value = appData;
       else if (command === 'plugin:fs|write_file') {

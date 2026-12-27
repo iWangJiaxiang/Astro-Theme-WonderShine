@@ -2,7 +2,6 @@ use std::{
     fs::{self, Metadata},
     io::ErrorKind,
     path::{Component, Path},
-    time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::Manager;
 
@@ -57,12 +56,7 @@ pub(crate) fn metadata(base: &Path, path: &Path) -> Result<Option<Metadata>, &'s
 }
 
 fn wire(info: Metadata) -> serde_json::Value {
-    let millis = |time: std::io::Result<SystemTime>| {
-        time.ok()
-            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-            .map(|duration| duration.as_millis() as u64)
-    };
-    let mtime = millis(info.modified()).unwrap_or(0);
+    let (mtime, created) = studio_mobile_git::media_times(&info);
     let kind = if info.is_file() { "file" } else if info.is_dir() { "directory" } else { "other" };
     #[cfg(unix)]
     let (mode, dev, ino, uid, gid) = {
@@ -72,7 +66,7 @@ fn wire(info: Metadata) -> serde_json::Value {
     #[cfg(not(unix))]
     let (mode, dev, ino, uid, gid) = (if info.is_dir() { 0o40755 } else { 0o100644 }, 0, 0, 0, 0);
     serde_json::json!({ "kind": kind, "size": info.len(), "mtimeMs": mtime,
-        "ctimeMs": millis(info.created()).unwrap_or(mtime), "mode": mode,
+        "ctimeMs": created, "mode": mode,
         "dev": dev, "ino": ino, "uid": uid, "gid": gid })
 }
 
@@ -94,6 +88,7 @@ pub async fn native_workspace_stat(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
     fn only_checks_ordinary_paths_within_a_private_checkout() {
