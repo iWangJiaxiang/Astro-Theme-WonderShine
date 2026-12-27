@@ -47,7 +47,7 @@ import { useTranslation, subscribeLocale } from '../i18n';
 import { useContext, useRef, useState, useLayoutEffect, Fragment } from 'react';
 import FormField from './FormField';
 import PromotionSettings from './PromotionSettings';
-import type { Promotion } from '../../../../packages/theme/src/lib/promotion';
+import { promotionSettings, type Promotion } from '../../../../packages/theme/src/lib/promotion';
 import LoadingState from './LoadingState';
 import ValueEditor from './ValueEditor';
 import SocialLinksField from './SocialLinksField';
@@ -860,6 +860,11 @@ export default function SettingsView(props: Props) {
           }
         }
         if (draft?.values && draft?.baseline && typeof draft.revision === 'string') {
+          if (initialGroup === 'promotion') {
+            // A restored tab can still contain settings from before modes moved to links.
+            draft.values.shortlinks = promotionSettings(draft.values.shortlinks);
+            draft.baseline.shortlinks = promotionSettings(draft.baseline.shortlinks);
+          }
           nextModes = draft.overrideModes ?? {};
           nextValues = draft.values;
           nextBaseline = draft.baseline;

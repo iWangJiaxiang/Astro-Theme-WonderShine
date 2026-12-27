@@ -29,7 +29,6 @@ type Props = {
   label: string;
   hint?: string;
   placeholder?: string;
-  normalizeText?(value: string): string;
   kind?: string;
   disabled?: boolean;
   required?: boolean;
@@ -379,19 +378,6 @@ export default function FormField(props: Props) {
           disabled={props.disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={errorId}
-          onPaste={props.normalizeText && (event => {
-            const pasted = event.clipboardData.getData('text');
-            const normalized = props.normalizeText?.(pasted) ?? pasted;
-            if (normalized !== pasted) {
-              event.preventDefault();
-              set(normalized);
-            }
-          })}
-          onBlur={props.normalizeText && (event => {
-            const value = event.currentTarget.value;
-            const normalized = props.normalizeText?.(value);
-            if (normalized !== undefined && normalized !== value) set(normalized);
-          })}
           step={props.kind === 'number' || typeof props.value === 'number' ? 'any' : undefined}
           onInput={($event) => {
             set(

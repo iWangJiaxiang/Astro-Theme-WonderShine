@@ -19,7 +19,6 @@ import { classes } from '../ui';
 import { followChoiceChange } from '../choice-focus';
 import { useState, useId, useContext, useLayoutEffect } from 'react';
 import { fieldValidation } from '../form-context';
-import { siteHostname } from '../../../../packages/theme/src/lib/promotion';
 import Icon from './Icon';
 import Modal from './Modal';
 import { useStudioPrompt } from './design/Prompt';
@@ -359,9 +358,6 @@ export default function ValueEditor(props: Props) {
       value={props.value}
       name={props.name}
       label={String(label)}
-      normalizeText={/^shortlinks\.sites\.\d+\.domain$/.test(props.name)
-        ? value => siteHostname(value).domain ?? value.trim()
-        : undefined}
       sprite={props.sprite}
       onChange={($event) => {
         props.onChange($event);

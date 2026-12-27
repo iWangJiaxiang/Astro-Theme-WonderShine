@@ -1,7 +1,5 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import {
-  promotionErrors, shortLinkAddress, siteHostname, targetSite, type Promotion, type ShortLink,
-} from '../../../../packages/theme/src/lib/promotion';
+import { promotionErrors, type Promotion, type ShortLink } from '../../../../packages/theme/src/lib/promotion';
 import { fieldValidation } from '../form-context';
 import { useTranslation } from '../i18n';
 import { Action, SearchField, SwitchField, TaskRow } from './design/Controls';
@@ -31,19 +29,7 @@ export default function PromotionSettings({ ref, settings, savedLinks, saving, a
   const [reveal, setReveal] = useState<{ name: string }>();
   const errors = promotionErrors(settings, address);
   const invalidFields = Object.keys(errors);
-  const registered = settings.sites.flatMap((site, index) => {
-    const path = 'shortlinks.sites.' + index;
-    const { domain } = siteHostname(site.domain);
-    if (!domain || errors[path + '.domain']) return [];
-    const label = site.name && site.name !== domain ? site.name + ' (' + domain + ')' : domain;
-    return [{ value: domain, label }];
-  });
-
   const activeLink = settings.links[selected];
-  const site = activeLink && targetSite(settings, activeLink.url);
-  const domain = activeLink && !site
-    ? shortLinkAddress(activeLink.url, activeLink.enabled ? address : undefined).url?.hostname
-    : undefined;
 
   // Other unfinished drafts do not block preview unless they claim this same code.
   const blockingField = invalidFields.find(name => {
@@ -99,18 +85,11 @@ export default function PromotionSettings({ ref, settings, savedLinks, saving, a
     do {
       code = crypto.randomUUID().slice(0, 6);
     } while (settings.links.some(link => link.code === code));
-    const link = { name: '', code, url: '', enabled: true, utm: {}, parameters: [] };
+    const link: ShortLink = { name: '', code, url: '', mode: 'standard', enabled: true, utm: {}, parameters: [] };
     onChange({ ...settings, links: [...settings.links, link] });
     select(settings.links.length);
     setStatus('all');
     setSearch('');
-  }
-
-  function registerWebsite(domain: string) {
-    onChange({
-      ...settings,
-      sites: [...settings.sites, { domain, name: domain, mode: 'standard' }],
-    });
   }
 
   function editLink(changes: Partial<ShortLink>) {
@@ -126,7 +105,7 @@ export default function PromotionSettings({ ref, settings, savedLinks, saving, a
           <Action tone="primary" icon="link" onClick={addLink}>{t('新建短链')}</Action>
         </div>
         {changed && <p role="status" className="muted small">{t('当前为预览。保存并发布博客后，新增和修改的短链才会生效。')}</p>}
-        {!settings.links.length && <p className="muted small">{t('新建短链时粘贴目标网址，首次使用的域名可直接在下方确认。')}</p>}
+        {!settings.links.length && <p className="muted small">{t('粘贴完整的 HTTPS 网址，即可为不同渠道生成短链和二维码。')}</p>}
         {settings.links.length > 0 && (
           <>
             <SearchField label={t('搜索名称、短码或目标网址')} value={search}
@@ -162,27 +141,18 @@ export default function PromotionSettings({ ref, settings, savedLinks, saving, a
                   </div>
                   <FormField name={path + '.url'} label={t('目标网址')} value={link.url}
                     placeholder="https://app.example.com/download"
-                    onChange={value => editLink({ url: String(value) })} />
-                  {!link.url && registered.length > 0 && (
-                    <SelectionField name="promotion-website" compact label={t('从已登记网站填入')}
-                      options={registered} value="" onChange={domain => {
-                        editLink({ url: 'https://' + domain + '/' });
-                        requestAnimationFrame(() => document.getElementById('field-' + path + '.url')?.focus());
-                      }} />
-                  )}
-                  {domain && (
-                    <div className="promotion-domain">
-                      <strong>{domain}</strong>
-                      <Action onClick={() => registerWebsite(domain)}>{t('允许此域名')}</Action>
-                      <small className="muted">{t('默认使用标准 UTM，可在「目标网站」中调整。')}</small>
-                    </div>
+                    onChange={value => editLink({ url: String(value).trim() })} />
+                  <FormField name={path + '.mode'} label={t('参数模式')} value={link.mode}
+                    onChange={value => editLink({ mode: value as ShortLink['mode'] })} />
+                  {link.mode === 'mapped' && (
+                    <p className="muted small">{t('使用下方「UTM 参数映射」中的别名，未映射的字段保留标准名称。')}</p>
                   )}
                   <SwitchField label={t('启用短链')} checked={link.enabled}
                     onChange={enabled => editLink({ enabled })} />
-                  {site?.mode === 'none' && !invalidFields.some(name => name.startsWith(path + '.parameters.')) ? (
-                    <p className="muted small">{t('此网站保留原网址。UTM、自定义参数和入口参数均不会附加到目标网址。')}</p>
+                  {link.mode === 'none' ? (
+                    <p className="muted small">{t('此短链保留原网址，不添加 UTM、自定义参数或入口参数。')}</p>
                   ) : (
-                    <CampaignFields path={path + '.parameters'} campaign={{ utm: link.utm ?? {}, parameters: link.parameters ?? [] }}
+                    <CampaignFields path={path + '.parameters'} campaign={{ utm: link.utm, parameters: link.parameters }}
                       onChange={editLink} />
                   )}
                   {link.enabled && !blockingField && (
@@ -205,12 +175,6 @@ export default function PromotionSettings({ ref, settings, savedLinks, saving, a
             </div>
           );
         })}
-        <details className="promotion-options">
-          <ContentGroupSummary>{t('目标网站')}</ContentGroupSummary>
-          <p className="muted small">{t('可粘贴完整网址，自动提取域名。每个域名只需登记一次，同一域名的短链共用参数模式。')}</p>
-          <ValueEditor allowExtraFields={false} name="shortlinks.sites" label={t('网站')} value={settings.sites}
-            onChange={sites => onChange({ ...settings, sites: sites as Promotion['sites'] })} />
-        </details>
         <details className="promotion-options">
           <ContentGroupSummary>{t('渠道管理')}</ContentGroupSummary>
           <p className="muted small">{t('删除渠道或更改渠道码会使对应短链失效。渠道码使用小写字母、数字、短横线和下划线。')}</p>

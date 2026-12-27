@@ -206,15 +206,26 @@ try {
 
  const landingUrl = 'https://App.example.test/download?id=123#install';
  await fill(linkAddress, landingUrl);
- await click('允许此域名');
  await page.waitForSelector('.promotion-preview', { visible: true });
+ const linkMode = 'input[name="shortlinks.links.0.mode"]';
+ assert.equal(await page.$eval(linkMode + ':checked', field => field.value), 'standard');
+ await choose('promotion-channel', 'wx');
+ await choose('shortlinks.links.0.mode', 'none');
+ await page.waitForSelector(linkMode + '[value="none"]:checked');
+ assert.equal(await page.$('.promotion-item .promotion-options'), null);
  assert.equal(await page.$(linkAddress + '[aria-invalid="true"]'), null);
  await click('本地保存');
  await page.waitForSelector('.notice.success');
  const savedShortlinks = parse(await readFile(join(base, 'site', 'data.toml'), 'utf8')).shortlinks;
  assert.equal(savedShortlinks.links[0].url, landingUrl);
- assert.equal(savedShortlinks.sites[0].domain, 'app.example.test');
- console.log('PASS: first short link, field error recovery and saved destination.');
+ assert.equal(savedShortlinks.links[0].mode, 'none');
+ assert.equal(Object.hasOwn(savedShortlinks, 'sites'), false);
+ await page.locator('.promotion-item > .ws-row').click();
+ await page.waitForSelector(linkAddress, { hidden: true });
+ await page.locator('.promotion-item > .ws-row').click();
+ await page.waitForSelector('.promotion-preview', { visible: true });
+ assert.match(await page.$eval('.promotion-preview', output => output.textContent), /\/wx\/$/);
+ console.log('PASS: first short link, field error recovery, saved mode and selected channel.');
 
  for(const name of ['导航菜单','友链管理','关于页设置','标签与分类','主题维护']){await click(name);await heading(name);assert.equal(await page.$('.notice.error'),null,name)}
  // Reproduce the Shanghai-after-midnight / previous-UTC-day boundary in the actual editor.

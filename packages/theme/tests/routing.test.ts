@@ -487,13 +487,26 @@ test('campaign links merge queries, separate QR attribution and work without an 
   const settings = site.data.shortlinks;
   settings.aliases.utm_id = 'id';
   assert.throws(() => routes(site), /同名参数/);
-  settings.sites[0].mode = 'standard';
+  // An explicit mode wins over the old domain setting, even on the same host.
+  settings.links = [{ ...link, mode: 'standard' }, { ...link, code: 'signed', mode: 'none' }];
   settings.forward = 'id';
-  assert.equal(new URL(routes(site).find(route => route.shortLink)!.redirect!).searchParams.get('id'), '123');
-  settings.sites[0].mode = 'none';
-  const unchanged = routes(site).find(route => route.shortLink)!.shortLink!;
+  const updated = routes(site);
+  const standard = updated.find(route => route.path === '/s/app/wx/')!.shortLink!;
+  const standardUrl = new URL(standard.destination);
+  assert.equal(standardUrl.searchParams.get('id'), '123');
+  assert.equal(standardUrl.searchParams.get('utm_source'), 'wechat');
+  assert.deepEqual(standard.forward, ['id']);
+  const unchanged = updated.find(route => route.path === '/s/signed/wx/')!.shortLink!;
   assert.equal(unchanged.destination, link.url);
   assert.deepEqual(unchanged.forward, []);
-  link.url = 'https://app.example.test.other.test/get';
+
+  link.url = 'https://other.example.test/get';
+  settings.links = [link];
+  const other = routes(site).find(route => route.path === '/s/app/wx/')!.shortLink!;
+  assert.equal(other.event.target_host, 'other.example.test');
+  assert.equal(new URL(other.destination).searchParams.get('utm_source'), 'wechat');
+  settings.links = [{ ...link, mode: 'invalid' }];
+  assert.throws(() => routes(site), /参数模式/);
+  settings.links = [{ ...link, url: 'http://app.example.test/get' }];
   assert.throws(() => routes(site), /HTTPS/);
 });

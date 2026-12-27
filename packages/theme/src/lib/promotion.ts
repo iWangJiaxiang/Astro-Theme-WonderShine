@@ -8,17 +8,29 @@ export type UtmField = typeof utmFields[number];
 export type UtmValues = Partial<Record<UtmField, string>>;
 export type Parameter = { key: string; value: string };
 export type Channel = { code: string; name: string; source: string; medium: string };
-export type TargetSite = { domain: string; name: string; mode: 'standard' | 'mapped' | 'none' };
+export type ParameterMode = 'standard' | 'mapped' | 'none';
 export type Campaign = { utm: UtmValues; parameters: Parameter[] };
-export type ShortLink = Campaign & { code: string; name: string; url: string; enabled: boolean };
+type StoredLink = Partial<Campaign> & {
+  code: string;
+  name: string;
+  url: string;
+  enabled: boolean;
+  mode?: ParameterMode;
+};
+export type ShortLink = Required<StoredLink>;
 export type Promotion = {
   channels: Channel[];
-  sites: TargetSite[];
   links: ShortLink[];
   aliases: UtmValues;
   forward: string;
   track_opens: boolean;
   restore_url: boolean;
+};
+
+// Only the reader needs to know that older blogs assigned modes by hostname.
+export type StoredPromotion = Omit<Partial<Promotion>, 'links'> & {
+  sites?: { domain: string; name?: string; mode: ParameterMode }[];
+  links?: StoredLink[];
 };
 
 export const defaultChannels: Channel[] = [
@@ -30,11 +42,34 @@ export const defaultChannels: Channel[] = [
 
 export const genericChannel: Channel = { code: '', name: '通用链接', source: 'shortlink', medium: 'referral' };
 
-export function promotionSettings(settings: Partial<Promotion> = {}): Promotion {
+export function promotionSettings(settings: StoredPromotion = {}): Promotion {
+  const legacyModes = new Map<string, ParameterMode>();
+  if (Array.isArray(settings.sites)) {
+    for (const site of settings.sites) {
+      if (!hasText(site?.domain)) continue;
+      const domain = site.domain.trim();
+      const url = parseAddress(/^https?:\/\//i.test(domain) ? domain : 'https://' + domain);
+      if (url?.hostname) legacyModes.set(url.hostname, site.mode);
+    }
+  }
+
+  if (settings.links !== undefined && !Array.isArray(settings.links)) throw new Error('推广设置无效');
+  const links = (settings.links ?? []).map(link => {
+    let mode = link?.mode;
+    if (mode === undefined && legacyModes.size) {
+      const target = parseAddress(link?.url);
+      if (target) mode = legacyModes.get(target.hostname);
+    }
+    return {
+      ...link,
+      mode: mode ?? 'standard',
+      utm: link?.utm ?? {},
+      parameters: link?.parameters ?? [],
+    };
+  });
   return {
     channels: settings.channels ?? defaultChannels.map(channel => ({ ...channel })),
-    sites: settings.sites ?? [],
-    links: settings.links ?? [],
+    links,
     aliases: settings.aliases ?? {},
     forward: settings.forward ?? '',
     track_opens: settings.track_opens ?? false,
@@ -129,27 +164,7 @@ function validHostname(host: string) {
     /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label));
 }
 
-// Accept a hostname or a pasted web address. Only the exact host is authorized.
-export function siteHostname(value: string) {
-  const input = typeof value === 'string' ? value.trim() : '';
-  if (!input) return { error: '请填写目标域名，或粘贴完整网址' };
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(input) && !/^https?:\/\//i.test(input)) {
-    return { error: '请使用 HTTP 或 HTTPS 网址' };
-  }
-  if (/^https?:(?!\/\/)/i.test(input)) return { error: '请检查网址开头的双斜杠' };
-  const address = /^https?:\/\//i.test(input) ? input : 'https://' + input;
-  if (/[\x00-\x20\\]/.test(address) || /^https?:\/\/\//i.test(address)) {
-    return { error: '请检查域名中的空格、斜杠和特殊字符' };
-  }
-  const url = parseAddress(address);
-  if (!url || !validHostname(url.hostname)) {
-    return { error: '域名格式无效，请填写如 app.example.com 的主机名' };
-  }
-  if (url.username || url.password) return { error: '网址不能包含用户名或密码' };
-  return { domain: url.hostname };
-}
-
-export function shortLinkAddress(value: string, baseUrl?: string) {
+function shortLinkAddress(value: string, baseUrl?: string) {
   if (!hasText(value)) return { error: '请填写短链要跳转到的 HTTPS 网址' };
   if (!/^https:\/\/[^/]/i.test(value)) return { error: '目标网址必须以 https:// 开头' };
   if (/[\x00-\x20\\]/.test(value)) return { error: '网址不能包含空格、换行或反斜杠' };
@@ -178,31 +193,12 @@ function conflictingAlias(target: URL, aliases: UtmValues) {
 
 // Field paths match the Studio controls. The build and save endpoint reject the same errors.
 export function promotionErrors(settings: Promotion, baseUrl?: string): PromotionErrors {
-  if (!Array.isArray(settings.channels) || !Array.isArray(settings.sites) || !Array.isArray(settings.links) ||
+  if (!Array.isArray(settings.channels) || !Array.isArray(settings.links) ||
       typeof settings.forward !== 'string' || typeof settings.track_opens !== 'boolean' ||
       typeof settings.restore_url !== 'boolean') {
     throw new Error('推广设置无效');
   }
   const errors: PromotionErrors = {};
-  const domains = new Map<string, number>();
-  settings.sites.forEach((site, index) => {
-    const path = 'shortlinks.sites.' + index;
-    const { domain, error } = siteHostname(site?.domain);
-    if (!hasText(site?.name)) errors[path + '.name'] = '请填写网站名称';
-    if (error !== undefined) {
-      errors[path + '.domain'] = error;
-    } else if (domains.has(domain)) {
-      const first = domains.get(domain);
-      errors[path + '.domain'] = '域名重复，同一域名只需保留一条网站记录';
-      errors['shortlinks.sites.' + first + '.domain'] = errors[path + '.domain'];
-    } else {
-      domains.set(domain, index);
-    }
-    if (!['standard', 'mapped', 'none'].includes(site?.mode)) {
-      errors[path + '.mode'] = '请选择此网站的参数模式';
-    }
-  });
-
   const channels = new Map<string, number>();
   settings.channels.forEach((channel, index) => {
     const path = 'shortlinks.channels.' + index;
@@ -230,17 +226,17 @@ export function promotionErrors(settings: Promotion, baseUrl?: string): Promotio
     else codes.add(link.code);
 
     const target = shortLinkAddress(link?.url, link?.enabled ? baseUrl : undefined);
-    const siteIndex = target.url && domains.get(target.url.hostname);
-    const site = siteIndex === undefined ? undefined : settings.sites[siteIndex];
     if (target.error) errors[path + '.url'] = target.error;
-    else if (!site) errors[path + '.url'] = '此 HTTPS 网址的域名尚未登记，请确认后再保存';
+    if (!['standard', 'mapped', 'none'].includes(link?.mode)) {
+      errors[path + '.mode'] = '请选择短链的参数模式';
+    }
     if (typeof link?.enabled !== 'boolean') errors[path + '.enabled'] = '请选择是否启用短链';
 
+    // Keep any previous campaign fields when a link temporarily bypasses all parameters.
+    if (link?.mode === 'none') return;
     checkUtmValues(link?.utm ?? {});
-    // An alias on the blog does not reserve a business key on a standard UTM site.
-    const aliases = site?.mode === 'mapped' ? settings.aliases : {};
-    const forward = site?.mode === 'none' ? '' : settings.forward;
-    Object.assign(errors, parameterErrors(aliases, link?.parameters, forward, path + '.parameters'));
+    const aliases = link?.mode === 'mapped' ? settings.aliases : {};
+    Object.assign(errors, parameterErrors(aliases, link?.parameters, settings.forward, path + '.parameters'));
     const conflict = target.url && conflictingAlias(target.url, aliases);
     if (conflict) {
       errors[path + '.url'] = '目标网址已有同名参数，请更换映射名称';
@@ -284,25 +280,16 @@ export function campaignUrl(
   return { destination: destination.href, values };
 }
 
-export function targetSite(settings: Promotion, address: string | URL) {
-  const target = typeof address === 'string' ? parseAddress(address) : address;
-  if (!target) return;
-  return settings.sites.find(site => siteHostname(site.domain).domain === target.hostname);
-}
-
 export function shortLinkTarget(settings: Promotion, link: ShortLink, channel: Channel, entry: 'link' | 'qr') {
   const target = new URL(link.url);
-  const site = targetSite(settings, target);
-  if (!site) throw new Error('请先登记目标网站');
-  const campaign = { utm: link.utm ?? {}, parameters: link.parameters ?? [] };
-  const result = site.mode === 'none'
+  const result = link.mode === 'none'
     ? { destination: target.href, values: {} as UtmValues }
-    : campaignUrl(target.href, campaign, channel, entry, link.code, site.mode === 'mapped' ? settings.aliases : {});
+    : campaignUrl(target.href, link, channel, entry, link.code, link.mode === 'mapped' ? settings.aliases : {});
   const path = '/s/' + link.code + '/' + (channel.code ? channel.code + '/' : '') + (entry === 'qr' ? 'qr/' : '');
   return {
     path,
     destination: result.destination,
-    forward: site.mode === 'none' ? [] : forwardedKeys(settings.forward),
+    forward: link.mode === 'none' ? [] : forwardedKeys(settings.forward),
     event: {
       code: link.code, channel: channel.code || 'generic', entry, target_host: target.hostname,
       ...result.values,
