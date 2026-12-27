@@ -54,12 +54,13 @@ const signingNotes = [
   desktopSigning.macos === 'off' ? 'macOS 直装包未做 Developer ID 签名和公证。' : 'macOS 应用和磁盘映像均已使用 Developer ID 签名并通过 Apple 公证。',
 ].join('');
 const policy = `[Code signing policy](https://github.com/${repository}/blob/${process.env.STUDIO_SOURCE}/docs/studio-code-signing.md)`;
-const signingInfo = desktopSigning.windows === 'signpath'
-  ? `${signingNotes}\n\n${policy} — Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).\n\n`
-  : `${signingNotes}\n\n${policy}\n\n`;
+const attribution = desktopSigning.windows === 'signpath'
+  ? ' — Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).'
+  : '';
+const signingInfo = `<!-- studio-signing -->\n${signingNotes}\n\n${policy}${attribution}\n<!-- /studio-signing -->`;
 await writeFile(join(root, 'studio-release.json'), JSON.stringify({ schema: 1, version, tag, source: process.env.STUDIO_SOURCE, desktopSigning, assets }, null, 2));
 if (original) {
-  replaceInitialRelease(original, root, replacementFiles, signingInfo.trim());
+  replaceInitialRelease(original, root, replacementFiles, signingInfo);
   process.exit(0);
 }
 const gh = args => execFileSync('gh', [...args, '--repo', repository], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -74,15 +75,27 @@ const existing = api(`releases/tags/${tag}`);
 if (existing && existing.target_commitish !== 'main') throw new Error('Existing Studio Release must target main');
 if (existing && existing.prerelease !== prerelease) throw new Error('Existing release channel does not match the Studio version.');
 let release = existing ? { isDraft: existing.draft } : null;
+const notes = 'temp/studio-release-notes.md';
+const notesFlags = [];
 if (release) {
   const details = JSON.parse(gh(['release', 'view', tag, '--json', 'assets']));
   if (details.assets.some(asset => asset.name === 'studio-release.json')) throw new Error('This version is complete and immutable; publish a new version');
+  // A maintainer can start a stable build by publishing their own release notes.
+  // Keep those notes intact and update only our section on incomplete retries.
+  const body = existing.body || '';
+  const section = /<!-- studio-signing -->[\s\S]*?<!-- \/studio-signing -->/;
+  const updated = section.test(body)
+    ? body.replace(section, signingInfo)
+    : [body, signingInfo].filter(Boolean).join('\n\n');
+  if (updated !== body) {
+    await writeFile(notes, updated);
+    notesFlags.push('--notes-file', notes);
+  }
 } else {
-  const notes = 'temp/studio-release-notes.md';
   const channelNotes = prerelease
     ? '这是 Beta 预发布版，需手动下载安装。它与正式版使用相同的应用标识和原生版本号，安装前请备份本机草稿和未推送的改动。可在 Studio 的更新设置中核对 Beta 版本号和源码提交号。'
     : '桌面及 Android 支持在应用内下载并确认安装。';
-  await writeFile(notes, `WonderShine Studio ${version}\n\n${channelNotes}\n\nWindows / macOS / Linux / Android 安装包见下方附件。iOS IPA 需要通过 TestFlight / App Store 分发，不能直接安装。\n\n${signingInfo}安装前请核对 SHA256SUMS。\n\nSource: ${process.env.STUDIO_SOURCE}\n`);
+  await writeFile(notes, `WonderShine Studio ${version}\n\n${channelNotes}\n\nWindows / macOS / Linux / Android 安装包见下方附件。iOS IPA 需要通过 TestFlight / App Store 分发，不能直接安装。\n\n${signingInfo}\n\n安装前请核对 SHA256SUMS。\n\nSource: ${process.env.STUDIO_SOURCE}\n`);
   if (!tagRef) {
     execFileSync('gh', ['api', '--method', 'POST', `repos/${repository}/git/refs`, '-f', `ref=refs/tags/${tag}`, '-f', `sha=${process.env.STUDIO_SOURCE}`], { stdio: 'pipe' });
   }
@@ -91,6 +104,6 @@ if (release) {
 }
 // Incomplete runs may be retried; the completion marker must always be uploaded last.
 gh(['release', 'upload', tag, ...assets.map(file => join(root, file.name)), join(root, 'studio-updater.json'), join(root, 'SHA256SUMS'), '--clobber']);
-gh(['release', 'edit', tag, '--title', `WonderShine Studio ${version}`, ...channelFlags, ...(release.isDraft ? ['--draft=false', '--latest=false'] : [])]);
+gh(['release', 'edit', tag, '--title', `WonderShine Studio ${version}`, ...channelFlags, ...notesFlags, ...(release.isDraft ? ['--draft=false', '--latest=false'] : [])]);
 gh(['release', 'upload', tag, join(root, 'studio-release.json')]);
 console.log(`Published ${tag} with ${assets.length} assets`);

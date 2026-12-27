@@ -335,10 +335,12 @@ if (args[0] === 'api') {
 } else if (args[1] === 'create') {
   if (!state.sha || args[args.indexOf('--target') + 1] !== 'main') fail('wrong release source');
   state.release = { draft: args.includes('--draft'), prerelease: args.includes('--prerelease'), assets: [], target_commitish: 'main' };
+  state.release.body = fs.readFileSync(args[args.indexOf('--notes-file') + 1], 'utf8');
   save();
 } else if (args[1] === 'edit') {
   if (state.release.draft && !args.includes('--latest=false')) fail('must not change Latest');
   if (args.includes('--prerelease') !== state.release.prerelease) fail('changed release channel');
+  if (args.includes('--notes-file')) state.release.body = fs.readFileSync(args[args.indexOf('--notes-file') + 1], 'utf8');
   state.release.draft = false;
   save();
 }
@@ -397,9 +399,16 @@ else if (args[1] === 'upload') {
     assert.equal(updater.platforms['linux-aarch64-rpm'].url, `https://github.com/fixture/studio/releases/download/studio-v${version}/WonderShine-Studio-linux-arm64-${version}.rpm`);
     assert.equal(updater.platforms['darwin-x86_64-app'].signature, 'fixture signature');
     assert.equal(state.release.assets.some(a => a.name === 'studio-release.json'), false);
+    assert.match(state.release.body, /Code signing policy/);
+    if (!prerelease) {
+      state.release.body = 'Maintainer release notes';
+      await writeFile(stateFile, JSON.stringify(state));
+    }
     run('preflight');
     run('publish');
     state = JSON.parse(await readFile(stateFile));
+    if (!prerelease) assert.ok(state.release.body.startsWith('Maintainer release notes'));
+    assert.equal(state.release.body.match(/Code signing policy/g).length, 1);
     const expectedAssets = [...expectedInstallers, 'studio-updater.json', 'studio-release.json', 'SHA256SUMS'];
     assert.deepEqual(state.release.assets.map(asset => asset.name).sort(), expectedAssets.sort());
     const published = JSON.parse(await readFile(join(root, 'temp/studio-artifacts/studio-release.json')));
