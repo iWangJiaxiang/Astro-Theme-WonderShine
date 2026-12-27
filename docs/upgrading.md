@@ -56,6 +56,8 @@ npm install --save-exact "@wondershine/theme@<主题版本>" "astro@<Astro版本
 
 使用当前 Starter 的主题时，`/atom.xml` 和 `/rss.xml` 收录文章、动态和有日期的合集章节，普通独立页面不在其中。只订阅文章和章节可以用 `/articles.xml`。如果配置过 `feed_filenames`，要补齐所需的文件名或恢复默认值。详见[动态与订阅](configuration.md#动态与订阅)。
 
+已有[订阅页](configuration.md#订阅页)可以保留原网址和正文中的 `{{ subscribe_list() }}`。未配置 `channels` 时，主题仍读取 `[extra.subscribe]` 下的 `wechat_url`、`follow_url` 和 `rss_url`。首次在 Studio 保存渠道列表前，请核对需要保留的链接和订阅源。保存后，该语言按列表显示，旧链接不会再自动追加。
+
 [静态博客](deployment.md#静态博客)只需发布新构建的 `dist/` 目录，[按需站点](on-demand.md#后续发布)部署新版后还要同步内容。
 
 ## 4. 回退与 Studio 的边界
