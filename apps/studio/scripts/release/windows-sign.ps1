@@ -53,4 +53,8 @@ if ($env:STUDIO_SIGNING -eq 'test') {
     if ($publisher -cne $env:STUDIO_WINDOWS_PUBLISHER) { throw "Unexpected publisher for $($target.Name)" }
 }
 if ($path -ne $target.FullName) { Move-Item -LiteralPath $path -Destination $target.FullName -Force }
+if ($target.Extension -ne '.dll') {
+    $digest = (Get-FileHash -LiteralPath $target.FullName -Algorithm SHA256).Hash
+    Add-Content -LiteralPath "$env:RUNNER_TEMP/studio-signed-hashes.txt" -Value $digest
+}
 Add-Content -LiteralPath "$env:STUDIO_SIGNING_DIR/verified.txt" -Value $target.Name

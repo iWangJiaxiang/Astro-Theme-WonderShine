@@ -156,7 +156,7 @@ jobs:
           STUDIO_VERSION: ${{ fromJSON(inputs.plan).releaseVersion }}
           STUDIO_BUNDLE_DIR: apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle
       - name: Verify Windows shortcuts and installed names in both languages
-        if: matrix.platform == 'windows-x64' && env.STUDIO_RELEASE != 'true'
+        if: matrix.platform == 'windows-x64' && (env.STUDIO_RELEASE != 'true' || fromJSON(inputs.plan).target == 'custom')
         shell: pwsh
         timeout-minutes: 5
         run: |
@@ -191,6 +191,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Chinese installer packaging failed' }
           Confirm-StudioInstallation (Get-Item 'apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe') '奇光Studio'
           Confirm-StudioInstallation (Get-Item 'temp/studio-artifacts/*.exe') 'WonderShine Studio'
+          if ($env:STUDIO_SIGNING -ne 'off') {
+            $verifiedHashes = Get-Content "$env:RUNNER_TEMP/studio-signed-hashes.txt"
+            foreach ($filename in @('wondershine-studio.exe', 'uninstall.exe')) {
+              $file = Join-Path $installDirectory $filename
+              if ($verifiedHashes -notcontains (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash) {
+                throw "Installed $filename differs from the verified signed executable"
+              }
+              Write-Host "Installed $filename matches the signed file"
+            }
+          }
           foreach ($directory in @($programs, $desktop)) {
             if (Test-Path -LiteralPath (Join-Path $directory '奇光Studio.lnk')) { throw 'Stale shortcut after reinstall' }
           }

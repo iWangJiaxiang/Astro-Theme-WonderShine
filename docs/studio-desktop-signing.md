@@ -76,7 +76,15 @@ gh secret set DEVELOPER_ID_CERTIFICATE_PASSWORD --repo iWangJiaxiang/WonderShine
 2. 在 Subscriptions → 对应订阅 → Resource providers 注册 `Microsoft.CodeSigning`。搜索 Artifact Signing（原 Trusted Signing），新建 signing account，选订阅、资源组、受支持区域及 Basic 套餐。记录账户名称和区域 Endpoint，比如 `https://eus.codesigning.azure.net`。开始计费前确认地区资格。Premium 为每月 99.99 美元，含 100,000 次，本项目起步通常不需要。
 3. 在该签名账户的 Access control (IAM) 中，给办理人授予 **Artifact Signing Identity Verifier**。进入 Identity validations → New identity，按主体选择 Public Trust 的 Individual 或 Organization。完成证件、地址和邮箱核验，等待状态为 Completed。若无法创建申请，先检查角色、计费资料和地区。
 4. 在 Certificate profiles 创建 **Public Trust** 配置，选择通过审核的身份，记录 Profile name 和证书 Subject 的 CN 值。确认显示的是期望公开的真实姓名或组织名。不要选择 Test 或 Private Trust。
-5. 在 Microsoft Entra ID → App registrations 新建该仓库专用的单租户应用，记录 Application (client) ID 和 Directory (tenant) ID。在该 **证书配置** 的 IAM 给它的服务主体授予 **Artifact Signing Certificate Profile Signer**。无需给 CI 订阅 Owner 或身份审核权限。
+5. 在 Microsoft Entra ID → App registrations 新建该仓库专用的单租户应用，记录 Application (client) ID 和 Directory (tenant) ID。在该 **证书配置** 范围给它的服务主体授予 **Artifact Signing Certificate Profile Signer**。无需给 CI 订阅 Owner 或身份审核权限。若门户只能给整个账户授权，请管理员使用 Azure CLI 完成下列操作。将尖括号及其中内容换成实际值，第一项填 Enterprise applications 里的服务主体 Object ID。
+
+```bash
+az role assignment create \
+  --assignee-object-id '<服务主体 Object ID>' --assignee-principal-type ServicePrincipal \
+  --role 'Artifact Signing Certificate Profile Signer' \
+  --scope '/subscriptions/<订阅 ID>/resourceGroups/<资源组>/providers/Microsoft.CodeSigning/codeSigningAccounts/<签名账户名>/certificateProfiles/<证书配置名称>'
+```
+
 6. 先确认 GitHub 的 `studio-windows-signing` 环境只允许 `main`。在应用 → Certificates & secrets → Federated credentials → Add credential 里使用可手填 subject 的选项，设置下表三项。无需创建长期 client secret。GitHub 绑定环境时 subject 包含环境名称，分支限制由环境保护规则负责。
 
 | 字段 | 值 |
@@ -156,7 +164,7 @@ gh workflow run studio.yml --repo iWangJiaxiang/WonderShine --ref main \
 
 - `test` 在托管机用短期自签证书和 Mac 临时签名，检查签名顺序、安装包、更新文件和工具依赖。不会安装受信根证书、使用付费服务、调用 Apple 公证或上传这些测试安装包。它不能证明真实证书有效。
 - `trusted` 先在 Summary 核对提交、架构、服务商和 `Release: false`。如环境要求审核，在 Review deployments 中核对源码及改动后批准。等待所有目标架构通过，检查签名步骤和 `collect.mjs` 的更新验签。在运行底部的 Artifacts 下载 `studio-app-<平台>`，默认保留 7 天。脱离 Release 的签名包也是真实可用的程序。仓库公开，有权下载 Actions 附件的人可能获得这些包。
-- 预估 SSL.com 费用时，请以日志里的 `Verified ... Authenticode signatures` 和供应商实际账单为准。[ARM64 演练](https://github.com/iWangJiaxiang/WonderShine/actions/runs/52113828331/job/161143117056)每包实测 8 次，包括主程序、卸载程序、最终安装包和 5 个 NSIS 插件。若两架构都按 8 次计，一轮共 16 次。年付 240 次可覆盖约 15 轮。若一个月内做一次双架构演练再发一次双架构 Beta，合计 32 次，月付 20 次套餐预计需另付 12 美元。失败前已签的文件和重跑也可能消耗额度。
+- 预估 SSL.com 费用时，请以日志里的 `Verified ... Authenticode signatures` 和供应商实际账单为准。[x64](https://github.com/iWangJiaxiang/WonderShine/actions/runs/52114615621/job/161145684538) 和 [ARM64](https://github.com/iWangJiaxiang/WonderShine/actions/runs/52114615621/job/161145684582) 演练每包实测 8 次，包括主程序、卸载程序、最终安装包和 5 个 NSIS 插件。按每个文件计一次，一轮共 16 次。年付 240 次可覆盖约 15 轮。若一个月内做一次双架构演练再发一次双架构 Beta，合计 32 次，月付 20 次套餐预计需另付 12 美元。失败前已签的文件和重跑也可能消耗额度。
 - 任何阶段都不应关闭 Gatekeeper、SmartScreen、时间戳或验签检查来放行。真实签名通过后仍需单独决定发布版本和时间。发布流程见[Studio 发布手册](./studio-releases.md)。
 
 ### Windows 手工验收

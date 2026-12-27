@@ -28,7 +28,9 @@ for (const platform of expected) {
   const manifest = JSON.parse(await readFile(join(root, `${platform}.json`), 'utf8'));
   if (manifest.platform !== platform || manifest.version !== version || manifest.source !== process.env.STUDIO_SOURCE || !manifest.files.length) throw new Error(`Inconsistent ${platform} artifact`);
   const system = platform.split('-')[0];
-  if (manifest.signing !== (desktopSigning[system] || 'off')) throw new Error(`Unexpected signing mode for ${platform}`);
+  if (Object.hasOwn(desktopSigning, system) && manifest.signing !== desktopSigning[system]) {
+    throw new Error(`Unexpected signing mode for ${platform}`);
+  }
   for (const file of manifest.files) {
     if (!/^[a-zA-Z0-9._-]+$/.test(file.name) || !entries.includes(file.name)) throw new Error('Unsafe or missing asset');
     const digest = createHash('sha256').update(await readFile(join(root, file.name))).digest('hex');

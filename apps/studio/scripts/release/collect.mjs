@@ -64,5 +64,6 @@ if (platform.includes('-')) {
   const config = JSON.parse(await readFile('apps/studio/src-tauri/tauri.conf.json', 'utf8'));
   await updaterPlatforms(files, output, platform, '', config.plugins.updater.pubkey);
 }
-const signing = process.env.STUDIO_SIGNING || 'off';
-await writeFile(join(output, `${platform}.json`), JSON.stringify({ platform, version, source: process.env.STUDIO_SOURCE, signing, files }, null, 2));
+const manifest = { platform, version, source: process.env.STUDIO_SOURCE, files };
+if (/^(windows|macos)-/.test(platform)) manifest.signing = process.env.STUDIO_SIGNING || 'off';
+await writeFile(join(output, `${platform}.json`), JSON.stringify(manifest, null, 2));

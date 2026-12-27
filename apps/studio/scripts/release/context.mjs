@@ -133,28 +133,28 @@ export function desktopSigning(event, context, env) {
   const rehearsal = inputs.desktop_signing || 'none';
   const disabled = { windowsSigning: 'off', macSigning: 'off' };
   const platforms = (inputs.platforms || '').split(',').map(platform => platform.trim());
+  const windows = context.target === 'all' || platforms.some(platform => platform.startsWith('windows-'));
+  const mac = context.target === 'all' || platforms.some(platform => platform.startsWith('macos-'));
   if (rehearsal !== 'none') {
     if (context.target !== 'custom' || !['test', 'trusted'].includes(rehearsal) ||
         inputs.version || inputs.upgrade_from || inputs.upgrade_run || inputs.performance_runs ||
         platforms.some(platform => !/^(windows|macos)-(arm64|x64)$/.test(platform))) {
       throw new Error('Signing rehearsals require custom Windows or macOS targets and no version, upgrade or performance inputs.');
     }
-    if (rehearsal === 'test') return { windowsSigning: 'test', macSigning: 'test' };
+    if (rehearsal === 'test') {
+      return { windowsSigning: windows ? 'test' : 'off', macSigning: mac ? 'test' : 'off' };
+    }
   } else if (context.release !== 'true' && !inputs.upgrade_from) {
     return disabled;
   }
 
-  const windows = context.target === 'all' || platforms.some(platform => platform.startsWith('windows-'));
-  const mac = context.target === 'all' || platforms.some(platform => platform.startsWith('macos-'));
   const windowsSigning = windows ? env.STUDIO_WINDOWS_SIGNING || 'off' : 'off';
   const macSigning = mac ? env.STUDIO_MACOS_SIGNING || 'off' : 'off';
   if (!['off', 'sslcom', 'azure'].includes(windowsSigning) || !['off', 'developer-id'].includes(macSigning)) {
     throw new Error('Invalid STUDIO_WINDOWS_SIGNING or STUDIO_MACOS_SIGNING. Check the desktop signing guide.');
   }
-  if (rehearsal === 'trusted') {
-    if (platforms.some(platform => platform.startsWith('windows-') ? windowsSigning === 'off' : macSigning === 'off')) {
-      throw new Error('Enable a signing provider for each selected platform before a trusted rehearsal.');
-    }
+  if (rehearsal === 'trusted' && ((windows && windowsSigning === 'off') || (mac && macSigning === 'off'))) {
+    throw new Error('Enable a signing provider for each selected platform before a trusted rehearsal.');
   }
   if ((windowsSigning !== 'off' || macSigning !== 'off') && event.ref !== 'refs/heads/main') {
     throw new Error('Dispatch desktop signing from main.');
@@ -179,9 +179,10 @@ export function buildPlan(context, paths, platforms, signing = {}) {
   } else if (context.target !== 'all') {
     matrix.include = [];
   }
+  const providers = { windows: signing.windowsSigning, macos: signing.macSigning };
   for (const entry of matrix.include) {
     const system = entry.platform.split('-')[0];
-    const provider = system === 'windows' ? signing.windowsSigning : system === 'macos' ? signing.macSigning : null;
+    const provider = providers[system];
     if (!provider || provider === 'off') continue;
     entry.signing = provider;
     if (provider !== 'test') entry.signingEnvironment = `studio-${system}-signing`;

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-umask 077
 scratch=$(mktemp -d "$RUNNER_TEMP/studio-signing.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 
@@ -13,7 +12,11 @@ case "$STUDIO_SIGNING" in
     : "${APPLE_API_KEY:?Set APPLE_API_KEY}"
     : "${APPLE_API_ISSUER:?Set APPLE_API_ISSUER}"
     export APPLE_API_KEY_PATH="$scratch/AuthKey.p8"
-    printf '%s' "${APPLE_API_KEY_BASE64:?Set APPLE_API_KEY_BASE64}" | base64 -D > "$APPLE_API_KEY_PATH"
+    # The private key needs restrictive permissions. Keep the app readable for other users.
+    (
+      umask 077
+      printf '%s' "${APPLE_API_KEY_BASE64:?Set APPLE_API_KEY_BASE64}" | base64 -D > "$APPLE_API_KEY_PATH"
+    )
     unset APPLE_API_KEY_BASE64
     identity='Developer ID Application:'
     ;;
@@ -70,4 +73,9 @@ if [[ "$STUDIO_SIGNING" == developer-id ]]; then
   spctl --assess --type open --context context:primary-signature --verbose=4 "$image"
 fi
 hdiutil verify "$image"
+(
+  hdiutil attach -nobrowse -readonly -mountpoint "$scratch/mounted" "$image"
+  trap 'hdiutil detach "$scratch/mounted"' EXIT
+  verify_app "$scratch/mounted/WonderShine Studio.app"
+)
 echo "Verified application, updater archive and disk image for $STUDIO_PLATFORM ($STUDIO_SIGNING)"
