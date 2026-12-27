@@ -12,7 +12,11 @@ In `data.toml` or a language override, set `geo.recommend_posts` to an ordered l
 
 Set an optional `extra.site.author.bio` and translate it under `extra.locale.<lang>.site.author`. Define social profiles once in `extra.social.links` and order their IDs independently in `sidebar`, `footer_left`, `footer_right` and `geo`. Only `author_profile = true` identifies the author in structured data. Set `extra.geo.show_social_links = true` to include the selected public links in both indexes. Legacy sidebar, footer and `same_as` settings remain readable until migration.
 
-Static generation is the default. For optional on-demand rendering, use an Astro server adapter with `wondershine({ mode: 'server', platform: 'edgeone' })` and publish Git content separately with `publishSite` from `@wondershine/theme/publish`. Other Astro adapters can supply their own `source` and cache provider. See the [setup guide](https://github.com/iWangJiaxiang/WonderShine/blob/main/docs/on-demand.md) for the storage contract, CDN settings and rollback.
+Static generation is the default. Deploy `dist/` without a server adapter or cloud credentials.
+
+For optional on-demand rendering on EdgeOne Pages, use the [adapter configuration](https://github.com/iWangJiaxiang/WonderShine/blob/main/examples/edgeone/astro.config.mjs) and [content publisher](https://github.com/iWangJiaxiang/WonderShine/blob/main/examples/edgeone/publish-edgeone.mjs) together. The publisher passes `isCacheable: isEdgeOneCacheablePath` to `publishSite`. Paths containing `*`, `:`, `[` or `]` bypass caching and purge retries. When upgrading, deploy the new server first, update the publisher in your blog repository and sync the content again.
+
+Other Astro adapters can use `platform: 'astro'` with their own content source and cache provider. See the [setup guide](https://github.com/iWangJiaxiang/WonderShine/blob/main/docs/on-demand.md) for the storage contract, CDN settings and rollback.
 
 Each equipment card with a photo uses one site-owned source image. Place it in `src/assets/equipments/` under the site root and set `img = "src/assets/equipments/keyboard.webp"` in a `[[equipment.groups.items]]` entry in `data.toml`. Astro serves an AVIF source with a WebP fallback.
 
@@ -22,14 +26,18 @@ Custom CSS: `public/css/custom.css`. Exported components: `@wondershine/theme/co
 
 License: AGPL-3.0-or-later. Source: https://github.com/iWangJiaxiang/WonderShine
 
-For a fresh copy of the Starter, run `npm run theme:install` to install the current stable theme and its matching Astro peer. To switch an existing blog, install the selected channel and its required Astro version together, then commit the manifest and lockfile:
+For a fresh copy of the Starter, run `npm install` to use the versions in its manifest. Use `npm run theme:install` only to switch to the stable release and its matching Astro peer. This may downgrade the theme and remove the CLI. Check the [upgrade guide](https://github.com/iWangJiaxiang/WonderShine/blob/main/docs/upgrading.md) before switching channels, especially if you use on-demand rendering.
 
-| Channel | Audience | Command |
+| Channel | Audience | Check compatibility |
 | --- | --- | --- |
-| latest | Stable sites (default) | `npm install --save-exact @wondershine/theme@latest` |
-| next | Public beta and release candidate testers | `npm install --save-exact @wondershine/theme@next` |
-| canary | Maintainer blog following verified main changes | `npm install --save-exact @wondershine/theme@canary` |
+| latest | Stable sites (default) | `npm view @wondershine/theme@latest version peerDependencies exports` |
+| next | Public beta and release candidate testers | `npm view @wondershine/theme@next version peerDependencies exports` |
+| canary | Sites following verified main changes | `npm view @wondershine/theme@canary version peerDependencies exports` |
 
-Run the command again to update. Check channel versions with `npm view @wondershine/theme dist-tags`.
+Install the selected theme version and its required Astro version together. Replace the placeholders with the versions returned above. If your blog uses the CLI, include `"@wondershine/cli@<theme-version>"` in the same command. Commit the manifest and lockfile.
+
+```sh
+npm install --save-exact "@wondershine/theme@<theme-version>" "astro@<astro-version>"
+```
 
 Verified main changes publish directly to npm canary. Beta and RC use GitHub prereleases, and stable versions use full GitHub Releases. Manual runs validate the packed package without publishing. See `docs/npm-releases.md` in the source repository for trusted publisher setup and prerelease rules.

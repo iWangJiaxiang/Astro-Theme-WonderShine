@@ -46,7 +46,7 @@ allow_crawling = false
 
 [静态博客](deployment.md#静态博客)重新构建部署后，或[按需站点](on-demand.md)同步内容后，按目标语言核对线上结果。
 
-1. 打开订阅地址，确认条目的链接使用正式域名。若新文章没有出现，检查日期、草稿状态、`in_feed` 和 `feed_limit`。
+1. 检查网页源码中 RSS 和 Atom 的订阅地址，再打开订阅，确认订阅地址和条目链接都使用正式域名。若域名不对，检查 `base_url` 和构建环境的 `ASTRO_SITE_URL`。若新文章没有出现，检查日期、草稿状态、`in_feed` 和 `feed_limit`。
 2. 若禁止抓取，检查 `/robots.txt` 中覆盖该路径的规则，确认 `/sitemap.xml` 已移除该页。已被索引的页面可能仍在搜索结果中。
 3. 对希望被检索的文章，核对页面源码里的规范网址、作者和[摘要](configuration.md#seo-与生成式搜索)。更换域名时保留旧订阅地址的重定向。
-4. 开启 GEO 时，从页脚的「AI 索引」进入 `llms.txt`，核对语言、原文网址和全文范围。如果自备了 `robots.txt` 或索引文件，需自行更新这些文件。
+4. 开启 GEO 时，从页脚的「AI 索引」进入 `llms.txt`，核对语言、原文网址和全文范围。打开 `/.well-known/ard.json`，确认托管平台能返回 [ARD 资源清单](configuration.md#生成式引擎优化geo)的 JSON。如果自备了 `robots.txt` 或索引文件，需自行更新这些文件。

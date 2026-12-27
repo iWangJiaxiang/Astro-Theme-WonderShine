@@ -95,6 +95,8 @@ npm run dev -w @wondershine/docs -- --port 4322 --host 127.0.0.1
 
 [发布脚本](../../scripts/deploy-public-sites.mjs) 复用 Studio 的 EdgeOne CLI 封装。部署任务单独排队，上传前核对提交、产物摘要和目标项目 ID。排队期间若 `main` 上的站点或发布代码已更新，旧任务停止。只有部署步骤能读取官网令牌。
 
+若验收通过后在 `Check that main still contains this version of the sites` 停止，先检查 `main` 上更新的任务。主题 Canary 升版也会改动建站包使用的 `examples/starter/package.json`。若没有更新的站点发布任务，等对应版本在 npm 发布成功后，从最新 `main` 手动运行 **Verify public sites** 并勾选 `deploy`。重跑旧任务仍会校验旧提交。
+
 发布后从正式域名比对版本文件、官网、Studio 介绍页、下载页、指南首页、入门页和搜索索引入口。等待生效期间只重试读取。自动任务重跑时，线上内容与本次产物一致就跳过上传。手动发布会重新上传。
 
 只改站点文件时不会命中产品发布路径。修改根依赖清单或锁文件时，npm 和 Studio 工作流会先比较变更范围。只有两站构建脚本、独立工作区依赖和文档变更时，跳过自动发版与客户端打包。产品源码和共享依赖的变更仍按原流程处理。

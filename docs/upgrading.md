@@ -23,7 +23,7 @@
 npm view @wondershine/theme@latest version engines peerDependencies exports --json
 ```
 
-- `exports` 中有 `./site` 才能使用配套 CLI。按需渲染还需 `./publish`。
+- `exports` 中有 `./site` 才能使用配套 CLI。按需渲染还需 `./publish`。EdgeOne 站点还要[核对发布脚本使用的接口](on-demand.md#确认主题版本)。
 - 将下列占位符换成查询结果中的 `version` 和 `peerDependencies.astro`。不使用 CLI 时，去掉最后一个依赖。
 
 ```sh
@@ -50,14 +50,14 @@ npm install --save-exact "@wondershine/theme@<主题版本>" "astro@<Astro版本
 
 升级后逐项核对以下内容。
 
-- 首页、文章、关于页、系列，以及已有历史 URL 和标题锚点。
+- 首页、文章、关于页、系列，以及已有历史 URL 和标题锚点。自定义过首页样式时，检查[动态面板](configuration.md#首页动态)收起后的链接和展开按钮。桌面端推荐区默认高度从 350 像素调整为 380 像素，手机上与封面搭配的动态面板最小高度为 240 像素。
 - 默认语言与译文、语言切换、各语言 `data*.toml` 的完整导航列表。
 - `/threads/`、动态详情、`/timeline/` 和话题。不要把旧 `/notes/` 或 `/thread/` 当作自动兼容入口。
 - 使用当前 Starter 的主题时，`/atom.xml` 和 `/rss.xml` 都收录文章、动态和有日期的合集章节，不含普通独立页面。仅订阅文章和章节用 `/articles.xml`。已配置 `feed_filenames` 的站点需补齐文件名或恢复默认值。见[动态与订阅](configuration.md#动态与订阅)。
 - 草稿、`render = false`、未来发布和草稿目录下的内容应从公开构建中排除。
 - 同目录图片、公共资源、自定义 CSS、评论标识、搜索及其他外部服务。
 
-在博客 CI 中用锁定依赖构建并核对预览。[静态站](deployment.md#静态博客)发布 `dist/`，[按需站点](on-demand.md#后续发布)部署新版后还需同步内容。
+在博客 CI 中用锁定依赖构建并核对预览。[静态站](deployment.md#静态博客)仍发布 `dist/`，无需引入云函数。[EdgeOne 站点](on-demand.md#升级已有-edgeone-站点)先部署新版云函数，再更新发布脚本并同步内容。其他按需站点也需在部署后重新同步。
 
 ## 4. 回退与 Studio 的边界
 
