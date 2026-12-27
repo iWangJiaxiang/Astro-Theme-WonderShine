@@ -1187,14 +1187,15 @@ try {
     resumeGate = undefined;
   }
   await heading('今天，写点什么？');
-  await page.waitForSelector('.thread-composer textarea');
+  await page.waitForSelector('[data-quick-thread][aria-expanded=false]:enabled', { visible: true });
+  assert.equal(await page.$('.thread-composer'), null, 'A fresh workspace should not mount a hidden thread editor');
   assert.equal(await page.$eval('html', node => node.dataset.theme), 'dark', 'The restored workspace keeps the startup appearance');
   assert.equal(await page.$('.native-connect'), null, 'A cold phone launch reopens the last checkout offline');
   await page.evaluate(() => localStorage.removeItem('studio-appearance'));
   const epochBeforeReload = reviewEpoch;
   await page.reload({ waitUntil: 'networkidle0' });
   await heading('今天，写点什么？');
-  await page.waitForSelector('.thread-composer textarea');
+  await page.waitForSelector('[data-quick-thread][aria-expanded=false]:enabled', { visible: true });
   assert.notEqual(reviewEpoch, epochBeforeReload, 'Mobile reload resumes in a fresh document');
   await page.click('.visit-site');
   await page.waitForFunction(() => !!document.querySelector('.topbar button.navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]'));
@@ -1413,7 +1414,6 @@ try {
 
 
     await reopenWithExpiredGrant();
-    await page.waitForSelector('.thread-composer textarea');
     await expandQuickThread(page);
     await page.type('.thread-composer textarea', 'CNB publication after reauthorization');
     await page.click('.composer-tools .composer-more[aria-expanded=false]');

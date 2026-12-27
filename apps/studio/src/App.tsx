@@ -253,7 +253,7 @@ function App(props: Props) {
     workspaceRequest: 0,
     workspaceRefreshPending: false,
   }).current;
-  const dashboardArticles = (() => {
+  function recentDashboardArticles() {
     const rows = dashboardArticlesForLanguage(
       dashboardRows,
       data?.contentLanguages,
@@ -277,7 +277,7 @@ function App(props: Props) {
         (a, b) => Number(backups.has(b.path)) - Number(backups.has(a.path)) || timestamp(b) - timestamp(a),
       )
       .slice(0, 5);
-  })();
+  }
   function countContent(kind: string) {
     return dashboardRows.filter(
       (item) => item.kind === kind && isLibraryItem(item) && (kind !== 'collection' || isSection(item)),
@@ -1147,8 +1147,8 @@ function App(props: Props) {
                         <Dashboard
                           key={threadOwner}
                           identity={threadOwner}
-                          deferComposer={hasGitDashboard}
-                          recent={dashboardArticles}
+                          deferComposer={hasGitDashboard || props.workspaceSwitcher}
+                          recent={recentDashboardArticles()}
                           timeZone={data?.contentLanguages?.timezone}
                           counts={Object.fromEntries(
                             ['article', 'thread', 'collection', 'page'].map((kind) => [
