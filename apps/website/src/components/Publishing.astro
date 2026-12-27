@@ -67,9 +67,9 @@ if (demo && new URL(demo).protocol !== 'https:') throw new Error('SITE_DEMO_URL 
   window.addEventListener('hashchange', openFeature);
   openFeature();
 
-  // Leave touch, keyboard navigation and restored positions to the browser.
+  // A wheel event identifies the input, even when the primary pointer is a touchscreen.
   const desktop = matchMedia(
-    '(min-width: 861px) and (min-height: 560px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)'
+    '(min-width: 861px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)'
   );
   if (desktop.matches && !location.hash && window.scrollY === 0) {
     const section = document.getElementById('products')!;
