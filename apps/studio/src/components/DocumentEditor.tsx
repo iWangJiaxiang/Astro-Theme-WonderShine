@@ -1409,6 +1409,13 @@ export default function DocumentEditor(props: Props) {
           message: submittedValues.draft ? '草稿已保存' : '已保存到本地工作区，站点构建并部署后可见。',
         });
       }
+      if (article && submittedSaveMode === 'local' && !result.branchPending && nonDraftStatusLabel() === '可发布') {
+        update({
+          message: submittedValues.draft
+            ? '草稿已保存'
+            : '文章已保存。到达发布时间并完成部署后可见。首次上线请查看「使用指南」。',
+        });
+      }
       if (result.branchPending) {
         update({
           message: '',
@@ -1547,7 +1554,7 @@ export default function DocumentEditor(props: Props) {
     if (!live.current.revision && !live.current.values.draft) return <StatusBadge status="尚未保存" />;
     if (live.current.revision && live.current.baseline.draft !== live.current.values.draft) {
       if (live.current.values.draft) return <StatusBadge status="保存后转为草稿" />;
-      const ready = nonDraftStatusLabel(isThread) === '可发布';
+      const ready = nonDraftStatusLabel() === '可发布';
       return <StatusBadge status={ready ? '保存后设为可发布' : '保存后设为已发布'} />;
     }
     return (

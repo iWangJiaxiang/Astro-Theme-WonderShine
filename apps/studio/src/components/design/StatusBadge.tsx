@@ -62,6 +62,6 @@ export function ContentStatus({ item, cached, className }: ContentStatusProps) {
   else if (item.error) status = '需要检查';
   else if (item.render === false) status = '仅作分组';
   else if (item.draft) status = item.translationReady ? '可发布' : '草稿';
-  else status = nonDraftStatusLabel(item.kind === 'thread');
+  else status = nonDraftStatusLabel();
   return <StatusBadge status={status} className={className} />;
 }

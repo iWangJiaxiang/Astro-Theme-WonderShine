@@ -62,7 +62,7 @@ export default function LibraryFilters(props: FilterProps) {
   const localized = props.kind === 'thread' || props.kind === 'topic';
   const languageField = localized ? 'thread-language' : 'library-language';
   const statusField = localized ? 'thread-status' : 'status';
-  const published = nonDraftStatusLabel(props.kind === 'thread');
+  const published = nonDraftStatusLabel();
   const tones: Record<string, string> = {
     draft: 'draft',
     published: published === '可发布' ? 'ready' : 'success',

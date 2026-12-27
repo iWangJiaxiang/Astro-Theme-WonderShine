@@ -634,6 +634,7 @@ try {
   await page.click(draftSwitch);
   await click('本地保存');
   await page.waitForFunction(() => document.querySelector('.editor-page .notice.success')?.textContent.includes('部署后可见'));
+  assert.equal(await page.$eval('.publication-settings .badge', badge => badge.textContent.trim()), '可发布');
   assert.match(await fs.readFile(join(newBlog, article), 'utf8'), /draft = false/);
   await screenshot('first-article-saved');
   await page.reload({ waitUntil: 'networkidle0' });

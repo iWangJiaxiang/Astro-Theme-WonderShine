@@ -7,3 +7,8 @@ commands.allow = ["native_workspace_stat"]
 identifier = "allow-native-workspace-media"
 description = "List image metadata for an owned checkout or an authorized desktop blog folder."
 commands.allow = ["native_workspace_media"]
+
+[[permission]]
+identifier = "allow-native-workspace-markdown"
+description = "Read bounded Markdown batches from content in an owned checkout or authorized desktop blog folder."
+commands.allow = ["native_workspace_markdown"]

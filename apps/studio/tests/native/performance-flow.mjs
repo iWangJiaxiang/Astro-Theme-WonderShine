@@ -5,6 +5,35 @@ export function observe() {
   const nativeRequests = {};
   const editorScripts = [];
   const run = { frameGaps, metrics: [], nativeRequests, failedImages, editorScripts, activeStep: 'connection-visible' };
+  const thumbnails = run.thumbnails = [];
+  function record(operation, start) {
+    if (!run.activeStep.startsWith('media-') || thumbnails.length >= 160) return;
+    thumbnails.push({ operation, at: performance.timeOrigin + start, ms: Math.round(performance.now() - start) });
+  }
+  if (window.createImageBitmap) {
+    const decode = window.createImageBitmap.bind(window);
+    window.createImageBitmap = (...args) => {
+      const start = performance.now();
+      return decode(...args).finally(() => record('bitmap', start));
+    };
+  }
+  const canvas = HTMLCanvasElement.prototype;
+  const encode = canvas.toBlob;
+  canvas.toBlob = function (callback, ...args) {
+    const start = performance.now();
+    return encode.call(this, blob => {
+      record(blob?.type || 'encoding failed', start);
+      callback(blob);
+    }, ...args);
+  };
+  for (const [prototype, name] of [[canvas, 'getContext'], [CanvasRenderingContext2D.prototype, 'drawImage']]) {
+    const render = prototype[name];
+    prototype[name] = function (...args) {
+      const start = performance.now();
+      try { return render.apply(this, args); }
+      finally { record(name, start); }
+    };
+  }
   // Script load fires after execution and before Vditor's load callback mounts its editor.
   document.addEventListener('load', event => {
     const script = event.target;
