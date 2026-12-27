@@ -111,7 +111,7 @@ iOS 构建与 TestFlight 上传使用 GitHub Actions 的 `xcode-27` runner 和 X
 
 在受信任的机器上运行 `npm exec -w @wondershine/studio -- tauri signer generate -w <密钥保存路径>`，设置密码并安全备份私钥和密码。将公钥文件中的完整编码值设为 GitHub Actions 仓库变量 `STUDIO_UPDATER_PUBLIC_KEY`，将私钥文件内容和密码分别设为 Secrets `TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。同一发行渠道需持续使用同一密钥；fork 正式发行使用自己的密钥。PR 和普通 push 构建使用 runner 的临时密钥。
 
-发行工作流收集各平台更新包和 `.sig`，核对签名的 key ID 与构建内置公钥，将签名写入每个 Studio tag 专属的 `studio-updater.json`。`.sig` 仅用于 CI，不作为独立 Release 附件上传。最后上传 `studio-release.json`，内含 APK 大小及 SHA-256。更新检查仅使用带完成标记的稳定版本。桌面更新签名与 Windows 代码签名、macOS 公证分别配置。
+发行工作流收集各平台更新包和 `.sig`，核对签名的 key ID 与构建内置公钥，将签名写入每个 Studio tag 专属的 `studio-updater.json`。常规发行只在 CI 使用 `.sig`，最后上传含 APK 大小及 SHA-256 的 `studio-release.json`。首发前的 1.0.0 切换会同时保留原有的独立签名下载地址，在草稿中核对全部附件后一起公开。更新检查仅使用带完成标记的稳定版本。桌面更新签名与 Windows 代码签名、macOS 公证分别配置。
 
 fork 的 CI 默认通过 `github.repository` 指向自己的 Release；直接源码运行默认指向上游。自定义构建可以设置 `VITE_STUDIO_RELEASE_REPOSITORY=owner/repo`。目前只支持公开 GitHub Release；私有仓库 API 需要认证，不会自动取得用户内容仓库 token。
 

@@ -110,16 +110,23 @@ jobs:
           $programs = [Environment]::GetFolderPath('Programs')
           $desktop = [Environment]::GetFolderPath('DesktopDirectory')
           $registry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\WonderShine Studio'
+          $installDirectory = Join-Path $env:RUNNER_TEMP 'studio-install'
+          $expectedTarget = Join-Path $installDirectory 'wondershine-studio.exe'
           function Confirm-StudioInstallation($installer, $expectedName) {
-            $process = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait -PassThru
+            $process = Start-Process -FilePath $installer.FullName -ArgumentList '/S',"/D=$installDirectory" -Wait -PassThru
             if ($process.ExitCode -ne 0) { throw "Installation failed with $($process.ExitCode)" }
+            if (!(Test-Path -LiteralPath $expectedTarget)) { throw "Missing $expectedTarget" }
             $displayName = Get-ItemPropertyValue -Path $registry -Name DisplayName
             if ($displayName -ne $expectedName) { throw "Unexpected installed name: $displayName" }
             foreach ($directory in @($programs, $desktop)) {
               $shortcut = Join-Path $directory "$expectedName.lnk"
               if (!(Test-Path -LiteralPath $shortcut)) { throw "Missing $shortcut" }
-              $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
-              if (!(Test-Path -LiteralPath $target)) { throw "Broken shortcut $shortcut" }
+              # WScript.Shell reads link filenames using the runner's ANSI code page.
+              # Read the same link bytes through an ASCII filename on the English runner.
+              $inspectionCopy = Join-Path $env:RUNNER_TEMP 'studio-inspect.lnk'
+              Copy-Item -LiteralPath $shortcut -Destination $inspectionCopy -Force
+              $target = (New-Object -ComObject WScript.Shell).CreateShortcut($inspectionCopy).TargetPath
+              if ($target -ne $expectedTarget) { throw "Unexpected target for $shortcut [$target], expected $expectedTarget" }
             }
             Write-Host "Verified installed name and both shortcuts for $expectedName"
           }

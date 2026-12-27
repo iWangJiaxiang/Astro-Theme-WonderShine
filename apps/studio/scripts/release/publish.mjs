@@ -14,6 +14,7 @@ const root = 'temp/studio-artifacts';
 const expected = ['linux-x64', 'linux-arm64', 'macos-x64', 'macos-arm64', 'windows-x64', 'windows-arm64', 'android', 'ios'];
 const entries = await readdir(root);
 const assets = [];
+const replacementFiles = [];
 const platforms = {};
 for (const platform of expected) {
   const manifest = JSON.parse(await readFile(join(root, `${platform}.json`), 'utf8'));
@@ -26,6 +27,8 @@ for (const platform of expected) {
       const name = publicName(original, platform, file.name);
       await rename(join(root, file.name), join(root, name));
       file.name = name;
+      // The original release also exposed detached signatures directly.
+      replacementFiles.push(name);
     }
     if (!file.name.endsWith('.sig')) assets.push({ ...file, platform });
   }
@@ -36,7 +39,7 @@ await writeFile(join(root, 'studio-updater.json'), JSON.stringify({ version, pla
 await writeFile(join(root, 'SHA256SUMS'), assets.map(file => `${file.sha256}  ${file.name}\n`).join(''));
 await writeFile(join(root, 'studio-release.json'), JSON.stringify({ schema: 1, version, tag, source: process.env.STUDIO_SOURCE, assets }, null, 2));
 if (original) {
-  replaceInitialRelease(original, root, assets);
+  replaceInitialRelease(original, root, replacementFiles);
   process.exit(0);
 }
 const gh = args => execFileSync('gh', [...args, '--repo', repository], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

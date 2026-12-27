@@ -53,11 +53,10 @@ function updateTag(expected, next) {
     '--force-with-lease=' + ref + ':' + expected, 'origin', next + ':' + ref], { stdio: 'inherit' });
 }
 
-export function replaceInitialRelease(original, root, assets) {
+export function replaceInitialRelease(original, root, replacementFiles) {
   const stagingTag = 'studio-candidate-1.0.0-' + process.env.GITHUB_RUN_ID + '-' + process.env.GITHUB_RUN_ATTEMPT;
-  const files = [...assets.map(asset => asset.name), 'studio-updater.json', 'SHA256SUMS', 'studio-release.json'];
-  const previous = original.assets.filter(asset => !asset.name.endsWith('.sig'));
-  if (files.length !== previous.length || previous.some(asset => !files.includes(asset.name))) {
+  const files = [...replacementFiles, 'studio-updater.json', 'SHA256SUMS', 'studio-release.json'];
+  if (files.length !== original.assets.length || original.assets.some(asset => !files.includes(asset.name))) {
     throw new Error('Replacement must preserve every original download.');
   }
   const candidate = api('releases', 'POST', {

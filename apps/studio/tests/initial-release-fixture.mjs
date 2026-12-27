@@ -10,9 +10,11 @@ const originalSource = '8b856898467177ce66b5cb98381f6a7a5f0d4e7d';
 const tag = 'studio-v1.0.0';
 const marker = 'studio-release.json';
 const mac = 'macos-arm64-WonderShine-Studio_1.0.0_aarch64.dmg';
+const updater = 'macos-arm64-WonderShine-Studio.app.tar.gz';
+const signature = updater + '.sig';
 const original = {
   id: 476489396, tag_name: tag, target_commitish: 'main', name: 'WonderShine Studio 1.0.0',
-  assets: [mac, 'studio-updater.json', 'SHA256SUMS', marker].map(name => ({ name })),
+  assets: [mac, updater, signature, 'studio-updater.json', 'SHA256SUMS', marker].map(name => ({ name })),
 };
 original.assets.at(-1).digest = 'sha256:7de9c575cd5710d69db87375840966b8d77310845788e8dd5768fa3b1f0efebf';
 for (const asset of original.assets) writeFileSync(asset.name, 'fixture ' + asset.name);
@@ -56,7 +58,9 @@ const { originalRelease, publicName, replaceInitialRelease } = await import('../
 const baseline = originalRelease();
 assert.equal(publicName(baseline, 'macos-arm64', 'WonderShine-Studio-macos-arm64-1.0.0.dmg'), mac);
 assert.throws(() => publicName(baseline, 'macos-x64', 'WonderShine-Studio-macos-x64-1.0.0.dmg'));
-const replace = () => replaceInitialRelease(baseline, '.', [{ name: mac }]);
+assert.equal(publicName(baseline, 'macos-arm64', 'WonderShine-Studio-macos-arm64-1.0.0.app.tar.gz.sig'), signature);
+assert.throws(() => replaceInitialRelease(baseline, '.', [mac, updater]), /preserve every original download/);
+const replace = () => replaceInitialRelease(baseline, '.', [mac, updater, signature]);
 for (failure of ['checksum', 'publish']) {
   assert.throws(replace, failure === 'checksum' ? /failed verification/ : /publish failed/);
   assert.equal(liveSource, originalSource);
@@ -68,5 +72,6 @@ replace();
 assert.equal(liveSource, process.env.GITHUB_SHA);
 assert.equal(candidate.draft, false);
 assert.equal(candidate.tag_name, tag);
+assert.ok(candidate.assets.some(asset => asset.name === signature));
 assert.equal(original.prerelease, true);
 assert.throws(originalRelease, /Refusing replacement/);

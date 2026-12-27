@@ -59,7 +59,7 @@ const directory = {
   Modal: ['components-library', 'Confirmation', '确认弹窗'],
   NavigationBar: ['design-application', 'Workspace', '固定顶栏与分组操作'],
   NewSiteForm: ['design-application', 'NewBlog', '首次创建博客与初始导航'],
-  StudioResources: ['design-application', 'NewBlog', '官方文档与社群入口'],
+  StudioResources: ['design-application', 'NewBlog', '官方文档与问题反馈'],
   PageBackButton: ['design-application', 'Mobile', '进入子页面后返回'],
   DateTimeInput: ['components-library', 'DateInputs', '按界面语言显示日期和秒级时间'],
   PublicationDateField: ['components-library', 'DateField', '发布时间与时区'],
