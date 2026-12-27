@@ -80,7 +80,11 @@ export function measure({ name, timeout = 60_000, action, target, targetText, re
           if (action === 'type') {
             node.focus();
             node.setSelectionRange(node.value.length, node.value.length);
-            document.execCommand('insertText', false, '\nCore Flow edit.\n');
+            const edit = '\nCore Flow edit.\n';
+            if (!document.execCommand('insertText', false, edit) && !node.value.includes(edit)) {
+              Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(node, node.value + edit);
+              node.dispatchEvent(new Event('input', { bubbles: true }));
+            }
           } else if (action === 'scroll') {
             window.scrollBy({ top: node.clientHeight, behavior: 'smooth' });
           } else node.click();
@@ -120,7 +124,9 @@ export function measure({ name, timeout = 60_000, action, target, targetText, re
         });
         return;
       }
-      if (performance.now() > deadline) {
+      const connectionFailed = name === 'workspace-open' && document.querySelector('.native-connect [role=alert]');
+      const dashboardFailed = name === 'dashboard-articles' && document.querySelector('main .notice.error');
+      if (connectionFailed || dashboardFailed || performance.now() > deadline) {
         done({ error: name + ': ' + document.body.innerText.trim().slice(0, 950) });
         return;
       }

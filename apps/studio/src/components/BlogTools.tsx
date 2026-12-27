@@ -74,7 +74,7 @@ export default function BlogTools({ blogFolder, remote, onReconnect, articles, l
       {localPreview && (
         <>
           <strong>{t('本地预览')}</strong>
-          <p>{t('先检查博客的 package.json 和脚本。确认可信后，安装 Node.js 22.23.4+，在博客目录运行 npm run dev。请以终端显示的端口为准。')}</p>
+          <p>{t('请让 AI 或你信任的人检查博客脚本。使用 Node.js 22.23.4 或更高版本，新站首次运行 npm run theme:install，已有锁文件则运行 npm ci。再运行 npm run dev，按终端显示的地址预览。')}</p>
           <label className="field">
             <span>{t('预览已保存的页面')}</span>
             <select value={selected} onChange={event => setSelected(event.target.value)}>

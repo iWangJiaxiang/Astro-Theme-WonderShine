@@ -114,7 +114,7 @@ export default function LaunchChecklist({ owner, workspace, onNavigate }: Props)
           </ul>
           <p className="muted">{t('只检查已保存的主语言配置和内容索引。请在预览中逐个打开菜单，检查自动添加的页面。')}</p>
           <p className="muted">{t('新站的静态首页横幅跟随站点名称和简介。自定义横幅请检查 config.toml 中的 extra.top.banner_left。')}</p>
-          {review.dependencies === 'no-lock' && <p>{t('新建站点请在博客目录运行 npm run theme:install，并把锁文件提交到 Git。')}</p>}
+          {review.dependencies === 'no-lock' && <p>{t('锁文件会在首次安装主题时生成。可以先写文章，再让 AI 在博客目录运行 npm run theme:install 并提交锁文件。')}</p>}
           {!!review.errors && <p role="alert">{t('有 {count} 个条目无法读取，请到内容列表修复。', { count: review.errors })}</p>}
           <p>{t('仓库中有 {count} 份草稿。公开源码会暴露历史记录，public 下未引用的图片也可能上线。', { count: review.drafts })}</p>
           {review.address && (review.publicArticles > 0 ? (

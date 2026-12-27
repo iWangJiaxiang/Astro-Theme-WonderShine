@@ -36,7 +36,7 @@ function DeploymentPrompt() {
   return (
     <div className="guide-deploy">
       <strong>{t('用 AI 完成首次部署')}</strong>
-      <p>{t('在 AI 编程助手中打开博客目录，粘贴提示词。AI 会检查项目、准备部署，并逐步引导你注册账号、创建仓库和配置静态托管。')}</p>
+      <p>{t('在 AI 编程助手中打开博客目录，粘贴提示词。没有域名也可以用托管平台分配的网址。文档暂时打不开时，可离线查看提示词。')}</p>
       <p>{t('复制的只有提示词。不要把密码、令牌或私密草稿交给 AI。公开仓库会公开源码和历史记录。')}</p>
       {prompt && (
         <>
@@ -125,7 +125,7 @@ function Guide(props: Props & { owner: string }) {
     {
       view: 'article',
       title: '写下第一篇草稿',
-      description: '创建文章，选择标签和分类，保存草稿；准备好后再设为已发布。',
+      description: '先保存草稿。准备公开时，在「发布设置」确认时间，关闭「保留为草稿」并再次保存。',
     },
     {
       view: 'about',

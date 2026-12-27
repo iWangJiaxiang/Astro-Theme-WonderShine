@@ -163,8 +163,10 @@ async function prepare(run, executable, workspace, userData) {
       localStorage.setItem('studio-language', 'zh-CN');
     }, workspace);
     await delay(1400);
-    if (android) return 'files/workspaces';
-    return join(process.env.APPDATA, app, 'workspaces');
+    const base = await page.evaluate(() =>
+      window.__TAURI_INTERNALS__.invoke('plugin:path|resolve_directory', { directory: 14 }));
+    console.log('Studio data directory', base);
+    return join(base, 'workspaces');
   });
 }
 

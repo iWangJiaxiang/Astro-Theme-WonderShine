@@ -77,8 +77,12 @@ const platforms = [
       </div>
 
       <aside aria-label="安装说明">
+        <h2>第一次建博客</h2>
+        <p>在电脑上安装 Studio，不用先注册账号或安装开发工具。打开后选「从零新建博客」，再选一个新的空文件夹。没有域名时，正式网址可以留空。</p>
+        <p>先<a href={docsRoot + 'studio-first-article/'}>写第一篇文章</a>。准备公开时，在「发布设置」关闭「保留为草稿」并保存。然后按<a href={docsRoot + 'ai-deployment/'}>首次部署指南</a>让 AI 帮你上线。仅保存在电脑里的文章，读者还看不到。</p>
         <h2>安装前</h2>
         <p>在 Mac 的苹果菜单打开「关于本机」。看到 Apple M 系列芯片选 ARM64，看到 Intel 处理器选 x64。</p>
+        <p>在 Windows 打开「设置 → 系统 → 系统信息」，查看「系统类型」。基于 x64 的处理器选 x64，基于 ARM 的处理器选 ARM64。</p>
         <p>首发前已安装 {version} 的用户，请核对发行说明中的源码提交号。同版本不会提醒更新，换包前请备份未同步的内容。</p>
         <p>Windows 和 macOS 安装包未签名，macOS 版也未公证。下载后请核对 SHA-256 校验值。</p>
         <p>Linux 另提供 <a href={release}>DEB 和 RPM</a>。</p>

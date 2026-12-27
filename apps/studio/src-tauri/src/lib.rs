@@ -81,9 +81,13 @@ async fn native_workspace_markdown(
     }
     tauri::async_runtime::spawn_blocking(move || {
         use tauri_plugin_fs::FsExt;
-        let scope = app.fs_scope();
+        // Only paths selected in the OS picker have a dynamic folder grant.
+        // For managed checkouts workspace_root checks the fixed AppData tree.
+        let grant = local_path.as_ref().map(|_| app.fs_scope());
         let root = workspace_root(&app, workspace_id, local_path)?;
-        studio_mobile_git::workspace_markdown(&root, validation, paths, |path| scope.is_allowed(path))
+        studio_mobile_git::workspace_markdown(&root, validation, paths, |path| {
+            grant.as_ref().is_none_or(|scope| scope.is_allowed(path))
+        })
     })
     .await
     .map_err(|_| "无法读取工作区内容")?

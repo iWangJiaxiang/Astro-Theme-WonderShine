@@ -13,6 +13,7 @@ import puppeteer from 'puppeteer-core';
 import { configureGestureEmulation, inspectGestureEnvironment, dragFinger, exerciseScroll, exercisePinch, exerciseLockedPinch, pinchWithTwoFingers } from './ui-audit-gestures.mjs';
 import { auditViewports } from './audit-viewports.mjs';
 import { mobileGitFixture } from './mobile-git-fixture.mjs';
+import { deployFirstBlog } from '../launch/deploy-first-blog.mjs';
 
 // Real production React/native adapter code; only the Tauri IPC host is mocked.
 const studio = fileURLToPath(new URL('../../', import.meta.url));
@@ -599,6 +600,7 @@ try {
   await page.waitForSelector('.new-site-destination strong');
   await page.type('.new-site-form input[name=title]', 'First blog');
   await page.type('.new-site-form input[name=author]', 'Writer');
+  await page.select('.new-site-form select:has(option[value=all])', 'all');
   await page.select('.language-switcher select', 'en');
   await page.waitForFunction(() => document.querySelector('.new-site-form button[type=submit]')?.textContent.includes('Create'));
   assert.equal(await page.$eval('.new-site-form input[name=title]', field => field.value), 'First blog');
@@ -617,6 +619,23 @@ try {
   await setViewport({width:1440,height:1000});
   const added = await page.evaluate(() => JSON.parse(localStorage.getItem('wondershine.native.workspaces.v1'))[0]);
   assert.equal(added.localPath, newBlog);
+  await click('查看提示词');
+  assert.match(await page.$eval('.guide-deploy textarea', field => field.value), /npm run theme:install/);
+  await page.click('.guide-step:nth-child(3)');
+  await page.waitForSelector('.title-field input', { visible: true });
+  await page.type('.title-field input', 'Garden news');
+  await page.type('.editor-page .markdown-source', 'A first post from Studio.\n\n![Garden](/uploads/garden.svg)');
+  const draftSwitch = '.publication-settings [role=switch]';
+  assert.equal(await page.$eval(draftSwitch, field => field.getAttribute('aria-checked')), 'true');
+  await click('本地保存');
+  await page.waitForSelector('.editor-page .notice.success');
+  const [article] = execFileSync('git', ['-C', newBlog, 'ls-files', '--others', '--exclude-standard', '--', 'content/articles'], { encoding: 'utf8' }).trim().split('\n');
+  assert.match(await fs.readFile(join(newBlog, article), 'utf8'), /draft = true/);
+  await page.click(draftSwitch);
+  await click('本地保存');
+  await page.waitForFunction(() => document.querySelector('.editor-page .notice.success')?.textContent.includes('部署后可见'));
+  assert.match(await fs.readFile(join(newBlog, article), 'utf8'), /draft = false/);
+  await screenshot('first-article-saved');
   await page.reload({ waitUntil: 'networkidle0' });
   await heading('今天，写点什么？');
   await click('设置');
@@ -1444,6 +1463,7 @@ try {
   }
   assert.deepEqual(errors, []); assert.deepEqual(cspErrors, []); assert.deepEqual(failedResources, []);
   assert.deepEqual(gestureFindings(), [], 'Native synthetic gesture findings (all reached mobile screenshot surfaces; see gesture-report.json)');
+  await deployFirstBlog(newBlog, article, screenshots);
   console.log('Native UI passed: desktop/mobile connection modes, offline dashboard, source save, bundled Vditor, native asset preview, client API settings, secret redaction, configuration reopen, logout.');
   console.log('Screenshots: ' + screenshots);
 } catch (error) {
