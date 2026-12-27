@@ -4,7 +4,7 @@ import { mediaDirectories, imageMime, MAX_UPLOAD_SIZE, type MediaFile, type Medi
 import { isRepositoryPath } from '../shared/repository-path';
 import { StudioError } from '../core/errors';
 import { createUpload, validateUpload, validateMediaPath } from '../core/media-validation';
-import { ensureDirectory, missingFile, parentPath, type FileInfo, type WorkspaceFiles } from './filesystem';
+import { ensureDirectory, missingFile, parentPath, type DirectoryEntry, type FileInfo, type WorkspaceFiles } from './filesystem';
 import { withWorkspaceLock } from './queue';
 import { withSnapshotLocks } from './snapshot-queue';
 import { contentRevisions, type RevisionRegistry } from '../core/revision';
@@ -68,33 +68,60 @@ export class FileRepository implements Repository {
     return file ? { ...file, revision: this.revisions.revision(this.revisionScope, path, file.text) } : null;
   }
   private async walk(directory: string, accept: (path: string) => boolean, limit = 20000, includeGenerated = false): Promise<{ paths: string[]; truncated: boolean }> {
-    const paths: string[] = []; let visited = 0, truncated = false;
-    const visit = async (relative: string): Promise<void> => {
-      let entries: { name: string; isFile?: boolean; isDirectory?: boolean; isSymbolicLink?: boolean }[];
+    const paths: string[] = [];
+    let visited = 0;
+    let truncated = false;
+    type Entry = { name: string } & Partial<DirectoryEntry>;
+    const readDirectory = async (relative: string): Promise<Entry[]> => {
       try {
-        entries = this.files.readCheckedDirectory
+        return this.files.readCheckedDirectory
           ? await this.files.readCheckedDirectory(this.location(relative))
           : (await this.files.readdir(await this.safe(relative))).map(name => ({ name }));
-      } catch (error) { if (missingFile(error)) return; throw error; }
-      // Match Array<string>.sort() ordering, independent of the device locale.
-      entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-      for (const entry of entries) {
-        const { name } = entry;
-        if (++visited > limit) { truncated = true; return; }
-        if (name.startsWith('.') || (!includeGenerated && ['node_modules', 'dist', 'processed_images'].includes(name))) continue;
-        const path = relative + '/' + name;
-        // Directory entry types only guide discovery. Reads and recursion recheck paths.
-        if (entry.isSymbolicLink === undefined || (!entry.isFile && !entry.isDirectory && !entry.isSymbolicLink)) {
-          const info = await this.files.lstat(this.location(path));
-          entry.isSymbolicLink = info.isSymbolicLink(); entry.isDirectory = info.isDirectory(); entry.isFile = info.isFile();
-        }
-        if (entry.isSymbolicLink) continue;
-        if (entry.isDirectory) await visit(path);
-        else if (entry.isFile && accept(path)) paths.push(path);
-        if (truncated) return;
+      } catch (error) {
+        if (missingFile(error)) return [];
+        throw error;
       }
     };
-    await visit(directory); return { paths, truncated };
+    const discover = async (relative: string, entry: Entry) => {
+      const { name } = entry;
+      if (name.startsWith('.') || (!includeGenerated && ['node_modules', 'dist', 'processed_images'].includes(name))) return;
+      const path = relative + '/' + name;
+      // Entry types guide discovery only. Reads and recursion recheck paths.
+      let { isFile, isDirectory, isSymbolicLink } = entry;
+      if (isSymbolicLink === undefined || (!isFile && !isDirectory && !isSymbolicLink)) {
+        const info = await this.files.lstat(this.location(path));
+        isSymbolicLink = info.isSymbolicLink();
+        isDirectory = info.isDirectory();
+        isFile = info.isFile();
+      }
+      if (isSymbolicLink) return;
+      if (isDirectory) return { path, children: await readDirectory(path) };
+      if (isFile) return { path };
+    };
+    const visit = async (relative: string, entries: Entry[]): Promise<void> => {
+      // Match Array<string>.sort() ordering, independent of the device locale.
+      entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+      // Prefetch one level of siblings, then consume in the original depth-first
+      // order. No recursive fan-out or pending reads after truncation/failure.
+      let offset = 0;
+      while (offset < entries.length) {
+        if (visited >= limit) { truncated = true; return; }
+        const siblings = entries.slice(offset, offset + Math.min(8, limit - visited));
+        offset += siblings.length;
+        const batch = await Promise.allSettled(siblings.map(entry => discover(relative, entry)));
+        for (const result of batch) {
+          if (++visited > limit) { truncated = true; return; }
+          if (result.status === 'rejected') throw result.reason;
+          if (!result.value) continue;
+          const { path, children } = result.value;
+          if (children) await visit(path, children);
+          else if (accept(path)) paths.push(path);
+          if (truncated) return;
+        }
+      }
+    };
+    await visit(directory, await readDirectory(directory));
+    return { paths, truncated };
   }
   async list(): Promise<FileSnapshot[]> {
     return this.listFiles(path => this.read(path));

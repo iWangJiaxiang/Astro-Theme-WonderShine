@@ -171,6 +171,11 @@ try {
           assert.ok(reviewClaims.has(args.workspaceId), 'Review operations require a prior recovery claim');
           value = false;
         }
+      } else if (command === 'native_workspace_status') {
+        assert.ok(reviewClaims.has(args.profile.id));
+        assert.notEqual(args.profile.source, 'local');
+        await workspaceReadGate;
+        value = await mobile.invoke({ profile: args.profile, job: { action: 'inspect', writable: false } });
       } else if (command === 'native_workspace_stat') {
         const path = confined(args.path);
         assert.match(path.slice(appData.length), /^\/workspaces\/[0-9a-f-]{36}\/repo(?:\/|$)/);

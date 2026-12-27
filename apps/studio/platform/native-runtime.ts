@@ -6,7 +6,9 @@ import { appPlatform } from './app-platform';
 import type { ProgressCallback } from 'isomorphic-git';
 import { NativeAiController } from './native-ai';
 import { appDataDir } from '@tauri-apps/api/path';
-import { convertFileSrc } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import type { Inspection } from './git-status';
+import { StudioError } from '../core/errors';
 import { mkdir } from '@tauri-apps/plugin-fs';
 import { fetch as nativeFetch } from '@tauri-apps/plugin-http';
 import { createContentTransport } from '../core/transport';
@@ -62,10 +64,15 @@ export async function connectNativeWorkspace(profile: WorkspaceProfile, token: s
   const reviewStore = await openNativeWorkspaceReviews(state, base);
   const reviews = { store: reviewStore, source: nativeReviewSource(root) };
   const credential = workspaceCredential(profile, grant || (token ? { token } : undefined));
+  async function readPrivateStatus() {
+    try { return await invoke<Inspection>('native_workspace_status', { profile }); }
+    catch (error) { throw new StudioError(409, typeof error === 'string' ? error : '无法读取 Git 工作区'); }
+  }
   const git = appPlatform() !== 'desktop'
     ? (await import('./mobile-git')).mobileGit(files, root, state, profile, credential.password, reviews, http)
     : new (await import('./git-engine')).NativeGitEngine(files, root, state, profile, http,
-      async () => ({ username: profile.username || 'oauth2', password: await credential.password() }), reviews, httpFor);
+      async () => ({ username: profile.username || 'oauth2', password: await credential.password() }), reviews, httpFor,
+      profile.source === 'local' ? undefined : readPrivateStatus);
   const diagnostics = createLoadDiagnostics(localStorage);
   const progress = diagnostics.progress(onProgress);
   try { await diagnostics.measure('git-open', () => git.open(progress.onProgress, allowClone, includeSubmodules)); }

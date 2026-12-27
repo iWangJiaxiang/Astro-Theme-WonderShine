@@ -8,6 +8,31 @@ mod mobile_git;
 #[cfg(all(debug_assertions, feature = "native-smoke", target_os = "macos"))]
 mod native_smoke;
 
+// Desktop only needs the offline inspection. Keep the mobile command, including
+// its network, credential and mutation parameters, out of the desktop WebView.
+#[cfg(desktop)]
+#[tauri::command]
+async fn native_workspace_status(
+    app: tauri::AppHandle,
+    webview: tauri::Webview,
+    ownership: tauri::State<'_, native_review::ReviewOwnership>,
+    profile: studio_mobile_git::Profile,
+) -> Result<serde_json::Value, serde_json::Value> {
+    use tauri::Manager;
+
+    if webview.label() != "main" || !ownership.owns_workspace(profile.workspace_id()) {
+        return Err("工作区设置无效".into());
+    }
+    let base = app.path().app_data_dir().map_err(|_| "工作区设置无效")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        studio_mobile_git::initialize()?;
+        let inspect = studio_mobile_git::Job::Inspect { paths: None, writable: false };
+        studio_mobile_git::execute(&base, &profile, inspect, "", &|_, _, _| {})
+    })
+    .await
+    .map_err(|_| "无法读取 Git 工作区")?
+}
+
 #[cfg(desktop)]
 #[tauri::command]
 fn open_blog_folder(app: tauri::AppHandle, webview: tauri::Webview, path: String) -> Result<(), &'static str> {
@@ -70,6 +95,7 @@ pub fn run() {
     #[cfg(all(desktop, feature = "mac-app-store"))]
     let builder = builder.invoke_handler(tauri::generate_handler![
         open_blog_folder,
+        native_workspace_status,
         cnb_account::cnb_account_get,
         native_review::native_review_owner,
         native_workspace_stat::native_workspace_stat,
@@ -77,6 +103,7 @@ pub fn run() {
     #[cfg(all(desktop, not(feature = "mac-app-store")))]
     let builder = builder.invoke_handler(tauri::generate_handler![
         open_blog_folder,
+        native_workspace_status,
         cnb_account::cnb_account_get,
         native_review::native_review_owner,
         native_workspace_stat::native_workspace_stat,

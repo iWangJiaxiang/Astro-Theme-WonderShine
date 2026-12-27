@@ -372,12 +372,17 @@ await writeFile(join(output, 'environment.json'), JSON.stringify({
   desktop: { width: 1440, height: 1000, videoFramesPerSecond: 30 },
 }, null, 2));
 
+let fixtureTree;
 try {
   for (let repeat = 0; repeat < 3; repeat++) {
     const order = repeat % 2 ? [...versions].reverse() : versions;
     for (const { run, binary } of order) {
       const data = join(output, '../studio-performance-fixture', run + '-' + repeat);
       const root = await seed(data);
+      const tree = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD^{tree}'], { encoding: 'utf8' }).trim();
+      fixtureTree ??= tree;
+      assert.equal(tree, fixtureTree, 'Every cold run must start from identical tracked paths and bytes');
+      const indexBefore = readFileSync(join(root, '.git/index'));
       const driver = spawn('WebKitWebDriver', ['--port=9515'], { stdio: 'inherit', env: {
         ...process.env, TAURI_WEBVIEW_AUTOMATION: 'true', XDG_DATA_HOME: data, XDG_CACHE_HOME: join(data, 'cache'),
         XDG_CONFIG_HOME: join(data, 'config'), XDG_STATE_HOME: join(data, 'state'),
@@ -401,6 +406,14 @@ try {
             return readFileSync(file, 'utf8').includes('Core Flow edit.') ? [file] : [];
           });
           assert.equal(document.length, 1, 'The editor did not write the fixture article');
+          const status = await call(() => ({
+            counts: Array.from(document.querySelectorAll('.workspace-panel .workspace-status-grid dd'), item => Number(item.textContent)),
+            paths: Array.from(document.querySelectorAll('.workspace-panel .workspace-file-list li'), item => item.textContent),
+          }));
+          assert.deepEqual(status.counts, [1, 0, 0], 'Expected one edit and matching local and remote tips');
+          assert.deepEqual(status.paths, [document[0].slice(root.length + 1)], 'The managed path must match the saved article');
+          assert.ok(readFileSync(join(root, '.git/index')).equals(indexBefore), 'Reading status changed the Git index');
+          console.log('Verified fixture', tree, status);
           await command('POST', sid + '/window/rect', { width: 650, height: 900 });
           await step('more-page', {
             action: 'click', target: '.mobile-tabbar button[data-destination=more]',
@@ -412,7 +425,7 @@ try {
           for (const [name, input] of firstRun.filter(([name]) => ['dashboard-articles',
             'media-list', 'media-first-image', 'media-viewport', 'media-preview', 'media-preview-close'].includes(name))) await step(name, input);
         });
-        results.push({ run, repeat, cold: [cold.startupMs, cold.resourceUsage], warm: [warm.startupMs, warm.resourceUsage] });
+        results.push({ run, repeat, tree, cold: [cold.startupMs, cold.resourceUsage], warm: [warm.startupMs, warm.resourceUsage] });
         await writeFile(join(output, 'runs.json'), JSON.stringify(results, null, 2));
       } finally {
         await stop(driver);

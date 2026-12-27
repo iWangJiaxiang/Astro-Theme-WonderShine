@@ -11,8 +11,7 @@ import type { BranchFile, BranchSave } from '../shared/save.js';
 import './buffer.js';
 import { checkout, clone, commit, currentBranch, getConfig, listFiles, log, push, readCommit, resolveRef, statusMatrix, writeRef, type HttpClient, type ProgressCallback, type StatusRow } from 'isomorphic-git';
 import { StudioError } from '../core/errors.js';
-import { validateMediaPath } from '../core/media-validation.js';
-import { validateRepositoryPath } from '../shared/repository.js';
+import { managed, workspaceStatus, type Inspection } from './git-status.js';
 import type { WorkspaceControl, WorkspaceStatus } from '../shared/workspace.js';
 import { requireWorkspaceConfirmation, workspaceReviewUnavailable, type ReviewState, type WorkspaceReviewAdapter } from '../shared/workspace-confirmation.js';
 import { ensureDirectory, missingFile, parentPath, type WorkspaceFiles } from './filesystem.js';
@@ -24,10 +23,6 @@ import { downloadSubmodules } from './git-submodules.js';
 const git = { checkout, clone, commit, currentBranch, getConfig, listFiles, log, push, readCommit, resolveRef, statusMatrix, writeRef };
 
 const internal = (path: string) => path === '.studio-history' || path.startsWith('.studio-history/') || path === '.studio-write-lock' || path.startsWith('.studio-write-lock/');
-function managed(path: string): boolean {
-  try { validateRepositoryPath(path); return true; } catch { /* Check media next. */ }
-  try { validateMediaPath(path); return true; } catch { return false; }
-}
 
 function checkAuthError(error: unknown) {
   if (error instanceof StudioError) throw error;
@@ -40,7 +35,8 @@ export class NativeGitEngine implements WorkspaceControl {
   constructor(private files: WorkspaceFiles, private root: string, private stateRoot: string,
     private profile: WorkspaceProfile, private http: HttpClient,
     private credentials: () => { username: string; password: string } | Promise<{ username: string; password: string }>,
-    private reviews?: WorkspaceReviewAdapter, private httpFor?: (url: string) => HttpClient) {
+    private reviews?: WorkspaceReviewAdapter, private httpFor?: (url: string) => HttpClient,
+    private readInspection?: () => Promise<Inspection>) {
     validateProfile(profile, { allowAutomaticBranch: true });
     if (!root || root === '/' || root.endsWith('/') || root.split('/').some(part => part === '.' || part === '..')
       || stateRoot === root || stateRoot.startsWith(root + '/')) throw new Error('Git 工作区与状态目录必须分开存储');
@@ -152,7 +148,16 @@ export class NativeGitEngine implements WorkspaceControl {
       .filter(([, head, worktree, stage]) => head !== worktree || head !== stage);
   }
   status(): Promise<WorkspaceStatus> {
-    return withWorkspaceLock(this.root, async () => { await this.openUnlocked(); return this.statusUnlocked(); });
+    return withWorkspaceLock(this.root, async () => {
+      if (this.readInspection) {
+        // The native inspection checks checkout ownership, origin and branch
+        // and reads the entire worktree without transferring blobs to JS.
+        const current = await this.readInspection();
+        return workspaceStatus(this.files, this.stateRoot, this.profile.branch, current, this.canSync);
+      }
+      await this.openUnlocked();
+      return this.statusUnlocked();
+    });
   }
   createReview(): Promise<WorkspaceStatus> {
     return withWorkspaceLock(this.root, async () => {
@@ -209,16 +214,10 @@ export class NativeGitEngine implements WorkspaceControl {
     // Only share Git's pack/index cache within this read, never across a mutation.
     const cache = {};
     const branch = await this.branchStatus(cache);
-    let lastSync: string | null = null;
-    try { lastSync = String(await this.files.readFile(this.stateRoot + '/last-sync', 'utf8')); }
-    catch (error) { if (!missingFile(error)) throw error; }
     const rows = knownClean ?? await this.rows(cache);
-    const review = this.reviewState(branch.head, rows);
-    const managedChanges = review.rows.map(([path]) => path);
-    const changes = rows.length;
     return {
-      status: { branch: this.profile.branch, dirty: changes > 0, changes, ...branch, lastSync, canUncommit: true, canDiscard: true, canSync: this.canSync, canMerge: true, managedChanges },
-      review,
+      status: await workspaceStatus(this.files, this.stateRoot, this.profile.branch, { ...branch, rows }, this.canSync),
+      review: this.reviewState(branch.head, rows),
     };
   }
 
