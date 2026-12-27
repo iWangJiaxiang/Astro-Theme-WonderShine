@@ -16,7 +16,7 @@ const releaseFiles = new Set([
 function isSiteFile(path) {
   // Match the existing Theme, CLI, and Studio exclusions for Markdown docs.
   if (/^(apps\/studio|packages\/(theme|cli))\/.*\.md$/.test(path)) return true;
-  return siteFiles.has(path) || /^(apps\/(docs|website)|docs|assets\/readme)\//.test(path) ||
+  return siteFiles.has(path) || /^(apps\/(docs|website|publishing)|docs|assets\/readme)\//.test(path) ||
     /^scripts\/[^/]*public-site[^/]*\.mjs$/.test(path);
 }
 

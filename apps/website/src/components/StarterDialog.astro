@@ -5,10 +5,11 @@ import Icon from './Icon.astro';
 <dialog id="start" aria-labelledby="starter-title">
   <div class="panel">
     <div class="row">
-      <h2 id="starter-title">博客建站包</h2>
+      <h2 id="starter-title">新建博客</h2>
       <button class="close" type="button" aria-label="关闭"><Icon name="close" /></button>
     </div>
 
+    <p>建站包包含博客配置、示例文章和主题依赖清单。解压后就可以在本地编辑，不需要安装 Studio。</p>
     <form id="starter-form" method="dialog" autocomplete="off" data-repository={repository}>
       <fieldset>
         <label for="site-name">博客名称</label>
@@ -28,14 +29,14 @@ import Icon from './Icon.astro';
     </form>
 
     <h3>在本地预览</h3>
-    <p>需要 Node.js 22.23.4+ 和 npm。以下命令在解压后的博客根目录运行。</p>
+    <p>本地预览需要 Node.js 22.23.4+ 和 npm。解压后，在 <code>package.json</code> 所在目录运行以下命令。</p>
     <div class="row command-line">
       <pre id="commands">{'npm install\nnpm run dev'}</pre>
       <button class="text-button" type="button" id="copy" aria-live="polite">复制命令</button>
     </div>
-    <p class="note">建站包使用预发行版主题。默认语言为英语，中文示例位于 <code>/zh-CN/</code>。</p>
+    <p class="note">建站包使用预发行版主题。打开终端显示的地址即可预览英文首页，中文首页位于 <code>/zh-CN/</code>。</p>
     <a class="text-link" href={docsRoot + 'deployment/#静态博客'} target="_blank" rel="noopener">
-      部署指南 <Icon name="external" />
+      静态部署指南 <Icon name="external" />
     </a>
   </div>
 </dialog>
@@ -93,11 +94,11 @@ import Icon from './Icon.astro';
       if (!dialog.open || submittedSession !== session) return;
       downloadStarter(name, form.dataset.repository!, drafts);
       status.textContent = drafts
-        ? '已生成 my-blog.zip。两份草稿的路径见 README.md。'
-        : '已生成 my-blog.zip，未包含试写草稿。';
+        ? '已生成 my-blog.zip。试写的两份草稿保存在 content/ 下，具体路径见 README.md。'
+        : '已生成 my-blog.zip。解压后可在 README.md 中查看预览和发布说明。';
     } catch {
       if (submittedSession === session) {
-        status.textContent = '生成失败。请检查网络，或从 Starter 源码获取模板。';
+        status.textContent = '建站包生成失败。请检查网络后重试，或直接使用 Starter 源码。';
       }
     } finally {
       if (submittedSession === session) fields.disabled = false;

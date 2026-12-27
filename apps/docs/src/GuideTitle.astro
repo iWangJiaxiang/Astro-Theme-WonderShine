@@ -1,6 +1,7 @@
 ---
 import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
 import Coastline from '../../Coastline.astro';
+import Flow from '../../publishing/Flow.astro';
 import { groups } from '../guides.mjs';
 
 const { id, siteTitleHref } = Astro.locals.starlightRoute;
@@ -13,7 +14,7 @@ const start = import.meta.env.BASE_URL + 'getting-started/';
       <PageTitle />
       <div class="actions">
         <a class="primary" href={start}>
-          从零搭建博客
+          新建博客
           <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 12h16m-6-6 6 6-6 6" />
           </svg>
@@ -24,7 +25,7 @@ const start = import.meta.env.BASE_URL + 'getting-started/';
         <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
           <path d="M5 3h9l5 5v13H5zM14 3v6h5m-10 4h6m-6 4h4"/>
         </svg>
-        试写草稿导入指南
+        导入官网试写的草稿
       </a>
     </div>
     <div class="seascape" aria-hidden="true">
@@ -41,9 +42,21 @@ const start = import.meta.env.BASE_URL + 'getting-started/';
       </nav>
     )}
     <PageTitle />
+    {(id === 'deployment' || id === 'on-demand') && (
+      <div class="guide-flow">
+        <Flow mode={id === 'on-demand' ? 'edge' : 'static'} />
+      </div>
+    )}
   </>
 )}
 <style>
+  .guide-flow {
+    margin: 1.5rem 0 .5rem;
+    padding: 1.25rem clamp(.5rem, 2vw, 1.5rem) .75rem;
+    border: 1px solid var(--rule);
+    border-radius: 1.1rem;
+    background: var(--sheet);
+  }
   nav, .actions, .cover a {
     display: flex;
     align-items: center;

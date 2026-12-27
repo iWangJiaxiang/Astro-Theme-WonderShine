@@ -42,7 +42,7 @@ export function validateDrafts() {
 
   if (empty !== thread) reference.open = true;
   const label = empty === thread ? '动态正文' : empty.labels![0].textContent;
-  feedback.textContent = '请先填写' + label + '。';
+  feedback.textContent = label + '不能为空。';
   empty.setAttribute('aria-invalid', 'true');
   empty.focus();
   return false;
@@ -50,7 +50,7 @@ export function validateDrafts() {
 
 function fillPages(source?: EventTarget | null) {
   if (!source || source === thread) {
-    const message = thread.value.trim() ? thread.value : '还没写动态';
+    const message = thread.value.trim() ? thread.value : '动态正文为空';
     journal.querySelector('#message')!.textContent = message;
     backlink.querySelector('strong')!.textContent = message;
   }
@@ -202,10 +202,10 @@ async function exportDrafts(button: HTMLButtonElement) {
   try {
     const { downloadDrafts } = await import('./drafts');
     downloadDrafts(drafts);
-    status.textContent = '已生成两份 Markdown 草稿。';
+    status.textContent = '已打包两份 Markdown 草稿。';
     status.parentElement!.querySelector('a')!.hidden = false;
   } catch {
-    status.textContent = '未能生成草稿。请先复制正文，再检查网络和 HTTPS 连接。';
+    status.textContent = '草稿下载失败。请先复制试写内容，再检查网络和 HTTPS 连接。';
   } finally {
     for (const control of exportButtons) control.disabled = false;
   }

@@ -1,26 +1,32 @@
 ---
 import { docsRoot, repository } from '../../../public-sites.mjs';
 import Icon from './Icon.astro';
+import Flow from '../../../publishing/Flow.astro';
 
 const home = import.meta.env.BASE_URL;
 const demo = process.env.SITE_DEMO_URL;
 if (demo && new URL(demo).protocol !== 'https:') throw new Error('SITE_DEMO_URL must use HTTPS');
 ---
 <section class="publishing" id="products" aria-labelledby="publish-title">
+  <div class="frame walkthrough">
+    <Flow mode="static" />
+  </div>
   <div class="frame product-grid">
     <div class="pitch">
-      <h2 class="section-title" id="publish-title">独立发布</h2>
-      <p class="lede">文章和动态以 Markdown 文件保存在你的仓库里。博客默认生成静态页面，可以自由选择托管服务。</p>
+      <h2 class="section-title" id="publish-title">博客托管与迁移</h2>
+      <p class="lede">博客可以<a href={docsRoot + 'deployment/#静态博客'}>静态部署</a>，也可以在读者访问时<a href={docsRoot + 'on-demand/'}>按需生成页面</a>。更换托管服务时，只要保留域名和原来的路径，文章链接和订阅地址就能继续使用。</p>
       <div class="row tools">
-        <a href={docsRoot + 'getting-started/'} data-start class="action">获取建站包 <Icon name="arrow" /></a>
+        <a href={docsRoot + 'getting-started/'} data-start class="action">新建博客 <Icon name="arrow" /></a>
         <a href={docsRoot + 'migration/'} class="text-button">从 Zola 迁移 <Icon name="arrow" /></a>
       </div>
     </div>
     <div class="features">
       <details id="theme" open>
         <summary><Icon name="book" /> Astro 博客主题 <Icon name="plus" /></summary>
-        <p>文章和动态共用一条时间线，也能按话题归档。系列文章有独立的章节目录。</p>
+        <p>博客首页可以同时展示精选文章和最新动态。读者能按话题浏览相关内容，也能在合集里按章节阅读系列文章。</p>
         <div class="row sources">
+          <a href="#playground" data-open-writer>在线试写 <Icon name="edit" /></a>
+          <noscript><a href="#journal">阅读示例 <Icon name="book" /></a></noscript>
           <a href={docsRoot + 'configuration/#首页推荐'}>配置首页 <Icon name="arrow" /></a>
           <a href={repository + '/tree/main/packages/theme'}>主题源码 <Icon name="external" /></a>
           <a href={demo || repository + '/tree/main/examples/demo'}>
@@ -30,7 +36,7 @@ if (demo && new URL(demo).protocol !== 'https:') throw new Error('SITE_DEMO_URL 
       </details>
       <details id="studio">
         <summary><Icon name="edit" /> Studio 编辑器 <Icon name="plus" /></summary>
-        <p>Studio 直接读写 Markdown 文件，支持在源码和可视化编辑模式之间切换。</p>
+        <p>Studio 能直接打开博客里的 Markdown 文件，管理文章的配图和译文。如果你已经有惯用的编辑器，也可以单独使用主题。</p>
         <div class="row sources">
           <a href={home + 'studio/'}>了解 Studio <Icon name="arrow" /></a>
           <a href={home + 'download/'}>下载 Studio <Icon name="download" /></a>
@@ -39,7 +45,7 @@ if (demo && new URL(demo).protocol !== 'https:') throw new Error('SITE_DEMO_URL 
       </details>
       <details id="feeds">
         <summary><Icon name="feed" /> RSS 订阅 <Icon name="plus" /></summary>
-        <p>每种语言都有独立的订阅源。读者可以只订阅文章或动态。</p>
+        <p>读者可以只订阅文章，也可以把动态一起收进 RSS 阅读器。多语言博客为每种语言提供独立的订阅地址。</p>
         <dl>
           <div><dt>文章与合集章节</dt><dd>/articles.xml</dd></div>
           <div><dt>动态</dt><dd>/threads.xml</dd></div>
@@ -51,16 +57,6 @@ if (demo && new URL(demo).protocol !== 'https:') throw new Error('SITE_DEMO_URL 
       </details>
     </div>
   </div>
-  <svg class="horizon" aria-hidden="true" viewBox="0 0 1600 245" preserveAspectRatio="xMidYMax slice">
-    <g transform="translate(0 -578)">
-      <ellipse cx="636" cy="682" rx="514" ry="164" fill="url(#horizon-light)" opacity=".58"/>
-      <use href="#sun" transform="translate(636 636) scale(.63)"/>
-      <use href="#bay"/>
-      <use href="#sail" transform="translate(-80 157) scale(.77)" fill="white" stroke="#426598"/>
-      <use href="#gull" transform="translate(362 657) rotate(-14) scale(.64)" fill="currentColor"/>
-      <use href="#gull" transform="translate(298 668) rotate(-8) scale(.48)" fill="currentColor"/>
-    </g>
-  </svg>
 </section>
 
 <script>
@@ -70,15 +66,71 @@ if (demo && new URL(demo).protocol !== 'https:') throw new Error('SITE_DEMO_URL 
   }
   window.addEventListener('hashchange', openFeature);
   openFeature();
+
+  // A wheel event identifies the input, even when the primary pointer is a touchscreen.
+  const desktop = matchMedia(
+    '(min-width: 861px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)'
+  );
+  if (desktop.matches && !location.hash && window.scrollY === 0) {
+    const section = document.getElementById('products')!;
+    const diagram = section.querySelector<HTMLElement>('.ws-flow')!;
+    const listeners = new AbortController();
+    const options = { passive: true, signal: listeners.signal };
+    let pending: number | undefined;
+
+    function cancelAlignment() {
+      window.clearTimeout(pending);
+    }
+
+    function alignDiagram() {
+      if (document.hidden || document.querySelector('dialog[open]')) return;
+      if (window.scrollY < Math.min(window.innerHeight * .2, 210)) return;
+
+      // Only assist the first descent. Never scroll backwards after a fast swipe.
+      listeners.abort();
+      const distance = section.getBoundingClientRect().top;
+      const bottom = diagram.getBoundingClientRect().bottom - distance;
+      if (distance < 1 || bottom > window.innerHeight - 16) return;
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    window.addEventListener('wheel', event => {
+      cancelAlignment();
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.deltaY <= Math.abs(event.deltaX)) return;
+      if (event.target instanceof Element && event.target.closest('dialog, textarea, input, [contenteditable]')) return;
+      pending = window.setTimeout(alignDiagram, 125);
+    }, options);
+    for (const input of ['pointerdown', 'keydown', 'touchstart', 'blur', 'resize']) {
+      window.addEventListener(input, cancelAlignment, options);
+    }
+    desktop.addEventListener('change', () => listeners.abort(), options);
+    window.addEventListener('hashchange', () => listeners.abort(), options);
+    listeners.signal.addEventListener('abort', cancelAlignment);
+  }
 </script>
 
 <style>
   .publishing {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    background: linear-gradient(var(--wash), light-dark(#d5eeff, #172f54) 63%, light-dark(#9bd6ff, #455881) 89%);
-    padding-block: clamp(76px, 7.8vw, 138px) max(184px, 15.5vw);
+    padding-block: clamp(80px, 8.4vw, 142px);
+    background:
+      radial-gradient(ellipse at 86% 80%, light-dark(#d6f4f5, #183857), transparent 57%),
+      linear-gradient(125deg, light-dark(#fffbf3, #141f3e), var(--paper) 55%);
+    overflow-x: clip;
+  }
+  .walkthrough {
+    max-width: 1080px;
+    margin-bottom: clamp(48px, 6.5vw, 94px);
+  }
+  @media (min-width: 861px) and (min-height: 560px) {
+    .publishing { padding-top: 0; }
+    .walkthrough {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: center;
+      min-height: min(100svh, 960px);
+      padding-block: clamp(40px, 7svh, 96px);
+      margin-bottom: 0;
+    }
   }
   .product-grid {
     display: grid;
@@ -124,31 +176,23 @@ if (demo && new URL(demo).protocol !== 'https:') throw new Error('SITE_DEMO_URL 
     color: var(--link);
     font-weight: 580;
   }
-  .sources a:hover { text-decoration: underline; text-underline-offset: .25em; }
-  .horizon {
-    position: absolute;
-    inset: auto 0 -1px;
-    width: 100%;
-    max-width: none;
-    height: max(168px, 15.3vw);
-    color: light-dark(#285e8b, #f9f2ff);
-    overflow: visible;
-    z-index: -1;
+  @media (scripting: none) {
+    .sources [data-open-writer] { display: none; }
   }
+  .sources a:hover { text-decoration: underline; text-underline-offset: .25em; }
   @media (max-width: 860px) {
-    .publishing { padding-top: 64px; }
+    .publishing { padding-block: 64px; }
     .product-grid { max-width: 660px; grid-template-columns: 1fr; gap: 30px; }
     .tools { margin-top: 21px; }
   }
   @media (max-width: 520px) {
-    .publishing { padding-block: 52px 124px; }
+    .publishing { padding-block: 52px; }
     .tools { gap: 1.3rem; }
     .action { padding: .7em 1.1em; }
     .text-button { font-size: .9375rem; }
     summary { font-size: 1.1875rem; min-height: 62px; }
     details p, dl { font-size: .9375rem; }
     .sources { font-size: .875rem; column-gap: 1rem; margin-block: 6px 10px; }
-    .horizon { width: 760px; height: 116px; left: -56px; }
   }
   @media (max-width: 365px) {
     .tools { gap: .9rem; }

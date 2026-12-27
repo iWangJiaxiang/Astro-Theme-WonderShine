@@ -22,7 +22,7 @@ test('site builds and docs skip product builds and canaries unless a product inp
   after.lock.packages['apps/docs/node_modules/@astrojs/starlight'] = { version: '0.43.3' };
   const paths = [
     'apps/docs/package.json', 'apps/website/src/pages/index.astro', 'apps/public-sites.css',
-    'apps/Coastline.astro', 'assets/readme/theme-home.png',
+    'apps/Coastline.astro', 'apps/publishing/Flow.astro', 'assets/readme/theme-home.png',
     'apps/studio/README.md', 'packages/theme/README.md', 'packages/cli/README.md',
     'package-lock.json', 'package.json', 'tests/npm-release.test.mjs',
     '.github/workflows/studio.yml', '.github/workflows/npm-publish.yml', 'scripts/public-site-changes.mjs',

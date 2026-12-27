@@ -42,7 +42,7 @@ const platforms = [
 ---
 <Layout
   title={'下载 WonderShine Studio ' + version}
-  description="WonderShine Studio 的桌面版和 Android 安装包、SHA-256 校验值及签名说明。"
+  description="WonderShine Studio 提供 macOS、Windows、Linux 和 Android 安装包。这里可以查看版本说明、下载校验文件并了解如何连接博客。"
 >
   <div class="frame">
     <header>
@@ -72,20 +72,22 @@ const platforms = [
         ))}
         <section>
           <h2>iOS</h2>
-          <p>IPA 仅供 App Store 分发，不支持直装。</p>
+          <p>iOS 版的 IPA 文件用于向 App Store 提交应用，不能直接安装。</p>
         </section>
       </div>
 
       <aside aria-label="安装说明">
         <h2>安装前</h2>
-        <p>当前安装包版本为 {version}。作者指南基于 main 分支，部分功能仅限源码版。</p>
-        <p>Windows 和 macOS 安装包未签名，macOS 版也未公证。下载后请核对 SHA-256 校验值。</p>
-        <p>Linux 另提供 <a href={release}>DEB 和 RPM</a>。</p>
+        <p>请按操作系统和处理器架构选择安装包。Linux 用户也可以下载 <a href={release}>DEB 或 RPM 包</a>。</p>
+        <p>Windows 和 macOS 安装包尚未签名，macOS 版也未经过公证。安装前请核对文件的 SHA-256 校验值。</p>
 
-        <h2>连接博客</h2>
-        <p>桌面版和移动版均支持<a href={docsRoot + 'getting-started/#用-app-连接-git-仓库'}>远程 Git 仓库</a>和<a href={docsRoot + 'deployment/#creator-studio'}>自建服务</a>。桌面版还支持本地仓库。</p>
-        <a class="web" href={docsRoot + 'getting-started/#5-连接-studio-编辑器'}>
-          从源码启动网页版 <Icon name="arrow" />
+        <h2>打开博客</h2>
+        <p>如果博客已经在电脑上，桌面版可以直接打开本地 Git 仓库。桌面版和移动版都可以从<a href={docsRoot + 'getting-started/#用-app-连接-git-仓库'}>远程 Git 仓库</a>下载博客，或连接<a href={docsRoot + 'deployment/#creator-studio'}>自建的 Studio 服务</a>。</p>
+
+        <h2>版本差异</h2>
+        <p>作者指南以 main 分支的网页版为准。Studio {version} 暂不支持将动态草稿「存到本机」，也无法检查动态是否已经上线。</p>
+        <a class="web" href={docsRoot + 'getting-started/#连接-studio-编辑器'}>
+          运行 Studio 网页版 <Icon name="arrow" />
         </a>
       </aside>
     </div>

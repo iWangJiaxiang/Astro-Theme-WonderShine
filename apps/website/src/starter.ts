@@ -68,15 +68,18 @@ export function downloadStarter(name: string, repository: string, drafts?: Draft
   files['config.toml'] = files['config.toml'].replaceAll('title = "WonderShine"', () => title);
 
   const guide = [
-    '# 在本地预览博客',
+    '# WonderShine 博客',
     '',
-    '安装 Node.js 22.23.4+ 和 npm，在 package.json 所在目录执行',
+    '这个目录包含博客的配置、示例内容和主题依赖清单。你可以直接编辑 `content/` 中的 Markdown 文件，也可以用 Studio 写作。',
+    '',
+    '## 本地预览',
+    '',
+    '本地预览需要 Node.js 22.23.4+ 和 npm。在 `package.json` 所在目录运行以下命令。',
     '',
     '    npm install',
     '    npm run dev',
     '',
-    '打开终端输出的地址。默认语言是英语，中文示例在 /zh-CN/。',
-    '发布前，在 config.toml 里修改域名、作者和简介，替换 content/ 下的示例内容。',
+    '终端显示的预览地址默认打开英文首页。要浏览中文首页，在预览地址后加上 `/zh-CN/`。',
     '',
   ];
   if (drafts) {
@@ -87,13 +90,21 @@ export function downloadStarter(name: string, repository: string, drafts?: Draft
       '',
       ...Object.keys(additions).map(path => '- ' + path),
       '',
-      '这两份草稿使用站点默认语言。核对日期和正文后，把 draft 改为 false。',
-      '文章和动态都公开后，文末会显示这条动态。修改文章路径时，同步更新动态里的 extra.references。',
+      '试写的文章和动态使用博客的默认语言。预览页只显示公开内容，准备发布时请核对两份文件的 `date`，再将 `draft` 改为 `false`。',
+      '',
+      '如果更改了文章目录，请同步修改动态中的 `extra.references[].path`，以免引用失效。',
       '',
     );
   }
   guide.push(
-    '主题版本为 @wondershine/theme@' + manifest.dependencies['@wondershine/theme'] + '。',
+    '## 发布博客',
+    '',
+    '替换 `content/` 中的示例内容，在 `config.toml` 中填写作者和简介，并把 `base_url` 改成博客的正式地址。',
+    '',
+    '运行 `npm run build` 后，把生成的 `dist/` 目录中的文件上传到服务器或静态托管平台。以后更新文章时，需要重新构建并部署。',
+    '',
+    '主题版本 `@wondershine/theme@' + manifest.dependencies['@wondershine/theme'] + '`',
+    '',
     '[Starter 源码](' + repository + '/tree/main/examples/starter)',
     '[AGPL-3.0-or-later](' + repository + '/blob/main/LICENSE)',
     '',
