@@ -11,6 +11,7 @@ import { auditViewports } from './audit-viewports.mjs';
 import { prepareBrowserFixture } from './site-fixture.mjs';
 import { hashPassword } from '../../server/password.ts';
 import { settingsSchemas } from '../../shared/settings.ts';
+import { requireStudioPage } from '../../scripts/review-page.ts';
 import { pageProfile } from '../../shared/page-settings.ts';
 import puppeteer from 'puppeteer-core';
 import { mkdtemp, rm, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -86,6 +87,9 @@ async function auditForms() {
      }
      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
    });
+   if (name !== 'login' && !name.startsWith('login-')) {
+     await page.evaluate(requireStudioPage);
+   }
    const issues=await page.evaluate(()=>{
     const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
     const bad=[];
