@@ -6,6 +6,8 @@ WonderShine 默认生成静态网页，部署时只需把 `dist/` 里的文件�
 
 ## 静态博客
 
+Studio 新建的博客首次安装时，在**博客根目录**运行 `npm run theme:install`，把更新后的 `package.json` 和新生成的 `package-lock.json` 一起提交。在「站点信息」将 `https://blog.invalid` 换成正式根网址。需要 AI 准备部署和人工操作步骤时，复制[部署提示词](ai-deployment.md)。
+
 把 `config.toml` 的 `base_url` 设为正式域名，在博客根目录运行以下命令。
 
 ```sh
@@ -64,6 +66,8 @@ Studio 把版本号写入 `package.json` 的 `dependencies["@wondershine/theme"]
 移除旧 `prebuild` 中重复的更新调用。本地源码包可按[安装说明](npm-releases.md#选择安装渠道)切换为 npm 依赖。
 
 ## Creator Studio
+
+本机首次建站可在 Setup 选择 3。手动配置时，请把 `STUDIO_SITE_ROOT` 设为独立空目录或可创建的新目录，设置 `STUDIO_INIT_SITE=1`，清除 Git 连接配置，重启后登录。浏览器仅能在服务器预先指定的目录建站。该入口仅在本机 origin 的本地文件模式开放，不适用于公网服务或云函数。已有站点会直接打开。成功后可以移除 `STUDIO_INIT_SITE`，保留站点路径。该模式后续保存仅写入文件。
 
 自建 Studio 服务可以直接读取本地目录中的博客内容，也可以连接 Git 仓库。以下命令都在 WonderShine 源码仓库的根目录运行。
 

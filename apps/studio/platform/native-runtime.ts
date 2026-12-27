@@ -6,7 +6,9 @@ import { appPlatform } from './app-platform';
 import type { ProgressCallback } from 'isomorphic-git';
 import { NativeAiController } from './native-ai';
 import { appDataDir } from '@tauri-apps/api/path';
-import { convertFileSrc } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import type { Inspection } from './git-status';
+import { StudioError } from '../core/errors';
 import { mkdir } from '@tauri-apps/plugin-fs';
 import { fetch as nativeFetch } from '@tauri-apps/plugin-http';
 import { createContentTransport } from '../core/transport';
@@ -27,7 +29,7 @@ import { createGitHttp } from './git-http';
 import { validateProfile, validateRemote, type WorkspaceProfile } from './hosting';
 import { createLoadDiagnostics } from './load-diagnostics';
 import { nativeReviewSource, openNativeWorkspaceReviews } from './review-store';
-import { comparePathComponents, ensureDirectory } from './filesystem';
+import { comparePathComponents, ensureDirectory, type MediaScan } from './filesystem';
 import { createNativeMediaIndex } from './media-index';
 import { createNativeMediaImageLoader } from './media-thumbnails';
 
@@ -62,10 +64,45 @@ export async function connectNativeWorkspace(profile: WorkspaceProfile, token: s
   const reviewStore = await openNativeWorkspaceReviews(state, base);
   const reviews = { store: reviewStore, source: nativeReviewSource(root) };
   const credential = workspaceCredential(profile, grant || (token ? { token } : undefined));
+  const localPath = profile.source === 'local' ? root : null;
+  // Only bulk read-only projections use this path. Opening an individual
+  // document and computing write revisions still take the snapshot locks.
+  files.readMarkdown = async validation => {
+    const options = { workspaceId: profile.id, localPath, validation };
+    const documents: { path: string; text: string }[] = [];
+    try {
+      const paths = await invoke<string[]>('native_workspace_markdown', { ...options, paths: null });
+      let offset = 0;
+      while (offset < paths.length) {
+        const batch = paths.slice(offset, offset + 64);
+        const texts = await invoke<(string | null)[]>('native_workspace_markdown', { ...options, paths: batch });
+        // The native reader can stop early to bound the response size.
+        if (!texts.length || texts.length > batch.length) throw new Error('无法读取工作区内容');
+        for (const text of texts) {
+          const path = paths[offset++];
+          if (text !== null) documents.push({ path, text });
+        }
+      }
+      return documents;
+    } catch (error) {
+      if (error === '文件超过编辑或预览限制' || error === '仓库文件过多，请缩小工作区') throw new StudioError(413, error);
+      if (error === '不允许读写符号链接') throw new StudioError(400, error);
+      throw new StudioError(500, '无法读取工作区内容');
+    }
+  };
+  files.scanMedia = async () => {
+    try { return await invoke<MediaScan>('native_workspace_media', { workspaceId: profile.id, localPath }); }
+    catch { throw new StudioError(500, '无法读取媒体目录'); }
+  };
+  async function readNativeStatus() {
+    try { return await invoke<Inspection | null>('native_workspace_status', { profile, localPath }); }
+    catch (error) { throw new StudioError(409, typeof error === 'string' ? error : '无法读取 Git 工作区'); }
+  }
   const git = appPlatform() !== 'desktop'
     ? (await import('./mobile-git')).mobileGit(files, root, state, profile, credential.password, reviews, http)
     : new (await import('./git-engine')).NativeGitEngine(files, root, state, profile, http,
-      async () => ({ username: profile.username || 'oauth2', password: await credential.password() }), reviews, httpFor);
+      async () => ({ username: profile.username || 'oauth2', password: await credential.password() }), reviews, httpFor,
+      readNativeStatus);
   const diagnostics = createLoadDiagnostics(localStorage);
   const progress = diagnostics.progress(onProgress);
   try { await diagnostics.measure('git-open', () => git.open(progress.onProgress, allowClone, includeSubmodules)); }

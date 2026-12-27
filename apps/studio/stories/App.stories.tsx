@@ -3,8 +3,9 @@ import { useLayoutEffect, useState } from 'react';
 import { waitFor } from 'storybook/test';
 import { requireStudioPage } from '../scripts/review-page';
 import App from '../src/App';
-import { LoginView } from '../src/components';
-import { prepareStudio } from './studio-fixture';
+import { Glass, LanguageSwitcher, LoginView, WorkspaceChoices } from '../src/components';
+import { useTranslation } from '../src/i18n';
+import { prepareNewBlog, prepareStudio } from './studio-fixture';
 
 const meta = {
   title: 'Design/Application',
@@ -12,20 +13,26 @@ const meta = {
   decorators: [
     function Application(Story, context) {
       const nativeAi = context.parameters.nativeAi === true;
+      const newBlog = context.parameters.newBlog === true;
       const [ready, setReady] = useState(false);
       // Storybook reruns beforeEach on toolbar changes. Keep one session per mounted example.
       useLayoutEffect(() => {
-        const cleanup = prepareStudio(false, true, false, nativeAi);
+        const cleanup = newBlog ? prepareNewBlog() : prepareStudio(false, true, false, nativeAi);
         setReady(true);
         return cleanup;
-      }, [nativeAi]);
+      }, [nativeAi, newBlog]);
       return ready ? <Story /> : <></>;
     },
   ],
   render: () => <App />,
   async afterEach({ canvasElement, parameters }) {
     if (parameters.login) return;
-    await waitFor(() => requireStudioPage(canvasElement), { container: canvasElement, timeout: 5000 });
+    await waitFor(() => {
+      // The connection and setup screens appear before workspace navigation exists.
+      if (parameters.firstConnection && canvasElement.querySelector('.workspace-choices')) return;
+      if (parameters.newBlog && canvasElement.querySelector('.new-site-form')) return;
+      requireStudioPage(canvasElement);
+    }, { container: canvasElement, timeout: 5000 });
   },
 } satisfies Meta;
 export default meta;
@@ -62,9 +69,47 @@ export const Workspace: Story = {
   name: '工作台与正式导航',
 };
 
+function FirstConnectionExample() {
+  const t = useTranslation();
+  const [selection, setSelection] = useState('');
+  return (
+    <Glass style={{ maxWidth: 560, margin: 'auto', padding: 20 }}>
+      <LanguageSwitcher />
+      <h1>{t('连接创作工作区')}</h1>
+      <WorkspaceChoices onChoose={setSelection} />
+      <output>{selection}</output>
+    </Glass>
+  );
+}
+
+export const FirstConnection: Story = {
+  name: '首次使用 / 选择博客',
+  parameters: { firstConnection: true },
+  render: () => <FirstConnectionExample />,
+};
+
+export const NewBlog: Story = {
+  ...Workspace,
+  name: '首次建站与部署指引',
+  parameters: { newBlog: true },
+};
+
+export const NewBlogNarrow: Story = {
+  ...NewBlog,
+  name: '首次建站 / 窄屏',
+  globals: { viewport: { value: '320', isRotated: false } },
+};
+
 export const Mobile: Story = {
   name: '手机导航 / 滚动收放与更多',
   globals: { viewport: { value: '390', isRotated: false } },
+};
+
+export const BlogFolder: Story = {
+  name: '博客目录与远程仓库',
+  render: () => <App createdSite blogFolder="/Users/author/我的博客" onReconnect={async () => {
+    throw new Error('尚未找到 origin。请填写 HTTPS 仓库地址或先让 AI 完成连接。');
+  }} />,
 };
 
 export const Maintenance: Story = {

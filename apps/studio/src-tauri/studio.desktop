@@ -1,0 +1,17 @@
+[Desktop Entry]
+Categories={{categories}}
+{{#if comment}}
+Comment={{comment}}
+{{/if}}
+Exec={{exec}}{{exec_arg}}
+StartupWMClass={{exec}}
+Icon={{icon}}
+Name={{name}}
+Name[zh]=奇光Studio
+Name[zh_CN]=奇光Studio
+Name[zh_TW]=奇光Studio
+Terminal=false
+Type=Application
+{{#if mime_type}}
+MimeType={{mime_type}}
+{{/if}}

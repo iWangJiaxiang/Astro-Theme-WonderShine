@@ -51,7 +51,9 @@ const Heading = citedArticle ? 'h3' : 'h2';
       {thread && <References site={site} document={item} lang={lang} citedArticle={citedArticle} compact/>}
       <div class="timeline-links">
         <a class={discussion ? 'timeline-detail' : 'timeline-read'} href={item.url}>
-          {tr(thread ? 'read_thread' : 'read')}<i class="icon-arrow-right" aria-hidden="true"/>
+          {tr(thread ? 'read_thread' : 'read')}
+          {item.title && <span class="visually-hidden" lang={item.lang}> {item.title}</span>}
+          <i class="icon-arrow-right" aria-hidden="true"/>
         </a>
         {discussion && <a class="timeline-read" href={`${item.url}#post-comment`}>
           <i class="icon-chat--fill" aria-hidden="true"/>{tr('join_discussion')}

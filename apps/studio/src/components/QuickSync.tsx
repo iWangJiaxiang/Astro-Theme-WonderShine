@@ -21,6 +21,7 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
   const [visible, setVisible] = useState(false);
   const [reconnected, setReconnected] = useState(false);
   const [summary, setSummary] = useState<Message>('');
+  const [firstPush, setFirstPush] = useState<WorkspaceStatus>();
   const [stage, setStage] = useState<Message>('');
   const [error, setError] = useState<Message>('');
   const [hint, setHint] = useState<Message>('同步 Git 并刷新当前内容');
@@ -38,7 +39,7 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
     onAction({ busy, updates, hint, run: sync });
     return () => { onAction(null); };
   }, [onAction,busy,updates,hint]);
-  async function sync(afterSync = retryRefresh.current) {
+  async function sync(afterSync = retryRefresh.current, approved?: WorkspaceStatus) {
     if (running.current || busy) return;
     const active = owner.current;
     retryRefresh.current = afterSync;
@@ -46,6 +47,7 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
     setCompleted(false);
     setBusy(true);
     setSummary('');
+    setFirstPush(undefined);
     setStage('正在检查工作区…');
     setError('');
     setReconnected(false);
@@ -66,6 +68,11 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
       if (active !== owner.current) return;
       if (review.dirty || editing()) throw new Error('请先保存编辑并提交工作区更改，再同步 Git。');
       if (!review.confirmation) throw new Error('工作区已变化，请刷新并重新确认提交范围');
+      if (review.ahead && !review.lastSync &&
+        (!approved || approved.head !== review.head || approved.branch !== review.branch || approved.ahead !== review.ahead)) {
+        setFirstPush(review);
+        return;
+      }
       setStage({ key: '正在同步分支 {branch}…', params: { branch: review.branch } });
       attemptedSync = true;
       await api('/workspace/sync', 'POST', { confirmation: review.confirmation });
@@ -92,6 +99,16 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
     {visible && (summary || error) && <Modal className="quick-sync-progress" label={t('同步 Git')} onCancel={() => setVisible(false)}>
       <h2>{t('同步 Git')}</h2>
       {summary && <p className="muted small">{t(summary)}</p>}
+      {firstPush && (
+        <>
+          <p>{t('请确认仓库可见性。推送会发送历史提交、草稿和图片，公开仓库的读者也能查看。')}</p>
+          <div className="row">
+            <Action onClick={() => setVisible(false)}>{t('稍后')}</Action>
+            <Action onClick={() => { setVisible(false); onManage(); }}>{t('工作区同步')}</Action>
+            <Action tone="primary" disabled={busy} onClick={() => sync(retryRefresh.current, firstPush)}>{t('确认同步')}</Action>
+          </div>
+        </>
+      )}
       {busy && !error && (
         <>
           <LoadingState layout="operation" label={stage} />

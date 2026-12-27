@@ -1,0 +1,8 @@
+{
+  "identifier": "studio-native-workspace-status",
+  "description": "Read-only Git status for the bundled desktop Studio WebView.",
+  "local": true,
+  "webviews": ["main"],
+  "platforms": ["windows", "macOS", "linux"],
+  "permissions": ["allow-native-workspace-status"]
+}

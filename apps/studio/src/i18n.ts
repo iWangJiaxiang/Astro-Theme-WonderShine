@@ -85,7 +85,7 @@ function refreshLanguage() {
 
 function applyLanguage() {
   document.documentElement.lang = language;
-  document.title = `${t('创作中心')} - Wonder Shine`;
+  document.title = t('奇光Studio');
 }
 applyLanguage();
 globalThis.addEventListener?.('languagechange', refreshLanguage);

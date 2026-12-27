@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-open-blog-folder"
+description = "Show a previously selected local blog folder in the desktop file manager."
+commands.allow = ["open_blog_folder"]

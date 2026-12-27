@@ -323,6 +323,7 @@ function StatusExample() {
         <div className="card">
           <Toast>内容已加载</Toast>
           <TaskRow
+            icon="folder"
             title="从写作到发布，一个非常长的标题也应在窄屏完整换行"
             detail="简体中文"
             status="草稿"

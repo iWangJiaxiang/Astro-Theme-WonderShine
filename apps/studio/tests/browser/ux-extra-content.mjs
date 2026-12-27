@@ -67,7 +67,10 @@ async function checkComposer(page, capture, bare) {
   const ready = () => page.waitForFunction(label => document.querySelector('.publish-dialog:modal .publish-actions .primary:not(:disabled)')?.textContent === label,
     {},translate('确认发布','zh-CN'));
   await ready();
-  await capture('thread-publish-review',{page});
+  const checkReview = async () => {
+    assert.ok(await page.$(modal), 'Rotating the screen must preserve the publication review');
+  };
+  await capture('thread-publish-review', { page, beforeEvidence: checkReview });
   await page.locator(modal+' .publish-actions .secondary').click();
   await page.waitForSelector(modal,{hidden:true});
   assert.equal(git(bare,'rev-parse','main'),start,'Deferring must preserve the remote branch');
@@ -84,7 +87,7 @@ async function checkComposer(page, capture, bare) {
   assert.match(published,/本周的出版记录/);
   assert.match(published,/https:\/\/example\.test\/weekly-note/);
   assert.match(published,/draft\s*=\s*true/);
-  await capture('thread-publish-confirmed',{page});
+  await capture('thread-publish-confirmed', { page, beforeEvidence: checkReview });
   await page.locator(modal+' .publish-actions .primary').click();
   await page.waitForSelector(modal,{hidden:true});
   await page.waitForSelector('.header-publish', {hidden:true});
@@ -111,9 +114,11 @@ async function checkWorkspaceActions(page,capture,checkout,bare,gate) {
   await clickButton(page,'.sidebar nav button','工作区同步');
   await page.waitForSelector('.workspace-panel .loading-panel',{visible:true});
   await capture('workspace-check-pending',{page});
-  assert.ok(gate.request);
+  assert.ok(gate.requests.length > 0);
   gate.waiting = false;
-  await gate.request.continue();
+  // The publish button and the panel can both refresh while capturing widths.
+  // Release every intercepted read so the panel can finish its own request.
+  await Promise.all(gate.requests.map(request => request.continue()));
   await page.waitForSelector('.workspace-status-grid');
   const prefix = 'content/articles/fixture-notes/';
   const count = 12;
@@ -197,10 +202,10 @@ export async function captureExtraContent({ browser, base, studio, capture }) {
     git(checkout,'commit','-qm','Five invalid synthetic documents');
     git(checkout,'push',bare,'main');
     git(checkout,'update-ref','refs/remotes/origin/main','HEAD');
-    const gate = {waiting:false,request:null};
+    const gate = { waiting: false, requests: [] };
     const holdRead = request => {
       if (!gate.waiting || new URL(request.url()).pathname !== '/api/workspace') return false;
-      gate.request = request;
+      gate.requests.push(request);
       return true;
     };
     await withGitStudio({...options,holdRead},async page => {

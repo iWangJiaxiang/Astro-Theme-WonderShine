@@ -6,6 +6,8 @@ import { workspaceCapabilities, type MergeChoices, type WorkspaceControl } from 
 import { requireWorkspaceConfirmation } from '../shared/workspace-confirmation.js';
 import { saveCapabilities } from './save.js';
 import { ContentService } from './content-service.js';
+import { reviewLaunch } from './launch-review.js';
+import { listRepositoryText } from './repository-text.js';
 import { createSummaryRuntime, requireSummaryRuntime, type SummaryRuntime } from './summary-runtime.js';
 import type { SummaryIndexStore } from './summary-index.js';
 import { TranslationService } from './translation.js';
@@ -165,6 +167,10 @@ export function createContentTransport(repository: Repository, options: ContentT
       }
       if (path === '/api/content-languages' && method === 'GET') return json(await content.languages());
       if (path === '/api/content-preview' && method === 'GET') return json(await runtime.preview());
+      if (path === '/api/content-backup' && method === 'GET') return json(await listRepositoryText(repository));
+      if (path === '/api/launch-review' && method === 'GET') {
+        return json(await reviewLaunch(repository, await runtime.list({ fresh: options.externallyEditable })));
+      }
       if (path === '/api/content' && method === 'GET') {
         // Serialize for each caller: Response bodies are single-use streams.
         return json(await (url.searchParams.get('refresh') === '1' ? runtime.refresh() : runtime.list({ fresh: options.externallyEditable })));

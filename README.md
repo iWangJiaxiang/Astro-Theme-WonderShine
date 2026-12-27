@@ -34,6 +34,14 @@
 - 在 Studio 统一管理[社交媒体](docs/configuration.md#社交媒体)，侧栏、页脚 Logo 两侧和 GEO 各自排序。GEO 社交区默认关闭。部署后可从「GEO 管理」打开线上文件。
 - 站点默认生成静态页面，构建时处理图片尺寸和 AVIF、WebP 格式。配置、正文和图片都留在自己的仓库。
 
+## 创建自己的博客
+
+第一次打开桌面 Studio，可选择「接入 Git 仓库」「打开本地博客」或「从零新建博客」。
+
+新建时选一个空文件夹，填入站点名称、作者、主语言和初始导航。没有域名可以稍后填写。Studio 会在本机创建独立 Git 仓库。打开「使用指南」可以继续调整导航、写第一篇文章并复制 [AI 首次部署提示词](docs/ai-deployment.md)。
+
+已有站点可以直接打开本地 Git 文件夹或下载 HTTPS 远程仓库。浏览器版和移动端的操作见[从零搭建](docs/getting-started.md)。
+
 ## 先运行示例
 
 需要 **Node.js ≥ 22.23.4**、npm 和 Git。在新目录中执行：
@@ -68,9 +76,9 @@ Studio 直接读写博客仓库里的 Markdown 文件。写文章时可以切换
 
 | 使用方式 | 适合的场景 |
 | --- | --- |
-| 浏览器本地服务 | 编辑电脑上的站点，配合 Astro 预览 |
+| 浏览器本地服务 | 新建或编辑电脑上的站点，配合 Astro 预览 |
 | 自建服务 / 云函数 | 在线管理 Git 内容仓库 |
-| 桌面 App | 选择本地 Git 仓库，或下载远程仓库后离线创作 |
+| 桌面 App | 新建博客、打开本地 Git 仓库或下载远程仓库后离线创作 |
 | 移动 App | 下载远程仓库后编辑，或连接自建 Studio 服务 |
 
 在仓库根目录启动浏览器版：
@@ -80,7 +88,7 @@ npm run setup -w @wondershine/studio
 npm run studio:dev
 ```
 
-Setup 中选择你的独立站点目录，并设置登录账号。App 的本地保存、Git 提交与同步分别操作；在线 Git 模式的保存行为见 [工作区说明](docs/studio-workspaces.md)。
+Setup 中选择已有站点、HTTPS Git 或「3 从零新建博客」，并设置登录账号。保存与同步的区别见[工作区说明](docs/studio-workspaces.md)。
 
 博客默认使用纯静态构建。开启[按需渲染](docs/on-demand.md)后，提交文章只需同步内容，首次访问由云函数渲染，后续访问由 CDN 提供缓存。Studio 仍是独立应用。App 的平台条件与限制见 [Studio apps](docs/studio-apps.md)。
 

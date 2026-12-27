@@ -97,7 +97,14 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - run: node apps/studio/scripts/release/collect.mjs
         env:
+          STUDIO_VERSION: ${{ fromJSON(inputs.plan).releaseVersion }}
           STUDIO_BUNDLE_DIR: apps/studio/src-tauri/gen/android/app/build/outputs
+      - name: Verify installed Android app names
+        run: |
+          tools_dir="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools_dir/aapt" dump badging temp/studio-artifacts/*.apk > "$RUNNER_TEMP/studio-labels"
+          grep -Fx "application-label:'WonderShine Studio'" "$RUNNER_TEMP/studio-labels"
+          grep -E "^application-label-zh[^:]*:'奇光Studio'$" "$RUNNER_TEMP/studio-labels"
       - name: Remove signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/studio-release.jks"

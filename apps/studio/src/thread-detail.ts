@@ -1,4 +1,5 @@
 import type { ArticleSummary, Json } from '../shared/types.js';
+import { pendingSiteAddress } from '../shared/site-setup.js';
 import { normalizedDate } from '../../../packages/theme/src/lib/date-parts.js';
 import { publicationDue } from '../../../packages/theme/src/lib/date-display.js';
 
@@ -15,6 +16,7 @@ export function publicContentUrl(path: string | undefined, base: string | undefi
   if (!path || !base || !path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return undefined;
   try {
     const site = new URL(base), url = new URL(path, site);
+    if (site.origin === pendingSiteAddress) return undefined;
     if (!['https:', 'http:'].includes(site.protocol) || site.username || site.password || url.origin !== site.origin) return undefined;
     return url.href;
   } catch { return undefined; }

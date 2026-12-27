@@ -64,8 +64,8 @@ async function saveThumbnail(key: string, data: ThumbnailData) {
     };
   });
 }
-async function imageSource(blob: Blob) {
-  if (typeof createImageBitmap === 'function') {
+async function imageSource(blob: Blob, useBitmap: boolean) {
+  if (useBitmap && typeof createImageBitmap === 'function') {
     const bitmap = await createImageBitmap(blob).catch(() => null);
     if (bitmap) return { source: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close() };
   }
@@ -83,17 +83,23 @@ async function imageSource(blob: Blob) {
 }
 
 async function shrink(image: Blob): Promise<Blob | null> {
-  const { source, width, height, release } = await imageSource(image);
+  // On macOS WKWebView the first bitmap and canvas readback can stall a
+  // frame for a second. Decode into an image and request a CPU canvas there.
+  const macOS = document.documentElement.dataset.nativePlatform === 'macos';
+  const { source, width, height, release } = await imageSource(image, !macOS);
   try {
     if (Math.max(width, height) <= maxSide && image.size <= maxBytes) return image;
     const ratio = Math.min(1, maxSide / Math.max(width, height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(width * ratio));
     canvas.height = Math.max(1, Math.round(height * ratio));
-    const context = canvas.getContext('2d');
+    const context = canvas.getContext('2d', { willReadFrequently: macOS });
     if (!context) return null;
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
-    return await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .78));
+    // WebKit falls back to PNG for WebP encoding. Keep photos as JPEG
+    // without flattening transparency in other image formats.
+    const format = macOS && image.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+    return await new Promise(resolve => canvas.toBlob(resolve, format, .78));
   } finally { release(); }
 }
 

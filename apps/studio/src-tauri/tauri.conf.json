@@ -47,6 +47,16 @@
     "iOS": {
       "infoPlist": "Info.apple.plist"
     },
+    "linux": {
+      "deb": { "desktopTemplate": "studio.desktop" },
+      "rpm": { "desktopTemplate": "studio.desktop" }
+    },
+    "windows": {
+      "nsis": {
+        "languages": ["English", "SimpChinese", "TradChinese"],
+        "installerHooks": "windows-names.nsh"
+      }
+    },
     "macOS": {
       "infoPlist": "Info.apple.plist",
       "files": {

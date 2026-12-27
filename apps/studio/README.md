@@ -4,7 +4,7 @@
 
 ## 先准备站点
 
-- 尚无站点：[从零搭建 Astro 博客](../../docs/getting-started.md)。
+- 桌面首屏提供「接入 Git 仓库」「打开本地博客」「从零新建博客」。尚无站点可选择第三项，或在本地 Web 版完成[首次建站](../../docs/getting-started.md)。建站后从「工具与帮助 → 使用指南」复制 [AI 部署提示词](../../docs/ai-deployment.md)。
 - 使用 Zola 旧主题：[先迁移到新目录](../../docs/migration.md)，再连接新 Studio。
 
 创作中心编辑内容，不负责将 Zola 模板转换成 Astro 模板。
@@ -20,7 +20,7 @@ npm run doctor -w @wondershine/studio
 npm run studio:dev
 ```
 
-Setup 创建 `apps/studio/.env`，保留已有配置。将 `STUDIO_SITE_ROOT` 设置为站点绝对路径；首次试用可选择 `examples/demo`。浏览器访问开发服务输出的地址，使用 Setup 创建的管理员登录。
+Setup 创建 `apps/studio/.env`，保留已有配置。选 1 打开现有站点，选 2 连接已有 HTTPS Git 仓库，选 3 指定一个新的独立目录或可写空目录。浏览器访问开发服务输出的地址，使用 Setup 创建的管理员登录。选 3 时，提交建站表单才会创建文件和本地首次提交。
 
 生产构建在远程 CI 或部署服务器执行，构建后的服务可按需运行：
 
@@ -31,13 +31,19 @@ npm run start -w @wondershine/studio
 
 ## 配置
 
+「使用指南」可检查主语言配置、导航、文章、示例联系方式和锁文件。桌面本地目录支持添加或重新读取 HTTPS origin，GitHub 和 GitLab 仓库可跳转到流水线。确认首次上线需作者在未登录时实际访问站点。详见[首次上线与第二次发文](../../docs/getting-started.md#预览上线与第二次发文)。
+
+文稿备份包含当前工作区的托管 Markdown 与本机文字草稿，不包含图片、Git 历史、配置文件或系统凭据。JSON 试读仅在设备上进行。请使用私密目录保存，先试读，再清理设备数据。
+
 完整变量示例见 [.env.example](.env.example)，部署与认证说明见 [独立部署](../../docs/deployment.md)。
 
 - 本地文件模式：`STUDIO_SITE_ROOT` 指向包含 `config.toml` 和 `content/` 的站点。
 - Git 在线模式：设置 `STUDIO_GIT_URL`、分支、访问凭据；保存会提交并推送到该内容仓库。
 - Git 本地工作区：额外设置 `STUDIO_GIT_WORKSPACE`，支持离线保存和提交，再显式同步。需要持久磁盘；云函数继续使用在线模式。参见 [工作区说明](../../docs/studio-workspaces.md)。
 - 账号密码或 OIDC 均由服务端配置，密钥不能使用 `VITE_` 前缀。
-- 桌面 App 初始化提供本地文件夹选择和远程仓库地址输入：前者原地编辑，后者下载到 App 私有目录；移动端支持后者。目录权限通过系统选择器授予，重启后保留。参见 [App 说明](../../docs/studio-apps.md)。
+- 本机 Web 建站使用 `STUDIO_SITE_ROOT` 和 `STUDIO_INIT_SITE=1`。只对本机 origin 的本地文件模式生效。建站后可移除开关。后续 Git 操作由外部工具完成。
+- 桌面 App 支持在空文件夹新建博客、原地编辑本地 Git 仓库、下载远程仓库到 App 私有目录。移动端支持下载远程仓库。目录权限通过系统选择器授予，重启后保留。参见 [App 说明](../../docs/studio-apps.md)。
+- 「问题反馈」默认打开项目 Issues。仅在配置公开社群链接后显示「社群与反馈」。自建版本构建前设置 `VITE_STUDIO_COMMUNITY_URL`，官方 Actions 构建读取仓库变量 `STUDIO_COMMUNITY_URL`。请填写允许公开的 HTTPS 页面，可放微信二维码、QQ 群号和备用联系方式。不要放密钥或私有邀请凭据。
 - App 下载的工作区可在「工具与帮助 → 本地 Git 瘦身」检查 Git 对象占用。提交并推送所有修改后，联网核对分支并确认，即可只保留最近一次提交。此操作会移除本机旧历史和引用日志，保留当前文件、草稿和远端历史。后续提交和同步仍会增加占用。
 - 在「设置 → AI 接口」配置摘要、封面和翻译。Web 和连接自建服务的 App 默认使用环境变量，也能切换到浏览器或本机保存。App 直连 Git 时使用系统凭据库。详见[密钥存储与部署](../../docs/deployment.md#ai-密钥)。
 - 在「站点管理 → 抓取许可 → AI 搜索与训练」管理 [GEO](../../docs/configuration.md#生成式引擎优化geo) 和「禁止 AI 训练爬虫抓取」。两个开关默认开启，彼此独立，适用于所有语言。生成目录和正文无需 AI 密钥。保存后重新发布站点生效。

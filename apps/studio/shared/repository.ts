@@ -3,6 +3,22 @@ import type { FileSnapshot, SaveResult } from './types.js';
 import type { WorkspaceControl } from './workspace.js';
 import { StudioError } from '../core/errors.js';
 
+// Limit concurrent filesystem work and keep discovery order. Drain each batch
+// before throwing so no pending read can outlive a repository lock.
+export async function readInBatches<Input, Output>(
+  entries: Input[], read: (entry: Input) => Promise<Output | null>, batchSize: 1 | 8 = 8,
+): Promise<Output[]> {
+  const files: Output[] = [];
+  for (let offset = 0; offset < entries.length; offset += batchSize) {
+    const batch = await Promise.allSettled(entries.slice(offset, offset + batchSize).map(read));
+    for (const result of batch) {
+      if (result.status === 'rejected') throw result.reason;
+      if (result.value !== null) files.push(result.value);
+    }
+  }
+  return files;
+}
+
 export function validatePath(path: string): void {
   if (typeof path !== 'string' || path.length > 500 || path.includes('\\') || /[\x00-\x1f\x7f%]/.test(path)
     || path.split('/').some(p => !p || p.startsWith('.'))

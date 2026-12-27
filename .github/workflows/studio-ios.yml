@@ -162,6 +162,7 @@ jobs:
           IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
       - run: node apps/studio/scripts/release/collect.mjs
         env:
+          STUDIO_VERSION: ${{ fromJSON(inputs.plan).releaseVersion }}
           STUDIO_BUNDLE_DIR: apps/studio/src-tauri/gen/apple/build
       - name: Verify SDK and encryption declaration in signed IPA
         run: node apps/studio/scripts/release/verify-ios-sdk.mjs

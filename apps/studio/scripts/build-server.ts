@@ -1,3 +1,4 @@
+import { readStarterFiles } from '../server/starter-files.js';
 import { copyEditorAssets } from '../server/vendor.js';
 import { fileURLToPath } from 'node:url';
 import { build, type Plugin } from 'esbuild';
@@ -16,7 +17,12 @@ const excludeInProcessTransport: Plugin = {
 // Bundle JS libraries; Node built-ins remain external. The createRequire banner supports CommonJS dependencies.
 const shared = { bundle: true, platform: 'node' as const, target: 'node20', plugins: [excludeInProcessTransport], format: 'esm' as const,
   banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" } };
-await build({ ...shared, entryPoints: ['server/standalone.ts'], outfile: 'dist/server.mjs' });
+await build({
+  ...shared,
+  define: { __STUDIO_STARTER__: JSON.stringify(readStarterFiles()) },
+  entryPoints: ['server/standalone.ts'],
+  outfile: 'dist/server.mjs',
+});
 await copyEditorAssets('dist/client/vendor/vditor');
 await rm('dist/makers', { recursive: true, force: true });
 await mkdir('dist/makers/cloud-functions/api', { recursive: true });

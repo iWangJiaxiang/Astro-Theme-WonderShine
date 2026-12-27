@@ -113,6 +113,7 @@ export const settingsSchemas: SettingsSchema[] = [
     field('post.tags', '标签', [], 'structured'), field('post.categories', '分类', [], 'structured'),
   ] },
   { id: 'activity', title: '动态页面', description: '设置首页动态、页面说明和订阅标题。', file: 'config.toml', fields: [
+    field('extra.activity.enable', '启用动态和时间线', true, 'boolean', '影响首页动态、自动导航和动态发布。关闭后仍会保留已有文件和手动添加的导航链接。'),
     field('extra.activity.threads_intro', '动态说明', '', 'textarea'),
     field('extra.activity.topics_intro', '话题说明', '', 'textarea'),
     field('extra.activity.timeline_intro', '时间线说明', '', 'textarea'),

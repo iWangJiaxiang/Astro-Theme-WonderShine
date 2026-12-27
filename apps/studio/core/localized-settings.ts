@@ -40,7 +40,11 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
   const file = path === schema.file ? base : await repository.read(path);
   const localizedFields = schema.id === 'site'
     ? fields.filter(field => ['title', 'description', 'extra.site.seo', 'extra.site.author.bio'].includes(field.path))
-    : fields;
+    : fields.map(field => {
+      // The theme reads this override, but the publisher uses the global switch.
+      if (field.path !== 'extra.activity.enable') return field;
+      return { ...field, hint: '仅影响当前语言的首页动态和自动导航。能否发布动态由默认语言的全站设置决定。' };
+    });
   function mapPath(field: string) {
     if (schema.file !== 'config.toml') return field;
     if (field.startsWith('extra.')) return `extra.locale.${language}.${field.slice('extra.'.length)}`;

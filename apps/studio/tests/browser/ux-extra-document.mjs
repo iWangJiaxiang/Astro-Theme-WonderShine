@@ -117,13 +117,18 @@ export async function captureExtraDocument({browser, studio, origin, capture, pa
     const readPosition = field => ({
       start:field.selectionStart, end:field.selectionEnd, direction:field.selectionDirection, scrollTop:field.scrollTop,
     });
-    await page.$eval(source, (field, offset) => {
+    const layout = await page.$eval(source, (field, offset) => {
       field.focus();
       field.setSelectionRange(offset, offset + 5, 'backward');
-      field.scrollTop = Math.floor((field.scrollHeight - field.clientHeight) / 2);
+      // The full editor grows with the article. Scroll the page to its middle.
+      field.scrollIntoView({ block: 'center', behavior: 'instant' });
+      return { pageTop: scrollY, height: field.clientHeight, viewport: innerHeight, content: field.scrollHeight };
     }, longText.indexOf(lines[90]));
     const before = await page.$eval(source, readPosition);
-    assert.ok(before.scrollTop > 0 && before.direction === 'backward');
+    assert.ok(layout.pageTop > 0 && layout.height > layout.viewport, 'The long article scrolls with the page');
+    assert.ok(layout.content <= layout.height + 1, 'The source must not have a nested scrollbar');
+    assert.equal(before.direction, 'backward');
+    assert.equal(longText.slice(before.start, before.end), lines[90].slice(0, 5));
     await clickButton(page, tabs, '预览');
     await page.waitForSelector('.markdown-preview', {visible:true});
     await clickButton(page, tabs, 'Markdown');
