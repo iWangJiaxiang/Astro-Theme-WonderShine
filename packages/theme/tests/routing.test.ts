@@ -508,5 +508,5 @@ test('campaign links merge queries, separate QR attribution and work without an 
   settings.links = [{ ...link, mode: 'invalid' }];
   assert.throws(() => routes(site), /参数模式/);
   settings.links = [{ ...link, url: 'http://app.example.test/get' }];
-  assert.throws(() => routes(site), /HTTPS/);
+  assert.throws(() => routes(site), /https:\/\//i);
 });

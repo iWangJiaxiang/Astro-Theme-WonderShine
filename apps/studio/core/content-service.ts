@@ -122,7 +122,7 @@ export class ContentService {
           return [field.path, asJson(subscriptionChannels(channelData, pageLanguage, legacyShortcode))];
         }
         if (field.path === 'shortlinks') {
-          return [field.path, promotionSettings(data.shortlinks as StoredPromotion)];
+          return [field.path, asJson(promotionSettings(data.shortlinks as StoredPromotion))];
         }
         const value = asJson(getValue(data, field.path) ?? field.default);
         return [field.path, fillFieldDefaults(field.path, value, field.default)];

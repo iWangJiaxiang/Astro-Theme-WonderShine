@@ -49,12 +49,19 @@ const meta = {
       // Storybook reruns beforeEach on toolbar changes. Keep one session per mounted example.
       useLayoutEffect(() => {
         const previousLocale = locale.value;
+        // Reset only this example's drafts and channel choices when replaying it.
+        const saveScope = example && `storybook/${context.id}/`;
+        if (saveScope) {
+          for (const key of Object.keys(sessionStorage)) {
+            if (key.startsWith('studio-') && key.includes(saveScope)) sessionStorage.removeItem(key);
+          }
+        }
         if (english) setLocale('en');
         const cleanup = newBlog ? prepareNewBlog() : prepareStudio({
           showMedia: true,
           nativeAi,
           promotion: example && promotionExamples[example],
-          saveScope: example && context.id,
+          saveScope,
         });
         setReady(true);
         return () => {
