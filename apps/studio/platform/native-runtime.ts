@@ -64,15 +64,16 @@ export async function connectNativeWorkspace(profile: WorkspaceProfile, token: s
   const reviewStore = await openNativeWorkspaceReviews(state, base);
   const reviews = { store: reviewStore, source: nativeReviewSource(root) };
   const credential = workspaceCredential(profile, grant || (token ? { token } : undefined));
-  async function readPrivateStatus() {
-    try { return await invoke<Inspection>('native_workspace_status', { profile }); }
+  async function readNativeStatus() {
+    const localPath = profile.source === 'local' ? root : null;
+    try { return await invoke<Inspection | null>('native_workspace_status', { profile, localPath }); }
     catch (error) { throw new StudioError(409, typeof error === 'string' ? error : '无法读取 Git 工作区'); }
   }
   const git = appPlatform() !== 'desktop'
     ? (await import('./mobile-git')).mobileGit(files, root, state, profile, credential.password, reviews, http)
     : new (await import('./git-engine')).NativeGitEngine(files, root, state, profile, http,
       async () => ({ username: profile.username || 'oauth2', password: await credential.password() }), reviews, httpFor,
-      profile.source === 'local' ? undefined : readPrivateStatus);
+      readNativeStatus);
   const diagnostics = createLoadDiagnostics(localStorage);
   const progress = diagnostics.progress(onProgress);
   try { await diagnostics.measure('git-open', () => git.open(progress.onProgress, allowClone, includeSubmodules)); }

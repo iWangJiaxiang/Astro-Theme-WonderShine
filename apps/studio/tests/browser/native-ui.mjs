@@ -173,9 +173,12 @@ try {
         }
       } else if (command === 'native_workspace_status') {
         assert.ok(reviewClaims.has(args.profile.id));
-        assert.notEqual(args.profile.source, 'local');
+        if (args.profile.source === 'local') {
+          assert.equal(confined(args.localPath), selectedFolder);
+          assert.equal(args.localPath, args.profile.localPath);
+        } else assert.equal(args.localPath, null);
         await workspaceReadGate;
-        value = await mobile.invoke({ profile: args.profile, job: { action: 'inspect', writable: false } });
+        value = await mobile.invoke({ ...args, job: { action: 'inspect', writable: false } });
       } else if (command === 'native_workspace_stat') {
         const path = confined(args.path);
         assert.match(path.slice(appData.length), /^\/workspaces\/[0-9a-f-]{36}\/repo(?:\/|$)/);

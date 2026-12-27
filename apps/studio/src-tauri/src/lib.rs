@@ -17,8 +17,10 @@ async fn native_workspace_status(
     webview: tauri::Webview,
     ownership: tauri::State<'_, native_review::ReviewOwnership>,
     profile: studio_mobile_git::Profile,
+    local_path: Option<std::path::PathBuf>,
 ) -> Result<serde_json::Value, serde_json::Value> {
     use tauri::Manager;
+    use tauri_plugin_fs::FsExt;
 
     if webview.label() != "main" || !ownership.owns_workspace(profile.workspace_id()) {
         return Err("工作区设置无效".into());
@@ -26,6 +28,19 @@ async fn native_workspace_status(
     let base = app.path().app_data_dir().map_err(|_| "工作区设置无效")?;
     tauri::async_runtime::spawn_blocking(move || {
         studio_mobile_git::initialize()?;
+        if let Some(root) = local_path {
+            // Only a recursive desktop folder grant permits this branch. A
+            // recent-list entry or permission to open one file is insufficient.
+            let scope = app.fs_scope();
+            if !root.is_absolute()
+                || !scope.is_allowed(&root)
+                || !scope.is_allowed(root.join(".git/HEAD"))
+                || !scope.is_allowed(root.join("config.toml"))
+            {
+                return Err("请选择已有的本地 Git 仓库".into());
+            }
+            return studio_mobile_git::inspect_local(&root, &profile).map_err(Into::into);
+        }
         let inspect = studio_mobile_git::Job::Inspect { paths: None, writable: false };
         studio_mobile_git::execute(&base, &profile, inspect, "", &|_, _, _| {})
     })

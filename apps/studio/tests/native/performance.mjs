@@ -243,6 +243,9 @@ function measure({ name, action, target, targetText, ready, readyText }, done) {
           const at = performance.now();
           const result = { name, at: performance.timeOrigin + trigger, ms: Math.round(at - trigger),
             totalMs: Math.round(at - started), ...(failedPaths?.length && { failedPaths }) };
+          if (name === 'media-list') {
+            result.images = Number(document.querySelector('.media-library .directory-all small')?.textContent);
+          }
           window.studioPerformance.metrics.push(result);
           done(result);
         });
@@ -304,6 +307,8 @@ async function session(binary, kind, tag, body) {
     async function step(name, input) {
       const result = await command('POST', sid + '/execute/async', { script: '(' + measure + ')(...arguments)', args: [{ name, ...input }] });
       assert.ok(!result.error, result.error);
+      if (name === 'media-list') assert.equal(result.images, fixture.images, 'Missing images in the media listing');
+      if (name === 'media-viewport') assert.deepEqual(result.failedPaths ?? [], [], 'Visible thumbnails must load');
       console.log(tag, name, result.ms + ' ms');
       return result;
     }

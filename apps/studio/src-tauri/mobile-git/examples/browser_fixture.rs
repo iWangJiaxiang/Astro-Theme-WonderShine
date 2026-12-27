@@ -12,6 +12,8 @@ struct Request {
     profile: Profile,
     job: Job,
     password: Option<String>,
+    #[serde(rename = "localPath")]
+    local_path: Option<PathBuf>,
 }
 fn report(message: Value) {
     println!("{message}");
@@ -24,6 +26,13 @@ fn main() {
     studio_mobile_git::initialize().unwrap();
     unsafe {
         git2::opts::set_ssl_cert_file(ca.as_path()).unwrap();
+    }
+    if let Some(root) = request.local_path {
+        match studio_mobile_git::inspect_local(&root, &request.profile) {
+            Ok(value) => report(json!({"value":value})),
+            Err(error) => report(json!({"error":error})),
+        }
+        return;
     }
     match studio_mobile_git::execute(
         &base,

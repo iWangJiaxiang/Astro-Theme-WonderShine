@@ -1,4 +1,4 @@
-//! Git for private mobile checkouts. All operations open the repository on the calling worker.
+//! Mobile Git and offline desktop status. Open each checkout on the calling worker.
 mod merge;
 mod network;
 mod snapshot;
@@ -389,6 +389,41 @@ fn validate_remote(url: &url::Url) -> Result<()> {
     Ok(())
 }
 
+fn open_checkout(root: &Path) -> Result<Repository> {
+    directory(root)?;
+    directory(&root.join(".git"))?;
+    let repo = Repository::open_ext(
+        root,
+        git2::RepositoryOpenFlags::NO_SEARCH,
+        std::iter::empty::<&Path>(),
+    )
+    .map_err(|_| READ)?;
+    if repo.is_bare()
+        || repo.is_worktree()
+        || repo.workdir().and_then(|dir| dir.canonicalize().ok())
+            != Some(root.canonicalize().map_err(|_| READ)?)
+    {
+        return Err(INVALID);
+    }
+    Ok(repo)
+}
+
+/// The desktop host must verify the folder grant before calling this. Local
+/// blogs can be offline or have an SSH origin. Never use them for mobile jobs.
+pub fn inspect_local(root: &Path, profile: &Profile) -> Result<Value> {
+    let repo = open_checkout(root)?;
+    let reference = match repo.head() {
+        Ok(reference) => reference,
+        // The desktop engine also handles a branch without its first commit.
+        Err(error) if error.code() == git2::ErrorCode::UnbornBranch => return Ok(Value::Null),
+        Err(_) => return Err(READ),
+    };
+    if !reference.is_branch() || reference.shorthand().map_err(|_| INVALID)? != profile.branch {
+        return Err(CHANGED);
+    }
+    inspect(&repo, &profile.branch, None, false)
+}
+
 pub fn execute(
     base: &Path,
     p: &Profile,
@@ -431,21 +466,7 @@ pub fn execute(
             network::clone_into(&root, p, password, progress, *include_submodules)?;
         }
     }
-    directory(&root)?;
-    directory(&root.join(".git"))?;
-    let repo = Repository::open_ext(
-        &root,
-        git2::RepositoryOpenFlags::NO_SEARCH,
-        std::iter::empty::<&Path>(),
-    )
-    .map_err(|_| READ)?;
-    if repo.is_bare()
-        || repo.is_worktree()
-        || repo.workdir().and_then(|dir| dir.canonicalize().ok())
-            != Some(root.canonicalize().map_err(|_| READ)?)
-    {
-        return Err(INVALID.into());
-    }
+    let repo = open_checkout(&root)?;
     let remote = repo.find_remote("origin").map_err(|_| READ)?;
     if remote.url().map_err(|_| INVALID)? != p.url
         || remote.pushurl().map_err(|_| INVALID)?.is_some_and(|url| url != p.url)

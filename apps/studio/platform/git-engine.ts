@@ -36,7 +36,7 @@ export class NativeGitEngine implements WorkspaceControl {
     private profile: WorkspaceProfile, private http: HttpClient,
     private credentials: () => { username: string; password: string } | Promise<{ username: string; password: string }>,
     private reviews?: WorkspaceReviewAdapter, private httpFor?: (url: string) => HttpClient,
-    private readInspection?: () => Promise<Inspection>) {
+    private readInspection?: () => Promise<Inspection | null>) {
     validateProfile(profile, { allowAutomaticBranch: true });
     if (!root || root === '/' || root.endsWith('/') || root.split('/').some(part => part === '.' || part === '..')
       || stateRoot === root || stateRoot.startsWith(root + '/')) throw new Error('Git 工作区与状态目录必须分开存储');
@@ -149,14 +149,12 @@ export class NativeGitEngine implements WorkspaceControl {
   }
   status(): Promise<WorkspaceStatus> {
     return withWorkspaceLock(this.root, async () => {
-      if (this.readInspection) {
-        // The native inspection checks checkout ownership, origin and branch
-        // and reads the entire worktree without transferring blobs to JS.
-        const current = await this.readInspection();
-        return workspaceStatus(this.files, this.stateRoot, this.profile.branch, current, this.canSync);
-      }
-      await this.openUnlocked();
-      return this.statusUnlocked();
+      // Private checkouts validate origin and branch inside the native worker.
+      // Retain the local folder's existing grant and Git configuration checks.
+      if (!this.readInspection || this.profile.source === 'local') await this.openUnlocked();
+      const current = await this.readInspection?.();
+      if (!current) return this.statusUnlocked();
+      return workspaceStatus(this.files, this.stateRoot, this.profile.branch, current, this.canSync);
     });
   }
   createReview(): Promise<WorkspaceStatus> {
