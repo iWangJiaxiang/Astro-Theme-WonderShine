@@ -8,7 +8,7 @@ import { appStoreConnectClient } from '../scripts/release/app-store-connect.mjs'
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { buildPlan, stableVersion, releaseContext, onlyThemeCanaryBump } from '../scripts/release/context.mjs';
+import { buildPlan, desktopSigning, stableVersion, releaseContext, onlyThemeCanaryBump } from '../scripts/release/context.mjs';
 import { checkWithCleanup } from './check-with-cleanup.mjs';
 import { validateIOSSdk, validateIOSExportCompliance } from '../scripts/release/verify-ios-sdk.mjs';
 import { validateSigningConfiguration } from '../scripts/release/signing-preflight.mjs';
@@ -141,6 +141,52 @@ test('automatic TestFlight signs only main Studio changes and leaves public rele
     assert.equal(skipped.macTestflight, 'false');
   }
   assert.throws(() => releaseContext('workflow_dispatch', { ...feature, inputs: { target: 'ios', publish: 'true' } }, '0.2.0', 'abc'), /from main/);
+});
+
+test('desktop signing accepts the matching published tag on main and rejects other tag refs', () => {
+  const env = { STUDIO_WINDOWS_SIGNING: 'azure', STUDIO_MACOS_SIGNING: 'developer-id' };
+  const event = {
+    ref: 'refs/tags/studio-v1.0.1',
+    release: { tag_name: 'studio-v1.0.1', target_commitish: 'main' },
+  };
+  const context = releaseContext('release', event, '1.0.1', 'abc');
+  assert.deepEqual(desktopSigning(event, context, env), { windowsSigning: 'azure', macSigning: 'developer-id' });
+  assert.throws(() => desktopSigning({ ...event, ref: 'refs/tags/other' }, context, env), /matching Studio release/);
+  assert.throws(() => desktopSigning({ ref: event.ref }, context, env), /matching Studio release/);
+});
+
+test('desktop signing separates rehearsal builds from publisher credentials', () => {
+  const env = { STUDIO_WINDOWS_SIGNING: 'sslcom', STUDIO_MACOS_SIGNING: 'developer-id' };
+  const context = { target: 'custom', release: 'false' };
+  const inputs = { platforms: 'macos-arm64,windows-x64', desktop_signing: 'test' };
+  const event = { ref: 'refs/heads/feature', inputs };
+  assert.deepEqual(desktopSigning({}, { target: 'all', release: 'false' }, env), { windowsSigning: 'off', macSigning: 'off' });
+  const rehearsal = desktopSigning(event, context, env);
+  const plan = buildPlan(context, null, inputs.platforms, rehearsal);
+  for (const entry of JSON.parse(plan.desktopMatrix).include) {
+    assert.equal(entry.signing, 'test');
+    assert.equal(entry.signingEnvironment, undefined);
+  }
+  inputs.desktop_signing = 'signpath-test';
+  assert.throws(() => desktopSigning(event, context, env), /only Windows/);
+  inputs.platforms = 'windows-arm64,windows-x64';
+  const signPath = desktopSigning(event, context, env);
+  const signPathPlan = buildPlan(context, null, inputs.platforms, signPath);
+  for (const entry of JSON.parse(signPathPlan.desktopMatrix).include) {
+    assert.equal(entry.signing, 'signpath-test');
+    assert.equal(entry.signingEnvironment, undefined);
+  }
+  inputs.desktop_signing = 'trusted';
+  assert.throws(() => desktopSigning(event, context, env), /main/);
+  event.ref = 'refs/heads/main';
+  assert.throws(() => desktopSigning(event, context, {}), /Enable a signing provider/);
+  inputs.platforms = 'windows-x64';
+  const trusted = desktopSigning(event, context, env);
+  assert.deepEqual(trusted, { windowsSigning: 'sslcom', macSigning: 'off' });
+  const signedPlan = buildPlan(context, null, inputs.platforms, trusted);
+  assert.equal(JSON.parse(signedPlan.desktopMatrix).include[0].signingEnvironment, 'studio-windows-signing');
+  env.STUDIO_WINDOWS_SIGNING = 'signpath';
+  assert.deepEqual(desktopSigning(event, context, env), { windowsSigning: 'signpath', macSigning: 'off' });
 });
 
 test('iOS signing and TestFlight preflight require only Apple credentials and never disclose values', () => {
@@ -289,10 +335,12 @@ if (args[0] === 'api') {
 } else if (args[1] === 'create') {
   if (!state.sha || args[args.indexOf('--target') + 1] !== 'main') fail('wrong release source');
   state.release = { draft: args.includes('--draft'), prerelease: args.includes('--prerelease'), assets: [], target_commitish: 'main' };
+  state.release.body = fs.readFileSync(args[args.indexOf('--notes-file') + 1], 'utf8');
   save();
 } else if (args[1] === 'edit') {
   if (state.release.draft && !args.includes('--latest=false')) fail('must not change Latest');
   if (args.includes('--prerelease') !== state.release.prerelease) fail('changed release channel');
+  if (args.includes('--notes-file')) state.release.body = fs.readFileSync(args[args.indexOf('--notes-file') + 1], 'utf8');
   state.release.draft = false;
   save();
 }
@@ -339,6 +387,9 @@ else if (args[1] === 'upload') {
       env.STUDIO_PLATFORM = platform;
       run('collect');
     }
+    env.STUDIO_WINDOWS_SIGNING = 'azure';
+    assert.throws(() => run('publish'), /Unexpected signing mode for windows-x64/);
+    delete env.STUDIO_WINDOWS_SIGNING;
     assert.throws(() => run('publish'));
     let state = JSON.parse(await readFile(stateFile));
     assert.equal(state.release.draft, false);
@@ -348,9 +399,16 @@ else if (args[1] === 'upload') {
     assert.equal(updater.platforms['linux-aarch64-rpm'].url, `https://github.com/fixture/studio/releases/download/studio-v${version}/WonderShine-Studio-linux-arm64-${version}.rpm`);
     assert.equal(updater.platforms['darwin-x86_64-app'].signature, 'fixture signature');
     assert.equal(state.release.assets.some(a => a.name === 'studio-release.json'), false);
+    assert.match(state.release.body, /Code signing policy/);
+    if (!prerelease) {
+      state.release.body = 'Maintainer release notes';
+      await writeFile(stateFile, JSON.stringify(state));
+    }
     run('preflight');
     run('publish');
     state = JSON.parse(await readFile(stateFile));
+    if (!prerelease) assert.ok(state.release.body.startsWith('Maintainer release notes'));
+    assert.equal(state.release.body.match(/Code signing policy/g).length, 1);
     const expectedAssets = [...expectedInstallers, 'studio-updater.json', 'studio-release.json', 'SHA256SUMS'];
     assert.deepEqual(state.release.assets.map(asset => asset.name).sort(), expectedAssets.sort());
     const published = JSON.parse(await readFile(join(root, 'temp/studio-artifacts/studio-release.json')));

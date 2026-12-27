@@ -2,6 +2,8 @@
 
 独立创作中心。编辑 Markdown、TOML 和图片，Astro 负责构建公开网站。Studio 必须显式连接站点目录或内容 Git 仓库，不会默认写入主题源码。
 
+[桌面安装包](https://wondershine.jiaxiang.wang/download/) / [Code signing policy](../../docs/studio-code-signing.md) / [Windows 隐私与卸载](../../docs/studio-code-signing.md#privacy-policy)
+
 ## 先准备站点
 
 - 桌面首屏提供「接入 Git 仓库」「打开本地博客」「从零新建博客」。尚无站点可选择第三项，或在本地 Web 版完成[首次建站](../../docs/getting-started.md)。建站后从「工具与帮助 → 使用指南」复制 [AI 部署提示词](../../docs/ai-deployment.md)。

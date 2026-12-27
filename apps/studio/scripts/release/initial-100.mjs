@@ -53,7 +53,7 @@ function updateTag(expected, next) {
     '--force-with-lease=' + ref + ':' + expected, 'origin', next + ':' + ref], { stdio: 'inherit' });
 }
 
-export function replaceInitialRelease(original, root, replacementFiles) {
+export function replaceInitialRelease(original, root, replacementFiles, signingNotes) {
   const stagingTag = 'studio-candidate-1.0.0-' + process.env.GITHUB_RUN_ID + '-' + process.env.GITHUB_RUN_ATTEMPT;
   const files = [...replacementFiles, 'studio-updater.json', 'SHA256SUMS', 'studio-release.json'];
   if (files.length !== original.assets.length || original.assets.some(asset => !files.includes(asset.name))) {
@@ -63,7 +63,8 @@ export function replaceInitialRelease(original, root, replacementFiles) {
     tag_name: stagingTag, target_commitish: 'main', draft: true, name: 'WonderShine Studio 1.0.0',
     body: [
       '桌面版可接入 Git、打开本地博客或从零新建。中文系统显示「奇光Studio」，英文显示「WonderShine Studio」。',
-      'macOS 的 Apple 芯片请选择 arm64，Intel 请选择 x64。Windows 和 macOS 直装包未做系统代码签名，macOS 未公证。iOS 请使用 TestFlight 或 App Store。',
+      'macOS 的 Apple 芯片请选择 arm64，Intel 请选择 x64。iOS 请使用 TestFlight 或 App Store。',
+      signingNotes,
       '本次替换了首发前的 1.0.0，旧版不会收到同版本更新提示。请先备份未同步内容，下载对应安装包并核对本页 SHA256SUMS 后覆盖安装。',
       'Source: ' + source,
     ].join('\n\n'),

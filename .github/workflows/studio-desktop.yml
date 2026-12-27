@@ -10,9 +10,19 @@ on:
         required: false
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
         required: false
+      APPLE_DEVELOPMENT_TEAM:
+        required: false
+      APPLE_API_ISSUER:
+        required: false
+      APPLE_API_KEY:
+        required: false
+      APPLE_API_KEY_BASE64:
+        required: false
 
 permissions:
   contents: read
+  actions: read
+  id-token: write
 
 env:
   CARGO_TERM_COLOR: always
@@ -24,13 +34,26 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(fromJSON(inputs.plan).desktopMatrix) }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 75
+    environment:
+      name: ${{ matrix.signingEnvironment || '' }}
+      deployment: false
+    timeout-minutes: 100
     env:
       STUDIO_VERSION: ${{ fromJSON(inputs.plan).version }}
       STUDIO_SOURCE: ${{ fromJSON(inputs.plan).sha }}
       STUDIO_PLATFORM: ${{ matrix.platform }}
+      STUDIO_TARGET: ${{ matrix.target }}
+      STUDIO_SIGNING: ${{ matrix.signing || 'off' }}
       STUDIO_RELEASE: ${{ fromJSON(inputs.plan).signInstallers }}
     steps:
+      - name: Match the signing source to the verified main or release commit
+        if: matrix.signingEnvironment != ''
+        shell: bash
+        env:
+          EXPECTED_REF: ${{ github.event_name == 'release' && format('refs/tags/{0}', fromJSON(inputs.plan).tag) || 'refs/heads/main' }}
+        run: |
+          test "$GITHUB_REF" = "$EXPECTED_REF"
+          test "$GITHUB_SHA" = "$STUDIO_SOURCE"
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ fromJSON(inputs.plan).sha }}
@@ -57,8 +80,87 @@ jobs:
           STUDIO_UPDATER_PUBLIC_KEY: ${{ vars.STUDIO_UPDATER_PUBLIC_KEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
       - name: Build desktop installers
+        if: env.STUDIO_SIGNING == 'off'
         run: npm exec -w @wondershine/studio -- tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} -- --locked
         env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+      - name: Compile before loading signing credentials
+        if: env.STUDIO_SIGNING != 'off'
+        run: npm exec -w @wondershine/studio -- tauri build --ci --target ${{ matrix.target }} --no-bundle -- --locked
+      - name: Record Windows dependency licenses for Foundation review
+        if: env.STUDIO_SIGNING == 'signpath-test'
+        shell: pwsh
+        run: |
+          $packages = cargo tree --manifest-path apps/studio/src-tauri/Cargo.toml --locked --target $env:STUDIO_TARGET --edges normal --prefix none --format '{p}|{l}' --color never
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to read Windows dependency licenses' }
+          $packages | ForEach-Object {
+              $_ -replace ' \(.*?\)\|', '|' -replace ' \(\*\)$', ''
+          } | Sort-Object -Unique | Set-Content "$env:RUNNER_TEMP/windows-dependencies.txt"
+      - name: Keep the Windows license inventory without the rehearsal executables
+        if: env.STUDIO_SIGNING == 'signpath-test'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: studio-licenses-${{ matrix.platform }}
+          path: ${{ runner.temp }}/windows-dependencies.txt
+          if-no-files-found: error
+          retention-days: 7
+      - name: Authenticate to Azure Artifact Signing
+        if: env.STUDIO_SIGNING == 'azure'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.STUDIO_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.STUDIO_AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.STUDIO_AZURE_SUBSCRIPTION_ID }}
+      - name: Sign and verify Windows app, uninstaller and installer
+        if: runner.os == 'Windows' && env.STUDIO_SIGNING != 'off' && !startsWith(env.STUDIO_SIGNING, 'signpath')
+        shell: pwsh
+        run: ./apps/studio/scripts/release/windows-bundle.ps1
+        env:
+          STUDIO_WINDOWS_PUBLISHER: ${{ vars.STUDIO_WINDOWS_PUBLISHER }}
+          STUDIO_AZURE_ENDPOINT: ${{ vars.STUDIO_AZURE_ENDPOINT }}
+          STUDIO_AZURE_ACCOUNT: ${{ vars.STUDIO_AZURE_ACCOUNT }}
+          STUDIO_AZURE_PROFILE: ${{ vars.STUDIO_AZURE_PROFILE }}
+          ESIGNER_USERNAME: ${{ env.STUDIO_SIGNING == 'sslcom' && secrets.ESIGNER_USERNAME || '' }}
+          ESIGNER_PASSWORD: ${{ env.STUDIO_SIGNING == 'sslcom' && secrets.ESIGNER_PASSWORD || '' }}
+          ESIGNER_CREDENTIAL_ID: ${{ env.STUDIO_SIGNING == 'sslcom' && secrets.ESIGNER_CREDENTIAL_ID || '' }}
+          ESIGNER_TOTP_SECRET: ${{ env.STUDIO_SIGNING == 'sslcom' && secrets.ESIGNER_TOTP_SECRET || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+      - name: Prepare Studio executables for SignPath
+        if: startsWith(env.STUDIO_SIGNING, 'signpath')
+        uses: ./.github/actions/studio-signpath
+        env: &signpath_settings
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_POLICY_SLUG: ${{ vars.SIGNPATH_POLICY_SLUG }}
+        with:
+          batch: payload
+          token: ${{ env.STUDIO_SIGNING == 'signpath' && secrets.SIGNPATH_API_TOKEN || '' }}
+      - name: Package the signed payload and prepare the NSIS installer for SignPath
+        if: startsWith(env.STUDIO_SIGNING, 'signpath')
+        uses: ./.github/actions/studio-signpath
+        env: *signpath_settings
+        with:
+          batch: setup
+          token: ${{ env.STUDIO_SIGNING == 'signpath' && secrets.SIGNPATH_API_TOKEN || '' }}
+      - name: Verify the returned installer and sign the updater
+        if: startsWith(env.STUDIO_SIGNING, 'signpath')
+        shell: pwsh
+        run: ./apps/studio/scripts/release/signpath-bundle.ps1 -Stage finish
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+      - name: Sign and verify macOS app, updater and disk image
+        if: runner.os == 'macOS' && env.STUDIO_SIGNING != 'off'
+        run: bash apps/studio/scripts/release/macos-direct.sh
+        env:
+          APPLE_CERTIFICATE: ${{ env.STUDIO_SIGNING == 'developer-id' && secrets.DEVELOPER_ID_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ env.STUDIO_SIGNING == 'developer-id' && secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD || '' }}
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || env.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ fromJSON(inputs.plan).signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
       - name: Verify the Mac architecture and localized names
@@ -104,7 +206,7 @@ jobs:
           STUDIO_VERSION: ${{ fromJSON(inputs.plan).releaseVersion }}
           STUDIO_BUNDLE_DIR: apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle
       - name: Verify Windows shortcuts and installed names in both languages
-        if: matrix.platform == 'windows-x64' && env.STUDIO_RELEASE != 'true'
+        if: matrix.platform == 'windows-x64' && (env.STUDIO_RELEASE != 'true' || fromJSON(inputs.plan).target == 'custom')
         shell: pwsh
         timeout-minutes: 5
         run: |
@@ -139,6 +241,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Chinese installer packaging failed' }
           Confirm-StudioInstallation (Get-Item 'apps/studio/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe') '奇光Studio'
           Confirm-StudioInstallation (Get-Item 'temp/studio-artifacts/*.exe') 'WonderShine Studio'
+          if ($env:STUDIO_SIGNING -ne 'off') {
+            $verifiedHashes = Get-Content "$env:RUNNER_TEMP/studio-signed-hashes.txt"
+            foreach ($filename in @('wondershine-studio.exe', 'uninstall.exe')) {
+              $file = Join-Path $installDirectory $filename
+              if ($verifiedHashes -notcontains (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash) {
+                throw "Installed $filename differs from the verified signed executable"
+              }
+              Write-Host "Installed $filename matches the signed file"
+            }
+          }
           foreach ($directory in @($programs, $desktop)) {
             if (Test-Path -LiteralPath (Join-Path $directory '奇光Studio.lnk')) { throw 'Stale shortcut after reinstall' }
           }
@@ -149,6 +261,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python apps/studio/tests/native/released-upgrade.py
       - uses: actions/upload-artifact@v7.0.2
+        if: env.STUDIO_SIGNING != 'test' && env.STUDIO_SIGNING != 'signpath-test'
         with:
           name: studio-app-${{ matrix.platform }}
           path: temp/studio-artifacts/

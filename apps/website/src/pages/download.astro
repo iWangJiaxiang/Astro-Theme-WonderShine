@@ -68,6 +68,11 @@ const platforms = [
                 </a>
               ))}
             </div>
+            {platform.name === 'Windows' && (
+              <p class="trust">
+                本版未签名。<a href={repository + '/blob/main/docs/studio-code-signing.md'}>校验方法与签名政策</a>
+              </p>
+            )}
           </section>
         ))}
         <section>
@@ -85,7 +90,7 @@ const platforms = [
         <p>在 Mac 的苹果菜单打开「关于本机」。看到 Apple M 系列芯片选 ARM64，看到 Intel 处理器选 x64。</p>
         <p>在 Windows 打开「设置 → 系统 → 系统信息」，查看「系统类型」。基于 x64 的处理器选 x64，基于 ARM 的处理器选 ARM64。</p>
         <p>Beta 版与正式版使用相同的应用标识。安装前请备份未同步的内容，切换版本需手动安装。</p>
-        <p>Windows 和 macOS 安装包未签名，macOS 版也未公证。下载后请核对 SHA-256 校验值。</p>
+        <p>本页的 Windows 和 macOS 安装包未签名，macOS 版也未公证。下载后请核对 SHA-256 校验值。</p>
         <p>Linux 另提供 <a href={release}>DEB 和 RPM</a>。</p>
 
         <h2>连接博客</h2>
@@ -170,6 +175,13 @@ const platforms = [
     font-weight: 600;
   }
   .files svg { color: var(--sea); }
+  .trust {
+    grid-column: 2;
+    margin-top: -.6rem;
+    font-size: .9rem;
+    color: var(--muted);
+  }
+  .trust a { color: var(--link); text-decoration: underline; text-underline-offset: .2em; }
   .files a:is(:hover, :focus-visible) {
     color: var(--navy);
     background-color: var(--sky);
@@ -197,6 +209,7 @@ const platforms = [
     }
     section h2 { font-size: 1.2rem; }
     .files { gap: .65rem; font-size: .95rem; }
+    .trust { grid-column: 1; margin-top: -.25rem; }
     .files a { gap: .4rem; min-height: 45px; }
   }
   @media (max-width: 23rem) {

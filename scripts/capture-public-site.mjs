@@ -164,6 +164,12 @@ async function checkViewport(browser, width, height) {
       if (response.status() >= 400) problems.push(response.status() + ' ' + response.url());
     });
     // The coast keeps moving after the illustration fills in. Capture its finished still.
+    if (width === 320) {
+      await page.emulateMediaFeatures([reducedMotion, { name: 'prefers-color-scheme', value: 'dark' }]);
+      await visit('/', 'home');
+      await visit('/download/', 'download');
+      return;
+    }
     await page.emulateMediaFeatures([reducedMotion]);
     await visit('/', 'home');
     assert.equal(await page.$eval('#coast', coast => coast.animationsPaused()), true);
@@ -262,7 +268,7 @@ async function checkViewport(browser, width, height) {
 const browser = await puppeteer.launch({ executablePath: process.env.STUDIO_TEST_BROWSER, headless: true });
 try {
   const failures = [];
-  for (const [width, height] of [[390, 844], [1440, 900]]) {
+  for (const [width, height] of [[320, 700], [390, 844], [1440, 900]]) {
     try {
       await checkViewport(browser, width, height);
     } catch (error) {

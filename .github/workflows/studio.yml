@@ -33,6 +33,11 @@ on:
       platforms:
         description: 'custom only: comma-separated linux-x64, linux-arm64, macos-x64, macos-arm64, windows-x64, windows-arm64, android, ios'
         type: string
+      desktop_signing:
+        description: 'custom only, no publishing. test or signpath-test (Windows only) uses temporary certificates. trusted uses real services on main.'
+        type: choice
+        options: [none, test, signpath-test, trusted]
+        default: none
       version:
         description: 'Studio version, e.g. 1.0.0-beta.1 for a GitHub prerelease (all only). Blank uses the stable package version.'
         type: string
@@ -229,7 +234,9 @@ jobs:
       tag: ${{ steps.context.outputs.tag }}
       release: ${{ steps.context.outputs.release }}
       upgradeFrom: ${{ inputs.replace_initial_100 && '1.0.0' || inputs.upgrade_from }}
-      signInstallers: ${{ steps.context.outputs.release == 'true' || (github.ref == 'refs/heads/main' && inputs.upgrade_from != '') }}
+      signInstallers: ${{ steps.context.outputs.release == 'true' || (github.ref == 'refs/heads/main' && (inputs.upgrade_from != '' || inputs.desktop_signing == 'trusted')) }}
+      windowsSigning: ${{ steps.context.outputs.windowsSigning }}
+      macSigning: ${{ steps.context.outputs.macSigning }}
       sha: ${{ steps.context.outputs.sha }}
       target: ${{ steps.context.outputs.target }}
       full: ${{ steps.context.outputs.full }}
@@ -277,8 +284,12 @@ jobs:
         env:
           STUDIO_UPLOAD_TESTFLIGHT: ${{ vars.STUDIO_UPLOAD_TESTFLIGHT }}
           STUDIO_UPLOAD_MACOS_TESTFLIGHT: ${{ vars.STUDIO_UPLOAD_MACOS_TESTFLIGHT }}
+          STUDIO_WINDOWS_SIGNING: ${{ vars.STUDIO_WINDOWS_SIGNING }}
+          STUDIO_MACOS_SIGNING: ${{ vars.STUDIO_MACOS_SIGNING }}
       - name: Verify the signed build belongs to main
-        if: steps.context.outputs.iosRelease == 'true' || steps.context.outputs.macTestflight == 'true'
+        if: >-
+          steps.context.outputs.iosRelease == 'true' || steps.context.outputs.macTestflight == 'true' ||
+          inputs.desktop_signing == 'trusted' || inputs.upgrade_from != ''
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - name: Check prior full verification on the main commit
         if: steps.context.outputs.release == 'true'
@@ -474,12 +485,20 @@ jobs:
   desktop:
     needs: [prepare, app-clients]
     if: needs.prepare.outputs.desktop == 'true'
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
     uses: ./.github/workflows/studio-desktop.yml
     with:
       plan: ${{ toJSON(needs.prepare.outputs) }}
     secrets:
-      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ needs.prepare.outputs.signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ needs.prepare.outputs.signInstallers == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+      APPLE_DEVELOPMENT_TEAM: ${{ needs.prepare.outputs.macSigning == 'developer-id' && secrets.APPLE_DEVELOPMENT_TEAM || '' }}
+      APPLE_API_ISSUER: ${{ needs.prepare.outputs.macSigning == 'developer-id' && secrets.APPLE_API_ISSUER || '' }}
+      APPLE_API_KEY: ${{ needs.prepare.outputs.macSigning == 'developer-id' && secrets.APPLE_API_KEY || '' }}
+      APPLE_API_KEY_BASE64: ${{ needs.prepare.outputs.macSigning == 'developer-id' && secrets.APPLE_API_KEY_BASE64 || '' }}
 
   android:
     needs: [prepare, app-clients]
@@ -626,6 +645,8 @@ jobs:
       - run: node apps/studio/scripts/release/publish.mjs
         env:
           GH_TOKEN: ${{ github.token }}
+          STUDIO_WINDOWS_SIGNING: ${{ needs.prepare.outputs.windowsSigning }}
+          STUDIO_MACOS_SIGNING: ${{ needs.prepare.outputs.macSigning }}
           STUDIO_REPLACE_100: ${{ inputs.replace_initial_100 }}
           STUDIO_VERSION: ${{ needs.prepare.outputs.releaseVersion }}
           STUDIO_SOURCE: ${{ needs.prepare.outputs.sha }}
