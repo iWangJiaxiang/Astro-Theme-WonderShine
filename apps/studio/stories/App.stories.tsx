@@ -80,6 +80,16 @@ export const Robots: Story = {
   render: () => <main className="main-content"><SettingsView group="robots" /></main>,
 };
 
+export const GeoRecommendations: Story = {
+  name: 'GEO 管理与线上链接',
+  render: () => <main className="main-content"><LocalizedSettings group="geo" /></main>,
+};
+
+export const Social: Story = {
+  name: '社交媒体与页脚 Logo 两侧',
+  render: () => <main className="main-content"><SettingsView group="social" /></main>,
+};
+
 export const Activity: Story = {
   name: '动态设置与语言覆盖',
   render: () => <main className="main-content"><LocalizedSettings group="activity" /></main>,

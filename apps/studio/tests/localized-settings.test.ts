@@ -89,7 +89,7 @@ test('base edits invalidate inherited locale revisions and unsupported language 
   assert.equal(await repo.read('data.en.toml'), null);
   for (const language of ['fr', '../en', 'en.extra', '__proto__']) await assert.rejects(content.settings('about', language), /语言未在/);
   const english = await content.settings('site', 'en');
-  assert.deepEqual(english.fields.map(field => field.path), ['title', 'description', 'extra.site.seo']);
+  assert.deepEqual(english.fields.map(field => field.path), ['title', 'description', 'extra.site.author.bio', 'extra.site.seo']);
   await assert.rejects(content.saveSettings('site', { timezone: 'UTC' }, english.revision, 'en'), /不允许修改/);
   await content.saveSettings('site', { title: 'Blog', 'extra.site.seo': 'English' }, english.revision, 'en');
   const config = parse((await repo.read('config.toml'))!.text);

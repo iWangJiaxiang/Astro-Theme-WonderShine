@@ -1,6 +1,7 @@
 import { featuredDocument } from '../components/home/data';
 import { hasStaticFile } from './content';
-import { limitThreadText } from './feed-config';
+import { limitFeedText } from './feed-config';
+import { excerptText } from './feeds';
 import { markdownBody, markdownDestination, markdownLink, markdownText, snippetHtml } from './geo-markdown';
 import { geoIndexes, markdownPath } from './geo-paths';
 import { aiTranslationLabel, languageName, localizeConfig, localizeData, t } from './locale';
@@ -8,7 +9,8 @@ import { byDate } from './queries';
 import { canIndex } from './robots';
 import { pageRoutes } from './route-index';
 import { archiveRoot, type Route } from './routes';
-import { pageMetadata, siteDescription } from './seo';
+import { authorBio, indexableLink, pageMetadata, siteAuthor, siteDescription } from './seo';
+import { orderedSocialLinks, socialDirectory, socialProfileUrl } from './social';
 import type { DataRecord, Document, Site } from './types';
 
 interface Entry {
@@ -18,6 +20,26 @@ interface Entry {
   canonical: string;
   markdown: string;
   text: string;
+  fullText: string;
+}
+
+const sentences = new Intl.Segmenter(undefined, { granularity: 'sentence' });
+
+function directorySummary(description: string): string {
+  const text = description.replace(/\s+/g, ' ').trim();
+  const excerpt = limitFeedText(text, 160);
+  if (excerpt === text) return text;
+
+  // Segment the original text so a clipped final sentence never looks complete.
+  let end = 0;
+  for (const { segment, index } of sentences.segment(text)) {
+    if (index + segment.trimEnd().length > excerpt.length) break;
+    end = index + segment.trimEnd().length;
+  }
+  if (end) return text.slice(0, end);
+  const clippedWord = /[\p{Script=Latin}\d]$/u.test(excerpt) && /[\p{Script=Latin}\d]/u.test(text[excerpt.length]);
+  const boundary = clippedWord ? excerpt.lastIndexOf(' ') : -1;
+  return (boundary > 0 ? excerpt.slice(0, boundary) : excerpt).trimEnd() + '…';
 }
 
 function renderEntry(site: Site, route: Route, config: DataRecord): Entry | undefined {
@@ -27,12 +49,10 @@ function renderEntry(site: Site, route: Route, config: DataRecord): Entry | unde
 
   const html = snippetHtml(document.html);
   const excerpt = document.excerpt && snippetHtml(document.excerpt);
-  const source = html === document.html && excerpt === document.excerpt
-    ? route
-    : { ...route, document: { ...document, html, excerpt } };
-  const { heading, authors, canonical, references, description } = pageMetadata(site, source, config);
+  const visible = html === document.html && excerpt === document.excerpt ? document : { ...document, html, excerpt };
+  const { heading, authors, canonical, references, description } = pageMetadata(site, { ...route, document: visible }, config);
   const translate = (key: string) => t(key, lang, site);
-  const lines = ['# ' + markdownText(heading), '', '- ' + markdownLink(translate('geo_source'), canonical)];
+  const lines = ['- ' + markdownLink(translate('geo_source'), canonical)];
   if (authors.length) lines.push('- ' + translate('geo_author') + ' ' + markdownText(authors.join(', ')));
   if (document.extra.reprint_url) {
     const original = markdownDestination(site, document.extra.reprint_url, canonical);
@@ -46,16 +66,21 @@ function renderEntry(site: Site, route: Route, config: DataRecord): Entry | unde
   if (document.updated) lines.push('- ' + translate('updated') + ' ' + document.updated);
   if (document.description) lines.push('', '> ' + markdownText(document.description));
   const body = markdownBody(site, html, canonical);
-  if (body) lines.push('', body);
-  if (references.length) {
-    lines.push('', '## ' + translate('references'), '');
-    for (const reference of references) {
-      const href = new URL(reference.url, canonical).href;
-      lines.push('- ' + markdownLink(markdownText(reference.title), href));
-    }
+  const sources = references.map(reference => {
+    const href = new URL(reference.url, canonical).href;
+    return '- ' + markdownLink(markdownText(reference.title), href);
+  });
+  function formatEntry(prefix: string, content: string) {
+    const parts = [prefix + ' ' + markdownText(heading), lines.join('\n')];
+    if (content) parts.push(content);
+    if (sources.length) parts.push(prefix + '# ' + translate('references'), sources.join('\n'));
+    return parts.join('\n\n');
   }
-  const text = lines.join('\n').trimEnd() + '\n';
-  return { document, title: heading, description, canonical, markdown, text };
+  return {
+    document: visible, title: heading, description, canonical, markdown,
+    text: formatEntry('#', body.single) + '\n',
+    fullText: formatEntry('##', body.full),
+  };
 }
 
 function selectedArticles(site: Site, lang: string, entries: Entry[]) {
@@ -64,7 +89,8 @@ function selectedArticles(site: Site, lang: string, entries: Entry[]) {
   );
   const byPath = new Map(articles.map(entry => [entry.document.url, entry]));
   const selected = new Set<Entry>();
-  const sources = localizeData(site, lang).post?.recommend_posts;
+  const data = localizeData(site, lang);
+  const sources = Array.isArray(data.geo?.recommend_posts) ? data.geo.recommend_posts : data.post?.recommend_posts;
   for (const source of Array.isArray(sources) ? sources : []) {
     const document = featuredDocument(site, source, lang);
     const entry = document && byPath.get(document.url);
@@ -96,9 +122,44 @@ export function geoFiles(site: Site): Map<string, string> {
     const intro = ['# ' + markdownText(config.title || config.author || 'WonderShine')];
     const description = siteDescription(site, lang, config);
     if (description) intro.push('> ' + markdownText(description));
-    if (config.author) intro.push(translate('geo_author') + ' ' + markdownText(config.author));
+    const author = siteAuthor(site, lang, config);
+    const directory = socialDirectory(config);
+    const showSocial = config.extra.geo?.show_social_links;
+    const socialLinks = new Map<string, string>();
+    if (author) {
+      const name = author.alternateName ? author.name + ' (' + author.alternateName + ')' : author.name;
+      const identity = author.url ? link(name, author.url) : markdownText(name);
+      const byline = [translate('geo_author'), identity];
+      if (!directory && showSocial === undefined) {
+        for (const url of author.sameAs ?? []) byline.push(link(new URL(url).hostname, url));
+      }
+      intro.push(byline.join(' '));
+      const bio = authorBio(config);
+      if (bio) intro.push(translate('geo_bio') + ' ' + markdownText(bio));
+    }
+    if (showSocial === true) {
+      const selected = directory ? orderedSocialLinks(directory, 'geo') : [];
+      for (const item of selected) {
+        const url = socialProfileUrl(item.url);
+        if (!url || !indexableLink(site, url) || socialLinks.has(url.href)) continue;
+        socialLinks.set(url.href, item.name.trim() || url.hostname);
+      }
+      if (!directory) {
+        for (const url of author?.sameAs ?? []) socialLinks.set(url, new URL(url).hostname);
+      }
+      if (socialLinks.size) {
+        const items = Array.from(socialLinks, ([url, name]) => '- ' + link(name, url));
+        intro.push('**' + translate('geo_social') + '**', items.join('\n'));
+      }
+    }
+    const theme = markdownLink('WonderShine', 'https://github.com/iWangJiaxiang/WonderShine');
+    const footer = translate('geo_stack').replace('{theme}', theme);
 
     const localized = pages.filter(route => route.lang === lang && route.path === route.document?.url);
+    // CollectionPage lists child sections. Count only canonical, indexable children in this language.
+    const collectionParents = new Set(localized
+      .filter(route => route.document?.kind === 'section')
+      .map(route => route.document?.parent));
     const archive = archiveRoot(localized, lang, home + 'archives/');
     const navigation: string[] = [];
     const entries: Entry[] = [];
@@ -107,9 +168,10 @@ export function geoFiles(site: Site): Map<string, string> {
         navigation.unshift('- ' + link(translate('ui_home'), home));
       } else if (route === archive) {
         navigation.push('- ' + link(translate('archives'), route.path));
-      } else if (route.type === 'about' || route.type === 'collection-list') {
-        const label = translate(route.type === 'about' ? 'about' : 'collections');
-        navigation.push('- ' + link(label, route.path));
+      } else if (route.type === 'about') {
+        navigation.push('- ' + link(translate('about'), route.path));
+      } else if (route.type === 'collection-list' && route.document && collectionParents.has(route.document.relativePath)) {
+        navigation.push('- ' + link(route.title.trim() || translate('collections'), route.path));
       } else if (['topics', 'threads', 'timeline'].includes(route.type)) {
         navigation.push('- ' + link(t(route.type, lang, site, 'activity'), route.path));
       }
@@ -125,7 +187,7 @@ export function geoFiles(site: Site): Map<string, string> {
     const introduction = intro.join('\n\n');
     navigation.push('- ' + link(translate('geo_sitemap'), '/sitemap.xml'));
     if (full) {
-      addFile(full, [introduction, ...entries.map(entry => entry.text.trimEnd())].join('\n\n---\n\n') + '\n');
+      addFile(full, [introduction, ...entries.map(entry => entry.fullText), footer].join('\n\n---\n\n') + '\n');
       navigation.push('- ' + link(translate('geo_full'), full));
     }
     if (!index) continue;
@@ -136,7 +198,8 @@ export function geoFiles(site: Site): Map<string, string> {
       for (const article of selection) {
         const source = link(article.title, article.canonical);
         const markdown = link('Markdown', article.markdown);
-        const summary = markdownText(limitThreadText(article.description, 160, ''));
+        const description = article.document.description || excerptText(article.document) || article.description;
+        const summary = markdownText(directorySummary(description));
         lines.push('- ' + source + ' (' + markdown + ') — ' + summary);
       }
     }
@@ -148,6 +211,7 @@ export function geoFiles(site: Site): Map<string, string> {
     if (translations.length) {
       lines.push('', '## ' + translate('language'), '', ...translations);
     }
+    lines.push('', '---', '', footer);
     addFile(index, lines.join('\n') + '\n');
   }
   return files;

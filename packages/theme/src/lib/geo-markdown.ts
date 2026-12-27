@@ -46,8 +46,17 @@ export function markdownDestination(site: Site, value: unknown, canonical: strin
 
 // Start with the rendered article, where shortcodes, content references and
 // bundle images are resolved. Never serve a source file or its frontmatter.
-export function markdownBody(site: Site, html: string, canonical: string): string {
-  function render(node: DefaultTreeAdapterMap['childNode']): string {
+export function markdownBody(site: Site, html: string, canonical: string) {
+  const fragment = parseFragment(html);
+  let topHeading = 7;
+  function findHeadings(node: DefaultTreeAdapterMap['childNode']) {
+    if (!('tagName' in node) || hiddenFromReader(node) || node.tagName === 'pre' || node.tagName === 'code') return;
+    if (/^h[1-6]$/.test(node.tagName)) topHeading = Math.min(topHeading, Number(node.tagName[1]));
+    node.childNodes.forEach(findHeadings);
+  }
+  fragment.childNodes.forEach(findHeadings);
+
+  function render(node: DefaultTreeAdapterMap['childNode'], headingOffset: number): string {
     if ('value' in node) {
       if (node.value === '\n' && node.parentNode?.nodeName !== 'p') return '';
       return markdownText(node.value);
@@ -76,7 +85,7 @@ export function markdownBody(site: Site, html: string, canonical: string): strin
     if (tag === 'input' && attributes.type === 'checkbox') {
       return 'checked' in attributes ? '[x]' : '[ ]';
     }
-    const content = node.childNodes.map(render).join('');
+    const content = node.childNodes.map(child => render(child, headingOffset)).join('');
     if (!content) return '';
     if (tag === 'a') {
       if (attributes.class === 'heading-anchor') return content === ' #' ? '' : content;
@@ -89,7 +98,8 @@ export function markdownBody(site: Site, html: string, canonical: string): strin
       return href ? markdownLink(content, href) : content;
     }
     if (/^h[1-6]$/.test(tag)) {
-      return '#'.repeat(Number(tag[1])) + ' ' + content.trim() + '\n\n';
+      const level = Math.min(6, Number(tag[1]) + headingOffset);
+      return '#'.repeat(level) + ' ' + content.trim() + '\n\n';
     }
     if (tag === 'strong' || tag === 'b') return '**' + content + '**';
     if (tag === 'em' || tag === 'i') return '*' + content + '*';
@@ -113,5 +123,10 @@ export function markdownBody(site: Site, html: string, canonical: string): strin
     return content;
   }
 
-  return parseFragment(html).childNodes.map(render).join('').trim();
+  // Shift only heading nodes. A line starting with # in a code block is data.
+  function bodyAt(level: number) {
+    return fragment.childNodes.map(child => render(child, level - topHeading)).join('').trim();
+  }
+  const single = bodyAt(2);
+  return { single, full: topHeading <= 6 ? bodyAt(3) : single };
 }
