@@ -18,7 +18,6 @@
   visibility: hidden;
   content: attr(data-label);
 }
-.promotion-stack > .section-nav { margin: 0; }
 .promotion-stack .shortlink-back { width: fit-content; }
 .promotion-stack .shortlink-title {
   display: -webkit-box;

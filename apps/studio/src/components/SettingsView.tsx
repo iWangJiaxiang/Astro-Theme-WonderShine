@@ -74,6 +74,7 @@ type Props = {
   initialMode?: SaveMode;
   languages?: ContentLanguages;
   headingControl?: ReactNode;
+  discardHint?: ReactNode;
   onDirty?(value: boolean): void;
   onExit?(): void;
   onSaved?(): void;
@@ -1713,7 +1714,11 @@ export default function SettingsView(props: Props) {
             </ErrorNotice>
           ) : null}
           {snapshot.message && (
-            <Toast inline severity={derived.dirty ? 'info' : 'success'} key={t(snapshot.message)}>
+            <Toast
+              inline={initialGroup === 'theme' || props.embedded}
+              severity={derived.dirty ? 'info' : 'success'}
+              key={t(snapshot.message)}
+            >
               {t(snapshot.message)}
             </Toast>
           )}
@@ -1913,6 +1918,7 @@ export default function SettingsView(props: Props) {
                 language={initialLanguage} items={snapshot.onlineItems} />}
             </div>
           </div>
+          {props.discardHint}
           {obligation && (
             <Action tone="quiet" className="text-button settings-discard" onClick={reload}>
               {t('放弃更改并重新加载')}

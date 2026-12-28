@@ -312,7 +312,6 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
 .metadata-section > small { font-size: 12px; line-height: 1.6; }
 .editor-aside > .section-nav {
   width: 100%;
-  margin: 0;
 }
 .editor-aside > .section-nav button {
   min-height: var(--studio-touch-target, 44px);

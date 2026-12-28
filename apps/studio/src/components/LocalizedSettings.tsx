@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Action } from './design/Controls';
 import type { SaveMode } from '../../shared/save';
 import type { ContentLanguages } from '../../shared/types';
@@ -32,6 +32,7 @@ export default function LocalizedSettings(props: Props) {
   const [selected, setSelected] = useState('');
   const [group, setGroup] = usePageSection('template:' + props.group, props.group);
   const [dirty, setDirty] = useState(false);
+  const switchHintId = useId();
   const profile = props.group === 'about' || props.group === 'friends' ? pageProfile(props.group) : null;
   const [mode, setMode] = useState<SaveMode>(() => saveContext.value.defaultMode);
   const [error, setError] = useState<Message>('');
@@ -91,15 +92,18 @@ export default function LocalizedSettings(props: Props) {
       group={group}
       groupLabel={profile ? (props.group === 'about' ? '关于页设置' : '友链管理') : undefined}
       headingControl={profile && (
-        <>
-          <SectionNav
-            label="页面配置分组"
-            items={profile.groups.map(item => ({ ...item, disabled: dirty && group !== item.id }))}
-            current={group}
-            onSelect={setGroup}
-          />
-          {dirty && <p className="muted small">{t('请先保存当前设置，或通过「放弃更改并重新加载」丢弃修改，再切换配置分组。')}</p>}
-        </>
+        <SectionNav
+          label="页面配置分组"
+          describedBy={dirty ? switchHintId : undefined}
+          items={profile.groups.map(item => ({ ...item, disabled: dirty && group !== item.id }))}
+          current={group}
+          onSelect={setGroup}
+        />
+      )}
+      discardHint={profile && dirty && (
+        <p id={switchHintId} className="muted small" role="status">
+          {t('请先保存当前设置，或通过「放弃更改并重新加载」丢弃修改，再切换配置分组。')}
+        </p>
       )}
       onNavigate={props.onNavigate}
       focusField={props.focusField}

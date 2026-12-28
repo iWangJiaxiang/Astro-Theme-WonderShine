@@ -241,14 +241,8 @@ export function SwitchField({ label, checked, name, disabled, hint, className = 
         checked={checked}
         onCheckedChange={onChange}
       />
-      <span>
-        {label}
-        {hint && (
-          <small id={hintId} className="muted">
-            {hint}
-          </small>
-        )}
-      </span>
+      <span>{label}</span>
+      {hint && <small id={hintId} className="muted">{hint}</small>}
     </label>
   );
 }

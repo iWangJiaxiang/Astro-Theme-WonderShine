@@ -396,9 +396,9 @@ function SectionExample() {
     { id: 'contact', label: '联系与备案' },
   ];
   return (
-    <div>
-      <SectionNav label="站点信息" items={items} current={current} onSelect={select} />
-      <p>{items.find(item => item.id === current)?.label}</p>
+    <div className="spec-stack">
+      <SectionNav label="站点信息" items={items} current={current} onSelect={select} describedBy="section-note" />
+      <div id="section-note">{items.find(item => item.id === current)?.label}</div>
     </div>
   );
 }

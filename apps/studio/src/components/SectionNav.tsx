@@ -11,13 +11,14 @@ type Section = {
 type Props = {
   label: string;
   items: Section[];
+  describedBy?: string;
   current: string;
   onSelect(id: string): void;
   className?: string;
 };
 
 /** Peer tasks share a page. Selecting one does not push a new history entry. */
-export function SectionNav({ label, items, current, onSelect, className = '' }: Props) {
+export function SectionNav({ label, items, current, onSelect, describedBy, className = '' }: Props) {
   const t = useTranslation();
   const start = useRef<HTMLDivElement>(null);
   if (items.length < 2) return null;
@@ -27,6 +28,7 @@ export function SectionNav({ label, items, current, onSelect, className = '' }: 
       <nav
         className={`section-nav ${className}`}
         aria-label={t(label)}
+        aria-describedby={describedBy}
         data-count={items.length}
         onKeyDown={event => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;

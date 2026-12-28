@@ -456,7 +456,7 @@
     order: 1;
   }
 }
-.settings-page > .page-heading:first-child > div:first-child:has(.settings-languages) {
+.settings-page > .page-heading:first-child > div:first-child:has(.settings-languages, .section-nav) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -467,6 +467,8 @@
 }
 .settings-page > .page-heading .settings-languages button {
   flex: 1 1 auto;
+  min-width: var(--studio-touch-target, 0px);
+  font-weight: var(--studio-semibold);
 }
 .settings-page > .page-heading .settings-save-actions {
   justify-content: space-between;
@@ -491,7 +493,7 @@
   .settings-page > .page-heading .settings-languages {
     margin: 0;
   }
-  .settings-page > .page-heading:first-child > div:first-child:has(.settings-languages) {
+  .settings-page > .page-heading:first-child > div:first-child:has(.settings-languages, .section-nav) {
     gap: 8px 12px;
   }
   .settings-page > .page-heading h1 {
