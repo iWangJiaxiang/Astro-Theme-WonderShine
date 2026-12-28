@@ -346,7 +346,7 @@ export default function PromotionSettings({ ref, settings, baseline, onBackActio
           )}
         </section>
         <section className="promotion-options promotion-stack" data-section-panel="utm" hidden={section !== 'utm'}>
-          <p className="muted small">{t('填写替代参数名，例如用 src 表示 utm_source。留空保留标准名。博客会为 Umami 还原参数。')}</p>
+          <p className="muted small">{t('填写替代参数名，例如用 src 表示 utm_source。留空保留标准名。自定义脚本可从 window.wondershineCampaign 读取标准参数。')}</p>
           <UtmFields aliases values={settings.aliases} onChange={aliases => onChange({ ...settings, aliases })} />
           <SwitchField label={t('在地址栏还原标准参数')} checked={settings.restore_url}
             hint={t('适用于从当前网址读取 UTM 的第三方脚本。默认只还原统计数据。')}
@@ -354,12 +354,14 @@ export default function PromotionSettings({ ref, settings, baseline, onBackActio
         </section>
         <section className="promotion-options promotion-stack" data-section-panel="redirect" hidden={section !== 'redirect'}>
           <SwitchField label={t('启用短链打开事件')} checked={settings.track_opens}
-            hint={t('默认优先 302 临时跳转。仅在启用此选项并配置可用的短链统计脚本时使用跳转页。')}
+            hint={t('默认优先 302 临时跳转。开启后，有可用脚本时会通过跳转页发送短链打开事件。')}
             onChange={track_opens => onChange({ ...settings, track_opens })} />
-          {settings.track_opens && trackingReady === false && (
-            <div className="row" role="status">
-              <span className="small">{t('尚无可用的短链统计。请补全 Umami 脚本地址和网站 ID，或启用适用于短链的自定义脚本。')}</span>
-              {onAnalytics && <Action tone="quiet" onClick={onAnalytics}>{t('访问统计')}</Action>}
+          {(trackingReady === false || onAnalytics) && (
+            <div className="row">
+              {trackingReady === false && (
+                <span className="small" role="status">{t('请在「访问统计」中启用自定义统计脚本，填写脚本并允许在短链跳转页加载。')}</span>
+              )}
+              {onAnalytics && <Action tone="quiet" className="text-button" icon="arrow" onClick={onAnalytics}>{t('访问统计')}</Action>}
             </div>
           )}
           <FormField name="shortlinks.forward" label={t('允许转发的入口参数')} value={settings.forward}

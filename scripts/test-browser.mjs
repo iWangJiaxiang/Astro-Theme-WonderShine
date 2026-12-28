@@ -132,7 +132,7 @@ export async function checkBrowser(options = demo) {
       assert.equal(response.status(), 200, route);
       await settled();
       if (options === demo) {
-        assert.equal(await page.$('script[data-umami-src]'), null, 'Demo analytics default to off');
+        assert.equal(await page.$('script[data-analytics-events]'), null, 'Demo analytics default to off');
         if (name === 'topics') assert.equal(await page.$eval('.topic-card[data-count="1"] .topic-stats span', el => el.textContent.trim()), '1 entry');
         const surface = {home:'home', chinese:'home', threads:'threads', timeline:'timeline'}[name];
         if (surface) assert.ok(await page.$(`[data-thread-surface="${surface}"] [data-thread-id]`));

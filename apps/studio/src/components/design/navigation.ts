@@ -51,6 +51,7 @@ export const menuKeywords: Record<string, string[]> = {
   'photo-optimize': ['压缩', '图片优化', '图片压缩', '照片压缩'],
   'media-cleanup': ['删除', '清理'],
   navigation: ['博客导航'],
+  analytics: ['自定义统计脚本', '网页追踪脚本（自定义 JS）', '统计脚本', '自定义 JS', '脚本', 'JavaScript', 'JS'],
 };
 
 export interface MenuSection {
@@ -66,6 +67,10 @@ function settingsSection(group: string, title: string, keywords?: string[]): Men
 
 export const deploymentSection: MenuSection = {
   key: 'help', id: 'deploy', label: '上线与部署', keywords: ['部署', '首次上线检查'],
+};
+
+export const promotionTrackingSection: MenuSection = {
+  key: 'promotion', id: 'redirect', label: '跳转与统计',
 };
 
 // Only offer sections on routes present in this workspace. Titles use the same
@@ -101,7 +106,7 @@ export const menuSections: Record<string, MenuSection[]> = {
     { key: 'promotion', id: 'links', label: '外站短链', keywords: ['二维码', '推广链接', '短网址'] },
     { key: 'promotion', id: 'channels', label: '投放渠道', keywords: ['渠道'] },
     { key: 'promotion', id: 'utm', label: 'UTM 参数映射' },
-    { key: 'promotion', id: 'redirect', label: '跳转与统计' },
+    promotionTrackingSection,
   ],
   about: [
     { key: 'template:about', id: 'page-about-skills', label: '技能清单' },
@@ -112,10 +117,6 @@ export const menuSections: Record<string, MenuSection[]> = {
     { key: 'template:friends', id: 'page-friends-layout', label: '展示方式' },
     { key: 'template:friends', id: 'page-friends-static', label: '静态友链清单' },
     { key: 'template:friends', id: 'friends', label: '动态友链清单' },
-  ],
-  analytics: [
-    settingsSection('analytics', 'Umami'),
-    settingsSection('analytics', '自定义统计脚本'),
   ],
   recommendations: [
     settingsSection('recommendations', '今日推荐'),

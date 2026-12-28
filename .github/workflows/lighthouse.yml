@@ -6,8 +6,8 @@ on:
         description: 'Optional public HTTPS page to audit instead of the demo preview'
         type: string
         required: false
-      compare_umami:
-        description: 'Compare demo analytics on/off for home, threads and timeline'
+      compare_analytics:
+        description: 'Compare custom JS analytics on/off for home, threads and timeline'
         type: boolean
         default: false
       report_run_id:
@@ -58,7 +58,7 @@ jobs:
       fail-fast: false
       matrix:
         device: [mobile, desktop]
-        analytics: ${{ fromJSON(inputs.compare_umami && inputs.deployed_url == '' && '["off","on"]' || '["default"]') }}
+        analytics: ${{ fromJSON(inputs.compare_analytics && inputs.deployed_url == '' && '["off","on"]' || '["default"]') }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -72,15 +72,22 @@ jobs:
       - name: Reuse responsive image encodings
         if: inputs.deployed_url == ''
         uses: ./.github/actions/theme-images
-      - name: Enable the loopback Umami fixture
+      - name: Enable local custom analytics for the demo
         if: matrix.analytics == 'on'
         run: |
           cat >> examples/demo/config.toml <<'EOF'
 
-          [extra.site.analytics.umami]
+          [extra.site.analytics.custom]
           enable = true
-          js = "http://127.0.0.1:4400/script.js"
-          id = "11111111-2222-4333-8444-555555555555"
+          script = '''
+          <script>
+            window.addEventListener('wondershine:analytics', event => {
+              if (event.detail.name === 'pageview') {
+                navigator.sendBeacon('http://127.0.0.1:4400/pageview', location.pathname);
+              }
+            });
+          </script>
+          '''
           EOF
       - run: npm run build
         if: inputs.deployed_url == ''

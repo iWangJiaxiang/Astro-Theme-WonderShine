@@ -11,9 +11,8 @@ import {
   threadPrefixPath, threadLengthPath, threadTitleError,
 } from '../shared/settings.js';
 import { validatePromotion, promotionSettings, type Promotion, type StoredPromotion } from '../../../packages/theme/src/lib/promotion.js';
-import { trackingScript } from '../../../packages/theme/src/lib/tracking-script.js';
 import { isHomeThreadLimit } from '../../../packages/theme/src/lib/home-thread-config.js';
-import { shortLinkTrackers } from '../../../packages/theme/src/lib/analytics.js';
+import { shortLinkScriptReady } from '../../../packages/theme/src/lib/analytics.js';
 import { publicProfileUrl } from '../../../packages/theme/src/lib/site-config.js';
 import { defaultThreadTitleLength, feedFilenames } from '../../../packages/theme/src/lib/feed-config.js';
 import { subscriptionChannels, subscriptionFeedUrls } from '../../../packages/theme/src/lib/subscription-channels.js';
@@ -78,13 +77,6 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
       for (const channel of value) {
         const issue = channelIssue(channel);
         if (issue) throw new StudioError(400, issue.message);
-      }
-    }
-    if (path === 'extra.site.analytics.custom.script') {
-      try {
-        trackingScript(String(value));
-      } catch (error) {
-        throw new StudioError(400, error instanceof Error ? error.message : '推广设置无效');
       }
     }
     if (path === expandedThreadCountPath && !isHomeThreadLimit(value, 1)) {
@@ -154,7 +146,7 @@ export class ContentService {
     return {
       ...schema, fields: source.fields, file: source.path, values, social, revision: source.revision,
       shortLinkTrackingReady: id === 'promotion'
-        ? !!shortLinkTrackers(getValue(source.siteConfig, 'extra.site.analytics') as Record<string, unknown> | undefined)
+        ? shortLinkScriptReady(getValue(source.siteConfig, 'extra.site.analytics.custom'))
         : undefined,
       geo: id === 'geo' ? geoSettings(source.siteConfig, language) : undefined,
       contentLanguages: id === 'site' && !language ? contentLanguages(source.data) : undefined,
@@ -204,7 +196,7 @@ export class ContentService {
     for (const [path, value] of Object.entries(changes)) {
       const menu = id === 'navigation' && path.startsWith('menu.');
       const equipment = path === 'equipment.groups';
-      if (path.startsWith('extra.about.') || path === 'extra.equipment.btn_url') {
+      if (path.startsWith('extra.about.') || path === 'extra.equipment.btn_url' || path === 'extra.site.analytics.custom.script') {
         const errors = settingsFieldErrors(path, value, getValue(source.data, path));
         const first = Object.values(errors)[0];
         if (first) throw new StudioError(400, first);

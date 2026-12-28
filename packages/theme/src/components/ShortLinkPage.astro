@@ -7,8 +7,7 @@ interface Props { site: Site; target: ShortLinkTarget }
 const { site, target } = Astro.props;
 // On demand, the visible link and both refresh fallbacks must also work without JavaScript.
 const destination = Astro.isPrerendered ? target.destination : shortLinkDestination(target, Astro.url.searchParams);
-const tracking = shortLinkTracking(site);
-const umami = tracking?.umami;
+const script = shortLinkTracking(site);
 const english = site.defaultLanguage.startsWith('en');
 ---
 <!doctype html>
@@ -28,9 +27,7 @@ const english = site.defaultLanguage.startsWith('en');
       {english ? 'Continue to' : '继续前往'} {target.event.target_host}
     </a>
     <script is:inline data-forward={Astro.isPrerendered ? JSON.stringify(target.forward) : undefined}
-      data-event={tracking ? JSON.stringify(target.event) : undefined}
-      data-website={umami?.website} data-src={umami?.src} data-host={umami?.host}
-      data-domains={umami?.domains} data-custom={tracking?.script ? 'yes' : undefined}>
+      data-event={script ? JSON.stringify(target.event) : undefined}>
       (() => {
         const config = document.currentScript.dataset;
         const link = document.getElementById('destination');
@@ -53,28 +50,15 @@ const english = site.defaultLanguage.startsWith('en');
         window.wondershineShortLink = data;
         const visit = () => {
           setTimeout(leave, 200);
-          if (config.custom) {
-            // The snippet immediately below can read the payload or subscribe during parsing.
-            const notify = () => window.dispatchEvent(new CustomEvent('wondershine:shortlink', { detail: data }));
-            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notify, { once: true });
-            else notify();
-          }
-          if (!config.website || !config.src) return;
-          const tracker = document.createElement('script');
-          tracker.dataset.websiteId = config.website;
-          tracker.dataset.autoTrack = 'false';
-          if (config.host) tracker.dataset.hostUrl = config.host;
-          if (config.domains) tracker.dataset.domains = config.domains;
-          tracker.onload = () => window.umami?.track(defaults => ({
-            ...defaults, url: location.origin + location.pathname, name: 'shortlink_open', data,
-          }));
-          tracker.src = config.src;
-          document.head.append(tracker);
+          // The snippet below may read the payload immediately or listen during parsing.
+          const notify = () => window.dispatchEvent(new CustomEvent('wondershine:shortlink', { detail: data }));
+          if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notify, { once: true });
+          else notify();
         };
         if (document.prerendering) document.addEventListener('prerenderingchange', visit, { once: true });
         else visit();
       })();
     </script>
-    {tracking?.script && <Fragment set:html={tracking.script} />}
+    {script && <Fragment set:html={script} />}
   </body>
 </html>

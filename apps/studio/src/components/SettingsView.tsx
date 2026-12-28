@@ -636,18 +636,6 @@ export default function SettingsView(props: Props) {
       { title: '标签', paths: ['post.tags'] },
       { title: '分类', paths: ['post.categories'] },
     ],
-    analytics: [
-      { title: 'Umami', paths: [
-        'extra.site.analytics.umami.enable', 'extra.site.analytics.umami.js',
-        'extra.site.analytics.umami.id', 'extra.site.analytics.umami.shortlink_id',
-        'extra.site.analytics.umami.remote_url', 'extra.site.analytics.umami.domain',
-        'extra.site.analytics.umami.track_external_link',
-      ] },
-      { title: '自定义统计脚本', paths: [
-        'extra.site.analytics.custom.enable', 'extra.site.analytics.custom.script',
-        'extra.site.analytics.custom.shortlinks',
-      ] },
-    ],
     geo: [{ title: 'AI 索引推荐', paths: [geoRecommendationsPath] }],
     robots: [
       {
@@ -916,6 +904,14 @@ export default function SettingsView(props: Props) {
           }
         }
         if (draft?.values && draft?.baseline && typeof draft.revision === 'string') {
+          if (initialGroup === 'analytics') {
+            // A tab opened before an upgrade may still contain retired provider fields.
+            for (const path of Object.keys(draft.values)) {
+              if (Object.hasOwn(result.values, path)) continue;
+              delete draft.values[path];
+              delete draft.baseline[path];
+            }
+          }
           if (initialGroup === 'promotion') {
             // A restored tab can still contain settings from before modes moved to links.
             draft.values.shortlinks = promotionSettings(draft.values.shortlinks);
@@ -1889,14 +1885,12 @@ export default function SettingsView(props: Props) {
                         </Fragment>
                       );
                     })}
-                  {initialGroup === 'analytics' && section.fields.some(field => field.path === 'extra.site.analytics.umami.enable') &&
-                    snapshot.values['extra.site.analytics.umami.enable'] === true && (
-                      <div className="full-width small" role="status">
-                        {!String(snapshot.values['extra.site.analytics.umami.js'] || '').trim() &&
-                          <p>{t('Umami 还缺少脚本地址。')}</p>}
-                        {!String(snapshot.values['extra.site.analytics.umami.id'] || '').trim() &&
-                          <p>{t('网页统计需要网站 ID。短链可单独填写短链网站 ID。')}</p>}
-                      </div>
+                  {initialGroup === 'analytics' && props.onNavigate && (
+                    <div className="row">
+                      <Action tone="quiet" className="text-button" icon="arrow" onClick={() => props.onNavigate?.('promotion')}>
+                        {t('跳转与统计')}
+                      </Action>
+                    </div>
                   )}
                   {initialGroup === 'theme' && section.title === '主题版本' ? themeUpdateControls() : null}
                   {section.title === threadTitleGroup.title || section.title === subscriptionFeedGroup.title ? (

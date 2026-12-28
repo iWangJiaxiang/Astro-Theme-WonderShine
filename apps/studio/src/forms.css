@@ -132,6 +132,7 @@
 .theme-version-result { padding: 8px 12px; border-inline-start: 2px solid var(--studio-line); font-size: 13px; overflow-wrap: anywhere; }
 .theme-update-controls p { margin: 4px 0 0; }
 .settings-card .field { gap: 7px 12px; }
+.settings-page[data-settings-group=analytics] .settings-grid { grid-template-columns: minmax(0, 1fr); }
 .settings-page[data-settings-group=site] .settings-grid > .field-stacked { grid-column: auto; }
 .settings-page[data-settings-group=site] .settings-grid > .field-stacked:last-child { grid-column: 1 / -1; }
 .embedded-settings > .page-heading:empty { display: none; }

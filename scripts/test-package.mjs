@@ -58,7 +58,16 @@ try {
  const threadPath = 'threads/11111111-2222-4333-8444-555555555555/';
  const threads = path.join(site, 'content', threadPath);
  await rm(threads, { recursive: true });
- // One campaign exercises both deployment modes without any analytics credentials.
+ // Retired providers cannot enable analytics or delay a redirect on an upgraded site.
+ await appendFile(path.join(site, 'config.toml'), `
+[extra.site.analytics.umami]
+enable = true
+js = "/unused-tracker.js"
+id = "inactive"
+[extra.site.analytics.clarity]
+enable = true
+id = "legacy"
+`);
  await appendFile(path.join(site, 'data.toml'), `
 [shortlinks]
 track_opens = true
@@ -75,7 +84,7 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
  assert.doesNotMatch(fallback, /data-event=|data-website=/);
  const landing = await readFile(path.join(site, 'dist/articles/welcome/index.html'), 'utf8');
  assert.match(landing, /window\.wondershineCampaign/);
- assert.doesNotMatch(landing, /data-umami-src=/);
+ assert.doesNotMatch(landing, /data-analytics-events|unused-tracker\.js|clarity\.ms/);
  // The same check must fail on a missing fragment and identify its source.
  await appendFile(path.join(site, 'dist/index.html'), '<a href="/#missing-cli-anchor">broken</a>');
  const invalid = spawnSync('npm', ['run', 'check:site'], { cwd: site, encoding: 'utf8', timeout: 60000 });
@@ -330,18 +339,18 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
    assert.ok(!paths.includes('/zh-CN/'));
  } });
  assert.doesNotMatch(await (await request('/' + threadPath)).text(), /Earlier article/);
- // Switching to a custom tracker works on the same publication host with Umami explicitly off.
+ // The custom snippet is the only script activated alongside the old settings.
  await appendFile(path.join(site, 'config.toml'), `
-[extra.site.analytics.umami]
-enable = false
-js = "/unused-tracker.js"
-id = "inactive"
 [extra.site.analytics.custom]
 enable = true
 shortlinks = true
 script = '<script src="/local-stats.js" defer></script>'
 `);
  await publishSite(options);
+ const trackedArticle = await (await request('/' + threadPath)).text();
+ assert.match(trackedArticle, /src="\/local-stats\.js"/);
+ assert.match(trackedArticle, /data-analytics-events/);
+ assert.doesNotMatch(trackedArticle, /unused-tracker\.js|clarity\.ms/);
  const tracked = await request('/s/app/wx/qr/?id=456&ref=test');
  assert.equal(tracked.status, 200);
  assert.equal(tracked.headers.get('cache-control'), 'no-store');

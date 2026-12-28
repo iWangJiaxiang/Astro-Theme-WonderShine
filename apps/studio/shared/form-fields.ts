@@ -1,4 +1,5 @@
 import { isChannelUrl } from '../../../packages/theme/src/lib/subscription-channels.js';
+import { trackingScript } from '../../../packages/theme/src/lib/tracking-script.js';
 import { dateParts, normalizedDate } from '../../../packages/theme/src/lib/date-parts.js';
 import { defaultTimeZone as defaultSiteTimeZone } from '../../../packages/theme/src/lib/date-display.js';
 import type { Choice } from './choices.js';
@@ -52,6 +53,13 @@ export function entryAddressError(value: unknown, menu: boolean) {
 
 export function settingsFieldErrors(path: string, value: Json, previous: unknown): Record<string, string> {
   const errors: Record<string, string> = {};
+  if (path === 'extra.site.analytics.custom.script') {
+    try {
+      trackingScript(String(value));
+    } catch (error) {
+      errors[path] = error instanceof Error ? error.message : '请仅粘贴完整的 script 标签';
+    }
+  }
   if ((path === 'post.tags' || path === 'post.categories') && Array.isArray(value)) {
     const seen = new Set<string>();
     value.forEach((row, index) => {

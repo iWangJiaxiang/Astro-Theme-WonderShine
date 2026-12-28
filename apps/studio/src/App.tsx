@@ -38,7 +38,15 @@ import {
   ThreadDetail,
   ViewTransition,
 } from './components';
-import { deploymentSection, menuRoot, navigation, primaryNavigation, studioMenuGroups, type MenuSection } from './components/design/navigation';
+import {
+  deploymentSection,
+  menuRoot,
+  navigation,
+  primaryNavigation,
+  promotionTrackingSection,
+  studioMenuGroups,
+  type MenuSection,
+} from './components/design/navigation';
 import { NavigationGitSync, NavigationRefresh, PageActionHost, RefreshHost, type GitSyncAction } from './navigation-refresh';
 import { LegacyRecovery } from '../platform/LegacyRecovery';
 import { scopeThreadDrafts } from './thread-session';
@@ -712,6 +720,12 @@ function App(props: Props) {
       viewportPosition.dispose();
     };
   }, [viewportPosition]);
+
+  let settingsDestination = 'social';
+  if (view === 'promotion') settingsDestination = 'analytics';
+  if (view === 'analytics') settingsDestination = 'promotion';
+  const canOpenRelatedSettings = data?.groups.some(group => group.id === settingsDestination);
+
   function navigationGroups(more: boolean) {
     return (
       <div className={more ? 'more-groups' : 'sidebar-navigation'}>
@@ -1307,7 +1321,7 @@ function App(props: Props) {
                         ) : supportsLanguageSettings(view) ? (
                           <LocalizedSettings
                             onBackAction={setLocalBack}
-                            onNavigate={data?.groups.some(group => group.id === 'social')
+                            onNavigate={canOpenRelatedSettings
                               ? (group, field) => navigate(group, false, field) : undefined}
                             focusField={settingsFocus}
                             key={view}
@@ -1322,7 +1336,9 @@ function App(props: Props) {
                         ) : (
                           <SettingsView
                             onBackAction={setLocalBack}
-                            onNavigate={data?.groups.some(group => group.id === 'social') ? group => navigate(group) : undefined}
+                            onNavigate={canOpenRelatedSettings
+                              ? group => navigate(group, false, '', group === 'promotion' ? promotionTrackingSection : undefined)
+                              : undefined}
                             key={view}
                             group={view}
                             onExit={() => navigate('home')}
