@@ -9,9 +9,9 @@
   "checks": [
     {
       "area": "ci",
-      "checked_at": "2026-12-26",
-      "result": "#154 (8c8eb8d, Studio run 51892065011 success) supersedes #152 and #136 via 1100ef1 and #141 via 1100ef1/690dd18. Main CI is not evidence of exercising the timeout or cleanup failure paths. No duplicate fixes or approval reminders needed.",
-      "follow_up": "Leave draft closure to maintainers. Check Apple processing for iOS 1.0.0 (50) before any retry; job 160201914299 timed out after upload."
+      "checked_at": "2026-12-28",
+      "result": "#154 supersedes #152, #136 and #141. Main 97ad31e run 52330626492 job 161849071481 preserved both failures: adb push timed out staging the wrong-signer APK before INVALID_APK assertion, then emulator missing during cleanup. Not an accessibility assertion failure.",
+      "follow_up": "Check next Android upgrade run for recurrence (custom/android, no publishing). Before reupload check App Store Connect for macOS 1.0.0 (35), job 161855461477, and iOS 1.0.0 (50), job 160201914299. Leave duplicate draft closure to maintainers."
     }
   ],
   "completed_actions": [],
