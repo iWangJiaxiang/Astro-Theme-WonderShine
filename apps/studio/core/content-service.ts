@@ -417,7 +417,9 @@ export class ContentService {
       : effectiveChanges;
     let text = updateDocument(base, documentChanges, body);
     const { metadata, header, start, end } = splitDocument(text);
-    if (!isThread && (typeof metadata.title !== 'string' || !metadata.title.trim())) throw new StudioError(400, '请填写标题');
+    if (!isThread && !isTopic && (typeof metadata.title !== 'string' || !metadata.title.trim())) {
+      throw new StudioError(400, '请填写标题');
+    }
     let articleDate: string | undefined;
     let articlePath: string | undefined;
     let routes: Awaited<ReturnType<typeof articleRoutes>> | undefined;

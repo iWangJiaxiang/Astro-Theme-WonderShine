@@ -94,6 +94,7 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
       type="button"
       className="primary save-button-main"
       aria-label={busy ? undefined : label}
+      data-compact-label={label && !busy ? t(saveModeLabel[mode]) : undefined}
       hidden={hideSave}
       disabled={disabled || busy}
       onClick={() => {
@@ -102,7 +103,6 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
     >
       <span className="save-icon"><Icon name={busy ? 'sync' : 'save'} size={17} /></span>
       <span className="save-label">{busy ? t('正在保存…') : label || t(saveModeLabel[mode])}</span>
-      {label && !busy && <span className="save-label-compact" aria-hidden="true">{t(saveModeLabel[mode])}</span>}
     </Action>
     {showModes && (
       <Action

@@ -514,7 +514,9 @@ window.mountedSafety = {
   same() { need(remembered.every((n, i) => n.isConnected && n === document.querySelector(['[data-settings-group]', '[data-settings-group] input[name="title"]', '.settings-save-actions .save-button-main'][i])), 'identity'); },
   checkSaveAdopted() {
     const value = model();
-    need(caseID === 2 && value.revision === 'settings-r2' && value.dirty && !value.busy && !value.unknown && !value.error && !value.branchPending && !value.savedBranch && value.message === 'Synthetic saved', 'adoption');
+    need(caseID === 2 && value.revision === 'settings-r2' && value.dirty && !value.busy && !value.unknown && !value.error && !value.branchPending && !value.savedBranch, 'adoption');
+    // Only the submitted snapshot was saved. The later edits still need saving.
+    need(value.message === '上次修改已写入，当前更改仍待保存。', 'adoption');
     need(notifications.filter(n => n.kind === 'saved').length === 2, 'adoption');
   },
   capturePortal(kind) {
