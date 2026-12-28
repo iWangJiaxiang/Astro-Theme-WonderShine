@@ -15,6 +15,7 @@ type Props = {
   value: Json | undefined;
   items: ArticleSummary[];
   language: string;
+  timeZone?: string;
   disabled?: boolean;
   compact?: boolean;
 };
@@ -295,7 +296,7 @@ export default function ArticleReferences(props: Props) {
                               <strong>{item.title}</strong>
                               <small>
                                 {linkedArticles.has(key(item)) ? t('已添加此引用') + ' ' : ''}
-                                {languageName(item.lang)} <ContentStatus item={item} />
+                                {languageName(item.lang)} <ContentStatus timeZone={props.timeZone} item={item} />
                                 {item.lang !== props.language ? (
                                   <Fragment>
                                     {' '}

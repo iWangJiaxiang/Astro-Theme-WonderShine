@@ -1,3 +1,4 @@
+import { isScheduledContent } from './thread-detail';
 import { displayTitle, isLibraryItem, sortLibrary } from '../shared/library';
 import { contentLanguageSuffix } from '../shared/translation';
 import type { ArticleSummary, ContentLanguages } from '../shared/types';
@@ -30,11 +31,15 @@ export function matchesLibraryItem(
   query: string,
   status: string,
   labels: string[] = [],
+  timeZone?: string,
 ) {
   if (status === 'invalid' && !item.error) return false;
   if (status === 'group' && (item.error || item.render !== false)) return false;
   if (status === 'draft' && (item.error || item.render === false || !item.draft)) return false;
-  if (status === 'published' && (item.error || item.render === false || item.draft)) return false;
+  if (status === 'parentDraft' && (!item.parentDraft || item.error || item.render === false || item.draft)) return false;
+  if (status === 'disabled' && (!item.activityDisabled || item.draft || item.error || item.render === false || item.parentDraft)) return false;
+  if (status === 'scheduled' && !isScheduledContent(item, timeZone)) return false;
+  if (status === 'published' && (item.error || item.render === false || item.draft || item.parentDraft || item.activityDisabled || isScheduledContent(item, timeZone))) return false;
   if (!query) return true;
   const fields = [item.title, item.description, item.path, ...item.tags, ...item.categories, ...labels];
   return fields.some((field) => field?.toLowerCase().includes(query));

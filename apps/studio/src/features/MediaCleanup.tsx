@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatBytes, type MediaItem, type MediaListing, type UnusedMedia } from '../../shared/media';
+import { formatBytes, mediaChanged, type MediaItem, type MediaListing, type UnusedMedia } from '../../shared/media';
 import type { MediaReview } from '../../shared/publication';
-import { api, apiTransportGeneration, errorMessage, identityEpoch } from '../api';
+import { api, ApiError, apiTransportGeneration, errorMessage, identityEpoch } from '../api';
 import { Action, ErrorNotice, LibraryPagination, SelectionField, TaskHeader, Toast, useStudioPrompt } from '../components';
 import { Slider } from './cover/Inspector';
 import MediaPreviewImage from '../components/MediaPreviewImage';
@@ -13,15 +13,22 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
   const { prompt, showPrompt } = useStudioPrompt();
   const [result, setResult] = useState<MediaListing & { localOnly: boolean; canEdit: boolean }>();
   const [outcomes, setOutcomes] = useState(new Map<string, Message>());
+  const [stale, setStale] = useState(new Set<string>());
+  const rescan = useRef<HTMLButtonElement>(null);
+  const previousStaleCount = useRef(0);
+  const [severity, setSeverity] = useState<'success' | 'info' | 'error'>('success');
   const [mode, setMode] = useState('lossless');
   const [preset, setPreset] = useState(75);
   const [customQuality, setCustomQuality] = useState(80);
   const quality = mode === 'lossless' ? undefined : mode === 'custom' ? customQuality : preset;
   const [progress, setProgress] = useState(0);
+  const fingerprints = useRef(new Map<string, string>());
   const [selected, setSelected] = useState(new Set<string>());
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
-  const [busy, setBusy] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const busy = working || reviewing;
   const [problem, setProblem] = useState<Message>('');
   const [notice, setNotice] = useState<Message>('');
   const mounted = useRef(false);
@@ -33,16 +40,33 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
     return () => { mounted.current = false; };
   }, []);
 
+  useEffect(() => {
+    if (busy) return;
+    const changed = stale.size > previousStaleCount.current;
+    previousStaleCount.current = stale.size;
+    if (!changed) return;
+    // The browser blurs a newly disabled checkbox on the next frame.
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement !== document.body && !document.activeElement?.matches(':disabled')) return;
+      rescan.current?.focus({ preventScroll: true });
+      rescan.current?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [stale, busy]);
+
   function current() {
     return mounted.current && owner === identityEpoch.value && transport === apiTransportGeneration.value;
   }
 
   async function analyze() {
-    setBusy(true);
+    setWorking(true);
     setProblem('');
     setNotice('');
     setResult(undefined);
+    fingerprints.current.clear();
     setOutcomes(new Map());
+    setStale(new Set());
+    setSeverity('success');
     setPage(1);
     setSelected(new Set());
     try {
@@ -51,7 +75,7 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
         if (current()) {
           invalidateMediaImages();
           const items = [...listing.items].sort((first, second) =>
-            Number(selectable(second)) - Number(selectable(first)) || second.size - first.size,
+            Number(supported(second)) - Number(supported(first)) || second.size - first.size,
           );
           setResult({ ...listing, items, localOnly: listing.localChanges, canEdit: true });
         }
@@ -67,7 +91,7 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
     } catch (error) {
       setProblem(errorMessage(error));
     } finally {
-      setBusy(false);
+      setWorking(false);
     }
   }
 
@@ -86,15 +110,16 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
 
   async function optimizeSelection() {
     if (!result || !current()) return;
-    setBusy(true);
+    setWorking(true);
     setProblem('');
     setNotice('');
     let saved = 0;
     let optimized = 0;
     let failed = 0;
     let processed = 0;
-    const sizes = new Map<string, number>();
+    const replacements = new Map<string, MediaItem>();
     const outcomes = new Map<string, Message>();
+    const outdated = new Set(stale);
     try {
       for (const item of items) {
         if (!current()) return;
@@ -102,13 +127,16 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
         processed++;
         setProgress(processed);
         try {
-          const response = await api<{ size: number; refreshRequired?: boolean }>('/media/optimize', 'POST', {
-            path: item.path, size: item.size, quality,
+          const response = await api<{ size: number; fingerprint?: string; refreshRequired?: boolean }>('/media/optimize', 'POST', {
+            path: item.path, size: item.size, quality, fingerprint: fingerprints.current.get(item.path),
           });
           if (response.size < item.size) {
             saved += item.size - response.size;
             optimized++;
-            sizes.set(item.path, response.size);
+            replacements.set(item.path, {
+              ...item, size: response.size,
+              sourceVersion: response.fingerprint ? 'sha256:' + response.fingerprint : undefined,
+            });
             outcomes.set(item.path, { key: '节省 {size}', params: { size: formatBytes(item.size - response.size) } });
           } else {
             outcomes.set(item.path, '已是较小版本，保留原图');
@@ -119,6 +147,7 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
           }
         } catch (error) {
           failed++;
+          if (error instanceof ApiError && error.status === 409) outdated.add(item.path);
           outcomes.set(item.path, errorMessage(error));
         }
       }
@@ -127,15 +156,22 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
         if (optimized) {
           invalidateMediaListing();
           invalidateMediaImages();
-          setResult({ ...result, items: items.map(item => ({ ...item, size: sizes.get(item.path) ?? item.size })) });
+          setResult({ ...result, items: items.map(item => replacements.get(item.path) ?? item) });
         }
         setNotice({ key: '已优化 {count} 张，节省 {size}，未变小 {same} 张，失败 {failed} 张', params: {
           count: optimized, size: formatBytes(saved), same: processed - optimized - failed, failed,
         } });
+        const skipped = selected.size - processed;
+        if (failed > 0 && failed === processed) setSeverity('error');
+        else if (failed || skipped) setSeverity('info');
+        else setSeverity('success');
+        fingerprints.current.clear();
+        setStale(outdated);
+        if (skipped) setProblem({ key: '本机内容待刷新，剩余 {count} 张未处理。', params: { count: skipped } });
         setOutcomes(outcomes);
         setSelected(new Set());
         setProgress(0);
-        setBusy(false);
+        setWorking(false);
       }
     }
   }
@@ -144,13 +180,25 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
     if (!result || !selected.size || busy) return;
     setProblem('');
     setNotice('');
-    setBusy(true);
+    setWorking(true);
     try {
       const { privateReferences } = await import('../media-references');
       const reviews: MediaReview[] = [];
+      const scanned = new Map(items.map(item => [item.path, item]));
       for (const path of selected) {
         if (!current()) return;
         const review = await api<MediaReview>('/media/references', 'POST', { path });
+        if (!current()) return;
+        const item = scanned.get(path);
+        if (!item || mediaChanged(item, review)) {
+          setStale(previous => new Set([...previous, path]));
+          setSelected(previous => {
+            const next = new Set(previous);
+            next.delete(path);
+            return next;
+          });
+          return;
+        }
         if (review.references.length || privateReferences(path).length) {
           setProblem('这张照片仍在使用，请先移除引用');
           return;
@@ -169,12 +217,12 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
     } catch (error) {
       setProblem(errorMessage(error));
     } finally {
-      setBusy(false);
+      setWorking(false);
     }
   }
 
   async function remove(reviews: MediaReview[]) {
-    setBusy(true);
+    setWorking(true);
     const removed = new Set<string>();
     try {
       const { privateReferences } = await import('../media-references');
@@ -204,27 +252,61 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
         setNotice({ key: '已处理 {count} 张图片', params: { count: removed.size } });
       }
       setSelected(new Set());
-      setBusy(false);
+      setWorking(false);
     }
   }
 
   const items = result?.items ?? [];
   const currentPage = Math.min(page, Math.max(1, Math.ceil(items.length / pageSize)));
   const pageItems = items.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  function supported(item: MediaItem) {
+    return !item.unavailable && ['image/png', 'image/jpeg'].includes(item.mime);
+  }
   function selectable(item: MediaItem) {
-    return !optimize || (!item.unavailable && ['image/png', 'image/jpeg'].includes(item.mime));
+    return !stale.has(item.path) && (!optimize || supported(item));
   }
   const available = pageItems.filter(selectable);
   const pageSelected = available.length > 0 && available.every(item => selected.has(item.path));
   const selectedSize = items.reduce((size, item) => selected.has(item.path) ? size + item.size : size, 0);
 
-  function togglePage() {
+  async function selectPhotos(photos: MediaItem[], checked: boolean) {
+    if (busy) return;
     const next = new Set(selected);
-    for (const item of available) {
-      if (pageSelected) next.delete(item.path);
-      else next.add(item.path);
+    if (!checked || !optimize) {
+      for (const item of photos) {
+        if (checked) next.add(item.path);
+        else {
+          next.delete(item.path);
+          fingerprints.current.delete(item.path);
+        }
+      }
+      setSelected(next);
+      return;
     }
-    setSelected(next);
+    // Pin the selected version before opening the prompt, without reading the whole library.
+    setReviewing(true);
+    setProblem('');
+    try {
+      for (const item of photos) {
+        if (next.has(item.path)) continue;
+        try {
+          const review = await api<{ fingerprint: string; sourceVersion?: string }>('/media/optimize/review', 'POST', { path: item.path });
+          if (!current()) return;
+          if (mediaChanged(item, review)) {
+            setStale(previous => new Set([...previous, item.path]));
+            continue;
+          }
+          fingerprints.current.set(item.path, review.fingerprint);
+          next.add(item.path);
+        } catch (error) {
+          if (!current()) return;
+          setProblem(errorMessage(error));
+        }
+      }
+      setSelected(next);
+    } finally {
+      if (current()) setReviewing(false);
+    }
   }
 
   return (
@@ -268,7 +350,8 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
       ) : <p>{t('检查站点内容、配置、友链和本机草稿。请确认外部链接、自定义代码和其他设备的草稿未使用所选图片。')}</p>}
       {problem && <ErrorNotice source="MediaCleanup" message={problem} />}
       {progress > 0 && <p role="status">{t('正在压缩 {current}/{total}', { current: progress, total: selected.size })}</p>}
-      {notice && <Toast inline>{t(notice)}</Toast>}
+      {notice && <Toast inline severity={severity} persistent={severity !== 'success'}>{t(notice)}</Toast>}
+      {stale.size > 0 && <Action ref={rescan} disabled={busy} onClick={analyze}>{t('照片已变化，重新扫描照片')}</Action>}
       {result && <>
         {result.truncated && <Toast inline severity="info">{t('媒体库过大，仅显示部分扫描结果。')}</Toast>}
         <div className={optimize ? 'photo-toolbar' : undefined}>
@@ -280,7 +363,7 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
           </p>
           {items.length > 0 && (result.canEdit ? (
             <div className="row">
-              <Action disabled={busy || !available.length} onClick={togglePage}>
+              <Action disabled={working || !available.length} aria-disabled={reviewing || undefined} onClick={() => void selectPhotos(available, !pageSelected)}>
                 {t(pageSelected ? '取消本页全选' : '全选本页')}
               </Action>
               <Action tone={optimize ? 'primary' : 'danger'} disabled={busy || !selected.size}
@@ -292,24 +375,21 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
             </div>
           ) : <p>{t('当前工作区不支持删除图片')}</p>)}
         </div>
-        <div className="media-grid">
+        <div className="media-grid" aria-busy={reviewing}>
           {pageItems.map(item => (
             <label key={item.path} className={selected.has(item.path) ? 'media-card selected' : 'media-card'}>
               {item.unavailable ? <span className="media-thumbnail">{t('暂时无法预览')}</span> : <Thumbnail item={item} />}
               <span className="photo-select">
-                <input type="checkbox" aria-label={item.path} disabled={busy || !result.canEdit || !selectable(item)} checked={selected.has(item.path)}
-                  onChange={event => {
-                    const next = new Set(selected);
-                    if (event.target.checked) next.add(item.path);
-                    else next.delete(item.path);
-                    setSelected(next);
-                  }} />
+                <input type="checkbox" aria-label={item.path} aria-disabled={reviewing || undefined}
+                  disabled={working || !result.canEdit || !selectable(item)} checked={selected.has(item.path)}
+                  onChange={event => void selectPhotos([item], event.target.checked)} />
                 <span>{item.name}</span>
               </span>
               <small className="muted">{item.directory}</small>
-              <small className="media-size">{formatBytes(item.size)}</small>
-              {optimize && !selectable(item) && <small>{t(item.unavailable || '暂不支持此格式')}</small>}
-              {outcomes.has(item.path) && <small>{t(outcomes.get(item.path))}</small>}
+              {!stale.has(item.path) && <small className="media-size">{formatBytes(item.size)}</small>}
+              {optimize && !stale.has(item.path) && !selectable(item) && <small>{t(item.unavailable || '暂不支持此格式')}</small>}
+              {stale.has(item.path) && <small>{t('照片已变化，请重新检查')}</small>}
+              {!stale.has(item.path) && outcomes.has(item.path) && <small>{t(outcomes.get(item.path))}</small>}
             </label>
           ))}
         </div>

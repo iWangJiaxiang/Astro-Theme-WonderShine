@@ -1,4 +1,4 @@
-import { managePhoto, optimizePhoto } from '../core/photo-actions.js';
+import { managePhoto, optimizePhoto, reviewOptimization } from '../core/photo-actions.js';
 import { importMedia } from '../core/media-import.js';
 import { downloadImage } from './media-download.js';
 import { publishThread } from '../core/publication.js';
@@ -301,6 +301,10 @@ export function createApp(options: AppOptions) {
   });
   app.post('/api/media/manage', async c =>
     c.json(await managePhoto(options.repository, await c.req.json(), c.get('session').csrf, mediaLimit)));
+  app.post('/api/media/optimize/review', async c => {
+    const { path } = await c.req.json();
+    return c.json(await reviewOptimization(options.repository, path, mediaLimit));
+  });
   app.post('/api/media/optimize', async c =>
     c.json(await optimizePhoto(options.repository, await c.req.json(), mediaLimit)));
   app.post('/api/media/delete', async c => {

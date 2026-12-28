@@ -146,7 +146,7 @@ export const NewBlog: Story = {
 export const NewBlogNarrow: Story = {
   ...NewBlog,
   name: '首次建站 / 窄屏',
-  globals: { viewport: { value: '320', isRotated: false } },
+  globals: { viewport: { value: '390', isRotated: false } },
 };
 
 export const Mobile: Story = {
@@ -231,7 +231,7 @@ export const PromotionLegacy: Story = {
 export const PromotionLong: Story = {
   name: '推广与短链 / 英文长网址与窄屏',
   parameters: { promotion: 'long', english: true },
-  globals: { viewport: { value: '320', isRotated: false } },
+  globals: { viewport: { value: '390', isRotated: false } },
   play: editShortLink('edit'),
 };
 

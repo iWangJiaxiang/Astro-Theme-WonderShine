@@ -100,7 +100,7 @@ export const Promotion: Story = {
 export const PromotionNarrow: Story = {
   ...Promotion,
   name: '文章 / 窄屏推广链接',
-  globals: { viewport: { value: '320', isRotated: false } },
+  globals: { viewport: { value: '390', isRotated: false } },
 };
 
 export const PromotionFailure: Story = {
@@ -115,7 +115,7 @@ export const Cover: Story = {
 };
 export const NarrowCover: Story = {
   name: '封面生成 / 窄屏图层编辑',
-  render: () => <div style={{ maxWidth: 320 }}><CoverGenerator /></div>,
+  render: () => <div style={{ maxWidth: 390 }}><CoverGenerator /></div>,
 };
 export const CoverError: Story = {
   name: '封面生成 / 上传失败与恢复',
@@ -226,7 +226,7 @@ export const LongArticleBody: Story = {
 export const MobileWriting: Story = {
   name: '手机写作 / 长文与格式工具栏',
   render: () => <LongArticle />,
-  globals: { viewport: { value: '320', isRotated: false } },
+  globals: { viewport: { value: '390', isRotated: false } },
 };
 export const Article = documentStory('article', '文章 / 正文与属性');
 export const QuickThread: Story = {
@@ -237,7 +237,7 @@ export const QuickThread: Story = {
 export const MobileThread: Story = {
   name: '窄屏动态图片菜单',
   parameters: { showMedia: true, publishThread: true },
-  render: () => <div style={{ maxWidth: 320 }}><ThreadComposer /></div>,
+  render: () => <div style={{ maxWidth: 390 }}><ThreadComposer /></div>,
 };
 export const ImageUploadError: Story = {
   name: '文章图片上传失败与重试',
@@ -250,6 +250,11 @@ export const ThreadSaveError: Story = {
   render: () => <ThreadComposer />,
 };
 
+export const SavedThread: Story = {
+  name: '动态 / 重开已保存的稿件',
+  render: () => <DocumentEditor path={paths.thread} embedded />,
+  globals: { viewport: { value: '390', isRotated: false } },
+};
 export const Thread = documentStory('thread', '动态 / 独立编辑');
 export const TranslatedThread: Story = {
   name: '动态 / 译文属性与草稿话题',
@@ -259,7 +264,7 @@ export const TranslatedThread: Story = {
 export const NarrowThreadProperties: Story = {
   ...TranslatedThread,
   name: '动态 / 窄屏译文属性',
-  globals: { viewport: { value: '320', isRotated: false } },
+  globals: { viewport: { value: '390', isRotated: false } },
 };
 export const ThreadPropertiesError: Story = {
   ...TranslatedThread,
@@ -275,7 +280,7 @@ export const TranslationDependencies: Story = {
 export const NarrowTranslation: Story = {
   ...TranslationDependencies,
   name: '动态 / 窄屏翻译长词条',
-  globals: { viewport: { value: '320', isRotated: false } },
+  globals: { viewport: { value: '390', isRotated: false } },
 };
 export const SlowTranslation: Story = {
   ...TranslationDependencies,
@@ -296,7 +301,7 @@ export const Subscribe = documentStory('subscribe', '订阅页 / 订阅源、链
 export const NarrowSubscribe: Story = {
   ...Subscribe,
   name: '订阅页 / 窄屏选择二维码',
-  globals: { viewport: { value: '320', isRotated: false } },
+  globals: { viewport: { value: '390', isRotated: false } },
 };
 export const SubscribeError: Story = {
   ...Subscribe,

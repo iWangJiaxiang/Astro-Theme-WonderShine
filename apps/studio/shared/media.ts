@@ -1,10 +1,22 @@
-export interface MediaItem { path: string; name: string; directory: string; mime: string; size: number; unavailable?: string }
+export interface MediaItem { path: string; name: string; directory: string; mime: string; size: number; unavailable?: string; sourceVersion?: string }
 export interface MediaListing { items: MediaItem[]; truncated: boolean; maxFileSize?: number }
 export interface UnusedMedia extends MediaListing {
   localOnly: boolean;
   canDelete: boolean;
 }
-export interface MediaFile { data: Uint8Array; mime: string }
+export interface MediaFile { data: Uint8Array; mime: string; sourceVersion?: string }
+
+// A scan records cheap file metadata. Only selected images need a content digest.
+export function fileVersion(info: { mtimeMs: number; ctimeMs: number; size: number }) {
+  return [info.size, info.mtimeMs, info.ctimeMs].join(':');
+}
+
+export function mediaChanged(item: MediaItem, review: { sourceVersion?: string; fingerprint: string }) {
+  if (!item.sourceVersion) return false;
+  if (item.sourceVersion.startsWith('sha256:')) return item.sourceVersion !== 'sha256:' + review.fingerprint;
+  return item.sourceVersion !== review.sourceVersion;
+}
+
 export interface MediaUploadResult { item: MediaItem; message: string; commit?: string }
 export const MAX_UPLOAD_SIZE = 20 * 1024 * 1024;
 // Leave room below the platform's 6 MB request/response envelope.

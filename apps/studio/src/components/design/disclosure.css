@@ -298,10 +298,19 @@ details[open] > .content-group-summary > .content-group-title,
 }
 .entry-heading .ws-action:first-child {
   min-width: 0;
+  height: auto;
+  padding-block: 8px;
+  border-radius: var(--control-radius);
   white-space: normal;
   text-align: start;
 }
 .entry-heading strong {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.45;
   overflow-wrap: anywhere;
   font-size: 16px;
 }
@@ -346,11 +355,12 @@ details[open] > .content-group-summary > .content-group-title,
   color: var(--studio-muted);
 }
 .friend-order .ws-action {
+  scroll-margin-block: 90px;
   width: 44px;
   min-height: 44px;
   padding: 0;
 }
-.grouped-list .friend-order .ws-action:disabled {
+.friend-order .ws-action:disabled {
   opacity: .35;
 }
 @container structured-list (max-width: 22rem) {

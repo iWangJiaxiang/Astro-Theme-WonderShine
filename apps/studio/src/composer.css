@@ -244,3 +244,10 @@
     overflow: hidden;
   }
 }
+
+.composer-backup + .composer-publish .save-bar-status { display: none; }
+@media (max-width: 600px) {
+  .thread-composer .composer-tools:not(:has(.composer-send)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) var(--studio-touch-target, 44px);
+  }
+}

@@ -21,7 +21,11 @@ export function umamiTracker(settings: DataRecord | undefined, scope: 'page' | '
 
 export function shortLinkTracking(site: Site) {
   if (site.data.shortlinks?.track_opens !== true) return;
-  const { umami, custom } = site.config.extra?.site?.analytics ?? {};
+  return shortLinkTrackers(site.config.extra?.site?.analytics);
+}
+
+export function shortLinkTrackers(analytics: DataRecord | undefined) {
+  const { umami, custom } = analytics ?? {};
   const tracker = umamiTracker(umami, 'shortlink');
   const script = custom?.enable === true && custom.shortlinks === true ? text(custom.script) : '';
   if (!tracker && !script) return;

@@ -119,7 +119,7 @@ export default function ContentLibrary(props: Props) {
         if (props.kind === 'collection')
           labels.push(...sectionTrail(item.path, languageItems).map(displayTitle));
       }
-      return matchesLibraryItem(item, query, status, labels);
+      return matchesLibraryItem(item, query, status, labels, languages?.timezone);
     });
     return orderLibrary(matches, props.kind, sort);
   })();
@@ -364,6 +364,7 @@ export default function ContentLibrary(props: Props) {
           <LibraryRow
             key={item.path}
             item={item}
+            timeZone={languages?.timezone}
             title={displayTitle(item)}
             metadata={metadata(item)}
             cover={props.kind === 'article' ? articleCover(item) : null}

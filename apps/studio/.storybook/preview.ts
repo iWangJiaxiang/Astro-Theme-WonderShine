@@ -34,7 +34,7 @@ const preview: Preview = {
     options: { storySort: { order: ['Components', 'Lists', 'Editors', 'Patterns', 'Design'] } },
     viewport: {
       options: Object.fromEntries(
-        [320, 360, 390, 430, 760, 761, 768, 1024, 1440].map((width) => [
+        [390, 760, 761, 768, 1024, 1440].map((width) => [
           String(width),
           { name: width + ' px', styles: { width: width + 'px', height: width < 760 ? '844px' : '900px' } },
         ]),

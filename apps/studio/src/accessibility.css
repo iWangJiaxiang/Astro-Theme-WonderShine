@@ -318,3 +318,23 @@ dialog.reauth-backdrop[open] {
   max-width: none;
   height: 100%;
 }
+
+.selection-field-panel :is(.card-heading, .selection-footer) .ws-action {
+  flex: none;
+  white-space: nowrap;
+}
+.selection-field-panel .card-heading h2 { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .selection-field-panel .selection-footer:has(.pending-choice-label) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .selection-field-panel .selection-footer .pending-choice-label {
+    flex-basis: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-height: 4lh;
+    overflow: auto;
+  }
+}

@@ -272,6 +272,9 @@ function exampleTransport(example: StudioExample, images: Map<string, string>): 
       uploads.push(item);
       return Response.json({ item });
     }
+    if (options.method === 'POST' && url.pathname === '/media/optimize/review') {
+      return Response.json({ fingerprint: 'demo' });
+    }
     if (options.method === 'POST' && url.pathname === '/media/optimize') {
       const { size } = JSON.parse(String(options.body));
       return Response.json({ size: Math.floor(size * 0.85) });

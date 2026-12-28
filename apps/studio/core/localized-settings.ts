@@ -14,7 +14,7 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
   const base = await repository.read(schema.file);
   const baseData = parseFile(base);
   const fields = schema.id === 'social' ? [...schema.fields, ...socialLabelFields(baseData)] : schema.fields;
-  const needsConfig = language || schema.id === 'geo';
+  const needsConfig = language || schema.id === 'geo' || schema.id === 'promotion';
   const config = needsConfig ? schema.file === 'config.toml' ? base : await repository.read('config.toml') : null;
   const siteConfig = parseFile(config);
   const languages = threadLanguages(siteConfig);

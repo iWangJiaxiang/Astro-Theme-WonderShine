@@ -1,5 +1,21 @@
 import { activeOverlay } from './mobile-back';
-type Position = { x: number; y: number; focus: HTMLElement | null };
+type Position = {
+  x: number;
+  y: number;
+  focus: HTMLElement | null;
+  row?: { path: string; index: number; action: string };
+};
+
+function restoredControl(main: HTMLElement, saved?: Position) {
+  if (saved?.focus?.isConnected && !saved.focus.closest('[inert]')) return saved.focus;
+  if (!saved?.row) return;
+  const { path, index, action } = saved.row;
+  const rows = Array.from(main.querySelectorAll<HTMLElement>('.library-row .content-row[data-path]'));
+  const item = rows.find(button => button.dataset.path === path);
+  if (!item) return rows[Math.min(index, rows.length - 1)];
+  const control = item.closest('.library-row')?.querySelector<HTMLElement>(action);
+  return control?.getClientRects().length ? control : item;
+}
 
 /** Keep viewport context in memory only; never put editor data into history/URLs. */
 export function navigationPosition() {
@@ -10,7 +26,16 @@ export function navigationPosition() {
       // Viewport memory is small and bounded even in long editing sessions. The
       // page being left always becomes the newest entry before opening another.
       positions.delete(key);
-      positions.set(key, { x: window.scrollX, y: window.scrollY, focus: document.activeElement instanceof HTMLElement ? document.activeElement : null });
+      const focus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const position: Position = { x: window.scrollX, y: window.scrollY, focus };
+      const row = focus?.closest('.library-row')?.querySelector<HTMLElement>('.content-row[data-path]');
+      if (row?.dataset.path) {
+        const rows = Array.from(document.querySelectorAll('.main-content .library-row .content-row[data-path]'));
+        const action = focus?.matches('.section-edit') ? '.section-edit' : focus?.matches('.list-open') ? '.list-open' : '.content-row';
+        position.row = { path: row.dataset.path, index: rows.indexOf(row), action };
+        position.focus = null;
+      }
+      positions.set(key, position);
       if (positions.size > 64) positions.delete(positions.keys().next().value!);
     },
     enter(key: string, restore = false) {
@@ -39,14 +64,20 @@ export function navigationPosition() {
         const heading = main?.querySelector<HTMLElement>('h1');
         // Controllers mount after commit; async settings/editor headings arrive
         // later still. Wait for the destination, not a loading skeleton.
-        if (!heading || main?.querySelector('.loading-panel') || activeOverlay()) return;
-        if (saved && document.documentElement.scrollHeight - innerHeight + 1 < saved.y) return;
-        const target = saved?.focus?.isConnected && !saved.focus.closest('[inert]') ? saved.focus : heading;
+        if (!main || !heading || main.querySelector('.loading-panel') || activeOverlay()) return;
+        if (saved?.row && main.querySelector('.list-card[aria-busy="true"]')) return;
+        if (saved && !saved.row && document.documentElement.scrollHeight - innerHeight + 1 < saved.y) return;
+        const target = restoredControl(main, saved) ?? heading;
         // Our own heading/saved-control focus must not count as new input intent.
         stop();
         if (!target.matches('button, a[href], input, select, textarea, [tabindex]')) target.tabIndex = -1;
         target.focus({ preventScroll: true });
         window.scrollTo(saved?.x ?? 0, saved?.y ?? 0);
+        if (saved?.row && target !== heading) {
+          const rect = target.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          if (!target.contains(hit)) target.scrollIntoView({ block: 'center' });
+        }
       };
       const schedule = () => {
         if (cancelled) return;
@@ -55,7 +86,9 @@ export function navigationPosition() {
       };
       // Readiness, not elapsed time, owns restoration. Slow successful reads
       // must behave like fast ones; input/navigation/session/unmount cancel it.
-      observer.observe(document.getElementById('app') || document.body, { childList: true, subtree: true });
+      observer.observe(document.getElementById('app') || document.body, {
+        childList: true, subtree: true, attributeFilter: ['aria-busy'],
+      });
       window.addEventListener('wheel', stop, { passive: true });
       window.addEventListener('touchstart', stop, { passive: true });
       window.addEventListener('pointerdown', stop, { passive: true });

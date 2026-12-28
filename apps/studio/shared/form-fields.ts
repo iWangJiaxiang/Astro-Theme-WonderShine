@@ -1,3 +1,4 @@
+import { isChannelUrl } from '../../../packages/theme/src/lib/subscription-channels.js';
 import { dateParts, normalizedDate } from '../../../packages/theme/src/lib/date-parts.js';
 import { defaultTimeZone as defaultSiteTimeZone } from '../../../packages/theme/src/lib/date-display.js';
 import type { Choice } from './choices.js';
@@ -37,6 +38,51 @@ export const isPostReference = (path: string) => path === 'post.today_recommend.
 export const isLinkField = (path: string) =>
   !path.startsWith('shortlinks.') && /(?:^|\.)(?:href|url|link|button_url|btn_url|wechat_url|follow_url)$/.test(path);
 
+export function entryAddressError(value: unknown, menu: boolean) {
+  const address = typeof value === 'string' ? value.trim() : '';
+  if (menu && !address) return '';
+  if (!/[\s\\]/.test(address)) {
+    if (/^(?:[?#]|\.\.?\/)/.test(address)) return '';
+    if (menu && /^(?:mailto:|tel:|sms:)[^:]+$/i.test(address)) return '';
+    if (menu && !/^https?\/\//i.test(address) && !address.includes(':') && !address.startsWith('//')) return '';
+  }
+  if (isChannelUrl(address)) return '';
+  return '请检查链接协议，网站地址应以 https:// 或 http:// 开头，站内路径可使用 /。';
+}
+
+export function settingsFieldErrors(path: string, value: Json, previous: unknown): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if ((path === 'post.tags' || path === 'post.categories') && Array.isArray(value)) {
+    const seen = new Set<string>();
+    value.forEach((row, index) => {
+      const record = row && typeof row === 'object' && !Array.isArray(row);
+      const id = record ? row.id : row;
+      const key = path + '.' + index + (record ? '.id' : '');
+      if (typeof id !== 'string' || !id.trim()) errors[key] = '请填写词条 ID。';
+      else if (seen.has(id)) errors[key] = '此 ID 已被列表中的其他词条使用。';
+      else seen.add(id);
+    });
+  }
+  if (path === 'extra.equipment.btn_url' || path === 'extra.about.music' || path === 'extra.about.hobbies') {
+    const key = path === 'extra.about.music' ? 'link' : 'url';
+    const address = (entry: unknown) => entry && typeof entry === 'object' && key in entry
+      ? (entry as Record<string, unknown>)[key] : undefined;
+    const old = Array.isArray(previous) ? previous.map(address) : [];
+    function check(field: string, url: unknown) {
+      const issue = entryAddressError(url, true);
+      if (!issue) return;
+      const index = old.indexOf(url);
+      if (index >= 0) old.splice(index, 1);
+      else errors[field] = issue;
+    }
+    if (Array.isArray(value)) value.forEach((row, index) => check(path + '.' + index + '.' + key, address(row)));
+    else if (path === 'extra.about.music') {
+      if (address(value) !== address(previous)) check(path + '.link', address(value));
+    } else if (value !== previous) check(path, value);
+  }
+  return errors;
+}
+
 export function isFriendGroup(path: string): boolean {
   return /^(?:friend\.)?groups\.\d+$/.test(path);
 }
@@ -56,14 +102,14 @@ export function newItem(path: string, today: string, example?: Json): Json {
   if (path === 'shortlinks.parameters' || /^shortlinks\.links\.\d+\.parameters$/.test(path)) return { key: '', value: '' };
   if (path === 'extra.subscribe.channels') return { type: 'link', name: '', url: '' };
   if (path === 'extra.about.widget_list') return 'hello-about';
-  if (path === 'equipment.groups') return { name: '新分组', description: '', items: [] };
-  if (/^equipment\.groups\.\d+\.items$/.test(path)) return { name: '', img: '', model: '', description: '', button_title: '详情', button_url: '' };
-  if (path === 'friend.groups' || path === 'groups') return { display_name: '新分组', description: '', display_style: 'beautify', [path === 'groups' ? 'links' : 'items']: [] };
+  if (path === 'equipment.groups') return { name: '', description: '', items: [] };
+  if (/^equipment\.groups\.\d+\.items$/.test(path)) return { name: '', img: '', model: '', description: '', button_title: '', button_url: '' };
+  if (path === 'friend.groups' || path === 'groups') return { display_name: '', description: '', display_style: 'beautify', [path === 'groups' ? 'links' : 'items']: [] };
   if (/^(friend\.groups\.\d+\.items|groups\.\d+\.links)$/.test(path)) return { display_name: '', description: '', url: '', logo: '' };
   if (path === 'skill.items') return { name: '', bg_color: '#425AEF', svg_symbol_id: '' };
   if (path === 'extra.about_reward.sponsors') return { name: '', amount: 0, date: today, avatar: '' };
   if (/^extra\.sidebar\.widgets\./.test(path)) return { widget: 'recent-posts' };
-  if (path.startsWith('menu.') && !path.endsWith('menus')) return { name: '新分组', menus: [] };
+  if (path.startsWith('menu.') && !path.endsWith('menus')) return { name: '', menus: [] };
   if (path.endsWith('menus')) return { name: '', href: '/', icon: '', target: '_self' };
   if (path === 'post.tags' || path === 'post.categories') return { id: '', name: '', index: 0 };
   if (path === 'extra.about.photos') return { url: '', description: '' };

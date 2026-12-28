@@ -1,5 +1,5 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { promotionErrors, type Promotion, type ShortLink } from '../../../../packages/theme/src/lib/promotion';
+import { useId, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { genericChannel, promotionErrors, shortLinkTarget, type Promotion, type ShortLink } from '../../../../packages/theme/src/lib/promotion';
 import { fieldValidation } from '../form-context';
 import { useTranslation } from '../i18n';
 import { Action, SearchField, SwitchField, TaskRow } from './design/Controls';
@@ -13,17 +13,62 @@ type Props = {
   ref?: Ref<{ reportValidity(): boolean }>;
   settings: Promotion;
   savedLinks: number;
+  savedChannels?: Promotion['channels'];
+  trackingReady?: boolean;
+  onAnalytics?(): void;
   saving: boolean;
   address: string;
   changed: boolean;
   onChange(next: Promotion): void;
 };
 
-export default function PromotionSettings({ ref, settings, savedLinks, saving, address, changed, onChange }: Props) {
+function distributedLink(query: string, address: string, settings: Promotion) {
+  if (!/^https?:\/\//i.test(query)) return;
+  try {
+    const url = new URL(query);
+    if (url.origin !== new URL(address).origin || url.username || url.password) return;
+    const parts = url.pathname.replace(/\/$/, '').split('/');
+    if (parts[1] !== 's' || !parts[2]) return;
+    if (parts.length > 3 && parts.at(-1) === 'qr') parts.pop();
+    const [, , code, channel] = parts;
+    if (parts.length === 3 || (parts.length === 4 && settings.channels.some(item => item.code === channel))) {
+      return { code, channel: channel ?? '' };
+    }
+  } catch {
+    // Invalid URLs remain ordinary text queries.
+  }
+}
+
+// Resolve only complete, exact preview destinations. A channel can be ambiguous
+// when parameters are overridden, so never guess one from the hostname alone.
+function destinationChannels(query: string, settings: Promotion) {
+  const matches = new Map<ShortLink, string | undefined>();
+  if (!/^https?:\/\//i.test(query) || !URL.canParse(query)) return matches;
+  const url = new URL(query);
+  for (const link of settings.links) {
+    if (link.mode === 'none' || !URL.canParse(link.url)) continue;
+    const target = new URL(link.url);
+    if (url.origin !== target.origin || url.pathname !== target.pathname || target.href === url.href) continue;
+    try {
+      const channels = [genericChannel, ...settings.channels].filter(channel =>
+        shortLinkTarget(settings, link, channel, 'link').destination === url.href
+        || shortLinkTarget(settings, link, channel, 'qr').destination === url.href);
+      if (channels.length) matches.set(link, channels.length === 1 ? channels[0].code : undefined);
+    } catch {
+      // An unfinished campaign can still be found by its original URL or name.
+    }
+  }
+  return matches;
+}
+
+export default function PromotionSettings({ ref, settings, savedLinks, savedChannels, trackingReady, onAnalytics, saving, address, changed, onChange }: Props) {
   const t = useTranslation();
+  const id = useId();
+  const channelsPanel = useRef<HTMLDetailsElement>(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [selected, select] = useState(-1);
+  const previousSavedCount = useRef(savedLinks);
   const newLinkFields = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLDivElement>(null);
   const [reveal, setReveal] = useState<{ name: string }>();
@@ -69,16 +114,30 @@ export default function PromotionSettings({ ref, settings, savedLinks, saving, a
   }, [reveal]);
 
   const query = search.trim().toLowerCase();
+  const distributed = distributedLink(search.trim(), address, settings);
+  const destinations = destinationChannels(search.trim(), settings);
   const visible = settings.links.map((link, index) => ({ link, index })).filter(({ link, index }) => {
     // Edits should not close a row when its name no longer matches the search.
     if (index === selected) return true;
     if (status !== 'all' && link.enabled !== (status === 'active')) return false;
-    return !query || [link.name, link.code, link.url].some(value => value.toLowerCase().includes(query));
+    if (distributed) return link.code === distributed.code;
+    return !query || destinations.has(link) || [link.name, link.code, link.url].some(value => value.toLowerCase().includes(query));
   });
 
   useEffect(() => {
     newLinkFields.current?.querySelector('input')?.focus();
   }, [selected]);
+
+  useLayoutEffect(() => {
+    const newlySaved = selected >= previousSavedCount.current && selected < savedLinks;
+    previousSavedCount.current = savedLinks;
+    if (!newlySaved) return;
+    const frame = requestAnimationFrame(() => {
+      const preview = document.getElementById(id + '-' + selected)?.querySelector('output');
+      preview?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [id, savedLinks, selected]);
 
   function addLink() {
     let code: string;
@@ -92,6 +151,25 @@ export default function PromotionSettings({ ref, settings, savedLinks, saving, a
     setSearch('');
   }
 
+  function openChannels() {
+    const panel = channelsPanel.current;
+    if (!panel) return;
+    panel.open = true;
+    panel.querySelector('summary')?.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start' });
+  }
+
+  function toggleLink(index: number) {
+    const opening = selected !== index;
+    select(opening ? index : -1);
+    requestAnimationFrame(() => {
+      const trigger = document.getElementById(id + '-' + index)?.previousElementSibling;
+      if (!(trigger instanceof HTMLElement)) return;
+      if (!opening) trigger.focus({ preventScroll: true });
+      trigger.scrollIntoView({ block: opening ? 'start' : 'nearest' });
+    });
+  }
+
   function editLink(changes: Partial<ShortLink>) {
     const links = settings.links.map((link, index) => index === selected ? { ...link, ...changes } : link);
     onChange({ ...settings, links });
@@ -101,14 +179,17 @@ export default function PromotionSettings({ ref, settings, savedLinks, saving, a
     <div className="full-width promotion-stack" ref={form}>
       <fieldValidation.Provider value={{ errors, reveal }}>
         <div className="row">
-          <h3>{t('外站短链')} ({settings.links.length})</h3>
+          <h3>{t('外站短链')} ({query || status !== 'all' ? visible.length + '/' : ''}{settings.links.length})</h3>
           <Action tone="primary" icon="link" onClick={addLink}>{t('新建短链')}</Action>
         </div>
+        {settings.links.length > 3 && (
+          <Action className="channel-shortcut" tone="quiet" onClick={openChannels}>{t('管理投放渠道')}</Action>
+        )}
         {changed && <p role="status" className="muted small">{t('当前为预览。保存并发布博客后，新增和修改的短链才会生效。')}</p>}
         {!settings.links.length && <p className="muted small">{t('粘贴完整的 HTTPS 网址，即可为不同渠道生成短链和二维码。')}</p>}
         {settings.links.length > 0 && (
           <>
-            <SearchField label={t('搜索名称、短码或目标网址')} value={search}
+            <SearchField label={t('搜索名称、短码、短链或目标网址')} value={search}
               onChange={value => { select(-1); setSearch(value); }} />
             {(status !== 'all' || settings.links.some(link => !link.enabled)) && (
               <SelectionField name="promotion-status" label={t('短链状态')} value={status}
@@ -125,13 +206,21 @@ export default function PromotionSettings({ ref, settings, savedLinks, saving, a
         {visible.map(({ link, index }) => {
           const path = 'shortlinks.links.' + index;
           const editing = index === selected;
+          const saved = index < savedLinks;
+          const domain = URL.canParse(link.url) ? new URL(link.url).hostname : '';
+          const preview = link.enabled && !blockingField && (
+            <CampaignLinks settings={settings} address={address} link={link} initialChannel={distributed?.channel ?? destinations.get(link)} />
+          );
           return (
             <div key={index} className="promotion-item">
               <TaskRow title={link.name || t('新建短链')}
-                detail={(link.enabled ? '' : t('已停用') + '  ') + '/s/' + link.code + '/  →  ' + link.url}
-                onClick={() => select(selected === index ? -1 : index)} />
-              {editing && (
-                <div className="promotion-stack">
+                detail={[!link.enabled && t('已停用'), '/s/' + link.code + '/', domain].filter(Boolean).join('  ')}
+                expanded={editing} controls={id + '-' + index}
+                onClick={() => toggleLink(index)} />
+              <div id={id + '-' + index} hidden={!editing}>
+                {editing && <div className="promotion-stack">
+                  {saved && preview}
+                  {saved && <h4>{t('编辑短链')}</h4>}
                   <div className="promotion-fields" ref={index >= savedLinks ? newLinkFields : undefined}>
                     <FormField name={path + '.name'} label={t('名称')} value={link.name}
                       onChange={value => editLink({ name: String(value) })} />
@@ -155,14 +244,12 @@ export default function PromotionSettings({ ref, settings, savedLinks, saving, a
                     <CampaignFields path={path + '.parameters'} campaign={{ utm: link.utm, parameters: link.parameters }}
                       onChange={editLink} />
                   )}
-                  {link.enabled && !blockingField && (
-                    <CampaignLinks key={index} settings={settings} address={address} link={link} />
-                  )}
+                  {!saved && preview}
                   {blockingField && !blockingField.startsWith(path + '.') && (
                     <Action tone="quiet" onClick={() => revealField(blockingField)}>{t('查看影响此短链的配置错误')}</Action>
                   )}
                   <div className="row">
-                    <Action onClick={() => select(-1)}>{t('收起')}</Action>
+                    <Action onClick={() => toggleLink(index)}>{t('收起')}</Action>
                     {index >= savedLinks && (
                       <Action tone="quiet" disabled={saving} onClick={() => {
                         onChange({ ...settings, links: settings.links.filter((_, entry) => entry !== index) });
@@ -170,14 +257,19 @@ export default function PromotionSettings({ ref, settings, savedLinks, saving, a
                       }}>{t('移除')}</Action>
                     )}
                   </div>
-                </div>
-              )}
+                </div>}
+              </div>
             </div>
           );
         })}
-        <details className="promotion-options">
+        <details className="promotion-options" ref={channelsPanel}>
           <ContentGroupSummary>{t('渠道管理')}</ContentGroupSummary>
           <p className="muted small">{t('删除渠道或更改渠道码会使对应短链失效。渠道码使用小写字母、数字、短横线和下划线。')}</p>
+          {savedChannels?.some(old => !settings.channels.some(channel => channel.code === old.code)) && (
+            <Action tone="quiet" disabled={saving} onClick={() => onChange({ ...settings, channels: structuredClone(savedChannels) })}>
+              {t('撤销渠道修改')}
+            </Action>
+          )}
           <ValueEditor allowExtraFields={false} name="shortlinks.channels" label={t('投放渠道')} value={settings.channels}
             onChange={channels => onChange({ ...settings, channels: channels as Promotion['channels'] })} />
         </details>
@@ -194,6 +286,12 @@ export default function PromotionSettings({ ref, settings, savedLinks, saving, a
           <SwitchField label={t('启用短链打开事件')} checked={settings.track_opens}
             hint={t('默认优先 302 临时跳转。仅在启用此选项并配置可用的短链统计脚本时使用跳转页。')}
             onChange={track_opens => onChange({ ...settings, track_opens })} />
+          {settings.track_opens && trackingReady === false && (
+            <div className="row" role="status">
+              <span className="small">{t('尚无可用的短链统计。请补全 Umami 脚本地址和网站 ID，或启用适用于短链的自定义脚本。')}</span>
+              {onAnalytics && <Action tone="quiet" onClick={onAnalytics}>{t('访问统计')}</Action>}
+            </div>
+          )}
           <FormField name="shortlinks.forward" label={t('允许转发的入口参数')} value={settings.forward}
             hint={t('用逗号分隔，例如 id, ref。目标已有的值优先。静态站开启转发后使用跳转页。')}
             onChange={value => onChange({ ...settings, forward: String(value) })} />

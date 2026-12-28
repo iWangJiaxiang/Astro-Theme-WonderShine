@@ -393,6 +393,11 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   }
   .topbar .save-mode-label:lang(en) { display: none; }
 }
+@media (min-width: 390px) and (max-width: 600px) {
+  .topbar[data-slot='navigation-bar']:has(.studio-save-bar[data-active]) { gap: 12px; }
+  .topbar .settings-save-actions .save-button-main[data-compact-label] .save-label { display: none; }
+  .topbar .settings-save-actions .save-button-main[data-compact-label]::after { content: attr(data-compact-label); }
+}
 @media (max-width: 389px) {
   .topbar .page-actions .save-api { max-width: 92px; }
   .topbar .page-actions .save-mode-label { display: none; }

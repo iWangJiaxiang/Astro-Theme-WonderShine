@@ -36,10 +36,12 @@ export function useStudioPrompt() {
     pending?.onConfirm?.(pending.input?.value.trim() ?? '');
   }
 
-  function confirmLeave(onConfirm: () => void) {
+  function confirmLeave(onConfirm: () => void, section?: string) {
     setPending({
       title: t('有未保存的更改'),
-      message: t('还有未保存的更改，确定离开吗？文章本地草稿会保留，配置表单不会自动保存。'),
+      message: section
+        ? t('「{section}」尚未保存。浏览器草稿可能仅在本机或当前标签页可用，确定离开吗？', { section: t(section) })
+        : t('还有未写入工作区的更改。浏览器草稿可能仅在本机或当前标签页可用，确定离开吗？'),
       action: t('仍然离开'),
       destructive: true,
       onConfirm,

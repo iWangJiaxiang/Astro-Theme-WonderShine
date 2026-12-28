@@ -1,4 +1,5 @@
 import { parse } from 'smol-toml';
+import { isLibraryItem } from '../shared/library.js';
 import type { Repository } from '../shared/repository.js';
 import type { ArticleSummary } from '../shared/types.js';
 import { isPublicRoot } from '../shared/site-address.mjs';
@@ -49,7 +50,7 @@ export async function reviewLaunch(repository: Repository, articles: ArticleSumm
     siteInfo, links, unchecked, sampleContact,
     address: isPublicRoot(config.base_url) ? String(config.base_url) : '',
     dependencies: !manifest ? 'no-package' : lock ? 'locked' : 'no-lock',
-    publicArticles: published.filter(article => article.kind === 'article').length,
+    publicArticles: published.filter(article => article.kind === 'article' && isLibraryItem(article)).length,
     drafts: articles.filter(article => article.draft).length,
     errors: articles.filter(article => article.error).length,
   };

@@ -1,7 +1,7 @@
 import { lstat, open, readdir, realpath } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { mediaDirectories, imageMime, type MediaFile, type MediaItem, type MediaListing } from '../shared/media.js';
+import { mediaDirectories, fileVersion, imageMime, type MediaFile, type MediaItem, type MediaListing } from '../shared/media.js';
 import { readInBatches } from '../shared/repository.js';
 import { StudioError } from '../core/errors.js';
 
@@ -27,7 +27,10 @@ export async function listMediaFiles(root: string): Promise<MediaListing> {
       return entries.filter(entry => entry.isFile() || entry.isDirectory()).map(entry => ({
         name: entry.name,
         directory: entry.isDirectory(),
-        size: async () => (await lstat(await safeMediaPath(root, directory + '/' + entry.name))).size,
+        metadata: async () => {
+          const info = await lstat(await safeMediaPath(root, directory + '/' + entry.name));
+          return { size: info.size, sourceVersion: fileVersion(info) };
+        },
       }));
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
@@ -39,7 +42,7 @@ export async function listMediaFiles(root: string): Promise<MediaListing> {
 interface MediaEntry {
   name: string;
   directory: boolean;
-  size(): Promise<number>;
+  metadata(): Promise<{ size: number; sourceVersion: string }>;
 }
 
 export async function scanMedia(
@@ -61,8 +64,8 @@ export async function scanMedia(
       else if (imageMime(path)) {
         try { validateMediaPath(path); } catch { continue; }
         images.push(async () => {
-          const size = await entry.size();
-          return { path, name: entry.name, directory, mime: imageMime(path)!, size,
+          const { size, sourceVersion } = await entry.metadata();
+          return { path, name: entry.name, directory, mime: imageMime(path)!, size, sourceVersion,
             ...(size > MAX_MEDIA_SIZE ? { unavailable: '图片超过 20 MB 预览限制' } : {}) };
         });
       }
@@ -83,7 +86,7 @@ export async function readMediaFile(root: string, path: string): Promise<MediaFi
       if (stat.size > MAX_MEDIA_SIZE) throw new StudioError(413, '图片超过 20 MB 预览限制');
       const data = await handle.readFile();
       if (data.byteLength > MAX_MEDIA_SIZE) throw new StudioError(413, '图片超过 20 MB 预览限制');
-      return { data: new Uint8Array(data), mime: imageMime(path)! };
+      return { data: new Uint8Array(data), mime: imageMime(path)!, sourceVersion: fileVersion(stat) };
     } finally { await handle.close(); }
   } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error; }
 }

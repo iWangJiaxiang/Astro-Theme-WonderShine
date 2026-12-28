@@ -1,3 +1,4 @@
+import themeCover from '../../../../packages/theme/assets/img/default-cover.svg?url';
 import RepositoryImage from './RepositoryImage';
 import { Action } from './design/Controls';
 import { followChoiceChange } from '../choice-focus';
@@ -32,16 +33,19 @@ export default function ImageField(props: Props) {
   const [opened, setOpened] = useState(false);
   const [failed, setFailed] = useState(false);
   const path = storedMediaPath(props.value, props.mode, props.documentPath);
-  const src = !props.preview
+  const source = !props.preview
     ? ''
     : path
       ? mediaURL(path, media.version)
       : props.mode !== 'equipment' && /^https?:\/\//i.test(props.value)
         ? props.value
         : '';
+  const [fallback, setFallback] = useState('');
+  const src = source && source === fallback ? themeCover : source;
   useEffect(() => {
     setFailed(false);
-  }, [src]);
+    setFallback('');
+  }, [source]);
   useEffect(() => {
     if (props.disabled) setOpened(false);
   }, [props.disabled]);
@@ -65,7 +69,8 @@ export default function ImageField(props: Props) {
               decoding="async"
               referrerPolicy="no-referrer"
               onError={() => {
-                setFailed(true);
+                if (path === 'public/img/default-cover.svg' && src !== themeCover) setFallback(source);
+                else setFailed(true);
               }}
             />
           ) : (

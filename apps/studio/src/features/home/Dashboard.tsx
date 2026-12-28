@@ -27,6 +27,7 @@ type Props = {
   recent: ArticleSummary[];
   timeZone?: string;
   counts: Record<string, number>;
+  multilingual?: boolean;
   loading: boolean;
   ready: boolean;
   cached: boolean;
@@ -58,6 +59,7 @@ export function Dashboard({
   recent,
   timeZone,
   counts,
+  multilingual,
   loading,
   ready,
   cached,
@@ -222,6 +224,7 @@ export function Dashboard({
 
       <Glass asChild>
         <nav className={styles.counts} aria-label={t('内容概览')}>
+          {multilingual && <small className={styles.countScope}>{t('包含所有语言版本，进入列表后按当前语言显示。')}</small>}
           {sections.map(([kind, label, icon]) => (
             <button key={kind} className="stat-card" type="button" data-kind={kind} onClick={() => onNavigate(kind)}>
               <span className={styles.symbol}>
@@ -264,7 +267,7 @@ export function Dashboard({
                   <strong>{displayTitle(item)}</strong>
                   {(item.date || item.tags.length > 0) && <small>{metadata(item)}</small>}
                 </span>
-                <ContentStatus item={item} cached={cached} />
+                <ContentStatus item={item} timeZone={timeZone} cached={cached} />
               </button>
               {item.error && !cached && <ErrorDetails message={item.error} source="App" />}
             </div>

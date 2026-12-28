@@ -52,8 +52,9 @@ export async function checkMedia({ page, base, theme, articleFolder, screenshots
   assert.equal(await page.$eval(`[data-media-path="${shared}"]`, el => el.getAttribute('aria-pressed')), 'true');
   assert.ok(await page.$(`[data-media-path="${shared}"].selected`));
   await click('复制站点路径');
-  await page.waitForSelector('[aria-label="已复制的图片路径"]');
-  assert.equal(await page.$eval('[aria-label="已复制的图片路径"]', el => el.value), '/img/媒体 配图.webp');
+  const copiedPath = '.media-details[open] input[readonly][aria-label="站点路径"]';
+  await page.waitForSelector(copiedPath, { visible: true });
+  assert.equal(await page.$eval(copiedPath, input => input.value), '/img/媒体 配图.webp');
   await page.screenshot({ path: screenshots + '/media-library.png', fullPage: true });
   await page.keyboard.press('Escape');
   await page.waitForSelector('.media-details[open]', { hidden: true });

@@ -93,6 +93,8 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
       tone="primary"
       type="button"
       className="primary save-button-main"
+      aria-label={busy ? undefined : label}
+      data-compact-label={label && !busy ? t(saveModeLabel[mode]) : undefined}
       hidden={hideSave}
       disabled={disabled || busy}
       onClick={() => {

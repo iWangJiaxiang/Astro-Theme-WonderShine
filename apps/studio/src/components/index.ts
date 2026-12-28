@@ -35,6 +35,7 @@ export { default as SaveButton } from './SaveButton';
 export { default as SelectionField } from './SelectionField';
 export { default as PromotionSettings } from './PromotionSettings';
 export { default as ArticlePromotion } from './ArticlePromotion';
+export { default as RecommendationField } from './RecommendationField';
 export { default as SettingsView } from './SettingsView';
 export { default as ThreadComposer } from './ThreadComposer';
 export { default as ThreadDetail } from './ThreadDetail';
@@ -44,7 +45,7 @@ export { default as ViewTransition } from './ViewTransition';
 export { WorkspaceFiles } from './WorkspaceFiles';
 export { default as WorkspaceChoices } from './WorkspaceChoices';
 export { BrandMark } from './design/BrandMark';
-export { Action, SearchField, SettingsSection, SwitchField, TaskHeader, TaskRow } from './design/Controls';
+export { Action, OrderButtons, SearchField, SettingsSection, SwitchField, TaskHeader, TaskRow } from './design/Controls';
 export {
   DocumentIntro,
   EditorFiles,

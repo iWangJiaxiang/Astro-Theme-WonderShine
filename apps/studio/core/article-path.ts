@@ -1,10 +1,14 @@
+import { promotionSettings, shortLinkRoutes, type Promotion, type StoredPromotion } from '../../../packages/theme/src/lib/promotion.js';
+import { parse } from 'smol-toml';
+import { canonicalPath } from '../../../packages/theme/src/lib/content-paths.js';
+import { createContentSummaryContext, projectContentSummaries, readContentSummaryFacts, updateContentSummaryFacts, type ContentSummaryContext } from './content-summary.js';
 import { calendarDay } from '../../../packages/theme/src/lib/date-display.js';
 import { normalizedDate } from '../../../packages/theme/src/lib/date-parts.js';
 import { slugify } from '../../../packages/theme/src/lib/slugify.js';
 import { articleBundle, localizedArticlePath } from '../../../packages/theme/src/lib/article-paths.js';
 import { validArticleSlug } from '../shared/library.js';
 import { translationLocation } from '../shared/translation.js';
-import type { ContentLanguages } from '../shared/types.js';
+import type { ContentLanguages, Json } from '../shared/types.js';
 import { patchToml, removeTomlFields, splitDocument } from './content.js';
 import type { Repository, RepositoryWrite } from '../shared/repository.js';
 import { StudioError } from './errors.js';
@@ -104,4 +108,156 @@ export async function articleRoutes(
     }
   }
   return { path: route, slug: isDefault ? slug : undefined, entries, guard };
+}
+
+function aliasAddress(alias: string, path: string) {
+  try {
+    return canonicalPath(alias);
+  } catch {
+    throw new StudioError(400, '请先检查 {path} 中的旧网址列表。', { path });
+  }
+}
+
+// Only an explicit address change reaches this path. Patch the original and its
+// affected translations in the same revision-checked batch as the new address.
+export async function preserveArticleAddresses(repository: Repository, writes: RepositoryWrite[]) {
+  const config = await repository.read('config.toml');
+  const context = createContentSummaryContext(config ? parse(config.text) as Record<string, Json> : {});
+  const previous = [];
+  const next = [];
+  for (const write of writes) {
+    const file = await repository.read(write.path);
+    if ((file?.revision ?? null) !== write.expectedRevision || write.text === null) {
+      throw new StudioError(409, '文件已更新，请重新加载并合并修改');
+    }
+    if (file) previous.push(readContentSummaryFacts(file));
+    next.push(readContentSummaryFacts({ path: write.path, text: write.text }));
+  }
+  const before = new Map(projectContentSummaries(previous, context).map(item => [item.path, item.publicPath]));
+  const after = new Map(projectContentSummaries(next, context).map(item => [item.path, item.publicPath]));
+  const reserved = new Map<string, string>();
+  function reserve(url: string, path: string) {
+    const owner = reserved.get(url);
+    if (owner && owner !== path) throw new StudioError(400, '网址 {url} 已被 {path} 使用，请更换网址。', { url, path });
+    reserved.set(url, path);
+  }
+  for (const write of writes) {
+    const oldUrl = before.get(write.path);
+    const newUrl = after.get(write.path);
+    if (!newUrl || newUrl === '/') throw new StudioError(400, '公开路径无效，请检查内容的路径设置');
+    if (oldUrl === newUrl) continue;
+    reserve(newUrl, write.path);
+    if (!oldUrl || oldUrl === '/') continue;
+    reserve(oldUrl, write.path);
+    if (write.text === null) continue;
+    const doc = splitDocument(write.text);
+    const aliases = doc.metadata.aliases ?? [];
+    if (!Array.isArray(aliases) || aliases.some(alias => typeof alias !== 'string')) {
+      throw new StudioError(400, '请先检查 {path} 中的旧网址列表。', { path: write.path });
+    }
+    const redirects: string[] = [];
+    let hasOldAddress = false;
+    for (const alias of aliases) {
+      const address = aliasAddress(String(alias), write.path);
+      if (address === newUrl) continue;
+      if (address === oldUrl) hasOldAddress = true;
+      redirects.push(String(alias));
+    }
+    if (!hasOldAddress) redirects.push(oldUrl);
+    const header = patchToml(doc.header, { aliases: redirects });
+    write.text = write.text.slice(0, doc.start) + header + write.text.slice(doc.end);
+  }
+  if (!reserved.size) return;
+
+  return async (current: Repository) => {
+    if ((await current.read('config.toml'))?.revision !== config?.revision) {
+      throw new StudioError(409, '文件已更新，请重新加载并合并修改');
+    }
+    await checkShortLinks(current, context, reserved);
+    await checkContentAddresses(current, context, reserved);
+  };
+}
+
+async function checkShortLinks(repository: Repository, context: ContentSummaryContext, reserved: ReadonlyMap<string, string>) {
+  if (![...reserved.keys()].some(url => url.startsWith('/s/'))) return;
+  const data = await repository.read('data.toml');
+  const stored = data && parse(data.text).shortlinks;
+  if (!stored) return;
+  const settings = promotionSettings(stored as StoredPromotion);
+  for (const target of shortLinkRoutes(settings, String(context.config.base_url ?? ''))) {
+    if (reserved.has(target.path)) {
+      throw new StudioError(400, '网址 {url} 已用于短链 {code}。请更换网址，或先在推广与短链中核对并停用该短链。', {
+        url: target.path, code: target.event.code,
+      });
+    }
+  }
+}
+
+// Check newly claimed routes. An unrelated old conflict must not prevent disabling a link.
+export async function checkPromotionAddresses(repository: Repository, settings: Promotion, previous: Promotion) {
+  const active = new Set(previous.links.filter(link => link.enabled).map(link => link.code));
+  const channels = new Set(previous.channels.map(channel => channel.code));
+  const config = await repository.read('config.toml');
+  const context = createContentSummaryContext(config ? parse(config.text) as Record<string, Json> : {});
+  const reserved = new Map<string, string>();
+  for (const target of shortLinkRoutes(settings, String(context.config.base_url ?? ''))) {
+    const { code, channel } = target.event;
+    if (active.has(code) && (channel === 'generic' || channels.has(channel))) continue;
+    reserved.set(target.path, 'data.toml');
+  }
+  if (reserved.size) await checkContentAddresses(repository, context, reserved);
+}
+
+async function checkContentAddresses(
+  repository: Repository,
+  context: ContentSummaryContext,
+  reserved: Map<string, string>,
+  change?: { path: string; text: string },
+) {
+  function check(url: string, path: string) {
+    const owner = reserved.get(url);
+    if (owner && owner !== path) {
+      throw new StudioError(400, '网址 {url} 已被 {path} 使用，请更换网址。', { url, path });
+    }
+  }
+  const files = repository.listContentForValidation
+    ? await repository.listContentForValidation()
+    : (await listRepositoryText(repository)).filter(file => file.path.endsWith('.md'));
+  const facts = files.map(readContentSummaryFacts);
+  let summaries = projectContentSummaries(facts, context);
+  if (change) {
+    // A section slug may move several descendants, including translated chapters.
+    const before = new Map(summaries.map(item => [item.path, item.publicPath]));
+    const updated = updateContentSummaryFacts(facts, new Map([[change.path, readContentSummaryFacts(change)]]));
+    summaries = projectContentSummaries(updated, context);
+    for (const item of summaries) {
+      if (item.path === change.path && item.linkWarning === '公开路径无效，请检查内容的路径设置') {
+        throw new StudioError(400, item.linkWarning);
+      }
+      if (item.publicPath && item.publicPath !== before.get(item.path)) reserved.set(item.publicPath, item.path);
+    }
+    if (!reserved.size) return;
+    await checkShortLinks(repository, context, reserved);
+  }
+  for (const item of summaries) {
+    if (item.publicPath) check(item.publicPath, item.path);
+  }
+  for (const file of files) {
+    let aliases;
+    try {
+      aliases = splitDocument(file.text).metadata.aliases;
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(aliases)) continue;
+    for (const alias of aliases) {
+      if (typeof alias === 'string') check(aliasAddress(alias, file.path), file.path);
+    }
+  }
+}
+
+export async function checkPageAddresses(repository: Repository, change: { path: string; text: string }) {
+  const config = await repository.read('config.toml');
+  const context = createContentSummaryContext(config ? parse(config.text) as Record<string, Json> : {});
+  await checkContentAddresses(repository, context, new Map(), change);
 }
