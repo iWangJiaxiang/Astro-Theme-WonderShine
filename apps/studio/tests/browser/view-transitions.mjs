@@ -18,14 +18,6 @@ export async function checkViewTransitions({ page, click, fill, heading }) {
     };
   });
   const frames = () => probe.evaluate(record => record.frames());
-  async function expectFade(message) {
-    const animations = await frames();
-    assert.ok(animations.some(keyframes =>
-      Number(keyframes[0].opacity) >= 0.9 && Number(keyframes[0].opacity) < 1 && Number(keyframes.at(-1).opacity) === 1
-    ), message);
-    assert.ok(animations.flat().every(frame => !frame.transform), 'Page changes do not move the editor');
-  }
-
   const dashboardTitle = await page.$eval('.home-grid .content-row strong', node => node.textContent);
   await expandQuickThread(page);
   await page.waitForSelector('.thread-composer .markdown-source');
@@ -39,7 +31,7 @@ export async function checkViewTransitions({ page, click, fill, heading }) {
   await page.$eval('.home-grid .content-row', node => node.click());
   await heading(dashboardTitle);
   await page.waitForSelector('.editor-page .markdown-source');
-  await expectFade('Opening the editor fades in the document');
+  assert.deepEqual(await frames(), [], 'The editor opens without animating its controls');
 
   await click('工作台');
   await heading('今天，写点什么？');

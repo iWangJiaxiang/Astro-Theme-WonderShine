@@ -60,10 +60,9 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
   --bottom-fade: linear-gradient(to top, transparent, #0001 6px, #0008 16px, #000e 26px, black 32px);
 }
 /* Keep the desktop card edges from showing through beside the buttons.
-   Keep the editor's sticky columns outside the scrolling mask so their
-   controls remain hit-testable immediately after scrolling to a field. */
+   The mask travels with the viewport while the document scrolls. */
 @supports (animation-timeline: view()) {
-  .topbar[data-over-content] + .mobile-tabbar[hidden] + .main-content:where(:not(:has(> .studio-view > .editor-page))) {
+  .topbar[data-over-content] + .mobile-tabbar[hidden] + .main-content {
     mask-image: linear-gradient(transparent calc(var(--studio-header-height) - 29px),
       black calc(var(--studio-header-height) + 15px));
     mask-size: 100% 100dvh;

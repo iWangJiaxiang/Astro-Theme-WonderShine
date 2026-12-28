@@ -15,8 +15,8 @@ export default function ViewTransition({ viewId, mode, children }: Props) {
     const from = previous.current;
     previous.current = { viewId, mode };
     if (from.viewId === viewId && from.mode === mode) return;
-    // Section changes and returns must stay opaque, even when a document animation is interrupted.
-    if (mode === 'section' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // Keep the live editor and its sticky controls directly interactive from the first frame.
+    if (mode !== 'detail' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const animation = animate(scope.current, { opacity: [0.94, 1] }, { duration: 0.15, ease: 'easeOut' });
     return () => animation.cancel();
