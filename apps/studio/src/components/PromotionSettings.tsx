@@ -184,7 +184,11 @@ export default function PromotionSettings({ ref, settings, savedLinks, savedChan
           <Action className="channel-shortcut" tone="quiet" onClick={openChannels}>{t('管理投放渠道')}</Action>
         )}
         <p className="muted small">{t('保存并发布博客后，新增和修改的短链才会生效。')}</p>
-        {!settings.links.length && <p className="muted small">{t('粘贴完整的 HTTPS 网址，即可为不同渠道生成短链和二维码。')}</p>}
+        {!settings.links.length && (
+          <p className="muted small">
+            {t('粘贴完整的外站 HTTPS 网址可生成短链和二维码。要推广本站文章，请编辑已发布的文章，在「发布设置」中点「分享与推广」。手机上先点「属性」。')}
+          </p>
+        )}
         {settings.links.length > 0 && (
           <>
             <SearchField label={t('搜索名称、短码、短链或目标网址')} value={search}

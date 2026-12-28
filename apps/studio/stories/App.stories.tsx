@@ -103,7 +103,19 @@ function openSettings(view: string): NonNullable<Story['play']> {
     );
     if (openMenu) await userEvent.click(openMenu);
 
-    const item = await visibleElement(`:is(#studio-navigation:not([hidden]), .more-groups) button[data-view="${view}"]`);
+    const menu = ':is(#studio-navigation:not([hidden]), .more-groups)';
+    const selector = `${menu} button[data-view="${view}"]`;
+    const destinationButton = await waitFor(() => {
+      const button = canvasElement.querySelector<HTMLButtonElement>(selector);
+      if (!button) throw new Error('菜单中没有 ' + view);
+      return button;
+    }, { container: canvasElement, timeout: 5000 });
+    const panel = destinationButton.closest<HTMLElement>('[data-panel][hidden]');
+    if (panel) {
+      const trigger = await visibleElement(`${menu} button[data-submenu="${panel.dataset.panel}"]`);
+      await userEvent.click(trigger);
+    }
+    const item = await visibleElement(selector);
     await userEvent.click(item);
     const destination = view === 'git-maintenance' ? '.git-maintenance' : `[data-settings-group="${view}"]`;
     // Wait for navigationPosition to focus this heading, not just for the form to mount.

@@ -70,7 +70,7 @@ function MaterialExample() {
 export const Material: Story = { name: '玻璃材质与对比度', render: () => <MaterialExample /> };
 
 function MenuExample() {
-  const [current, setCurrent] = useState('theme');
+  const [current, setCurrent] = useState('home');
   const groups = studioMenuGroups({ groups: settingsSchemas, workspace: true });
   return (
     <div className="spec-menu-sample card ws-menu">
@@ -78,7 +78,7 @@ function MenuExample() {
     </div>
   );
 }
-export const Menu: Story = { name: '菜单与搜索', render: () => <MenuExample /> };
+export const Menu: Story = { name: '菜单、子菜单与搜索', render: () => <MenuExample /> };
 
 function DisclosureExample() {
   const [groups, setGroups] = useState<Json>([

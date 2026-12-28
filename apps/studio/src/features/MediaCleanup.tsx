@@ -311,7 +311,7 @@ export function MediaCleanup({ optimize = false }: { optimize?: boolean }) {
 
   return (
     <section className="media-library media-cleanup" data-optimize={optimize || undefined}>
-      <TaskHeader title={t(optimize ? '照片优化' : '清理未引用图片')} scope={t('工具与帮助')}>
+      <TaskHeader title={t(optimize ? '照片优化' : '清理未引用图片')} scope={t('图片工具')}>
         <Action tone={optimize && result ? 'secondary' : 'primary'} busy={busy} disabled={busy} onClick={analyze}>{t(optimize ? '扫描照片' : '分析图片引用')}</Action>
       </TaskHeader>
       {optimize ? (

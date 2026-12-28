@@ -78,6 +78,20 @@ export async function withGitStudio({ browser, base, studio, remote, checkout, h
 }
 
 export async function clickButton(page, selector, label) {
+  if (selector === '.sidebar nav button') {
+    const section = await page.waitForFunction((selector, label) => {
+      const target = [...document.querySelectorAll(selector)].find(node => node.textContent.trim() === label);
+      if (!target) return false;
+      return { group: target.closest('[data-panel][hidden]')?.dataset.panel };
+    }, {}, selector, label);
+    const { group } = await section.jsonValue();
+    await section.dispose();
+    if (group) {
+      const back = '.sidebar .menu-panel:not([hidden]) .menu-back';
+      if (await page.$(back)) await page.locator(back).click();
+      await page.locator(`.sidebar [data-submenu="${group}"]`).click();
+    }
+  }
   const result = await page.waitForFunction((selector,label) => [...document.querySelectorAll(selector)].find(node =>
     node.textContent.trim() === label && node.getClientRects().length && !node.disabled),{},selector,label);
   try { await result.asElement().click(); } finally { await result.dispose(); }

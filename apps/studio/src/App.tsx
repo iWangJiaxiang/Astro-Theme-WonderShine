@@ -38,7 +38,7 @@ import {
   ThreadDetail,
   ViewTransition,
 } from './components';
-import { navigation, primaryNavigation, studioMenuGroups } from './components/design/navigation';
+import { menuRoot, navigation, primaryNavigation, studioMenuGroups } from './components/design/navigation';
 import { NavigationGitSync, NavigationRefresh, PageActionHost, RefreshHost, type GitSyncAction } from './navigation-refresh';
 import { LegacyRecovery } from '../platform/LegacyRecovery';
 import { scopeThreadDrafts } from './thread-session';
@@ -181,10 +181,13 @@ function App(props: Props) {
         if (active !== focused && active !== window.document.body) return;
         const selector = media.matches
           ? '.mobile-menu'
-          : sidebarHidden ? '.sidebar-toggle' : '.sidebar nav button[aria-current="page"], .sidebar nav button';
-        const targets = [...window.document.querySelectorAll<HTMLButtonElement>(selector)];
-        const target = targets.find((node) => node.hasAttribute('aria-current')) || targets[0];
-        if (target && !target.closest('[inert]') && target.getClientRects().length) target.focus();
+          : sidebarHidden ? '.sidebar-toggle' : '.sidebar nav button, .sidebar [data-submenu], .sidebar .ws-search input';
+        const targets = [...window.document.querySelectorAll<HTMLElement>(selector)]
+          .filter(node => !node.closest('[inert]') && node.getClientRects().length);
+        const target = targets.find(node => node.hasAttribute('aria-current'))
+          ?? targets.find(node => node.matches('button'))
+          ?? targets[0];
+        target?.focus();
       });
     };
     media.addEventListener('change', resize);
@@ -195,13 +198,15 @@ function App(props: Props) {
   }, [navigationSize, sidebarHidden]);
   useLayoutEffect(() => {
     if (mobileNavigation || sidebarHidden) return;
-    const menu = window.document.querySelector<HTMLElement>('#studio-navigation .sidebar-navigation');
-    const selected = menu?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!menu || !selected) return;
+    const menu = window.document.querySelector<HTMLElement>('#studio-navigation .menu-lists');
+    if (!menu) return;
 
     // Dashboard shortcuts, search and history can all enter a route off screen.
     // Only move the menu. The route owns the document scroll position.
     const observer = new ResizeObserver(() => {
+      // Selecting a search result replaces it with the route inside its submenu.
+      const selected = menu.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!selected) return;
       const bounds = menu.getBoundingClientRect();
       const item = selected.getBoundingClientRect();
       if (!item.height) return;
@@ -229,6 +234,7 @@ function App(props: Props) {
     parentFolder: () => PageBackAction | null;
   } | null>(null);
   const [localBack, setLocalBack] = useState<PageBackAction | null>(null);
+  const [moreMenu, setMoreMenu] = useState(menuRoot);
   const [collectionFolder, setCollectionFolder] = useState(collectionRoot);
   const [loadingArticles, setLoadingArticles] = useState(false),
     [articlesReady, setArticlesReady] = useState(false),
@@ -563,6 +569,7 @@ function App(props: Props) {
       subscribeSession(() => {
         viewportPosition.clear();
         previous.current = [];
+        setMoreMenu(menuRoot);
       }),
     [],
   );
@@ -619,8 +626,15 @@ function App(props: Props) {
           doc: null,
         };
   }
+  const insideMore = view === 'more' && Boolean(moreMenu.query || moreMenu.group);
   const backAction = (() => {
     if (localBack) return localBack;
+    if (insideMore) {
+      return {
+        label: t(moreMenu.query && moreMenu.group ? moreMenu.group : '更多'),
+        onClick: () => setMoreMenu(moreMenu.query ? { ...moreMenu, query: '' } : menuRoot),
+      };
+    }
     if (!document && view === 'collection') {
       const folder = libraryView?.parentFolder?.();
       if (folder)
@@ -640,7 +654,7 @@ function App(props: Props) {
     );
   })();
   const headerBackAction = (() => {
-    if (!localBack && !document && tabs.some((tab) => tab.id === view)) return null;
+    if (!localBack && !insideMore && !document && tabs.some((tab) => tab.id === view)) return null;
     return backAction;
   })();
   function restoreParent(destination: Destination) {
@@ -691,13 +705,19 @@ function App(props: Props) {
   function navigationGroups(more: boolean) {
     return (
       <div className={more ? 'more-groups' : 'sidebar-navigation'}>
-        <StudioMenu current={view} groups={studioMenuGroups(data)} more={more} onNavigate={navigate} />
+        <StudioMenu
+          current={view}
+          groups={studioMenuGroups(data)}
+          more={more ? { position: moreMenu, onChange: setMoreMenu } : undefined}
+          onNavigate={navigate}
+        />
         {loadingSite && !data && <LoadingState label="正在加载站点…" layout="menu" />}
       </div>
     );
   }
   function accountControls(more = false) {
     const identity = session.value!.identity;
+    const role = t(identity.method === 'oidc' ? 'OIDC 管理员' : '站点管理员');
     return (
       <Fragment>
         <LegacyRecovery />
@@ -709,8 +729,8 @@ function App(props: Props) {
             </div>
           )}
           <div>
-            <strong>{identity.name}</strong>
-            <small>{t(identity.method === 'oidc' ? 'OIDC 管理员' : '站点管理员')}</small>
+            <strong title={identity.name}>{identity.name}</strong>
+            <small title={role}>{role}</small>
           </div>
           <button
             type="button"
@@ -737,6 +757,7 @@ function App(props: Props) {
       setCreateOnEntry(create);
       const returning =
         (!!document && next === view) || (next === 'more' && previous.current.at(-1)?.view === 'more');
+      if (next === 'more' && !returning) setMoreMenu(menuRoot);
       rememberDestination(positionKey(next, null));
       if (next === 'home') previous.current = [];
       setDocument(null);
@@ -1083,7 +1104,8 @@ function App(props: Props) {
                   items={tabs}
                   current={view}
                   onNavigate={destination => {
-                    if (destination === view && !document) window.scrollTo(0, 0);
+                    if (destination === view && insideMore) backAction?.onClick();
+                    else if (destination === view && !document) window.scrollTo(0, 0);
                     else navigate(destination);
                   }}
                 />
