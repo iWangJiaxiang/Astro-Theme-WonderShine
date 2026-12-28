@@ -167,8 +167,9 @@
 }
 
 @media (max-width: 380px) {
-  .has-directory-tree:lang(en) .media-directory-disclosure .content-group-title {
-    min-height: 3.75rem;
+  /* Both panels start below the same row, including two-line English labels. */
+  .has-directory-tree:lang(en) .content-group-summary {
+    --studio-touch-target: max(60px, 3.75rem);
   }
   .media-library:lang(en) .content-group-title > svg:first-child {
     display: none;
