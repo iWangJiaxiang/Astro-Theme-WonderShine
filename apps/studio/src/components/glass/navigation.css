@@ -63,7 +63,7 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
    Keep the editor's sticky columns outside the scrolling mask so their
    controls remain hit-testable immediately after scrolling to a field. */
 @supports (animation-timeline: view()) {
-  .topbar[data-over-content] + .mobile-tabbar[hidden] + .main-content:where(:not(:has(.editor-layout))) {
+  .topbar[data-over-content] + .mobile-tabbar[hidden] + .main-content:where(:not(:has(> .studio-view > .editor-page))) {
     mask-image: linear-gradient(transparent calc(var(--studio-header-height) - 29px),
       black calc(var(--studio-header-height) + 15px));
     mask-size: 100% 100dvh;
