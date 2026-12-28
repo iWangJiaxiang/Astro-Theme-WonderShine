@@ -6,6 +6,10 @@ on:
         description: Exact Starter version published by the theme workflow
         required: true
         type: string
+    secrets:
+      WEBSITE_EDGEONE_API_TOKEN:
+        description: Website deployment token when configured at repository level
+        required: false
   workflow_dispatch:
     inputs:
       deploy:

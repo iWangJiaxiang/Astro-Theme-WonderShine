@@ -229,3 +229,5 @@ jobs:
     uses: ./.github/workflows/site.yml
     with:
       canary_version: ${{ needs.verify.outputs.version }}
+    secrets:
+      WEBSITE_EDGEONE_API_TOKEN: ${{ secrets.WEBSITE_EDGEONE_API_TOKEN }}
