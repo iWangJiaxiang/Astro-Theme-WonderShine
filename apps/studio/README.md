@@ -133,15 +133,17 @@ Studio 默认使用随应用打包的思源黑体（Noto Sans SC）、海岸插�
 
 在仓库根目录运行 `npm run storybook -w @wondershine/studio`，打开 http://localhost:6006 。示例使用隔离数据，可切换明暗主题和屏幕宽度。运行 `npm run build-storybook -w @wondershine/studio` 生成静态组件库，产物不提交。
 
-| 开发任务 | Storybook 入口 |
-| --- | --- |
-| 按名称或用途搜索共享组件 | Components / Directory |
-| 完整工作台、菜单、登录、站点设置、推广与短链 | Design / Application（`studio-page`） |
-| 按钮、折叠、表单、选择、弹窗、保存 | Components / Library |
-| 发布状态、保存状态和缓存提示 | Components / Status |
-| 主题配置索引与分组方案 | Design / Studio |
-| 列表、筛选、排序、分页、异常数据 | Lists / Studio |
-| 编辑器、动态、媒体库、长标题和保存失败 | Editors / Studio |
+| 开发任务 | Storybook 入口与示例源码 | 复用入口 |
+| --- | --- | --- |
+| 按名称或用途搜索共享组件 | [Components / Directory](stories/Directory.stories.tsx) | [公共导出](src/components/index.ts)与真实示例逐项对应 |
+| 完整工作台、登录、站点设置、推广与短链 | [Design / Application](stories/App.stories.tsx)（`studio-page`） | [StudioMenu](src/components/design/StudioMenu.tsx)、[BrandMark](src/components/design/BrandMark.tsx) |
+| 标题、按钮、任务行、设置分组、表单、折叠、选择、弹窗、保存 | [Components / Library](stories/Components.stories.tsx) | [Controls](src/components/design/Controls.tsx) 提供 TaskHeader、Action、TaskRow、SettingsSection 和开关 |
+| 发布状态、保存状态和缓存提示 | [Components / Status](stories/Status.stories.tsx) | [ContentStatus 和 StatusBadge](src/components/design/StatusBadge.tsx) 共用[语义色与图标样式](src/components/design/status.css) |
+| 主题配置索引与分组方案 | [Design / Studio](stories/Studio.stories.tsx) | 只查配置归属，整页验收用上面的完整工作台 |
+| 列表、筛选、排序、分页、异常数据 | [Lists / Studio](stories/Lists.stories.tsx) | [列表控件](src/components/design/LibraryControls.tsx)、[LibraryFilters](src/components/LibraryFilters.tsx)、[查询](src/library-query.ts)与[会话记忆](src/library-session.ts) |
+| 编辑器、动态、媒体库、长标题和保存失败 | [Editors / Studio](stories/Editors.stories.tsx) | [编辑器控件](src/components/design/EditorControls.tsx)、[公共样式](src/components/design/editor.css) |
+
+列表复用 LibraryHeader、LibraryList、LibraryRow 和 LibraryPagination，配合 Action 和 ContentStatus。扩展示例时调整隔离数据，避免在 story 中复制列表。编辑器复用工具栏、正文与属性切换、标题摘要、文件操作、发布时间和开关。扩展交互时同步更新正常、窄屏和异常示例，新增状态时补齐对应的状态示例。
 
 ### 短链交互验收
 
@@ -155,7 +157,7 @@ Studio 默认使用随应用打包的思源黑体（Noto Sans SC）、海岸插�
 
 新增设置页示例时，在 `App.stories.tsx` 复用 `openSettings` 和默认的 `App`。页面示例和表单巡检共用 [requireStudioPage](scripts/review-page.ts)。单独用 Puppeteer 采集已登录页面时，先等待目标内容出现，再调用 `await page.evaluate(requireStudioPage)`。检查失败的截图只用于定位问题。
 
-复用规则见 [Studio 开发约定](AGENTS.md)。演示保存、上传和删除均不操作真实站点。示例中的草稿可能保留在当前浏览器。
+示例约定见 [Studio 开发约定](AGENTS.md#界面与示例)，组件复用见[前端约定](src/AGENTS.md#复用行为和样式)。演示保存、上传和删除均不操作真实站点。示例中的草稿可能保留在当前浏览器。
 
 界面使用 React、[glasscn](https://github.com/TimMikeladze/glasscn) 和 Radix Themes。glasscn 按源码方式接入，位于 `src/components/glass/`，目录内保留上游 MIT 许可证。GlassEffects 和镜片计算来自上游，Glass、Button、Switch、NavigationBar、GlassGroup 和 Dock 按 Studio 的 CSS 变量适配。工作台顶栏与页面共用宽度，手机 Dock 和浮动操作共用底部安全区。在 **Components / Library / 玻璃材质与对比度** 可查看示例。
 
