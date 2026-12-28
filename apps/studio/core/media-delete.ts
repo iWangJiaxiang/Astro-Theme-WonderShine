@@ -53,13 +53,13 @@ export async function reviewPhoto(
   validateMediaPath(path);
   const index = await repositoryReferences(repository);
   const references = [...new Set(index.referencesTo(path))].sort();
-  const photo = await repository.readMedia(path);
+  const photo = await repository.readMedia(path, true);
   if (!photo) throw new StudioError(404, '仓库中未找到这张图片，请刷新媒体库');
   const fingerprint = await photoFingerprint(photo.data);
   const confirmation = await revisionOf(
     JSON.stringify([authority, path, fingerprint, references, expiresAt]),
   );
-  return { path, fingerprint, confirmation, references, expiresAt, localOnly: !repository.publishSelection };
+  return { path, fingerprint, sourceVersion: photo.sourceVersion, confirmation, references, expiresAt, localOnly: !repository.publishSelection };
 }
 
 export async function photoFingerprint(data: Uint8Array) {

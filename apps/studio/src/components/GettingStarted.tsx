@@ -7,6 +7,7 @@ import StudioResources from './StudioResources';
 import LaunchChecklist from './LaunchChecklist';
 import BlogTools, { type BlogToolsProps } from './BlogTools';
 import WritingBackup from './WritingBackup';
+import { isPublicRoot } from '../../shared/site-address.mjs';
 import { pendingSiteAddress } from '../../shared/site-setup';
 import deploymentGuide from '../../../../docs/ai-deployment.md?raw';
 
@@ -100,9 +101,7 @@ function Guide(props: Props & { owner: string }) {
       /* Session only. */
     }
   }
-  const needsAddress = !props.siteAddress || ['/', pendingSiteAddress, 'https://example.com'].includes(
-    props.siteAddress.replace(/\/$/, '') || '/',
-  );
+  const needsAddress = !isPublicRoot(props.siteAddress);
   let publishHelp = '新站先在博客目录运行 npm run theme:install。用 npm run dev 预览。本地 Web 版只保存文件，还需要提交并推送。';
   if (props.workspace) {
     publishHelp = props.canSync === false

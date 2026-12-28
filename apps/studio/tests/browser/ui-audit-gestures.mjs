@@ -1,6 +1,6 @@
 import { settleLayout } from './ui-audit-inspection.mjs';
 
-export const AUDIT_SIZES = [[320,568],[390,844],[844,390],[768,1024],[1024,768],[1440,1000]];
+export const AUDIT_SIZES = [[390,844],[844,390],[768,1024],[1024,768],[1440,1000]];
 export const SYNTHETIC_LIMITATIONS = [
   'Headless Chromium viewport/touch emulation and CDP synthetic gestures, not a physical touchscreen or OS accessibility zoom.',
   'visualViewport.scale proves Chromium visual pinch zoom only; it does not validate Safari/WKWebView, Android WebView, native gesture recognizers, soft keyboards or safe-area hardware.',

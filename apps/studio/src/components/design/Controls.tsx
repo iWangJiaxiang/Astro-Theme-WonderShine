@@ -6,6 +6,7 @@ import { useId, useRef, useState, type ComponentPropsWithRef, type ReactNode } f
 import { useTranslation } from '../../i18n';
 import { ContentGroupSummary } from '../ContentGroup';
 import Icon from '../Icon';
+import { followChoiceChange } from '../../choice-focus';
 import './design.css';
 
 type ActionProps = Omit<ComponentPropsWithRef<typeof Button>, 'color' | 'variant' | 'loading'> & {
@@ -154,6 +155,8 @@ export function TaskRow({
   icon,
   disabled,
   status,
+  expanded,
+  controls,
   onClick,
 }: {
   title: string;
@@ -161,17 +164,19 @@ export function TaskRow({
   icon?: string;
   disabled?: boolean;
   status?: StatusLabel;
+  expanded?: boolean;
+  controls?: string;
   onClick(): void;
 }) {
   return (
-    <button className="ws-row" type="button" disabled={disabled} onClick={onClick}>
+    <button className="ws-row" type="button" aria-expanded={expanded} aria-controls={controls} disabled={disabled} onClick={onClick}>
       {icon && <Icon name={icon} size={22} />}
       <span>
         <strong>{title}</strong>
         <small>{detail}</small>
       </span>
       {status && <StatusBadge status={status} />}
-      <Icon name="arrow" size={17} />
+      <Icon name={expanded === undefined ? "arrow" : expanded ? "chevron-down" : "chevron-right"} size={17} />
     </button>
   );
 }
@@ -241,5 +246,40 @@ export function SwitchField({ label, checked, name, disabled, hint, className = 
         )}
       </span>
     </label>
+  );
+}
+
+type OrderButtonsProps = {
+  index: number;
+  count: number;
+  title: string;
+  onMove(position: number): void;
+  findRow?(position: number, controls: HTMLElement | null): Element | null | undefined;
+};
+
+export function OrderButtons({ index, count, title, onMove, findRow }: OrderButtonsProps) {
+  const t = useTranslation();
+  if (count < 2) return null;
+
+  function move(button: HTMLButtonElement, direction: number) {
+    const position = index + direction;
+    const controls = button.parentElement;
+    followChoiceChange(button, () => {
+      const row = findRow ? findRow(position, controls) : controls;
+      const target = row?.querySelector<HTMLButtonElement>(`[data-move="${direction}"]:enabled`)
+        ?? row?.querySelector<HTMLButtonElement>('[data-move]:enabled');
+      target?.scrollIntoView({ block: 'nearest' });
+      return target;
+    });
+    onMove(position);
+  }
+
+  return (
+    <div className="friend-order">
+      <Action tone="quiet" icon="moveUp" data-move="-1" aria-label={t('上移「{title}」', { title })}
+        disabled={index === 0} onClick={event => move(event.currentTarget, -1)} />
+      <Action tone="quiet" icon="moveDown" data-move="1" aria-label={t('下移「{title}」', { title })}
+        disabled={index === count - 1} onClick={event => move(event.currentTarget, 1)} />
+    </div>
   );
 }

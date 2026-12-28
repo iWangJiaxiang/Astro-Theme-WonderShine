@@ -13,6 +13,7 @@ import {
 import { validatePromotion, promotionSettings, type Promotion, type StoredPromotion } from '../../../packages/theme/src/lib/promotion.js';
 import { trackingScript } from '../../../packages/theme/src/lib/tracking-script.js';
 import { isHomeThreadLimit } from '../../../packages/theme/src/lib/home-thread-config.js';
+import { shortLinkTrackers } from '../../../packages/theme/src/lib/analytics.js';
 import { publicProfileUrl } from '../../../packages/theme/src/lib/site-config.js';
 import { defaultThreadTitleLength, feedFilenames } from '../../../packages/theme/src/lib/feed-config.js';
 import { subscriptionChannels, subscriptionFeedUrls } from '../../../packages/theme/src/lib/subscription-channels.js';
@@ -20,8 +21,8 @@ import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadat
 import { type Repository, type RepositoryWrite, validatePath } from '../shared/repository.js';
 import { StudioError } from './errors.js';
 import { articleBundle, isArticlePath } from '../shared/library.js';
-import { articleRoutes, generateArticlePath } from './article-path.js';
-import { dateParts } from '../shared/form-fields.js';
+import { articleRoutes, checkPageAddresses, checkPromotionAddresses, generateArticlePath, preserveArticleAddresses } from './article-path.js';
+import { dateParts, entryAddressError, settingsFieldErrors } from '../shared/form-fields.js';
 import { isEquipmentImage } from '../shared/media.js';
 import { fillFieldDefaults } from '../shared/form-defaults.js';
 import { prepareThreadTaxonomies, validateThreadTaxonomies, prepareLocalizedTaxonomies, validateLocalizedTaxonomies } from './thread-taxonomies.js';
@@ -29,7 +30,7 @@ import { confirmedTopicWrites, publicationTopics } from './publication-topics.js
 import { topicIds, validateContentRelations } from './content-relations.js';
 import { topicChanges } from './topics.js';
 import { threadLanguages, threadWriteGuard, threadRouteChanges } from './threads.js';
-import { channelError, legacySubscriptionFields, pageSettingsSchemas, subscriptionChannelsPath } from '../shared/page-settings.js';
+import { channelIssue, legacySubscriptionFields, pageSettingsSchemas, subscriptionChannelsPath } from '../shared/page-settings.js';
 import { translationLocation } from '../shared/translation.js';
 import { contentLanguages, localeSectionWrites } from './content-locales.js';
 import { guardTermRemoval, prepareDocumentTerms } from './taxonomy-terms.js';
@@ -40,6 +41,24 @@ import { contentSummarySteps, createContentSummaryContext, readContentSummaryFac
 const allSettingsSchemas = [...settingsSchemas, legacyAppearance, ...pageSettingsSchemas];
 
 export const asJson = (value: unknown): Json => JSON.parse(JSON.stringify(value)) as Json;
+
+// Count unchanged URLs across groups so reordering an old file never forces a migration.
+function entryAddresses(groups: unknown, childKey: string, equipment: boolean) {
+  const addresses: unknown[] = [];
+  if (!Array.isArray(groups)) return addresses;
+  const menu = childKey === 'menus';
+  for (const group of groups) {
+    const children = getValue(group, childKey);
+    const entries = Array.isArray(children) ? [...children] : [];
+    if (menu) entries.push(group);
+    for (const entry of entries) {
+      addresses.push(equipment ? getValue(entry, 'button_url')
+        : getValue(entry, 'url') ?? (menu ? getValue(entry, 'href') : undefined));
+    }
+  }
+  return addresses;
+}
+
 function validateChanges(changes: unknown, fields: Field[]): asserts changes is Record<string, Json> {
   if (!changes || typeof changes !== 'object' || Array.isArray(changes)) throw new StudioError(400, '修改内容必须是字段对象');
   for (const [path, value] of Object.entries(changes)) {
@@ -57,8 +76,8 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
     if (!valid && !(path === 'generate_feeds' && field.default === null && value === null)) throw new StudioError(400, '字段“{path}”的格式不正确', { path });
     if (path === subscriptionChannelsPath) {
       for (const channel of value) {
-        const error = channelError(channel);
-        if (error) throw new StudioError(400, error);
+        const issue = channelIssue(channel);
+        if (issue) throw new StudioError(400, issue.message);
       }
     }
     if (path === 'extra.site.analytics.custom.script') {
@@ -134,6 +153,9 @@ export class ContentService {
     if (social) social.oldVersion = await oldSocialTheme(this.repository, source.data);
     return {
       ...schema, fields: source.fields, file: source.path, values, social, revision: source.revision,
+      shortLinkTrackingReady: id === 'promotion'
+        ? !!shortLinkTrackers(getValue(source.siteConfig, 'extra.site.analytics') as Record<string, unknown> | undefined)
+        : undefined,
       geo: id === 'geo' ? geoSettings(source.siteConfig, language) : undefined,
       contentLanguages: id === 'site' && !language ? contentLanguages(source.data) : undefined,
       // Include configured files so the editor can reflect a toggle before saving.
@@ -179,6 +201,25 @@ export class ContentService {
       const error = threadTitleError(String(prefix), Number(length), titleLanguage);
       if (error) throw new StudioError(400, error);
     }
+    for (const [path, value] of Object.entries(changes)) {
+      const menu = id === 'navigation' && path.startsWith('menu.');
+      const equipment = path === 'equipment.groups';
+      if (path.startsWith('extra.about.') || path === 'extra.equipment.btn_url') {
+        const errors = settingsFieldErrors(path, value, getValue(source.data, path));
+        const first = Object.values(errors)[0];
+        if (first) throw new StudioError(400, first);
+      }
+      if (!menu && !equipment && path !== 'groups' && path !== 'friend.groups') continue;
+      const childKey = menu ? 'menus' : path === 'groups' ? 'links' : 'items';
+      const previous = entryAddresses(getValue(source.data, path), childKey, equipment);
+      for (const address of entryAddresses(value, childKey, equipment)) {
+        const error = entryAddressError(address, menu || equipment);
+        if (!error) continue;
+        const existing = previous.indexOf(address);
+        if (existing < 0) throw new StudioError(400, error);
+        previous.splice(existing, 1);
+      }
+    }
     const mapped = Object.fromEntries(Object.entries(changes).map(([path, value]) => [source.mapPath(path), value]));
     // Only update generated banner text. Respect custom HTML and language overrides.
     if (id === 'site' && !source.localization && getValue(source.data, 'extra.top.banner_left.follow_site_info') === true) {
@@ -192,6 +233,7 @@ export class ContentService {
       }
     }
     // Keep existing tables, comments and unedited sections when only one setting changes.
+    let promotionToCheck: Promotion | undefined;
     if (id === 'promotion' && mapped.shortlinks) {
       const settings = mapped.shortlinks as StoredPromotion;
       const current = source.data.shortlinks as StoredPromotion | undefined;
@@ -209,6 +251,7 @@ export class ContentService {
       if (current?.links?.some(link => !codes.has(link.code))) {
         throw new StudioError(400, '已保存的短码不能更改或移除，请停用对应短链');
       }
+      promotionToCheck = next;
       delete mapped.shortlinks;
       // Only write link-level modes. Leave any old site records and comments untouched.
       for (const key of Object.keys(next) as (keyof Promotion)[]) {
@@ -266,6 +309,10 @@ export class ContentService {
     }
     const saved = await saveBatch(this.repository, [{ path: source.path, text, expectedRevision: source.file?.revision ?? null }, ...packages], async current => {
       await source.guard?.(current);
+      if (promotionToCheck) {
+        const previous = promotionSettings(source.data.shortlinks as StoredPromotion);
+        await checkPromotionAddresses(current, promotionToCheck, previous);
+      }
       if (id === 'taxonomies') await guardTermRemoval(current, source.data, effectiveChanges, language);
       if (selecting || retrying) await checkPackageRevision(current, site);
     }, saveMode);
@@ -370,7 +417,7 @@ export class ContentService {
       : effectiveChanges;
     let text = updateDocument(base, documentChanges, body);
     const { metadata, header, start, end } = splitDocument(text);
-    if (!isThread && (!metadata.title || typeof metadata.title !== 'string')) throw new StudioError(400, '请填写标题');
+    if (!isThread && (typeof metadata.title !== 'string' || !metadata.title.trim())) throw new StudioError(400, '请填写标题');
     let articleDate: string | undefined;
     let articlePath: string | undefined;
     let routes: Awaited<ReturnType<typeof articleRoutes>> | undefined;
@@ -379,18 +426,19 @@ export class ContentService {
       const storedDate = metadata.date instanceof Date ? metadata.date.toISOString() : metadata.date;
       if (typeof effectiveChanges.date === 'string' && effectiveChanges.date) {
         articleDate = effectiveChanges.date;
-      } else if (text !== current?.text || typeof storedDate !== 'string' || !dateParts(storedDate)) {
-        // An unchanged branch-save retry must reuse the already saved publication date.
+      } else if (!current || typeof storedDate !== 'string' || !dateParts(storedDate)) {
+        // Ordinary edits and branch retries must preserve an existing publication date.
         articleDate = now;
         updates.date = now;
         metadata.date = now;
       }
-      if (bundle) {
+      if (bundle && (!current || effectiveChanges.slug !== undefined)) {
         routes = await articleRoutes(this.repository, path, metadata.slug, await this.languages());
         articlePath = routes.path;
         updates.path = routes.path;
         if (routes.slug) updates.slug = routes.slug;
-      } else if (metadata.path === undefined || (typeof metadata.path === 'string' && !metadata.path.trim())) {
+      } else if (!current && (metadata.path === undefined || (typeof metadata.path === 'string' && !metadata.path.trim()))) {
+        // Legacy posts already have a public URL derived from their file location.
         const languages = await this.languages();
         const locale = translationLocation(path, languages.defaultLanguage, languages);
         const translated = locale.sourceLanguage !== languages.defaultLanguage;
@@ -417,12 +465,23 @@ export class ContentService {
     const topics = publishTopics
       ? await confirmedTopicWrites(this.repository, path, metadata, approvedTopics ?? [], retry)
       : { entries: [], branchFiles: [] };
-    const documents = [{ path, text, expectedRevision: revision || null }, ...sections.entries, ...topics.entries];
+    const document = { path, text, expectedRevision: revision || null };
+    const changingAddress = isArticlePath(path) && (current
+      ? effectiveChanges.path !== undefined || effectiveChanges.slug !== undefined
+      : typeof effectiveChanges.path === 'string' && !!effectiveChanges.path.trim());
+    const checkPageRoute = (isCollectionPage || path.startsWith('content/pages/'))
+      && (!current || effectiveChanges.path !== undefined || effectiveChanges.slug !== undefined);
+    const checkAddresses = changingAddress
+      ? await preserveArticleAddresses(this.repository, [document, ...(routes?.entries ?? [])])
+      : undefined;
+    const documents = [document, ...sections.entries, ...topics.entries];
     const terms = await prepareDocumentTerms(this.repository, [...documents, ...topics.branchFiles], newTerms, saveMode === 'branch');
     const saved = await persist(this.repository, [...documents, ...(routes?.entries ?? []), ...terms.entries], async repository => {
       await terms.guard?.(repository);
       await sections.guard(repository);
       await routes?.guard(repository);
+      await checkAddresses?.(repository);
+      if (checkPageRoute) await checkPageAddresses(repository, document);
       const configFile = await repository.read('config.toml');
       const config = configFile ? parse(configFile.text) : {};
       // Recheck under the write lock in case the parent disappeared after preflight.
@@ -439,7 +498,7 @@ export class ContentService {
         await confirmedTopicWrites(repository, path, metadata, approvedTopics ?? [], retry);
         for (const topic of topics.entries) await validateContentRelations(repository, topic.path, topic.text);
       }
-      await validateContentRelations(repository, path, text);
+      await validateContentRelations(repository, path, document.text);
     }, saveMode, [...terms.branchFiles, ...topics.branchFiles]);
     const pendingTopics: Record<string, string> = {};
     if (saved.branchPending) {

@@ -21,6 +21,7 @@ type Props = {
   kind: ArticleSummary['kind'];
   revision: string | null;
   dirty: boolean;
+  settingsDirty?: boolean;
   busy: boolean;
   switchMenu?: boolean;
   manageVersions?: boolean;
@@ -127,7 +128,7 @@ export default function LocalizedContentContext(props: Props) {
     languages?.languages.filter((target) => target !== language && !exists(target)) || [];
   const hasMissingVersion = missingLanguages.length > 0;
   const blocked =
-    !contextActive || props.dirty || props.busy || !props.revision || loading || !!progress || !!error;
+    !contextActive || props.dirty || props.settingsDirty || props.busy || !props.revision || loading || !!progress || !!error;
   async function load(refresh = false) {
     if (!ownerState.alive || !sessionCurrent()) return;
     const owner = documentOwner();
@@ -401,8 +402,14 @@ export default function LocalizedContentContext(props: Props) {
               {t('添加语言')}
             </Action>
           ) : null}
-          {props.dirty || !props.revision ? (
-            <span className="muted small">{t('保存后可添加或切换语言。')}</span>
+          {props.dirty || props.settingsDirty || !props.revision ? (
+            <span className="muted small">{props.kind === 'page' && props.revision
+              ? t('请先保存{section}，再切换语言。', {
+                  section: props.settingsDirty && props.dirty
+                    ? t('正文与属性、页面设置')
+                    : t(props.settingsDirty ? '页面设置' : '正文与属性'),
+                })
+              : t('保存后可添加或切换语言。')}</span>
           ) : null}
         </div>
       )}

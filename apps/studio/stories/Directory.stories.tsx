@@ -74,6 +74,8 @@ const directory = {
   SettingsView: ['design-application', 'Site', '站点设置'],
   StatusBadge: ['components-status', 'Gallery', '状态标签'],
   StudioMenu: ['components-library', 'Menu', '菜单与分组'],
+  OrderButtons: ['components-library', 'Disclosure', '列表排序与边界焦点'],
+  RecommendationField: ['components-library', 'Recommendations', '按语言选文、排序与收录状态'],
   SwitchField: ['components-library', 'Settings', '开关'],
   TaskHeader: ['components-library', 'Save', '任务标题'],
   TaskRow: ['components-library', 'Feedback', '任务行'],

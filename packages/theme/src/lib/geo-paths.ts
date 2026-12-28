@@ -1,5 +1,5 @@
 import { localeHome } from './locale';
-import { canIndex } from './robots';
+import { canIndex, supportsMarkdown } from './robots';
 import { pageAt, pageRoutes } from './route-index';
 import type { Route } from './routes';
 import type { Site } from './types';
@@ -39,17 +39,10 @@ export function geoIndexes(site: Site) {
   });
 }
 
-// Only include layouts that actually display the authored body. A topic's
-// filters and paginated views all share the same document.
-const bodyLayouts = new Set([
-  'post', 'thread', 'topic', 'page', 'empty', 'about', 'equipment', 'friends', 'subscribe',
-  'collection-list', 'collection-category', 'collection-detail', 'collection-content',
-]);
-
 export function markdownPath(site: Site, route: Route): string | undefined {
   const document = route.document;
   if (!geoEnabled(site) || !document || route.path !== document.url || !canIndex(site, route)) return;
-  if (!bodyLayouts.has(route.type)) return;
+  if (!supportsMarkdown(route.type)) return;
   if (!document.html.trim() && route.type !== 'thread') return;
   const path = route.path + 'index.md';
   if (!pageAt(site, path)) return path;

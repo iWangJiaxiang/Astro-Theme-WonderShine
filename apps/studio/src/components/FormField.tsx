@@ -105,6 +105,8 @@ export default function FormField(props: Props) {
     const next = String(value);
     set(emoji ? text.replace(emoji, next) : `${next}${text ? ' ' + text : ''}`);
   }
+  const unavailable = !error && isLinkField(props.name) && context?.linkUnavailable?.(text);
+  const warningId = unavailable ? 'warning-' + props.name : undefined;
   const optionalPagePicker = props.name.endsWith('.url') &&
     (isFriendLink(props.name.slice(0, props.name.lastIndexOf('.'))) || props.name.startsWith('extra.subscribe.channels.'));
   const sitePicker = isLinkField(props.name) && context ? (
@@ -133,6 +135,7 @@ export default function FormField(props: Props) {
       name={props.name}
       label={label}
       options={choiceOptions}
+      allowCustomValues={props.name !== 'post.today_recommend.post_path'}
       error={issue && t(issue)}
       createOption={
         props.name === 'default_language'
@@ -357,6 +360,8 @@ export default function FormField(props: Props) {
           placeholder={props.placeholder}
           value={text}
           disabled={props.disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={errorId || warningId}
           rows={3}
           onInput={($event) => {
             set(($event.target as HTMLTextAreaElement).value);
@@ -377,7 +382,7 @@ export default function FormField(props: Props) {
           value={text}
           disabled={props.disabled}
           aria-invalid={error ? true : undefined}
-          aria-describedby={errorId}
+          aria-describedby={errorId || warningId}
           step={props.kind === 'number' || typeof props.value === 'number' ? 'any' : undefined}
           onInput={($event) => {
             set(
@@ -389,6 +394,7 @@ export default function FormField(props: Props) {
         />
       )}
       {error && <small className="danger" id={errorId} role="alert">{error}</small>}
+      {unavailable && <small role="status" id={warningId}>{t('此地址对应的内容当前不公开。请在发布前核对链接。')}</small>}
       {sitePicker && optionalPagePicker ? (
         <details className="advanced-field">
           <ContentGroupSummary chevron>{t('选择站内页面')}</ContentGroupSummary>

@@ -114,6 +114,7 @@ function App(props: Props) {
     save?: () => Promise<boolean>;
     finishLocalDraft?: (discard: boolean) => Promise<boolean>;
     hasUnsavedSettings?: () => boolean;
+    unsavedPageSection?: () => string;
     forget?: () => void;
     refresh?: () => void;
     refreshing?: () => boolean;
@@ -546,7 +547,7 @@ function App(props: Props) {
       const sameDocument = currentEditor?.editorId && currentEditor.editorId === activeEditor?.editorId;
       if (activeEditor !== currentEditor && !sameDocument) return;
       if (canLeaveNow()) continueNavigation();
-    });
+    }, currentEditor?.unsavedPageSection?.());
   }
   const [viewportPosition] = useState(navigationPosition);
   type Destination = {
@@ -731,10 +732,12 @@ function App(props: Props) {
     return doc ? `document:${doc.path}:${doc.mode}` : `view:${section}`;
   }
   const [createOnEntry, setCreateOnEntry] = useState(false);
-  function navigate(next: string, create = false) {
+  const settingsFocus = useRef('');
+  function navigate(next: string, create = false, field = '') {
     leave(() => {
       transitionPage(() => {
         setCreatedSite(false);
+        settingsFocus.current = field;
         setCreateOnEntry(create);
         const returning =
           (!!document && next === view) || (next === 'more' && previous.current.at(-1)?.view === 'more');
@@ -1149,6 +1152,7 @@ function App(props: Props) {
                           identity={threadOwner}
                           deferComposer={hasGitDashboard || props.workspaceSwitcher}
                           recent={recentDashboardArticles()}
+                          multilingual={(data?.contentLanguages?.languages.length ?? 0) > 1}
                           timeZone={data?.contentLanguages?.timezone}
                           counts={Object.fromEntries(
                             ['article', 'thread', 'collection', 'page'].map((kind) => [
@@ -1266,7 +1270,9 @@ function App(props: Props) {
                       ) : supportsLanguageSettings(view) ? (
                         <LocalizedSettings
                           onBackAction={setLocalBack}
-                          onNavigate={data?.groups.some(group => group.id === 'social') ? navigate : undefined}
+                          onNavigate={data?.groups.some(group => group.id === 'social')
+                            ? (group, field) => navigate(group, false, field) : undefined}
+                          focusField={settingsFocus}
                           key={view}
                           initialLanguages={data?.contentLanguages}
                           group={view}
@@ -1279,7 +1285,7 @@ function App(props: Props) {
                       ) : (
                         <SettingsView
                           onBackAction={setLocalBack}
-                          onNavigate={data?.groups.some(group => group.id === 'social') ? navigate : undefined}
+                          onNavigate={data?.groups.some(group => group.id === 'social') ? group => navigate(group) : undefined}
                           key={view}
                           group={view}
                           onExit={() => navigate('home')}
@@ -1313,13 +1319,13 @@ function App(props: Props) {
           <div className="card modal">
             <h2 id="editor-return-title">{t('有未保存的更改')}</h2>
             <p>
-              {t('返回「{page}」前，要保存这次修改吗？', {
-                page: pageName(returnDialogParent),
-              })}
+              {editorView?.unsavedPageSection?.()
+                ? t('返回「{page}」前，要保存「正文与属性」的修改吗？', { page: pageName(returnDialogParent) })
+                : t('返回「{page}」前，要保存这次修改吗？', { page: pageName(returnDialogParent) })}
             </p>
             <div className="row">
               <Action tone="primary" type="button" className="primary" onClick={() => void finishEditorReturn(false)}>
-                {t(editorView?.finishLocalDraft ? '存到本机并返回' : '保存并返回')}
+                {t(editorView?.finishLocalDraft ? '备份到此浏览器并返回' : '保存并返回')}
               </Action>
               <Action
                 type="button"

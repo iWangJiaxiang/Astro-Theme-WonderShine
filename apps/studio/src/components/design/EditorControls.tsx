@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { DropdownMenu } from 'radix-ui';
 import { IconButton } from '@radix-ui/themes';
 import { Glass } from '../glass/glass';
@@ -192,6 +192,7 @@ type IntroProps = {
   title: string;
   description: string;
   required: boolean;
+  invalid?: boolean;
   canSummarize: boolean;
   onTitle(value: string): void;
   onDescription(value: string): void;
@@ -199,6 +200,7 @@ type IntroProps = {
 };
 
 export function DocumentIntro(props: IntroProps) {
+  const errorId = useId();
   const t = useTranslation();
   return (
     <>
@@ -207,9 +209,12 @@ export function DocumentIntro(props: IntroProps) {
         <input
           value={props.title}
           required={props.required}
+          aria-invalid={props.invalid || undefined}
+          aria-describedby={props.invalid ? errorId : undefined}
           placeholder={t('为这篇内容写一个标题…')}
           onInput={(event) => props.onTitle(event.currentTarget.value)}
         />
+        {props.invalid && <small id={errorId} role="alert" className="danger">{t('请填写标题')}</small>}
       </label>
       <div className="field summary-field">
         <div className="summary-heading">
@@ -271,6 +276,7 @@ type PublishFieldsProps = {
   date: Json | undefined;
   disabled: boolean;
   comments: boolean;
+  commentsDisabled?: boolean;
   translated: boolean;
   onTitle(value: string): void;
   onDate(value: Json): void;
@@ -302,6 +308,7 @@ export function ThreadPublishFields(props: PublishFieldsProps) {
           className="thread-property-toggle"
           label={t('允许评论')}
           checked={props.comments}
+          hint={props.commentsDisabled ? t('当前语言未启用评论') : undefined}
           onChange={props.onComments}
         />
         <SwitchField

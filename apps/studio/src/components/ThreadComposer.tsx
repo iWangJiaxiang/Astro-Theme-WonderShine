@@ -20,6 +20,8 @@ import LoadingState from './LoadingState';
 type Props = {
   onDirty?(value: boolean): void;
   onSaved?(path: string): void;
+  listLanguage?: string;
+  onShowLanguage?(language: string, path: string): void;
   ref?: Ref<Pick<EditorHandle, 'flush' | 'forget' | 'isBusy' | 'open'>>;
 };
 export default function ThreadComposer(props: Props) {
@@ -317,6 +319,11 @@ export default function ThreadComposer(props: Props) {
         </div>
       )}
       {published && !publication && <Toast inline>{t('已发送，尚未确认上线')}</Toast>}
+      {document && !document.initial && firstLanguage && props.listLanguage && firstLanguage !== props.listLanguage && (
+        <Action tone="quiet" onClick={() => props.onShowLanguage?.(firstLanguage, document.path)}>
+          {t('查看{language}动态列表', { language: languageName(firstLanguage) })}
+        </Action>
+      )}
       {drafts.some((item) => item.path !== document?.path) ? (
         <details className="composer-unsaved">
           <ContentGroupSummary>

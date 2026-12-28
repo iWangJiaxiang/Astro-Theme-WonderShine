@@ -1,6 +1,7 @@
-import { Action, SwitchField } from './design/Controls';
+import { Action, OrderButtons, SwitchField } from './design/Controls';
 import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
 import {
+  entryAddressError,
   fieldChoices,
   fieldControl,
   isFriendGroup,
@@ -12,12 +13,11 @@ import {
 } from '../../shared/form-fields';
 import { isImageField } from '../../shared/media';
 import { fieldLabels } from '../../shared/settings';
-import { channelError, subscriptionChannelsPath } from '../../shared/page-settings';
+import { channelIssue, subscriptionChannelsPath } from '../../shared/page-settings';
 import type { Json } from '../../shared/types';
 import { useTranslation } from '../i18n';
 import { classes } from '../ui';
-import { followChoiceChange } from '../choice-focus';
-import { useState, useId, useContext, useLayoutEffect } from 'react';
+import { useState, useId, useContext, useLayoutEffect, useRef } from 'react';
 import { fieldValidation } from '../form-context';
 import Icon from './Icon';
 import Modal from './Modal';
@@ -43,6 +43,7 @@ type Props = {
 
 export default function ValueEditor(props: Props) {
   const t = useTranslation();
+  const listRoot = useRef<HTMLDivElement>(null);
   const [newKey, setNewKey] = useState('');
   const [expanded, setExpanded] = useState(new Set<number>());
   const id = useId();
@@ -138,10 +139,26 @@ export default function ValueEditor(props: Props) {
       ? compactObject(value, path)
       : !isImageField(path) && fieldControl(path) !== 'emoji';
   }
+  function focusItem(index: number, direction?: number) {
+    requestAnimationFrame(() => {
+      const root = listRoot.current;
+      if (!root) return;
+      const rows = root.querySelectorAll<HTMLElement>(':scope > .structured-item');
+      const row = rows[Math.min(index, rows.length - 1)];
+      const move = direction && row?.querySelector<HTMLElement>(`:scope > .item-actions [data-move="${direction}"]:enabled`);
+      const target = move || (direction && row?.querySelector<HTMLElement>(':scope > .structured-toggle'))
+        || row?.querySelector<HTMLElement>(':scope > .structured-body :is(input:not([type="hidden"]), textarea, select, button):enabled')
+        || row?.querySelector<HTMLElement>(':scope > .structured-toggle')
+        || root.querySelector<HTMLElement>(':scope > .add-button');
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'center' });
+    });
+  }
   function changeItem(index: number, value?: Json) {
     const items = [...(props.value as Json[])];
     if (value === undefined) {
       items.splice(index, 1);
+      focusItem(index);
       setExpanded(new Set([...expanded].filter((i) => i !== index).map((i) => (i > index ? i - 1 : i))));
     } else items[index] = value;
     props.onChange(items);
@@ -153,9 +170,12 @@ export default function ValueEditor(props: Props) {
       new Set([...expanded].map((i) => (i === index ? i + direction : i === index + direction ? index : i))),
     );
     props.onChange(items);
+    focusItem(index + direction, direction);
   }
   function addItem() {
-    setExpanded(new Set([...expanded, (props.value as Json[]).length]));
+    const index = (props.value as Json[]).length;
+    setExpanded(new Set([...expanded, index]));
+    focusItem(index);
     props.onChange([
       ...(props.value as Json[]),
       newItem(props.name, localDate(), (props.value as Json[])[0]),
@@ -182,12 +202,13 @@ export default function ValueEditor(props: Props) {
   }
   return Array.isArray(props.value) ? (
     <div
+      ref={listRoot}
       data-structured={props.name}
       className={classes('structured', props.className, {
         nested: depth > 0,
       })}
     >
-      <div className="structured-heading">
+      <div className="structured-heading" tabIndex={-1}>
         <span>{label}</span>
         <span className="count">{props.value.length}</span>
       </div>
@@ -225,6 +246,7 @@ export default function ValueEditor(props: Props) {
             <div className="item-actions">
               <button
                 type="button"
+                data-move={-1}
                 disabled={index === 0}
                 aria-label={t('上移{p0}第{p1}项', {
                   p0: label,
@@ -239,6 +261,7 @@ export default function ValueEditor(props: Props) {
               </button>
               <button
                 type="button"
+                data-move={1}
                 disabled={index === (props.value as Json[]).length - 1}
                 aria-label={t('下移{p0}第{p1}项', {
                   p0: label,
@@ -259,9 +282,7 @@ export default function ValueEditor(props: Props) {
                   p1: index + 1,
                 })}
                 className="text-button danger"
-                onClick={() => {
-                  changeItem(index);
-                }}
+                onClick={() => changeItem(index)}
               >
                 <Icon name="trash" size={16} />
                 <span>{t('移除')}</span>
@@ -406,6 +427,7 @@ function EntryList({
 }: Props & { groups: Entry[]; list: ListSpec }) {
   const t = useTranslation();
   const { prompt, showPrompt } = useStudioPrompt();
+  const listElement = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<ListDraft | null>(null);
   const menu = list.key === 'menus';
   const friends = name === 'groups' || name === 'friend.groups';
@@ -442,22 +464,24 @@ function EntryList({
   }
 
   function channelProblem(value: Entry, index: number) {
-    const error = channelError(value);
-    if (error) return t(error);
+    const issue = channelIssue(value);
+    if (issue) return issue;
     const address = fullAddress(value);
-    if (!address || value.enabled === false) return '';
+    if (!address || value.enabled === false) return;
 
     const duplicate = groups.some((channel, position) =>
       position !== index && channel.enabled !== false && fullAddress(channel) === address,
     );
-    return duplicate ? t('已有渠道使用这个地址，请修改地址或停用其中一个渠道。') : '';
+    if (duplicate) {
+      return { field: value.type === 'qrcode' ? 'image' : 'url', message: '已有渠道使用这个地址，请修改地址或停用其中一个渠道。' };
+    }
   }
 
   function toggleChannel(index: number, enabled: boolean) {
     const value = { ...groups[index], enabled };
     const error = channelProblem(value, index);
     if (error) {
-      showPrompt({ title: error });
+      showPrompt({ title: t(error.message) });
       return;
     }
     apply({ index, position: index, value });
@@ -500,43 +524,25 @@ function EntryList({
       onChange(updated);
     }
     close();
+    if (draft && !remove) {
+      const target = listPath(parent) + '.' + position;
+      requestAnimationFrame(() => {
+        const button = listElement.current?.querySelector<HTMLButtonElement>(`[data-edit-entry="${CSS.escape(target)}"]`);
+        button?.focus({ preventScroll: true });
+        button?.scrollIntoView({ block: 'center' });
+      });
+    }
   }
 
   function moveButtons(entries: Entry[], index: number, title: string, parent?: number) {
     if ((!friends && !channels) || entries.length < 2) return null;
-    function move(button: HTMLButtonElement, direction: number) {
-      const position = index + direction;
-      const listRoot = button.closest('.grouped-list');
-      const target = listPath(parent) + '.' + position;
-      followChoiceChange(button, () => {
-        const row = listRoot?.querySelector(`[data-edit-entry="${target}"]`)?.parentElement;
-        return (
-          row?.querySelector<HTMLButtonElement>(`[data-move="${direction}"]:enabled`) ??
-          row?.querySelector<HTMLButtonElement>('[data-move]:enabled')
-        );
-      });
-      apply({ parent, index, position, value: entries[index] });
-    }
-
     return (
-      <div className="friend-order">
-        <Action
-          tone="quiet"
-          icon="moveUp"
-          data-move="-1"
-          aria-label={t('上移「{title}」', { title })}
-          disabled={index === 0}
-          onClick={(event) => move(event.currentTarget, -1)}
-        />
-        <Action
-          tone="quiet"
-          icon="moveDown"
-          data-move="1"
-          aria-label={t('下移「{title}」', { title })}
-          disabled={index === entries.length - 1}
-          onClick={(event) => move(event.currentTarget, 1)}
-        />
-      </div>
+      <OrderButtons title={title} index={index} count={entries.length}
+        findRow={(position, controls) => {
+          const target = listPath(parent) + '.' + position;
+          return controls?.closest('.grouped-list')?.querySelector(`[data-edit-entry="${CSS.escape(target)}"]`)?.parentElement;
+        }}
+        onMove={position => apply({ parent, index, position, value: entries[index] })} />
     );
   }
 
@@ -550,9 +556,28 @@ function EntryList({
     const title = isGroup ? (original ? editGroup : addGroup) : t(original ? list.edit : list.add);
     const childCount = original && isGroup ? childrenOf(original).length : 0;
     const hasName = Boolean(String(value.display_name ?? value.name ?? '').trim());
+    const equipment = name === 'equipment.groups' && !isGroup;
+    const addressField = equipment ? 'button_url' : menu && !Object.hasOwn(value, 'url') ? 'href' : 'url';
+    const addressChanged = !original || original[addressField] !== value[addressField];
+    const addressError = (menu || equipment || isFriendLink(path)) && addressChanged
+      ? entryAddressError(value[addressField], menu || equipment)
+      : '';
+    const errors: Record<string, string> = {};
+    if (addressError) errors[path + '.' + addressField] = addressError;
+    if (equipment && (addressChanged || original?.button_title !== value.button_title)
+      && String(value.button_url || '').trim() && !String(value.button_title || '').trim()) {
+      errors[path + '.button_title'] = '填写按钮链接后，请填写按钮文字。';
+    }
     let error = '';
     if (channels) {
-      error = channelProblem(value, index);
+      const issue = channelProblem(value, index);
+      if (issue) {
+        if (issue.field === 'name' || (issue.field === 'url' && !isSubscriptionFeed(value.type))) {
+          errors[path + '.' + issue.field] = issue.message;
+        } else {
+          error = t(issue.message);
+        }
+      }
     } else if (isFriendLink(path) && (!hasName || !String(value.url ?? '').trim())) {
       error = t('请填写友链名称和地址。');
     } else if (!original && !hasName) {
@@ -596,39 +621,41 @@ function EntryList({
             {t('取消')}
           </Action>
         </header>
-        <div className="entry-fields">
-          {channels ? (
-            <SubscriptionFields
-              path={path}
-              value={value}
-              subscription={subscription}
-              onChange={updated => setDraft({ ...change, value: updated })}
-            />
-          ) : (
-            <ValueEditor
-              value={value}
-              name={path}
-              label={title}
-              childListKey={isGroup ? list.key : undefined}
-              sprite={sprite}
-              onChange={(updated) => {
-                if (isRecord(updated)) setDraft({ ...change, value: updated });
-              }}
-            />
-          )}
-          {!friends && !channels && count > 1 && (
-            <SelectionField
-              name={'order-' + path}
-              label={t('顺序')}
-              value={String(change.position)}
-              options={Array.from({ length: count }, (_, position) => ({
-                value: String(position),
-                label: String(position + 1),
-              }))}
-              onChange={(position) => setDraft({ ...change, position: Number(position) })}
-            />
-          )}
-        </div>
+        <fieldValidation.Provider value={{ errors, reveal: equipment && value.button_url ? { name: path + '.button_title' } : undefined }}>
+          <div className="entry-fields">
+            {channels ? (
+              <SubscriptionFields
+                path={path}
+                value={value}
+                subscription={subscription}
+                onChange={updated => setDraft({ ...change, value: updated })}
+              />
+            ) : (
+              <ValueEditor
+                value={value}
+                name={path}
+                label={title}
+                childListKey={isGroup ? list.key : undefined}
+                sprite={sprite}
+                onChange={(updated) => {
+                  if (isRecord(updated)) setDraft({ ...change, value: updated });
+                }}
+              />
+            )}
+            {!friends && !channels && count > 1 && (
+              <SelectionField
+                name={'order-' + path}
+                label={t('顺序')}
+                value={String(change.position)}
+                options={Array.from({ length: count }, (_, position) => ({
+                  value: String(position),
+                  label: String(position + 1),
+                }))}
+                onChange={(position) => setDraft({ ...change, position: Number(position) })}
+              />
+            )}
+          </div>
+        </fieldValidation.Provider>
         <footer>
           <small role="status">{error || t('应用后请在页面保存更改。')}</small>
           {original && (!channels || !isSubscriptionFeed(original.type)) && (
@@ -636,7 +663,7 @@ function EntryList({
               {t('删除')}
             </Action>
           )}
-          <Action tone="primary" className="apply-entry" disabled={!!error} onClick={applyEntry}>
+          <Action tone="primary" className="apply-entry" disabled={!!error || Object.keys(errors).length > 0} onClick={applyEntry}>
             {t('应用更改')}
           </Action>
         </footer>
@@ -645,7 +672,7 @@ function EntryList({
   }
 
   return (
-    <div className={classes('structured grouped-list', { 'friend-list': friends, 'channel-list': channels })} data-structured={name}>
+    <div ref={listElement} className={classes('structured grouped-list', { 'friend-list': friends, 'channel-list': channels })} data-structured={name}>
       <div className="structured-heading">
         {channels ? <h2>{label}</h2> : <span>{label}</span>}
         <span className="count">

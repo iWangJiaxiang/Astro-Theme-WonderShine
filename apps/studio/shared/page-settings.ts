@@ -16,23 +16,22 @@ export const legacySubscriptionFields = [
   field('extra.subscribe.rss_url', 'RSS 订阅链接'),
 ];
 
-export function channelError(channel: Json): string {
-  if (!channel || typeof channel !== 'object' || Array.isArray(channel)) return '请选择渠道类型。';
+export function channelIssue(channel: Json): { field: string; message: string } | undefined {
+  if (!channel || typeof channel !== 'object' || Array.isArray(channel)) return { field: 'type', message: '请选择渠道类型。' };
   const type = channel.type ?? 'link';
   if (!isSubscriptionFeed(type)) {
-    if (type !== 'link' && type !== 'qrcode') return '请选择渠道类型。';
-    if (typeof channel.name !== 'string' || !channel.name.trim()) return '请填写渠道名称。';
+    if (type !== 'link' && type !== 'qrcode') return { field: 'type', message: '请选择渠道类型。' };
+    if (typeof channel.name !== 'string' || !channel.name.trim()) return { field: 'name', message: '请填写渠道名称。' };
     if (type === 'qrcode') {
       const image = channel.image;
       if (typeof image !== 'string' || !image.startsWith('/') || !storedMediaPath(image, 'public')) {
-        return '请选择或上传二维码图片。';
+        return { field: 'image', message: '请选择或上传二维码图片。' };
       }
     } else if (!isChannelUrl(channel.url)) {
-      return '请输入完整的 HTTP(S) 链接或以 / 开头的站内路径。';
+      return { field: 'url', message: '请输入完整的 HTTP(S) 链接或以 / 开头的站内路径。' };
     }
   }
-  if (channel.icon !== undefined && !isChannelIcon(channel.icon)) return '请从图标库选择图标。';
-  return '';
+  if (channel.icon !== undefined && !isChannelIcon(channel.icon)) return { field: 'icon', message: '请从图标库选择图标。' };
 }
 
 // These groups are available from their page layout, not in the global sidebar.

@@ -66,6 +66,9 @@ export default function LibraryFilters(props: FilterProps) {
   const tones: Record<string, string> = {
     draft: 'draft',
     published: published === '可发布' ? 'ready' : 'success',
+    scheduled: 'neutral',
+    parentDraft: 'draft',
+    disabled: 'neutral',
     invalid: 'alert',
     group: 'neutral',
   };
@@ -77,6 +80,9 @@ export default function LibraryFilters(props: FilterProps) {
     { value: 'draft', label: t('草稿') },
     { value: 'published', label: t(published) },
   ];
+  statuses.push({ value: 'parentDraft', label: t('上级为草稿') });
+  statuses.push({ value: 'scheduled', label: t('未到发布时间') });
+  if (props.kind === 'thread' || props.kind === 'topic') statuses.push({ value: 'disabled', label: t('动态已关闭') });
   if (directory) statuses.push({ value: 'group', label: t('仅作分组') });
   statuses.push({ value: 'invalid', label: t('需要检查') });
 

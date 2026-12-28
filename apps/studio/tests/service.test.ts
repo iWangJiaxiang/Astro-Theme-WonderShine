@@ -130,7 +130,7 @@ test('list normalizes native TOML dates and string dates before chronological so
   assert.deepEqual(items.map(item => item.date.slice(0, 10)), ['2026-10-24', '2024-12-17']);
 });
 
-test('article saves use the save time unless a publication date is supplied', async t => {
+test('article saves preserve publication time until explicitly changed or cleared', async t => {
   const root = await mkdtemp(join(tmpdir(), 'studio-calendar-'));
   t.after(async () => {
     await rm(root, { recursive: true, force: true });
@@ -155,7 +155,7 @@ test('article saves use the save time unless a publication date is supplied', as
   now = new Date('2026-10-27T15:00:00Z');
   await content.saveDocument(path, { updated: '' }, 'Edited body', article.revision);
   article = await content.document(path);
-  assert.equal(article.metadata.date, now.toISOString());
+  assert.equal(article.metadata.date, chosen);
   assert.equal(Object.hasOwn(article.metadata, 'updated'), false);
   now = new Date('2026-10-28T12:00:00Z');
   await content.saveDocument(path, { date: '' }, article.body, article.revision);

@@ -129,6 +129,7 @@ export function LibraryList(props: ListProps) {
 }
 
 interface RowProps {
+  timeZone?: string;
   item: ArticleSummary;
   title: string;
   metadata: ReactNode;
@@ -177,10 +178,10 @@ export function LibraryRow(props: RowProps) {
             )}
           </span>
         </span>
-        {item.kind !== 'article' && <ContentStatus item={item} />}
+        {item.kind !== 'article' && <ContentStatus timeZone={props.timeZone} item={item} />}
       </button>
       <div className="library-item-actions">
-        {item.kind === 'article' && <ContentStatus item={item} />}
+        {item.kind === 'article' && <ContentStatus timeZone={props.timeZone} item={item} />}
         {item.error && <ErrorDetails message={item.error} source={source} />}
         <Action
           tone="quiet"

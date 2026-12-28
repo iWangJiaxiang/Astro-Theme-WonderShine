@@ -1,6 +1,8 @@
 import { posix } from './portable.js';
 import { parse } from 'smol-toml';
 import type { Repository, RepositoryWrite } from '../shared/repository.js';
+import { commentsEnabled } from '../../../packages/theme/src/lib/comments.js';
+import { localizedSettings } from '../../../packages/theme/src/lib/site-config.js';
 import { threadLanguages } from './threads.js';
 import { translationLocation } from '../shared/translation.js';
 import { removeTomlFields, splitDocument } from './content.js';
@@ -9,6 +11,9 @@ import { StudioError } from './errors.js';
 
 export function contentLanguages(config: Record<string, unknown>) {
   const languages = threadLanguages(config);
+  const commentLanguages = languages.languages.filter(language =>
+    commentsEnabled(localizedSettings(config, language).data));
+  if (commentLanguages.length) languages.commentLanguages = commentLanguages;
   if (typeof config.timezone !== 'string') return languages;
   try {
     const timezone = new Intl.DateTimeFormat('en', { timeZone: config.timezone }).resolvedOptions().timeZone;

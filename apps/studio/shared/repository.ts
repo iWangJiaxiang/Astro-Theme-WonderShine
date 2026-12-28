@@ -49,7 +49,7 @@ export interface Repository {
   // Read-only view of every Markdown source, including custom sections and drafts.
   listContentForValidation?(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]>;
   listMedia(refresh?: boolean): Promise<MediaListing>;
-  readMedia(path: string): Promise<MediaFile | null>;
+  readMedia(path: string, includeVersion?: boolean): Promise<MediaFile | null>;
   uploadMedia(directory: string, name: string, data: Uint8Array): Promise<MediaUploadResult>;
   write(path: string, text: string | null, expectedRevision: string | null, guard?: WriteGuard): Promise<SaveResult>;
   writeBatch(entries: RepositoryWrite[], guard?: WriteGuard): Promise<SaveResult>;

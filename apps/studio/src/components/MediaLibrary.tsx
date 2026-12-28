@@ -4,7 +4,7 @@ import type { Message } from '../i18n';
 import { invalidateMediaImages, invalidateMediaListing, loadMedia } from '../media-store';
 import { Toast } from './Toast';
 import { ErrorNotice } from './ErrorNotice';
-import { formatBytes, type MediaItem } from '../../shared/media';
+import { formatBytes, mediaChanged, type MediaItem } from '../../shared/media';
 import { useTranslation } from '../i18n';
 import { media, useMediaState } from '../media-store';
 import { useState, useId, useEffect, useRef } from 'react';
@@ -22,7 +22,7 @@ export default function MediaLibrary(props: Props) {
   const [selectedPath, setPath] = useState('');
   const [selected, setSelected] = useState<MediaItem>();
   const [failed, setFailed] = useState(false);
-  const [copied, setCopied] = useState('');
+  const [copied, setCopied] = useState<{ value: string; label: string }>();
   const [copyFailed, setCopyFailed] = useState(false);
   const title = useId();
   const browser = useRef<HTMLElement>(null);
@@ -39,7 +39,8 @@ export default function MediaLibrary(props: Props) {
   const [notice, setNotice] = useState<Message>('');
   const [problem, setProblem] = useState<Message>('');
 
-  async function inspectPhoto(path: string) {
+  async function inspectPhoto(item: MediaItem) {
+    const { path } = item;
     const version = ++request.current;
     const owner = identityEpoch.value;
     setProblem('');
@@ -48,6 +49,10 @@ export default function MediaLibrary(props: Props) {
       const { privateReferences } = await import('../media-references');
       const result = await api<MediaReview>('/media/references', 'POST', { path });
       if (version !== request.current || owner !== identityEpoch.value) return;
+      if (mediaChanged(item, result)) {
+        setProblem('照片已变化，请刷新媒体库后重试。');
+        return;
+      }
       const references = [...new Set([...result.references, ...privateReferences(path)])];
       setReview({ ...result, references });
     } catch (error) {
@@ -112,9 +117,9 @@ export default function MediaLibrary(props: Props) {
     copiedField.current?.scrollIntoView({ block: 'nearest' });
   }, [copied]);
 
-  async function copy(value: string) {
+  async function copy(value: string, label: string) {
     const owner = ++copyRequest.current;
-    setCopied('');
+    setCopied(undefined);
     let failure = false;
     try {
       await navigator.clipboard.writeText(value);
@@ -123,7 +128,7 @@ export default function MediaLibrary(props: Props) {
     }
     if (copyRequest.current !== owner) return;
     setCopyFailed(failure);
-    setCopied(value);
+    setCopied({ value, label });
   }
   const item = selected;
   const publicPath = item?.path.startsWith('public/') ? '/' + item.path.slice(7) : '';
@@ -145,7 +150,7 @@ export default function MediaLibrary(props: Props) {
             if (!button) return;
             trigger.current = button;
             setSelected(image);
-            setCopied('');
+            setCopied(undefined);
             setCopyFailed(false);
             setFailed(false);
           }}
@@ -204,19 +209,19 @@ export default function MediaLibrary(props: Props) {
               </dl>
               <div className="row" hidden={!!review}>
                 {!review && <Action className="danger" disabled={checking}
-                  onClick={() => void inspectPhoto(item.path)}>
+                  onClick={() => void inspectPhoto(item)}>
                   {t(checking ? '正在检查引用…' : '检查引用与删除')}
                 </Action>}
                 {publicPath && (
-                  <Action tone="primary" className="primary" onClick={() => void copy(publicPath)}>
+                  <Action tone="primary" className="primary" onClick={() => void copy(publicPath, '站点路径')}>
                     {t('复制站点路径')}
                   </Action>
                 )}
-                <Action className="secondary" onClick={() => void copy(item.path)}>
+                <Action className="secondary" onClick={() => void copy(item.path, '仓库路径')}>
                   {t('复制仓库路径')}
                 </Action>
                 {!publicPath && (
-                  <Action className="secondary" onClick={() => void copy(item.name)}>
+                  <Action className="secondary" onClick={() => void copy(item.name, '文件名')}>
                     {t('复制文件名')}
                   </Action>
                 )}
@@ -245,13 +250,13 @@ export default function MediaLibrary(props: Props) {
               {copied && (
                 <>
                   <Toast severity={copyFailed ? 'error' : 'success'}>
-                    {t(copyFailed ? '可选中下方路径手动复制' : '路径已复制')}
+                    {t(copyFailed ? '请手动复制下方的{label}' : '{label}已复制', { label: t(copied.label) })}
                   </Toast>
                   <div className="field">
                     <input
                       ref={copiedField}
-                      aria-label={t('已复制的图片路径')}
-                      value={copied}
+                      aria-label={t(copied.label)}
+                      value={copied.value}
                       readOnly
                       onFocus={(event) => event.currentTarget.select()}
                     />

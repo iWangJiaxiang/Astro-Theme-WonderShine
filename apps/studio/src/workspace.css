@@ -308,6 +308,7 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 .studio-save-bar[data-active] .primary { background: var(--wjx-theme); color: var(--studio-on-accent); min-height: 40px; }
 .studio-save-bar .save-button-main:only-child { border-radius: var(--glass-radius-button); }
 .studio-save-bar .save-button-main[hidden] { display: none; }
+.save-button-main .save-label-compact { display: none; }
 .studio-save-bar:not([data-active]) .save-button-toggle {
   background: transparent; color: var(--studio-muted); border: 0; box-shadow: none; border-radius: 8px;
 }

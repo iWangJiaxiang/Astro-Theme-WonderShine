@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import {
   campaignUrl, genericChannel, promotionSettings,
   shortLinkTarget, utmFields, validatePromotion,
@@ -8,6 +8,7 @@ import { fieldValidation } from '../form-context';
 import { useTranslation } from '../i18n';
 import { saveContext } from '../save-preferences';
 import { promotionQR } from '../promotion-qr';
+import { isPublicRoot } from '../../shared/site-address.mjs';
 import { publicContentUrl } from '../thread-detail';
 import { Action } from './design/Controls';
 import { ContentGroupSummary } from './ContentGroup';
@@ -71,12 +72,14 @@ export function CampaignFields({ campaign, onChange, path = 'shortlinks.paramete
 type Props = {
   settings: Promotion;
   address: string;
+  initialChannel?: string;
 } & ({ link: ShortLink; campaign?: never } | { campaign: Campaign; link?: never });
 
-export function CampaignLinks({ settings, address, link, campaign }: Props) {
+export function CampaignLinks({ settings, address, link, campaign, initialChannel }: Props) {
   const t = useTranslation();
   const preference = link && 'studio-shortlink-channel:' + saveContext.value.scope + ':' + link.code;
   const [selected, setSelected] = useState(() => {
+    if (initialChannel !== undefined) return initialChannel;
     if (!preference) return '';
     try {
       return sessionStorage.getItem(preference) ?? '';
@@ -84,7 +87,8 @@ export function CampaignLinks({ settings, address, link, campaign }: Props) {
       return '';
     }
   });
-  const [copied, setCopied] = useState('');
+  const [copyResult, setCopyResult] = useState<{ url: string; manual: boolean }>();
+  const copyAttempt = useRef(0);
   const [feedback, setFeedback] = useState('');
   const [qr, setQR] = useState<{ image: string; url: string }>();
   const [loading, setLoading] = useState(false);
@@ -92,16 +96,19 @@ export function CampaignLinks({ settings, address, link, campaign }: Props) {
   const channels = [genericChannel, ...settings.channels];
   const channel = channels.find(item => item.code === selected) ?? genericChannel;
 
-  // Remember the preview per link and workspace without changing the published routes.
-  useEffect(() => {
+  // Opening a distributed URL previews its channel without changing the user's preference.
+  function chooseChannel(value: string) {
+    const code = value === 'generic' ? '' : value;
+    setSelected(code);
+    clearFeedback();
     if (!preference) return;
     try {
-      if (channel.code) sessionStorage.setItem(preference, channel.code);
+      if (code) sessionStorage.setItem(preference, code);
       else sessionStorage.removeItem(preference);
     } catch {
       // The current selection still works when tab storage is unavailable.
     }
-  }, [preference, channel.code]);
+  }
 
   function preview(entry: 'link' | 'qr') {
     if (link) {
@@ -127,18 +134,25 @@ export function CampaignLinks({ settings, address, link, campaign }: Props) {
     return <p className="danger small" role="status">{t(error instanceof Error ? error.message : '推广设置无效')}</p>;
   }
 
-  async function copy(url: string) {
+  function clearFeedback() {
+    copyAttempt.current++;
+    setCopyResult(undefined);
     setFeedback('');
+  }
+
+  async function copy(url: string) {
+    clearFeedback();
+    const attempt = copyAttempt.current;
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(url);
+      if (attempt === copyAttempt.current) setCopyResult({ url, manual: false });
     } catch {
-      setFeedback('复制失败，请手动复制下方网址');
+      if (attempt === copyAttempt.current) setCopyResult({ url, manual: true });
     }
   }
 
   async function showQR(url: string) {
-    setFeedback('');
+    clearFeedback();
     setLoading(true);
     try {
       const image = await promotionQR(url);
@@ -151,13 +165,19 @@ export function CampaignLinks({ settings, address, link, campaign }: Props) {
   }
 
   const display = textLink;
+  const copied = copyResult?.manual ? undefined : copyResult?.url;
+  const manual = copyResult?.manual && (copyResult.url === display.url || (!link && copyResult.url === address));
   const qrAddress = qrLink.url;
   return (
     <div className="promotion-stack">
       <SelectionField name="promotion-channel" label={t('投放渠道')} value={channel.code || 'generic'}
         hint={link ? t('每个渠道都有独立的短链和二维码。当前标签页会记住你的选择。') : undefined}
         options={channels.map(item => ({ value: item.code || 'generic', label: item.code ? item.name : t(item.name) }))}
-        onChange={next => { setSelected(String(next)); setCopied(''); setFeedback(''); }} />
+        onChange={next => chooseChannel(String(next))} />
+      <output className="promotion-preview">{display.url}</output>
+      {!isPublicRoot(new URL(display.url).origin) && (
+        <small className="muted">{t('当前为预览地址，请在对外分发前设置正式域名。')}</small>
+      )}
       <div className="row">
         <Action tone="primary" icon="link" onClick={() => void copy(display.url)}>
           {t(copied === display.url ? '已复制' : link ? '复制短链' : '复制推广链接')}
@@ -165,8 +185,13 @@ export function CampaignLinks({ settings, address, link, campaign }: Props) {
         <Action ref={qrTrigger} busy={loading} onClick={() => void showQR(qrAddress)}>{t('生成二维码')}</Action>
         {!link && <Action onClick={() => void copy(address)}>{t(copied === address ? '已复制' : '复制原文链接')}</Action>}
       </div>
+      {manual && (
+        <label className="field" role="status">
+          {t('无法自动复制，请手动复制链接。')}
+          <textarea readOnly rows={3} value={copyResult.url} onFocus={event => event.currentTarget.select()} />
+        </label>
+      )}
       {feedback && <p role="alert">{t(feedback)}</p>}
-      <output className="promotion-preview">{display.url}</output>
       {link && <small className="muted">{t('跳转目标')}<br/>{display.destination}</small>}
       {qr && (
         <Modal label={t('推广二维码')} className="creation-modal" returnFocus={qrTrigger.current}

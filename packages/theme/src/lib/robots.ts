@@ -1,5 +1,5 @@
 import type { Route } from './routes';
-import type { Site } from './types';
+import type { DataRecord, Site } from './types';
 
 export const robotsPaths = ['/robots.txt', '/robot.txt'];
 
@@ -16,21 +16,47 @@ export function canCrawl(site: Site, route: Route): boolean {
     section.startsWith('threads/') || route.type === 'thread' || route.type === 'threads';
   const articlePage = view?.kind === 'article' || route.document?.kind === 'article' ||
     section.startsWith('articles/') || route.type === 'post' || route.type === 'archives';
+  return allowsLayout(rules, route.type, threadPage, articlePage);
+}
+
+function allowsLayout(rules: DataRecord, type: string, threadPage: boolean, articlePage: boolean) {
   if (threadPage && rules.threads === false) return false;
   if (articlePage && rules.articles === false) return false;
-  if (route.type === 'topic' || route.type === 'topics') return rules.topics !== false;
-  if (route.type === 'taxonomy' || route.type === 'taxonomy-list') return rules.taxonomies !== false;
-  if (route.type.startsWith('collection-')) return rules.collections !== false;
-  if (['friends', 'about', 'equipment', 'music', 'wechat', 'timeline'].includes(route.type)) {
-    return rules[route.type] !== false;
+  if (type === 'topic' || type === 'topics') return rules.topics !== false;
+  if (type === 'taxonomy' || type === 'taxonomy-list') return rules.taxonomies !== false;
+  if (type.startsWith('collection-')) return rules.collections !== false;
+  if (['friends', 'about', 'equipment', 'music', 'wechat', 'timeline'].includes(type)) {
+    return rules[type] !== false;
   }
   return true;
 }
 
+// Only include layouts that actually display the authored body. A topic's
+// filters and paginated views all share the same document.
+const bodyLayouts = new Set([
+  'post', 'thread', 'topic', 'page', 'empty', 'about', 'equipment', 'friends', 'subscribe',
+  'collection-list', 'collection-category', 'collection-detail', 'collection-content',
+]);
+
+export function supportsMarkdown(type: string) {
+  return bodyLayouts.has(type);
+}
+
+// The editor knows the source and its layout before a rendered route exists.
+export function allowsDocumentIndex(rules: DataRecord, type: string, kind: string): boolean {
+  const threadPage = kind === 'thread' || type === 'thread' || type === 'threads';
+  const articlePage = kind === 'article' || type === 'post' || type === 'archives';
+  return allowsLayout(rules, type, threadPage, articlePage) && indexableLayout(type, rules);
+}
+
+function indexableLayout(type: string, rules?: DataRecord) {
+  // Friends pages allow crawling but have historically opted out of indexing.
+  return type !== 'friends' || rules?.index_friends === true;
+}
+
 export function canIndex(site: Site, route: Route): boolean {
   if (route.redirect || route.document?.draft || !canCrawl(site, route)) return false;
-  // Friends pages have historically opted out of indexing while allowing crawlers to read the page.
-  return route.type !== 'friends' || site.config.extra?.robots?.index_friends === true;
+  return indexableLayout(route.type, site.config.extra?.robots);
 }
 
 export function renderRobots(site: Site, routes: Route[]): string {

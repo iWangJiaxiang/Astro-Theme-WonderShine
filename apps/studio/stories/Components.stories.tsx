@@ -11,6 +11,7 @@ import {
   LoadingState,
   Modal,
   PublicationDateField,
+  RecommendationField,
   SaveButton,
   SelectionField,
   SettingsSection,
@@ -113,6 +114,21 @@ function DisclosureExample() {
     </div>
   );
 }
+function RecommendationExample() {
+  const [paths, setPaths] = useState(['first.md', 'draft.md', 'old.md']);
+  const article = { date: '2025-01-01', draft: false, kind: 'article' as const, tags: [], categories: [] };
+  return (
+    <RecommendationField name="geo.recommend_posts" paths={paths} geo language="zh-CN" onChange={setPaths}
+      posts={[
+        { ...article, path: 'first.md', title: 'First chapter', lang: 'en', translationKey: 'first' },
+        { ...article, path: 'first.zh-CN.md', title: '第一章', lang: 'zh-CN', translationKey: 'first' },
+        { ...article, path: 'draft.md', title: '海边的夏天', draft: true },
+        { ...article, path: 'next.md', title: '旅行计划' },
+      ]} />
+  );
+}
+
+export const Recommendations: Story = { name: '推荐选文', render: () => <RecommendationExample /> };
 export const Disclosure: Story = { name: '折叠区域', render: () => <DisclosureExample /> };
 
 function FieldExample() {

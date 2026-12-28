@@ -1,6 +1,6 @@
 import { readInBatches, type Repository, type RepositoryWrite, type WriteGuard } from '../shared/repository';
 import type { FileSnapshot, SaveResult } from '../shared/types';
-import { mediaDirectories, imageMime, isMediaPath, MAX_UPLOAD_SIZE, type MediaFile, type MediaListing, type MediaUploadResult } from '../shared/media';
+import { mediaDirectories, fileVersion, imageMime, isMediaPath, MAX_UPLOAD_SIZE, type MediaFile, type MediaListing, type MediaUploadResult } from '../shared/media';
 import { isRepositoryPath } from '../shared/repository-path';
 import { StudioError } from '../core/errors';
 import { createUpload, validateUpload, validateMediaPath } from '../core/media-validation';
@@ -150,7 +150,7 @@ export class FileRepository implements Repository {
     function mediaItem(path: string, info: MediaMetadata) {
       onFile?.(path, info);
       return {
-        path, directory: parentPath(path), name: path.split('/').at(-1)!, size: info.size, mime: imageMime(path)!,
+        path, directory: parentPath(path), name: path.split('/').at(-1)!, size: info.size, sourceVersion: fileVersion(info), mime: imageMime(path)!,
         ...(info.size > MAX_UPLOAD_SIZE ? { unavailable: '图片超过 20 MB 预览限制' } : {}),
       };
     }
@@ -183,9 +183,18 @@ export class FileRepository implements Repository {
     }
     return result;
   }
-  async readMedia(path: string): Promise<MediaFile | null> {
-    validateMediaPath(path); const bytes = await this.bytes(path, MAX_UPLOAD_SIZE);
-    return bytes ? { data: bytes, mime: imageMime(path)! } : null;
+  async readMedia(path: string, includeVersion = false): Promise<MediaFile | null> {
+    validateMediaPath(path);
+    const bytes = await this.bytes(path, MAX_UPLOAD_SIZE);
+    if (!bytes) return null;
+    const photo: MediaFile = { data: bytes, mime: imageMime(path)! };
+    if (includeVersion) {
+      const info = this.files.statChecked
+        ? await this.files.statChecked(this.location(path))
+        : await this.files.stat(await this.safe(path));
+      photo.sourceVersion = fileVersion(info);
+    }
+    return photo;
   }
   removeLocalPhoto(path: string, guard: WriteGuard) {
     return this.changeLocalPhoto(path, guard);

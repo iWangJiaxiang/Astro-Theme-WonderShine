@@ -20,5 +20,8 @@ dist/
 /plan/
 /plans/
 /artifacts/ui-ux/
+/studio-audit/
+studio-audit-report.html
+studio-*-evidence.zip
 /artifacts/agent-context/
 /apps/studio/storybook-static/

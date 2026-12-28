@@ -250,7 +250,7 @@ export default function MediaBrowser(props: Props) {
               <Icon name="folder" size={18} />
               <span>
                 <strong title={folder || undefined}>{folder || t('图片目录')}</strong>
-                <small>{t('共 {count} 张图片', { count: scanning ? '—' : filtered.length })}</small>
+                <small>{t(search.trim() ? '找到 {count} 项' : '共 {count} 张图片', { count: scanning ? '—' : filtered.length })}</small>
               </span>
               <Icon name="chevron-right" size={16} />
             </ContentGroupSummary>
@@ -510,7 +510,7 @@ export default function MediaBrowser(props: Props) {
           {!media.loading && !media.error && (props.mode !== 'library' || pages > 1) ? (
             <div className="media-pagination">
               <small className="muted">
-                {t('共 {count} 张图片', {
+                {t(search.trim() ? '找到 {count} 项' : '共 {count} 张图片', {
                   count: filtered.length,
                 })}
               </small>

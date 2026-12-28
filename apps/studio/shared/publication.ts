@@ -37,6 +37,7 @@ export interface PublicationReceipt {
 }
 
 export interface MediaReview {
+  sourceVersion?: string;
   expiresAt: number;
   path: string;
   fingerprint: string;

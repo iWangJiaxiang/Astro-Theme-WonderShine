@@ -1,4 +1,4 @@
-import { managePhoto, optimizePhoto } from '../core/photo-actions.js';
+import { managePhoto, optimizePhoto, reviewOptimization } from '../core/photo-actions.js';
 import { importMedia, type ImageDownload } from './media-import.js';
 import { publishThread } from '../core/publication.js';
 import { reviewPhoto, deletePhoto, unusedMedia } from '../core/media-delete.js';
@@ -240,6 +240,10 @@ export function createContentTransport(repository: Repository, options: ContentT
       }
       if (method === 'POST' && path === '/api/media/manage') {
         return json(await managePhoto(repository, await input(request), session.csrf));
+      }
+      if (method === 'POST' && path === '/api/media/optimize/review') {
+        const { path: photo } = await input<{ path: string }>(request);
+        return json(await reviewOptimization(repository, photo));
       }
       if (method === 'POST' && path === '/api/media/optimize') {
         return json(await optimizePhoto(repository, await input(request)));
