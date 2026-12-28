@@ -218,6 +218,9 @@ async function checkViewport(browser, width, height) {
     await page.locator('#starter-form [type="submit"]').click();
     const starter = await readDownload(downloadPath, 'my-blog.zip');
     assert(starter['.gitignore'] && starter['package.json'] && starter['astro.config.mjs']);
+    const sourceManifest = JSON.parse(await readFile('examples/starter/package.json', 'utf8'));
+    const downloadedManifest = JSON.parse(strFromU8(starter['package.json']));
+    assert.deepEqual(downloadedManifest.dependencies, sourceManifest.dependencies, 'Starter must pin the verified dependencies');
     assert.match(strFromU8(starter['config.toml']), /^title = "海边手记"$/m);
     assert(starter['content/articles/after-the-hike/index.md']);
     await page.locator('#start .close').click();

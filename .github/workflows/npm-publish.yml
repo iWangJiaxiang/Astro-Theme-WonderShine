@@ -217,3 +217,15 @@ jobs:
           THEME_ARCHIVE: ${{ steps.artifact.outputs.theme }}
           DIST_TAG: ${{ needs.verify.outputs.dist-tag }}
           THEME_VERSION: ${{ needs.verify.outputs.version }}
+
+  # The version commit uses GITHUB_TOKEN, so it does not trigger site.yml on push.
+  # Rebuild the download from the same commit that passed publication.
+  public-sites:
+    needs: [verify, publish]
+    if: >-
+      github.event_name == 'repository_dispatch' && github.event.action == 'theme-canary' &&
+      github.ref == 'refs/heads/main' && github.repository_id == '1440477560' &&
+      vars.WEBSITE_AUTO_DEPLOY == 'true' && needs.verify.outputs.dist-tag == 'canary'
+    uses: ./.github/workflows/site.yml
+    with:
+      canary_version: ${{ needs.verify.outputs.version }}

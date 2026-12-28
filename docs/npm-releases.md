@@ -29,6 +29,8 @@
 
 自动 canary 使用 `X.Y.Z-canary.<GitHub run ID>`。当前版本为稳定版时，默认取下一个 patch；已有预发布时沿用其版本基线。要开始新的 minor 或 major，可显式提交该基线的第一个 canary（如 `0.3.0-canary.1`）。显式提交 beta、RC 或稳定版版本号时，工作流等待维护者创建 Release。纯文档、主题测试和 Studio 源码变更跳过自动 canary。
 
+版本提交使用 `GITHUB_TOKEN` 推送，不会再次触发官网推送工作流。上游仓库开启 `WEBSITE_AUTO_DEPLOY` 后，两个包成功发布才会调用[官网工作流](../.github/workflows/site.yml)。它用发布时的同一提交重新构建，核对 Starter 下载包内的依赖并等待两个版本都能从 npm 下载。旧站点产物不会被复用。手动 dry-run 和正式 Release 不触发这条自动部署路径。
+
 验证 job 缓存 `.astro/image-cache` 中的图片编码结果；key 隔离操作系统、lockfile 和编码器源码，并按提交保存快照。生成器仍对源图内容与完整编码 recipe 计算 hash，所以恢复旧缓存不会跳过变化图片的重新生成。发布 job 不恢复缓存，也不安装项目依赖；`dist` 与 `node_modules` 不进入这个缓存。
 
 验证依次覆盖 demo/starter 构建、类型、单元测试、内容集成、发行文件检查、包消费者干净安装构建和浏览器行为。`test-package.mjs` 把两个包安装到同一个独立站点，清空示例动态后运行 `verify`。两个已验证的 `.tgz` 各自附带源提交、版本和 SHA-256 清单。发布任务重新核对两份归档，使用 `--ignore-scripts` 先发布 CLI，再发布主题。已发布的 npm 版本不可覆盖，修复后需要增加版本号。
