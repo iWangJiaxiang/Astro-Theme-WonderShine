@@ -118,7 +118,12 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   await page.click('.page-editor-tabs button:last-child');
   assert.equal(await page.$eval('.channel-list .entry-line:last-child small', link => link.textContent), '/studio-subscription/');
   await saveSettings();
-  await click('正文与属性');
+  const contentTab = '.page-editor-tabs button:first-child';
+  assert.match(await page.$eval(contentTab, button => button.innerText), /正文与属性\s*未保存/,
+    'Saving settings must leave the unsaved content visible on its tab');
+  await page.click(contentTab);
+  await page.waitForSelector('.editor-page > .notice.error', { hidden: true });
+  assert.equal(await page.$eval('.markdown-source', input => input.value), '# Subscription without shortcode');
   await page.$eval('[name="date"]', input => {
     if (input.type !== 'date' || input.required) throw new Error('Expected optional publication date');
     input.value = '2020-06-15';

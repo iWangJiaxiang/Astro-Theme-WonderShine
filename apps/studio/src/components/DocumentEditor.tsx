@@ -113,6 +113,9 @@ function observeEditorLayout(layout: HTMLDivElement | null) {
 }
 
 const richEditorError = '可视化编辑器加载失败，请重试。';
+const saveBlockedBySettings = '这次正文修改会改变页面配置入口，请先保存或放弃页面设置，再保存正文';
+const restoreBlockedBySettings = '页面设置还有未保存的更改，请先保存或放弃这些设置，再恢复正文草稿';
+
 function isDraftRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -226,6 +229,10 @@ export default function DocumentEditor(props: Props) {
       ...patch,
     };
     const before = live.current;
+    if (before.settingsDirty && !next.settingsDirty &&
+        (next.error === saveBlockedBySettings || next.error === restoreBlockedBySettings)) {
+      next.error = '';
+    }
     if (String(next.values.title || '').trim()) next.titleInvalid = false;
     const changed = next.photos !== before.photos || next.body !== before.body || next.values !== before.values ||
       next.articleCollection !== before.articleCollection;
@@ -931,7 +938,7 @@ export default function DocumentEditor(props: Props) {
   }
   function restore() {
     if (live.current.settingsDirty) {
-      update({ error: '页面设置还有未保存的更改，请先保存或放弃这些设置，再恢复正文草稿' });
+      update({ error: restoreBlockedBySettings });
       return;
     }
     try {
@@ -1237,7 +1244,7 @@ export default function DocumentEditor(props: Props) {
         groups(String(live.current.values.layout || 'empty'), live.current.body) !==
         groups(derived.savedTemplate, live.current.originalBody)
       ) {
-        update({ error: '这次正文修改会改变页面配置入口，请先保存或放弃页面设置，再保存正文' });
+        update({ error: saveBlockedBySettings });
         return false;
       }
     }
