@@ -15,6 +15,7 @@ import {
   SaveButton,
   SelectionField,
   SettingsSection,
+  SectionNav,
   StudioMenu,
   TaskHeader,
   TaskRow,
@@ -385,3 +386,20 @@ function SettingsExample() {
 }
 
 export const Settings: Story = { name: '设置分组、输入框和开关', render: () => <SettingsExample /> };
+
+function SectionExample() {
+  const [current, select] = useState('site');
+  const items = [
+    { id: 'site', label: '基本信息' },
+    { id: 'author', label: '作者身份', changed: true },
+    { id: 'brand', label: '站点视觉' },
+    { id: 'contact', label: '联系与备案' },
+  ];
+  return (
+    <div>
+      <SectionNav label="站点信息" items={items} current={current} onSelect={select} />
+      <p>{items.find(item => item.id === current)?.label}</p>
+    </div>
+  );
+}
+export const SectionNavigation: Story = { name: '页内导航', render: () => <SectionExample /> };

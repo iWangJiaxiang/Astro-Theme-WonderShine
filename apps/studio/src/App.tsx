@@ -38,7 +38,7 @@ import {
   ThreadDetail,
   ViewTransition,
 } from './components';
-import { menuRoot, navigation, primaryNavigation, studioMenuGroups } from './components/design/navigation';
+import { deploymentSection, menuRoot, navigation, primaryNavigation, studioMenuGroups, type MenuSection } from './components/design/navigation';
 import { NavigationGitSync, NavigationRefresh, PageActionHost, RefreshHost, type GitSyncAction } from './navigation-refresh';
 import { LegacyRecovery } from '../platform/LegacyRecovery';
 import { scopeThreadDrafts } from './thread-session';
@@ -50,6 +50,7 @@ import '../platform/native.css';
 import { useState, useRef, useEffect, useEffectEvent, useLayoutEffect, useCallback, Fragment } from 'react';
 import { installNavigationSwipe } from './navigation-swipe';
 import { navigationPosition } from './navigation-position';
+import { PageSections } from './page-sections';
 import { media, useMediaState } from './media-store';
 import { subscribeWorkspaceChanged } from './workspace-events';
 import { locale, t, type Message } from './i18n';
@@ -555,8 +556,10 @@ function App(props: Props) {
     }, currentEditor?.unsavedPageSection?.());
   }
   const [viewportPosition] = useState(navigationPosition);
+  const [pageSections, setPageSections] = useState(() => new Map<string, string>());
   type Destination = {
     view: string;
+    sections?: Map<string, string>;
     folderTitle?: string;
     doc: {
       path: string;
@@ -569,20 +572,23 @@ function App(props: Props) {
       subscribeSession(() => {
         viewportPosition.clear();
         previous.current = [];
+        setPageSections(new Map());
         setMoreMenu(menuRoot);
       }),
     [],
   );
   const canSwipeBack = () => !!backAction;
-  function rememberDestination(nextKey: string) {
+  function rememberDestination(nextKey: string, openingMenu = false) {
     const key = positionKey();
     viewportPosition.remember(key);
     if (key === nextKey) return;
     const last = previous.current.at(-1);
-    if (last && positionKey(last.view, last.doc) === nextKey) {
+    if (!openingMenu && last && positionKey(last.view, last.doc) === nextKey) {
       previous.current.pop();
+      setPageSections(last.sections ?? new Map());
       return;
     }
+    setPageSections(new Map());
     // Draft contents belong to the editor's recovery store, never navigation.
     const doc = document;
     if (doc?.initial) return;
@@ -590,6 +596,7 @@ function App(props: Props) {
       ...previous.current.slice(-31),
       {
         view: view,
+        sections: pageSections,
         doc: doc && {
           path: doc.path,
           mode: doc.mode,
@@ -654,6 +661,8 @@ function App(props: Props) {
     );
   })();
   const headerBackAction = (() => {
+    const source = previous.current.at(-1);
+    if (view === 'more' && source && (source.doc || !tabs.some(tab => tab.id === source.view))) return backAction;
     if (!localBack && !insideMore && !document && tabs.some((tab) => tab.id === view)) return null;
     return backAction;
   })();
@@ -662,6 +671,7 @@ function App(props: Props) {
     const last = previous.current.at(-1);
     if (last && positionKey(last.view, last.doc) === positionKey(destination.view, destination.doc))
       previous.current.pop();
+    setPageSections(destination.sections ?? new Map());
     setDocument(destination.doc);
     setView(destination.view);
     dirty.current = false;
@@ -709,7 +719,7 @@ function App(props: Props) {
           current={view}
           groups={studioMenuGroups(data)}
           more={more ? { position: moreMenu, onChange: setMoreMenu } : undefined}
-          onNavigate={navigate}
+          onNavigate={(destination, section) => navigate(destination, false, '', section)}
         />
         {loadingSite && !data && <LoadingState label="正在加载站点…" layout="menu" />}
       </div>
@@ -750,15 +760,25 @@ function App(props: Props) {
   }
   const [createOnEntry, setCreateOnEntry] = useState(false);
   const settingsFocus = useRef('');
-  function navigate(next: string, create = false, field = '') {
+  function navigate(next: string, create = false, field = '', section?: MenuSection) {
+    // A search within the current form can change sections without discarding edits.
+    const switchesForm = section?.key.startsWith('template:') && (pageSections.get(section.key) ?? view) !== section.id;
+    if (next === view && !document && !switchesForm && !create && !field && (section || dirty.current)) {
+      if (section) setPageSections(new Map(pageSections).set(section.key, section.id));
+      viewportPosition.enter(positionKey(next, null), false);
+      return;
+    }
     leave(() => {
       setCreatedSite(false);
       settingsFocus.current = field;
       setCreateOnEntry(create);
-      const returning =
-        (!!document && next === view) || (next === 'more' && previous.current.at(-1)?.view === 'more');
+      // Opening the dock from a detail must leave a way back to the same object.
+      const openingMenu = next === 'more' && !!(document || localBack);
+      const returning = (!!document && next === view) ||
+        (next === 'more' && !openingMenu && previous.current.at(-1)?.view === 'more');
       if (next === 'more' && !returning) setMoreMenu(menuRoot);
-      rememberDestination(positionKey(next, null));
+      rememberDestination(positionKey(next, null), openingMenu);
+      if (section) setPageSections(new Map([[section.key, section.id]]));
       if (next === 'home') previous.current = [];
       setDocument(null);
       dirty.current = false;
@@ -1125,192 +1145,195 @@ function App(props: Props) {
                     </ErrorNotice>
                   ) : null}
                   <RefreshHost.Provider value={refreshHost}>
-                    <ViewTransition
-                      viewId={document?.editorKey ?? document?.path ?? (view === 'collection' ? collectionFolder : view)}
-                      mode={document?.mode ?? 'section'}
-                    >
-                      {waitingForOwner ? (
-                        loadingSite && <LoadingState label="正在加载站点…" layout="text" />
-                      ) : document?.mode === 'detail' ? (
-                        <ThreadDetail
-                          ref={attachEditor}
-                          key={`detail:${document.path}`}
-                          path={document.path}
-                          siteUrl={siteUrl || undefined}
-                          onEdit={edit}
-                          onOpen={open}
-                          onDeleted={removed}
-                        />
-                      ) : document ? (
-                        <DocumentEditor
-                          ref={attachEditor}
-                          key={`edit:${document.editorKey ?? document.path}`}
-                          path={document.path}
-                          initial={document.initial}
-                          initialBody={document.initialBody}
-                          onOpen={edit}
-                          onDirty={($event) => {
-                            dirty.current = $event;
-                          }}
-                          onSaved={saved}
-                          onDeleted={removed}
-                          onExit={() => navigate('home')}
-                        />
-                      ) : view === 'more' ? (
-                        <section className="more-page">
-                          {navigationGroups(true)}
-                          {accountControls(true)}
-                        </section>
-                      ) : view === 'home' ? (
-                        <Dashboard
-                          key={threadOwner}
-                          identity={threadOwner}
-                          deferComposer={hasGitDashboard || props.workspaceSwitcher}
-                          recent={recentDashboardArticles()}
-                          multilingual={(data?.contentLanguages?.languages.length ?? 0) > 1}
-                          timeZone={data?.contentLanguages?.timezone}
-                          counts={Object.fromEntries(
-                            ['article', 'thread', 'collection', 'page'].map((kind) => [
-                              kind,
-                              countContent(kind),
-                            ]),
-                          )}
-                          loading={loadingArticles}
-                          ready={articlesReady}
-                          cached={showingPreview}
-                          mobile={mobileNavigation}
-                          blocked={reauthentication.value || !savingReady}
-                          onNavigate={navigate}
-                          onCreate={(kind) => {
-                            if (kind === 'article') {
-                              open(newArticlePath, { draft: true });
-                            } else navigate(kind, true);
-                          }}
-                          onOpen={open}
-                          guide={
-                            data && (
-                              <GettingStarted
-                                identityKey={`${session.value.identity.method}:${session.value.identity.id}`}
-                                siteAddress={String(data.site.base_url || '')}
-                                saveScope={data.saveScope}
-                                blogFolder={props.blogFolder}
-                                canSync={data.workspaceCanSync}
-                                onNewArticle={() => open(newArticlePath, { draft: true })}
-                                mode={data.mode}
-                                workspace={data.workspace}
-                                onNavigate={navigate}
-                              />
-                            )
-                          }
-                        >
-                          {savingReady && <ThreadComposer
+                    <PageSections.Provider value={pageSections}>
+                      <ViewTransition
+                        viewId={document?.editorKey ?? document?.path ?? (view === 'collection' ? collectionFolder : view)}
+                        mode={document?.mode ?? 'section'}
+                      >
+                        {waitingForOwner ? (
+                          loadingSite && <LoadingState label="正在加载站点…" layout="text" />
+                        ) : document?.mode === 'detail' ? (
+                          <ThreadDetail
                             ref={attachEditor}
+                            key={`detail:${document.path}`}
+                            path={document.path}
+                            siteUrl={siteUrl || undefined}
+                            onEdit={edit}
+                            onOpen={open}
+                            onDeleted={removed}
+                          />
+                        ) : document ? (
+                          <DocumentEditor
+                            ref={attachEditor}
+                            key={`edit:${document.editorKey ?? document.path}`}
+                            path={document.path}
+                            initial={document.initial}
+                            initialBody={document.initialBody}
+                            onOpen={edit}
+                            onDirty={($event) => {
+                              dirty.current = $event;
+                            }}
+                            onSaved={saved}
+                            onDeleted={removed}
+                            onExit={() => navigate('home')}
+                          />
+                        ) : view === 'more' ? (
+                          <section className="more-page">
+                            {navigationGroups(true)}
+                            {accountControls(true)}
+                          </section>
+                        ) : view === 'home' ? (
+                          <Dashboard
+                            key={threadOwner}
+                            identity={threadOwner}
+                            deferComposer={hasGitDashboard || props.workspaceSwitcher}
+                            recent={recentDashboardArticles()}
+                            multilingual={(data?.contentLanguages?.languages.length ?? 0) > 1}
+                            timeZone={data?.contentLanguages?.timezone}
+                            counts={Object.fromEntries(
+                              ['article', 'thread', 'collection', 'page'].map((kind) => [
+                                kind,
+                                countContent(kind),
+                              ]),
+                            )}
+                            loading={loadingArticles}
+                            ready={articlesReady}
+                            cached={showingPreview}
+                            mobile={mobileNavigation}
+                            blocked={reauthentication.value || !savingReady}
+                            onNavigate={navigate}
+                            onCreate={(kind) => {
+                              if (kind === 'article') {
+                                open(newArticlePath, { draft: true });
+                              } else navigate(kind, true);
+                            }}
+                            onOpen={open}
+                            guide={
+                              data && (
+                                <GettingStarted
+                                  identityKey={`${session.value.identity.method}:${session.value.identity.id}`}
+                                  siteAddress={String(data.site.base_url || '')}
+                                  saveScope={data.saveScope}
+                                  blogFolder={props.blogFolder}
+                                  canSync={data.workspaceCanSync}
+                                  onNewArticle={() => open(newArticlePath, { draft: true })}
+                                  mode={data.mode}
+                                  workspace={data.workspace}
+                                  onNavigate={id => navigate(id, false, '', id === 'help' ? deploymentSection : undefined)}
+                                />
+                              )
+                            }
+                          >
+                            {savingReady && <ThreadComposer
+                              ref={attachEditor}
+                              onDirty={(value) => {
+                                dirty.current = value;
+                              }}
+                              onSaved={() => {
+                                void loadArticles();
+                              }}
+                            />}
+                          </Dashboard>
+                        ) : view === 'thread' || view === 'topic' ? (
+                          <LocalizedContentLibrary
+                            ref={attachEditor}
+                            key={view}
+                            kind={view}
+                            onDirty={($event) => {
+                              dirty.current = $event;
+                            }}
+                            onOpen={open}
+                            onCreate={open}
+                            onDeleted={removed}
+                          />
+                        ) : contentKind ? (
+                          <ContentLibrary
+                            ref={setLibraryView}
+                            key={view}
+                            kind={contentKind}
+                            folder={collectionFolder}
+                            onWorking={($event) => {
+                              setLibraryBusy($event);
+                            }}
+                            onDeleted={removed}
+                            onBrowse={($event) => {
+                              setCollectionFolder($event);
+                            }}
+                            onOpen={open}
+                            onCreate={open}
+                          />
+                        ) : view === 'git-maintenance' && data?.gitMaintenance ? (
+                          <GitMaintenance />
+                        ) : view === 'cover-generator' ? (
+                          <CoverGenerator />
+                        ) : view === 'media-cleanup' || view === 'photo-optimize' ? (
+                          <MediaCleanup optimize={view === 'photo-optimize'} key={JSON.stringify([view, identityEpoch.value, apiTransportGeneration.value])} />
+                        ) : view === 'media' ? (
+                          <MediaLibrary
+                            startUploading={createOnEntry}
+                            onStarted={() => {
+                              setCreateOnEntry(false);
+                            }}
+                          />
+                        ) : view === 'help' ? (
+                          <GettingStarted
+                            expanded
+                            identityKey={`${session.value.identity.method}:${session.value.identity.id}`}
+                            siteAddress={String(data?.site.base_url || '')}
+                            saveScope={data?.saveScope}
+                            blogFolder={props.blogFolder}
+                            canSync={data?.workspaceCanSync}
+                            articles={articles}
+                            remote={props.remote}
+                            onReconnect={props.onReconnect}
+                            createdSite={createdSite}
+                            onNewArticle={() => open(newArticlePath, { draft: true })}
+                            mode={data?.mode}
+                            workspace={data?.workspace}
+                            onNavigate={navigate}
+                          />
+                        ) : view === 'workspace' ? (
+                          <WorkspacePanel />
+                        ) : view === 'appearance' || view === 'native-ai' ? (
+                          <AppearanceSettings
+                            ready={!!data}
+                            nativeAi={!!data?.nativeAi}
+                            initialSection={view === 'native-ai' ? 'ai' : 'interface'}
+                            workspace={data?.workspace}
+                            updateControls={props.updateControls}
+                            onSwitchWorkspace={props.workspaceSwitcher ? logout : undefined}
+                            onDirty={(value) => { dirty.current = value; }}
+                          />
+                        ) : supportsLanguageSettings(view) ? (
+                          <LocalizedSettings
+                            onBackAction={setLocalBack}
+                            onNavigate={data?.groups.some(group => group.id === 'social')
+                              ? (group, field) => navigate(group, false, field) : undefined}
+                            focusField={settingsFocus}
+                            key={view}
+                            initialLanguages={data?.contentLanguages}
+                            group={view}
+                            onExit={() => navigate('home')}
                             onDirty={(value) => {
                               dirty.current = value;
                             }}
-                            onSaved={() => {
-                              void loadArticles();
+                            onSaved={bootstrap}
+                          />
+                        ) : (
+                          <SettingsView
+                            onBackAction={setLocalBack}
+                            onNavigate={data?.groups.some(group => group.id === 'social') ? group => navigate(group) : undefined}
+                            key={view}
+                            group={view}
+                            onExit={() => navigate('home')}
+                            onDirty={($event) => {
+                              dirty.current = $event;
                             }}
-                          />}
-                        </Dashboard>
-                      ) : view === 'thread' || view === 'topic' ? (
-                        <LocalizedContentLibrary
-                          ref={attachEditor}
-                          key={view}
-                          kind={view}
-                          onDirty={($event) => {
-                            dirty.current = $event;
-                          }}
-                          onOpen={open}
-                          onCreate={open}
-                          onDeleted={removed}
-                        />
-                      ) : contentKind ? (
-                        <ContentLibrary
-                          ref={setLibraryView}
-                          key={view}
-                          kind={contentKind}
-                          folder={collectionFolder}
-                          onWorking={($event) => {
-                            setLibraryBusy($event);
-                          }}
-                          onDeleted={removed}
-                          onBrowse={($event) => {
-                            setCollectionFolder($event);
-                          }}
-                          onOpen={open}
-                          onCreate={open}
-                        />
-                      ) : view === 'git-maintenance' && data?.gitMaintenance ? (
-                        <GitMaintenance />
-                      ) : view === 'cover-generator' ? (
-                        <CoverGenerator />
-                      ) : view === 'media-cleanup' || view === 'photo-optimize' ? (
-                        <MediaCleanup optimize={view === 'photo-optimize'} key={JSON.stringify([view, identityEpoch.value, apiTransportGeneration.value])} />
-                      ) : view === 'media' ? (
-                        <MediaLibrary
-                          startUploading={createOnEntry}
-                          onStarted={() => {
-                            setCreateOnEntry(false);
-                          }}
-                        />
-                      ) : view === 'help' ? (
-                        <GettingStarted
-                          expanded
-                          identityKey={`${session.value.identity.method}:${session.value.identity.id}`}
-                          siteAddress={String(data?.site.base_url || '')}
-                          saveScope={data?.saveScope}
-                          blogFolder={props.blogFolder}
-                          canSync={data?.workspaceCanSync}
-                          articles={articles}
-                          remote={props.remote}
-                          onReconnect={props.onReconnect}
-                          createdSite={createdSite}
-                          onNewArticle={() => open(newArticlePath, { draft: true })}
-                          mode={data?.mode}
-                          workspace={data?.workspace}
-                          onNavigate={navigate}
-                        />
-                      ) : view === 'workspace' ? (
-                        <WorkspacePanel />
-                      ) : view === 'appearance' || view === 'native-ai' ? (
-                        <AppearanceSettings
-                          ready={!!data}
-                          nativeAi={!!data?.nativeAi}
-                          workspace={data?.workspace}
-                          updateControls={props.updateControls}
-                          onSwitchWorkspace={props.workspaceSwitcher ? logout : undefined}
-                          onDirty={(value) => { dirty.current = value; }}
-                        />
-                      ) : supportsLanguageSettings(view) ? (
-                        <LocalizedSettings
-                          onBackAction={setLocalBack}
-                          onNavigate={data?.groups.some(group => group.id === 'social')
-                            ? (group, field) => navigate(group, false, field) : undefined}
-                          focusField={settingsFocus}
-                          key={view}
-                          initialLanguages={data?.contentLanguages}
-                          group={view}
-                          onExit={() => navigate('home')}
-                          onDirty={(value) => {
-                            dirty.current = value;
-                          }}
-                          onSaved={bootstrap}
-                        />
-                      ) : (
-                        <SettingsView
-                          onBackAction={setLocalBack}
-                          onNavigate={data?.groups.some(group => group.id === 'social') ? group => navigate(group) : undefined}
-                          key={view}
-                          group={view}
-                          onExit={() => navigate('home')}
-                          onDirty={($event) => {
-                            dirty.current = $event;
-                          }}
-                          onSaved={bootstrap}
-                        />
-                      )}
-                    </ViewTransition>
+                            onSaved={bootstrap}
+                          />
+                        )}
+                      </ViewTransition>
+                    </PageSections.Provider>
                   </RefreshHost.Provider>
                 </main>
                 {!props.workspaceSwitcher && (

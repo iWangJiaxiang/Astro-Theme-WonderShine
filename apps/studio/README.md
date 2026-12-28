@@ -134,11 +134,17 @@ React/Tauri architecture, connection modes, build commands and verified limitati
 
 点击子菜单左箭头回到全部入口。查找菜单会搜索所有可用功能，只有一个结果时按回车可直接进入。例如，搜「外观」进入本机设置，搜「压缩」进入照片优化。使用指南、设置和可用的工作区同步在 Studio 分区。
 
+菜单搜索也能直达页内分区。搜「页脚」打开导航菜单的页脚设置，搜「作者」打开站点信息的作者身份，搜「部署」打开指南的上线与部署。指南里的「用 AI 完成首次部署」会直接显示提示词操作。
+
+分区之间可以来回切换，圆点表示该区有修改。保存会一起提交当前表单中各区的修改。遇到错误会切回相应分区。关于页和友链的不同配置分组需要分别保存，从快捷菜单或「页面 → 页面设置」都能进入。页面正文与模板配置也分别保存。
+
+编辑文章时，发布时间和网址在「发布」，系列、话题、标签和分类在「归类」，图片和封面工具在「封面」，翻译校对、备份、自动保存和展示选项在「更多」。手机上先点「属性」。话题和合集会根据可用字段显示相应分区。
+
 界面语言默认「跟随系统」。iOS 和 macOS 使用系统为 Studio 选定的语言，其他平台按浏览器或 WebView 提供的语言顺序选择简体中文或英语，未匹配时使用英语。升级后会保留旧版记录的语言，选择「跟随系统」即可恢复自动切换。
 
 手动选择只更改 Studio 界面，不影响文章和站点语言。iOS 的粘贴、拷贝等菜单使用系统为 Studio 选定的语言。要单独调整这些菜单的语言，请在 iOS 设置中打开 Studio 的语言选项。
 
-Studio 默认使用随应用打包的思源黑体（Noto Sans SC）、海岸插画、玻璃面板和蓝色强调，深浅色跟随系统。可在「设置 → 界面设置」切换明暗模式，展开「外观样式」调整本机字体、强调色和海岸背景遮罩。遮罩有「关、低、中、高」四档，默认「中」。关闭后显示清晰的海岸图，工作台始终保留原有背景。更改这些偏好不会写入博客配置。要修改读者看到的样式，请进入站点的主题设置。
+Studio 默认使用随应用打包的思源黑体（Noto Sans SC）、海岸插画、玻璃面板和蓝色强调，深浅色跟随系统。可在「设置 → 界面设置」切换明暗模式，调整本机字体、强调色和海岸背景遮罩。遮罩有「关、低、中、高」四档，默认「中」。关闭后显示清晰的海岸图，工作台始终保留原有背景。更改这些偏好不会写入博客配置。要修改读者看到的样式，请进入「站点管理 → 主题维护 → 博客样式」。
 
 ## 共享组件与 Storybook
 
@@ -153,6 +159,8 @@ Studio 默认使用随应用打包的思源黑体（Noto Sans SC）、海岸插�
 | 主题配置索引与分组方案 | [Design / Studio](stories/Studio.stories.tsx) | 只查配置归属，整页验收用上面的完整工作台 |
 | 列表、筛选、排序、分页、异常数据 | [Lists / Studio](stories/Lists.stories.tsx) | [列表控件](src/components/design/LibraryControls.tsx)、[LibraryFilters](src/components/LibraryFilters.tsx)、[查询](src/library-query.ts)与[会话记忆](src/library-session.ts) |
 | 编辑器、动态、媒体库、长标题和保存失败 | [Editors / Studio](stories/Editors.stories.tsx) | [编辑器控件](src/components/design/EditorControls.tsx)、[公共样式](src/components/design/editor.css) |
+
+[SectionNav](src/components/SectionNav.tsx) 负责同级分区的按钮、选中状态、未保存提示与键盘操作。[usePageSection](src/page-sections.ts) 随当前导航记录保留分区选择。分区之间共享表单时，隐藏未选中的区域并保留字段，提交时先显示出错的分区，再聚焦字段。
 
 列表复用 LibraryHeader、LibraryList、LibraryRow 和 LibraryPagination，配合 Action 和 ContentStatus。扩展示例时调整隔离数据，避免在 story 中复制列表。编辑器复用工具栏、正文与属性切换、标题摘要、文件操作、发布时间和开关。扩展交互时同步更新正常、窄屏和异常示例，新增状态时补齐对应的状态示例。
 

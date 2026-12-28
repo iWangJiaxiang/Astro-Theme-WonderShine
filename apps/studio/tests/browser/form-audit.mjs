@@ -305,6 +305,7 @@ async function auditForms() {
   if (kind === '文章') {
     await page.waitForSelector('.title-field input', { visible: true });
     await capture('create-article');
+    await page.locator('.editor-aside [data-section="classify"]').click();
     await page.locator('button[name="article-collection"]').click();
     await page.waitForSelector('.anchored-choice-menu[open]');
     await capture('article-series-menu');
@@ -383,8 +384,10 @@ async function auditForms() {
  await page.type(summaryField, '手动摘要');
  assert.equal(await page.$eval('.ai-assistant-dialog .selection-footer button', button => button.disabled), false);
  await click('取消');
+ await page.locator('.editor-aside [data-section="cover"]').click();
  await click('AI 生成封面');await page.waitForSelector('dialog[open]');await capture('ai-cover');await click('取消');
  await click('选择或上传');await page.waitForSelector('dialog[open]');await capture('image-picker');await closeDialog();
+ await page.locator('.editor-aside [data-section="more"]').click();
  await click('删除内容');
  await page.waitForSelector('.delete-content-dialog[open] .delete-content-confirm:not(:disabled)');
  if (!await page.evaluate(() => document.activeElement === document.querySelector('.delete-content-dialog h2'))) throw new Error('Deletion must open with the heading focused');

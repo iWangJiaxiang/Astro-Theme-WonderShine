@@ -152,6 +152,7 @@ function exampleTransport(example: StudioExample, images: Map<string, string>): 
     return candidate;
   }
   let revision = 1;
+  const siteEdits = new Map<string, Record<string, unknown>>();
   const translatedThread = paths.thread.replace('index.md', 'index.en.md');
   const englishTopic = {
     ...content.find(item => item.path === paths.topic)!,
@@ -218,6 +219,12 @@ function exampleTransport(example: StudioExample, images: Map<string, string>): 
         configuration = { baseUrl, model, imageModel, imageSize, hasKey };
       }
       return Response.json(configuration);
+    }
+    if (options.method === 'PUT' && url.pathname === '/settings/site') {
+      if (failSave) return Response.json({ error: '保存失败，请保留当前更改并重试。' }, { status: 503 });
+      const { changes } = JSON.parse(String(options.body));
+      siteEdits.set(url.search, { ...siteEdits.get(url.search), ...changes });
+      return Response.json({ revision: String(++revision), message: '演示保存完成' });
     }
     if (options.method === 'PUT' && url.pathname === '/settings/promotion') {
       const { changes } = JSON.parse(String(options.body));
@@ -375,6 +382,7 @@ function exampleTransport(example: StudioExample, images: Map<string, string>): 
     );
     if (schema) {
       const values = Object.fromEntries(schema.fields.map((field) => [field.path, field.default]));
+      if (schema.id === 'site') Object.assign(values, siteEdits.get(url.search));
       if (schema.id === 'promotion') {
         if (failSave) return Response.json({ error: '操作失败' }, { status: 503 });
         values.shortlinks = shortlinks;

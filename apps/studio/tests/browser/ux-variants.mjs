@@ -208,6 +208,7 @@ async function captureVariantFlows(primaryPage, capture) {
     assert.equal(await page.$eval('#article-description', input => input.value), summary);
 
     // Marking this disposable translation as AI-assisted exposes the production review controls.
+    await page.locator('.editor-aside [data-section="more"]').click();
     await page.locator('.ai-review [role=switch]').click();
     await page.waitForSelector('.ai-review .badge[data-tone=review]');
     await shot('translation-awaiting-review');

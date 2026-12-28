@@ -71,6 +71,7 @@ const directory = {
   SearchField: ['components-library', 'Menu', '搜索与清空'],
   SelectionField: ['components-library', 'Selection', '多选与长标签'],
   SettingsSection: ['components-library', 'Settings', '设置分组'],
+  SectionNav: ['components-library', 'SectionNavigation', '同页任务切换和未保存标记'],
   SettingsView: ['design-application', 'Site', '站点设置'],
   StatusBadge: ['components-status', 'Gallery', '状态标签'],
   StudioMenu: ['components-library', 'Menu', '菜单与分组'],

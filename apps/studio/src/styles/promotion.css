@@ -11,7 +11,22 @@
 .promotion-item, .promotion-options { min-width: 0; border-top: 1px solid var(--studio-line); }
 .promotion-item > div > .promotion-stack { padding: 8px 0 16px; }
 .promotion-item .ws-row, .promotion-options { scroll-margin-block: 88px 118px; }
-.promotion-item .ws-row[aria-expanded="true"] { background: var(--studio-tint); }
+/* Reserve the translated action width while the shorter confirmation is visible. */
+.campaign-copy-label::after {
+  display: block;
+  height: 0;
+  visibility: hidden;
+  content: attr(data-label);
+}
+.promotion-stack > .section-nav { margin: 0; }
+.promotion-stack .shortlink-back { width: fit-content; }
+.promotion-stack .shortlink-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.promotion-stack > section.promotion-options { padding-top: 0; border-top: 0; }
 .promotion-item h4 { margin: 4px 0 0; font-size: 15px; }
 .promotion-stack .channel-shortcut { justify-self: start; }
 .promotion-options.promotion-stack { padding-top: 16px; }

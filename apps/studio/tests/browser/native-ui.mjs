@@ -573,7 +573,7 @@ try {
     await page.reload({waitUntil:'networkidle0'});
     if (id !== profile.id) {
       await heading('今天，写点什么？');
-      await click('设置'); await click('切换工作区');
+      await click('设置'); await click('高级设置'); await click('切换工作区');
     }
     await heading('连接创作工作区');
     await page.click('.archived-workspaces summary');
@@ -621,6 +621,7 @@ try {
   assert.equal(added.localPath, newBlog);
   await click('查看提示词');
   assert.match(await page.$eval('.guide-deploy textarea', field => field.value), /npm run theme:install/);
+  await page.locator('.guide-page [data-section="start"]').click();
   await page.click('.guide-step:nth-child(3)');
   await page.waitForSelector('.title-field input', { visible: true });
   await page.type('.title-field input', 'Garden news');
@@ -641,6 +642,7 @@ try {
   await page.reload({ waitUntil: 'networkidle0' });
   await heading('今天，写点什么？');
   await click('设置');
+  await click('高级设置');
   await click('切换工作区');
   await heading('连接创作工作区');
   await recordAction(added.id, '删除记录');
@@ -713,7 +715,7 @@ try {
   console.log('PASS: thread return, continue editing, save and return, discard and return.');
   await click('工作区同步'); await page.waitForSelector('.workspace-status-grid');
   assert.equal(await page.$$eval('button', buttons => buttons.find(b => b.textContent.trim() === '同步 Git').disabled), true, 'local repository without a remote disables sync');
-  await click('设置'); await click('切换工作区'); await heading('连接创作工作区');
+  await click('设置'); await click('高级设置'); await click('切换工作区'); await heading('连接创作工作区');
   assert.equal(await page.$('.studio-shell'), null, 'switch tears down the previous App before choosing another workspace');
   assert.equal(await page.$$('.workspace-record').then(records => records.length), 3, 'local, clone and service records coexist');
   await page.click(`[data-workspace-id="${profile.id}"] > button`);
@@ -810,6 +812,7 @@ try {
     window.setInterval = (handler, delay, ...args) => original(handler, delay === 30000 ? 200 : delay, ...args);
   });
   await page.type('.markdown-source', '\nAutomatic branch save.');
+  await page.locator('.editor-aside [data-section="more"]').click();
   await page.select('.autosave-control select', '30');
   await page.waitForFunction(() => document.querySelector('.autosave-status')?.textContent.includes('自动保存于'));
   await page.select('.autosave-control select', '0');
@@ -907,6 +910,7 @@ try {
   await setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }); await screenshot('workspace-mobile'); await noOverflow('mobile workspace');
   await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await click('设置'); await heading('设置');
+  await page.locator('.studio-settings [data-section="ai"]').click();
   await page.waitForSelector('.native-ai-settings form');
   const fillSetting = async (label, value) => {
     const input = await page.evaluateHandle(label => [...document.querySelectorAll('.native-ai-settings label')].find(node => node.querySelector('span')?.textContent === label)?.querySelector('input'), label);
@@ -1085,7 +1089,7 @@ try {
       assert.equal(workspace.url, provider === 'GitHub' ? githubRemote : cnbRemote);
       assert.equal(workspace.branch, provider === 'GitHub' ? 'main' : 'release/blog');
       assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('oauth-fixture-token')), false);
-      await click('设置'); await click('切换工作区');
+      await click('设置'); await click('高级设置'); await click('切换工作区');
       await heading('连接创作工作区');
       await click('选择工作区');
       await page.waitForSelector('.connection-repository');
@@ -1294,7 +1298,7 @@ try {
   await page.waitForFunction(() => document.querySelector('.home-grid')?.textContent.includes('Local refresh without a commit'));
   assert.equal(phoneGit('log', '-1', '--format=%s'), 'Quick sync fixture');
   await fs.writeFile(join(phoneRepo, syncArticle), syncBody);
-  await click('设置'); await click('切换工作区'); await heading('连接创作工作区');
+  await click('设置'); await click('高级设置'); await click('切换工作区'); await heading('连接创作工作区');
   assert.equal(await page.$('.studio-shell'), null, 'Explicit switching leaves the chooser open');
   await click('添加工作区');
   assert.equal(await page.$eval(submoduleOption, input => input.ariaChecked === 'true'), false);

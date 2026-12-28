@@ -16,7 +16,7 @@ details[open] > .content-group-summary > .content-group-title,
   font-weight: 600;
   color: var(--wjx-fontcolor);
 }
-:is(.guide-page, .login-help, .publication-date-help, .summary-preview, .debug-advanced, .studio-preferences, .composer-unsaved) > .content-group-summary,
+:is(.guide-page, .login-help, .publication-date-help, .summary-preview, .debug-advanced, .composer-unsaved) > .content-group-summary,
 .guide-page details > .content-group-summary {
   font-size: 14px;
   color: var(--wjx-fontcolor);

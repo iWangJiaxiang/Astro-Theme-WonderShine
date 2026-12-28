@@ -2,14 +2,14 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 're
 import { useTranslation } from '../../i18n';
 import Icon from '../Icon';
 import { SearchField } from './Controls';
-import { menuKeywords, menuRoot, primaryNavigation, type MenuGroup, type MenuPosition } from './navigation';
+import { menuKeywords, menuRoot, menuSections, primaryNavigation, type MenuGroup, type MenuPosition, type MenuSection } from './navigation';
 
 interface MenuProps<Id extends string> {
   current: Id;
   groups: MenuGroup<Id>[];
   // More is a page. Its position survives leaving and returning to that page.
   more?: { position: MenuPosition; onChange(position: MenuPosition): void };
-  onNavigate(id: Id): void;
+  onNavigate(id: Id, section?: MenuSection): void;
 }
 
 export function StudioMenu<Id extends string>({ current, groups, more, onNavigate }: MenuProps<Id>) {
@@ -54,12 +54,17 @@ export function StudioMenu<Id extends string>({ current, groups, more, onNavigat
     if (!isMore && section) target?.closest('.menu-panel')?.scrollIntoView({ block: 'nearest' });
   }, [section?.label, position.query, isMore]);
 
+  const matches = new Map<string, MenuSection>();
+  const matchesTerm = (term: string) => t(term).toLocaleLowerCase().startsWith(search);
   const visible = groups.map(group => ({
     ...group,
     items: group.items.filter(item => {
       if (!search) return !more || !primaryNavigation.some(tab => tab.id === item.id);
-      if ([group.label, item.label].some(term => t(term).toLocaleLowerCase().includes(search))) return true;
-      return menuKeywords[item.id]?.some(term => t(term).toLocaleLowerCase().startsWith(search));
+      const match = menuSections[item.id]?.find(section =>
+        matchesTerm(section.label) || section.keywords?.some(matchesTerm));
+      if (match) matches.set(item.id, match);
+      return match || menuKeywords[item.id]?.some(matchesTerm) ||
+        [group.label, item.label].some(term => t(term).toLocaleLowerCase().includes(search));
     }),
   })).filter(group => group.items.length);
 
@@ -89,24 +94,29 @@ export function StudioMenu<Id extends string>({ current, groups, more, onNavigat
   function destinations(group: MenuGroup<Id>) {
     return (
       <nav aria-label={t(group.accessibleName || group.label)}>
-        {group.items.map(item => (
-          <button
-            key={item.id}
-            data-view={item.id}
-            type="button"
-            aria-current={current === item.id ? 'page' : undefined}
-            className={current === item.id ? 'active' : undefined}
-            onClick={event => {
-              // Touch browsers do not all focus a tapped button before navigation.
-              if (isMore) event.currentTarget.focus({ preventScroll: true });
-              if (!isMore && current === item.id) setSidebar({ group: currentSection, query: '' });
-              onNavigate(item.id);
-            }}
-          >
-            <Icon name={item.icon} size={18} />
-            {t(item.label)}
-          </button>
-        ))}
+        {group.items.map(item => {
+          const target = matches.get(item.id);
+          return (
+            <button
+              key={item.id}
+              data-view={item.id}
+              type="button"
+              aria-current={current === item.id ? 'page' : undefined}
+              className={current === item.id ? 'active' : undefined}
+              onClick={event => {
+                // Touch browsers do not all focus a tapped button before navigation.
+                if (isMore) event.currentTarget.focus({ preventScroll: true });
+                if (!isMore && current === item.id) setSidebar({ group: currentSection, query: '' });
+                onNavigate(item.id, target);
+              }}
+            >
+              <Icon name={item.icon} size={18} />
+              {target ? (
+                <span className="menu-match">{t(item.label)}<small>{t(target.label)}</small></span>
+              ) : t(item.label)}
+            </button>
+          );
+        })}
       </nav>
     );
   }

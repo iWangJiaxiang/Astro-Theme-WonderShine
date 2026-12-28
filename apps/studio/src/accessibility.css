@@ -183,18 +183,6 @@ html[data-native-mobile] :is(input:not([type=checkbox]):not([type=radio]):not([t
   .settings-card .image-field.has-preview > .image-field-preview,
   .image-field.has-preview > small, .settings-card .image-field.has-preview > small { grid-column: 1; grid-row: auto; }
   .image-field .row { flex-wrap: wrap; }
-  .settings-card .image-field:not(.has-preview, .object-fields *) {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-  .settings-card .image-field:not(.has-preview, .object-fields *) > .row {
-    grid-column: 2;
-    grid-row: 1;
-    justify-content: flex-end;
-  }
-  .settings-card .image-field:not(.has-preview, .object-fields *) > small {
-    grid-column: 1 / -1;
-  }
   .editor-save-actions { justify-content: flex-start; }
 }
 /* If fixed dialog chrome cannot fit, use one scrolling surface. A zero-height

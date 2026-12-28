@@ -42,6 +42,7 @@ export async function checkOnboarding({ page, click, heading, screenshots }) {
     localStorage.setItem(otherDraft, JSON.stringify({ revision: null, body: 'Other user' }));
   }, oldDraft, otherDraft);
   await click('使用指南'); await heading('使用指南');
+  await page.locator('.guide-page [data-section="tools"]').click();
   const recovered = await page.evaluate(async (oldDraft, otherDraft) => {
     const createUrl = URL.createObjectURL;
     let backup;
@@ -63,6 +64,7 @@ export async function checkOnboarding({ page, click, heading, screenshots }) {
     retained: true,
     files: [{ path: 'content/articles/never-saved/index.md', local: true, text: 'Unsaved text' }],
   });
+  await page.locator('.guide-page [data-section="faq"]').click();
   const faq = '.guide-page details:first-of-type > summary';
   await page.focus(faq);
   await page.keyboard.down('Shift');

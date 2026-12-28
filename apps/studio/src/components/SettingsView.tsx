@@ -2,6 +2,8 @@ import { useStudioPrompt } from './design/Prompt';
 import { StatusBadge } from './design/StatusBadge';
 import { ContentGroupSummary } from './ContentGroup';
 import { Action, SettingsSection, SwitchField } from './design/Controls';
+import { SectionNav } from './SectionNav';
+import { usePageSection } from '../page-sections';
 import { NavigationRefresh, PageActionHost, PageActions } from '../navigation-refresh';
 import type { ReactNode } from 'react';
 import { Toast } from './Toast';
@@ -299,6 +301,7 @@ export default function SettingsView(props: Props) {
     if (runtime.alive) props.onExit?.();
   }
   const promotionForm = useRef<{ reportValidity(): boolean }>(null);
+  const [selectedSection, selectSection] = usePageSection('settings:' + initialGroup);
   const isGeo = initialGroup === 'geo';
   const recommendationLanguage = initialGroup === 'recommendations' || isGeo
     ? initialLanguage || props.languages?.defaultLanguage
@@ -306,6 +309,7 @@ export default function SettingsView(props: Props) {
   useLayoutEffect(() => {
     const name = props.focusField?.current;
     if (!name || !snapshot.settings) return;
+    showFieldSection(name);
     const frame = requestAnimationFrame(() => {
       if (props.focusField?.current !== name) return;
       const input = document.getElementById('field-' + name);
@@ -622,6 +626,15 @@ export default function SettingsView(props: Props) {
       paths: string[];
     }[]
   > = {
+    navigation: [
+      { title: '顶部导航', paths: ['menu.nav_menu'] },
+      { title: '左侧折叠菜单', paths: ['menu.nav_left_menu'] },
+      { title: '页脚菜单', paths: ['menu.footer_menu'] },
+    ],
+    taxonomies: [
+      { title: '标签', paths: ['post.tags'] },
+      { title: '分类', paths: ['post.categories'] },
+    ],
     analytics: [
       { title: 'Umami', paths: [
         'extra.site.analytics.umami.enable', 'extra.site.analytics.umami.js',
@@ -687,7 +700,7 @@ export default function SettingsView(props: Props) {
       threadTitleGroup,
     ],
     'page-subscribe': [
-      { title: '', paths: [subscriptionChannelsPath] },
+      { title: '订阅渠道', paths: [subscriptionChannelsPath] },
       subscriptionFeedGroup,
     ],
     site: [
@@ -739,11 +752,8 @@ export default function SettingsView(props: Props) {
           'extra.style.theme_dark_skin',
           'extra.style.color_scheme',
           'extra.style.font_family',
+          'extra.style.universe',
         ],
-      },
-      {
-        title: '显示效果',
-        paths: ['extra.style.universe'],
       },
     ],
     recommendations: [
@@ -786,6 +796,20 @@ export default function SettingsView(props: Props) {
       },
     ],
   };
+  // These switches affect every section, so keep them visible when changing tasks.
+  const general = initialGroup === 'robots' || initialGroup === 'activity'
+    ? groupDefinitions[initialGroup][0].title : undefined;
+  const fieldGroups = derived.fieldGroups;
+  const sections = fieldGroups.filter(group => group.title && group.title !== general);
+  const activeSection = sections.find(group => group.title === selectedSection)?.title ?? sections[0]?.title;
+  const sectioned = sections.length > 1;
+  const changes = derived.changes;
+  const changedPaths = new Set([...Object.keys(changes), ...derived.resetFields]);
+  function showFieldSection(path: string) {
+    const group = sections.find(section => section.fields.some(field =>
+      path === field.path || path.startsWith(field.path + '.')));
+    if (group) selectSection(group.title);
+  }
   function isOverridden(path: string) {
     const localized = derived.localization;
     if (!localized) return false;
@@ -977,13 +1001,14 @@ export default function SettingsView(props: Props) {
     void load(true);
     if (ownsInstance() && authentication === authenticationEpoch.value) void loadRelations(true);
   }
-  const addressError = initialGroup === 'site' && Object.hasOwn(snapshot.values, 'base_url')
+  const addressError = initialGroup === 'site' && Object.hasOwn(snapshot.values, 'base_url') &&
+    (snapshot.values.base_url !== '/' || Object.hasOwn(derived.changes, 'base_url'))
     ? siteAddressIssue(String(snapshot.values.base_url))
     : undefined;
   const [revealAddress, setRevealAddress] = useState(false);
   const [revealField, setRevealField] = useState<{ name: string }>();
   const fieldIssues: Record<string, string> = {};
-  for (const [path, value] of Object.entries(derived.changes)) {
+  for (const [path, value] of Object.entries(changes)) {
     Object.assign(fieldIssues, settingsFieldErrors(path, value, snapshot.baseline[path]));
   }
   const conflict = typeof snapshot.error === 'object' && snapshot.error.diagnostic?.status === 409 && derived.dirty;
@@ -1005,15 +1030,21 @@ export default function SettingsView(props: Props) {
       return;
     if (addressError && Object.hasOwn(derived.changes, 'base_url')) {
       setRevealAddress(true);
-      const input = document.querySelector<HTMLInputElement>('.settings-page input[name="base_url"]');
-      input?.focus();
-      input?.scrollIntoView({ block: 'center' });
+      showFieldSection('base_url');
+      requestAnimationFrame(() => {
+        if (!runtime.alive) return;
+        const input = document.querySelector<HTMLInputElement>('.settings-page input[name="base_url"]');
+        input?.focus({ preventScroll: true });
+        input?.scrollIntoView({ block: 'center' });
+      });
       return;
     }
     const firstError = Object.keys(fieldIssues)[0];
     if (firstError) {
+      showFieldSection(firstError);
       setRevealField({ name: firstError });
       requestAnimationFrame(() => {
+        if (!runtime.alive) return;
         const field = document.getElementById('field-' + firstError);
         field?.focus({ preventScroll: true });
         field?.scrollIntoView({ block: 'center' });
@@ -1600,7 +1631,7 @@ export default function SettingsView(props: Props) {
           <div className="page-heading">
             {initialGroup !== 'page-subscribe' && (
               <div>
-                <Heading>{t(props.groupLabel || snapshot.settings.title)}</Heading>
+                {(!props.embedded || props.singleGroup) && <Heading>{t(props.groupLabel || snapshot.settings.title)}</Heading>}
                 {initialGroup === 'robots' && <p className="muted small">{t(snapshot.settings.description)}</p>}
                 {props.singleGroup && (
                   <p className="muted small">{t('同语言、同模板的页面共享设置，需单独保存。')}</p>
@@ -1702,17 +1733,6 @@ export default function SettingsView(props: Props) {
               <Action tone="quiet" onClick={() => setReviewChanges(undefined)}>{t('关闭副本')}</Action>
             </section>
           )}
-          {obligation || initialGroup === 'promotion' ? (
-            <Action tone="quiet"
-              disabled={!obligation}
-              className="text-button settings-discard"
-              onClick={() => {
-                reload();
-              }}
-            >
-              {t('放弃更改并重新加载')}
-            </Action>
-          ) : null}
           <div className="card settings-card" inert={!!derived.localization && snapshot.busy}>
             {initialGroup === 'site' && derived.localization && (
               <p className="settings-language-hint muted small">
@@ -1736,13 +1756,26 @@ export default function SettingsView(props: Props) {
                 </Action>
               </ErrorNotice>
             ) : null}
+            {sectioned && (
+              <SectionNav
+                label={snapshot.settings.title}
+                items={sections.map(section => ({
+                  id: section.title,
+                  label: section.title,
+                  changed: section.fields.some(field => changedPaths.has(field.path)),
+                }))}
+                current={activeSection}
+                onSelect={selectSection}
+              />
+            )}
             <div className="settings-groups">
-              {derived.fieldGroups.map((section, index) => (
+              {fieldGroups.map((section, index) => (
                 <SettingsSection
                   key={section.title || index}
-                  title={section.title ? t(section.title) : undefined}
+                  title={section.title && !sectioned ? t(section.title) : undefined}
+                  panel={section.title && sectioned ? section.title : undefined}
+                  hidden={sectioned && !!section.title && section.title !== general && section.title !== activeSection}
                   heading={props.singleGroup ? 'h3' : props.embedded ? 'h4' : 'h2'}
-                  collapsible={section.title === subscriptionFeedGroup.title}
                 >
                   {section.title === threadTitleGroup.title ? threadTitleControls() : null}
                   {section.fields
@@ -1754,6 +1787,8 @@ export default function SettingsView(props: Props) {
                       if (field.path === 'shortlinks') {
                         return (
                           <PromotionSettings key={field.path} ref={promotionForm} settings={snapshot.values.shortlinks as Promotion}
+                            baseline={snapshot.baseline.shortlinks as Promotion}
+                            onBackAction={props.onBackAction}
                             savedLinks={(snapshot.baseline.shortlinks as Promotion)?.links.length ?? 0}
                             savedChannels={(snapshot.baseline.shortlinks as Promotion).channels}
                             trackingReady={snapshot.settings?.shortLinkTrackingReady}
@@ -1776,8 +1811,9 @@ export default function SettingsView(props: Props) {
                               name={field.path}
                               label={t(field.label)}
                               kind={field.kind}
-                              hint={field.path === 'post.today_recommend.post_path'
-                                ? todayIssue() : t(field.path === threadLengthPath ? threadLengthHint : field.hint)}
+                              hint={field.path === 'base_url' && addressError ? undefined :
+                                field.path === 'post.today_recommend.post_path' ? todayIssue() :
+                                  t(field.path === threadLengthPath ? threadLengthHint : field.hint)}
                               disabled={
                                 initialGroup === 'robots' &&
                                 field.path !== 'extra.robots.allow' &&
@@ -1877,6 +1913,11 @@ export default function SettingsView(props: Props) {
                 language={initialLanguage} items={snapshot.onlineItems} />}
             </div>
           </div>
+          {obligation && (
+            <Action tone="quiet" className="text-button settings-discard" onClick={reload}>
+              {t('放弃更改并重新加载')}
+            </Action>
+          )}
           {props.embedded && pageActionHost === undefined && exitControl()}
           {initialGroup === 'robots' && (
             <p className="muted small">

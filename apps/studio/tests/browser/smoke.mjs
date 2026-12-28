@@ -167,7 +167,7 @@ try {
  await click('动态页面'); await heading('动态页面');
  const introField = 'textarea[name="extra.activity.timeline_intro"]';
  const activityLanguage = '.settings-languages [data-language="zh-CN"]';
- await page.waitForSelector(introField);
+ await revealField(page, introField);
  assert.equal(await page.$eval('.settings-languages [aria-pressed=true]', button => button.dataset.language), 'en');
  await fill(introField, 'Timeline notes in English');
  await page.click(activityLanguage);

@@ -85,7 +85,7 @@ body:has(.home-grid)::before {
 }
 .sidebar .sidebar-bottom :is(.avatar, .icon-button) { flex: none; }
 .sidebar-navigation .studio-menu .menu-branch button { min-width: 0; }
-@media (max-height: 880px) {
+@media (max-height: 940px) {
   .sidebar .sidebar-navigation .studio-menu button:not(.ws-action) {
     min-height: 32px;
     padding-block: 5px;

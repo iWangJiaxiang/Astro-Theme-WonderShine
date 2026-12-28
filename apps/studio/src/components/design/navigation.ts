@@ -47,12 +47,91 @@ export const menuRoot: MenuPosition = { group: '', query: '' };
 
 // Search terms describe the task, including words that are absent from the route title.
 export const menuKeywords: Record<string, string[]> = {
-  appearance: ['外观样式', '界面设置', '本机设置', '深色', '浅色', '字体', '语言', '个人偏好', '偏好'],
-  theme: ['博客样式', '博客主题', '博客外观', '站点外观', '版本更新'],
+  page: ['订阅页'],
   'photo-optimize': ['压缩', '图片优化', '图片压缩', '照片压缩'],
   'media-cleanup': ['删除', '清理'],
-  promotion: ['投放渠道', '渠道', '二维码', '外站短链', '推广链接', '短网址', 'UTM'],
-  navigation: ['页眉', '页脚', '博客导航'],
+  navigation: ['博客导航'],
+};
+
+export interface MenuSection {
+  key: string;
+  id: string;
+  label: string;
+  keywords?: string[];
+}
+
+function settingsSection(group: string, title: string, keywords?: string[]): MenuSection {
+  return { key: 'settings:' + group, id: title, label: title, keywords };
+}
+
+export const deploymentSection: MenuSection = {
+  key: 'help', id: 'deploy', label: '上线与部署', keywords: ['部署', '首次上线检查'],
+};
+
+// Only offer sections on routes present in this workspace. Titles use the same
+// message keys as the page controls so translated searches land in the same place.
+export const menuSections: Record<string, MenuSection[]> = {
+  appearance: [
+    { key: 'appearance', id: 'interface', label: '界面设置', keywords: ['外观样式', '本机设置', '深色', '浅色', '字体', '语言', '个人偏好', '偏好', '配色'] },
+    { key: 'appearance', id: 'ai', label: 'AI 接口' },
+    { key: 'appearance', id: 'advanced', label: '高级设置' },
+  ],
+  help: [
+    { key: 'help', id: 'start', label: '建站步骤' },
+    deploymentSection,
+    { key: 'help', id: 'tools', label: '备份与恢复', keywords: ['预览与备份'] },
+    { key: 'help', id: 'faq', label: '常见问题' },
+  ],
+  site: [
+    settingsSection('site', '基本信息', ['站点地址', '站点时区']),
+    settingsSection('site', '作者身份'),
+    settingsSection('site', '站点视觉', ['站点图标', 'Logo']),
+    settingsSection('site', '联系与备案', ['备案']),
+  ],
+  theme: [
+    settingsSection('theme', '主题版本', ['博客主题', '版本更新']),
+    settingsSection('theme', '博客样式', ['博客外观', '站点外观']),
+  ],
+  navigation: [
+    settingsSection('navigation', '顶部导航', ['页眉']),
+    settingsSection('navigation', '左侧折叠菜单'),
+    settingsSection('navigation', '页脚菜单'),
+  ],
+  promotion: [
+    { key: 'promotion', id: 'links', label: '外站短链', keywords: ['二维码', '推广链接', '短网址'] },
+    { key: 'promotion', id: 'channels', label: '投放渠道', keywords: ['渠道'] },
+    { key: 'promotion', id: 'utm', label: 'UTM 参数映射' },
+    { key: 'promotion', id: 'redirect', label: '跳转与统计' },
+  ],
+  about: [
+    { key: 'template:about', id: 'page-about-skills', label: '技能清单' },
+    { key: 'template:about', id: 'page-about-profile', label: '个人信息' },
+    { key: 'template:about', id: 'page-about-reward', label: '赞赏名单' },
+  ],
+  friends: [
+    { key: 'template:friends', id: 'page-friends-layout', label: '展示方式' },
+    { key: 'template:friends', id: 'page-friends-static', label: '静态友链清单' },
+    { key: 'template:friends', id: 'friends', label: '动态友链清单' },
+  ],
+  analytics: [
+    settingsSection('analytics', 'Umami'),
+    settingsSection('analytics', '自定义统计脚本'),
+  ],
+  recommendations: [
+    settingsSection('recommendations', '今日推荐'),
+  ],
+  activity: [
+    settingsSection('activity', '首页动态'),
+    settingsSection('activity', '页面说明'),
+  ],
+  robots: [
+    settingsSection('robots', '内容与列表'),
+    settingsSection('robots', '特殊页面'),
+  ],
+  taxonomies: [
+    settingsSection('taxonomies', '分类'),
+    settingsSection('taxonomies', '标签'),
+  ],
 };
 
 interface MenuOptions {

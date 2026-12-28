@@ -272,7 +272,6 @@ export default function CoverPanel({
   return (
     <div
       className="cover-panel"
-      data-inspecting={tab === '图层' || tab === '背景'}
       onKeyDown={(event) => {
         if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z' || busy || loading) return;
         if ((event.target as HTMLElement).matches('input,textarea')) return;
@@ -393,13 +392,6 @@ export default function CoverPanel({
         </div>
         {tab === '模板' && (
           <>
-            <Templates
-              layout={design.layout}
-              assets={assets}
-              title={Array.from(name).slice(0, 12).join('')}
-              onChoose={choose}
-            />
-            <small className="muted">{t('切换模板会替换图层，可撤销。')}</small>
             <div className={quickText.length > 1 ? 'cover-pair' : 'cover-controls'}>
               {quickText.map((layer) => (
                 <label className="field" key={layer.id}>
@@ -416,6 +408,13 @@ export default function CoverPanel({
             {Array.from(name).length > 12 && (
               <small className="muted">{t('初始封面仅使用标题前 12 个字。')}</small>
             )}
+            <Templates
+              layout={design.layout}
+              assets={assets}
+              title={Array.from(name).slice(0, 12).join('')}
+              onChoose={choose}
+            />
+            <small className="muted">{t('切换模板会替换图层，可撤销。')}</small>
             <Action icon="palette" onClick={() => setTab('背景')}>
               {t('调整背景与配色')}
             </Action>

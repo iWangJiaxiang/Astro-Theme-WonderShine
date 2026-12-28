@@ -1,0 +1,68 @@
+import { useRef } from 'react';
+import { useTranslation } from '../i18n';
+
+type Section = {
+  id: string;
+  label: string;
+  changed?: boolean;
+  disabled?: boolean;
+};
+
+type Props = {
+  label: string;
+  items: Section[];
+  current: string;
+  onSelect(id: string): void;
+  className?: string;
+};
+
+/** Peer tasks share a page. Selecting one does not push a new history entry. */
+export function SectionNav({ label, items, current, onSelect, className = '' }: Props) {
+  const t = useTranslation();
+  const start = useRef<HTMLDivElement>(null);
+  if (items.length < 2) return null;
+  return (
+    <>
+      <div ref={start} className="section-start" aria-hidden="true" />
+      <nav
+        className={`section-nav ${className}`}
+        aria-label={t(label)}
+        data-count={items.length}
+        onKeyDown={event => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+          const buttons = [...event.currentTarget.querySelectorAll('button:enabled')];
+          const index = buttons.indexOf(event.target as Element);
+          if (index < 0) return;
+          event.preventDefault();
+          let next = index + (event.key === 'ArrowRight' ? 1 : -1);
+          if (event.key === 'Home') next = 0;
+          if (event.key === 'End') next = buttons.length - 1;
+          const button = buttons[(next + buttons.length) % buttons.length] as HTMLButtonElement;
+          button.focus();
+          button.click();
+        }}
+      >
+        {items.map(item => (
+          <button
+            key={item.id}
+            type="button"
+            data-section={item.id}
+            disabled={item.disabled}
+            aria-current={item.id === current ? 'true' : undefined}
+            onClick={() => {
+              onSelect(item.id);
+              if (start.current && start.current.getBoundingClientRect().top < 0) {
+                start.current.scrollIntoView({ block: 'start' });
+              }
+            }}
+          >
+            {t(item.label)}
+            {item.changed && <span className="section-changed" title={t('未保存')}>
+              <span className="sr-only">{t('未保存')}</span>
+            </span>}
+          </button>
+        ))}
+      </nav>
+    </>
+  );
+}

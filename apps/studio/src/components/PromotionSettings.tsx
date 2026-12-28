@@ -3,7 +3,9 @@ import { genericChannel, promotionErrors, shortLinkTarget, type Promotion, type 
 import { fieldValidation } from '../form-context';
 import { useTranslation } from '../i18n';
 import { Action, SearchField, SwitchField, TaskRow } from './design/Controls';
-import { ContentGroupSummary } from './ContentGroup';
+import { SectionNav } from './SectionNav';
+import type { PageBackAction } from './PageBackButton';
+import { usePageSection } from '../page-sections';
 import { CampaignFields, CampaignLinks, UtmFields } from './CampaignTools';
 import FormField from './FormField';
 import SelectionField from './SelectionField';
@@ -12,6 +14,8 @@ import ValueEditor from './ValueEditor';
 type Props = {
   ref?: Ref<{ reportValidity(): boolean }>;
   settings: Promotion;
+  baseline: Promotion;
+  onBackAction?(action: PageBackAction | null): void;
   savedLinks: number;
   savedChannels?: Promotion['channels'];
   trackingReady?: boolean;
@@ -60,13 +64,19 @@ function destinationChannels(query: string, settings: Promotion) {
   return matches;
 }
 
-export default function PromotionSettings({ ref, settings, savedLinks, savedChannels, trackingReady, onAnalytics, saving, address, onChange }: Props) {
+export default function PromotionSettings({ ref, settings, baseline, onBackAction, savedLinks, savedChannels, trackingReady, onAnalytics, saving, address, onChange }: Props) {
   const t = useTranslation();
   const id = useId();
   const channelsPanel = useRef<HTMLElement>(null);
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('all');
-  const [selected, select] = useState(-1);
+  const [section, selectSection] = usePageSection('promotion', 'links');
+  const listScroll = useRef(0);
+  function changed(...keys: (keyof Promotion)[]) {
+    return keys.some(key => JSON.stringify(settings[key]) !== JSON.stringify(baseline[key]));
+  }
+  const [search, setSearch] = usePageSection('promotion:search');
+  const [status, setStatus] = usePageSection('promotion:status', 'all');
+  const [linkCode, rememberLink] = usePageSection('promotion:link');
+  const [selected, select] = useState(() => linkCode ? settings.links.findIndex(link => link.code === linkCode) : -1);
   const previousSavedCount = useRef(savedLinks);
   const newLinkFields = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLDivElement>(null);
@@ -74,6 +84,9 @@ export default function PromotionSettings({ ref, settings, savedLinks, savedChan
   const errors = promotionErrors(settings, address);
   const invalidFields = Object.keys(errors);
   const activeLink = settings.links[selected];
+  useLayoutEffect(() => {
+    rememberLink(activeLink?.code ?? '');
+  }, [activeLink?.code, rememberLink]);
 
   // Other unfinished drafts do not block preview unless they claim this same code.
   const blockingField = invalidFields.find(name => {
@@ -84,7 +97,14 @@ export default function PromotionSettings({ ref, settings, savedLinks, savedChan
 
   function revealField(name: string) {
     const link = /^shortlinks\.links\.(\d+)\./.exec(name);
-    if (link) select(Number(link[1]));
+    if (link) {
+      selectSection('links');
+      select(Number(link[1]));
+    } else if (name.startsWith('shortlinks.channels.')) {
+      selectSection('channels');
+    } else {
+      selectSection(name === 'shortlinks.forward' ? 'redirect' : 'utm');
+    }
     setReveal({ name });
   }
 
@@ -96,7 +116,7 @@ export default function PromotionSettings({ ref, settings, savedLinks, savedChan
     },
   }));
 
-  // Wait until the selected link and any nested list item have been expanded.
+  // Wait for the destination section and its fields to be visible.
   useLayoutEffect(() => {
     if (!reveal) return;
     const frame = requestAnimationFrame(() => {
@@ -139,6 +159,7 @@ export default function PromotionSettings({ ref, settings, savedLinks, savedChan
   }, [id, savedLinks, selected]);
 
   function addLink() {
+    listScroll.current = window.scrollY;
     let code: string;
     do {
       code = crypto.randomUUID().slice(0, 6);
@@ -159,14 +180,33 @@ export default function PromotionSettings({ ref, settings, savedLinks, savedChan
 
   function toggleLink(index: number) {
     const opening = selected !== index;
+    if (opening) listScroll.current = window.scrollY;
     select(opening ? index : -1);
     requestAnimationFrame(() => {
-      const trigger = document.getElementById(id + '-' + index)?.previousElementSibling;
+      // An edited name or status may remove this record from the filtered list.
+      const trigger = document.getElementById(id + '-' + index)?.previousElementSibling ??
+        form.current?.querySelector('[data-section-panel="links"] input[type=search]') ??
+        form.current?.querySelector('[data-section="links"]');
       if (!(trigger instanceof HTMLElement)) return;
-      if (!opening) trigger.focus({ preventScroll: true });
-      trigger.scrollIntoView({ block: opening ? 'start' : 'nearest' });
+      trigger.focus({ preventScroll: true });
+      if (!opening) window.scrollTo(0, listScroll.current);
+      const bounds = trigger.getBoundingClientRect();
+      const navigation = form.current?.querySelector('.section-nav');
+      if (opening) {
+        navigation?.scrollIntoView({ block: 'start' });
+      } else if (bounds.top < (navigation?.getBoundingClientRect().bottom ?? 0) || bounds.bottom > window.innerHeight - 90) {
+        trigger.scrollIntoView({ block: 'center' });
+      }
     });
   }
+
+  const viewingLink = section === 'links' && !!activeLink;
+  const backLabel = t('短链列表');
+  useLayoutEffect(() => {
+    if (!onBackAction || !viewingLink) return;
+    onBackAction({ label: backLabel, onClick: () => toggleLink(selected) });
+    return () => onBackAction(null);
+  }, [onBackAction, viewingLink, selected, backLabel]);
 
   function editLink(changes: Partial<ShortLink>) {
     const links = settings.links.map((link, index) => index === selected ? { ...link, ...changes } : link);
@@ -176,95 +216,119 @@ export default function PromotionSettings({ ref, settings, savedLinks, savedChan
   return (
     <div className="full-width promotion-stack" ref={form}>
       <fieldValidation.Provider value={{ errors, reveal }}>
-        <div className="row">
-          <h3>{t('外站短链')} ({query || status !== 'all' ? visible.length + '/' : ''}{settings.links.length})</h3>
-          <Action tone="primary" icon="link" onClick={addLink}>{t('新建短链')}</Action>
-        </div>
-        {settings.links.length > 3 && (
-          <Action className="channel-shortcut" tone="quiet" onClick={openChannels}>{t('管理投放渠道')}</Action>
-        )}
-        <p className="muted small">{t('保存并发布博客后，新增和修改的短链才会生效。')}</p>
-        {!settings.links.length && (
-          <p className="muted small">
-            {t('粘贴完整的外站 HTTPS 网址可生成短链和二维码。要推广本站文章，请编辑已发布的文章，在「发布设置」中点「分享与推广」。手机上先点「属性」。')}
-          </p>
-        )}
-        {settings.links.length > 0 && (
-          <>
-            <SearchField label={t('搜索名称、短码、短链或目标网址')} value={search}
-              onChange={value => { select(-1); setSearch(value); }} />
-            {(status !== 'all' || settings.links.some(link => !link.enabled)) && (
-              <SelectionField name="promotion-status" label={t('短链状态')} value={status}
-                options={[
-                  { value: 'all', label: t('全部短链') },
-                  { value: 'active', label: t('已启用') },
-                  { value: 'disabled', label: t('已停用') },
-                ]}
-                onChange={value => { select(-1); setStatus(String(value)); }} />
-            )}
-            {!visible.length && <p className="muted" role="status">{t('没有匹配的短链')}</p>}
-          </>
-        )}
-        {visible.map(({ link, index }) => {
-          const path = 'shortlinks.links.' + index;
-          const editing = index === selected;
-          const saved = index < savedLinks;
-          const domain = URL.canParse(link.url) ? new URL(link.url).hostname : '';
-          const preview = link.enabled && !blockingField && (
-            <CampaignLinks settings={settings} address={address} link={link} initialChannel={distributed?.channel ?? destinations.get(link)} />
-          );
-          return (
-            <div key={index} className="promotion-item">
-              <TaskRow title={link.name || t('新建短链')}
-                detail={[!link.enabled && t('已停用'), '/s/' + link.code + '/', domain].filter(Boolean).join('  ')}
-                expanded={editing} controls={id + '-' + index}
-                onClick={() => toggleLink(index)} />
-              <div id={id + '-' + index} hidden={!editing}>
-                {editing && <div className="promotion-stack">
-                  {saved && preview}
-                  {saved && <h4>{t('编辑短链')}</h4>}
-                  <div className="promotion-fields" ref={index >= savedLinks ? newLinkFields : undefined}>
-                    <FormField name={path + '.name'} label={t('名称')} value={link.name}
-                      onChange={value => editLink({ name: String(value) })} />
-                    <FormField name={path + '.code'} label={t('短码')} value={link.code}
-                      disabled={saving || index < savedLinks} hint={t('首次保存后短码固定，可修改目标或停用短链。')}
-                      onChange={value => editLink({ code: String(value) })} />
-                  </div>
-                  <FormField name={path + '.url'} label={t('目标网址')} value={link.url}
-                    placeholder="https://app.example.com/download"
-                    onChange={value => editLink({ url: String(value).trim() })} />
-                  <FormField name={path + '.mode'} label={t('参数模式')} value={link.mode}
-                    onChange={value => editLink({ mode: value as ShortLink['mode'] })} />
-                  {link.mode === 'mapped' && (
-                    <p className="muted small">{t('使用下方「UTM 参数映射」中的别名，未映射的字段保留标准名称。')}</p>
-                  )}
-                  <SwitchField label={t('启用短链')} checked={link.enabled}
-                    onChange={enabled => editLink({ enabled })} />
-                  {link.mode === 'none' ? (
-                    <p className="muted small">{t('此短链保留原网址，不添加 UTM、自定义参数或入口参数。')}</p>
-                  ) : (
-                    <CampaignFields path={path + '.parameters'} campaign={{ utm: link.utm, parameters: link.parameters }}
-                      onChange={editLink} />
-                  )}
-                  {!saved && preview}
-                  {blockingField && !blockingField.startsWith(path + '.') && (
-                    <Action tone="quiet" onClick={() => revealField(blockingField)}>{t('查看影响此短链的配置错误')}</Action>
-                  )}
-                  <div className="row">
-                    <Action onClick={() => toggleLink(index)}>{t('收起')}</Action>
-                    {index >= savedLinks && (
-                      <Action tone="quiet" disabled={saving} onClick={() => {
-                        onChange({ ...settings, links: settings.links.filter((_, entry) => entry !== index) });
-                        select(-1);
-                      }}>{t('移除')}</Action>
-                    )}
-                  </div>
-                </div>}
+        <SectionNav
+          label="推广与短链"
+          items={[
+            { id: 'links', label: '外站短链', changed: changed('links') },
+            { id: 'channels', label: '投放渠道', changed: changed('channels') },
+            { id: 'utm', label: 'UTM 参数映射', changed: changed('aliases', 'restore_url') },
+            { id: 'redirect', label: '跳转与统计', changed: changed('track_opens', 'forward') },
+          ]}
+          current={section}
+          onSelect={next => {
+            selectSection(next);
+            if (next === 'links' && section === 'links' && activeLink) toggleLink(selected);
+          }}
+        />
+        <div className="promotion-stack" data-section-panel="links" hidden={section !== 'links'}>
+          {!activeLink && (
+            <>
+              <div className="row">
+                <h3>{t('外站短链')} ({query || status !== 'all' ? visible.length + '/' : ''}{settings.links.length})</h3>
+                <Action tone="primary" icon="link" onClick={addLink}>{t('新建短链')}</Action>
               </div>
-            </div>
-          );
-        })}
-        <section className="promotion-options promotion-stack" ref={channelsPanel} tabIndex={-1} aria-label={t('渠道管理')}>
+              <p className="muted small">{t('保存并发布博客后，新增和修改的短链才会生效。')}</p>
+              {!settings.links.length && (
+                <p className="muted small">
+                  {t('粘贴完整的外站 HTTPS 网址可生成短链和二维码。要推广本站文章，请编辑已发布的文章，在「发布设置」中点「分享与推广」。手机上先点「属性」。')}
+                </p>
+              )}
+              {settings.links.length > 0 && (
+                <>
+                  <SearchField label={t('搜索名称、短码、短链或目标网址')} value={search}
+                    onChange={value => { select(-1); setSearch(value); }} />
+                  {(status !== 'all' || settings.links.some(link => !link.enabled)) && (
+                    <SelectionField name="promotion-status" label={t('短链状态')} value={status}
+                      options={[
+                        { value: 'all', label: t('全部短链') },
+                        { value: 'active', label: t('已启用') },
+                        { value: 'disabled', label: t('已停用') },
+                      ]}
+                      onChange={value => { select(-1); setStatus(String(value)); }} />
+                  )}
+                  {!visible.length && <p className="muted" role="status">{t('没有匹配的短链')}</p>}
+                </>
+              )}
+            </>
+          )}
+          {visible.map(({ link, index }) => {
+            if (activeLink && index !== selected) return null;
+            const path = 'shortlinks.links.' + index;
+            const editing = index === selected;
+            const saved = index < savedLinks;
+            const domain = URL.canParse(link.url) ? new URL(link.url).hostname : '';
+            const preview = link.enabled && !blockingField && (
+              <CampaignLinks settings={settings} address={address} link={link} initialChannel={distributed?.channel ?? destinations.get(link)} />
+            );
+            return (
+              <div key={index} className="promotion-item">
+                {editing ? (
+                  <Action tone="quiet" className="ws-row shortlink-back" icon="chevron-left"
+                    onClick={() => toggleLink(index)}>{t('返回短链列表')}</Action>
+                ) : (
+                  <TaskRow title={link.name || t('新建短链')}
+                    detail={[!link.enabled && t('已停用'), '/s/' + link.code + '/', domain].filter(Boolean).join('  ')}
+                    onClick={() => toggleLink(index)} />
+                )}
+                <div id={id + '-' + index} hidden={!editing}>
+                  {editing && <div className="promotion-stack">
+                    {saved && <h3 className="shortlink-title">{baseline.links[index]?.name || link.code}</h3>}
+                    {saved && preview}
+                    {saved && <h4>{t('编辑短链')}</h4>}
+                    <div className="promotion-fields" ref={index >= savedLinks ? newLinkFields : undefined}>
+                      <FormField name={path + '.name'} label={t('名称')} value={link.name}
+                        onChange={value => editLink({ name: String(value) })} />
+                      <FormField name={path + '.code'} label={t('短码')} value={link.code}
+                        disabled={saving || index < savedLinks} hint={t('首次保存后短码固定，可修改目标或停用短链。')}
+                        onChange={value => editLink({ code: String(value) })} />
+                    </div>
+                    <FormField name={path + '.url'} label={t('目标网址')} value={link.url}
+                      placeholder="https://app.example.com/download"
+                      onChange={value => editLink({ url: String(value).trim() })} />
+                    <FormField name={path + '.mode'} label={t('参数模式')} value={link.mode}
+                      onChange={value => editLink({ mode: value as ShortLink['mode'] })} />
+                    {link.mode === 'mapped' && (
+                      <p className="muted small">{t('使用「UTM 参数映射」中的别名，未映射的字段保留标准名称。')}</p>
+                    )}
+                    <SwitchField label={t('启用短链')} checked={link.enabled}
+                      onChange={enabled => editLink({ enabled })} />
+                    {link.mode === 'none' ? (
+                      <p className="muted small">{t('此短链保留原网址，不添加 UTM、自定义参数或入口参数。')}</p>
+                    ) : (
+                      <CampaignFields path={path + '.parameters'} campaign={{ utm: link.utm, parameters: link.parameters }}
+                        onChange={editLink} />
+                    )}
+                    {!saved && preview}
+                    {blockingField && !blockingField.startsWith(path + '.') && (
+                      <Action tone="quiet" onClick={() => revealField(blockingField)}>{t('查看影响此短链的配置错误')}</Action>
+                    )}
+                    <div className="row">
+                      <Action onClick={() => toggleLink(index)}>{t('返回短链列表')}</Action>
+                      {index >= savedLinks && (
+                        <Action tone="quiet" disabled={saving} onClick={() => {
+                          onChange({ ...settings, links: settings.links.filter((_, entry) => entry !== index) });
+                          toggleLink(index);
+                        }}>{t('移除')}</Action>
+                      )}
+                    </div>
+                  </div>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <section className="promotion-options promotion-stack" data-section-panel="channels"
+          hidden={section !== 'channels'} ref={channelsPanel} tabIndex={-1} aria-label={t('渠道管理')}>
           <ValueEditor allowExtraFields={false} name="shortlinks.channels" label={t('投放渠道')} value={settings.channels}
             listHint={t('删除渠道或更改渠道码会使对应短链失效。渠道码使用小写字母、数字、短横线和下划线。')}
             onChange={channels => onChange({ ...settings, channels: channels as Promotion['channels'] })} />
@@ -281,16 +345,14 @@ export default function PromotionSettings({ ref, settings, savedLinks, savedChan
             </Action>
           )}
         </section>
-        <details className="promotion-options">
-          <ContentGroupSummary>{t('UTM 参数映射')}</ContentGroupSummary>
+        <section className="promotion-options promotion-stack" data-section-panel="utm" hidden={section !== 'utm'}>
           <p className="muted small">{t('填写替代参数名，例如用 src 表示 utm_source。留空保留标准名。博客会为 Umami 还原参数。')}</p>
           <UtmFields aliases values={settings.aliases} onChange={aliases => onChange({ ...settings, aliases })} />
           <SwitchField label={t('在地址栏还原标准参数')} checked={settings.restore_url}
             hint={t('适用于从当前网址读取 UTM 的第三方脚本。默认只还原统计数据。')}
             onChange={restore_url => onChange({ ...settings, restore_url })} />
-        </details>
-        <details className="promotion-options">
-          <ContentGroupSummary>{t('跳转与统计')}</ContentGroupSummary>
+        </section>
+        <section className="promotion-options promotion-stack" data-section-panel="redirect" hidden={section !== 'redirect'}>
           <SwitchField label={t('启用短链打开事件')} checked={settings.track_opens}
             hint={t('默认优先 302 临时跳转。仅在启用此选项并配置可用的短链统计脚本时使用跳转页。')}
             onChange={track_opens => onChange({ ...settings, track_opens })} />
@@ -303,7 +365,7 @@ export default function PromotionSettings({ ref, settings, savedLinks, savedChan
           <FormField name="shortlinks.forward" label={t('允许转发的入口参数')} value={settings.forward}
             hint={t('用逗号分隔，例如 id, ref。目标已有的值优先。静态站开启转发后使用跳转页。')}
             onChange={value => onChange({ ...settings, forward: String(value) })} />
-        </details>
+        </section>
       </fieldValidation.Provider>
     </div>
   );
