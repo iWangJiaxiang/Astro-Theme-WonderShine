@@ -23,6 +23,8 @@ export async function openImagePicker(page, name) {
           ...structure(node), rect: rect(node),
           overflowX: style.overflowX, overflowY: style.overflowY, position: style.position,
           display: style.display, visibility: style.visibility, pointerEvents: style.pointerEvents,
+          opacity: style.opacity, transform: style.transform, mask: style.maskImage !== 'none',
+          viewTransitionName: style.viewTransitionName, animations: node.getAnimations().length,
           scrollTop: node.scrollTop, scrollLeft: node.scrollLeft,
           clientWidth: node.clientWidth, clientHeight: node.clientHeight,
           scrollWidth: node.scrollWidth, scrollHeight: node.scrollHeight,
@@ -61,6 +63,7 @@ export async function openImagePicker(page, name) {
               inert: !!button.closest('[inert]'), hidden: !!button.closest('[hidden]'),
             } : null,
             center: { x, y, outside, hit: outside ? null : structure(document.elementFromPoint(x, y)) },
+            hitStack: document.elementsFromPoint(x, y).slice(0, 12).map(structure),
             active: structure(document.activeElement), scroll: { x: scrollX, y: scrollY },
             viewport: {
               width: innerWidth, height: innerHeight,

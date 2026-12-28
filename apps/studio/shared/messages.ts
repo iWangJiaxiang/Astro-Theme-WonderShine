@@ -260,7 +260,7 @@ export const english: Record<string, string> = {
   "加载中…": "Loading…",
   "外站短链": "External short links",
   "新建短链": "New short link",
-  "当前为预览。保存并发布博客后，新增和修改的短链才会生效。": "Preview only. Save and publish your blog to activate new and updated links.",
+  "保存并发布博客后，新增和修改的短链才会生效。": "Save and publish your blog to activate new and updated links.",
   "搜索名称、短码或目标网址": "Search by name, code or destination",
   "已停用": "Disabled",
   "短码": "Short code",

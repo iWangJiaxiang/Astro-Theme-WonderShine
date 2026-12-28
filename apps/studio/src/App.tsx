@@ -1,4 +1,3 @@
-import { transitionPage } from './components/ViewTransition';
 import { Action } from './components/design/Controls';
 import { listenForMobileBack } from './mobile-back';
 import { MediaCleanup } from './features/MediaCleanup';
@@ -649,13 +648,11 @@ function App(props: Props) {
     const last = previous.current.at(-1);
     if (last && positionKey(last.view, last.doc) === positionKey(destination.view, destination.doc))
       previous.current.pop();
-    transitionPage(() => {
-      setDocument(destination.doc);
-      setView(destination.view);
-      dirty.current = false;
-      viewportPosition.enter(positionKey(destination.view, destination.doc), true);
-      if (!destination.doc && destination.view === 'home') void loadArticles();
-    });
+    setDocument(destination.doc);
+    setView(destination.view);
+    dirty.current = false;
+    viewportPosition.enter(positionKey(destination.view, destination.doc), true);
+    if (!destination.doc && destination.view === 'home') void loadArticles();
   }
   const handleBack = useEffectEvent(() => {
     if (reauthentication.value) return true;
@@ -735,20 +732,18 @@ function App(props: Props) {
   const settingsFocus = useRef('');
   function navigate(next: string, create = false, field = '') {
     leave(() => {
-      transitionPage(() => {
-        setCreatedSite(false);
-        settingsFocus.current = field;
-        setCreateOnEntry(create);
-        const returning =
-          (!!document && next === view) || (next === 'more' && previous.current.at(-1)?.view === 'more');
-        rememberDestination(positionKey(next, null));
-        if (next === 'home') previous.current = [];
-        setDocument(null);
-        dirty.current = false;
-        setView(next);
-        viewportPosition.enter(positionKey(next, null), returning);
-        if (next === 'home') void loadArticles();
-      });
+      setCreatedSite(false);
+      settingsFocus.current = field;
+      setCreateOnEntry(create);
+      const returning =
+        (!!document && next === view) || (next === 'more' && previous.current.at(-1)?.view === 'more');
+      rememberDestination(positionKey(next, null));
+      if (next === 'home') previous.current = [];
+      setDocument(null);
+      dirty.current = false;
+      setView(next);
+      viewportPosition.enter(positionKey(next, null), returning);
+      if (next === 'home') void loadArticles();
     });
   }
 
@@ -759,15 +754,13 @@ function App(props: Props) {
     initialBody?: string,
   ) {
     leave(() => {
-      transitionPage(() => {
-        const nextView = view === 'home' || view === 'help' ? 'article' : view;
-        const destination = positionKey(nextView, { path, mode });
-        rememberDestination(destination);
-        setDocument({ path, initial, initialBody, mode });
-        dirty.current = false;
-        setView(nextView);
-        viewportPosition.enter(destination);
-      });
+      const nextView = view === 'home' || view === 'help' ? 'article' : view;
+      const destination = positionKey(nextView, { path, mode });
+      rememberDestination(destination);
+      setDocument({ path, initial, initialBody, mode });
+      dirty.current = false;
+      setView(nextView);
+      viewportPosition.enter(destination);
     });
   }
 

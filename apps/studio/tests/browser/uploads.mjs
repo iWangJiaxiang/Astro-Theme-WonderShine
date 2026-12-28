@@ -171,7 +171,8 @@ export async function checkUploads({ page, base, theme, articleFolder, screensho
   await page.locator(`${libraryDisclosure} .directory-choice[title="public"]`).click();
   await page.waitForFunction(() => document.querySelector('.media-directory-row.active .directory-choice')?.title === 'public');
   assert.ok(await page.$$eval('.media-library .media-card', nodes => nodes.length > 0 && nodes.every(node => node.dataset.mediaPath.startsWith('public/')) && nodes.some(node => node.dataset.mediaPath.slice('public/'.length).includes('/'))), 'library directory selection still includes descendant directories');
-  assert.match(await page.$eval(`${libraryDisclosure} > summary`, node => node.textContent), /public/, 'directory summary shows the active path');
+  assert.equal(await page.$eval(`${libraryDisclosure} > summary strong`, node => node.title), 'public', 'directory summary preserves the active path');
+  assert.match(await page.$eval(`${libraryDisclosure} > summary`, node => node.textContent), /公共图片/, 'directory summary matches the selected folder label');
   await page.locator(`${libraryDisclosure} .directory-all`).click();
   await page.waitForSelector(`${libraryDisclosure} .directory-all.active[aria-current=location]`);
   assert.equal(await page.$$eval(`${libraryDisclosure} [aria-current]`, items => items.length), 1);

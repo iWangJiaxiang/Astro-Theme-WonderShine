@@ -32,6 +32,7 @@ type Props = {
   value: Json;
   name: string;
   label?: string;
+  listHint?: string;
   depth?: number;
   sprite?: string;
   className?: string;
@@ -115,6 +116,8 @@ export default function ValueEditor(props: Props) {
 
   function compactObject(value: Json, path: string): boolean {
     if (!value || Array.isArray(value) || typeof value !== 'object') return false;
+    // Channel fields stay editable inline even when pasting long campaign values.
+    const isChannel = /^shortlinks\.channels\.\d+$/.test(path);
     const entries = Object.entries(value);
     return (
       entries.length > 0 &&
@@ -128,7 +131,7 @@ export default function ValueEditor(props: Props) {
           !isImageField(field) &&
           !isLinkField(field) &&
           !isPostReference(field) &&
-          !(typeof item === 'string' && (item.includes('\n') || item.length > 160))
+          (isChannel || typeof item !== 'string' || (!item.includes('\n') && item.length <= 160))
         );
       })
     );
@@ -212,6 +215,7 @@ export default function ValueEditor(props: Props) {
         <span>{label}</span>
         <span className="count">{props.value.length}</span>
       </div>
+      {props.listHint && <p className="muted small">{props.listHint}</p>}
       {!props.value.length ? <p className="muted small">{t('暂未添加内容')}</p> : null}
       {props.value.map((item, index) => {
         const compact = compactItem(item, index);
