@@ -95,6 +95,10 @@
     box-shadow: var(--studio-overlay-shadow);
     overscroll-behavior: contain;
   }
+  /* Leave room for "Upload images" above the folder panel. */
+  .has-directory-tree:lang(en) .media-upload-disclosure .content-group-title > svg:first-child {
+    display: none;
+  }
   .has-directory-tree .media-directory-tree button {
     min-height: var(--studio-touch-target, 44px);
   }
@@ -163,6 +167,9 @@
 }
 
 @media (max-width: 380px) {
+  .has-directory-tree:lang(en) .media-directory-disclosure .content-group-title {
+    min-height: 3.75rem;
+  }
   .media-library:lang(en) .content-group-title > svg:first-child {
     display: none;
   }
