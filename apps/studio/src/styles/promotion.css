@@ -14,6 +14,21 @@
 .promotion-item .ws-row[aria-expanded="true"] { background: var(--studio-tint); }
 .promotion-item h4 { margin: 4px 0 0; font-size: 15px; }
 .promotion-stack .channel-shortcut { justify-self: start; }
+.promotion-options.promotion-stack { padding-top: 16px; }
+.promotion-options .structured-heading { font-size: 1rem; }
+.promotion-options .structured > p { margin-bottom: 12px; }
+@container structured-list (18rem <= width <= 30rem) {
+  .promotion-options .compact-item .object-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+@container structured-list (max-width: 30rem) {
+  .promotion-options .compact-item > .item-actions {
+    justify-content: center;
+  }
+}
 .promotion-options > summary { padding: 14px 0; cursor: pointer; }
 .promotion-options[open] > :not(summary) { margin-bottom: 14px; }
 .promotion-options > summary small { display: block; margin-top: 4px; text-wrap: balance; }

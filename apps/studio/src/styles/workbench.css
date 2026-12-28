@@ -23,7 +23,6 @@ body:has(.studio-shell, .login-page, .native-connect) { background: transparent;
 :root:not([data-coast-overlay='off']) body:has(.studio-shell):not(:has(.home-grid))::before {
   opacity: var(--coast-opacity, .105);
   filter: var(--scene-lighting, brightness(1)) blur(var(--coast-blur, 14px));
-  transform: scale(1.06);
 }
 body:not(:has(.studio-shell, .login-page, .loading-panel[data-layout='launch']))::before {
   opacity: .3;
@@ -272,7 +271,7 @@ body:has(.home-grid)::before {
     border-radius: var(--studio-radius);
     box-shadow: var(--studio-shadow);
   }
-  body:has(.home-grid, .login-page)::before {
+  body:has(.studio-shell, .login-page)::before {
     background-size: auto max(100%, 680px);
     background-position: 81% top;
   }

@@ -221,11 +221,31 @@ async function checkTouchNavigation(page, screenshots) {
     await openMore(phone);
     await swipe(8, 135, 200);
     await active('article');
+    const visibleFrames = await phone.evaluateHandle(() => {
+      const content = document.querySelector('.studio-view');
+      let minimumOpacity = 1;
+      let frame;
+      function sample() {
+        minimumOpacity = Math.min(minimumOpacity, Number(getComputedStyle(content).opacity));
+        frame = requestAnimationFrame(sample);
+      }
+      sample();
+      return () => {
+        cancelAnimationFrame(frame);
+        return minimumOpacity;
+      };
+    });
     await phone.tap(tab('media'));
     await active('media');
     // Navigation restores focus and scroll after the asynchronous gallery loads.
     await phone.waitForSelector('.media-library h1:focus');
     await phone.waitForSelector('.media-browser[aria-busy=false] .media-card');
+    const minimumOpacity = await visibleFrames.evaluate(async stop => {
+      await new Promise(requestAnimationFrame);
+      return stop();
+    });
+    await visibleFrames.dispose();
+    assert.equal(minimumOpacity, 1, 'The main content stays opaque during a touch navigation');
     await phone.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     assert.ok(await phone.evaluate(() => document.querySelector('.studio-footer').getBoundingClientRect().bottom <=
       document.querySelector('.mobile-tabbar').getBoundingClientRect().top + 1), 'The final page content clears the bar');

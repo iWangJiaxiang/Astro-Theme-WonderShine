@@ -53,6 +53,7 @@ export default function MediaBrowser(props: Props) {
       (props.mode === 'library' || mediaValue(item, props.mode, props.documentPath) !== null),
   );
   const tree = mediaDirectoryTree(eligible);
+  const directoryLabel = folder === 'public' ? t('公共图片') : folder === 'content' ? t('内容配图') : folder;
   const scanning = !media.listing.items.length && !media.error && (media.loading || !hasLoadedMediaListing());
   const unsupportedLocalCover =
     props.mode === 'colocated' && !supportsColocatedMedia(props.documentPath);
@@ -81,6 +82,49 @@ export default function MediaBrowser(props: Props) {
       narrowLayout.removeEventListener('change', layoutChanged);
     };
   }, [narrowLayout]);
+  function closeDirectory(restoreFocus: boolean) {
+    const disclosure = browseDisclosure.current;
+    if (!disclosure?.open) return;
+    disclosure.open = false;
+    setBrowseExpanded(false);
+    if (restoreFocus) disclosure.querySelector('summary')?.focus({ preventScroll: true });
+  }
+
+  useEffect(() => {
+    // The browser changes details.open before delivering toggle. Back can arrive in between.
+    if (props.mode !== 'library') return;
+    function dismissOutside(event: Event) {
+      if (!narrowLayout.matches || !(event.target instanceof Node)) return;
+      if (!browseDisclosure.current?.contains(event.target)) closeDirectory(false);
+    }
+    function dismissPointer(event: PointerEvent) {
+      // Let the swipe handler see the open directory before dismissing it on touch.
+      if (event.pointerType !== 'touch') dismissOutside(event);
+    }
+    function dismissEscape(event: KeyboardEvent) {
+      if (!narrowLayout.matches || event.key !== 'Escape' || !browseDisclosure.current?.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeDirectory(true);
+    }
+    document.addEventListener('pointerdown', dismissPointer);
+    window.addEventListener('touchstart', dismissOutside, { passive: true });
+    document.addEventListener('focusin', dismissOutside);
+    document.addEventListener('keydown', dismissEscape, true);
+    return () => {
+      document.removeEventListener('pointerdown', dismissPointer);
+      window.removeEventListener('touchstart', dismissOutside);
+      document.removeEventListener('focusin', dismissOutside);
+      document.removeEventListener('keydown', dismissEscape, true);
+    };
+  }, [props.mode, narrowLayout]);
+
+  function chooseDirectory(path: string) {
+    filter();
+    setFolder(path);
+    if (narrowLayout.matches) closeDirectory(true);
+  }
+
   const browseDisclosureProps = () => ({
     ref: browseDisclosure,
     open: browseExpanded,
@@ -249,7 +293,7 @@ export default function MediaBrowser(props: Props) {
             <ContentGroupSummary>
               <Icon name="folder" size={18} />
               <span>
-                <strong title={folder || undefined}>{folder || t('图片目录')}</strong>
+                <strong title={folder || undefined}>{directoryLabel || t('图片目录')}</strong>
                 <small>{t(search.trim() ? '找到 {count} 项' : '共 {count} 张图片', { count: scanning ? '—' : filtered.length })}</small>
               </span>
               <Icon name="chevron-right" size={16} />
@@ -260,10 +304,7 @@ export default function MediaBrowser(props: Props) {
                 className={classes('directory-all', {
                   active: !folder,
                 })}
-                onClick={() => {
-                  filter();
-                  setFolder('');
-                }}
+                onClick={() => chooseDirectory('')}
               >
                 {t('全部图片')}
                 <small>{scanning ? '—' : eligible.length}</small>
@@ -275,10 +316,7 @@ export default function MediaBrowser(props: Props) {
                     node={node}
                     selected={folder}
                     depth={0}
-                    onSelect={($event) => {
-                      filter();
-                      setFolder($event);
-                    }}
+                    onSelect={chooseDirectory}
                   />
                 ))}
               </ul>

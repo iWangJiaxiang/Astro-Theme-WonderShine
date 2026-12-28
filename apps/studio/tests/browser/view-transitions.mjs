@@ -21,7 +21,7 @@ export async function checkViewTransitions({ page, click, fill, heading }) {
   async function expectFade(message) {
     const animations = await frames();
     assert.ok(animations.some(keyframes =>
-      Number(keyframes[0].opacity) === 0 && Number(keyframes.at(-1).opacity) === 1
+      Number(keyframes[0].opacity) >= 0.9 && Number(keyframes[0].opacity) < 1 && Number(keyframes.at(-1).opacity) === 1
     ), message);
     assert.ok(animations.flat().every(frame => !frame.transform), 'Page changes do not move the editor');
   }
@@ -43,16 +43,12 @@ export async function checkViewTransitions({ page, click, fill, heading }) {
 
   await click('工作台');
   await heading('今天，写点什么？');
-  await expectFade('Leaving the editor fades in the dashboard');
-  // Two committed navigations in consecutive frames interrupt the return transition.
-  await page.evaluate(async () => {
-    const tab = id => document.querySelector(`.mobile-tabbar [data-destination="${id}"]`).click();
-    tab('media');
-    await new Promise(requestAnimationFrame);
-    tab('article');
-  });
+  assert.deepEqual(await frames(), [], 'Returning to a section keeps the page opaque');
+  // The smoke page is desktop sized. The isolated touch flow exercises the dock.
+  await page.click('.sidebar [data-view="media"]');
+  await page.click('.sidebar [data-view="article"]');
   await heading('文章');
-  await expectFade('Peer sections fade in after interrupted navigation');
+  assert.deepEqual(await frames(), [], 'Rapid section changes keep the page opaque');
 
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   try {

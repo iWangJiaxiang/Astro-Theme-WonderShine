@@ -79,16 +79,48 @@
   grid-column: 1 / -1;
 }
 
-/* Both native disclosures stay mounted when their contents take the full row. */
+/* Keep the directory anchored above the grid while browsing folders. */
 @media (max-width: 760px) {
-  .has-directory-tree:not(:has(.media-directory-disclosure[open], .media-upload-disclosure[open])) {
-    grid-template-columns: minmax(var(--studio-touch-target, 44px), 1fr) auto;
+  .has-directory-tree {
+    position: relative;
   }
-  .has-directory-tree:not(:has(.media-directory-disclosure[open], .media-upload-disclosure[open])) .media-results {
+  .media-directory-tree {
+    position: absolute;
+    inset-inline: 0;
+    z-index: 3;
+    padding: 8px;
+    background: var(--studio-card);
+    border: 1px solid var(--studio-input-line);
+    border-radius: var(--control-radius);
+    box-shadow: var(--studio-overlay-shadow);
+    overscroll-behavior: contain;
+  }
+  .has-directory-tree .media-directory-tree button {
+    min-height: var(--studio-touch-target, 44px);
+  }
+  .has-directory-tree .media-directory-disclosure strong[title] {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .has-directory-tree .media-results {
     display: contents;
   }
-  .has-directory-tree:not(:has(.media-directory-disclosure[open], .media-upload-disclosure[open])) .media-upload-disclosure {
-    grid-column: 2;
+  .has-directory-tree .media-directory-disclosure,
+  .has-directory-tree .media-upload-disclosure {
+    grid-area: 1 / 1;
+  }
+  .has-directory-tree .media-directory-disclosure {
+    align-self: start;
+    z-index: 3;
+  }
+  .has-directory-tree:has(.media-upload-disclosure) .media-directory-disclosure {
+    width: calc(100% - min(10rem, 52%) - 8px);
+  }
+  .has-directory-tree .media-upload-disclosure > summary {
+    margin-inline-start: auto;
+    max-width: min(10rem, 52%);
   }
 }
 

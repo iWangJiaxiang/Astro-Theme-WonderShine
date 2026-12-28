@@ -1702,8 +1702,9 @@ export default function SettingsView(props: Props) {
               <Action tone="quiet" onClick={() => setReviewChanges(undefined)}>{t('关闭副本')}</Action>
             </section>
           )}
-          {derived.dirty || snapshot.unknownSaveObligation || snapshot.branchPending ? (
+          {obligation || initialGroup === 'promotion' ? (
             <Action tone="quiet"
+              disabled={!obligation}
               className="text-button settings-discard"
               onClick={() => {
                 reload();
@@ -1758,7 +1759,7 @@ export default function SettingsView(props: Props) {
                             trackingReady={snapshot.settings?.shortLinkTrackingReady}
                             onAnalytics={props.onNavigate && (() => props.onNavigate?.('analytics'))}
                             saving={snapshot.busy}
-                            address={saveContext.value.siteAddress} changed={derived.dirty}
+                            address={saveContext.value.siteAddress}
                             onChange={shortlinks => {
                               if (canInteract()) update({ values: { ...live.current.values, shortlinks } });
                             }} />

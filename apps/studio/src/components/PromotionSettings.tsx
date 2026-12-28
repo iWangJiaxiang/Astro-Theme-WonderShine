@@ -18,7 +18,6 @@ type Props = {
   onAnalytics?(): void;
   saving: boolean;
   address: string;
-  changed: boolean;
   onChange(next: Promotion): void;
 };
 
@@ -61,10 +60,10 @@ function destinationChannels(query: string, settings: Promotion) {
   return matches;
 }
 
-export default function PromotionSettings({ ref, settings, savedLinks, savedChannels, trackingReady, onAnalytics, saving, address, changed, onChange }: Props) {
+export default function PromotionSettings({ ref, settings, savedLinks, savedChannels, trackingReady, onAnalytics, saving, address, onChange }: Props) {
   const t = useTranslation();
   const id = useId();
-  const channelsPanel = useRef<HTMLDetailsElement>(null);
+  const channelsPanel = useRef<HTMLElement>(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [selected, select] = useState(-1);
@@ -154,8 +153,7 @@ export default function PromotionSettings({ ref, settings, savedLinks, savedChan
   function openChannels() {
     const panel = channelsPanel.current;
     if (!panel) return;
-    panel.open = true;
-    panel.querySelector('summary')?.focus({ preventScroll: true });
+    panel.focus({ preventScroll: true });
     panel.scrollIntoView({ block: 'start' });
   }
 
@@ -185,7 +183,7 @@ export default function PromotionSettings({ ref, settings, savedLinks, savedChan
         {settings.links.length > 3 && (
           <Action className="channel-shortcut" tone="quiet" onClick={openChannels}>{t('管理投放渠道')}</Action>
         )}
-        {changed && <p role="status" className="muted small">{t('当前为预览。保存并发布博客后，新增和修改的短链才会生效。')}</p>}
+        <p className="muted small">{t('保存并发布博客后，新增和修改的短链才会生效。')}</p>
         {!settings.links.length && <p className="muted small">{t('粘贴完整的 HTTPS 网址，即可为不同渠道生成短链和二维码。')}</p>}
         {settings.links.length > 0 && (
           <>
@@ -262,17 +260,23 @@ export default function PromotionSettings({ ref, settings, savedLinks, savedChan
             </div>
           );
         })}
-        <details className="promotion-options" ref={channelsPanel}>
-          <ContentGroupSummary>{t('渠道管理')}</ContentGroupSummary>
-          <p className="muted small">{t('删除渠道或更改渠道码会使对应短链失效。渠道码使用小写字母、数字、短横线和下划线。')}</p>
+        <section className="promotion-options promotion-stack" ref={channelsPanel} tabIndex={-1} aria-label={t('渠道管理')}>
+          <ValueEditor allowExtraFields={false} name="shortlinks.channels" label={t('投放渠道')} value={settings.channels}
+            listHint={t('删除渠道或更改渠道码会使对应短链失效。渠道码使用小写字母、数字、短横线和下划线。')}
+            onChange={channels => onChange({ ...settings, channels: channels as Promotion['channels'] })} />
           {savedChannels?.some(old => !settings.channels.some(channel => channel.code === old.code)) && (
-            <Action tone="quiet" disabled={saving} onClick={() => onChange({ ...settings, channels: structuredClone(savedChannels) })}>
+            <Action
+              tone="quiet"
+              disabled={saving}
+              onClick={() => {
+                onChange({ ...settings, channels: structuredClone(savedChannels) });
+                openChannels();
+              }}
+            >
               {t('撤销渠道修改')}
             </Action>
           )}
-          <ValueEditor allowExtraFields={false} name="shortlinks.channels" label={t('投放渠道')} value={settings.channels}
-            onChange={channels => onChange({ ...settings, channels: channels as Promotion['channels'] })} />
-        </details>
+        </section>
         <details className="promotion-options">
           <ContentGroupSummary>{t('UTM 参数映射')}</ContentGroupSummary>
           <p className="muted small">{t('填写替代参数名，例如用 src 表示 utm_source。留空保留标准名。博客会为 Umami 还原参数。')}</p>

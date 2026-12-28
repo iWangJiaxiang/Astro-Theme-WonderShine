@@ -6,7 +6,8 @@ export function activeOverlay() {
   if (focusedMenu) return focusedMenu;
   const modal = document.activeElement?.closest<HTMLDialogElement>('dialog[open]');
   return modal ?? [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1)
-    ?? document.querySelector<HTMLElement>('[role=dialog][data-state=open], [role=alertdialog][data-state=open], [role=menu][data-state=open], .save-mode-menu');
+    ?? document.querySelector<HTMLElement>('[role=dialog][data-state=open], [role=alertdialog][data-state=open], [role=menu][data-state=open], .save-mode-menu')
+    ?? (window.matchMedia('(max-width: 760px)').matches ? document.querySelector<HTMLElement>('.media-directory-disclosure[open]') : null);
 }
 
 export function requestDialogClose(dialog: HTMLDialogElement) {
