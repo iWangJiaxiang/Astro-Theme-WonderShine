@@ -564,6 +564,12 @@ function App(props: Props) {
     }, currentEditor?.unsavedPageSection?.());
   }
   const [viewportPosition] = useState(navigationPosition);
+  const firstGuideReady = createdSite && !checking && !!data;
+  useLayoutEffect(() => {
+    // Web and native setup enter the guide without going through navigate().
+    // Wait for the site's save scope so the focused heading survives the remount.
+    if (firstGuideReady) viewportPosition.enter(positionKey('help', null));
+  }, [firstGuideReady, viewportPosition]);
   const [pageSections, setPageSections] = useState(() => new Map<string, string>());
   type Destination = {
     view: string;

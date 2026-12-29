@@ -22,17 +22,24 @@ function DeploymentPrompt() {
   const field = useRef<HTMLTextAreaElement>(null);
   const [visible, setVisible] = useState(false);
   const [feedback, setFeedback] = useState('');
+  function showPrompt(selectText: boolean) {
+    setVisible(true);
+    requestAnimationFrame(() => {
+      if (selectText) {
+        field.current?.focus({ preventScroll: true });
+        field.current?.select();
+      }
+      field.current?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(prompt);
       setFeedback('提示词已复制');
     } catch {
-      setVisible(true);
       setFeedback('请手动复制下面的提示词。');
-      requestAnimationFrame(() => {
-        field.current?.focus();
-        field.current?.select();
-      });
+      showPrompt(true);
     }
   }
 
@@ -45,7 +52,10 @@ function DeploymentPrompt() {
         <>
           <div className="row">
             <Action tone="primary" icon="copy" onClick={copy}>{t('复制部署提示词')}</Action>
-            <Action tone="quiet" aria-expanded={visible} onClick={() => setVisible(!visible)}>
+            <Action tone="quiet" aria-expanded={visible} onClick={() => {
+              if (visible) setVisible(false);
+              else showPrompt(false);
+            }}>
               {visible ? t('收起提示词') : t('查看提示词')}
             </Action>
           </div>
@@ -253,8 +263,16 @@ function Guide(props: Props & { owner: string }) {
             if (props.expanded) select('deploy');
             requestAnimationFrame(() => {
               const target = deployment.current?.querySelector<HTMLElement>('.guide-deploy');
-              target?.focus({ preventScroll: true });
-              target?.scrollIntoView({ block: 'start' });
+              if (!target) return;
+              // The page already reserves the header. The guide tabs can wrap to two rows.
+              const navigation = target.closest('.guide-page')?.querySelector<HTMLElement>('.section-nav');
+              if (navigation && getComputedStyle(navigation).position === 'sticky') {
+                target.style.scrollMarginTop = navigation.offsetHeight + 'px';
+              } else {
+                target.style.removeProperty('scroll-margin-top');
+              }
+              target.focus({ preventScroll: true });
+              target.scrollIntoView({ block: 'start' });
             });
           }}>{t('用 AI 完成首次部署')}</Action>
           {!props.expanded && (

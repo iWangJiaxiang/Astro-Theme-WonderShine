@@ -85,7 +85,6 @@
 .settings-page > .settings-discard { margin-top: 16px; }
 .guide-page .section-nav { margin-bottom: 20px; }
 .guide-page .section-nav + .guide-connection { margin-top: 0; }
-.guide-page .guide-deploy { scroll-margin-top: 64px; }
 .studio-menu .menu-match {
   min-width: 0;
   white-space: normal;
