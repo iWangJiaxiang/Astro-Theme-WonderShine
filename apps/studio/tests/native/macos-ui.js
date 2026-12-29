@@ -57,6 +57,7 @@
       results.push('restart-restores-local-filesystem-and-asset-scope'); return;
     }
     await click('设置');
+    await click('AI 接口');
     await configField('API 地址', config.endpoint);
     await configField('文本模型', 'fixture-text');
     await configField('图片模型（可选）', 'fixture-image');
@@ -80,13 +81,18 @@
     await click('工作区同步'); await wait(() => document.querySelector('.workspace-status-grid'), 'workspace status'); await click('本地保存'); await click('确认执行');
     await wait(() => text().includes('版本已保存到工作区，尚未推送到远程仓库。'), 'local commit'); results.push('native-git-commit'); await progress();
     await click('设置');
+    await click('高级设置');
     await click('切换工作区'); await heading('连接创作工作区');
-    await click('打开工作区'); await heading('今天，写点什么？'); await click('设置');
+    await click('打开工作区');
+    await heading('今天，写点什么？');
+    await click('设置');
+    await click('AI 接口');
     await wait(() => text().includes('已保存密钥'), 'key restored after reconnect');
     if (document.querySelector('.native-ai-settings input[type="url"]').value !== config.endpoint) throw new Error('Preferences not restored');
     await click('清除密钥');
     await wait(() => text().includes('尚未配置密钥'), 'clear saved key');
     results.push('offline-reopen-restores-key-and-settings'); await progress();
+    await click('高级设置');
     await click('切换工作区'); await heading('连接创作工作区');
   } catch (reason) { error = String(reason); }
   finally {
