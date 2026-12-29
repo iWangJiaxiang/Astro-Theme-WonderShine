@@ -44,6 +44,7 @@ npm install --save-exact @edgeone/astro@1.2.0 @edgeone/pages-blob@0.0.20
 | Pages 构建环境 | `WONDERSHINE_MODE=server` 启用按需路由 |
 | Pages 云函数 | `PURGE_TOKEN` 保护缓存刷新接口。国内版另设 `IS_MAINLAND=true` |
 | Actions Variables | `EDGEONE_PROJECT_ID` 为项目 ID，`EDGEONE_ORIGIN` 为完整 HTTPS 源，如 `https://blog.example.com` |
+| Actions Variables | `ASTRO_SITE_URL` 可选，与 Pages 构建环境中的同名变量保持一致 |
 | Actions Secrets | `EDGEONE_API_TOKEN` 供发布任务写入 Pages Blob。`PURGE_TOKEN` 与云函数端使用同一个高强度随机密钥 |
 
 ### 首次部署
@@ -86,6 +87,8 @@ GitHub 的路径过滤会匹配同时修改代码和文章的提交。示例工�
 文章目录里的样式表、脚本和字体会按文件类型提供给浏览器，因此只能放入可信代码。`public/uploads/` 则按媒体类型清单处理文件，其中的脚本只能下载。
 
 Pages 优先提供静态文件。若同步报 `Static file shadows published`，检查报错路径对应的静态文件。例如 `static/uploads/photo.jpg` 会遮住 `public/uploads/photo.jpg`。把旧副本移走，重新部署后再手动同步。
+
+装备页引用的图片要先放在 `src/assets/equipments/` 下，随站点部署。同步前会检查各语言公开装备页的图片路径，缺图会中止本次发布，保留原版本。
 
 ### 切换版本与刷新缓存
 

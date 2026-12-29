@@ -196,12 +196,16 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
  assert.doesNotMatch(html,/blog\.jiaxiang\.wang|89889813571729408/);
  const dataFile = path.join(site, 'data.toml');
  const equipmentData = await readFile(dataFile, 'utf8');
+ const { publishSite, isEdgeOneCacheablePath } = await import(pathToFileURL(path.join(site, 'node_modules/@wondershine/theme/dist/publish.mjs')));
  for (const invalidPath of ['src/assets/equipments/missing.webp', '/img/equipments/keyboard.webp']) {
    await writeFile(dataFile, equipmentData.replace(sourcePath, invalidPath));
    const build = spawnSync('npm', ['run', 'build'], { cwd: site, encoding: 'utf8', timeout: 240000 });
    assert.ifError(build.error);
    assert.equal(build.status, 1);
    assert.ok((build.stdout + build.stderr).includes(`Equipment image "${invalidPath}" not found`));
+   const emptyStore = new Map();
+   await assert.rejects(publishSite({ root: site, store: emptyStore }), /Equipment image .* not found/);
+   assert.equal(emptyStore.size, 0);
  }
 
  // Exercise the packed adapter without a production account or network reads.
@@ -230,7 +234,6 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
    };
  `);
  run(['run', 'build'], site, { ...process.env, WONDERSHINE_MODE: 'server' });
- const { publishSite, isEdgeOneCacheablePath } = await import(pathToFileURL(path.join(site, 'node_modules/@wondershine/theme/dist/publish.mjs')));
  const { default: handle } = await import(pathToFileURL(path.join(site, '.edgeone/cloud-functions/ssr-node/handler.js')));
  const request = (url, headers = {}) => handle({ url, method: 'GET', headers: { host: 'blog.example', ...headers } });
  const store = new Map();

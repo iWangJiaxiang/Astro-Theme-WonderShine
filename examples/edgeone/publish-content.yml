@@ -49,6 +49,7 @@ jobs:
       - run: node scripts/publish-edgeone.mjs
         env:
           WONDERSHINE_CONFIRM_DEPLOYMENT: ${{ github.event_name == 'workflow_dispatch' }}
+          ASTRO_SITE_URL: ${{ vars.ASTRO_SITE_URL }}
           EDGEONE_ORIGIN: ${{ vars.EDGEONE_ORIGIN }}
           EDGEONE_PROJECT_ID: ${{ vars.EDGEONE_PROJECT_ID }}
           EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}

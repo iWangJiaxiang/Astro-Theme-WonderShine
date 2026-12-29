@@ -14,6 +14,7 @@ import { prepareResponsiveImages, publishImageManifest } from './responsive-imag
 
 import { assetSourceDirectories, themePath } from '../src/lib/theme-paths';
 export { assetSourceDirectories };
+export { equipmentImagePattern } from '../src/lib/theme-paths';
 const inside = (parent: string, child: string) => child === parent || child.startsWith(parent + path.sep);
 
 export function siteConfigurationFiles(root: string, ...catalogPaths: (string | undefined)[]): string[] {

@@ -14,7 +14,9 @@ Set an optional `extra.site.author.bio` and translate it under `extra.locale.<la
 
 Static generation is the default. Deploy `dist/` without a server adapter or cloud credentials.
 
-For optional on-demand rendering on EdgeOne Pages, use the [adapter configuration](https://github.com/iWangJiaxiang/WonderShine/blob/main/examples/edgeone/astro.config.mjs) and [content publisher](https://github.com/iWangJiaxiang/WonderShine/blob/main/examples/edgeone/publish-edgeone.mjs) together. The publisher passes `isCacheable: isEdgeOneCacheablePath` to `publishSite`. Paths containing `*`, `:`, `[` or `]` bypass caching and purge retries. When upgrading, deploy the new server first, update the publisher in your blog repository and sync the content again.
+For optional on-demand rendering on EdgeOne Pages, keep the [adapter configuration](https://github.com/iWangJiaxiang/WonderShine/blob/main/examples/edgeone/astro.config.mjs), [content publisher](https://github.com/iWangJiaxiang/WonderShine/blob/main/examples/edgeone/publish-edgeone.mjs) and [workflow](https://github.com/iWangJiaxiang/WonderShine/blob/main/examples/edgeone/publish-content.yml) together. After the first deployment and each template or static asset update, manually run **Publish blog content** on the deployed branch. Automatic syncs check that the template still matches this deployment.
+
+The publisher passes `isCacheable: isEdgeOneCacheablePath` to `publishSite`. Paths containing `*`, `:`, `[` or `]` bypass caching and purge retries. Requests with query strings also bypass caching. If a purge fails, retry the workflow to resume from the first unconfirmed batch.
 
 Other Astro adapters can use `platform: 'astro'` with their own content source and cache provider. See the [setup guide](https://github.com/iWangJiaxiang/WonderShine/blob/main/docs/on-demand.md) for the storage contract, CDN settings and rollback.
 

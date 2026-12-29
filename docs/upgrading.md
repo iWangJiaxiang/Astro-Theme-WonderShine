@@ -63,7 +63,7 @@ npm install --save-exact "@wondershine/theme@<主题版本>" "astro@<Astro版本
 
 新站的订阅页默认只提供订阅源。保存渠道列表后，该语言按列表显示，旧链接不会再自动追加。
 
-[静态博客](deployment.md#静态博客)只需发布新构建的 `dist/` 目录，[按需站点](on-demand.md#后续发布)部署新版后还要同步内容。EdgeOne 用户请核对[云函数与发布脚本的升级顺序](on-demand.md#升级已有-edgeone-站点)。
+[静态博客](deployment.md#静态博客)只需发布新构建的 `dist/` 目录，[按需站点](on-demand.md#后续发布)部署新版后还要手动同步一次内容。EdgeOne 用户请核对[云函数、发布脚本和工作流的升级顺序](on-demand.md#升级已有-edgeone-站点)。
 
 ## 4. 回退与 Studio 的边界
 
