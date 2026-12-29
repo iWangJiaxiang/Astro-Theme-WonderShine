@@ -37,6 +37,7 @@ import { guardTermRemoval, prepareDocumentTerms } from './taxonomy-terms.js';
 import { settingsSource } from './localized-settings.js';
 import { geoSettings, oldSocialTheme, prepareSocialChanges, socialSettings } from './social-settings.js';
 import { contentSummarySteps, createContentSummaryContext, readContentSummaryFacts } from './content-summary.js';
+import { listRepositoryText } from './repository-text.js';
 
 const allSettingsSchemas = [...settingsSchemas, legacyAppearance, ...pageSettingsSchemas];
 
@@ -119,19 +120,17 @@ async function hasCollectionParent(repository: Repository, path: string, languag
   return sections.some(Boolean);
 }
 
-// Studio manages the menu, not the theme's generated timeline. Use the standard
-// activity routes here and let the theme's navigationMenus handle custom positions.
-function activityNavigation(config: Record<string, unknown>, language?: string) {
-  const { defaultLanguage } = threadLanguages(config);
-  const locale = language || defaultLanguage;
-  // The theme enables activity for older sites that omit this field.
-  if (localizedSettings(config, locale).data.extra?.activity?.enable === false) return [];
-  const prefix = locale === defaultLanguage ? '' : '/' + locale;
-  const chinese = locale.toLowerCase().startsWith('zh');
-  return [
-    { name: chinese ? '动态' : 'Threads', href: prefix + '/threads/' },
-    { name: chinese ? '时间线' : 'Timeline', href: prefix + '/timeline/' },
-  ];
+// Match the theme's sitePageUrl order: translation, direct route, alias, then layout.
+function publicPagePath(pages: ArticleSummary[], name: string, language: string, defaultLanguage: string) {
+  const standard = '/' + name + '/';
+  const path = language === defaultLanguage ? standard : '/' + language + standard;
+  const original = pages.find(item => item.lang === defaultLanguage && item.publicPath === standard);
+  const localized = pages.filter(item => item.lang === language);
+  const page = localized.find(item => original?.translationKey && item.translationKey === original.translationKey)
+    ?? localized.find(item => item.publicPath === path)
+    ?? localized.find(item => item.aliases?.includes(path))
+    ?? localized.find(item => normalizeLayout(item.layout) === name);
+  return page?.publicPath;
 }
 
 export class ContentService {
@@ -140,7 +139,26 @@ export class ContentService {
     const schema = allSettingsSchemas.find(s => s.id === id);
     if (!schema) throw new StudioError(404, '未找到配置分组');
     const source = await settingsSource(this.repository, schema, language);
-    const pageLanguage = language || String(source.data.default_language || 'en');
+    const { defaultLanguage } = threadLanguages(source.siteConfig);
+    const pageLanguage = language || defaultLanguage;
+    let activityNavigation: Settings['activityNavigation'];
+    if (id === 'navigation') {
+      activityNavigation = [];
+      if (localizedSettings(source.siteConfig, pageLanguage).data.extra?.activity?.enable !== false) {
+        const now = this.now().getTime();
+        const timeZone = typeof source.siteConfig.timezone === 'string' ? source.siteConfig.timezone : undefined;
+        const pages = (await this.list('navigation')).filter(item => item.publicPath && isPublishedContent(item, now, timeZone));
+        const chinese = pageLanguage.toLowerCase().startsWith('zh');
+        const destinations = [
+          { key: 'threads', name: chinese ? '动态' : 'Threads' },
+          { key: 'timeline', name: chinese ? '时间线' : 'Timeline' },
+        ];
+        for (const { key, name } of destinations) {
+          const href = publicPagePath(pages, key, pageLanguage, defaultLanguage);
+          if (href) activityNavigation.push({ name, href });
+        }
+      }
+    }
     // Resetting just the channel list still keeps language-specific legacy links.
     const inheritedData = source.localization?.overrides.includes(subscriptionChannelsPath)
       ? source.localization.baseData : source.data;
@@ -149,18 +167,10 @@ export class ContentService {
     if (id === 'page-subscribe' && legacyShortcode &&
         !Array.isArray(inheritedChannels) &&
         getValue(source.data, 'extra.subscribe.wechat_url') === undefined) {
-      const defaultLanguage = source.data.default_language || 'en';
-      const path = pageLanguage === defaultLanguage ? '/wechat/' : '/' + pageLanguage + '/wechat/';
       const now = this.now().getTime();
       const timeZone = typeof source.data.timezone === 'string' ? source.data.timezone : undefined;
       const pages = (await this.list()).filter(item => item.kind === 'page' && isPublishedContent(item, now, timeZone));
-      const original = pages.find(item => item.lang === defaultLanguage && item.publicPath === '/wechat/');
-      const localized = pages.filter(item => item.lang === pageLanguage);
-      const page = localized.find(item => original?.translationKey && item.translationKey === original.translationKey)
-        ?? localized.find(item => item.publicPath === path)
-        ?? localized.find(item => item.aliases?.includes(path))
-        ?? localized.find(item => normalizeLayout(item.layout) === 'wechat');
-      wechatPage = page?.publicPath;
+      wechatPage = publicPagePath(pages, 'wechat', pageLanguage, defaultLanguage);
     }
     function valuesFrom(data: Record<string, unknown>) {
       return Object.fromEntries(source.fields.map(field => {
@@ -185,7 +195,7 @@ export class ContentService {
     return {
       ...schema, fields: source.fields, file: source.path, values, social, revision: source.revision,
       inheritedBy: source.inheritedBy,
-      activityNavigation: id === 'navigation' ? activityNavigation(source.siteConfig, language) : undefined,
+      activityNavigation,
       shortLinkTrackingReady: id === 'promotion'
         ? shortLinkScriptReady(getValue(source.siteConfig, 'extra.site.analytics.custom'))
         : undefined,
@@ -361,9 +371,12 @@ export class ContentService {
     const file = await repository.read('config.toml');
     return contentLanguages(file ? parse(file.text) : {});
   }
-  async list(): Promise<ArticleSummary[]> {
+  async list(scope: 'library' | 'navigation' = 'library'): Promise<ArticleSummary[]> {
+    // Timeline and custom sections can be public without being editable in the library.
     const [files, configFile] = await Promise.all([
-      this.repository.listForSummary ? this.repository.listForSummary() : this.repository.list(),
+      scope === 'navigation' && this.repository.listContentForValidation
+        ? this.repository.listContentForValidation()
+        : listRepositoryText(this.repository),
       this.repository.read('config.toml'),
     ]);
     const config = configFile ? asJson(parse(configFile.text)) as Record<string, Json> : {};

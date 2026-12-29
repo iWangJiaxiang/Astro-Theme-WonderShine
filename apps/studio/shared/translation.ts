@@ -15,13 +15,20 @@ export function contentLanguageSuffix(path: string, config?: ContentLanguages): 
   return /^[a-z]{2,3}(-[a-z0-9]+)*$/i.test(suffix) ? suffix : undefined;
 }
 
+// Public routes also come from read-only sections such as content/timeline.
+export function contentSourceLocation(path: string, config: ContentLanguages) {
+  const suffix = contentLanguageSuffix(path, config);
+  const sourceLanguage = suffix ?? config.defaultLanguage;
+  const translationKey = suffix ? path.slice(0, -(suffix.length + 4)) + '.md' : path;
+  return { sourceLanguage, translationKey };
+}
+
 export function translationLocation(path: string, language: string, config: ContentLanguages) {
   if (!/^content\/(?:(?:articles|pages|collections|threads|topics)\/.+|_index(?:\.[A-Za-z0-9-]+)?)\.md$/.test(path)) throw new Error('此类内容暂不支持创建翻译版本');
   if (!config.languages.includes(language)) throw new Error('目标语言未在站点中配置');
-  const suffix = contentLanguageSuffix(path, config);
-  const sourceLanguage = suffix ?? config.defaultLanguage;
-  const stem = suffix ? path.slice(0, -(suffix.length + 4)) : path.slice(0, -3);
-  return { path: `${stem}${language === config.defaultLanguage ? '' : `.${language}`}.md`, sourceLanguage, translationKey: `${stem}.md` };
+  const { sourceLanguage, translationKey } = contentSourceLocation(path, config);
+  const target = language === config.defaultLanguage ? translationKey : translationKey.slice(0, -3) + '.' + language + '.md';
+  return { path: target, sourceLanguage, translationKey };
 }
 
 export function subscriptionPagePath(path: string, language: string, defaultLanguage: string, sourceLanguage = defaultLanguage) {

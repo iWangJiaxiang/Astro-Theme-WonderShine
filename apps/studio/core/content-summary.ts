@@ -8,7 +8,7 @@ import { stringValues } from '../shared/choices.js';
 import { contentLink } from '../shared/content-links.js';
 import type { CollectionSections } from '../../../packages/theme/src/lib/collection-paths.js';
 import { isSection } from '../shared/library.js';
-import { translationLocation } from '../shared/translation.js';
+import { contentSourceLocation } from '../shared/translation.js';
 import { getValue } from './content.js';
 import { threadLanguages, threadPath } from './threads.js';
 import { topicPath } from './topics.js';
@@ -60,14 +60,14 @@ function summaryReferences(value: unknown): ArticleReference[] {
   return references;
 }
 
-function articleAliases(aliases: unknown[]) {
+function contentAliases(aliases: unknown[]) {
   const paths: string[] = [];
   for (const alias of aliases) {
     if (typeof alias !== 'string' || !alias.trim()) continue;
     try {
       paths.push(canonicalPath(alias));
     } catch {
-      // A bad legacy alias must not make an otherwise readable article disappear.
+      // A bad legacy alias must not make an otherwise readable document disappear.
       // Address changes validate the complete original list before writing.
     }
   }
@@ -91,7 +91,7 @@ export function readContentSummaryFacts(file: { path: string; text: string }): C
       id: (kind === 'thread' || kind === 'topic') && !/\/_index(?:\.[^.]+)?\.md$/.test(path) ? String(getValue(metadata, 'extra.id') || '') : '',
       references: summaryReferences(getValue(metadata, 'extra.references')),
       ...(kind === 'page' && Array.isArray(metadata.aliases) && { aliases: stringValues(metadata.aliases).map(canonicalPath) }),
-      ...(kind === 'article' && Array.isArray(metadata.aliases) && { aliases: articleAliases(metadata.aliases) }),
+      ...(kind !== 'page' && Array.isArray(metadata.aliases) && { aliases: contentAliases(metadata.aliases) }),
       topics: stringValues(getValue(metadata, 'extra.topics')), draft: metadata.draft === true,
       ...(metadata.draft && getValue(metadata, 'extra.translation_ready') === true && { translationReady: true }),
       tags: stringValues(getValue(metadata, 'taxonomies.tags')), categories: stringValues(getValue(metadata, 'taxonomies.categories')),
@@ -132,7 +132,7 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
   try {
     if (!fields) throw new Error('Invalid document');
     const localized = (kind === 'thread' || kind === 'topic') && !/\/_index(?:\.[^.]+)?\.md$/.test(path) ? (kind === 'topic' ? topicPath : threadPath)(path, languages) : undefined;
-    const locale = translationLocation(path, languages.defaultLanguage, languages);
+    const locale = contentSourceLocation(path, languages);
     const layout = normalizeLayout(fields.layout) || (kind === 'article' ? 'post'
       : kind === 'collection' ? 'collection-content' : kind);
     const rules = getValue(config, 'extra.robots') as Record<string, Json> | undefined;
@@ -153,7 +153,11 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
       ...contentLink(path, fields.link, config), description: fields.description, render: fields.render, weight: fields.weight };
   } catch {
     let lang: string | undefined;
-    try { lang = kind === 'thread' || kind === 'topic' ? (kind === 'topic' ? topicPath : threadPath)(path, languages).lang : translationLocation(path, languages.defaultLanguage, languages).sourceLanguage; } catch { /* Unknown or malformed paths remain visible for repair. */ }
+    try {
+      lang = kind === 'thread' || kind === 'topic'
+        ? (kind === 'topic' ? topicPath : threadPath)(path, languages).lang
+        : contentSourceLocation(path, languages).sourceLanguage;
+    } catch { /* Unknown or malformed paths remain visible for repair. */ }
     return { path, title: path, date: '', draft: false, kind, tags: [], categories: [], lang, error: 'TOML 格式需要检查' };
   }
 }

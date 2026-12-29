@@ -169,7 +169,7 @@ export function createContentTransport(repository: Repository, options: ContentT
       if (path === '/api/content-preview' && method === 'GET') return json(await runtime.preview());
       if (path === '/api/content-backup' && method === 'GET') return json(await listRepositoryText(repository));
       if (path === '/api/launch-review' && method === 'GET') {
-        return json(await reviewLaunch(repository, await runtime.list({ fresh: options.externallyEditable })));
+        return json(await reviewLaunch(repository, await content.list('navigation')));
       }
       if (path === '/api/content' && method === 'GET') {
         // Serialize for each caller: Response bodies are single-use streams.
