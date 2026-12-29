@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { parse } from 'smol-toml';
-import { assetSourceDirectories, isSiteInput, prepareAssets, siteConfigurationFiles } from './dist/assets.mjs';
+import { assetSourceDirectories, equipmentImagePattern, isSiteInput, prepareAssets, siteConfigurationFiles } from './dist/assets.mjs';
 
 // Anchor the glob at the authored site, including when the integration lives in node_modules.
 function equipmentImageImports(siteRoot) {
@@ -14,7 +14,7 @@ function equipmentImageImports(siteRoot) {
       if (id === 'virtual:wondershine/equipment-images') return moduleId;
     },
     load(id) {
-      if (id === moduleId) return `export default import.meta.glob('./src/assets/equipments/**/*.{jpg,jpeg,png,webp,avif}', {
+      if (id === moduleId) return `export default import.meta.glob('./${equipmentImagePattern}', {
         import: 'default', caseSensitive: false
       });`;
     },

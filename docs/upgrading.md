@@ -22,7 +22,7 @@
 npm view @wondershine/theme@latest version engines peerDependencies exports --json
 ```
 
-检查返回的 `exports`。配套 CLI 依赖 `./site`，按需渲染还需要 `./publish`。把下面命令里的占位符分别换成查询到的 `version` 和 `peerDependencies.astro`。不用 CLI 时，去掉最后一个依赖。
+检查返回的 `exports`。配套 CLI 依赖 `./site`，按需渲染还需要 `./publish`。EdgeOne 站点还要[核对发布脚本使用的接口](on-demand.md#确认主题版本)。把下面命令里的占位符分别换成查询到的 `version` 和 `peerDependencies.astro`。不用 CLI 时，去掉最后一个依赖。
 
 ```sh
 npm install --save-exact "@wondershine/theme@<主题版本>" "astro@<Astro版本>" "@wondershine/cli@<主题版本>"
@@ -62,6 +62,7 @@ npm install --save-exact "@wondershine/theme@<主题版本>" "astro@<Astro版本
 | 检查项 | 需要确认的内容 |
 | --- | --- |
 | 网址 | 首页、文章、关于页和系列页面可以打开，历史链接和标题锚点仍然有效 |
+| 首页动态 | 自定义过首页样式时，检查[动态面板](configuration.md#首页动态)收起后的链接和展开按钮。桌面端推荐区默认高度为 380 像素，手机上与封面搭配的动态面板最小高度为 240 像素 |
 | 多语言 | 默认语言和译文之间能切换，各语言的 `data*.toml` 都有完整的导航列表 |
 | 动态 | `/threads/`、动态详情、`/timeline/` 和话题页正常。旧的 `/notes/` 和 `/thread/` 需要另设重定向 |
 | 公开范围 | 公开站点里没有草稿、`render = false` 的内容、未到发布时间的文章或草稿目录下的内容 |
@@ -75,7 +76,7 @@ npm install --save-exact "@wondershine/theme@<主题版本>" "astro@<Astro版本
 
 新站的订阅页默认只提供订阅源。保存渠道列表后，该语言按列表显示，旧链接不会再自动追加。
 
-[静态博客](deployment.md#静态博客)只需发布新构建的 `dist/` 目录，[按需站点](on-demand.md#后续发布)部署新版后还要同步内容。
+[静态博客](deployment.md#静态博客)只需发布新构建的 `dist/` 目录，[按需站点](on-demand.md#后续发布)部署新版后还要手动同步一次内容。EdgeOne 用户请核对[云函数、发布脚本和工作流的升级顺序](on-demand.md#升级已有-edgeone-站点)。
 
 ## 4. 回退与 Studio 的边界
 

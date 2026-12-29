@@ -119,6 +119,10 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
    '', '[[equipment.groups]]', 'name = "Devices"',
    '[[equipment.groups.items]]', 'name = "Keyboard"', `img = "${sourcePath}"`, '',
  ].join('\n'));
+ // The optional EdgeOne configuration must still build a static site without
+ // the adapter installed. Reuse it for the server build below.
+ await cp('examples/edgeone/astro.config.mjs', path.join(site, 'edgeone.mjs'));
+ await writeFile(path.join(site, 'astro.config.mjs'), "export { default } from './edgeone.mjs';\n");
  run(['run','build'],site);
  const builtPage = route => readFile(path.join(site, 'dist', route, 'index.html'), 'utf8');
  assert.match(await builtPage('articles/welcome'), /href="\/js\/abstract\/local\.js"/);
@@ -193,18 +197,21 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
  assert.doesNotMatch(html,/blog\.jiaxiang\.wang|89889813571729408/);
  const dataFile = path.join(site, 'data.toml');
  const equipmentData = await readFile(dataFile, 'utf8');
+ const { publishSite, isEdgeOneCacheablePath } = await import(pathToFileURL(path.join(site, 'node_modules/@wondershine/theme/dist/publish.mjs')));
  for (const invalidPath of ['src/assets/equipments/missing.webp', '/img/equipments/keyboard.webp']) {
    await writeFile(dataFile, equipmentData.replace(sourcePath, invalidPath));
    const build = spawnSync('npm', ['run', 'build'], { cwd: site, encoding: 'utf8', timeout: 240000 });
    assert.ifError(build.error);
    assert.equal(build.status, 1);
    assert.ok((build.stdout + build.stderr).includes(`Equipment image "${invalidPath}" not found`));
+   const emptyStore = new Map();
+   await assert.rejects(publishSite({ root: site, store: emptyStore }), /Equipment image .* not found/);
+   assert.equal(emptyStore.size, 0);
  }
 
  // Exercise the packed adapter without a production account or network reads.
  await writeFile(dataFile, equipmentData.replace('[shortlinks]', '[shortlinks]\nforward = "id,ref"'));
  run(['install', '--no-save', '--no-audit', '--no-fund', '@edgeone/astro@1.2.0'], site);
- await cp('examples/edgeone/astro.config.mjs', path.join(site, 'edgeone.mjs'));
  const fixture = path.join(site, 'fixture.mjs');
  await writeFile(fixture, `
    export function getStore(name) {
@@ -228,7 +235,6 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
    };
  `);
  run(['run', 'build'], site, { ...process.env, WONDERSHINE_MODE: 'server' });
- const { publishSite } = await import(pathToFileURL(path.join(site, 'node_modules/@wondershine/theme/dist/publish.mjs')));
  const { default: handle } = await import(pathToFileURL(path.join(site, '.edgeone/cloud-functions/ssr-node/handler.js')));
  const request = (url, headers = {}) => handle({ url, method: 'GET', headers: { host: 'blog.example', ...headers } });
  const store = new Map();
@@ -237,7 +243,7 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
  const unavailable = await request('/');
  assert.equal(unavailable.status, 503);
  assert.equal(unavailable.headers.get('cache-control'), 'no-store');
- const options = { root: site, store };
+ const options = { root: site, store, isCacheable: isEdgeOneCacheablePath };
  const draft = path.join(site, 'content/articles/hidden.md');
  await writeFile(draft, '+++\ndate = "2020-01-01"\ndraft = true\n+++\nUnpublished text');
  const bundle = path.join(site, 'content/articles/welcome');
@@ -247,7 +253,14 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
  await writeFile(path.join(bundle, 'main.js'), '/* bundle */');
  await writeFile(path.join(bundle, 'module.mjs'), 'export default 1;');
  await writeFile(path.join(uploads, 'main.js'), '/* bundle */');
+ const preview = path.join(uploads, 'preview[1].txt');
+ await writeFile(preview, 'First preview');
  await publishSite(options);
+ const uncached = await request('/uploads/preview[1].txt');
+ assert.equal(uncached.status, 200);
+ assert.equal(uncached.headers.get('cache-control'), 'no-store');
+ assert.equal(uncached.headers.get('eo-cdn-cache-control'), 'no-store');
+ assert.equal(await uncached.text(), 'First preview');
  const campaign = await request('/s/app/wx/?id=456&ref=A%26B&utm_campaign=untrusted&other=ignored');
  assert.equal(campaign.status, 302);
  assert.equal(campaign.headers.get('location'), destination.replace('#install', '&ref=A%26B#install'));
@@ -278,6 +291,14 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
  assert.match(await home.text(), /A small place for big ideas/);
  assert.equal((await request('/articles/hidden/')).status, 404);
  assert.doesNotMatch(store.get('indexes/' + store.get('current')), /Unpublished text/);
+ globalThis.blogReads.length = 0;
+ const head = await handle({ url: '/articles/older/', method: 'HEAD', headers: { host: 'blog.example' } });
+ assert.equal(head.status, 200);
+ assert.match(head.headers.get('content-type'), /text\/html/);
+ assert.equal(await head.text(), '');
+ assert.deepEqual(globalThis.blogReads, ['current']);
+ const variant = await request('/?utm_source=example');
+ assert.equal(variant.headers.get('eo-cdn-cache-control'), 'no-store');
  for (let visit = 0; visit < 2; visit++) {
    const article = await (await request('/articles/older/')).text();
    assert.match(article, /Older text/);
@@ -285,9 +306,24 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
  }
  assert.equal(globalThis.blogReads.filter(key => key.startsWith('bodies/')).length, 1);
  assert.match(await (await request('/articles/welcome/')).text(), /href="\/js\/abstract\/local\.js"/);
- const unchanged = await publishSite(options);
+ // Older publishers could leave a queue that EdgeOne would never confirm.
+ const legacy = JSON.parse(store.get('publish-state'));
+ legacy.pending = ['/notes/*', '/old:entry/', '/uploads/preview[1].txt'];
+ store.set('publish-state', JSON.stringify(legacy));
+ const unchanged = await publishSite({
+   ...options,
+   invalidate() { assert.fail('Uncacheable paths should not trigger a purge'); },
+ });
+ assert.deepEqual(JSON.parse(store.get('publish-state')).pending, []);
  assert.equal(unchanged.rendered, 0);
  assert.equal(unchanged.uploaded, 0);
+ const oldUpload = path.join(site, 'static/uploads/main.js');
+ await mkdir(path.dirname(oldUpload), { recursive: true });
+ await writeFile(oldUpload, '/* static copy */');
+ await assert.rejects(publishSite(options), /Static file shadows published file \/uploads\/main\.js/);
+ assert.equal(store.get('current'), unchanged.revision);
+ await rm(oldUpload);
+ await writeFile(preview, 'Second preview');
  await appendFile(path.join(site, 'content/articles/older.md'), '\n\n<!-- more -->\n\nUpdated after deployment.');
  const first = store.get('current');
  const broken = {
@@ -302,10 +338,12 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
    invalidate(paths) {
      assert.ok(paths.includes('/articles/older/'));
      assert.ok(paths.includes('/'));
+     assert.ok(!paths.includes('/uploads/preview[1].txt'));
      assert.ok(!paths.includes('/zh-CN/'));
    },
  });
  assert.equal(retry.uploaded, 0);
+ assert.equal(await (await request('/uploads/preview[1].txt')).text(), 'Second preview');
  assert.match(await (await request('/articles/older/')).text(), /Updated after deployment/);
 
  // A folder can group visible chapters without publishing its own page or metadata.
@@ -361,6 +399,40 @@ script = '<script src="/local-stats.js" defer></script>'
  assert.match(trackingPage, /src="\/local-stats\.js"/);
  assert.match(trackingPage, /ref=test#install/);
  assert.doesNotMatch(trackingPage, /unused-tracker\.js|data-website=|id=456/);
+ const linkData = await readFile(dataFile, 'utf8');
+ await writeFile(dataFile, linkData.replace('app.example.com/get', 'app.example.com/download'));
+ await publishSite({ ...options, invalidate(paths) {
+   assert.ok(!paths.includes('/'));
+   assert.ok(!paths.includes('/s/app/wx/'));
+ } });
+ assert.match(await (await request('/s/app/wx/')).text(), /app\.example\.com\/download/);
+
+ // A template-only update must wait for deployment and purge old HTML even
+ // when the index is identical. Retry just the unconfirmed batches.
+ const current = store.get('current');
+ const beforeDeployment = store.get('publish-state');
+ const automatic = { ...options, deployment: { id: 'new-template', confirmed: false } };
+ await assert.rejects(publishSite(automatic), /Deploy the updated site first/);
+ assert.equal(store.get('publish-state'), beforeDeployment);
+ const confirmed = [];
+ await assert.rejects(publishSite({
+   ...options, deployment: { id: 'new-template', confirmed: true }, invalidateBatchSize: 2,
+   invalidate(paths) {
+     if (confirmed.length) throw new Error('second batch failed');
+     confirmed.push(...paths);
+   },
+ }), /second batch failed/);
+ assert.equal(confirmed.length, 2);
+ const pending = JSON.parse(store.get('publish-state')).pending;
+ assert.ok(pending.length > 0);
+ assert.ok(confirmed.every(url => !pending.includes(url)));
+ assert.ok([...confirmed, ...pending].includes('/'));
+ assert.ok(!pending.includes('/sitemap.xml'));
+ const resumed = await publishSite({ ...automatic, invalidate(paths) { assert.deepEqual(paths, pending); } });
+ assert.equal(resumed.invalidated, pending.length);
+ assert.equal(resumed.revision, current);
+ assert.equal(resumed.uploaded, 0);
+ assert.deepEqual(JSON.parse(store.get('publish-state')).pending, []);
  delete globalThis.blogStore;
  delete globalThis.blogReads;
 

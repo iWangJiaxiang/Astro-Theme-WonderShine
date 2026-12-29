@@ -7,6 +7,9 @@ import NotFound from '../components/NotFound.astro';
 
 const { pathname } = Astro.url;
 const noStore = { 'Cache-Control': 'no-store' };
+// An Astro catch-all cache rule also matches redirects and failures. Only
+// opt back in after resolving a complete public response.
+if (Astro.cache.enabled) Astro.cache.set(false);
 if (!['GET', 'HEAD'].includes(Astro.request.method)) {
   return new Response(null, { status: 405, headers: { ...noStore, Allow: 'GET, HEAD' } });
 }
@@ -23,7 +26,7 @@ try {
   });
 }
 if (page instanceof Response) {
-  cachePublicResponse(page.headers, Astro.cache);
+  cachePublicResponse(page.headers, Astro.cache, Astro.url, page.body !== null);
   return page;
 }
 const { site, route } = page;
@@ -42,7 +45,7 @@ if (!route) {
     const destination = route.redirect ? new URL(route.redirect, site.config.base_url).pathname : canonical;
     return new Response(null, { status: 307, headers: { ...noStore, Location: destination + Astro.url.search } });
   }
-  cachePublicResponse(Astro.response.headers, Astro.cache);
+  cachePublicResponse(Astro.response.headers, Astro.cache, Astro.url);
 }
 ---
 {route ? <RoutePage site={site} route={route} /> : <NotFound site={site} />}

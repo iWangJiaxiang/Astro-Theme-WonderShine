@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { lstatSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parse } from 'smol-toml';
@@ -6,7 +7,9 @@ import { readSiteIndex, renderSite } from '../src/lib/content';
 import { readFriends } from '../src/lib/friends';
 import { ardManifestPath, geoEnabled } from '../src/lib/geo-paths';
 import { renderMarkdown } from '../src/lib/markdown';
-import { themePath } from '../src/lib/theme-paths';
+import { pageRoutes } from '../src/lib/route-index';
+import { equipmentImagePattern, themePath } from '../src/lib/theme-paths';
+import type { EquipmentGroup } from '../src/components/special/types';
 import type { Site } from '../src/lib/types';
 
 export function digest(value: string | Uint8Array) {
@@ -65,7 +68,21 @@ export async function publicContent(root: string) {
     await mkdir(path.dirname(cacheFile), { recursive: true });
     await writeFile(cacheFile, JSON.stringify(next));
   }
-  return { site, visible: index.visible, rendered };
+  return { site, visible: index.visible, rendered, renderer };
+}
+
+// SSG renders EquipmentImage during the build. In server mode a data-only
+// edit can reference a missing import long after the template was built.
+function checkEquipmentImages(site: Site, language: string) {
+  const groups: EquipmentGroup[] = site.localizedData[language].equipment?.groups ?? [];
+  for (const { img } of groups.flatMap(group => group.items ?? [])) {
+    if (!img) continue;
+    const matchesImport = typeof img === 'string' && path.posix.normalize(img) === img
+      && path.posix.matchesGlob(img.toLowerCase(), equipmentImagePattern);
+    if (!matchesImport || !lstatSync(path.join(site.root, img), { throwIfNoEntry: false })?.isFile()) {
+      throw new Error(`Equipment image "${img}" not found for ${language}. Check src/assets/equipments/ and deploy the image first.`);
+    }
+  }
 }
 
 export async function publicationSettings(site: Site) {
@@ -82,7 +99,11 @@ export async function publicationSettings(site: Site) {
       publication.customCatalogs[kind] = parse(await readFile(path.resolve(site.root, override), 'utf8'));
     }
   }
+  const equipmentLanguages = new Set(pageRoutes(site)
+    .filter(route => route.type === 'equipment' && !route.redirect)
+    .map(route => route.lang));
   for (const lang of site.languages) {
+    if (equipmentLanguages.has(lang)) checkEquipmentImages(site, lang);
     const friends = readFriends(site.root, lang);
     if (friends) publication.friends[lang] = friends;
   }

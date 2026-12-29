@@ -427,6 +427,8 @@ home_other_lines = 3
 
 `home_expanded_count` 限制首页构建时读取的公开动态总数。它必须是正整数，未设置或无效时取 8。`home_thread_count` 控制收起时的显示条数。设为 `0` 后，显示多少条只取决于已读取的条数和可用高度。
 
+收起时，底部可点击高度不足 24 像素的链接会隐藏，键盘焦点也会跳过这些链接。展开后可访问完整列表。禁用展开时，可从「更多」进入动态页。
+
 正文行数设为 `0` 时不截断。默认首条显示 6 行，其余显示 3 行，下一行渐隐。
 
 「页面与布局 → 动态页面 → 页面说明」对应 `extra.activity` 下的 `threads_intro`、`topics_intro` 和 `timeline_intro`。其他语言在 `[extra.locale.<语言>.activity]` 中覆盖，留空沿用该语言的默认文案。
@@ -559,7 +561,7 @@ channels = [
 
 订阅源中的动态会附上所引用文章的标题和链接。如果某篇站内文章不在订阅范围内，订阅源也会省略它的引用卡片。
 
-每种语言单独生成订阅源，例如 `/zh-CN/articles.xml`。可以在语言表中覆盖 `generate_feeds` 和 `feed_filenames`。RSS 和 Atom 用 `hreflang` 关联其他语言的订阅源。合集使用译本的网址，标签和分类使用当前语言的显示名称。
+每种语言单独生成订阅源，例如 `/zh-CN/articles.xml`。可以在语言表中覆盖 `generate_feeds` 和 `feed_filenames`。网页头部用完整网址列出 RSS 和 Atom，按 `type` 区分格式，`hreflang` 只用于页面译本。订阅文件内部仍用 `hreflang` 关联其他语言的订阅源。合集使用译本的网址，标签和分类使用当前语言的显示名称。
 
 - 合集详情（`collection-detail`）默认跟随当前语言的 `rss.xml`。显式启用后，详情页列出可发现的格式。仅启用 Atom 时，订阅按钮直接打开合集 Atom。在合集 `_index.md` 顶层设 `generate_feeds = false` 可单独关闭。
 - 标签和分类订阅只收录匹配该词条的内容。词条页及其分页均提供订阅发现链接。

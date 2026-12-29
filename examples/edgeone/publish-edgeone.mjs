@@ -1,5 +1,5 @@
 import { getStore } from '@edgeone/pages-blob';
-import { publishSite } from '@wondershine/theme/publish';
+import { isEdgeOneCacheablePath, publishSite } from '@wondershine/theme/publish';
 
 function required(name) {
   const value = process.env[name]?.trim();
@@ -33,25 +33,30 @@ const store = {
 
 async function invalidate(paths) {
   const endpoint = new URL('/__edgeone_revalidate', origin);
-  const batchSize = 50;
-  for (let start = 0; start < paths.length; start += batchSize) {
-    const batch = paths.slice(start, start + batchSize);
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-revalidate-token': token },
-      body: JSON.stringify({ paths: batch }),
-      redirect: 'error',
-      signal: AbortSignal.timeout(30000),
-    });
-    if (!response.ok) throw new Error('EdgeOne purge failed with status ' + response.status);
-    const result = await response.json();
-    const confirmed = new Set(result.urls);
-    if (!result.revalidated || result.purged !== batch.length ||
-        !batch.every(path => confirmed.has(origin.origin + path))) {
-      throw new Error('EdgeOne did not confirm all requested URLs on the configured origin');
-    }
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-revalidate-token': token },
+    body: JSON.stringify({ paths }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) throw new Error('EdgeOne purge failed with status ' + response.status);
+  const result = await response.json();
+  const confirmed = new Set(result.urls);
+  if (!result.revalidated || result.purged !== paths.length ||
+      !paths.every(path => confirmed.has(origin.origin + path))) {
+    throw new Error('EdgeOne did not confirm all requested URLs on the configured origin');
   }
 }
 
-const result = await publishSite({ store, invalidate });
+const result = await publishSite({
+  store,
+  deployment: {
+    id: required('WONDERSHINE_DEPLOYMENT_ID'),
+    confirmed: process.env.WONDERSHINE_CONFIRM_DEPLOYMENT === 'true',
+  },
+  invalidate,
+  invalidateBatchSize: 50,
+  isCacheable: isEdgeOneCacheablePath,
+});
 console.log(JSON.stringify(result));

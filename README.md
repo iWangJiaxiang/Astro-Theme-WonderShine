@@ -30,7 +30,7 @@
 - 发条动态引用旧文章，文章末尾会自动显示这条近况。
 - 每种语言的文章和动态都能单独订阅。把 `/articles.xml` 发给只看长文的读者，`/rss.xml` 包含两者。
 - 译文和原稿保存在同一目录。文章、动态可以按话题归档，连续写作可以编成系列。
-- [GEO](docs/configuration.md#生成式引擎优化geo) 默认按语言生成 `llms.txt`、`llms-full.txt` 和可索引正文的 Markdown 版本。可在 Studio [单独设置 AI 索引推荐](docs/configuration.md#单独设置-ai-索引推荐)和[作者身份](docs/configuration.md#作者身份)。主题默认请求 GPTBot、ClaudeBot 和 CCBot 停止抓取，AI 搜索爬虫沿用通用规则。
+- [GEO](docs/configuration.md#生成式引擎优化geo) 默认生成各语言的 `llms.txt`、`llms-full.txt` 和可索引正文的 Markdown 版本。全站资源清单位于 `/.well-known/ard.json`。可在 Studio [单独设置 AI 索引推荐](docs/configuration.md#单独设置-ai-索引推荐)和[作者身份](docs/configuration.md#作者身份)。主题默认请求 GPTBot、ClaudeBot 和 CCBot 停止抓取，AI 搜索爬虫沿用通用规则。
 - 在 Studio 统一管理[社交媒体](docs/configuration.md#社交媒体)，侧栏、页脚 Logo 两侧和 GEO 各自排序。GEO 社交区默认关闭。部署后可从「GEO 管理」打开线上文件。
 - 站点默认生成静态页面，构建时处理图片尺寸和 AVIF、WebP 格式。配置、正文和图片都留在自己的仓库。
 
@@ -92,7 +92,7 @@ npm run studio:dev
 
 Setup 中选择已有站点、HTTPS Git 或「3 从零新建博客」，并设置登录账号。保存与同步的区别见[工作区说明](docs/studio-workspaces.md)。
 
-博客默认使用纯静态构建。开启[按需渲染](docs/on-demand.md)后，提交文章只需同步内容，首次访问由云函数渲染，后续访问由 CDN 提供缓存。Studio 仍是独立应用。App 的平台条件与限制见 [Studio apps](docs/studio-apps.md)。
+博客默认使用[纯静态构建](docs/deployment.md#静态博客)，只需部署 `dist/`。可选的 [EdgeOne 按需渲染](docs/on-demand.md)让发文只需同步内容，CDN 未命中时由云函数渲染。Studio 仍是独立应用。App 的平台条件与限制见 [Studio apps](docs/studio-apps.md)。
 
 ## 按需阅读
 
