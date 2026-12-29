@@ -9,9 +9,9 @@
   "checks": [
     {
       "area": "ci",
-      "checked_at": "2026-12-28",
-      "result": "#154 supersedes #152, #136 and #141. Main 97ad31e run 52330626492 job 161849071481 preserved both failures: adb push timed out staging the wrong-signer APK before INVALID_APK assertion, then emulator missing during cleanup. Not an accessibility assertion failure.",
-      "follow_up": "Check next Android upgrade run for recurrence (custom/android, no publishing). Before reupload check App Store Connect for macOS 1.0.0 (35), job 161855461477, and iOS 1.0.0 (50), job 160201914299. Leave duplicate draft closure to maintainers."
+      "checked_at": "2026-12-29",
+      "result": "Main d152cb2 run 52549464962 produced Android accessibility artifacts with no Android failure. Only macos-testflight failed: 1.0.0 (38) still unmatched after 20 min, job 162595291344. No rejection confirmed.",
+      "follow_up": "Before reupload check App Store Connect for macOS 1.0.0 (38), (35) and iOS 1.0.0 (50). If visible, compare processing timestamps and exact version/platform relationship with testflight-status.mjs. #154 supersedes #152, #136 and #141; leave closure to maintainers."
     }
   ],
   "completed_actions": [],
