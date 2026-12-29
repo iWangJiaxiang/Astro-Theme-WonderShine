@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 
+// Standalone settings use the shared toaster. Embedded forms and theme updates keep inline notices.
+export const settingsSaveSuccess = '.studio-toaster [data-slot="toast"].success[data-state="open"]';
+
 export async function revealField(page, selector) {
   await page.waitForSelector(selector);
   const section = await page.$eval(selector, field => field.closest('[data-section-panel][hidden]')?.dataset.sectionPanel);
@@ -269,7 +272,8 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   await page.evaluate(() => document.fonts.ready);
   assert.ok(await page.$eval(`[data-field="${name}"] .studio-glyph`, el => el.textContent.length > 0 && getComputedStyle(el).fontFamily.includes('studio-icons')));
   await click('应用更改');
-  await click('本地保存'); await page.waitForSelector('.notice.success');
+  await click('本地保存');
+  await page.waitForSelector(settingsSaveSuccess);
   assert.equal(parse(await readFile(base + '/site/data.toml', 'utf8')).menu.nav_menu[0].menus[0].icon, 'icon-github');
 
   await click('关于页设置'); await heading('关于页设置');
@@ -278,13 +282,15 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   const before = await page.$eval(`[name="${emojiField}"]`, el => el.value);
   await choose(emojiField + '-emoji', '🚀');
   assert.ok(await page.$eval(`[name="${emojiField}"]`, el => el.value.includes('🚀') && el.value.includes('数码科技爱好者')));
-  await click('本地保存'); await page.waitForSelector('.notice.success');
+  await click('本地保存');
+  await page.waitForSelector(settingsSaveSuccess);
   assert.notEqual(before, parse(await readFile(base + '/site/config.toml', 'utf8')).extra.about.author_info_left_tags[0]);
 
   await click('首页推荐'); await heading('首页推荐');
   const path = 'articles/welcome/index.md';
   await choose('post.today_recommend.post_path', path);
-  await click('本地保存'); await page.waitForSelector('.notice.success');
+  await click('本地保存');
+  await page.waitForSelector(settingsSaveSuccess);
   assert.equal(parse(await readFile(base + '/site/data.toml', 'utf8')).post.today_recommend.post_path, path);
 
   // Creation form remains open when Enter is pressed in a nested chooser.

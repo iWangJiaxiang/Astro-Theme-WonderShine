@@ -430,10 +430,14 @@ async function auditForms() {
   await page.waitForSelector('.embedded-settings .settings-grid');
   const groups = pageProfile(layout).groups;
   assert.equal(await page.$$eval('.settings-group-tabs button', buttons => buttons.length), groups.length > 1 ? groups.length : 0);
-  for(const [index,group] of groups.entries()){
-   if(groups.length > 1) await page.click(`.settings-group-tabs button:nth-child(${index+1})`);
-   await page.waitForSelector(`.embedded-settings[data-settings-group="${group.id}"] .settings-grid`);
-   if(groups.length > 1) assert.equal(await page.$eval('.embedded-settings .page-heading h3', node => node.textContent), group.label);
+  for (const group of groups) {
+   if (groups.length > 1) {
+    const tab = `.settings-group-tabs button[data-section="${group.id}"]`;
+    await page.locator(tab).click();
+    const selected = await page.waitForSelector(tab + '[aria-current=true]', { visible: true });
+    assert.equal(await selected.evaluate(button => button.innerText.trim()), group.label);
+   }
+   await page.waitForSelector(`.embedded-settings[data-settings-group="${group.id}"] .settings-grid`, { visible: true });
    await settle();await capture('page-'+layout+'-'+group.id,{expand:true});
   }
  }
