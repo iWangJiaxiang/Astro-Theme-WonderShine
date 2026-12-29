@@ -101,7 +101,8 @@ async function captureGuide(page, capture, name) {
     translate('Git 保存成功后，到主站部署平台查看构建结果。后台不会自动为你创建发布流程。','zh-CN');
   for (const fullPage of [false,true]) {
     await clickButton(page,'.sidebar nav button',fullPage ? '使用指南' : '工作台');
-    if (!fullPage) await page.locator('.getting-started .guide-toggle[aria-expanded=false]').click();
+    if (fullPage) await page.locator('.guide-page [data-section="deploy"]').click();
+    else await page.locator('.getting-started .guide-toggle[aria-expanded=false]').click();
     await page.waitForSelector('.getting-started .guide-connection',{visible:true});
     assert.equal(await page.$eval('.guide-connection', n=>n.textContent.trim()),connection);
     assert.equal(await page.$eval('.guide-publish p', n=>n.textContent.trim()),publication);

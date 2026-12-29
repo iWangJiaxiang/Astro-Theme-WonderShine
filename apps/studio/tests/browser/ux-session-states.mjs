@@ -105,6 +105,7 @@ export async function captureSessionStates({ browser, origin, capture, password 
     await page.locator('.content-row[data-path="content/articles/welcome/index.md"]').click();
     const editor = '.editor-page .markdown-source';
     await page.locator(editor).fill(draft);
+    await page.locator('.editor-aside [data-section="more"]').click();
     await page.locator('.editor-file-actions .danger').click();
     const deletion = '.delete-content-dialog[open]';
     await page.waitForSelector(deletion + ' .delete-content-confirm:enabled');

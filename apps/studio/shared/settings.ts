@@ -71,17 +71,10 @@ export const settingsSchemas: SettingsSchema[] = [
   { id: 'promotion', title: '推广与短链', description: '管理外站短链、投放渠道和 UTM 参数。保存后随博客发布。', file: 'data.toml', fields: [
     field('shortlinks', '推广设置', promotionSettings(), 'structured'),
   ] },
-  { id: 'analytics', title: '访问统计', description: '统计服务均可选。关闭后仍可生成推广链接和使用短链。', file: 'config.toml', fields: [
-    field('extra.site.analytics.umami.enable', '启用 Umami', false, 'boolean'),
-    field('extra.site.analytics.umami.js', 'Umami 脚本地址'),
-    field('extra.site.analytics.umami.id', '网站 ID'),
-    field('extra.site.analytics.umami.shortlink_id', '短链网站 ID', '', 'text', '留空则复用网站 ID。仅在启用短链打开事件时使用。'),
-    field('extra.site.analytics.umami.remote_url', '采集服务地址'),
-    field('extra.site.analytics.umami.domain', '统计域名'),
-    field('extra.site.analytics.umami.track_external_link', '记录外部链接点击', false, 'boolean'),
+  { id: 'analytics', title: '访问统计', description: '访问统计使用自定义 JS。关闭后仍可生成推广链接和使用短链。', file: 'config.toml', fields: [
     field('extra.site.analytics.custom.enable', '启用自定义统计脚本', false, 'boolean'),
-    field('extra.site.analytics.custom.script', '网页追踪脚本', '', 'textarea', '仅粘贴可信的完整 script 标签。脚本可访问公开页面和访客数据，请勿填写私钥。Studio 不执行脚本。'),
-    field('extra.site.analytics.custom.shortlinks', '也在短链统计页加载脚本', false, 'boolean', '必须同时开启短链打开事件。请关闭第三方脚本的自动浏览统计，避免重复计数。'),
+    field('extra.site.analytics.custom.script', '网页追踪脚本（自定义 JS）', '', 'textarea', '仅粘贴可信的完整 script 标签。脚本可访问公开页面和访客数据，请勿填写私钥。Studio 不执行脚本。'),
+    field('extra.site.analytics.custom.shortlinks', '也在短链跳转页加载脚本', false, 'boolean', '仅在「推广与短链」的「跳转与统计」中已开启短链打开事件时生效。脚本可监听 wondershine:shortlink。请在跳转页关闭自动浏览统计，避免重复计数。'),
   ] },
   { id: 'social', title: '社交媒体', description: '统一管理侧栏、页脚 Logo 两侧和 AI 索引的链接。各处可独立排序。', file: 'config.toml', fields: [
     field('extra.geo.show_social_links', '在 GEO 中显示社交媒体', false, 'boolean', '只控制 llms.txt 和 llms-full.txt 的社交区。关闭后保留选择，网页和作者身份不受影响。'),

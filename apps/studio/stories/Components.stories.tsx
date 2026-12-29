@@ -15,6 +15,7 @@ import {
   SaveButton,
   SelectionField,
   SettingsSection,
+  SectionNav,
   StudioMenu,
   TaskHeader,
   TaskRow,
@@ -70,7 +71,7 @@ function MaterialExample() {
 export const Material: Story = { name: '玻璃材质与对比度', render: () => <MaterialExample /> };
 
 function MenuExample() {
-  const [current, setCurrent] = useState('theme');
+  const [current, setCurrent] = useState('home');
   const groups = studioMenuGroups({ groups: settingsSchemas, workspace: true });
   return (
     <div className="spec-menu-sample card ws-menu">
@@ -78,7 +79,7 @@ function MenuExample() {
     </div>
   );
 }
-export const Menu: Story = { name: '菜单与搜索', render: () => <MenuExample /> };
+export const Menu: Story = { name: '菜单、子菜单与搜索', render: () => <MenuExample /> };
 
 function DisclosureExample() {
   const [groups, setGroups] = useState<Json>([
@@ -385,3 +386,20 @@ function SettingsExample() {
 }
 
 export const Settings: Story = { name: '设置分组、输入框和开关', render: () => <SettingsExample /> };
+
+function SectionExample() {
+  const [current, select] = useState('site');
+  const items = [
+    { id: 'site', label: '基本信息' },
+    { id: 'author', label: '作者身份', changed: true },
+    { id: 'brand', label: '站点视觉' },
+    { id: 'contact', label: '联系与备案' },
+  ];
+  return (
+    <div className="spec-stack">
+      <SectionNav label="站点信息" items={items} current={current} onSelect={select} describedBy="section-note" />
+      <div id="section-note">{items.find(item => item.id === current)?.label}</div>
+    </div>
+  );
+}
+export const SectionNavigation: Story = { name: '页内导航', render: () => <SectionExample /> };

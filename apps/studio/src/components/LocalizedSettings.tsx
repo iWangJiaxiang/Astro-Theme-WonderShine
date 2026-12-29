@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Action } from './design/Controls';
 import type { SaveMode } from '../../shared/save';
 import type { ContentLanguages } from '../../shared/types';
@@ -9,6 +9,9 @@ import { ErrorNotice } from './ErrorNotice';
 import LoadingState from './LoadingState';
 import SettingsView from './SettingsView';
 import type { PageBackAction } from './PageBackButton';
+import { pageProfile } from '../../shared/page-settings';
+import { SectionNav } from './SectionNav';
+import { usePageSection } from '../page-sections';
 
 type Props = {
   group: string;
@@ -27,6 +30,10 @@ export default function LocalizedSettings(props: Props) {
   const [initial] = useState(props.initialLanguages);
   const [languages, setLanguages] = useState<ContentLanguages>();
   const [selected, setSelected] = useState('');
+  const [group, setGroup] = usePageSection('template:' + props.group, props.group);
+  const [dirty, setDirty] = useState(false);
+  const switchHintId = useId();
+  const profile = props.group === 'about' || props.group === 'friends' ? pageProfile(props.group) : null;
   const [mode, setMode] = useState<SaveMode>(() => saveContext.value.defaultMode);
   const [error, setError] = useState<Message>('');
   const generation = useRef(0);
@@ -81,8 +88,23 @@ export default function LocalizedSettings(props: Props) {
 
   return (
     <SettingsView
-      key={selected}
-      group={props.group}
+      key={selected + ':' + group}
+      group={group}
+      groupLabel={profile ? (props.group === 'about' ? '关于页设置' : '友链管理') : undefined}
+      headingControl={profile && (
+        <SectionNav
+          label="页面配置分组"
+          describedBy={dirty ? switchHintId : undefined}
+          items={profile.groups.map(item => ({ ...item, disabled: dirty && group !== item.id }))}
+          current={group}
+          onSelect={setGroup}
+        />
+      )}
+      discardHint={profile && dirty && (
+        <p id={switchHintId} className="muted small" role="status">
+          {t('请先保存当前设置，或通过「放弃更改并重新加载」丢弃修改，再切换配置分组。')}
+        </p>
+      )}
       onNavigate={props.onNavigate}
       focusField={props.focusField}
       languages={languages}
@@ -92,7 +114,10 @@ export default function LocalizedSettings(props: Props) {
       onDefaultLanguageChanged={() => loadLanguages()}
       onExit={props.onExit}
       onBackAction={props.onBackAction}
-      onDirty={props.onDirty}
+      onDirty={value => {
+        setDirty(value);
+        props.onDirty?.(value);
+      }}
       onSaved={props.onSaved}
     />
   );

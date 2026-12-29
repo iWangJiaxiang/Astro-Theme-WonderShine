@@ -1,33 +1,27 @@
 import type { DataRecord, Site } from './types';
+import { trackingScript } from './tracking-script.js';
 
-function text(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
+// Site settings validate and normalize the snippet before rendering.
+export function customAnalyticsScript(custom: DataRecord | undefined, scope: 'page' | 'shortlink') {
+  if (custom?.enable !== true || typeof custom.script !== 'string') return;
+  if (scope === 'shortlink' && custom.shortlinks !== true) return;
+  return custom.script.trim() || undefined;
 }
 
-// Rendering a page and choosing its HTTP response must agree on which trackers can run.
-export function umamiTracker(settings: DataRecord | undefined, scope: 'page' | 'shortlink') {
-  if (settings?.enable !== true) return;
-  const src = text(settings.js);
-  const shortLinkId = scope === 'shortlink' ? text(settings.shortlink_id) : '';
-  const website = shortLinkId || text(settings.id);
-  if (!src || !website) return;
-  return {
-    src, website,
-    host: text(settings.remote_url) || undefined,
-    domains: text(settings.domain) || undefined,
-    outbound: settings.track_external_link === true,
-  };
+// Studio reads raw TOML. A malformed or empty script should not look ready in the short link form.
+export function shortLinkScriptReady(custom: unknown) {
+  if (!custom || typeof custom !== 'object') return false;
+  const script = customAnalyticsScript(custom, 'shortlink');
+  if (!script) return false;
+  try {
+    return Boolean(trackingScript(script));
+  } catch {
+    return false;
+  }
 }
 
+// A redirect and its HTML fallback must agree on whether to wait for a script.
 export function shortLinkTracking(site: Site) {
   if (site.data.shortlinks?.track_opens !== true) return;
-  return shortLinkTrackers(site.config.extra?.site?.analytics);
-}
-
-export function shortLinkTrackers(analytics: DataRecord | undefined) {
-  const { umami, custom } = analytics ?? {};
-  const tracker = umamiTracker(umami, 'shortlink');
-  const script = custom?.enable === true && custom.shortlinks === true ? text(custom.script) : '';
-  if (!tracker && !script) return;
-  return { umami: tracker, script };
+  return customAnalyticsScript(site.config.extra?.site?.analytics?.custom, 'shortlink');
 }

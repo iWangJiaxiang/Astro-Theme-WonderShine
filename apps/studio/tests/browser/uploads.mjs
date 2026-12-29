@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { parse } from 'smol-toml';
 import { splitDocument } from '../../core/content.ts';
-import { chooser, revealField } from './controls.mjs';
+import { chooser, revealField, settingsSaveSuccess } from './controls.mjs';
 import { openEditorImageLibrary, openImagePicker } from './image-picker.mjs';
 
 export async function checkUploads({ page, base, theme, articleFolder, screenshots, click, heading, fill }) {
@@ -459,7 +459,8 @@ export async function checkUploads({ page, base, theme, articleFolder, screensho
   await fill('dialog.media-dialog[open] [aria-label="搜索仓库图片"]', 'cover-upload.png');
   await page.waitForSelector('[data-media-path="public/uploads/cover-upload.png"]');
   await page.click('[data-media-path="public/uploads/cover-upload.png"]'); await click('使用这张图片');
-  await click('本地保存'); await page.waitForSelector('.notice.success');
+  await click('本地保存');
+  await page.waitForSelector(settingsSaveSuccess);
   assert.equal(parse(await readFile(base + '/site/config.toml', 'utf8')).extra.site.logo, '/uploads/cover-upload.png');
 
   await click('文章'); await heading('文章');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-// Exercise the shipped browser module with a delayed SDK and deterministic card sizes.
+// Exercise the shipped browser module with a custom listener and deterministic card sizes.
 export async function checkThreadImpressions(browser, origin) {
   const page = await browser.newPage();
   try {
@@ -9,11 +9,8 @@ export async function checkThreadImpressions(browser, origin) {
     await page.setRequestInterception(true);
     const campaignScript = await readFile(new URL('../packages/theme/src/scripts/campaign.js', import.meta.url), 'utf8');
     const campaign = `<script data-aliases='{"utm_source":"src","utm_medium":"via","utm_campaign":"cid"}'>${campaignScript}</script>`;
-    const requestedSdk = page.waitForRequest(request => new URL(request.url()).pathname === '/__test/tracker.js');
     page.on('request', request => {
       const path = new URL(request.url()).pathname;
-      if (path === '/__test/tracker.js') return;
-      if (path === '/__test/unavailable.js') return request.abort();
       if (path === '/__test/custom') {
         return request.respond({ contentType: 'text/html', body: `
           ${campaign.replace('<script ', '<script data-restore="yes" ')}
@@ -21,11 +18,14 @@ export async function checkThreadImpressions(browser, origin) {
       }
       if (path !== '/__test/cards') return request.continue();
       return request.respond({ contentType: 'text/html', body: `<!doctype html><html lang="en"><head>${campaign}
+        <script>
+          window.testEvents = [];
+          window.addEventListener('wondershine:analytics', event => window.testEvents.push(event.detail));
+        </script>
         <style>*{margin:0}article{height:100px}</style></head><body>
         <div id="loading-box"></div><main data-thread-surface="home">
         ${Array.from({length:12}, (_, i) => '<article data-thread-id="' + (i === 0 ? 'covered' : i) + '"></article>').join('')}
-        </main><script type="module" src="/js/analytics.js" data-umami-src="/__test/tracker.js"
-        data-website-id="test"></script></body></html>` });
+        </main><script type="module" src="/js/analytics.js" data-analytics-events></script></body></html>` });
     });
     const shared = origin + '/__test/cards?id=123&src=wechat&via=social&cid=old&utm_campaign=new#section';
     await page.goto(shared, {waitUntil:'domcontentloaded'});
@@ -41,7 +41,7 @@ export async function checkThreadImpressions(browser, origin) {
     });
     await paint();
     await page.evaluate(() => {
-      // A navigation completed before the tracker was ready.
+      // Simulate an Astro swap. The listener stays attached to the same window.
       document.dispatchEvent(new Event('astro:before-swap'));
       const next = document.body.cloneNode(true);
       next.querySelector('main').dataset.threadSurface = 'timeline';
@@ -51,18 +51,9 @@ export async function checkThreadImpressions(browser, origin) {
       document.documentElement.lang = 'zh-CN';
       document.dispatchEvent(new Event('astro:page-load'));
     });
-    const sdkRequest = await requestedSdk;
-    await sdkRequest.respond({contentType:'text/javascript', body:`
-      window.testEvents = [];
-      window.umami = {track: callback => window.testEvents.push(callback({}))};`});
-    await page.waitForFunction(() => window.testEvents?.length >= 8);
-    assert.ok(await page.evaluate(() => {
-      const sdk = performance.getEntriesByName(location.origin + '/__test/tracker.js')[0];
-      const navigation = performance.getEntriesByType('navigation')[0];
-      return sdk && navigation.loadEventEnd > 0 && sdk.startTime >= navigation.loadEventEnd;
-    }), 'Download Umami after the first page load');
+    await page.waitForFunction(() => window.testEvents.length >= 8);
     let events = await page.evaluate(() => window.testEvents);
-    const views = events.filter(event => !event.name);
+    const views = events.filter(event => event.name === 'pageview');
     assert.equal(views.length, 2);
     const first = new URL(views[0].url);
     assert.equal(first.pathname, '/__test/cards');
@@ -79,18 +70,10 @@ export async function checkThreadImpressions(browser, origin) {
     }
     await page.evaluate(() => scrollTo(0, 100));
     await page.waitForFunction(() => window.testEvents.some(e => e.data?.thread_id === '3'));
-    await page.evaluate(() => {
-      scrollTo(0, 0);
-      const a = document.createElement('a');
-      a.dataset.umamiEvent = 'outbound-link-click';
-      a.dataset.umamiEventUrl = 'https://example.org/';
-      document.body.append(a);
-      a.click();
-    });
+    await page.evaluate(() => scrollTo(0, 0));
     await paint();
     events = await page.evaluate(() => window.testEvents);
     assert.equal(events.filter(e => e.data?.surface === 'timeline').length, 4);
-    assert.ok(events.some(e => e.name === 'outbound-link-click' && e.data.url === 'https://example.org/'));
     await page.evaluate(() => {
       Object.defineProperty(document, 'visibilityState', { configurable:true, value:'hidden' });
       document.dispatchEvent(new Event('visibilitychange'));
@@ -103,29 +86,19 @@ export async function checkThreadImpressions(browser, origin) {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await page.waitForFunction(() => window.testEvents.some(e => e.data?.thread_id === '7'));
-    const failure = page.waitForRequest(request => request.url().endsWith('/__test/unavailable.js'));
-    await page.evaluate(() => {
-      const body = document.body.cloneNode(true);
-      body.querySelector('script[data-umami-src]').dataset.umamiSrc = '/__test/unavailable.js';
-      document.body.replaceWith(body);
-      document.dispatchEvent(new Event('astro:page-load'));
-    });
-    await failure;
-    await page.waitForFunction(() => window.umami?.track);
     const count = await page.evaluate(() => window.testEvents.length);
     await page.evaluate(() => {
       const body = document.body.cloneNode(true);
-      body.querySelector('script[data-umami-src]').remove();
+      body.querySelector('script[data-analytics-events]').remove();
       document.body.replaceWith(body);
       document.dispatchEvent(new Event('astro:page-load'));
-      document.querySelector('a').click();
     });
     await paint();
     assert.equal(await page.evaluate(() => window.testEvents.length), count);
 
-    // A custom snippet loaded after normalization can subscribe even when Umami is not installed.
+    // Campaign normalization is available independently of analytics events.
     await page.goto(origin + '/__test/custom?src=email&utm_source=&cid=a%26b#section');
-    assert.equal(await page.evaluate(() => typeof window.umami), 'undefined');
+    assert.equal(await page.$('script[data-analytics-events]'), null);
     assert.deepEqual(await page.evaluate(() => window.received.utm), { utm_source: 'email', utm_campaign: 'a&b' });
     assert.equal(page.url(), origin + '/__test/custom?utm_source=email&utm_campaign=a%26b#section');
   } finally {

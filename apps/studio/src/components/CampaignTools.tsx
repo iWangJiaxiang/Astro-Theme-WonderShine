@@ -168,6 +168,7 @@ export function CampaignLinks({ settings, address, link, campaign, initialChanne
   const copied = copyResult?.manual ? undefined : copyResult?.url;
   const manual = copyResult?.manual && (copyResult.url === display.url || (!link && copyResult.url === address));
   const qrAddress = qrLink.url;
+  const copyLabel = t(link ? '复制短链' : '复制推广链接');
   return (
     <div className="promotion-stack">
       <SelectionField name="promotion-channel" label={t('投放渠道')} value={channel.code || 'generic'}
@@ -180,10 +181,18 @@ export function CampaignLinks({ settings, address, link, campaign, initialChanne
       )}
       <div className="row">
         <Action tone="primary" icon="link" onClick={() => void copy(display.url)}>
-          {t(copied === display.url ? '已复制' : link ? '复制短链' : '复制推广链接')}
+          <span className="campaign-copy-label" data-label={copyLabel} aria-live="polite">
+            {copied === display.url ? t('已复制') : copyLabel}
+          </span>
         </Action>
         <Action ref={qrTrigger} busy={loading} onClick={() => void showQR(qrAddress)}>{t('生成二维码')}</Action>
-        {!link && <Action onClick={() => void copy(address)}>{t(copied === address ? '已复制' : '复制原文链接')}</Action>}
+        {!link && (
+          <Action onClick={() => void copy(address)}>
+            <span className="campaign-copy-label" data-label={t('复制原文链接')} aria-live="polite">
+              {t(copied === address ? '已复制' : '复制原文链接')}
+            </span>
+          </Action>
+        )}
       </div>
       {manual && (
         <label className="field" role="status">

@@ -286,8 +286,10 @@ async function checkTouchNavigation(page, screenshots) {
     await phone.locator('.studio-settings .choice-tile:has(input[value=light])').click();
     await phone.select('.studio-settings .language-switcher select', 'zh-CN');
     await phone.tap('.topbar .page-back');
-    await phone.waitForSelector('.more-page nav[aria-label="站点设置"]');
-    await phone.$eval('.more-page nav[aria-label="站点设置"]', nav => [...nav.querySelectorAll('button')].find(button => button.textContent.trim() === '站点信息').click());
+    await phone.waitForSelector('.more-page [data-view=appearance]:focus');
+    await phone.locator('.more-page [data-submenu="站点管理"]').click();
+    await phone.waitForSelector('.more-page nav[aria-label="站点设置"] [data-view=site]:focus');
+    await phone.locator('.more-page [data-view=site]').click();
     await phone.waitForSelector('.settings-card input');
     // The destination restores focus and scroll together after settings load.
     await phone.waitForSelector('.settings-page h1:focus');

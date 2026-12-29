@@ -310,6 +310,20 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
 .metadata-section > .field-inline > :nth-child(n) { grid-column: 1; grid-row: auto; }
 .metadata-section > .field > :first-child { font-size: var(--studio-control); }
 .metadata-section > small { font-size: 12px; line-height: 1.6; }
+.editor-aside > .section-nav {
+  width: 100%;
+}
+.editor-aside > .section-nav button {
+  min-height: var(--studio-touch-target, 44px);
+  padding-inline: 5px;
+}
+.editor-aside .property-controls { display: contents; }
+.editor-aside .editor-fields > .metadata-section:not([data-section-panel="more"]) {
+  padding-block-start: 0;
+  margin-block-start: 0;
+  border-block-start: 0;
+}
+.editor-aside .editor-fields:not(:has(> :not([hidden]))) { display: none; }
 .metadata-classification { gap: 8px; }
 .metadata-classification .choice-edit-label { color: var(--studio-muted); }
 
@@ -747,6 +761,16 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   .editor-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+  .article-editor[data-article-tab=properties] .editor-layout {
+    gap: 10px;
+    reading-flow: grid-rows;
+  }
+  .article-editor[data-article-tab=properties] .editor-aside {
+    display: contents;
+  }
+  .article-editor[data-article-tab=properties] .editor-aside > .section-nav {
+    order: -1;
+  }
   .thread-view-controls {
     justify-content: stretch;
   }
@@ -772,6 +796,7 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   [data-thread-tab=body] > .editor-aside,
   [data-thread-tab=properties] > .writing-card,
   .article-editor[data-article-tab=body] .editor-aside,
+  .article-editor[data-article-tab=properties]:not([data-property-section=publish]) .writing-card,
   .article-editor[data-article-tab=body] .writing-card > .field:not(.title-field),
   .article-editor:not(.new-article)[data-article-tab=body] .writing-card > .title-field,
   .article-editor[data-article-tab=properties] .writing-card > :not(.field) {
@@ -812,6 +837,12 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   }
 }
 @media (max-width: 600px) {
+  /* The compact phone dock occupies the bottom right during a scroll. */
+  .editor-page[data-property-section] .editor-aside .field.form-switch {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .editor-page[data-property-section] .editor-aside .form-switch > [role=switch] { grid-column: 1; }
+  .editor-page[data-property-section] .editor-aside .form-switch > span { grid-column: 2; }
   .editor-page .language-version-bar > .muted {
     flex-basis: 100%;
   }
@@ -881,7 +912,7 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
     display: none;
   }
   .editor-page .language-select select {
-    max-width: 36cqi;
+    max-width: min(100cqi, 14rem);
     padding-inline-start: 6px;
     font-size: 14px;
   }

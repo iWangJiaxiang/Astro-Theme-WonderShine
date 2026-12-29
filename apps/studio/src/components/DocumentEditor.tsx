@@ -66,6 +66,8 @@ import AiAssistant from './AiAssistant';
 import CoverGenerator from './CoverGenerator';
 import ArticleReferences from './ArticleReferences';
 import ArticlePromotion from './ArticlePromotion';
+import { PageSections, usePageSection } from '../page-sections';
+import { SectionNav } from './SectionNav';
 import { publicContentUrl } from '../thread-detail';
 import ChoiceSelect from './ChoiceSelect';
 import DeleteContentDialog from './DeleteContentDialog';
@@ -140,6 +142,8 @@ export default function DocumentEditor(props: Props) {
   useSaving();
   useApiState();
   const pageActionHost = useContext(PageActionHost);
+  const sections = useContext(PageSections);
+  const restoreSettings = !props.embedded && sections?.get('page') === 'settings';
   const editorId = useId();
   const runtime = useRef({
     autosaveTimer: undefined as ReturnType<typeof setInterval> | undefined,
@@ -209,14 +213,14 @@ export default function DocumentEditor(props: Props) {
     threadAdvanced: false,
     translating: false,
     creatingTopic: false,
-    articleTab: 'body' as EditorPanel,
+    articleTab: (sections?.get('editor') === 'properties' ? 'properties' : 'body') as EditorPanel,
     articleCollection: '',
     topicItems: [] as ArticleSummary[],
     documentLanguage: '',
     siteTimeZone: undefined as string | undefined,
     commentsDisabled: false,
-    pageTab: 'content' as 'content' | 'settings',
-    settingsOpened: false,
+    pageTab: (restoreSettings ? 'settings' : 'content') as 'content' | 'settings',
+    settingsOpened: restoreSettings,
     settingsDirty: false,
     newTerms: {} as Record<string, string[]>,
     pristineValues: '{}',
@@ -640,7 +644,11 @@ export default function DocumentEditor(props: Props) {
   const currentItem = snapshot.topicItems.find(item => item.path === runtime.path);
   const isCollection = props.path.startsWith('content/collections/');
   const isSection = /\/_index(?:\.[^.]+)?\.md$/.test(props.path);
-  const articleTabs = !props.embedded && (article || (isCollection && !isSection));
+  const articleTabs = !props.embedded && (article || isTopic || isCollection);
+  const [property, selectProperty] = usePageSection('properties', 'publish');
+  useLayoutEffect(() => {
+    if (articleTabs) sections?.set('editor', snapshot.articleTab);
+  }, [sections, articleTabs, snapshot.articleTab]);
   const supportsTopics =
     isThread || props.path.startsWith('content/articles/') || (isCollection && !isSection);
   function topicChoice(item: ArticleSummary): Choice {
@@ -679,6 +687,9 @@ export default function DocumentEditor(props: Props) {
   }
   const isPage = props.path.startsWith('content/pages/') && !isSection;
   const editingPageSettings = isPage && snapshot.pageTab === 'settings';
+  useLayoutEffect(() => {
+    if (isPage) sections?.set('page', snapshot.pageTab);
+  }, [sections, isPage, snapshot.pageTab]);
   function showPageSettings() {
     if (live.current.busy) return;
     flush();
@@ -1259,7 +1270,8 @@ export default function DocumentEditor(props: Props) {
     const savePath = destination();
     const addingChapter = newArticle && savePath.startsWith('content/collections/');
     if (!isThread && !String(live.current.values.title || '').trim()) {
-      update({ titleInvalid: true, articleTab: 'body' });
+      selectProperty('publish');
+      update({ titleInvalid: true, articleTab: articleTabs && snapshot.revision ? 'properties' : 'body' });
       requestAnimationFrame(() => {
         const input = editorPage.current?.querySelector<HTMLInputElement>('.title-field input');
         input?.focus({ preventScroll: true });
@@ -1269,6 +1281,7 @@ export default function DocumentEditor(props: Props) {
     }
     if (!savePath) {
       const missingSlug = !!live.current.articleCollection;
+      selectProperty('publish');
       update({
         error: missingSlug ? '请输入单个有效的网址标识，例如 first-song' : '请填写标题',
         articleTab: missingSlug ? 'properties' : 'body',
@@ -1277,13 +1290,15 @@ export default function DocumentEditor(props: Props) {
     }
     const changes = derived.changes;
     if (defaultArticle && changes.slug && !validArticleSlug(changes.slug)) {
+      selectProperty('publish');
       update({ error: '请输入单个有效的网址标识，例如 first-song', articleTab: 'properties' });
       return false;
     }
     if (addingChapter) {
       const choices = collectionChoices(live.current.topicItems, true, live.current.documentLanguage);
       if (!choices.some(choice => choice.value === live.current.articleCollection)) {
-        update({ error: '请选择已有系列。' });
+        selectProperty('classify');
+        update({ error: '请选择已有系列。', articleTab: 'properties' });
         return false;
       }
       delete changes.slug;
@@ -1543,6 +1558,7 @@ export default function DocumentEditor(props: Props) {
         const message = errorMessage(e);
         const field = changes.path !== undefined ? 'path' : 'slug';
         if (groupProperties && changes[field] !== undefined && typeof message !== 'string' && message.params?.url) {
+          selectProperty('publish');
           update({ addressError: { name: field, message }, articleTab: 'properties' });
         } else {
           update({ error: message });
@@ -1703,7 +1719,7 @@ export default function DocumentEditor(props: Props) {
     );
   }
 
-  const groupProperties = !isThread && !isTopic && !props.embedded;
+  const groupProperties = !isThread && !props.embedded;
   const aiCoverAction = (
     <Action
       type="button"
@@ -1861,6 +1877,32 @@ export default function DocumentEditor(props: Props) {
     );
   }
 
+  const fields = derived.visibleFields;
+  // Keep visibility and ordering in the document schema. Unclassified fields
+  // remain editable in the final group when a template gains a new setting.
+  const publicationFields: Field[] = [];
+  const classification: Field[] = [];
+  const covers: Field[] = [];
+  const display: Field[] = [];
+  for (const field of fields) {
+    if (['path', 'slug', 'date', 'updated'].includes(field.path)) {
+      publicationFields.push(field);
+    } else if (field.path.startsWith('taxonomies.') || field.path === 'extra.tags') {
+      classification.push(field);
+    } else if (field.path === 'extra.cover' || field.path === 'extra.global_cover') {
+      covers.push(field);
+    } else {
+      display.push(field);
+    }
+  }
+  const propertySections = [{ id: 'publish', label: '发布' }];
+  if (supportsTopics || classification.length > 0 || (newArticle && series.length > 0)) {
+    propertySections.push({ id: 'classify', label: '归类' });
+  }
+  if (covers.length > 0) propertySections.push({ id: 'cover', label: '封面' });
+  propertySections.push({ id: 'more', label: '更多' });
+  const currentProperty = propertySections.some(item => item.id === property) ? property : 'publish';
+
   function metadataFields() {
     const topics = supportsTopics && !props.embedded ? (
       <>
@@ -1889,7 +1931,6 @@ export default function DocumentEditor(props: Props) {
       </>
     ) : null;
 
-    const fields = derived.visibleFields;
     if (!groupProperties) {
       const advanced = isThread && !snapshot.threadAdvanced ? [] : fields;
       const visible = props.embedded
@@ -1919,39 +1960,22 @@ export default function DocumentEditor(props: Props) {
       );
     }
 
-    // Keep visibility and ordering in the document schema. Unclassified fields
-    // remain editable in the final group when a template gains a new setting.
-    const publication: Field[] = [];
-    const classification: Field[] = [];
-    const covers: Field[] = [];
-    const display: Field[] = [];
-    for (const field of fields) {
-      if (['path', 'slug', 'date', 'updated'].includes(field.path)) {
-        publication.push(field);
-      } else if (field.path.startsWith('taxonomies.') || field.path === 'extra.tags') {
-        classification.push(field);
-      } else if (field.path === 'extra.cover' || field.path === 'extra.global_cover') {
-        covers.push(field);
-      } else {
-        display.push(field);
-      }
-    }
 
     return (
       <>
-        {publication.length > 0 && (
-          <section className="metadata-section">
+        {publicationFields.length > 0 && (
+          <section className="metadata-section" data-section-panel="publish" hidden={currentProperty !== 'publish'}>
             <h3><Icon name="calendar" size={17} />{t('发布信息')}</h3>
             <fieldValidation.Provider value={snapshot.addressError && {
               errors: { [snapshot.addressError.name]: t(snapshot.addressError.message) },
               reveal: snapshot.addressError,
             }}>
-              {publication.map(renderMetadataField)}
+              {publicationFields.map(renderMetadataField)}
             </fieldValidation.Provider>
           </section>
         )}
         {(topics || classification.length > 0) && (
-          <section className="metadata-section metadata-classification">
+          <section className="metadata-section metadata-classification" data-section-panel="classify" hidden={currentProperty !== 'classify'}>
             <h3><Icon name="tag" size={17} />{t('内容归类')}</h3>
             {topics}
             {classification.map(renderMetadataField)}
@@ -1961,13 +1985,13 @@ export default function DocumentEditor(props: Props) {
           </section>
         )}
         {covers.length > 0 && (
-          <section className="metadata-section metadata-covers">
+          <section className="metadata-section metadata-covers" data-section-panel="cover" hidden={currentProperty !== 'cover'}>
             <h3><Icon name="image" size={17} />{t('封面图片')}</h3>
             {covers.map(renderMetadataField)}
           </section>
         )}
         {display.length > 0 && (
-          <section className="metadata-section">
+          <section className="metadata-section" data-section-panel="more" hidden={currentProperty !== 'more'}>
             <h3><Icon name="sliders" size={17} />{t('展示与互动')}</h3>
             {display.map(renderMetadataField)}
           </section>
@@ -2042,10 +2066,11 @@ export default function DocumentEditor(props: Props) {
     <section
       ref={editorPage}
       data-article-tab={articleTabs ? snapshot.articleTab : undefined}
+      data-property-section={groupProperties ? currentProperty : undefined}
       className={classes('editor-page', {
         'thread-editor': isThread,
         'article-editor': articleTabs,
-        'new-article': newArticle,
+        'new-article': newArticle || (articleTabs && !snapshot.revision),
         'editing-page-settings': editingPageSettings,
         'embedded-editor': props.embedded,
       })}
@@ -2480,7 +2505,14 @@ export default function DocumentEditor(props: Props) {
             },
           )}
         >
-          <section className={props.embedded ? 'metadata-card thread-properties-panel' : 'card metadata-card publication-settings'}>
+          {groupProperties && (
+            <SectionNav label="内容属性" items={propertySections} current={currentProperty} onSelect={selectProperty} />
+          )}
+          <section
+            className={props.embedded ? 'metadata-card thread-properties-panel' : 'card metadata-card publication-settings'}
+            data-section-panel="publish"
+            hidden={groupProperties && currentProperty !== 'publish'}
+          >
             <div className={classes('property-heading', { 'thread-properties-heading': isThread })}>
               <h3>{t('发布设置')}</h3>
               {pendingTopic ? <StatusBadge status="待处理" /> : publicationState()}
@@ -2558,7 +2590,11 @@ export default function DocumentEditor(props: Props) {
             ) : null}
           </section>
           {supportsTranslation && (!props.embedded || derived.trackedTranslation) && (
-            <section className={props.embedded ? 'metadata-card thread-properties-panel ai-review' : 'card metadata-card ai-review'}>
+            <section
+              className={props.embedded ? 'metadata-card thread-properties-panel ai-review' : 'card metadata-card ai-review'}
+              data-section-panel="more"
+              hidden={groupProperties && currentProperty !== 'more'}
+            >
               <div className="property-heading">
                 <h3>{t('翻译与校对')}</h3>
                 {derived.trackedTranslation && <StatusBadge status={reviewed ? '已校对' : '未校对'} />}
@@ -2594,25 +2630,27 @@ export default function DocumentEditor(props: Props) {
           )}
           <div className={props.embedded ? 'metadata-card thread-properties-panel' : 'card metadata-card editor-fields'}>
             {!props.embedded && (!isThread || snapshot.threadAdvanced) && (
-              <>
+              <div className="property-controls" data-section-panel="more" hidden={groupProperties && currentProperty !== 'more'}>
                 <div className="property-heading"><h3>{t('内容属性')}</h3></div>
                 {fileActions()}
                 {autosaveControl()}
-              </>
+              </div>
             )}
             {newArticle && series.length > 0 && (
-              <SelectionField
-                value={snapshot.articleCollection}
-                allowCustomValues={false}
-                anchored
-                searchPlaceholder={t('搜索系列')}
-                name="article-collection"
-                label={t('所属系列')}
-                options={[{ value: '', label: t('独立文章（不加入系列）') }, ...series]}
-                disabled={snapshot.busy}
-                hint={t('加入系列后会作为章节显示。新系列请在「合集管理」中创建。')}
-                onChange={(value) => update({ articleCollection: String(value) })}
-              />
+              <div data-section-panel="classify" hidden={currentProperty !== 'classify'}>
+                <SelectionField
+                  value={snapshot.articleCollection}
+                  allowCustomValues={false}
+                  anchored
+                  searchPlaceholder={t('搜索系列')}
+                  name="article-collection"
+                  label={t('所属系列')}
+                  options={[{ value: '', label: t('独立文章（不加入系列）') }, ...series]}
+                  disabled={snapshot.busy}
+                  hint={t('加入系列后会作为章节显示。新系列请在「合集管理」中创建。')}
+                  onChange={(value) => update({ articleCollection: String(value) })}
+                />
+              </div>
             )}
             {snapshot.choicesError ? (
               <ErrorNotice
@@ -2631,7 +2669,7 @@ export default function DocumentEditor(props: Props) {
                 </Action>
               </ErrorNotice>
             ) : null}
-            {isTopic ? (
+            {isTopic && currentProperty === 'publish' ? (
               <div className="topic-timestamps">
                 <p>
                   <span>{t('创建时间')}</span>
@@ -2766,6 +2804,7 @@ export default function DocumentEditor(props: Props) {
               if (!request || scope !== saveContext.value.scope || owner !== session.value?.identity.id) return;
               update({ publishing: null });
               if (request.approvedTopics.some(topic => topic.blocked)) {
+                selectProperty('classify');
                 update({ threadTab: 'properties', articleTab: 'properties', propertiesOpen: true, threadAdvanced: !!props.embedded });
                 requestAnimationFrame(() => editorPage.current?.querySelector<HTMLButtonElement>('[data-field="extra.topics"] .choice-trigger')?.click());
               } else {

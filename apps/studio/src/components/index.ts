@@ -33,6 +33,7 @@ export { default as QuickSync } from './QuickSync';
 export { default as RepositoryImage } from './RepositoryImage';
 export { default as SaveButton } from './SaveButton';
 export { default as SelectionField } from './SelectionField';
+export { SectionNav } from './SectionNav';
 export { default as PromotionSettings } from './PromotionSettings';
 export { default as ArticlePromotion } from './ArticlePromotion';
 export { default as RecommendationField } from './RecommendationField';

@@ -56,7 +56,9 @@ test('a packaged Web server creates a blog, supports offline prompt copy and reo
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
   await page.keyboard.press('Enter');
-  await page.waitForSelector('.launch-review li');
+  await page.waitForSelector('#guide-title:focus');
+  await page.waitForSelector('.launch-review li', { visible: true });
+  assert.equal(await page.evaluate(() => window.scrollY), 0, 'The guide starts above the first launch checklist');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.match(await readFile(join(root, 'config.toml'), 'utf8'), /Summer reading/);
   assert.equal(await page.$('.launch-review [role=switch]'), null, 'An empty site cannot confirm its first published article');
@@ -75,12 +77,19 @@ test('a packaged Web server creates a blog, supports offline prompt copy and reo
   assert.equal(saved, 200);
   await page.click('.launch-review h2 + button');
   await page.waitForSelector('.launch-review [role=switch]');
-  await page.click('.guide-steps + .row button');
-  assert.equal(await page.evaluate(() => document.activeElement.classList.contains('guide-publish')), true);
+  await page.click('.guide-page [data-section="start"]');
+  await page.locator('.guide-steps + .row button').click();
+  await page.waitForSelector('.guide-deploy:focus');
+  assert.ok(await page.evaluate(() => {
+    const navigation = document.querySelector('.guide-page .section-nav');
+    const prompt = document.querySelector('.guide-deploy');
+    return prompt.getBoundingClientRect().top >= navigation.getBoundingClientRect().bottom;
+  }), 'The English guide navigation must not cover the deployment prompt');
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   await page.click('.guide-publish .guide-deploy button');
   await page.waitForSelector('.guide-deploy textarea');
   assert.match(await page.$eval('.guide-deploy textarea', field => field.value), /GitHub Pages/);
+  await page.$eval('.launch-review [role=switch]', field => field.scrollIntoView({ block: 'center' }));
   await page.click('.launch-review [role=switch]');
   await page.waitForSelector('.launch-review [role=switch][aria-checked=true]');
   await mkdir(join(studio, 'test-results'), { recursive: true });

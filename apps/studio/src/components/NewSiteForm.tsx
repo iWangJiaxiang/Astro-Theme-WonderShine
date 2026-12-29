@@ -16,6 +16,11 @@ export default function NewSiteForm({ directory, busy, onChooseDirectory, onCrea
   const t = useTranslation();
   const [language, setLanguage] = useState(locale.value);
   const [navigation, setNavigation] = useState<SiteSetup['navigation']>('activity');
+  const menuItems = {
+    basic: t('文章、关于'),
+    activity: t('文章、动态、时间线、关于'),
+    all: t('文章、动态、时间线、系列、话题、关于'),
+  };
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !directory) return;
@@ -94,10 +99,11 @@ export default function NewSiteForm({ directory, busy, onChooseDirectory, onCrea
         <label className="field">
           <span>{t('初始导航')}</span>
           <select value={navigation} onChange={event => setNavigation(event.target.value as SiteSetup['navigation'])}>
-            <option value="basic">{t('文章、关于')}</option>
-            <option value="activity">{t('文章、动态、时间线、关于')}</option>
-            <option value="all">{t('文章、动态、时间线、系列、话题、关于')}</option>
+            <option value="basic">{t('精简导航')}</option>
+            <option value="activity">{t('含动态和时间线')}</option>
+            <option value="all">{t('完整导航')}</option>
           </select>
+          <small>{menuItems[navigation]}</small>
           <small className="muted">{navigation === 'basic'
             ? t('动态默认关闭，之后可在「动态页面」开启。')
             : t('主题会自动插入动态和时间线。其他链接可在「导航菜单」调整。')}</small>

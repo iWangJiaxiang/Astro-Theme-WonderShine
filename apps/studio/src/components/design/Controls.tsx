@@ -183,12 +183,15 @@ export function TaskRow({
 
 type SettingsSectionProps = {
   title?: string;
+  panel?: string;
+  hidden?: boolean;
   heading?: 'h2' | 'h3' | 'h4';
   collapsible?: boolean;
   children: ReactNode;
 };
 
-export function SettingsSection({ title, heading: Heading = 'h2', collapsible, children }: SettingsSectionProps) {
+export function SettingsSection({ title, panel, hidden, heading: Heading = 'h2', collapsible, children }: SettingsSectionProps) {
+  const t = useTranslation();
   const fields = <div className="settings-grid">{children}</div>;
   if (collapsible && title) {
     return (
@@ -202,7 +205,8 @@ export function SettingsSection({ title, heading: Heading = 'h2', collapsible, c
   }
   return (
     <Glass asChild intensity="strong">
-      <section className={title ? 'settings-form-group has-heading' : 'settings-form-group'}>
+      <section className={title ? 'settings-form-group has-heading' : 'settings-form-group'}
+        aria-label={panel && t(panel)} data-section-panel={panel} hidden={hidden}>
         {title && (
           <header className="settings-group-heading">
             <Heading>{title}</Heading>
@@ -237,14 +241,8 @@ export function SwitchField({ label, checked, name, disabled, hint, className = 
         checked={checked}
         onCheckedChange={onChange}
       />
-      <span>
-        {label}
-        {hint && (
-          <small id={hintId} className="muted">
-            {hint}
-          </small>
-        )}
-      </span>
+      <span>{label}</span>
+      {hint && <small id={hintId} className="muted">{hint}</small>}
     </label>
   );
 }

@@ -57,14 +57,59 @@ body:has(.home-grid)::before {
 }
 .sidebar .brand { padding-bottom: 4px; }
 .sidebar-navigation {
-  overscroll-behavior: contain;
-  padding-block: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 4px;
   margin-top: 4px;
-  scroll-padding-block: 16px;
-  mask-image: linear-gradient(transparent, black 14px, black calc(100% - 16px), transparent);
 }
-@media (forced-colors: active), (prefers-contrast: more) {
-  .sidebar-navigation { mask-image: none; }
+.sidebar-navigation .studio-menu {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.sidebar-navigation .menu-lists {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 4px 10px;
+  scroll-padding-block: 16px;
+  scrollbar-width: thin;
+}
+.sidebar-navigation .nav-label { margin-block: 6px 4px; }
+.sidebar .sidebar-bottom > div:not(.account-language) { min-width: 0; }
+.sidebar .sidebar-bottom :is(strong, small) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar .sidebar-bottom :is(.avatar, .icon-button) { flex: none; }
+.sidebar-navigation .studio-menu .menu-branch button { min-width: 0; }
+@media (max-height: 940px) {
+  .sidebar .sidebar-navigation .studio-menu button:not(.ws-action) {
+    min-height: 32px;
+    padding-block: 5px;
+  }
+  .sidebar .sidebar-navigation nav { gap: 1px; }
+  .sidebar-navigation .studio-menu button[data-submenu] {
+    gap: 6px;
+    padding-inline-end: 6px;
+  }
+  .sidebar-navigation .menu-branch > button > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 6px;
+    margin-inline-start: 6px;
+  }
+  .sidebar-navigation .studio-menu .menu-branch small { margin-top: 0; }
+  .sidebar-navigation .studio-menu .nav-label { margin-block: 4px; }
+  .sidebar-navigation .studio-menu .menu-section:first-child {
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+  }
+  .sidebar-navigation .menu-section:first-child:has(+ .menu-branch) .nav-label { display: none; }
+  .sidebar-navigation .menu-lists { padding-bottom: 2px; }
 }
 .sidebar-navigation .ws-search {
   margin: 4px 0;
@@ -88,7 +133,7 @@ body:has(.home-grid)::before {
   color: var(--wjx-fontcolor);
 }
 @media (min-width: 1181px) {
-  .sidebar-navigation { margin-bottom: 20px; }
+  .sidebar-navigation { margin-bottom: 6px; }
   .sidebar .sidebar-navigation nav button { padding-block: 7px; }
   .main-shell:not([data-sidebar-hidden]) { margin-left: 240px; --save-sidebar: 240px; }
 }

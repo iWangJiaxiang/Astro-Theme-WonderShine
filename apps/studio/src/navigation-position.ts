@@ -3,10 +3,16 @@ type Position = {
   x: number;
   y: number;
   focus: HTMLElement | null;
+  menuView?: string;
   row?: { path: string; index: number; action: string };
 };
 
 function restoredControl(main: HTMLElement, saved?: Position) {
+  if (saved?.menuView) {
+    const target = main.querySelector<HTMLElement>(`.more-groups button[data-view="${CSS.escape(saved.menuView)}"]`);
+    if (target?.getClientRects().length) return target;
+    return main.querySelector<HTMLElement>('.more-groups input[type="search"]');
+  }
   if (saved?.focus?.isConnected && !saved.focus.closest('[inert]')) return saved.focus;
   if (!saved?.row) return;
   const { path, index, action } = saved.row;
@@ -28,6 +34,10 @@ export function navigationPosition() {
       positions.delete(key);
       const focus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const position: Position = { x: window.scrollX, y: window.scrollY, focus };
+      if (focus?.matches('.more-groups button[data-view]')) {
+        position.menuView = focus.dataset.view;
+        position.focus = null;
+      }
       const row = focus?.closest('.library-row')?.querySelector<HTMLElement>('.content-row[data-path]');
       if (row?.dataset.path) {
         const rows = Array.from(document.querySelectorAll('.main-content .library-row .content-row[data-path]'));
@@ -66,14 +76,14 @@ export function navigationPosition() {
         // later still. Wait for the destination, not a loading skeleton.
         if (!main || !heading || main.querySelector('.loading-panel') || activeOverlay()) return;
         if (saved?.row && main.querySelector('.list-card[aria-busy="true"]')) return;
-        if (saved && !saved.row && document.documentElement.scrollHeight - innerHeight + 1 < saved.y) return;
+        if (saved && !saved.row && !saved.menuView && document.documentElement.scrollHeight - innerHeight + 1 < saved.y) return;
         const target = restoredControl(main, saved) ?? heading;
         // Our own heading/saved-control focus must not count as new input intent.
         stop();
         if (!target.matches('button, a[href], input, select, textarea, [tabindex]')) target.tabIndex = -1;
         target.focus({ preventScroll: true });
         window.scrollTo(saved?.x ?? 0, saved?.y ?? 0);
-        if (saved?.row && target !== heading) {
+        if ((saved?.row || saved?.menuView) && target !== heading) {
           const rect = target.getBoundingClientRect();
           const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
           if (!target.contains(hit)) target.scrollIntoView({ block: 'center' });

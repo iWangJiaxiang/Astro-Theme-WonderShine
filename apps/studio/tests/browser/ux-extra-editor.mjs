@@ -93,7 +93,6 @@ export async function captureExtraEditor({ browser, base, studio, capture, passw
     assert.equal(await page.evaluate(() => localStorage.getItem('studio-appearance')), previous);
     await shot('appearance-storage-failed');
     await page.evaluate(() => window.restoreAppearanceStorage());
-    await page.locator('.studio-preferences > summary').click();
     await page.locator('.appearance-fields .ws-action').click();
     await page.waitForSelector('.appearance-fields .ws-action:disabled');
     await page.waitForSelector(settings + ' [role=alert]', { hidden:true });
@@ -113,7 +112,7 @@ export async function captureExtraEditor({ browser, base, studio, capture, passw
     await page.waitForFunction(() => document.querySelector('.markdown-source')?.value.includes('沿着河岸'));
     const translated = await repo.read(target);
     assert.ok(translated && translationCalls === 1);
-    await page.waitForSelector('.ai-review .badge.draft');
+    await revealField(page, '.ai-review .badge.draft');
     await shot('translation-ai-draft-created');
 
     const cover = '.ai-cover-action';
@@ -134,6 +133,7 @@ export async function captureExtraEditor({ browser, base, studio, capture, passw
     await page.keyboard.press('Escape');
     await page.waitForSelector(dialog, { hidden:true });
 
+    await page.locator('.editor-aside [data-section="more"]').click();
     await page.locator('.editor-file-actions .danger').click();
     const deletion = '.delete-content-dialog[open]';
     await page.locator(deletion + ' .delete-content-confirm:enabled').click();

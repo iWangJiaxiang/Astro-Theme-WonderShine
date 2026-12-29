@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, cp, readFile, unlink, writeFile } from 'node:fs/promises';
 import { parse } from 'smol-toml';
 import { patchToml, splitDocument } from '../../core/content.ts';
-import { chooser } from './controls.mjs';
+import { chooser, settingsSaveSuccess } from './controls.mjs';
 import { openEditorImageLibrary, openImagePicker } from './image-picker.mjs';
 
 export async function checkMedia({ page, base, theme, articleFolder, screenshots, click, heading, fill }) {
@@ -85,7 +85,8 @@ export async function checkMedia({ page, base, theme, articleFolder, screenshots
   await chooseImage('extra.site.logo', shared);
   assert.equal(await page.$eval('[name="extra.site.logo"]', el => el.value), '/img/媒体 配图.webp');
   await page.waitForFunction(() => document.querySelector('[data-image-field="extra.site.logo"] img')?.naturalWidth > 0);
-  await click('本地保存'); await page.waitForSelector('.notice.success');
+  await click('本地保存');
+  await page.waitForSelector(settingsSaveSuccess);
   assert.equal(parse(await readFile(base + '/site/config.toml', 'utf8')).extra.site.logo, '/img/媒体 配图.webp');
 
   const friendsFile = base + '/site/public/data/friends.json';
@@ -108,11 +109,13 @@ export async function checkMedia({ page, base, theme, articleFolder, screenshots
   await chooseImage('groups.0.links.0.logo', shared);
   assert.equal(await page.$('[data-image-field="groups.0.links.0.logo"] .image-field-preview'), null);
   await click('应用更改');
-  await click('本地保存'); await page.waitForSelector('.notice.success');
+  await click('本地保存');
+  await page.waitForSelector(settingsSaveSuccess);
   assert.equal(JSON.parse(await readFile(base + '/site/public/data/friends.json', 'utf8')).groups[0].links[0].logo, '/img/媒体 配图.webp');
   await click('关于页设置'); await heading('关于页设置');
   await chooseImage('extra.about.photos.0.url', shared);
-  await click('本地保存'); await page.waitForSelector('.notice.success');
+  await click('本地保存');
+  await page.waitForSelector(settingsSaveSuccess);
   assert.equal(parse(await readFile(base + '/site/config.toml', 'utf8')).extra.about.photos[0].url, '/img/媒体 配图.webp');
 
   await click('文章'); await heading('文章');

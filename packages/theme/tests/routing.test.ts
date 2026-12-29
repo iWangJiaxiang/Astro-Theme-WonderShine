@@ -465,14 +465,16 @@ test('campaign links merge queries, separate QR attribution and work without an 
     links: [link], track_opens: true,
   };
   assert.equal(shortLinkTracking(site), undefined);
-  const analytics = { umami: { enable: true, js: ' ', id: 'site', shortlink_id: '' } };
+  const custom = { enable: true, script: ' ', shortlinks: true };
+  const analytics = { umami: { enable: true, js: '/legacy.js', id: 'site' }, custom };
   site.config.extra.site = { analytics };
   assert.equal(shortLinkTracking(site), undefined);
-  analytics.umami.js = '/stats.js';
-  assert.equal(shortLinkTracking(site)?.umami?.website, 'site');
-  analytics.umami.shortlink_id = 'opens';
-  assert.equal(shortLinkTracking(site)?.umami?.website, 'opens');
-  analytics.umami.enable = false;
+  custom.script = '<script src="/stats.js"></script>';
+  custom.shortlinks = false;
+  assert.equal(shortLinkTracking(site), undefined);
+  custom.shortlinks = true;
+  assert.equal(shortLinkTracking(site), custom.script);
+  custom.enable = false;
   assert.equal(shortLinkTracking(site), undefined);
   const paths = routes(site);
   const qr = paths.find(route => route.path === '/s/app/wx/qr/')!.shortLink!;

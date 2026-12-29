@@ -129,6 +129,7 @@ export async function checkPageManagement({ page, base, screenshots, click, head
     input.value = '2020-06-15';
     input.dispatchEvent(new Event('input', { bubbles:true }));
   });
+  await revealField(page, '[role=switch][data-field="extra.in_feed"]');
   await page.$eval('[role=switch][data-field="extra.in_feed"]', input => input.scrollIntoView({ block:'center' }));
   await page.screenshot({ path: screenshots + '/page-feed-properties.png' });
   const releaseSave = delayNextDocumentSave();

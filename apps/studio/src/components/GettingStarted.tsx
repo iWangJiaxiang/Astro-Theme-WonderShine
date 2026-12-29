@@ -1,3 +1,5 @@
+import { SectionNav } from './SectionNav';
+import { usePageSection } from '../page-sections';
 import { Action } from './design/Controls';
 import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
 import Icon from './Icon';
@@ -14,28 +16,48 @@ import deploymentGuide from '../../../../docs/ai-deployment.md?raw';
 // Keep the offline copy and the published guide on the same prompts.
 const prompts = [...deploymentGuide.matchAll(/```text\r?\n([\s\S]*?)```/g)].map(match => match[1].trim());
 
+function scrollInGuide(target: HTMLElement, block: 'start' | 'nearest') {
+  // The page already reserves the header. The guide tabs can wrap to two rows.
+  const navigation = target.closest('.guide-page')?.querySelector<HTMLElement>('.section-nav');
+  if (navigation && getComputedStyle(navigation).position === 'sticky') {
+    const previousMargin = target.style.scrollMarginTop;
+    target.style.scrollMarginTop = navigation.offsetHeight + 'px';
+    target.scrollIntoView({ block });
+    target.style.scrollMarginTop = previousMargin;
+  } else {
+    target.scrollIntoView({ block });
+  }
+}
+
 function DeploymentPrompt() {
   const t = useTranslation();
   const prompt = prompts[locale.value === 'zh-CN' ? 0 : 1];
   const field = useRef<HTMLTextAreaElement>(null);
   const [visible, setVisible] = useState(false);
   const [feedback, setFeedback] = useState('');
+  function showPrompt(selectText: boolean) {
+    setVisible(true);
+    requestAnimationFrame(() => {
+      if (selectText) {
+        field.current?.focus({ preventScroll: true });
+        field.current?.select();
+      }
+      field.current?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(prompt);
       setFeedback('提示词已复制');
     } catch {
-      setVisible(true);
       setFeedback('请手动复制下面的提示词。');
-      requestAnimationFrame(() => {
-        field.current?.focus();
-        field.current?.select();
-      });
+      showPrompt(true);
     }
   }
 
   return (
-    <div className="guide-deploy">
+    <div className="guide-deploy" tabIndex={-1}>
       <strong>{t('用 AI 完成首次部署')}</strong>
       <p>{t('在 AI 编程助手中打开博客目录，粘贴提示词。没有域名也可以用托管平台分配的网址。文档暂时打不开时，可离线查看提示词。')}</p>
       <p>{t('复制的只有提示词。不要把密码、令牌或私密草稿交给 AI。公开仓库会公开源码和历史记录。')}</p>
@@ -43,7 +65,10 @@ function DeploymentPrompt() {
         <>
           <div className="row">
             <Action tone="primary" icon="copy" onClick={copy}>{t('复制部署提示词')}</Action>
-            <Action tone="quiet" aria-expanded={visible} onClick={() => setVisible(!visible)}>
+            <Action tone="quiet" aria-expanded={visible} onClick={() => {
+              if (visible) setVisible(false);
+              else showPrompt(false);
+            }}>
               {visible ? t('收起提示词') : t('查看提示词')}
             </Action>
           </div>
@@ -85,6 +110,11 @@ function Guide(props: Props & { owner: string }) {
   const [showingSteps, setShowingSteps] = useState(false);
   const [showingMore, setShowingMore] = useState(false);
   const deployment = useRef<HTMLDivElement>(null);
+  const [section, select] = usePageSection('help', props.createdSite ? 'deploy' : 'start');
+  const showSteps = !props.expanded || section === 'start';
+  const showDeploy = !props.expanded || section === 'deploy';
+  const localPreview = !!props.blogFolder ||
+    (props.mode === 'local' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname));
   const [dismissed, setDismissed] = useState(() => {
     try {
       return localStorage.getItem(storageKey) === 'dismissed' ||
@@ -161,6 +191,11 @@ function Guide(props: Props & { owner: string }) {
     <section
       aria-labelledby="guide-title"
       className={props.expanded ? 'card getting-started guide-page' : 'card getting-started'}
+      onFocus={event => {
+        const target = event.target;
+        if (!props.expanded || target.tabIndex < 0 || target.closest('.section-nav')) return;
+        if (target.matches(':focus-visible')) scrollInGuide(target, 'nearest');
+      }}
     >
       <div className="guide-heading">
         {props.expanded ? (
@@ -189,12 +224,25 @@ function Guide(props: Props & { owner: string }) {
           </Action>
         ) : null}
       </div>
+      {props.expanded && (
+        <SectionNav
+          label="使用指南"
+          items={[
+            { id: 'start', label: '建站步骤' },
+            { id: 'deploy', label: '上线与部署' },
+            { id: 'tools', label: localPreview ? '预览与备份' : '备份与恢复' },
+            { id: 'faq', label: '常见问题' },
+          ]}
+          current={section}
+          onSelect={select}
+        />
+      )}
       {props.createdSite && (
         <p role="status" className="notice success">
           {t('博客已创建，首次提交保存在本地 main 分支。请先检查站点信息和导航，再按下方指引部署。')}
         </p>
       )}
-      {props.mode ? (
+      {props.mode && (showSteps || showDeploy) ? (
         <p className="guide-connection">
           {props.workspace
             ? t('正在使用本地 Git 工作区。保存会写入工作区文件。')
@@ -203,12 +251,12 @@ function Guide(props: Props & { owner: string }) {
               : t('正在使用本地站点。保存会直接修改站点文件。')}
         </p>
       ) : null}
-      {props.mode && needsAddress && (props.expanded || showingSteps || props.siteAddress === pendingSiteAddress) && (
+      {showSteps && props.mode && needsAddress && (props.expanded || showingSteps || props.siteAddress === pendingSiteAddress) && (
         <p className="notice">{t('正式网址待设置。确定托管地址后，打开「站点信息」替换占位网址，再构建发布。')}</p>
       )}
-      {props.expanded || showingSteps ? (
+      {(props.expanded ? showSteps : showingSteps) ? (
         <div className="guide-steps">
-          {(showingMore ? steps : steps.slice(0, 3)).map((step) => (
+          {(props.expanded || showingMore ? steps : steps.slice(0, 3)).map((step) => (
             <button
               key={step.view}
               type="button"
@@ -227,24 +275,33 @@ function Guide(props: Props & { owner: string }) {
           ))}
         </div>
       ) : null}
-      {(props.expanded || showingSteps) && (
+      {(props.expanded ? showSteps : showingSteps) && (
         <div className="row">
           <Action onClick={() => {
-            deployment.current?.focus({ preventScroll: true });
-            deployment.current?.scrollIntoView({ block: 'start' });
+            if (props.expanded) select('deploy');
+            requestAnimationFrame(() => {
+              const target = deployment.current?.querySelector<HTMLElement>('.guide-deploy');
+              if (!target) return;
+              target.focus({ preventScroll: true });
+              scrollInGuide(target, 'start');
+            });
           }}>{t('用 AI 完成首次部署')}</Action>
           {!props.expanded && (
             <Action onClick={() => props.onNavigate?.('help')}>{t('首次上线检查')}</Action>
           )}
-          <ContentGroupToggle expanded={showingMore} onClick={() => setShowingMore(!showingMore)}>
-            {t('更多建站操作')}
-          </ContentGroupToggle>
+          {!props.expanded && (
+            <ContentGroupToggle expanded={showingMore} onClick={() => setShowingMore(!showingMore)}>
+              {t('更多建站操作')}
+            </ContentGroupToggle>
+          )}
         </div>
       )}
       {props.expanded && props.mode && (
-        <LaunchChecklist key={props.siteAddress} owner={props.owner} workspace={props.workspace} onNavigate={props.onNavigate} />
+        <div data-section-panel="deploy" hidden={!showDeploy}>
+          <LaunchChecklist key={props.siteAddress} owner={props.owner} workspace={props.workspace} onNavigate={props.onNavigate} />
+        </div>
       )}
-      {props.expanded || showingSteps ? (
+      {(props.expanded ? showDeploy : showingSteps) ? (
         <div className="guide-publish" ref={deployment} tabIndex={-1}>
           <strong>{t('保存之后，如何上线？')}</strong>
           <p>{t(publishHelp)}</p>
@@ -254,17 +311,19 @@ function Guide(props: Props & { owner: string }) {
             )}
           </p>
           <DeploymentPrompt key={locale.value} />
-          {props.expanded && <BlogTools {...props} localPreview={!!props.blogFolder ||
-            (props.mode === 'local' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))} />}
-          {props.expanded && <WritingBackup />}
+        </div>
+      ) : null}
+      {props.expanded ? (
+        <div className="guide-publish" data-section-panel="tools" hidden={section !== 'tools'}>
+          <BlogTools {...props} localPreview={localPreview} />
+          <WritingBackup />
         </div>
       ) : null}
       {!props.expanded && showingSteps ? (
         <p className="muted small">{t('隐藏后，可从导航中的「使用指南」重新打开。')}</p>
       ) : null}
-      {props.expanded ? (
+      {props.expanded && section === 'faq' ? (
         <>
-          <h2>{t('常见问题')}</h2>
           <details>
             <ContentGroupSummary>{t('话题、标签和系列有什么区别？')}</ContentGroupSummary>
             <p>
