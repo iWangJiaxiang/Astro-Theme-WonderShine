@@ -161,6 +161,7 @@ export const Fields: Story = { name: '主题色、字体与模式', render: () =
 
 function SelectionExample() {
   const [tags, setTags] = useState<string | string[]>(['design']);
+  const [newTags, setNewTags] = useState<string[]>([]);
   return (
     <SelectionField
       label="标签"
@@ -168,6 +169,11 @@ function SelectionExample() {
       multiple
       value={tags}
       onChange={setTags}
+      unsavedValues={newTags}
+      createOption={async value => {
+        setNewTags(previous => [...new Set([...previous, value])]);
+        return { value, label: value };
+      }}
       options={[
         { value: 'design', label: '设计' },
         { value: 'travel', label: '旅行' },

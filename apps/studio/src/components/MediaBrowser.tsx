@@ -61,6 +61,12 @@ export default function MediaBrowser(props: Props) {
       (props.mode === 'library' || mediaValue(item, props.mode, props.documentPath) !== null || needsCopy(item)),
   );
   const tree = mediaDirectoryTree(eligible);
+  const names = new Set<string>();
+  const duplicateNames = new Set<string>();
+  for (const item of eligible) {
+    if (names.has(item.name)) duplicateNames.add(item.name);
+    names.add(item.name);
+  }
   const directoryLabel = folder === 'public' ? t('公共图片') : folder === 'content' ? t('内容配图') : folder;
   const scanning = !media.listing.items.length && !media.error && (media.loading || !hasLoadedMediaListing());
   const unsupportedLocalCover =
@@ -504,18 +510,19 @@ export default function MediaBrowser(props: Props) {
             <div className="media-grid">
               {items.map((item) => {
                 const copy = needsCopy(item);
+                const showDirectory = duplicateNames.has(item.name);
                 const card = (
                   <button
                     key={item.path}
                     type="button"
                     data-media-path={item.path}
-                    title={item.name}
+                    title={showDirectory ? item.path : item.name}
                     aria-label={copy ? t('复制其他文稿的图片：{path}', { path: item.path }) : t(
                       props.current === item.path && props.selected !== item.path
                         ? '当前图片。选择图片：{p0}'
                         : '选择图片：{p0}',
                       {
-                        p0: item.name,
+                        p0: showDirectory ? item.path : item.name,
                       },
                     )}
                     aria-pressed={props.selected === item.path}
@@ -546,6 +553,7 @@ export default function MediaBrowser(props: Props) {
                       {props.selected === item.path && <Icon name="check" size={20} />}
                     </span>
                     <span className="media-name">{item.name}</span>
+                    {showDirectory && <span className="media-path">{item.directory}</span>}
                     {copy && <span className="media-path">{t('复制到当前文稿')}</span>}
                     {props.current === item.path && props.selected !== item.path ? (
                       <span className="media-path">{t('当前图片')}</span>

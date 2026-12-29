@@ -749,6 +749,7 @@ export default function DocumentEditor(props: Props) {
     if (path !== 'taxonomies.tags' && path !== 'taxonomies.categories') return {};
     const kind = path.slice('taxonomies.'.length);
     return {
+      unsavedValues: snapshot.newTerms[kind],
       createHint: t('保存文章时，选中的新词条会一并写入当前语言的索引。'),
       createOption: async (id: string) => {
         const ids = live.current.newTerms[kind] ?? [];

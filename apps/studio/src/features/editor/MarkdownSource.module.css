@@ -19,8 +19,13 @@
     z-index: 25;
   }
   .writing .tools button { box-sizing: border-box; flex: 0 0 44px; min-width: 44px; width: 44px; height: 44px; margin: 0; padding: 0; }
+  /* Include the format row and a small reading gap in native caret scrolling. */
+  :global(html):has(.writing:focus-within):has(:global(.mobile-tabbar:not([hidden]))) {
+    --writing-inset: calc(var(--tabbar-height) + 44px + 3px + max(2px, env(safe-area-inset-bottom)) + 10px);
+    scroll-padding-bottom: var(--writing-inset);
+  }
   :global(body):has(.writing:focus-within):has(:global(.mobile-tabbar:not([hidden]))) {
-    padding-bottom: calc(var(--tabbar-height) + 50px);
+    padding-bottom: var(--writing-inset);
   }
 }
 

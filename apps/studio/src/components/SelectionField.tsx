@@ -19,6 +19,7 @@ type Props = {
   value: Json | undefined;
   options: Choice[];
   searchQuery?: (search: string) => string;
+  unsavedValues?: string[];
   name: string;
   label: string;
   multiple?: boolean;
@@ -69,12 +70,26 @@ export default function SelectionField(props: Props) {
       : []
     : [String(props.value ?? '')];
   const known = useRef(new Set<string>());
+  const checkedValues = new Set(selected);
+  const pendingValues = new Set(pending);
+  const unsavedValues = new Set(props.unsavedValues);
   useLayoutEffect(() => {
-    for (const value of selected) if (value) known.current.add(value);
+    for (const value of selected) {
+      if (value && !unsavedValues.has(value)) known.current.add(value);
+    }
   });
   const options = (() => {
     const choices = [...props.options];
     const values = new Set(choices.map((option) => option.value));
+    // A temporary taxonomy entry belongs to this selection, not the site
+    // dictionary. It can also come from a restored browser draft.
+    for (const value of unsavedValues) {
+      if (values.has(value)) continue;
+      if (checkedValues.has(value) || (opened && pendingValues.has(value))) {
+        choices.push({ value, label: t('{value}（未保存）', { value }) });
+      }
+      values.add(value);
+    }
     for (const option of addedOptions) {
       if (values.has(option.value)) continue;
       choices.push(option);
@@ -93,8 +108,6 @@ export default function SelectionField(props: Props) {
     }
     return choices;
   })();
-  const checkedValues = new Set(selected);
-  const pendingValues = new Set(pending);
   const searchText = normalized(props.searchQuery?.(search) ?? search);
   const filtered = options.filter((option) =>
     normalized(

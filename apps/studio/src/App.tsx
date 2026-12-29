@@ -721,6 +721,14 @@ function App(props: Props) {
   });
   const [browserStep, setBrowserStep] = useState(0);
   const inDocument = !!document;
+  // Studio restores the destination after confirmation. Browser restoration
+  // would scroll the still-open editor to the previous list before the user decides.
+  useLayoutEffect(() => {
+    if ('__TAURI_INTERNALS__' in window || window.top !== window) return;
+    const original = history.scrollRestoration;
+    history.scrollRestoration = 'manual';
+    return () => { history.scrollRestoration = original; };
+  }, []);
   useLayoutEffect(() => {
     if ('__TAURI_INTERNALS__' in window || window.top !== window) return;
     const entry = browserEntry.current;
@@ -841,7 +849,7 @@ function App(props: Props) {
       viewportPosition.enter(positionKey(next, null), false);
       return;
     }
-    leave(() => {
+    function enterView() {
       setCreatedSite(false);
       settingsFocus.current = field;
       setCreateOnEntry(create);
@@ -858,7 +866,12 @@ function App(props: Props) {
       setView(next);
       viewportPosition.enter(positionKey(next, null), returning);
       if (next === 'home') void loadArticles();
-    });
+    }
+    if (document?.mode === 'edit' && !create && !field && !section) {
+      requestPageReturn({ view: next, doc: null }, enterView);
+    } else {
+      leave(enterView);
+    }
   }
 
   function openDocument(
@@ -928,16 +941,16 @@ function App(props: Props) {
     }
     void loadArticles();
   }
-  const [returnDialogParent, setReturnDialogParent] = useState<Destination | null>(null);
-  function requestPageReturn(parent: Destination) {
+  const [returnDialogParent, setReturnDialogParent] = useState<(Destination & { enterView?: () => void }) | null>(null);
+  function requestPageReturn(parent: Destination, enterView?: () => void) {
     if (!canLeaveNow()) return;
     const editor = editorRef.current;
     editor?.flush();
     if (dirty.current && document?.mode === 'edit' && editor?.save && !editor.hasUnsavedSettings?.()) {
-      setReturnDialogParent(parent);
+      setReturnDialogParent({ ...parent, enterView });
       return;
     }
-    leave(() => restoreParent(parent));
+    leave(enterView ?? (() => restoreParent(parent)));
   }
   async function finishEditorReturn(action: 'save' | 'backup' | 'discard') {
     const editor = editorRef.current;
@@ -958,7 +971,10 @@ function App(props: Props) {
     if (session.value !== currentSession || !activeEditor) return;
     if (editor !== activeEditor && (!editor.editorId || activeEditor.editorId !== editor.editorId)) return;
     activeEditor.flush();
-    if ((action === 'backup' || editor.finishLocalDraft || !dirty.current) && canLeaveNow()) restoreParent(parent);
+    if (action !== 'backup' && !editor.finishLocalDraft && dirty.current) return;
+    if (!canLeaveNow()) return;
+    if (parent.enterView) parent.enterView();
+    else restoreParent(parent);
   }
   useLayoutEffect(() => {
     setReturnDialogParent(null);
@@ -1437,17 +1453,21 @@ function App(props: Props) {
           <div className="card modal">
             <h2 id="editor-return-title">{t('有未保存的更改')}</h2>
             <p>
-              {editorView?.unsavedPageSection?.()
+              {returnDialogParent.enterView
+                ? t('前往「{page}」前，要如何处理这次修改？', { page: pageName(returnDialogParent) })
+                : editorView?.unsavedPageSection?.()
                 ? t('返回「{page}」前，要保存「正文与属性」的修改吗？', { page: pageName(returnDialogParent) })
                 : t('返回「{page}」前，要保存这次修改吗？', { page: pageName(returnDialogParent) })}
             </p>
             <div className="row">
               <Action tone="primary" type="button" className="primary" onClick={() => void finishEditorReturn('save')}>
-                {t(editorView?.finishLocalDraft ? '备份到此浏览器并返回' : '保存并返回')}
+                {editorView?.finishLocalDraft
+                  ? t(returnDialogParent.enterView ? '备份到此浏览器并离开' : '备份到此浏览器并返回')
+                  : t(returnDialogParent.enterView ? '保存并离开' : '保存并返回')}
               </Action>
               {editorView?.keepBrowserDraft && (
                 <Action type="button" onClick={() => void finishEditorReturn('backup')}>
-                  {t('备份到此浏览器并返回')}
+                  {t(returnDialogParent.enterView ? '备份到此浏览器并离开' : '备份到此浏览器并返回')}
                 </Action>
               )}
               <Action
@@ -1464,7 +1484,7 @@ function App(props: Props) {
                 className="text-button danger"
                 onClick={() => void finishEditorReturn('discard')}
               >
-                {t('放弃修改并返回')}
+                {t(returnDialogParent.enterView ? '放弃修改并离开' : '放弃修改并返回')}
               </Action>
             </div>
           </div>
