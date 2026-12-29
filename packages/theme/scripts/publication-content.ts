@@ -65,7 +65,7 @@ export async function publicContent(root: string) {
     await mkdir(path.dirname(cacheFile), { recursive: true });
     await writeFile(cacheFile, JSON.stringify(next));
   }
-  return { site, visible: index.visible, rendered };
+  return { site, visible: index.visible, rendered, renderer };
 }
 
 export async function publicationSettings(site: Site) {

@@ -12,12 +12,10 @@ import { robotsPaths } from '../src/lib/robots';
 import type { Site } from '../src/lib/types';
 import { prepareResponsiveImages, publishImageManifest } from './responsive-images';
 
-import { themePath } from '../src/lib/theme-paths';
+import { assetSourceDirectories, themePath } from '../src/lib/theme-paths';
+export { assetSourceDirectories };
 const inside = (parent: string, child: string) => child === parent || child.startsWith(parent + path.sep);
 
-export function assetSourceDirectories(root: string) {
-  return [themePath('assets'), path.resolve(root, 'static'), path.resolve(root, 'public')];
-}
 export function siteConfigurationFiles(root: string, ...catalogPaths: (string | undefined)[]): string[] {
   return [path.join(root, 'config.toml'), path.join(root, 'compatibility/heading-aliases.json'), themePath('defaults/config.toml'),
     themePath('locales/theme.toml'), themePath('locales/activity.toml'), ...catalogPaths.flatMap(file => file ? [path.resolve(root, file)] : [])];

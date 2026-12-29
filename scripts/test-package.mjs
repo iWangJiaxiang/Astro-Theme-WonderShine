@@ -119,6 +119,10 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
    '', '[[equipment.groups]]', 'name = "Devices"',
    '[[equipment.groups.items]]', 'name = "Keyboard"', `img = "${sourcePath}"`, '',
  ].join('\n'));
+ // The optional EdgeOne configuration must still build a static site without
+ // the adapter installed. Reuse it for the server build below.
+ await cp('examples/edgeone/astro.config.mjs', path.join(site, 'edgeone.mjs'));
+ await writeFile(path.join(site, 'astro.config.mjs'), "export { default } from './edgeone.mjs';\n");
  run(['run','build'],site);
  const builtPage = route => readFile(path.join(site, 'dist', route, 'index.html'), 'utf8');
  assert.match(await builtPage('articles/older'), /href="\/js\/abstract\/local\.js"/);
@@ -203,7 +207,6 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
  // Exercise the packed adapter without a production account or network reads.
  await writeFile(dataFile, equipmentData.replace('[shortlinks]', '[shortlinks]\nforward = "id,ref"'));
  run(['install', '--no-save', '--no-audit', '--no-fund', '@edgeone/astro@1.2.0'], site);
- await cp('examples/edgeone/astro.config.mjs', path.join(site, 'edgeone.mjs'));
  const fixture = path.join(site, 'fixture.mjs');
  await writeFile(fixture, `
    export function getStore(name) {
@@ -284,6 +287,14 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
  assert.match(await home.text(), /A small place for big ideas/);
  assert.equal((await request('/articles/hidden/')).status, 404);
  assert.doesNotMatch(store.get('indexes/' + store.get('current')), /Unpublished text/);
+ globalThis.blogReads.length = 0;
+ const head = await handle({ url: '/articles/older/', method: 'HEAD', headers: { host: 'blog.example' } });
+ assert.equal(head.status, 200);
+ assert.match(head.headers.get('content-type'), /text\/html/);
+ assert.equal(await head.text(), '');
+ assert.deepEqual(globalThis.blogReads, ['current']);
+ const variant = await request('/?utm_source=example');
+ assert.equal(variant.headers.get('eo-cdn-cache-control'), 'no-store');
  for (let visit = 0; visit < 2; visit++) {
    const article = await (await request('/articles/older/')).text();
    assert.match(article, /Older text/);
@@ -301,6 +312,12 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
  assert.deepEqual(JSON.parse(store.get('publish-state')).pending, []);
  assert.equal(unchanged.rendered, 0);
  assert.equal(unchanged.uploaded, 0);
+ const oldUpload = path.join(site, 'static/uploads/main.js');
+ await mkdir(path.dirname(oldUpload), { recursive: true });
+ await writeFile(oldUpload, '/* static copy */');
+ await assert.rejects(publishSite(options), /Static file shadows published file \/uploads\/main\.js/);
+ assert.equal(store.get('current'), unchanged.revision);
+ await rm(oldUpload);
  await writeFile(preview, 'Second preview');
  await appendFile(path.join(site, 'content/articles/older.md'), '\n\n<!-- more -->\n\nUpdated after deployment.');
  const first = store.get('current');
@@ -377,6 +394,40 @@ script = '<script src="/local-stats.js" defer></script>'
  assert.match(trackingPage, /src="\/local-stats\.js"/);
  assert.match(trackingPage, /ref=test#install/);
  assert.doesNotMatch(trackingPage, /unused-tracker\.js|data-website=|id=456/);
+ const linkData = await readFile(dataFile, 'utf8');
+ await writeFile(dataFile, linkData.replace('app.example.com/get', 'app.example.com/download'));
+ await publishSite({ ...options, invalidate(paths) {
+   assert.ok(!paths.includes('/'));
+   assert.ok(!paths.includes('/s/app/wx/'));
+ } });
+ assert.match(await (await request('/s/app/wx/')).text(), /app\.example\.com\/download/);
+
+ // A template-only update must wait for deployment and purge old HTML even
+ // when the index is identical. Retry just the unconfirmed batches.
+ const current = store.get('current');
+ const beforeDeployment = store.get('publish-state');
+ const automatic = { ...options, deployment: { id: 'new-template', confirmed: false } };
+ await assert.rejects(publishSite(automatic), /Deploy the updated site first/);
+ assert.equal(store.get('publish-state'), beforeDeployment);
+ const confirmed = [];
+ await assert.rejects(publishSite({
+   ...options, deployment: { id: 'new-template', confirmed: true }, invalidateBatchSize: 2,
+   invalidate(paths) {
+     if (confirmed.length) throw new Error('second batch failed');
+     confirmed.push(...paths);
+   },
+ }), /second batch failed/);
+ assert.equal(confirmed.length, 2);
+ const pending = JSON.parse(store.get('publish-state')).pending;
+ assert.ok(pending.length > 0);
+ assert.ok(confirmed.every(url => !pending.includes(url)));
+ assert.ok([...confirmed, ...pending].includes('/'));
+ assert.ok(!pending.includes('/sitemap.xml'));
+ const resumed = await publishSite({ ...automatic, invalidate(paths) { assert.deepEqual(paths, pending); } });
+ assert.equal(resumed.invalidated, pending.length);
+ assert.equal(resumed.revision, current);
+ assert.equal(resumed.uploaded, 0);
+ assert.deepEqual(JSON.parse(store.get('publish-state')).pending, []);
  delete globalThis.blogStore;
  delete globalThis.blogReads;
 

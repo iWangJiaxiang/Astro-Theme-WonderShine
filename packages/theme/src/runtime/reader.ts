@@ -112,9 +112,14 @@ export function createReader(read: ReadObject) {
     if ('raw' in version.data) version.data = restore(version.data.raw);
     const { site, bodyKeys } = version.data;
     const route = pageAt(site, pathname);
-    if (!route?.document || route.redirect) return { site, route };
-    const bodyKey = bodyKeys.get(route.document.relativePath);
-    if (!bodyKey || pathname !== new URL(route.path, site.config.base_url).pathname) return { site, route };
+    if (!route || route.redirect || pathname !== new URL(route.path, site.config.base_url).pathname) {
+      return { site, route };
+    }
+    if (request.method === 'HEAD') {
+      return new Response(null, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    }
+    const bodyKey = route.document && bodyKeys.get(route.document.relativePath);
+    if (!route.document || !bodyKey) return { site, route };
     // The shared route holds a preview. Only this request needs the full article.
     const body = await articleBody(bodyKey);
     return { site, route: { ...route, document: { ...route.document, ...body } } };
