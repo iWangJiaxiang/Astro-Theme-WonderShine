@@ -6,6 +6,7 @@ import { Toast } from './Toast';
 import { ErrorDetails, ErrorNotice } from './ErrorNotice';
 import {
   formatBytes,
+  documentDirectory,
   imageExtension,
   mediaValue,
   supportsColocatedMedia,
@@ -23,6 +24,7 @@ import Icon from './Icon';
 import LoadingState from './LoadingState';
 import MediaDirectoryNode from './MediaDirectoryNode';
 import MediaPreviewImage from './MediaPreviewImage';
+import PhotoManager from './PhotoManager';
 import MediaUpload, { type MediaUploadFeedback } from './MediaUpload';
 import SelectionField from './SelectionField';
 const pageSize = 24;
@@ -47,10 +49,16 @@ export default function MediaBrowser(props: Props) {
     [folder, setFolder] = useState(''),
     [page, setPage] = useState(1),
     [failed, setFailed] = useState(new Set<string>());
+  const [copySource, setCopySource] = useState<MediaItem>();
+  const canCopy = props.mode === 'document' && !props.existingOnly && supportsColocatedMedia(props.documentPath);
+  function needsCopy(item: MediaItem) {
+    return canCopy && !item.unavailable && item.path.startsWith('content/') &&
+      mediaValue(item, props.mode, props.documentPath) === null;
+  }
   const eligible = media.listing.items.filter(
     (item) =>
       (!props.svgOnly || imageExtension(item.path) === 'svg') &&
-      (props.mode === 'library' || mediaValue(item, props.mode, props.documentPath) !== null),
+      (props.mode === 'library' || mediaValue(item, props.mode, props.documentPath) !== null || needsCopy(item)),
   );
   const tree = mediaDirectoryTree(eligible);
   const directoryLabel = folder === 'public' ? t('公共图片') : folder === 'content' ? t('内容配图') : folder;
@@ -277,9 +285,25 @@ export default function MediaBrowser(props: Props) {
       </div>
     );
   }
+  function emptyMessage() {
+    if (props.mode === 'document' && !props.documentPath && !props.existingOnly) {
+      return t('先填文稿标题即可复制其他文稿的配图，也可以上传公共图片。');
+    }
+    if (props.mode !== 'library' && !eligible.length && media.listing.items.length) {
+      return t('此处只显示可用于当前字段的图片。其他文稿的配图不能直接引用。');
+    }
+    if (search || folder || source !== 'all') return t('试试其他关键词或文件夹。');
+    if (props.mode === 'colocated') return t('上传图片后即可在这里选择。');
+    return t('上传第一张图片，或刷新仓库查看已有图片。');
+  }
   function choose(item: MediaItem, trigger: HTMLButtonElement) {
+    if (media.loading || media.uploading || media.error) return;
+    if (needsCopy(item)) {
+      setCopySource(item);
+      return;
+    }
     const value = mediaValue(item, props.mode, props.documentPath);
-    if (value !== null && !media.loading && !media.error) props.onSelect?.(item, value, trigger);
+    if (value !== null) props.onSelect?.(item, value, trigger);
   }
   return (
     <div aria-busy={media.loading || media.uploading} className="media-browser">
@@ -473,23 +497,20 @@ export default function MediaBrowser(props: Props) {
               <Icon name="image" size={34} />
               <h3>{t('没有找到图片')}</h3>
               <p className="muted small">
-                {search || folder
-                  ? t('试试其他关键词或文件夹。')
-                  : props.mode === 'colocated'
-                    ? t('上传图片后即可在这里选择。')
-                    : t('上传第一张图片，或刷新仓库查看已有图片。')}
+                {emptyMessage()}
               </p>
             </div>
           ) : (
             <div className="media-grid">
               {items.map((item) => {
+                const copy = needsCopy(item);
                 const card = (
                   <button
                     key={item.path}
                     type="button"
                     data-media-path={item.path}
                     title={item.name}
-                    aria-label={t(
+                    aria-label={copy ? t('复制其他文稿的图片：{path}', { path: item.path }) : t(
                       props.current === item.path && props.selected !== item.path
                         ? '当前图片。选择图片：{p0}'
                         : '选择图片：{p0}',
@@ -498,7 +519,7 @@ export default function MediaBrowser(props: Props) {
                       },
                     )}
                     aria-pressed={props.selected === item.path}
-                    aria-haspopup={props.mode === 'library' ? 'dialog' : undefined}
+                    aria-haspopup={props.mode === 'library' || copy ? 'dialog' : undefined}
                     disabled={
                       !!item.unavailable || media.loading || media.uploading || !!media.error
                     }
@@ -525,6 +546,7 @@ export default function MediaBrowser(props: Props) {
                       {props.selected === item.path && <Icon name="check" size={20} />}
                     </span>
                     <span className="media-name">{item.name}</span>
+                    {copy && <span className="media-path">{t('复制到当前文稿')}</span>}
                     {props.current === item.path && props.selected !== item.path ? (
                       <span className="media-path">{t('当前图片')}</span>
                     ) : null}
@@ -589,6 +611,20 @@ export default function MediaBrowser(props: Props) {
           ) : null}
         </div>
       </div>
+      {copySource && canCopy && (
+        <PhotoManager
+          mode="document"
+          item={copySource}
+          current={false}
+          documentPath={props.documentPath}
+          copyDirectory={documentDirectory(props.documentPath).slice(0, -1)}
+          onClose={() => setCopySource(undefined)}
+          onComplete={item => {
+            setCopySource(undefined);
+            if (item) uploaded(item);
+          }}
+        />
+      )}
     </div>
   );
 }

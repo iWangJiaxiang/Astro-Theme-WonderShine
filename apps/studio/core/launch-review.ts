@@ -15,7 +15,7 @@ export async function reviewLaunch(repository: Repository, articles: ArticleSumm
   ]);
   const config = parse(configFile?.text || '');
   const data = parse(dataFile?.text || '');
-  const activity = getValue(config, 'extra.activity.enable') === true;
+  const activity = getValue(config, 'extra.activity.enable') !== false;
   const now = Date.now();
   const published = articles.filter(article =>
     isPublishedContent(article, now, String(config.timezone || 'UTC')) &&

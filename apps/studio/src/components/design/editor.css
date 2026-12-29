@@ -6,6 +6,8 @@
   margin-bottom: 14px;
 }
 .editor-page:not(.embedded-editor) > .page-heading .editor-heading { flex: 1; }
+.editor-page .publication-state { display: contents; }
+.editor-page:has([data-field="date"] .date-time-input[data-incomplete]) .publication-state { display: none; }
 .editor-page:not(.embedded-editor) > .page-heading h1 {
   margin: 0;
   line-height: 1.4;

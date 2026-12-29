@@ -659,7 +659,7 @@ function EntryList({
             {!friends && !channels && count > 1 && (
               <SelectionField
                 name={'order-' + path}
-                label={t('顺序')}
+                label={t(listPath(parent) === 'menu.nav_menu' ? '手动菜单顺序' : '顺序')}
                 value={String(change.position)}
                 options={Array.from({ length: count }, (_, position) => ({
                   value: String(position),

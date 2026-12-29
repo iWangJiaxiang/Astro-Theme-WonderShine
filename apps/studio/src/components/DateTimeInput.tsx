@@ -1,6 +1,6 @@
 import { parseDate, parseTime } from '@internationalized/date';
-import { useContext, useLayoutEffect, useRef } from 'react';
-import { DateField, DateInput, DateSegment } from 'react-aria-components/DateField';
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { DateField, DateFieldStateContext, DateInput, DateSegment } from 'react-aria-components/DateField';
 import { TimeField, TimeFieldStateContext } from 'react-aria-components/TimeField';
 import { I18nProvider } from 'react-aria-components/I18nProvider';
 import { timeToSeconds } from '../../shared/form-fields';
@@ -17,18 +17,36 @@ type Props = {
   onChange(value: string): void;
 };
 
-// A second-granularity field only commits complete times. Fill just the
-// optional seconds so 09:30 is saved and the next keystroke can still edit them.
-function DefaultSeconds() {
-  const field = useContext(TimeFieldStateContext);
+function SegmentValidity({ onIncomplete }: { onIncomplete(incomplete: boolean): void }) {
+  const date = useContext(DateFieldStateContext);
+  const time = useContext(TimeFieldStateContext);
+  const field = date ?? time;
   useLayoutEffect(() => {
-    if (!field || field.isDisabled) return;
-    const missing = field.segments.filter(segment => segment.isPlaceholder);
-    if (missing.length === 1 && missing[0].type === 'second') {
-      field.setSegment('second', 0);
+    if (!field || field.isDisabled) {
+      onIncomplete(false);
+      return;
     }
-  }, [field]);
+    const segments = field.segments.filter(segment => segment.isEditable);
+    const missing = segments.filter(segment => segment.isPlaceholder);
+    // Complete only an optional seconds segment. Preserve explicit timestamps.
+    if (time && !time.value && missing.length === 1 && missing[0].type === 'second') {
+      field.setSegment('second', 0);
+      return;
+    }
+    // React Aria otherwise silently clamps e.g. February 30 on blur. Keep
+    // the month and year, and require the author to choose a valid day.
+    const day = date?.segments.find(segment => segment.type === 'day')?.value;
+    if (date && !missing.length && day && day !== date.dateValue.getDate()) {
+      date.clearSegment('day');
+      return;
+    }
+    onIncomplete(missing.length > 0 && missing.length < segments.length);
+  }, [date, time, field, onIncomplete]);
   return null;
+}
+
+export function incompleteDateSegment(container: HTMLElement | null) {
+  return container?.querySelector<HTMLElement>('.date-time-input[data-incomplete] [data-placeholder]');
 }
 
 export default function DateTimeInput({ type, value, onChange, ...attributes }: Props) {
@@ -36,8 +54,14 @@ export default function DateTimeInput({ type, value, onChange, ...attributes }: 
   const picker = useRef<HTMLInputElement>(null);
   const isTime = type === 'time';
   const displayed = isTime ? timeToSeconds(value) : value;
+  const [incomplete, setIncomplete] = useState(false);
+  const issueId = useId();
+  const date = useMemo(() => !isTime && displayed ? parseDate(displayed) : null, [isTime, displayed]);
+  const time = useMemo(() => isTime && displayed ? parseTime(displayed) : null, [isTime, displayed]);
   const fieldProps = {
     'aria-label': attributes['aria-label'],
+    'aria-describedby': incomplete ? issueId : undefined,
+    isInvalid: incomplete,
     isDisabled: attributes.disabled,
     isRequired: attributes.required,
     shouldForceLeadingZeros: true,
@@ -59,24 +83,25 @@ export default function DateTimeInput({ type, value, onChange, ...attributes }: 
 
   return (
     <I18nProvider locale={locale.value}>
-      <div className="date-time-input" data-disabled={attributes.disabled || undefined}>
+      <div className="date-time-input" data-disabled={attributes.disabled || undefined} data-incomplete={incomplete || undefined}>
         {isTime ? (
           <TimeField
             {...fieldProps}
             granularity="second"
             hourCycle={24}
-            value={displayed ? parseTime(displayed) : null}
+            value={time}
             onChange={(time) => onChange(time?.toString() ?? '')}
           >
-            {!displayed && <DefaultSeconds />}
+            <SegmentValidity onIncomplete={setIncomplete} />
             {segments}
           </TimeField>
         ) : (
           <DateField
             {...fieldProps}
-            value={displayed ? parseDate(displayed) : null}
+            value={date}
             onChange={(date) => onChange(date?.toString() ?? '')}
           >
+            <SegmentValidity onIncomplete={setIncomplete} />
             {segments}
           </DateField>
         )}
@@ -105,6 +130,11 @@ export default function DateTimeInput({ type, value, onChange, ...attributes }: 
           onInput={(event) => onChange(event.currentTarget.value)}
         />
       </div>
+      {incomplete && (
+        <small className="danger" id={issueId} role="alert">
+          {t(isTime ? '请补全时间或清空所有时间段。' : '请补全有效日期，检查该月的天数。')}
+        </small>
+      )}
     </I18nProvider>
   );
 }

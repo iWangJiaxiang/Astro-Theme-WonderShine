@@ -184,7 +184,7 @@ function DateInputsExample() {
   return (
     <div className="date-inputs">
       <div className="field">
-        <small>日期</small>
+        <small>日期（可尝试 2 月 30 日并修正）</small>
         <DateTimeInput type="date" aria-label="日期" value={date} onChange={setDate} />
       </div>
       <div className="field">

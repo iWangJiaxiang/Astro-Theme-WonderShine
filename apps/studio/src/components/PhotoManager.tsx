@@ -15,6 +15,7 @@ type Props = {
   mode: MediaMode;
   documentPath: string;
   current: boolean;
+  copyDirectory?: string;
   onClose(): void;
   onComplete(item?: MediaItem): void;
 };
@@ -23,8 +24,8 @@ export default function PhotoManager(props: Props) {
   const t = useTranslation();
   const title = useId();
   const { path, directory } = props.item;
-  const [action, setAction] = useState('move');
-  const [folder, setFolder] = useState(directory);
+  const [action, setAction] = useState(props.copyDirectory ? 'copy' : 'move');
+  const [folder, setFolder] = useState(props.copyDirectory || directory);
   const [custom, setCustom] = useState(props.mode === 'equipment' ? equipmentImageDirectory + '/' : 'public/');
   const [review, setReview] = useState<MediaReview>();
   const [busy, setBusy] = useState(false);
@@ -104,25 +105,27 @@ export default function PhotoManager(props: Props) {
     <Modal className="creation-modal studio-prompt" labelledBy={title} busy={busy}
       onCancel={() => { if (!busy) props.onClose(); }}>
       <div className="modal photo-manager">
-        <h2 id={title}>{t('管理图片')}</h2>
+        <h2 id={title}>{t(props.copyDirectory ? '复制到当前文稿' : '管理图片')}</h2>
         <p>{path}</p>
         {!review && !problem && <p role="status">{t('正在检查引用…')}</p>}
         {review && <>
-          <SelectionField name="photo-action" label={t('操作')} value={action} disabled={busy}
+          {!props.copyDirectory && <SelectionField name="photo-action" label={t('操作')} value={action} disabled={busy}
             options={[
               { value: 'move', label: t('移动') },
               { value: 'copy', label: t('复制') },
               { value: 'delete', label: t('删除') },
             ]}
-            onChange={value => { setAction(String(value)); setProblem(''); }} />
+            onChange={value => { setAction(String(value)); setProblem(''); }} />}
           {inUse ? <p>{t('图片正在使用，可以复制到其他位置。')}</p> : deleting ? (
             <p>{t('未发现站内引用。外部链接及其他设备的草稿可能仍在使用这张照片。')}</p>
           ) : <>
-            <div className="upload-directory-control">
+            {props.copyDirectory ? (
+              <p>{t('副本将写入 {path}。取消插入不会删除副本。', { path: target })}</p>
+            ) : <div className="upload-directory-control">
               <span aria-hidden="true">{t('目标目录')}</span>
               <SelectionField compact name="photo-directory" label={t('目标目录')} value={folder}
                 options={folders} disabled={busy} onChange={value => setFolder(String(value))} />
-            </div>
+            </div>}
             {folder === 'custom' && <label className="field">
               {t('目录路径')} {customRoot}/
               <input aria-invalid={invalidCustom} value={custom} disabled={busy} spellCheck={false} autoCapitalize="none"

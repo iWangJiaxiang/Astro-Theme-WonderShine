@@ -121,6 +121,7 @@ function App(props: Props) {
     isBusy?: () => boolean;
     save?: () => Promise<boolean>;
     finishLocalDraft?: (discard: boolean) => Promise<boolean>;
+    keepBrowserDraft?: () => Promise<boolean>;
     hasUnsavedSettings?: () => boolean;
     unsavedPageSection?: () => string;
     forget?: () => void;
@@ -268,12 +269,7 @@ function App(props: Props) {
     workspaceRequest: 0,
     workspaceRefreshPending: false,
   }).current;
-  function recentDashboardArticles() {
-    const rows = dashboardArticlesForLanguage(
-      dashboardRows,
-      data?.contentLanguages,
-      listMemory.capture('article').language(),
-    );
+  function browserDraftPaths() {
     const identity = session.value?.identity;
     const backups = new Set<string>();
     if (identity && !showingPreview) {
@@ -286,10 +282,20 @@ function App(props: Props) {
         /* Show the server list when storage is unavailable. */
       }
     }
+    return backups;
+  }
+  const draftPaths = !document && ['home', 'article', 'page', 'collection'].includes(view)
+    ? browserDraftPaths() : undefined;
+  function recentDashboardArticles() {
+    const rows = dashboardArticlesForLanguage(
+      dashboardRows,
+      data?.contentLanguages,
+      listMemory.capture('article').language(),
+    );
     const timestamp = (item: ArticleSummary) => Date.parse(item.updated || item.date) || 0;
     return rows
       .sort(
-        (a, b) => Number(backups.has(b.path)) - Number(backups.has(a.path)) || timestamp(b) - timestamp(a),
+        (a, b) => Number(!!draftPaths?.has(b.path)) - Number(!!draftPaths?.has(a.path)) || timestamp(b) - timestamp(a),
       )
       .slice(0, 5);
   }
@@ -824,6 +830,10 @@ function App(props: Props) {
   const [createOnEntry, setCreateOnEntry] = useState(false);
   const settingsFocus = useRef('');
   function navigate(next: string, create = false, field = '', section?: MenuSection) {
+    if (next === view && document?.mode === 'edit' && !create && !field && !section) {
+      requestPageReturn({ view, doc: null });
+      return;
+    }
     // A search within the current form can change sections without discarding edits.
     const switchesForm = section?.key.startsWith('template:') && (pageSections.get(section.key) ?? view) !== section.id;
     if (next === view && !document && !switchesForm && !create && !field && (section || dirty.current)) {
@@ -929,16 +939,18 @@ function App(props: Props) {
     }
     leave(() => restoreParent(parent));
   }
-  async function finishEditorReturn(discard: boolean) {
+  async function finishEditorReturn(action: 'save' | 'backup' | 'discard') {
     const editor = editorRef.current;
     const parent = returnDialogParent;
     if (!editor || !parent || !canLeaveNow()) return;
     const currentSession = session.value;
     setReturnDialogParent(null);
-    if (editor.finishLocalDraft) {
+    if (action === 'backup') {
+      if (!(await editor.keepBrowserDraft?.())) return;
+    } else if (editor.finishLocalDraft) {
       // Returning from a thread editor must never invoke a remote document save.
-      if (!(await editor.finishLocalDraft(discard))) return;
-    } else if (discard) editor.forget?.();
+      if (!(await editor.finishLocalDraft(action === 'discard'))) return;
+    } else if (action === 'discard') editor.forget?.();
     else if (!(await editor.save?.())) return;
     // Saving changes the busy flag and refreshes the imperative handle. Only
     // the same mounted document in the same session may finish this return.
@@ -946,7 +958,7 @@ function App(props: Props) {
     if (session.value !== currentSession || !activeEditor) return;
     if (editor !== activeEditor && (!editor.editorId || activeEditor.editorId !== editor.editorId)) return;
     activeEditor.flush();
-    if ((editor.finishLocalDraft || !dirty.current) && canLeaveNow()) restoreParent(parent);
+    if ((action === 'backup' || editor.finishLocalDraft || !dirty.current) && canLeaveNow()) restoreParent(parent);
   }
   useLayoutEffect(() => {
     setReturnDialogParent(null);
@@ -1251,6 +1263,7 @@ function App(props: Props) {
                             identity={threadOwner}
                             deferComposer={hasGitDashboard || props.workspaceSwitcher}
                             recent={recentDashboardArticles()}
+                            draftPaths={draftPaths}
                             multilingual={(data?.contentLanguages?.languages.length ?? 0) > 1}
                             timeZone={data?.contentLanguages?.timezone}
                             counts={Object.fromEntries(
@@ -1312,6 +1325,7 @@ function App(props: Props) {
                         ) : contentKind ? (
                           <ContentLibrary
                             ref={setLibraryView}
+                            draftPaths={draftPaths}
                             key={view}
                             kind={contentKind}
                             folder={collectionFolder}
@@ -1428,9 +1442,14 @@ function App(props: Props) {
                 : t('返回「{page}」前，要保存这次修改吗？', { page: pageName(returnDialogParent) })}
             </p>
             <div className="row">
-              <Action tone="primary" type="button" className="primary" onClick={() => void finishEditorReturn(false)}>
+              <Action tone="primary" type="button" className="primary" onClick={() => void finishEditorReturn('save')}>
                 {t(editorView?.finishLocalDraft ? '备份到此浏览器并返回' : '保存并返回')}
               </Action>
+              {editorView?.keepBrowserDraft && (
+                <Action type="button" onClick={() => void finishEditorReturn('backup')}>
+                  {t('备份到此浏览器并返回')}
+                </Action>
+              )}
               <Action
                 type="button"
                 className="secondary continue-editing"
@@ -1443,7 +1462,7 @@ function App(props: Props) {
               <Action tone="quiet"
                 type="button"
                 className="text-button danger"
-                onClick={() => void finishEditorReturn(true)}
+                onClick={() => void finishEditorReturn('discard')}
               >
                 {t('放弃修改并返回')}
               </Action>

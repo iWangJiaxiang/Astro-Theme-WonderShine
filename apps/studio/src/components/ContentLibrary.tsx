@@ -33,6 +33,7 @@ import Modal from './Modal';
 import SelectionField from './SelectionField';
 type Props = {
   kind: 'article' | 'page' | 'collection';
+  draftPaths?: ReadonlySet<string>;
   folder?: string;
   ref?: React.Ref<unknown>;
   onOpen?(path: string): void;
@@ -296,6 +297,7 @@ export default function ContentLibrary(props: Props) {
     });
     return (
       <>
+        {props.draftPaths?.has(item.path) && <><strong>{t('有浏览器备份')}</strong>{' '}</>}
         {summary(item)}
         {versions.length > 0 && <span> {[languageName(item.lang || language), ...otherVersions].join(' / ')}</span>}
       </>

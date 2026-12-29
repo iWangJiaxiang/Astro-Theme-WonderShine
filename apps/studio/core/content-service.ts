@@ -124,7 +124,8 @@ async function hasCollectionParent(repository: Repository, path: string, languag
 function activityNavigation(config: Record<string, unknown>, language?: string) {
   const { defaultLanguage } = threadLanguages(config);
   const locale = language || defaultLanguage;
-  if (!localizedSettings(config, locale).data.extra?.activity?.enable) return [];
+  // The theme enables activity for older sites that omit this field.
+  if (localizedSettings(config, locale).data.extra?.activity?.enable === false) return [];
   const prefix = locale === defaultLanguage ? '' : '/' + locale;
   const chinese = locale.toLowerCase().startsWith('zh');
   return [

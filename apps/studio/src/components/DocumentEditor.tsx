@@ -82,6 +82,7 @@ import MediaUpload from './MediaUpload';
 import MediaPicker from './MediaPicker';
 import PageSettings from './PageSettings';
 import PublicationDateField from './PublicationDateField';
+import { incompleteDateSegment } from './DateTimeInput';
 import SelectionField from './SelectionField';
 interface SaveOptions {
   draft?: boolean;
@@ -1104,7 +1105,21 @@ export default function DocumentEditor(props: Props) {
   function readRichSoon() {
     richSync.schedule();
   }
+  function checkDateInputs() {
+    const incomplete = incompleteDateSegment(editorPage.current);
+    if (!incomplete) return true;
+    if (!live.current.autosaving) {
+      selectProperty('publish');
+      update({ articleTab: 'properties', propertiesOpen: true });
+      requestAnimationFrame(() => {
+        incomplete.focus({ preventScroll: true });
+        incomplete.scrollIntoView({ block: 'center' });
+      });
+    }
+    return false;
+  }
   async function finishLocalDraft(discard: boolean) {
+    if (!discard && !checkDateInputs()) return false;
     flush();
     if (isBusy()) return false;
     if (!discard) {
@@ -1160,6 +1175,9 @@ export default function DocumentEditor(props: Props) {
       save,
       isBusy,
       finishLocalDraft: isThread && derived.canPublishThread ? finishLocalDraft : undefined,
+      keepBrowserDraft: !isThread && live.current.revision && !live.current.branchPending
+        ? () => finishLocalDraft(false)
+        : undefined,
       draft: () => {
         flush();
         return {
@@ -1303,6 +1321,7 @@ export default function DocumentEditor(props: Props) {
       live.current.assistantWorking
     )
       return false;
+    if (!checkDateInputs()) return false;
     flush();
     if (live.current.readingPhotos || (live.current.photos.length && !options.publish)) {
       update({ error: '照片仅保存在本机，请发布动态或先移除照片' });
@@ -2201,7 +2220,7 @@ export default function DocumentEditor(props: Props) {
                   : String(snapshot.values.title || t(newArticle ? '新建文章' : '未命名内容'))}
             </h1>
             {articleTabs && documentControls()}
-            {snapshot.pageTab === 'content' && (pendingTopic ? <StatusBadge status="待处理" /> : publicationState())}
+            {snapshot.pageTab === 'content' && (pendingTopic ? <StatusBadge status="待处理" /> : <span className="publication-state">{publicationState()}</span>)}
             {articleTabs && (snapshot.revision || snapshot.values.draft || derived.dirty) ? saveState() : null}
           </div>
           {snapshot.pageTab === 'content' && (
@@ -2643,7 +2662,7 @@ export default function DocumentEditor(props: Props) {
           >
             <div className={classes('property-heading', { 'thread-properties-heading': isThread })}>
               <h3>{t('发布设置')}</h3>
-              {pendingTopic ? <StatusBadge status="待处理" /> : publicationState()}
+              {pendingTopic ? <StatusBadge status="待处理" /> : <span className="publication-state">{publicationState()}</span>}
             </div>
             {articleAddress && <ArticlePromotion address={articleAddress} />}
             {isThread && !props.embedded && (

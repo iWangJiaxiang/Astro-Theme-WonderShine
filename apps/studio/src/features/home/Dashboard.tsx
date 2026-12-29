@@ -26,6 +26,7 @@ type Props = {
   identity: string;
   deferComposer?: boolean;
   recent: ArticleSummary[];
+  draftPaths?: ReadonlySet<string>;
   timeZone?: string;
   counts: Record<string, number>;
   multilingual?: boolean;
@@ -58,6 +59,7 @@ export function Dashboard({
   identity,
   deferComposer,
   recent,
+  draftPaths,
   timeZone,
   counts,
   multilingual,
@@ -79,6 +81,7 @@ export function Dashboard({
       : publicationDateLabel(item.date, locale.value, timeZone, 'compact'));
     return (
       <>
+        {draftPaths?.has(item.path) && <strong>{t('有浏览器备份')}</strong>}
         {date && <time>{date}</time>}
         {!!item.tags.length && <span>{item.tags.join(t('、'))}</span>}
       </>
@@ -268,7 +271,7 @@ export function Dashboard({
                 </span>
                 <span className="content-info">
                   <strong>{displayTitle(item)}</strong>
-                  {(item.date || item.tags.length > 0) && <small>{metadata(item)}</small>}
+                  {(item.date || item.tags.length > 0 || draftPaths?.has(item.path)) && <small>{metadata(item)}</small>}
                 </span>
                 <ContentStatus item={item} timeZone={timeZone} cached={cached} />
               </button>
