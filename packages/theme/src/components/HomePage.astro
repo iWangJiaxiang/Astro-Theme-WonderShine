@@ -28,7 +28,7 @@ const hasCarousel=Boolean(highlights?.daily||highlights?.posts.length);
     <ContentBar site={site} lang={lang}/>
     {route.items?.length
       ? <PostCards site={site} items={route.items} lang={lang} preloadFirstOnMobile={first && !hasCarousel && !hasHero}/>
-      : <LocalizedEmpty site={site} lang={lang} document={route.document}/>}
+      : <LocalizedEmpty site={site} lang={lang} document={route.document} articles/>}
     <Pagination {...route} site={site}/>
   </div>
   {config.extra.sidebar.location !== 'hide-aside' && <Sidebar site={site} lang={lang}/>}

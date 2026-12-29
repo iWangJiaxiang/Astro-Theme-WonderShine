@@ -380,7 +380,6 @@ let wjx_cookiesTime = null
 // 音乐播放状态
 ,wjx_musicPlaying = false
 ,wjx_keyboard = false
-,lastSayHello = ""
 ,refreshNum = 1;
 // 私有函数
 var wjx = {
@@ -448,56 +447,52 @@ var wjx = {
     },
 
     // 页脚友链
-    addFriendLinksInFooter: function () {
-        var footerRandomFriendsBtn = document.getElementById("footer-random-friends-btn");
-        if(!footerRandomFriendsBtn) return;
-        footerRandomFriendsBtn.style.opacity = "0.2";
-        footerRandomFriendsBtn.style.transitionDuration = "0.3s";
-        footerRandomFriendsBtn.style.transform = "rotate(" + 360 * refreshNum++ + "deg)";
-        // 从静态接口获取数据，根据需要换成defer加载或者inline内嵌
-        function getLinks(){
-            const fetchUrl = "/data/friends.json"
-            fetch(fetchUrl)
-                .then(res => res.json())
-                .then(json => {
-                    saveToLocal.set('links-data', JSON.stringify(json.groups), 10 / (60 * 24))
-                    renderer(json.groups);
-                })
-        }
-        function renderer(data){
-            const linksUrl = GLOBAL_CONFIG.source.links.linksUrl
-            const num = GLOBAL_CONFIG.source.links.linksNum
-            // 去重
-            var map = new Map();
-            data.forEach(item => {
-                for (let link of item.links) {
-                    map.set(link["display_name"], link);
-                }            
-            });
-            var friends = [...map.values()]
-            var randomFriendLinks = getArrayItems(friends, num);
-            var htmlText = '';
-            for (let i = 0; i < randomFriendLinks.length; ++i) {
-                var item = randomFriendLinks[i]
-                htmlText += `<a class='footer-item' href='${item.url}'  target="_blank" rel="noopener nofollow external">${item.display_name}</a>`;
+    addFriendLinksInFooter: async function () {
+        const list = document.getElementById('friend-links-in-footer');
+        const group = list?.closest('[data-footer-friends]');
+        if (!group) return;
+        const { dataUrl, items, linksNum, linksUrl } = GLOBAL_CONFIG.source.links;
+        if (!list.friends) {
+            let entries = items || [];
+            if (dataUrl) {
+                try {
+                    const response = await fetch(dataUrl);
+                    if (!response.ok || !list.isConnected) return;
+                    const data = await response.json();
+                    entries = data.groups.flatMap(section => section.display_style === 'deprecated' ? [] : section.links || []);
+                } catch {
+                    return;
+                }
             }
-            htmlText += `<a class='footer-item' href='${linksUrl}'>更多</a>`
-            if(document.getElementById("friend-links-in-footer")){
-                document.getElementById("friend-links-in-footer").innerHTML = htmlText;
+            if (!list.isConnected) return;
+            const unique = new Map();
+            for (const entry of entries) {
+                if (entry.url && entry.display_name) unique.set(entry.url, entry);
             }
+            list.friends = [...unique.values()];
         }
-        function friendLinksInFooterInit(){
-            const data = saveToLocal.get('links-data')
-            if (data) {
-                renderer(JSON.parse(data))
-            } else {
-                getLinks()
-            }
-            setTimeout(()=>{
-                footerRandomFriendsBtn.style.opacity = "1";
-            }, 300)
+        if (!list.friends.length) return;
+        const refresh = group.querySelector('#footer-random-friends-btn');
+        refresh.hidden = list.friends.length <= linksNum;
+        refresh.style.transform = 'rotate(' + 360 * refreshNum++ + 'deg)';
+        const links = getArrayItems(list.friends, linksNum).map(friend => {
+            const link = document.createElement('a');
+            link.className = 'footer-item';
+            link.href = friend.url;
+            link.textContent = friend.display_name;
+            link.target = '_blank';
+            link.rel = 'noopener nofollow external';
+            return link;
+        });
+        if (linksUrl) {
+            const more = document.createElement('a');
+            more.className = 'footer-item';
+            more.href = linksUrl;
+            more.textContent = list.dataset.more;
+            links.push(more);
         }
-        friendLinksInFooterInit();
+        list.replaceChildren(...links);
+        group.hidden = false;
     },
 
     //禁止图片右键单击
@@ -523,16 +518,10 @@ var wjx = {
 
     //作者卡片问好
     sayhi: function () {
-        if (GLOBAL_CONFIG.profileStyle == 'default') {
-            if (document.querySelector('#author-info__sayhi')) {
-                document.getElementById("author-info__sayhi").innerHTML = getTimeState() + "！我是";
-            }
-        }else{
-            if (document.querySelector('#author-info__sayhi')) {
-                document.getElementById("author-info__sayhi").innerHTML = getTimeState();
-            }
-        }
-
+        const greeting = document.getElementById('author-info__sayhi');
+        if (!greeting) return;
+        const introduce = GLOBAL_CONFIG.profileStyle === 'default' && document.documentElement.lang.startsWith('zh');
+        greeting.textContent = getTimeState() + (introduce ? '！我是' : '');
     },
 
     // 二维码
@@ -598,15 +587,13 @@ var wjx = {
     },
 
     //隐藏cookie窗口
-    hidecookie: function() {
-        wjx_cookiesTime = setTimeout((()=>{
-                document.getElementById("cookies-window").classList.add("cw-hide"),
-                    setTimeout((()=>{
-                            $("#cookies-window").hide()
-                        }
-                    ), 1e3)
-            }
-        ), 3e3)
+    hidecookie: function () {
+        const notice = document.getElementById('cookies-window');
+        if (!notice) return;
+        wjx_cookiesTime = setTimeout(() => {
+            notice.classList.add('cw-hide');
+            setTimeout(() => { notice.hidden = true; }, 1000);
+        }, 3000);
     },
 
     //隐藏今日推荐
@@ -809,19 +796,12 @@ var wjx = {
         $htmlDom.toggle('hide-aside')
         $htmlDom.contains("hide-aside") ? document.querySelector("#consoleHideAside").classList.add("on") : document.querySelector("#consoleHideAside").classList.remove("on")
     },
-    changeSayHelloText: function() {
-        const greetings = GLOBAL_CONFIG.helloText.length == 0 ? ["🤖️ 数码科技爱好者", "🔍 分享与热心帮助", "🏠 智能家居小能手", "🔨 设计开发一条龙", "🤝 专修交互与设计", "🏃 脚踏实地行动派", "🧱 团队小组发动机", "💢 壮汉人狠话不多"] : GLOBAL_CONFIG.helloText
-            , authorInfoSayHiElement = document.getElementById("author-info__sayhi");
-        // 如果只有一个问候语，设置为默认值
-        if (greetings.length === 1) {
-            authorInfoSayHiElement.textContent = greetings[0];
-            return;
-        }
-        let randomGreeting = greetings[Math.floor(Math.random() * greetings.length)];
-        for (; randomGreeting === lastSayHello; )
-            randomGreeting = greetings[Math.floor(Math.random() * greetings.length)];
-        authorInfoSayHiElement.textContent = randomGreeting,
-            lastSayHello = randomGreeting
+    changeSayHelloText: function () {
+        const greeting = document.getElementById('author-info__sayhi');
+        if (!greeting) return;
+        const choices = GLOBAL_CONFIG.helloText.filter(value => value && value !== greeting.textContent);
+        if (!choices.length) return;
+        greeting.textContent = choices[Math.floor(Math.random() * choices.length)];
     },
 
     //匿名评论
@@ -874,58 +854,43 @@ var wjx = {
     },
 
 
-    // 音乐节目切换背景
-    changeMusicBg: function (isChangeBg = true) {
-        if (window.location.pathname != "/music") {
-            return;
+    // Match the active player instead of assuming a fixed URL or polling after navigation.
+    changeMusicBg: function (refreshOnly = true) {
+        const page = document.getElementById('anMusic-page');
+        const element = page?.querySelector('meting-js');
+        const background = document.getElementById('an_music_bg');
+        if (!element || !background) return;
+
+        function updateCover() {
+            const cover = page.querySelector('.aplayer-pic');
+            if (cover && page.isConnected) background.style.backgroundImage = cover.style.backgroundImage;
         }
-        const anMusicBg = document.getElementById("an_music_bg");
 
-        if (isChangeBg) {
-            // player listswitch 会进入此处
-            const musiccover = document.querySelector("#anMusic-page .aplayer-pic");
-            anMusicBg.style.backgroundImage = musiccover.style.backgroundImage;
-        } else {
-            // 第一次进入，绑定事件，改背景
-            let timer = setInterval(() => {
-                const musiccover = document.querySelector("#anMusic-page .aplayer-pic");
-                // 确保player加载完成
-                if (musiccover) {
-                    clearInterval(timer);
-                    anMusicBg.style.backgroundImage = musiccover.style.backgroundImage;
-                    // 绑定事件
-                    wjx.addEventListenerChangeMusicBg();
+        function connectPlayer() {
+            if (!page.isConnected || !element.aplayer) return;
+            updateCover();
+            element.aplayer.on('loadeddata', updateCover);
 
-                    // 暂停nav的音乐
-                    if(GLOBAL_CONFIG.navMusicEnable){
-                        if (
-                            document.querySelector("#nav-music meting-js").aplayer &&
-                            !document.querySelector("#nav-music meting-js").aplayer.audio.paused
-                        ) {
-                            wjx.musicToggle();
-                        }
-                    }
-                }
-            }, 100);
+            const navPlayer = document.querySelector('#nav-music meting-js')?.aplayer;
+            if (navPlayer?.audio && !navPlayer.audio.paused) wjx.musicToggle();
+
+            const menu = page.querySelector('.aplayer-icon-menu');
+            const mask = document.querySelector('.music-mask');
+            if (!menu || !mask) return;
+            menu.addEventListener('click', () => {
+                mask.style.display = 'block';
+                mask.style.animation = '0.5s ease 0s 1 normal none running to_show';
+            });
+            mask.addEventListener('click', () => {
+                page.querySelector('.aplayer-list')?.classList.remove('aplayer-list-hide');
+                mask.style.display = 'none';
+            });
         }
-    },
-    addEventListenerChangeMusicBg: function () {
-        const anMusicPage = document.getElementById("anMusic-page");
-        const aplayerIconMenu = anMusicPage.querySelector(".aplayer-info .aplayer-time .aplayer-icon-menu");
 
-        anMusicPage.querySelector("meting-js").aplayer.on("loadeddata", function () {
-            wjx.changeMusicBg();
-            console.info("player loadeddata");
-        });
-
-        aplayerIconMenu.addEventListener("click", function () {
-            $(".music-mask").css("display","block")
-            $(".music-mask").css("animation","0.5s ease 0s 1 normal none running to_show")
-        });
-        $(".music-mask").click(function(){
-            anMusicPage.querySelector(".aplayer-list").classList.remove("aplayer-list-hide");
-            $(".music-mask").hide();
-        })
+        if (refreshOnly || element.dataset.coverBound) return updateCover();
+        element.dataset.coverBound = 'true';
+        if (element.aplayer) connectPlayer();
+        else element.addEventListener('meting:ready', connectPlayer, { once: true });
     },
 
 };

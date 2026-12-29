@@ -82,6 +82,7 @@ function MenuExample() {
 export const Menu: Story = { name: '菜单、子菜单与搜索', render: () => <MenuExample /> };
 
 function DisclosureExample() {
+  const [labels, setLabels] = useState<Json>(['喜欢记录城市里的散步路线']);
   const [groups, setGroups] = useState<Json>([
     { display_name: '独立博客', links: [{ display_name: '潮汐笔记', url: 'https://tide.example.com' }] },
   ]);
@@ -109,6 +110,7 @@ function DisclosureExample() {
         更多属性
       </ContentGroupToggle>
       <ValueEditor name="groups" label="友链分组" value={groups} onChange={setGroups} />
+      <ValueEditor name="extra.about.author_info_right_tags" label="右侧个人标签" value={labels} onChange={setLabels} />
       <div id="sample-panel" hidden={!open}>
         <ValueEditor name="menu.nav_menu" label="顶部导航" value={menu} onChange={setMenu} />
       </div>
@@ -159,6 +161,7 @@ export const Fields: Story = { name: '主题色、字体与模式', render: () =
 
 function SelectionExample() {
   const [tags, setTags] = useState<string | string[]>(['design']);
+  const [newTags, setNewTags] = useState<string[]>([]);
   return (
     <SelectionField
       label="标签"
@@ -166,6 +169,11 @@ function SelectionExample() {
       multiple
       value={tags}
       onChange={setTags}
+      unsavedValues={newTags}
+      createOption={async value => {
+        setNewTags(previous => [...new Set([...previous, value])]);
+        return { value, label: value };
+      }}
       options={[
         { value: 'design', label: '设计' },
         { value: 'travel', label: '旅行' },
@@ -178,16 +186,17 @@ export const Selection: Story = { name: '多选与长标签', render: () => <Sel
 
 function DateInputsExample() {
   const [date, setDate] = useState('');
-  const [time, setTime] = useState('09:45:12.345');
+  const [time, setTime] = useState('');
   return (
     <div className="date-inputs">
       <div className="field">
-        <small>日期</small>
+        <small>日期（可尝试 2 月 30 日并修正）</small>
         <DateTimeInput type="date" aria-label="日期" value={date} onChange={setDate} />
       </div>
       <div className="field">
-        <small>时间</small>
+        <small>时间（输入时分，秒默认为 00）</small>
         <DateTimeInput type="time" aria-label="时间" value={time} onChange={setTime} />
+        <small>{time || '未设置时间'}</small>
       </div>
     </div>
   );
@@ -206,7 +215,7 @@ function SaveExample() {
   const [draft, setDraft] = useState('我的博客');
   return (
     <div className="spec-stack">
-      <TaskHeader title="基本信息" scope="示例 / 变更仅保存在本次演示中" />
+      <TaskHeader title="基本信息" scope="示例 / Ctrl+S 或 ⌘S 仅保存到本次演示" />
       <label className="field">
         站点名称
         <input value={draft} onChange={(event) => setDraft(event.target.value)} />
@@ -392,6 +401,7 @@ function SectionExample() {
   const items = [
     { id: 'site', label: '基本信息' },
     { id: 'author', label: '作者身份', changed: true },
+    { id: 'copyright', label: '文章版权' },
     { id: 'brand', label: '站点视觉' },
     { id: 'contact', label: '联系与备案' },
   ];

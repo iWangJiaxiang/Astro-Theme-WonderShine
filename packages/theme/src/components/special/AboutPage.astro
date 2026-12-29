@@ -7,11 +7,41 @@ import type { AboutSettings, Skill } from './types';
 const { site, config, data, lang, document: doc } = Astro.props;
 const about: AboutSettings = config.extra.about || {}, author = config.extra.site.author || {};
 const tr = (key:string) => t(key,lang,site);
-const skills: Skill[] = data.skill?.items || [];
-const skillPairs = Array.from({length:Math.ceil(skills.length/2)},(_,index)=>skills.slice(index*2,index*2+2));
+const leftTags = [...new Set(about.author_info_left_tags?.map(tag => tag.trim()).filter(Boolean))];
+const rightTags = [...new Set(about.author_info_right_tags?.map(tag => tag.trim()).filter(Boolean))]
+  .filter(tag => !leftTags.includes(tag));
+const skills: Skill[] = (data.skill?.items || []).filter((skill: Skill) =>
+  skill.name || skill.logo || skill.icon || skill.svg_symbol_id
+);
+const occupations = (about.careers?.tags || []).filter(tag => tag.occupation);
+const hasCareer = about.careers?.title || about.careers?.bg || occupations.length > 0;
+const photo = about.photos?.find(item => item.url);
+const photoUrl = author.about_image || photo?.url;
+const textCards = [
+  { style: 'maxim', text: about.textarea_left },
+  { style: 'buff', text: about.textarea_right },
+].filter(({ text }) => text?.tittle || text?.textarea_up || text?.textarea_down);
+const hobbies = (about.hobbies || []).filter(item => item.title || item.tips || item.uid || item.bg_url || item.url);
+const preferences = [
+  { style: 'like-technology', card: about.like },
+  { style: 'like-music', card: about.music },
+].filter(({ card }) => card?.title || card?.tips || card?.bottom || card?.bg || card?.link);
+const statsApi = config.extra.site.analytics?.stat_api;
+const map = about.map;
+const mapImage = map?.background || map?.backgroundDark;
+const personalInfo = (map?.authorInfo || []).filter(item => item.authorInfoTitle || item.authorInfoContent);
+const hasMap = Boolean(mapImage || map?.StrengthenTitle);
+const hasLocation = hasMap || personalInfo.length > 0;
+const skillPairs = Array.from({ length: Math.ceil(skills.length / 2) }, (_, index) => skills.slice(index * 2, index * 2 + 2));
+const showSkillWall = skillPairs.length > 2;
 const mbti = String(author.mbti || '').toLowerCase();
 const personalities: Record<string,string> = {infp:'mediator',intj:'architect',intp:'logician',entj:'commander',entp:'debater',enfj:'protagonist',enfp:'campaigner',estj:'executive',estp:'entrepreneur',esfj:'consul',esfp:'entertainer',infj:'advocate',istj:'logistician',istp:'virtuoso',isfj:'defender',isfp:'adventurer'};
-const personality = personalities[mbti];
+const personality = Object.hasOwn(personalities, mbti) ? personalities[mbti] : undefined;
+const personalityImage = site.personalityImages?.[lang];
+const personalityName = personality ? tr('ui_' + personality) : '';
+const chinese = lang.startsWith('zh');
+const personalityUrl = 'https://www.16personalities.com/' + (chinese ? 'ch/' : '')
+  + mbti.toUpperCase() + (chinese ? '-人格' : '');
 const mbtiColor = ['intj','intp','entj','entp'].includes(mbti)?'#88619a':['infp','infj','enfj','enfp'].includes(mbti)?'#33a474':['istj','isfj','estj','esfj'].includes(mbti)?'#4298b4':'#e4ae3a';
 const background = (src?:string) => src ? {backgroundImage:`url(${JSON.stringify(src)})`,backgroundPosition:'top',backgroundSize:'cover',backgroundRepeat:'no-repeat'} : {};
 const archiveLink = archiveUrl(site, lang);
@@ -19,34 +49,152 @@ const statsLabels = lang.startsWith('zh') ? {today_uv:'今日人数',today_pv:'�
 ---
 <main class="layout hide-aside" id="content-inner"><div id="page"><div id="about-page">
   <div class="author-info">
-    {(about.author_info_left_tags || []).length>0&&<div class="author-tag-left">{(about.author_info_left_tags || []).map(tag=><span class="author-tag">{tag}</span>)}</div>}
+    {leftTags.length > 0 && <div class="author-tag-left">{leftTags.map(tag => <span class="author-tag">{tag}</span>)}</div>}
     <div class="author-img"><ResponsiveImage site={site} pictureClass="progressive-picture" pictureStyle="" class="progressive-content loaded" src={author.avatar || config.extra.site.logo} alt={config.author || ''} decoding="async"  sizes="800px"/></div>
-    {(about.author_info_right_tags || []).length>0&&<div class="author-tag-right">{(about.author_info_right_tags || []).map(tag=><span class="author-tag">{tag}</span>)}</div>}
+    {rightTags.length > 0 && <div class="author-tag-right">{rightTags.map(tag => <span class="author-tag">{tag}</span>)}</div>}
   </div>
-  <div class="author-title">{config.author}</div>
+  <div class="author-title">{config.author?.trim() || config.title}</div>
   {config.author?.trim() && typeof author.bio === 'string' && author.bio.trim() && (
     <p class="author-bio">{author.bio.trim()}</p>
   )}
   {(about.widget_list || []).map(widget => <>
-    {widget==='content-idea'&&<div class="author-content"><div class="author-content-item myInfoAndSayHello" set:html={about.content || ''}/><div class="aboutsiteTips author-content-item" set:html={about.idea || ''}/></div>}
-    {widget==='hello-about'&&<div class="hello-about"><div class="cursor"></div><div class="shapes"><div class="shape shape-1"></div><div class="shape shape-2"></div><div class="shape shape-3"></div></div><div class="content"><h1>{about.hello}</h1></div></div>}
-    {widget==='author-career'&&<div class="author-content">
-      <div class="author-content-item skills"><div class="card-content"><div class="author-content-item-tips">{tr('ui_skills')}</div><span class="author-content-item-title">{tr('ui_productivity_and_creativity')}</span><div class="skills-style-group">
-        <div class="tags-group-all"><div class="tags-group-wrapper">{skillPairs.map(pair=><div class="tags-group-icon-pair">{pair.map(item=><div class="tags-group-icon" style={{background:item.bg_color}}><SkillIcon item={item} sprite={data.skill?.svg_sprite}/></div>)}</div>)}</div></div>
-        <div class="skills-list">{skills.map(item=><div class="skill-info"><div class="skill-icon" style={{background:item.bg_color}}><SkillIcon item={item} sprite={data.skill?.svg_sprite}/></div><div class="skill-name"><span>{item.name}</span></div></div>)}</div>
-      </div></div></div>
-      <div class="author-content-item careers"><div class="card-content"><div class="author-content-item-tips">{tr('ui_career')}</div><span class="author-content-item-title">{about.careers?.title}</span><div class="careers-group">{(about.careers?.tags||[]).map(tag=><div class="careers-item"><div class="circle" style={{background:tag.background}}></div><div class="name">{tag.occupation}</div></div>)}</div>{about.careers?.bg&&<ResponsiveImage site={site} pictureClass="author-content-img progressive-picture" pictureStyle="" class="progressive-content loaded" src={about.careers.bg} alt={tr('ui_career')} loading="lazy" sizes="800px"/>}</div></div>
+    {widget === 'content-idea' && (about.content?.trim() || about.idea?.trim()) && <div class="author-content">
+      {about.content?.trim() && <div class="author-content-item myInfoAndSayHello" set:html={about.content}/>}
+      {about.idea?.trim() && <div class="aboutsiteTips author-content-item" set:html={about.idea}/>}
     </div>}
-    {widget==='personalities-photo'&&<div class="author-content"><div class="author-content-item personalities"><div class="author-content-item-tips">{tr('ui_personality')}</div>{personality&&<><span class="author-content-item-title">{tr('ui_'+personality)}</span><div class="title2" style={{color:mbtiColor}}>{mbti.toUpperCase()}</div><div class="image"><img src={`/img/mbti/${mbti}.svg`} style="transform:rotateY(180deg)" alt={mbti.toUpperCase()} loading="lazy"/></div><div class="post-tips">{tr('ui_on')} <a href="https://www.16personalities.com/" rel="noopener nofollow" target="_blank">16personalities</a> {tr('ui_learn_more_about')} <a rel="noopener external nofollow" target="_blank" href={`https://www.16personalities.com/${lang.startsWith('zh')?'ch/':''}${mbti.toUpperCase()}${lang.startsWith('zh')?'-%E4%BA%BA%E6%A0%BC':''}`}>{tr('ui_'+personality)}</a></div></>}</div><div class="author-content-item myphoto"><ResponsiveImage site={site} pictureClass="progressive-picture" pictureStyle="" class="progressive-content loaded" src={author.about_image || about.photos?.[0]?.url || author.avatar} alt={about.photos?.[0]?.description || ''} loading="lazy" sizes="800px"/></div></div>}
-    {widget==='textarea'&&about.textarea_left?.tittle&&about.textarea_right?.tittle&&<div class="author-content"><div class="author-content-item maxim"><div class="author-content-item-tips">{about.textarea_left.tittle}</div><span class="maxim-title"><span style="opacity:.6;margin-bottom:8px">{about.textarea_left.textarea_up}</span><span>{about.textarea_left.textarea_down}</span></span></div><div class="author-content-item buff"><div class="card-content"><div class="author-content-item-tips">{about.textarea_right.tittle}</div><span class="buff-title"><span style="opacity:.6;margin-bottom:8px">{about.textarea_right.textarea_up}</span><span>{about.textarea_right.textarea_down}</span></span></div></div></div>}
-    {widget==='hobby'&&<div class="author-content">{(about.hobbies||[]).map(hobby=><div class={`author-content-item ${hobby.class||''}`} style={background(hobby.bg_url)}><div class="card-content"><div class="author-content-item-tips">{hobby.tips}</div><span class="author-content-item-title">{hobby.title}</span><div class="content-bottom"><div class="icon-group"><div class="loading-bar" role="presentation" aria-hidden="true" style={about.hobby?.loading_bar?{'--hobby-image':`url(${JSON.stringify(about.hobby.loading_bar)})`}:undefined}></div></div><div class="tips">{hobby.uid}</div></div>{hobby.url&&<div class="banner-button-group"><a class="banner-button" href={hobby.url} target="_blank" rel="noopener nofollow"><i class="icon-circle-arrow-up-right-1"></i><span class="banner-button-text">{tr('ui_more_information')}</span></a></div>}</div></div>)}</div>}
-    {widget==='like-music'&&<><div class="author-content"><div class="author-content-item like-technology" style={background(about.like?.bg)}><div class="card-content"><div class="author-content-item-tips">{about.like?.tips}</div><span class="author-content-item-title">{about.like?.title}</span><div class="content-bottom"><div class="tips">{about.like?.bottom}</div></div></div></div><div class="author-content-item like-music" style={background(about.music?.bg)}><div class="card-content"><div class="author-content-item-tips">{about.music?.tips}</div><span class="author-content-item-title">{about.music?.title}</span><div class="content-bottom"><div class="tips">{lang.startsWith('zh')?`跟 ${config.title} 一起欣赏更多音乐`:`Enjoy more music with ${config.title}`}</div></div></div></div></div>{about.music?.link&&<div class="banner-button-group"><a class="banner-button" href={about.music.link} target="_blank" rel="noopener nofollow external"><i class="icon-circle-arrow-up-right-1"></i><span class="banner-button-text">{tr('ui_more_recommendations')}</span></a></div>}</>}
-    {widget==='statistics-map'&&<div class="author-content"><div class="about-statistic author-content-item" style="background-color:#D9AFD9;background-image:linear-gradient(0deg,#D9AFD9 0%,#97D9E1 100%);"><div class="card-content"><div class="author-content-item-tips">{tr('ui_data')}</div><span class="author-content-item-title">{tr('ui_visitor_statistics')}</span><div id="statistic" data-stat-api={config.extra.site.analytics?.stat_api} data-stat-labels={JSON.stringify(statsLabels)}></div>{archiveLink && <div class="banner-button-group"><a class="banner-button" href={archiveLink}><i class="icon-circle-arrow-up-right-1"></i><span class="banner-button-text">{tr('ui_article_archive')}</span></a></div>}</div></div>
-      <div class="author-content-item-group column mapAndInfo"><div class="author-content-item map single"><span class="map-title">{tr('ui_based_in')} <b>{about.map?.StrengthenTitle}</b></span>{about.map?.background&&<picture class="map-img progressive-picture"><img class="progressive-content loaded" src={about.map.background} alt="" data-light-map={about.map.background} data-dark-map={about.map.backgroundDark || about.map.background} loading="lazy" /></picture>}</div>{about.map?.authorInfo&&<div class="author-content-item selfInfo single">{about.map.authorInfo.map(info=><div><span class="selfInfo-title">{info.authorInfoTitle}</span><span class="selfInfo-content" style={{color:info.authorInfoColor}}>{info.authorInfoContent}</span></div>)}</div>}</div>
+    {widget === 'hello-about' && about.hello?.trim() && <div class="hello-about"><div class="cursor"></div><div class="shapes"><div class="shape shape-1"></div><div class="shape shape-2"></div><div class="shape shape-3"></div></div><div class="content"><h1>{about.hello}</h1></div></div>}
+    {widget === 'author-career' && (skills.length > 0 || hasCareer) && <div class="author-content">
+      {skills.length > 0 && <div class="author-content-item skills">
+        <div class="card-content">
+          {showSkillWall && <div class="author-content-item-tips">{tr('ui_skills')}</div>}
+          <span class="author-content-item-title">{tr(showSkillWall ? 'ui_productivity_and_creativity' : 'ui_skills')}</span>
+          <div class="skills-style-group">
+            {showSkillWall && <div class="tags-group-all" aria-hidden="true">
+              <div class="tags-group-wrapper">
+                {skillPairs.map(pair => <div class="tags-group-icon-pair">
+                  {pair.map(item => <div class="tags-group-icon" style={{background: item.bg_color}}>
+                    <SkillIcon item={item} sprite={data.skill?.svg_sprite}/>
+                  </div>)}
+                </div>)}
+              </div>
+            </div>}
+            <div class="skills-list">
+              {skills.map(item => <div class="skill-info">
+                {(item.logo || item.icon || item.svg_symbol_id || item.bg_color) && <div class="skill-icon" style={{background: item.bg_color}}>
+                  <SkillIcon item={item} sprite={data.skill?.svg_sprite}/>
+                </div>}
+                <div class="skill-name">{item.name}</div>
+              </div>)}
+            </div>
+          </div>
+        </div>
+      </div>}
+      {hasCareer && <div class="author-content-item careers">
+        <div class="card-content">
+          <div class="author-content-item-tips">{tr('ui_career')}</div>
+          {about.careers?.title && <span class="author-content-item-title">{about.careers.title}</span>}
+          {occupations.length > 0 && <div class="careers-group">
+            {occupations.map(tag => <div class="careers-item">
+              <div class="circle" style={{background:tag.background}}></div>
+              <div class="name">{tag.occupation}</div>
+            </div>)}
+          </div>}
+          {about.careers?.bg && <ResponsiveImage site={site} pictureClass="author-content-img progressive-picture"
+            pictureStyle="" class="progressive-content loaded" src={about.careers.bg} alt={tr('ui_career')} loading="lazy" sizes="800px"/>}
+        </div>
+      </div>}
+    </div>}
+    {widget === 'personalities-photo' && (personality || photoUrl) && <div class="author-content">
+      {personality && <div class="author-content-item personalities">
+        <div class="author-content-item-tips">{tr('ui_personality')}</div>
+        <span class="author-content-item-title">{personalityName}</span>
+        <div class="title2" style={{color:mbtiColor}}>{mbti.toUpperCase()}</div>
+        {personalityImage && <div class="image"><img src={personalityImage} style="transform:rotateY(180deg)" alt="" loading="lazy"/></div>}
+        <div class="post-tips">
+          {!chinese && <>{tr('ui_learn_more_about')} <a href={personalityUrl} target="_blank" rel="noopener nofollow">{personalityName}</a>{' '}</>}
+          {tr('ui_on')} <a href="https://www.16personalities.com/" rel="noopener nofollow" target="_blank">16Personalities</a>
+          {chinese && <>{' '}{tr('ui_learn_more_about')} <a href={personalityUrl} target="_blank" rel="noopener nofollow">{personalityName}</a></>}
+        </div>
+      </div>}
+      {photoUrl && <div class="author-content-item myphoto">
+        <ResponsiveImage site={site} pictureClass="progressive-picture" pictureStyle="" class="progressive-content loaded" src={photoUrl} alt={author.about_image ? '' : photo?.description || ''} loading="lazy" sizes="800px"/>
+      </div>}
+    </div>}
+    {widget === 'textarea' && textCards.length > 0 && <div class="author-content">
+      {textCards.map(({ style, text }) => <div class:list={['author-content-item', style]}>
+        <div class="card-content">
+          {text?.tittle && <div class="author-content-item-tips">{text.tittle}</div>}
+          <span class={style + '-title'}>
+            {text?.textarea_up && <span style="opacity:.6;margin-bottom:8px">{text.textarea_up}</span>}
+            {text?.textarea_down && <span>{text.textarea_down}</span>}
+          </span>
+        </div>
+      </div>)}
+    </div>}
+    {widget === 'hobby' && hobbies.length > 0 && <div class="author-content hobbies">
+      {hobbies.map(hobby => <div class:list={['author-content-item', hobby.class]} style={background(hobby.bg_url)}>
+        <div class="card-content">
+          {hobby.tips && <div class="author-content-item-tips">{hobby.tips}</div>}
+          {hobby.title && <span class="author-content-item-title">{hobby.title}</span>}
+          {(about.hobby?.loading_bar || hobby.uid) && <div class="content-bottom">
+            {about.hobby?.loading_bar && <div class="icon-group">
+              <div class="loading-bar" aria-hidden="true" style={{'--hobby-image': `url(${JSON.stringify(about.hobby.loading_bar)})`}}></div>
+            </div>}
+            {hobby.uid && <div class="tips">{hobby.uid}</div>}
+          </div>}
+          {hobby.url && <div class="banner-button-group">
+            <a class="banner-button" href={hobby.url} target="_blank" rel="noopener nofollow">
+              <i class="icon-circle-arrow-up-right-1"></i><span class="banner-button-text">{tr('ui_more_information')}</span>
+            </a>
+          </div>}
+        </div>
+      </div>)}
+    </div>}
+    {widget === 'like-music' && preferences.length > 0 && <div class="author-content">
+      {preferences.map(({ style, card }) => <div class:list={['author-content-item', style, { 'text-preference': !card?.bg }]} style={background(card?.bg)}>
+        <div class="card-content">
+          {card?.tips && <div class="author-content-item-tips">{card.tips}</div>}
+          {card?.title && <span class="author-content-item-title">{card.title}</span>}
+          {card?.bottom && <div class="content-bottom"><div class="tips">{card.bottom}</div></div>}
+          {card?.link && <div class="banner-button-group">
+            <a class="banner-button" href={card.link} target="_blank" rel="noopener nofollow external">
+              <i class="icon-circle-arrow-up-right-1"></i><span class="banner-button-text">{tr('ui_more_recommendations')}</span>
+            </a>
+          </div>}
+        </div>
+      </div>)}
+    </div>}
+    {widget === 'statistics-map' && (statsApi || hasLocation) && <div class="author-content">
+      {statsApi && <div class="about-statistic author-content-item" style="background:linear-gradient(0deg,#D9AFD9 0%,#97D9E1 100%)">
+        <div class="card-content">
+          <div class="author-content-item-tips">{tr('ui_data')}</div>
+          <span class="author-content-item-title">{tr('ui_visitor_statistics')}</span>
+          <div id="statistic" data-stat-api={statsApi} data-stat-labels={JSON.stringify(statsLabels)}></div>
+          {archiveLink && <div class="banner-button-group">
+            <a class="banner-button" href={archiveLink}><i class="icon-circle-arrow-up-right-1"></i>
+              <span class="banner-button-text">{tr('ui_article_archive')}</span>
+            </a>
+          </div>}
+        </div>
+      </div>}
+      {hasLocation && <div class="author-content-item-group column mapAndInfo">
+        {hasMap && <div class="author-content-item map single">
+          {map?.StrengthenTitle && <span class="map-title">{tr('ui_based_in')} <b>{map.StrengthenTitle}</b></span>}
+          {mapImage && <picture class="map-img progressive-picture">
+            <img class="progressive-content loaded" src={mapImage} alt="" data-light-map={mapImage} data-dark-map={map?.backgroundDark || mapImage} loading="lazy" />
+          </picture>}
+        </div>}
+        {personalInfo.length > 0 && <div class="author-content-item selfInfo single">
+          {personalInfo.map(info => <div>
+            <span class="selfInfo-title">{info.authorInfoTitle}</span>
+            <span class="selfInfo-content" style={{color:info.authorInfoColor}}>{info.authorInfoContent}</span>
+          </div>)}
+        </div>}
+      </div>}
     </div>}
     {widget==='about-reward'&&<Reward site={site} config={config} lang={lang}/>}
   </>)}
-  <div class="author-content" id="about-content"><div class="create-site-post author-content-item single" set:html={doc?.html || ''}/></div>
+  {doc?.html?.trim() && <div class="author-content" id="about-content"><div class="create-site-post author-content-item single" set:html={doc.html}/></div>}
   {!(about.widget_list||[]).includes('about-reward')&&<Reward site={site} config={config} lang={lang}/>}
 </div></div></main>
 <script is:inline data-astro-rerun>
@@ -101,6 +249,25 @@ const statsLabels = lang.startsWith('zh') ? {today_uv:'今日人数',today_pv:'�
 })();
 </script>
 <style is:global>
+  #about-page .author-content > :only-child { width: 100%; }
+  #about-page .author-content-item { overflow-wrap: anywhere; }
+  #about-page :is(.maxim, .buff, .text-preference, .careers:not(:has(.author-content-img)), .hobbies .author-content-item) > .card-content {
+    position: relative;
+    height: auto;
+    padding: 0;
+  }
+  #about-page .author-content-item.buff { height: auto; min-height: 10rem; }
+  #about-page :is(.hobbies, .text-preference) .banner-button-group { position: static; margin-top: 1rem; }
+  #about-page :is(.hobbies, .text-preference) .content-bottom { position: static; }
+  #about-page .author-content-item.text-preference { min-height: auto; height: auto; }
+  #about-page .author-content-item.careers:not(:has(.author-content-img)),
+  #about-page .author-content-item.personalities:not(:has(.image)),
+  #about-page .author-content-item.map:not(:has(.map-img)) { min-height: auto; height: auto; }
+  #about-page .personalities .post-tips { position: static; margin-top: 1rem; }
+  #about-page .author-content-item.map:only-child { margin-bottom: 0; }
+  #about-page .author-content-item.map:not(:has(.map-img)) .map-title { position: static; background: none; padding: 0; }
+  #about-page .hobbies { flex-wrap: wrap; gap: 1rem; }
+  #about-page .hobbies > .author-content-item { flex: 1 1 18rem; min-width: 0; }
   .author-bio { max-width: 44rem; margin: 0 auto 1.5rem; text-align: center; overflow-wrap: anywhere; }
   #about-page .progressive-content.loaded{opacity:1;position:static;width:100%;height:100%;object-fit:cover}
   .hello-about{margin:20px auto 0;width:100%;border-radius:24px;background:var(--wjx-card-bg);border:var(--style-border-always);box-shadow:var(--wjx-shadow-border);position:relative;overflow:hidden;user-select:none}
@@ -115,7 +282,7 @@ const statsLabels = lang.startsWith('zh') ? {today_uv:'今日人数',today_pv:'�
   .hello-about .cursor{position:absolute;background:#2128bd;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;pointer-events:none;z-index:3;transform:translate(721px,180px)}
   .author-content-item.map{min-height:160px;max-height:400px;position:relative;overflow:hidden;margin-bottom:.5rem;height:60%;background-size:100%;transition:1s ease-in-out}
   .author-content-item.map .map-title{position:absolute;bottom:0;left:0;width:100%;background:var(--wjx-maskbg);padding:.5rem 2rem;backdrop-filter:saturate(180%) blur(20px);transition:1s ease-in-out;font-size:20px;border-radius:0 0 1rem 1rem;z-index:1}
-  .author-content-item.map:hover .map-title{bottom:-100%}.author-content-item.map .map-title b{color:var(--wjx-fontcolor)}
+  .author-content-item.map:has(.map-img):hover .map-title{bottom:-100%}.author-content-item.map .map-title b{color:var(--wjx-fontcolor)}
   .map-img{position:absolute;width:100%;height:100%;top:0;left:0;object-fit:cover;z-index:0}.map-img:hover{width:120%;height:120%;transition:4s ease-in-out}
   .loading-bar[style]::after{content:"";position:absolute;top:500px;left:0;filter:drop-shadow(0 -500px 0 #ece5d8);width:500px;height:62.5px;background:var(--hobby-image) no-repeat left 100%;background-size:500px 62.5px;background-position-x:0}
   @media(prefers-reduced-motion:reduce){.hello-about .shape{transition:none}}

@@ -4,6 +4,7 @@ import { filenameInfo } from './article-paths';
 import type { ArticleReference, Document, ReferenceIndex, Site } from './types';
 import { safePathSegment } from './content-paths';
 import { slugify } from './slugify';
+import { imagePath } from './site-config';
 
 export function hasMathMarkup(document: Document) {
   return document.hasMath ?? /(?:\$[^$]+\$|\\\(|\\\[|class=["'][^"']*\b(?:math|katex)\b)/.test(document.body);
@@ -144,7 +145,12 @@ export function readingMinutes(doc: Document): number {
 }
 
 export function cover(doc: Document, site: Site, fallback = true): string {
-  const value = doc.extra.cover || doc.extra.global_cover || (fallback ? site.config.extra?.site?.default_cover : '') || '';
+  const extra = site.config.extra;
+  const defaultCover = extra?.locale?.[doc.lang]?.site?.default_cover
+    ?? site.config.languages?.[doc.lang]?.extra?.site?.default_cover
+    ?? extra?.site?.default_cover;
+  const value = imagePath(doc.extra.cover) || imagePath(doc.extra.global_cover)
+    || (fallback ? imagePath(defaultCover) || '/img/default-cover.svg' : '');
   return /^(https?:|\/)/.test(value) ? value : value ? doc.url + value : '';
 }
 export function topicStatistics(items: Document[]) {

@@ -143,8 +143,8 @@ export async function checkBrowser(options = demo) {
         const trigger = '#nav-console button';
         const dialog = 'dialog#console';
         const closeButton = dialog + ' .close-btn';
-        assert.equal(await page.$eval('#twikoo_visitors', element => element.textContent), '—');
-        assert.equal(await page.$('#twikoo_visitors .fa-spin'), null);
+        assert.equal(await page.$('#twikoo_visitors'), null);
+        assert.equal(await page.$('.post-meta-wechat'), null);
         await page.focus(trigger);
         await page.keyboard.press('Enter');
         await page.waitForSelector(dialog + ':modal');
@@ -185,7 +185,7 @@ export async function checkBrowser(options = demo) {
           return {defaults, pressed, search};
         });
         assert.deepEqual(shortcuts, {defaults: [true, true, true, false], pressed: 'false', search: 's'});
-        console.log('PASS: keyboard dashboard entry, focus wrap and return; missing article views render a static placeholder.');
+        console.log('PASS: keyboard dashboard entry, focus wrap and return, and no view count without a source.');
       }
       if (options === demo && ['home', 'chinese'].includes(name)) {
         const prefix = name === 'chinese' ? '/zh-CN' : '';

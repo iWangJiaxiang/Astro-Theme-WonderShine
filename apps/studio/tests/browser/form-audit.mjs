@@ -1,4 +1,4 @@
-import { acceptStudioConfirmations } from './studio-prompts.mjs';
+import { acceptStudioConfirmations, discardEditorChangesAndLeave } from './studio-prompts.mjs';
 import { checkWithCleanup } from '../check-with-cleanup.mjs';
 import assert from 'node:assert/strict';
 import { prepareUxVariants, captureUxVariants } from './ux-variants.mjs';
@@ -303,7 +303,7 @@ async function auditForms() {
   }
   await click(newLabel);
   if (kind === '文章') {
-    await page.waitForSelector('.title-field input', { visible: true });
+    await page.waitForSelector('.title-field textarea', { visible: true });
     await capture('create-article');
     await page.locator('.editor-aside [data-section="classify"]').click();
     await page.locator('button[name="article-collection"]').click();
@@ -322,13 +322,14 @@ async function auditForms() {
  }
  await click('文章');
  await click('新建文章');
- await page.waitForSelector('.title-field input', { visible: true });
- await page.type('.title-field input', '新文章发布时间');
+ await page.waitForSelector('.title-field textarea', { visible: true });
+ await page.type('.title-field textarea', '新文章发布时间');
  await page.type('input[name="slug"]', 'publication-audit');
  await page.waitForSelector('.metadata-card input[name="date-time"]');
  if(!await page.$eval('.metadata-card input[name="date-time"]',e=>e.value))throw new Error('New articles need a complete publication timestamp');
  await capture('new-article-editor',{expand:true});
  await click('动态');
+ await discardEditorChangesAndLeave(page);
  await page.waitForSelector('.thread-library .thread-composer textarea', { visible: true });
  await capture('threads', { expand: true });
  const saveThread = '.thread-composer .save-button-main';
@@ -363,7 +364,11 @@ async function auditForms() {
  await click('移除时间');await page.waitForSelector('.thread-date-trigger.date-missing');
  await click('详情');await page.waitForSelector('.thread-detail-page');await capture('thread-detail');await click('编辑动态');await page.waitForSelector('.thread-editor');await capture('thread-editor',{expand:true});
  await click('话题管理');await page.waitForFunction(() => document.querySelector('.page-heading h1')?.textContent === '话题管理');await capture('topics');await click('新建话题');await page.waitForSelector('.editor-page');await capture('topic-editor',{expand:true});
- await click('文章');await page.waitForSelector('.content-row[data-path="content/articles/welcome/index.md"]');await page.click('.content-row[data-path="content/articles/welcome/index.md"]');await page.waitForSelector('.markdown-source');await capture('article-editor',{expand:true});
+ await click('文章');
+ await discardEditorChangesAndLeave(page);
+ await page.locator('.content-row[data-path="content/articles/welcome/index.md"]').click();
+ await page.waitForSelector('.markdown-source');
+ await capture('article-editor', { expand: true });
  const originalMarkdown = await page.$eval('.markdown-source', field => field.value);
  await click('预览');
  await page.waitForSelector('.markdown-preview');
@@ -409,9 +414,9 @@ async function auditForms() {
  await click('页面');
  await page.locator('.content-row[data-path="content/pages/privacy.md"]').click();
  await page.waitForSelector('.markdown-source');
- await capture('page-body');
- await click('页面设置');
- await page.waitForSelector('.template-intro');
+ await page.waitForFunction(() => document.querySelector('.editor-hint')?.innerText.includes('没有独立的模板配置'));
+ assert.equal(await page.$('.page-editor-tabs'), null, 'Plain pages should not offer an empty settings tab');
+ assert.equal(await page.$('.embedded-settings'), null);
  await capture('page-without-settings');
  for(const layout of ['about','equipment','friends','music','wechat','archives','subscribe']){
   console.log('Opening page template', layout);
@@ -426,6 +431,10 @@ async function auditForms() {
   });
   await page.locator(pageRow).click();
   await page.waitForSelector('.page-editor-tabs');
+  if (layout === 'about') {
+   await page.waitForSelector('.markdown-source', { visible: true });
+   await capture('page-body');
+  }
   await click('页面设置');
   await page.waitForSelector('.embedded-settings .settings-grid');
   const groups = pageProfile(layout).groups;

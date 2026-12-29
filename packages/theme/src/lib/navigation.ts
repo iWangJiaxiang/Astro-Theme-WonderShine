@@ -13,6 +13,7 @@ export function navigationMenus(
   configured: NavigationMenu[],
   activityDefaults: NavigationMenu[],
   languages: string[] = [],
+  localize?: (href: string) => string,
 ): NavigationMenu[] {
   const route = (href = '') => {
     if (!href.startsWith('/') || href.startsWith('//')) return href;
@@ -27,7 +28,10 @@ export function navigationMenus(
   };
   const destinations = new Set<string>();
   const visit = (menus: NavigationMenu[]) => menus.forEach(menu => {
-    if (menu.href) destinations.add(route(menu.href));
+    if (menu.href) {
+      destinations.add(route(menu.href));
+      if (localize) destinations.add(route(localize(menu.href)));
+    }
     if (menu.menus) visit(menu.menus);
   });
   visit(configured);

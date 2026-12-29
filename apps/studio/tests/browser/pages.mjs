@@ -5,11 +5,12 @@ import { openImagePicker } from './image-picker.mjs';
 import { revealField } from './controls.mjs';
 
 export async function checkPageManagement({ page, base, screenshots, click, heading, fill, delayNextDocumentSave }) {
-  const openPage = async path => {
+  const openPage = async (path, { settings = true } = {}) => {
     await click('页面'); await heading('页面');
     await page.waitForSelector(`.content-row[data-path="${path}"]`);
     assert.equal(await page.$$eval('.content-library .content-row', rows => rows.some(row => row.innerText.includes('_index.md'))), false);
     await page.click(`.content-row[data-path="${path}"]`);
+    if (!settings) return;
     await page.waitForSelector('.page-editor-tabs');
     await click('页面设置');
   };
@@ -148,10 +149,11 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   await openPage('content/pages/archives.md');
   await page.waitForSelector('.embedded-settings .settings-grid');
   assert.ok(await page.$('[name="extra.sidebar.widgets.indexWidget.0.widget"]'));
-  await openPage('content/pages/privacy.md');
-  await page.waitForFunction(() => document.querySelector('.template-intro')?.innerText.includes('没有独立的模板配置'));
+  await openPage('content/pages/privacy.md', { settings: false });
+  await page.waitForFunction(() => document.querySelector('.editor-hint')?.innerText.includes('没有独立的模板配置'));
+  assert.equal(await page.$('.page-editor-tabs'), null, 'A plain page does not offer an empty settings tab');
   assert.equal(await page.$('.embedded-settings'), null);
-  assert.equal(await page.$('.save-button-toggle'), null, 'Pages without settings have no save action on this tab');
+  await checkSaveOwner('editor');
 
   await openPage('content/pages/friends.md');
   await page.waitForSelector('.embedded-settings .settings-grid');

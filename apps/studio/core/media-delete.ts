@@ -17,7 +17,8 @@ async function repositoryReferences(repository: Repository) {
   const settings = parse(config.text);
   const { languages } = threadLanguages(settings);
   for (const suffix of ['', ...languages.map((language) => '.' + language)]) {
-    for (const path of ['data' + suffix + '.toml', 'public/data/friends' + suffix + '.json']) {
+    const friends = '/data/friends' + suffix + '.json';
+    for (const path of ['data' + suffix + '.toml', 'public' + friends, 'static' + friends]) {
       const source = await repository.read(path);
       if (source) sources.push(source);
     }

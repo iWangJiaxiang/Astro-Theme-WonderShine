@@ -4,6 +4,7 @@ import { lstatSync } from 'node:fs';
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { trackingScript } from './tracking-script';
+import { sitePageUrl } from './locale';
 import { siteTimeZone } from './date-display';
 import { buildReferenceIndex, isPublic } from './queries';
 import { themePath } from './theme-paths';
@@ -14,7 +15,7 @@ import { readDocumentHeader } from './document-header';
 import { renderMarkdown, type MarkdownContext } from './markdown';
 import { slugify } from './slugify';
 import { canonicalPath, safePathSegment, stripDatePrefix } from './content-paths';
-import { mergeData, normalizeLayout, paginationSize } from './site-config';
+import { localeConfig, mergeData, normalizeLayout, paginationSize } from './site-config';
 export { mergeData, localeConfig, normalizeLayout, paginationSize } from './site-config';
 import { collectionDirectorySegments, type CollectionSections } from './collection-paths';
 import type { ContentAsset, DataRecord, Document, Site } from './types';
@@ -144,7 +145,16 @@ export async function siteSettings(root: string) {
   const data = await readToml(path.join(root, 'data.toml'), true);
   const localizedData: Record<string, DataRecord> = {};
   for (const lang of languages) localizedData[lang] = lang === defaultLanguage ? data : mergeData(data, await readToml(path.join(root, `data.${lang}.toml`), true));
-  return { root, config, data, localizedData, languages, defaultLanguage };
+  // Published readers have no source directory. Capture available artwork with the settings.
+  const personalityImages: Record<string, string> = {};
+  for (const language of languages) {
+    const author = localeConfig({ config }, language).extra?.site?.author;
+    const mbti = String(author?.mbti ?? '').toLowerCase();
+    if (!/^[ie][ns][tf][jp]$/.test(mbti)) continue;
+    const image = `/img/mbti/${mbti}.svg`;
+    if (hasStaticFile(root, image)) personalityImages[language] = image;
+  }
+  return { root, config, data, localizedData, languages, defaultLanguage, personalityImages };
 }
 
 /** One read of the source tree provides both asset ownership and the inputs to Markdown. */
@@ -311,6 +321,7 @@ export function renderSite(index: SiteIndex, renderBody: RenderBody = renderMark
     const referencedSources = publicSources.has(doc.relativePath) ? new Set<string>() : undefined;
     const rendered = renderBody(doc.body, {
       root, document: doc, config, documentsBySource: bySource, insertAnchorLinks: anchorLinks, referencedSources,
+      wechatPage: doc.body.includes('subscribe_list') ? sitePageUrl(site, doc.lang, 'wechat') : undefined,
     });
     Object.assign(doc, rendered);
     for (const target of referencedSources || []) {

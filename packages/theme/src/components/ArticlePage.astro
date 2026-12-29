@@ -7,7 +7,7 @@ import Comments from './Comments.astro';
 import TopicLinks from './TopicLinks.astro';
 import ArticleCopyright from './article/ArticleCopyright.astro';
 import CitingThreads from './article/CitingThreads.astro';
-import { abstractMode } from './shell/config';
+import { abstractMode, showArticleSummary } from './shell/config';
 import { articleNeighbors, cover, relatedArticles } from '../lib/queries';
 import { localeHome, localizeConfig, t } from '../lib/locale';
 import type {Site,Document} from '../lib/types';
@@ -18,7 +18,7 @@ const { older, newer } = articleNeighbors(site, doc);
 const quantity = config.extra.post.recommendQuantity;
 const related = relatedArticles(site, doc, quantity === 'two' ? 2 : quantity === 'six' ? 6 : 0);
 const abstract = config.extra.post.abstract;
-const summary = doc.extra.abstract || doc.description || tr('summary_empty');
+const summary = String(doc.extra.abstract || '').trim() || doc.description || tr('summary_empty');
 const mode = abstractMode(abstract?.mode);
 const tianli = mode === 'tianli';
 const localName = abstract?.gpt_name && abstract.gpt_name !== '本地' ? abstract.gpt_name : tr('summary_local');
@@ -33,7 +33,7 @@ const summaryLabels = ['intro', 'related', 'recent', 'none'];
 if (tianli) summaryLabels.push('tianli_intro', 'confirm', 'loading', 'failed');
 ---
 <main class={`layout ${config.extra.sidebar.location}`} id="content-inner"><div id="post">
-  {abstract?.enable && (
+  {showArticleSummary(abstract, doc) && (
     <div id="abstract-container" data-home={localeHome(lang, site)} data-local-name={localName}
       data-labels={JSON.stringify(Object.fromEntries(summaryLabels.map(key => [key, tr('summary_' + key)])))}>
       <div class="abstract-title">

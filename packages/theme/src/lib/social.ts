@@ -19,11 +19,38 @@ export type SocialLink = {
 export type SocialDirectory = {
   links: SocialLink[];
   labels?: Record<string, string>;
+  legacy_profile_languages?: string[];
+  imported_geo?: string[];
 } & Record<SocialPosition, string[]>;
 
 export function socialDirectory(config: DataRecord): SocialDirectory | undefined {
   const directory = config.extra?.social;
   if (Array.isArray(directory?.links)) return directory;
+}
+
+export function hasLocalProfiles(config: DataRecord, language: string) {
+  const directory = socialDirectory(config);
+  // Older migrations left retired profiles on disk. Only opt in at the first migration.
+  if (directory && !directory.legacy_profile_languages?.includes(language)) return false;
+  const profiles = config.extra?.locale?.[language]?.site?.author?.same_as
+    ?? config.languages?.[language]?.extra?.site?.author?.same_as;
+  return Array.isArray(profiles);
+}
+
+export function geoSelection(config: DataRecord, language: string) {
+  const directory = socialDirectory(config);
+  if (!directory) return { directory, includeProfiles: true };
+  const anonymous = typeof config.author !== 'string' || !config.author.trim();
+  if ((!anonymous && !hasLocalProfiles(config, language)) || !Array.isArray(directory.imported_geo)) {
+    return { directory, includeProfiles: false };
+  }
+  // Only links preselected from the global byline are replaced by the translated byline.
+  // Links explicitly added to GEO are independent of author identity.
+  const imported = new Set(directory.imported_geo);
+  const selected = Array.isArray(directory.geo) ? directory.geo : [];
+  const geo = selected.filter(id => !imported.has(id));
+  const includeProfiles = selected.length > geo.length || (!imported.size && !selected.length);
+  return { directory: { ...directory, geo }, includeProfiles };
 }
 
 export function legacyPosition(extra: DataRecord | undefined, position: WebPosition) {

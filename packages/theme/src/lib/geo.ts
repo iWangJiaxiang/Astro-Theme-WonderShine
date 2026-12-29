@@ -10,7 +10,7 @@ import { canIndex } from './robots';
 import { pageRoutes } from './route-index';
 import { archiveRoot, type Route } from './routes';
 import { authorBio, indexableLink, pageMetadata, siteAuthor, siteDescription } from './seo';
-import { orderedSocialLinks, socialDirectory, socialProfileUrl } from './social';
+import { geoSelection, orderedSocialLinks, socialProfileUrl } from './social';
 import type { DataRecord, Document, Site } from './types';
 
 interface Entry {
@@ -127,14 +127,14 @@ export function geoFiles(site: Site): Map<string, string> {
     const description = siteDescription(site, lang, config);
     if (description) intro.push('> ' + markdownText(description));
     const author = siteAuthor(site, lang, config);
-    const directory = socialDirectory(config);
+    const { directory, includeProfiles } = geoSelection(config, lang);
     const showSocial = config.extra.geo?.show_social_links;
     const socialLinks = new Map<string, string>();
     if (author) {
       const name = author.alternateName ? author.name + ' (' + author.alternateName + ')' : author.name;
       const identity = author.url ? link(name, author.url) : markdownText(name);
       const byline = [translate('geo_author'), identity];
-      if (!directory && showSocial === undefined) {
+      if (includeProfiles && showSocial === undefined) {
         for (const url of author.sameAs ?? []) byline.push(link(new URL(url).hostname, url));
       }
       intro.push(byline.join(' '));
@@ -148,7 +148,7 @@ export function geoFiles(site: Site): Map<string, string> {
         if (!url || !indexableLink(site, url) || socialLinks.has(url.href)) continue;
         socialLinks.set(url.href, item.name.trim() || url.hostname);
       }
-      if (!directory) {
+      if (includeProfiles) {
         for (const url of author?.sameAs ?? []) socialLinks.set(url, new URL(url).hostname);
       }
       if (socialLinks.size) {

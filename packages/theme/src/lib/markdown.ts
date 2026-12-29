@@ -14,6 +14,7 @@ import type { DataRecord, Document, TocEntry } from './types';
 
 export interface MarkdownContext {
   root?: string;
+  wechatPage?: string;
   document: Pick<Document, 'path' | 'relativePath' | 'lang' | 'layout'>;
   config: DataRecord;
   documentsBySource: Map<string, Pick<Document, 'path'>>;

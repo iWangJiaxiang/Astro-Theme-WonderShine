@@ -24,6 +24,23 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
   const [open, setOpen] = useState(false), [error, setError] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const trigger = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    function saveShortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return;
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+      const button = saveButton.current;
+      if (!button?.parentElement?.getClientRects().length) return;
+      // Follow the visible save action, including its validation and confirmation flow.
+      // An open dialog owns its own input, not the page behind it.
+      if (button.closest('[inert], [hidden]') || document.querySelector('dialog[open], [aria-modal="true"]')) return;
+      event.preventDefault();
+      if (event.repeat || !dirty || open || button.disabled || button.hidden) return;
+      button.click();
+    }
+    document.addEventListener('keydown', saveShortcut, true);
+    return () => document.removeEventListener('keydown', saveShortcut, true);
+  }, [dirty, open]);
   const id = useId();
   const context = saveContext.value;
   const choices: SaveMode[] = ['local', 'branch'];
@@ -93,6 +110,8 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
       tone="primary"
       type="button"
       className="primary save-button-main"
+      ref={saveButton}
+      aria-keyshortcuts="Control+s Meta+s"
       aria-label={busy ? undefined : label}
       data-compact-label={label && !busy ? t(saveModeLabel[mode]) : undefined}
       hidden={hideSave}

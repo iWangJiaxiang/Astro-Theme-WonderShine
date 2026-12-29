@@ -11,6 +11,7 @@ type Props = {
   hint?: string;
   createOption?: (title: string) => Promise<Choice>;
   createHint?: string;
+  unsavedValues?: string[];
   compact?: boolean | 'toolbar';
   inlineAction?: boolean;
   icon?: string;

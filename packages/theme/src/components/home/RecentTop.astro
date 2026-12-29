@@ -1,7 +1,10 @@
 ---
+import SkillIcon from '../special/SkillIcon.astro';
+import type { Skill } from '../special/types';
 import ResponsiveImage from '../ResponsiveImage.astro';
 import {cover} from '../../lib/queries';
-import {archiveUrl,localizeConfig,localizeData,localizeUrl,t} from '../../lib/locale';
+import {archiveUrl,localizeConfig,localizeData,localizeUrl,sitePageUrl,t} from '../../lib/locale';
+import { siteBanner } from '../../lib/escape-html';
 import { pageRoutes } from '../../lib/route-index';
 import type {Site} from '../../lib/types';
 import {homeRecommendations} from './data';
@@ -11,7 +14,19 @@ const {site,lang}=Astro.props;
 const config=localizeConfig(site,lang),data=localizeData(site,lang),top=config.extra.top;
 const url=(path:string)=>localizeUrl(path,lang,site),tr=(key:string)=>t(key,lang,site);
 const left=top.banner_left;
-const skills=data.skill?.items||[];
+const generated = siteBanner(config.title || '', config.description || '');
+const original = siteBanner(site.config.title || '', site.config.description || '');
+function bannerText(key: keyof typeof generated) {
+  const translated = site.config.extra?.locale?.[lang]?.top?.banner_left?.[key]
+    ?? site.config.languages?.[lang]?.extra?.top?.banner_left?.[key];
+  if (left.follow_site_info && translated === undefined && left[key] === original[key]) return generated[key];
+  return left[key] ?? generated[key];
+}
+const title = bannerText('title_big');
+const subtitle = bannerText('title_small');
+const skills: Skill[] = (data.skill?.items || []).filter((skill: Skill) =>
+  skill.name || skill.logo || skill.icon || skill.svg_symbol_id
+);
 const pairs=Array.from({length:Math.ceil(skills.length/2)},(_,index)=>skills.slice(index*2,index*2+2));
 const configured=left.category_groups||[];
 const paths=new Set(pageRoutes(site).filter(route=>route.lang===lang).map(route=>route.path));
@@ -19,7 +34,7 @@ const groups=configured.filter((group:any)=>!/^\/(tags|categories)\//.test(group
 if(configured.length&&!groups.length){
   for(const group of [
     {title:tr('archive_title'),url:archiveUrl(site,lang),icon:'icon-book'},
-    {title:tr('about'),url:'/about/',icon:'icon-user'},
+    {title:tr('about'),url:sitePageUrl(site,lang,'about'),icon:'icon-user'},
   ]) if(group.url && paths.has(url(group.url))) groups.push(group);
 }
 const {daily,posts,today}=homeRecommendations(site,lang);
@@ -29,11 +44,19 @@ const colorStyle=(group:any)=>({'--group-light-one':group.colors?.light_one,'--g
 <div id="recent-top-post-group"><div id="recent-post-top">
   <div id="bannerGroup">
     <div id="banners">
-      {pairs.length>0&&<div class="tags-group-all" aria-hidden="true"><div class="tags-group-wrapper">{pairs.map(pair=><div class="tags-group-icon-pair">{pair.map((tech:any)=><div class="tags-group-icon" style={{background:tech.bg_color}}>{tech.logo?<img src={tech.logo} alt="" loading="lazy" decoding="async"/>:tech.icon?<i class={tech.icon}/>:tech.svg_symbol_id&&<svg><use href={`${tech.svg_sprite||data.skill.svg_sprite}#${tech.svg_symbol_id}`}/></svg>}</div>)}</div>)}</div></div>}
+      {pairs.length > 0 && <div class="tags-group-all" aria-hidden="true">
+        <div class="tags-group-wrapper">
+          {pairs.map(pair => <div class="tags-group-icon-pair">
+            {pair.map(item => <div class="tags-group-icon" style={{background: item.bg_color}}>
+              <SkillIcon item={item} sprite={data.skill?.svg_sprite}/>
+            </div>)}
+          </div>)}
+        </div>
+      </div>}
       {!skills.length&&config.extra.site.logo&&<img class="banner-logo" src={config.extra.site.logo} alt="" decoding="async"/>}
       <div class="banners-title">
-        {left.title_big&&<div role="heading" aria-level={(top.above?.enable_above??top.above?.enable)?2:1} set:html={left.title_big}/>}
-        {left.title_small&&<div class="banners-title-small" set:html={left.title_small}/>}
+        {title&&<div role="heading" aria-level={(top.above?.enable_above??top.above?.enable)?2:1} set:html={title}/>}
+        {subtitle&&<div class="banners-title-small" set:html={subtitle}/>}
       </div>
     </div>
     {!!groups.length&&<div class="banners-link">{groups.slice(0,2).map((group:any,index:number)=><a class:list={['banners-link-btn',{'blb-top':index===1}]} href={url(group.url)} style={colorStyle(group)}>

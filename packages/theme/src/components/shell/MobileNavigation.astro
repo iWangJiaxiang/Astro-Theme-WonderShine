@@ -1,6 +1,7 @@
 ---
 import { t, localizeConfig, localizeData, localizeUrl } from '../../lib/locale';
 import type { NavigationMenu } from '../../lib/navigation';
+import { articles } from '../../lib/queries';
 import { siteNavigation } from '../../lib/site-navigation';
 import MenuTree from './MenuTree.astro';
 
@@ -98,7 +99,7 @@ for (const group of leftGroups) {
           <button type="button" data-theme-choice={value} aria-pressed="false">{label}</button>)}
       </div>
     </section>
-    {nav.right?.article && <button type="button" class="drawer-random" data-random-article>
+    {nav.right?.article && articles(site, lang).length > 0 && <button type="button" class="drawer-random" data-random-article>
       <i class="icon-dice" aria-hidden="true"/>{tr('random_article')}<span aria-hidden="true">›</span>
     </button>}
   </>}

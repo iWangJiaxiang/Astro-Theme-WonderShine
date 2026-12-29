@@ -89,7 +89,7 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 .editor-page > .page-heading .path-label { margin-top: 8px; }
 .editor-page > .localized-context { margin-bottom: 14px; }
 .writing-card > .field { margin: 18px 20px; }
-.title-field input { font-size: 19px; }
+.title-field textarea { font-size: 19px; }
 .metadata-card { padding: clamp(12px, 2vw, 18px); gap: 10px; }
 .metadata-card .date-field { grid-template-columns: minmax(0, 1fr); }
 .metadata-card .date-field > :nth-child(n) { grid-column: 1; grid-row: auto; }
@@ -469,6 +469,21 @@ html:has(.studio-save-bar[data-active]) { scroll-padding-bottom: calc(var(--tabb
 .guide-publish { scroll-margin-block-start: 80px; }
 .blog-tools strong { display: block; margin-top: 16px; }
 .blog-tools .field { margin-bottom: 8px; }
+.blog-tools [role=status] { overflow-wrap: anywhere; }
+.menu-order-preview { min-width: 0; overflow-wrap: anywhere; }
+.menu-order-preview ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 0;
+  margin: 8px 0;
+  list-style-position: inside;
+}
+.menu-order-preview li::marker, .menu-order-preview small {
+  color: var(--studio-muted);
+  font-size: 12px;
+}
+.menu-order-preview small { margin-inline-start: 4px; }
 .guide-deploy .field :is(input, select) { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .guide-page .notice { font-size: 13px; line-height: 1.65; }
 .launch-review { margin-block: 16px; font-size: var(--studio-control); overflow-wrap: anywhere; }

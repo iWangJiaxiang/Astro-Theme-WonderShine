@@ -109,7 +109,7 @@ fn relative(path: &str) -> bool {
 fn managed(path: &str) -> bool {
     static TEXT: LazyLock<regex::Regex> = LazyLock::new(|| {
         regex::Regex::new(
-        r"^(package(-lock)?\.json|config\.toml|data(\.[A-Za-z0-9-]+)?\.toml|public/data/friends(\.[A-Za-z0-9-]+)?\.json|content/(articles|pages|collections|threads|topics)/.+\.md|content/_index(\.[A-Za-z0-9-]+)?\.md)$").unwrap()
+        r"^(package(-lock)?\.json|config\.toml|data(\.[A-Za-z0-9-]+)?\.toml|(public|static)/data/friends(\.[A-Za-z0-9-]+)?\.json|content/(articles|pages|collections|threads|topics)/.+\.md|content/_index(\.[A-Za-z0-9-]+)?\.md)$").unwrap()
     });
     relative(path)
         && ((path.encode_utf16().count() <= 500 && TEXT.is_match(path))

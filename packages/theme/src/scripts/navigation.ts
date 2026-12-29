@@ -21,13 +21,27 @@ const host = window as LegacyWindow;
 
 // Keep programmatic legacy links on the same router as ordinary anchors.
 host.pjax = {loadUrl(url) {if (url) void navigate(url);}, refresh() {}};
+// The footer can wrap across several lines, particularly on short pages.
+function positionReadingTools() {
+  const controls = host.$rightside;
+  if (!controls) return;
+  const fits = document.documentElement.scrollHeight <= innerHeight;
+  const visible = scrollY > 0 || fits;
+  const footerTop = document.getElementById('footer-bar')?.getBoundingClientRect().top ?? innerHeight;
+  controls.classList.toggle('is-visible', visible);
+  controls.classList.toggle('fits-page', fits);
+  controls.style.bottom = footerTop < innerHeight ? Math.max(100, innerHeight - footerTop + 12) + 'px' : '';
+}
+
+const pageSize = new ResizeObserver(positionReadingTools);
+window.addEventListener('resize', positionReadingTools);
 let previousScroll = scrollY;
 window.addEventListener('scroll', () => {
   const top = scrollY, header = document.getElementById('page-header');
   header?.classList.toggle('nav-fixed', top > 0);
   header?.classList.toggle('nav-visible', top > 0 && top < previousScroll);
   previousScroll = top;
-  if (host.$rightside) host.$rightside.style.cssText = top > 0 ? 'opacity:.8;transform:translateX(-58px)' : '';
+  positionReadingTools();
 }, {passive: true});
 
 let loadingNavigation: AbortSignal | undefined;
@@ -118,6 +132,9 @@ document.addEventListener('astro:page-load', () => {
   }
   document.getElementById('loading-box')?.setAttribute('aria-label', document.documentElement.lang.startsWith('zh') ? '页面加载中' : 'Loading page');
   host.$rightside = document.getElementById('rightside');
+  pageSize.disconnect();
+  pageSize.observe(document.body);
+  positionReadingTools();
   previousScroll = scrollY;
   host.toRandomPost = async () => {
     let articles = host.ASTRO_ARTICLES;

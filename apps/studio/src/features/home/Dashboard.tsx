@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dialog } from '@radix-ui/themes';
 import * as Collapsible from '@radix-ui/react-collapsible';
 import { publicationDateLabel } from '../../../shared/form-fields';
+import { isScheduledContent, scheduledDateLabel } from '../../thread-detail';
 import { Action, Glass, Icon, ContentStatus, ErrorDetails, LoadingState } from '../../components';
 import type { ArticleSummary } from '../../../shared/types';
 import { displayTitle } from '../../../shared/library';
 import { locale, useTranslation } from '../../i18n';
+import { useTaxonomyLabels } from '../../library-session';
 import styles from './Dashboard.module.css';
 
 const sections = [
@@ -25,6 +27,7 @@ type Props = {
   identity: string;
   deferComposer?: boolean;
   recent: ArticleSummary[];
+  draftPaths?: ReadonlySet<string>;
   timeZone?: string;
   counts: Record<string, number>;
   multilingual?: boolean;
@@ -57,6 +60,7 @@ export function Dashboard({
   identity,
   deferComposer,
   recent,
+  draftPaths,
   timeZone,
   counts,
   multilingual,
@@ -72,12 +76,18 @@ export function Dashboard({
   children,
 }: Props) {
   const t = useTranslation();
+  // Recent articles belong to one content language, independent of the Studio interface.
+  const hasTags = !cached && recent.some((item) => item.tags.length > 0);
+  const { tagLabels } = useTaxonomyLabels(hasTags ? recent[0]?.lang ?? '' : undefined, loading);
   function metadata(item: ArticleSummary) {
-    const date = item.date && publicationDateLabel(item.date, locale.value, timeZone, 'compact');
+    const date = item.date && (isScheduledContent(item, timeZone)
+      ? scheduledDateLabel(item.date, timeZone)
+      : publicationDateLabel(item.date, locale.value, timeZone, 'compact'));
     return (
       <>
+        {draftPaths?.has(item.path) && <strong>{t('有浏览器备份')}</strong>}
         {date && <time>{date}</time>}
-        {!!item.tags.length && <span>{item.tags.join(t('、'))}</span>}
+        {!!item.tags.length && <span>{item.tags.map((tag) => tagLabels.get(tag) || tag).join(t('、'))}</span>}
       </>
     );
   }
@@ -239,9 +249,9 @@ export function Dashboard({
       </Glass>
 
       <Glass asChild>
-        <section className="home-grid" aria-busy={loading} aria-label={t('继续创作')}>
+        <section className="home-grid" aria-busy={loading} aria-label={t('最近文章')}>
           <div className={styles.heading}>
-            <h2>{t('继续创作')}</h2>
+            <h2>{t('最近文章')}</h2>
             <Action data-open-library tone="quiet" onClick={() => onNavigate('article')}>
               {t('全部文章')}
             </Action>
@@ -265,7 +275,7 @@ export function Dashboard({
                 </span>
                 <span className="content-info">
                   <strong>{displayTitle(item)}</strong>
-                  {(item.date || item.tags.length > 0) && <small>{metadata(item)}</small>}
+                  {(item.date || item.tags.length > 0 || draftPaths?.has(item.path)) && <small>{metadata(item)}</small>}
                 </span>
                 <ContentStatus item={item} timeZone={timeZone} cached={cached} />
               </button>

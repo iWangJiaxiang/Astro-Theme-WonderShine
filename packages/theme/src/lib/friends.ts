@@ -1,14 +1,20 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
+import { friendFiles } from './site-config';
 import type { FriendGroup } from '../components/special/types';
 
-export function readFriends(root: string, lang: string) {
-  for (const directory of ['public', 'static']) {
-    for (const name of [`friends.${lang}.json`, 'friends.json']) {
-      const file = resolve(root, directory, 'data', name);
-      if (!existsSync(file)) continue;
-      const groups: FriendGroup[] = JSON.parse(readFileSync(file, 'utf8')).groups || [];
-      return { path: '/data/' + name, groups };
+export function friendsFile(root: string, lang: string) {
+  for (const { localized, shared } of friendFiles(lang)) {
+    for (const path of [localized, shared]) {
+      const file = resolve(root, path);
+      if (existsSync(file)) return { file, path: '/data/' + basename(file) };
     }
   }
+}
+
+export function readFriends(root: string, lang: string) {
+  const source = friendsFile(root, lang);
+  if (!source) return;
+  const groups: FriendGroup[] = JSON.parse(readFileSync(source.file, 'utf8')).groups || [];
+  return { path: source.path, groups };
 }

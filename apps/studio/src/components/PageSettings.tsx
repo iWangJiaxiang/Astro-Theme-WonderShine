@@ -30,7 +30,7 @@ export default function PageSettings(props: Props) {
           {!profile.groups.length && <h2>{t('{name}设置', { name: t(profile.label) })}</h2>}
           {!profile.groups.length ? <p>{t(profile.description)}</p> : null}
           {profile.groups.length ? (
-            <p className="muted small">{t('同语言、同模板的页面共享设置，需单独保存。')}</p>
+            <p className="muted small">{t('模板设置需单独保存，使用该模板及继承这些设置的其他语言页面也会受影响。只改本页请编辑正文。')}</p>
           ) : null}
         </div>
       )}

@@ -49,6 +49,41 @@ function resolveFolder(path: string, language: string, config: ContentLanguages,
   return content.some((item) => item.path === translated && isSection(item)) ? translated : root;
 }
 
+const emptyLabels = {
+  tagLabels: new Map<string, string>(),
+  categoryLabels: new Map<string, string>(),
+};
+
+export function useTaxonomyLabels(language: string | undefined, loading: boolean) {
+  const context = listContext();
+  const [dictionary, setDictionary] = useState<{
+    language: string;
+    context: string | null;
+    labels: typeof emptyLabels;
+  }>();
+  useLayoutEffect(() => {
+    if (loading || language === undefined) return;
+    let active = true;
+    const query = language ? '?language=' + encodeURIComponent(language) : '';
+    void api<Settings>('/settings/taxonomies' + query).then((settings) => {
+      if (!active || context !== listContext()) return;
+      const names = (path: string) =>
+        new Map(taxonomyChoices(settings.values[path], []).map((option) => [option.value, option.label]));
+      setDictionary({
+        context,
+        language,
+        labels: { tagLabels: names('post.tags'), categoryLabels: names('post.categories') },
+      });
+    }).catch(() => {
+      // The stored IDs still identify content if the dictionary cannot be read.
+      if (active) setDictionary(undefined);
+    });
+    return () => { active = false; };
+  }, [context, language, loading]);
+  if (dictionary && dictionary.language === language && dictionary.context === context) return dictionary.labels;
+  return emptyLabels;
+}
+
 export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => void) {
   useApiState();
   useSaving();
@@ -62,9 +97,8 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
   const [items, setItems] = useState<ArticleSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Message>('');
-  const [tagLabels, setTags] = useState(new Map<string, string>());
-  const [categoryLabels, setCategories] = useState(new Map<string, string>());
   const localized = kind === 'thread' || kind === 'topic';
+  const { tagLabels, categoryLabels } = useTaxonomyLabels(localized || !language ? undefined : language, loading);
   function edit(changes: Partial<LibraryListState>) {
     if (!language) earlyEdits.current = { ...earlyEdits.current, ...changes };
     setView((previous) => ({ ...previous, ...changes, page: changes.page ?? 1 }));
@@ -90,18 +124,11 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
     setLoading(true);
     setError('');
     try {
-      const [content, config, labels] = await Promise.all([
+      const [content, config] = await Promise.all([
         api<ArticleSummary[]>('/content' + (refresh ? '?refresh=1' : '')),
         api<ContentLanguages>('/content-languages'),
-        localized ? undefined : api<Settings>('/settings/taxonomies').catch(() => undefined),
       ]);
       if (!current()) return;
-      if (labels) {
-        const names = (path: string) =>
-          new Map(taxonomyChoices(labels.values[path], []).map((option) => [option.value, option.label]));
-        setTags(names('post.tags'));
-        setCategories(names('post.categories'));
-      }
       setItems(content);
       setLanguages(config);
       const preferred = lease.language();
@@ -119,8 +146,6 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
     setLanguages(undefined);
     setItems([]);
     setView(defaults);
-    setTags(new Map());
-    setCategories(new Map());
     if (session.value) void load(false, true);
     return () => {
       request.current++;

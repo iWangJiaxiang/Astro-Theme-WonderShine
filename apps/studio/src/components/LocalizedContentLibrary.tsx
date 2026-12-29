@@ -1,6 +1,6 @@
 import { Action } from './design/Controls';
 import { LibraryHeader, LibraryList, LibraryRow } from './design/LibraryControls';
-import { matchesLibraryItem, orderLibrary } from '../library-query';
+import { librarySearchQuery, matchesLibraryItem, orderLibrary } from '../library-query';
 import { useLibrary, usePage } from '../library-session';
 import { publicationDateLabel } from '../../shared/form-fields';
 import { ErrorNotice } from './ErrorNotice';
@@ -71,7 +71,7 @@ export default function LocalizedContentLibrary(props: Props) {
   );
   const unclassified = unclassifiedContentErrors(items, props.kind);
   const filtered = (() => {
-    const query = search.trim().toLowerCase();
+    const query = librarySearchQuery(search);
     const matches = items.filter((item) => item.lang === language && matchesLibraryItem(item, query, status, [], languages?.timezone));
     return orderLibrary(matches, props.kind, sort);
   })();

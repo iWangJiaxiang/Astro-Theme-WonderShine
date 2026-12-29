@@ -53,8 +53,8 @@ export function LibraryHeader(props: HeaderProps) {
 }
 
 const placeholders = {
-  article: '搜索标题、标签或分类…',
-  page: '搜索页面标题或路径…',
+  article: '搜索标题、标签、分类、日期或网址…',
+  page: '搜索标题、模板或路径…',
   collection: '搜索系列、专辑和章节…',
   thread: '搜索动态、标签…',
   topic: '搜索话题标题、介绍…',
@@ -114,7 +114,11 @@ export function LibraryList(props: ListProps) {
           <h2>{t(filtered ? '没有找到匹配内容' : emptyText)}</h2>
           {filtered ? (
             <>
-              <p className="muted">{t('试试其他关键词或筛选条件。')}</p>
+              <p className="muted">
+                {t(kind === 'article' && props.search.trim()
+                  ? '不搜索正文。试试标题、摘要、标签、分类、日期或曾经分享的网址。'
+                  : '试试其他关键词或筛选条件。')}
+              </p>
               <ClearLibraryFilters searchId={searchId} onClear={onClear} />
             </>
           ) : (

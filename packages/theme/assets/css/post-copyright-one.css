@@ -69,10 +69,12 @@ img.post-copyright__author_img_front {
     font-weight: bold;
     margin-top: 16px;
     color: var(--wjx-fontcolor);
-    line-height: 1;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
 }
 
 .post-copyright__author_desc {
+    overflow-wrap: anywhere;
     text-align: center;
     font-size: 14px;
     color: var(--wjx-secondtext);
@@ -137,17 +139,20 @@ img.post-copyright__author_img_front {
 .reward-link.mode {
     background: var(--wjx-green);
     color: var(--wjx-white);
-    padding: 0 16px;
     height: 40px;
     line-height: 39px;
     box-shadow: var(--wjx-shadow-green);
     border-radius: 8px;
-    margin-left: 0.5rem;
     text-align: center;
     transition: 0.3s;
 }
 
 .reward-link.mode a {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+    padding: 0 16px;
     color: var(--wjx-white);
 }
 
@@ -164,7 +169,8 @@ img.post-copyright__author_img_front {
 .post-tools-left {
     white-space: nowrap;
     display: flex;
-    text-overflow: ellipsis;
+    min-width: 0;
+    justify-content: center;
     flex-wrap: wrap;
 }
 
@@ -179,15 +185,7 @@ img.post-copyright__author_img_front {
 
 @media screen and (max-width: 768px) {
 
-    .post-tools-left>div {
-        margin: 8px;
-    }
-
     .post-tools-left {
-        white-space: nowrap;
-        display: flex;
-        text-overflow: ellipsis;
-        justify-content: center;
         width: 100%;
     }
 
@@ -260,12 +258,12 @@ img.post-copyright__author_img_front {
 }
 
 .post-tools .post-tools-left .rewardLeftButton,.post-tools .post-tools-left .shareRight {
-    display: -webkit-box;
-    display: -moz-box;
-    display: -webkit-flex;
-    display: -ms-flexbox;
     display: flex;
-    margin: 10px
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .5rem;
+    margin: 10px;
 }
 
 

@@ -24,7 +24,7 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-export function subscriptionMarkup({ config, document }: MarkdownContext): string {
+export function subscriptionMarkup({ config, document, wechatPage }: MarkdownContext): string {
   const { lang, layout } = document;
   const localized = localizedSettings(config, lang).data;
   const settings = localized.extra.subscribe ?? {};
@@ -36,7 +36,7 @@ export function subscriptionMarkup({ config, document }: MarkdownContext): strin
   const cards: string[] = [];
   const seen = new Set<string>();
 
-  for (const channel of subscriptionChannels(localized, lang, layout !== 'subscribe')) {
+  for (const channel of subscriptionChannels(localized, lang, layout !== 'subscribe', wechatPage)) {
     if (!channel || channel.enabled === false) continue;
     const type = channel.type ?? 'link';
     const qr = type === 'qrcode';

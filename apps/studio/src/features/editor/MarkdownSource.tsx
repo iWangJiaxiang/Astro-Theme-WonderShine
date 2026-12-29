@@ -1,5 +1,6 @@
 import { IconButton } from '@radix-ui/themes';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useContentHeight } from './useContentHeight';
 import { useTranslation } from '../../i18n';
 import { Action } from '../../components/design/Controls';
 import { ImageAction } from '../../components/design/EditorControls';
@@ -27,18 +28,30 @@ const formats = [
   ['link', '插入链接', '[', '](https://)'],
 ] as const;
 
-function fitContent(field: HTMLTextAreaElement) {
-  if (!field.clientWidth) return;
-  const scrollTop = field.scrollTop;
-  field.style.height = 'auto';
-  field.style.height = `${field.scrollHeight}px`;
-  field.scrollTop = scrollTop;
+function revealFormattedLine(field: HTMLTextAreaElement, toolbar: HTMLDivElement | null) {
+  if (!toolbar?.offsetHeight || document.activeElement !== field) return;
+  const visibleBottom = toolbar.getBoundingClientRect().top - 10;
+  const bounds = field.getBoundingClientRect();
+  if (bounds.bottom <= visibleBottom) return;
+
+  // Textareas do not expose a caret rectangle. Measure just the prefix with the
+  // same wrapping and fonts, without touching the live value or its undo stack.
+  const prefix = field.cloneNode(false) as HTMLTextAreaElement;
+  prefix.value = field.value.slice(0, field.selectionEnd);
+  prefix.style.cssText = 'position:fixed;visibility:hidden;height:0;min-height:0';
+  prefix.style.width = bounds.width + 'px';
+  field.after(prefix);
+  const lineBottom = prefix.scrollHeight - parseFloat(getComputedStyle(prefix).paddingBottom);
+  prefix.remove();
+  const overlap = bounds.top + field.clientTop + lineBottom - field.scrollTop - visibleBottom;
+  if (overlap > 0) window.scrollBy({ top: Math.ceil(overlap), behavior: 'instant' });
 }
 
 export function MarkdownSource({ attach, value, embedded, label, placeholder, busy, attachPhotos, onChange, onImage }: Props) {
   const t = useTranslation();
   const composing = useRef(false);
   const source = useRef<HTMLTextAreaElement | null>(null);
+  const toolbar = useRef<HTMLDivElement | null>(null);
   const connect = useCallback((field: HTMLTextAreaElement | null) => {
     source.current = field;
     attach(field);
@@ -58,23 +71,7 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
     setFullscreen(!fullscreen);
   }
 
-  // Older WebViews lack field-sizing. Reflow on edits and changes in line wrapping.
-  const needsMeasurement = !fullscreen && !CSS.supports('field-sizing', 'content');
-  useLayoutEffect(() => {
-    if (needsMeasurement && source.current) fitContent(source.current);
-  }, [value, needsMeasurement]);
-  useLayoutEffect(() => {
-    const field = source.current;
-    if (!needsMeasurement || !field) return;
-    let width = field.clientWidth;
-    const observer = new ResizeObserver(() => {
-      if (width === field.clientWidth) return;
-      width = field.clientWidth;
-      fitContent(field);
-    });
-    observer.observe(field);
-    return () => observer.disconnect();
-  }, [needsMeasurement]);
+  useContentHeight(source, value, fullscreen);
 
   useLayoutEffect(() => {
     const field = source.current;
@@ -101,6 +98,9 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
     }
     if (prefix === '[' && selected) field.setSelectionRange(end + 3, end + 11);
     else field.setSelectionRange(start + prefix.length, end + prefix.length);
+
+    // A toolbar edit can add a line without triggering native caret scrolling.
+    if (!fullscreen) requestAnimationFrame(() => revealFormattedLine(field, toolbar.current));
   }
 
   const writing = <div className={styles.writing}>
@@ -121,7 +121,7 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
       onCompositionEnd={() => { composing.current = false; }}
       onInput={event => onChange(event.currentTarget.value)}
     />
-    <div className={styles.tools} role="group" aria-label={t('Markdown 格式')}
+    <div ref={toolbar} className={styles.tools} role="group" aria-label={t('Markdown 格式')}
       onPointerDown={event => event.preventDefault()}>
       {formats.map(([icon, title, prefix, suffix]) =>
         <IconButton data-format={icon} key={icon} type="button" color="gray" variant="ghost"

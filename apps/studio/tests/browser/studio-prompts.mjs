@@ -10,6 +10,14 @@ export async function answerStudioPrompt(page, accept, kind = 'confirm') {
   return message;
 }
 
+export async function discardEditorChangesAndLeave(page) {
+  const dialog = 'dialog[aria-labelledby="editor-return-title"]:modal';
+  await page.locator(dialog + ' button.danger')
+    .filter(button => button.textContent.trim() === '放弃修改并离开')
+    .click();
+  await page.waitForSelector(dialog, { hidden: true });
+}
+
 // Only for flows that already accepted every browser confirmation. Leave
 // alerts, text entry and the dedicated publish/delete reviews to the scenario.
 export async function acceptStudioConfirmations(page) {

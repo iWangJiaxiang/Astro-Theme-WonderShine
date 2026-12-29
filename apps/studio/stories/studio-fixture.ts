@@ -101,6 +101,7 @@ const content = Object.entries(paths).map(([key, path]): ArticleSummary => {
     id: key === 'topic' ? 'field-notes' : undefined,
     description: key === 'article' ? '一段关于早班渡船、旧灯塔和海边小镇的记录。' : undefined,
     availableLanguages: key === 'article' || key === 'review' ? ['zh-CN', 'en'] : undefined,
+    translationKey: key === 'article' || key === 'review' ? paths.article : undefined,
   };
 }).concat(articleExamples);
 
@@ -389,7 +390,14 @@ function exampleTransport(example: StudioExample, images: Map<string, string>): 
     );
     if (schema) {
       const values = Object.fromEntries(schema.fields.map((field) => [field.path, field.default]));
-      if (schema.id === 'site') Object.assign(values, siteEdits.get(url.search));
+      if (schema.id === 'site') {
+        Object.assign(values, {
+          'extra.site.logo': '/img/logo.svg',
+          'extra.site.author.avatar': '/img/avatar.svg',
+          'extra.post.copyrights.enable': true,
+          'extra.post.copyrights.content': '转载前请联系作者。',
+        }, siteEdits.get(url.search));
+      }
       if (schema.id === 'analytics') Object.assign(values, analyticsEdits);
       if (schema.id === 'promotion') {
         if (failSave) return Response.json({ error: '操作失败' }, { status: 503 });
@@ -499,7 +507,11 @@ function exampleTransport(example: StudioExample, images: Map<string, string>): 
           { name: '关于', href: '/about/', icon: 'icon-user', target: '_self' },
         ];
       }
-      return Response.json({ ...schema, values, revision: String(revision) });
+      const activityNavigation = schema.id === 'navigation' ? [
+        { name: '动态', href: '/threads/' },
+        { name: '时间线', href: '/timeline/' },
+      ] : undefined;
+      return Response.json({ ...schema, values, activityNavigation, revision: String(revision) });
     }
     return Response.json({ error: '演示数据中没有这个资源。' }, { status: 404 });
   };

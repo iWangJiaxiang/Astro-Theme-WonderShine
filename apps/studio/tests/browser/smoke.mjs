@@ -1,4 +1,4 @@
-import { answerStudioPrompt, acceptStudioConfirmations } from './studio-prompts.mjs';
+import { answerStudioPrompt, acceptStudioConfirmations, discardEditorChangesAndLeave } from './studio-prompts.mjs';
 import { expandQuickThread } from './dashboard-actions.mjs';
 import { prepareBrowserFixture } from './site-fixture.mjs';
 import { buildAstro } from '../astro-build.ts';
@@ -246,8 +246,8 @@ try {
  await click('文章');
  await heading('文章');
  await click('新建文章');
- await page.waitForSelector('.title-field input', { visible: true });
- await fill('.title-field input', 'Browser test story');
+ await page.waitForSelector('.title-field textarea', { visible: true });
+ await fill('.title-field textarea', 'Browser test story');
  await fill('input[name="slug"]', 'studio-browser-test');
  await heading('Browser test story');
  assert.equal(await page.$eval('.metadata-card input[name=date]', input => input.value), '2026-10-27');
@@ -338,9 +338,11 @@ try {
  await page.screenshot({path:screenshots+'/editor-desktop.png'});
  await click('Markdown');
  await writeFile(join(base, 'site', articleFolder, 'index.md'),source.replace('Browser test story','Changed externally'));
- await fill('.title-field input','My local edit');await click('本地保存');await page.waitForSelector('.notice.error');assert.match(await page.$eval('.notice.error',e=>e.textContent),/文件已更新/);
+ await fill('.title-field textarea','My local edit');await click('本地保存');await page.waitForSelector('.notice.error');assert.match(await page.$eval('.notice.error',e=>e.textContent),/文件已更新/);
  assert.match(await readFile(join(base, 'site', articleFolder, 'index.md'),'utf8'),/Changed externally/);
- await click('工作台');await heading('今天，写点什么？');
+ await click('工作台');
+ await discardEditorChangesAndLeave(page);
+ await heading('今天，写点什么？');
  await page.setViewport({width:390,height:844,deviceScaleFactor:1});await page.waitForFunction(() => document.querySelector('.sidebar').getBoundingClientRect().right <= 0);await page.screenshot({path:screenshots+'/dashboard-mobile.png',fullPage:true});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile overflow');
  await page.click('.mobile-menu');
@@ -375,8 +377,8 @@ try {
 
   // The article flow can select an existing collection without typing a directory.
   await click('文章'); await heading('文章'); await click('新建文章');
-  await page.waitForSelector('.title-field input', { visible: true });
-  await fill('.title-field input', 'Selected collection story');
+  await page.waitForSelector('.title-field textarea', { visible: true });
+  await fill('.title-field textarea', 'Selected collection story');
   await fill('input[name="slug"]', 'selected-story');
   await choose('article-collection', 'studio-column/studio-collection');
   await heading('Selected collection story');
@@ -419,7 +421,13 @@ try {
  if(!await page.$eval('.markdown-source',e=>e.value.includes('MODE-SWITCH-TAIL')))failures.push('mode switch lost rich input');
  await page.$eval('.markdown-source',e=>{e.value+='SOURCE-AFTER-SWITCH';e.dispatchEvent(new Event('input',{bubbles:true}))});
  await new Promise(r=>setTimeout(r,1000));if(!await page.$eval('.markdown-source',e=>e.value.includes('SOURCE-AFTER-SWITCH')))failures.push('old rich callback replaced new source');
- await click('站点信息');await page.waitForSelector('.settings-grid');await page.$eval('.settings-grid input',e=>{e.value='Unsaved through reauthentication';e.dispatchEvent(new Event('input',{bubbles:true}))});
+ await click('站点信息');
+ await discardEditorChangesAndLeave(page);
+ await page.waitForSelector('.settings-grid');
+ await page.$eval('.settings-grid input', input => {
+   input.value = 'Unsaved through reauthentication';
+   input.dispatchEvent(new Event('input', { bubbles: true }));
+ });
  await page.evaluate(async()=>{const s=await(await fetch('/api/auth/session')).json();await fetch('/api/auth/logout',{method:'POST',headers:{'x-csrf-token':s.csrf}})});await click('本地保存');await page.waitForSelector('[name=username]');
  await page.type('[name=username]','owner');await page.type('[name=password]','studio-browser-test-2026');await click('进入创作中心');await page.waitForFunction(()=>!document.querySelector('[name=username]'));
  if(!await page.$('.settings-grid input'))failures.push('expired session discarded settings form');

@@ -1,5 +1,5 @@
 import {
-  legacyPosition, socialDirectory, socialPositions, socialProfileUrl, socialWebUrl,
+  geoSelection, hasLocalProfiles, legacyPosition, socialDirectory, socialPositions, socialProfileUrl, socialWebUrl,
   type SocialDirectory, type SocialLink,
 } from '../../../packages/theme/src/lib/social.js';
 import type { DataRecord } from '../../../packages/theme/src/lib/types.js';
@@ -80,14 +80,24 @@ function importLegacy(config: DataRecord): SocialDirectory {
   return directory;
 }
 
+function hadPublicProfiles(config: DataRecord, directory: SocialDirectory) {
+  if (directory.geo.length) return true;
+  return threadLanguages(config).languages.some(language => {
+    if (!hasLocalProfiles(config, language)) return false;
+    const localized = localizedSettings(config, language).data;
+    return localized.author?.trim() && localized.extra.geo?.show_social_links !== false
+      && localized.extra.site.author.same_as.some((url: unknown) => socialProfileUrl(url));
+  });
+}
+
 export function socialSettings(config: DataRecord, values: Record<string, Json>): Settings['social'] {
   const current = socialDirectory(config);
   const directory = current ?? importLegacy(config);
   values['extra.social'] = Object.assign({ sidebar: [], footer_left: [], footer_right: [], geo: [] }, directory);
-  if (!current && config.extra?.geo?.show_social_links === undefined && directory.geo.length) {
+  if (!current && config.extra?.geo?.show_social_links === undefined && hadPublicProfiles(config, directory)) {
     values['extra.geo.show_social_links'] = true;
   }
-  const overrides = threadLanguages(config).languages.filter(language =>
+  const overrides = threadLanguages(config).languages.filter(language => hasLocalProfiles(config, language) ||
     socialPositions.some(position => position !== 'geo' && (
       legacyPosition(config.extra?.locale?.[language], position) !== undefined ||
       legacyPosition(config.languages?.[language]?.extra, position) !== undefined
@@ -101,12 +111,15 @@ export function socialSettings(config: DataRecord, values: Record<string, Json>)
 
 // Only configuration facts go to the Studio review. Deployment and rendering stay with the theme.
 export function geoSettings(config: DataRecord, language?: string): Settings['geo'] {
-  const localized = language ? localizedSettings(config, language).data : config;
-  const current = socialDirectory(localized);
-  const directory = current ?? importLegacy(localized);
-  const order = Array.isArray(directory.geo) ? directory.geo : [];
+  const lang = language || threadLanguages(config).defaultLanguage;
+  const localized = localizedSettings(config, lang).data;
+  const { directory, includeProfiles } = geoSelection(localized, lang);
+  const order = Array.isArray(directory?.geo) ? directory.geo : [];
   const selected = new Set(order);
-  const links = directory.links.filter(link => selected.has(link?.id) && socialProfileUrl(link?.url));
+  const urls = directory?.links.filter(link => selected.has(link?.id)).map(link => link.url) ?? [];
+  const profiles = localized.extra?.site?.author?.same_as;
+  const byline = includeProfiles && localized.author?.trim() && Array.isArray(profiles) ? profiles : [];
+  const valid = new Set([...urls, ...byline].map(url => socialProfileUrl(url)?.href).filter(Boolean));
   const show = localized.extra?.geo?.show_social_links;
   return {
     siteUrl: String(config.base_url || ''),
@@ -115,9 +128,9 @@ export function geoSettings(config: DataRecord, language?: string): Settings['ge
     blockTraining: config.extra?.robots?.block_ai_training !== false,
     hasAuthor: !!String(localized.author || '').trim(),
     hasBio: !!String(localized.extra?.site?.author?.bio || '').trim(),
-    showSocial: show === true || (!current && show === undefined && selected.size > 0),
-    validLinks: new Set(links.map(link => socialProfileUrl(link.url)?.href)).size,
-    selectedLinks: order.length,
+    showSocial: show === true || (includeProfiles && show === undefined && valid.size > 0),
+    validLinks: valid.size,
+    selectedLinks: order.length + byline.length,
   };
 }
 
@@ -159,11 +172,16 @@ export function prepareSocialChanges(config: DataRecord, changes: Record<string,
 
   // Patch only these keys. Keep comments, other languages, and unrecognized settings intact.
   delete changes['extra.social'];
+  if (!current) {
+    const languages = threadLanguages(config).languages.filter(language => hasLocalProfiles(config, language));
+    if (languages.length) changes['extra.social.legacy_profile_languages'] = languages;
+    if (languages.length || previous.geo.length) changes['extra.social.imported_geo'] = previous.geo;
+  }
   for (const key of ['links', ...socialPositions] as const) {
     if (!isDeepStrictEqual(current?.[key], next[key])) changes['extra.social.' + key] = next[key];
   }
   const show = 'extra.geo.show_social_links';
   if (!current && !Object.hasOwn(changes, show) && getValue(config, show) === undefined) {
-    changes[show] = previous.geo.length > 0;
+    changes[show] = hadPublicProfiles(config, previous);
   }
 }

@@ -110,15 +110,18 @@ export function Dock({ hidden, items, current, onNavigate }: DockProps) {
             data-slot="dock-item"
             data-destination={item.id}
             inert={collapsed && item.id !== 'more'}
-            aria-label={collapsed && item.id === 'more' ? t('更多，展开主导航') : undefined}
+            aria-label={collapsed && item.id === 'more' ? t('菜单，展开主导航') : undefined}
             aria-current={index === selectedIndex ? (index === activeIndex ? 'page' : 'true') : undefined}
             onClick={() => {
               if (collapsed) setCollapsed(false);
               else onNavigate(item.id);
             }}
           >
-            <Icon name={item.icon} size={22} />
-            {t(item.id === 'media' ? '媒体' : item.label)}
+            {collapsed && item.id === 'more' ? (
+              <><Icon name="menu" size={22} />{t('菜单')}</>
+            ) : (
+              <><Icon name={item.icon} size={22} />{t(item.id === 'media' ? '媒体' : item.label)}</>
+            )}
           </button>
         ))}
       </Glass>

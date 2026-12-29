@@ -34,22 +34,20 @@
     justify-content: center;
 }
 
-.post-reward:hover > .reward-main {
-    display: none;
-}
-
 .post-reward .reward-main {
     z-index: 999;
 }
 
-@media screen and (min-width: 768px) {
-    .post-reward:hover > .reward-main {
-        display: flex !important;
-        justify-content: left;
-    }
+.post-reward .reward-button[aria-expanded="true"] + .reward-main {
+    display: flex;
+    justify-content: flex-start;
 }
 
 @media screen and (max-width: 768px) {
+
+    body:has(.post-reward .reward-button[aria-expanded="true"]) #rightside {
+        visibility: hidden;
+    }
 
     .post-reward .reward-main .reward-all {
         width: 100%;

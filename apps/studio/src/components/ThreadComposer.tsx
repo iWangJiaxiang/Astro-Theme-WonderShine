@@ -7,7 +7,7 @@ import { Toast } from './Toast';
 import { ContentGroupSummary } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
 import { translationLocation } from '../../shared/translation';
-import type { ContentLanguages, Json } from '../../shared/types';
+import type { ArticleSummary, ContentLanguages, Json } from '../../shared/types';
 import { api, errorMessage } from '../api';
 import { contentLabel, newThread } from '../content-model';
 import { languageName, useTranslation, type Message } from '../i18n';
@@ -222,17 +222,12 @@ export default function ThreadComposer(props: Props) {
         typeof stored.path === 'string' &&
         /^content\/threads\/[a-zA-Z0-9][a-zA-Z0-9_-]*\/index(?:\.[A-Za-z0-9-]+)?\.md$/.test(stored.path)
       ) {
-        setLanguage(translationLocation(stored.path, config.defaultLanguage, config).sourceLanguage);
+        const language = translationLocation(stored.path, config.defaultLanguage, config).sourceLanguage;
+        setLanguage(language);
         // A save may have succeeded without a response. Prefer the saved version when available.
-        let summaries: {
-          path: string;
-        }[];
+        let summaries: ArticleSummary[];
         try {
-          summaries = await api<
-            {
-              path: string;
-            }[]
-          >('/content');
+          summaries = await api<ArticleSummary[]>('/content');
         } catch (error) {
           // A local draft can still open with a null revision. Saving it cannot overwrite a saved file.
           if (!stored.initial) throw error;
@@ -240,8 +235,19 @@ export default function ThreadComposer(props: Props) {
           return;
         }
         if (!alive.current || activeDraft.current) return;
-        if (summaries.some((item) => item.path === stored.path)) remember({ path: stored.path });
-        else if (stored.initial) remember(stored);
+        const saved = summaries.find(item => item.path === stored.path);
+        if (saved && !saved.draft && !saved.error) {
+          // A draft may have been published from the full editor. Keep unfinished local edits recoverable.
+          let hasBackup = true;
+          try {
+            hasBackup = !!localStorage.getItem(`studio-draft:${threadOwner}:${stored.path}`) ||
+              (await draftPhotos(JSON.stringify([threadOwner, stored.path]))).length > 0;
+          } catch { /* Preserve recovery access if browser storage is unavailable. */ }
+          if (!alive.current || activeDraft.current) return;
+          if (!hasBackup) remember(newThread(language, config.defaultLanguage));
+        }
+        if (saved && !activeDraft.current) remember({ path: stored.path });
+        if (!saved && stored.initial) remember(stored);
       }
       if (!activeDraft.current) remember(newThread(config.defaultLanguage, config.defaultLanguage));
     } catch (e) {
@@ -264,7 +270,7 @@ export default function ThreadComposer(props: Props) {
           <span className="composer-mark">
             <Icon name="pen" size={19} />
           </span>
-          <h2>{t('写动态')}</h2>
+          <h2>{t(document && !document.initial ? '编辑动态' : '写动态')}</h2>
         </div>
         <div className="row">
           {document?.initial && languages ? (

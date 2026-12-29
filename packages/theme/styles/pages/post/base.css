@@ -404,10 +404,6 @@
 }
 
 
-.post-reward:hover > .reward-main {
-    display: block;
-}
-
 .post-reward .reward-main {
     position: absolute;
     bottom: 40px;

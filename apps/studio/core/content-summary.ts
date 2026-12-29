@@ -1,4 +1,5 @@
 import { articleBundle, localizedArticlePath } from '../../../packages/theme/src/lib/article-paths.js';
+import { canonicalPath } from '../../../packages/theme/src/lib/content-paths.js';
 import { allowsDocumentIndex, supportsMarkdown } from '../../../packages/theme/src/lib/robots.js';
 import { normalizeLayout } from '../../../packages/theme/src/lib/site-config.js';
 import { splitDocument } from './document-frontmatter.js';
@@ -7,7 +8,7 @@ import { stringValues } from '../shared/choices.js';
 import { contentLink } from '../shared/content-links.js';
 import type { CollectionSections } from '../../../packages/theme/src/lib/collection-paths.js';
 import { isSection } from '../shared/library.js';
-import { translationLocation } from '../shared/translation.js';
+import { contentSourceLocation } from '../shared/translation.js';
 import { getValue } from './content.js';
 import { threadLanguages, threadPath } from './threads.js';
 import { topicPath } from './topics.js';
@@ -19,7 +20,7 @@ export interface ContentSummaryFacts {
   fields?: {
     title: string | undefined; threadTitle: string; date: string; updated: string; id: string;
     references: ArticleReference[]; topics: string[]; draft: boolean; translationReady?: boolean;
-    tags: string[]; categories: string[]; displayTags: string[]; layout?: string;
+    tags: string[]; categories: string[]; displayTags: string[]; layout?: string; aliases?: string[];
     link: { path?: string; slug?: string };
     cover?: string; description: string; render: boolean; weight: number; excludeMarkdown?: boolean;
   };
@@ -59,6 +60,20 @@ function summaryReferences(value: unknown): ArticleReference[] {
   return references;
 }
 
+function contentAliases(aliases: unknown[]) {
+  const paths: string[] = [];
+  for (const alias of aliases) {
+    if (typeof alias !== 'string' || !alias.trim()) continue;
+    try {
+      paths.push(canonicalPath(alias));
+    } catch {
+      // A bad legacy alias must not make an otherwise readable document disappear.
+      // Address changes validate the complete original list before writing.
+    }
+  }
+  return paths;
+}
+
 /** Parse exactly one changed document. Missing fields represent a visible repair row. */
 export function readContentSummaryFacts(file: { path: string; text: string }): ContentSummaryFacts {
   const path = file.path;
@@ -75,10 +90,12 @@ export function readContentSummaryFacts(file: { path: string; text: string }): C
       date: date(metadata.date), updated: date(metadata.updated),
       id: (kind === 'thread' || kind === 'topic') && !/\/_index(?:\.[^.]+)?\.md$/.test(path) ? String(getValue(metadata, 'extra.id') || '') : '',
       references: summaryReferences(getValue(metadata, 'extra.references')),
+      ...(kind === 'page' && Array.isArray(metadata.aliases) && { aliases: stringValues(metadata.aliases).map(canonicalPath) }),
+      ...(kind !== 'page' && Array.isArray(metadata.aliases) && { aliases: contentAliases(metadata.aliases) }),
       topics: stringValues(getValue(metadata, 'extra.topics')), draft: metadata.draft === true,
       ...(metadata.draft && getValue(metadata, 'extra.translation_ready') === true && { translationReady: true }),
       tags: stringValues(getValue(metadata, 'taxonomies.tags')), categories: stringValues(getValue(metadata, 'taxonomies.categories')),
-      displayTags: stringValues(getValue(metadata, 'extra.tags')), layout: typeof metadata.layout === 'string' ? metadata.layout : normalizeLayout(metadata.template),
+      displayTags: stringValues(getValue(metadata, 'extra.tags')), layout: normalizeLayout(metadata.layout || metadata.template),
       link: { ...(typeof link.path === 'string' ? { path: link.path } : {}), ...(typeof link.slug === 'string' ? { slug: link.slug } : {}) },
       description: typeof metadata.description === 'string' ? metadata.description : '', render: metadata.render !== false,
       ...((getValue(metadata, 'extra.allow_crawling') === false || (kind !== 'thread' && !body.trim())) && { excludeMarkdown: true }),
@@ -115,7 +132,7 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
   try {
     if (!fields) throw new Error('Invalid document');
     const localized = (kind === 'thread' || kind === 'topic') && !/\/_index(?:\.[^.]+)?\.md$/.test(path) ? (kind === 'topic' ? topicPath : threadPath)(path, languages) : undefined;
-    const locale = translationLocation(path, languages.defaultLanguage, languages);
+    const locale = contentSourceLocation(path, languages);
     const layout = normalizeLayout(fields.layout) || (kind === 'article' ? 'post'
       : kind === 'collection' ? 'collection-content' : kind);
     const rules = getValue(config, 'extra.robots') as Record<string, Json> | undefined;
@@ -127,6 +144,7 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
       ...(localized ? { id: fields.id } : {}),
       ...(localized && getValue(config, 'extra.activity.enable') === false && { activityDisabled: true }),
       references: summaryReferences(fields.references),
+      ...(fields.aliases?.length && { aliases: [...fields.aliases] }),
       updated: fields.updated, topics: [...fields.topics], draft: fields.draft, kind,
       ...(fields.translationReady && { translationReady: true }),
       tags: [...fields.tags], categories: [...fields.categories], displayTags: [...fields.displayTags], layout: fields.layout,
@@ -135,7 +153,11 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
       ...contentLink(path, fields.link, config), description: fields.description, render: fields.render, weight: fields.weight };
   } catch {
     let lang: string | undefined;
-    try { lang = kind === 'thread' || kind === 'topic' ? (kind === 'topic' ? topicPath : threadPath)(path, languages).lang : translationLocation(path, languages.defaultLanguage, languages).sourceLanguage; } catch { /* Unknown or malformed paths remain visible for repair. */ }
+    try {
+      lang = kind === 'thread' || kind === 'topic'
+        ? (kind === 'topic' ? topicPath : threadPath)(path, languages).lang
+        : contentSourceLocation(path, languages).sourceLanguage;
+    } catch { /* Unknown or malformed paths remain visible for repair. */ }
     return { path, title: path, date: '', draft: false, kind, tags: [], categories: [], lang, error: 'TOML 格式需要检查' };
   }
 }

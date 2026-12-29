@@ -163,10 +163,10 @@ window.ownership = {
     return writes.length === 1 && JSON.stringify(writes[0].body) === JSON.stringify({ path, revision: 'document-r1', language: 'en' });
   },
   rememberEditor() {
-    window.ownershipNodes = ['.editor-page', '.markdown-source', '.title-field input', '.editor-save-actions .save-button-main', '.language-versions'].map(selector => document.querySelector(selector));
+    window.ownershipNodes = ['.editor-page', '.markdown-source', '.title-field textarea', '.editor-save-actions .save-button-main', '.language-versions'].map(selector => document.querySelector(selector));
     return window.ownershipNodes.every(Boolean);
   },
-  sameEditor() { return ['.editor-page', '.markdown-source', '.title-field input', '.editor-save-actions .save-button-main', '.language-versions'].every((selector, index) => window.ownershipNodes[index]?.isConnected && document.querySelector(selector) === window.ownershipNodes[index]); },
+  sameEditor() { return ['.editor-page', '.markdown-source', '.title-field textarea', '.editor-save-actions .save-button-main', '.language-versions'].every((selector, index) => window.ownershipNodes[index]?.isConnected && document.querySelector(selector) === window.ownershipNodes[index]); },
   rememberDraft() { window.ownershipDraft = localStorage.getItem(documentKey); return !!window.ownershipDraft; },
   draftIntact() {
     const raw = localStorage.getItem(documentKey), draft = JSON.parse(raw || 'null');
@@ -308,13 +308,14 @@ async function locale(page, language) {
   await page.waitForFunction(language => document.documentElement.lang === language, {}, language);
 }
 async function ready(page) {
-  await page.waitForSelector(`${section} .language-version-tabs`);
+  await page.waitForSelector(`${section}[aria-busy="false"] :is(.language-current, .language-version-tabs [role="tab"])`);
   assert.equal(await page.$(`${section} .loading-panel`), null, 'Current generation has finished loading');
 }
 async function latestUI(page) {
   await ready(page);
   const expectedLanguage = await page.evaluate(() => document.documentElement.lang === 'en' ? 'Simplified Chinese' : '简体中文');
-  assert.equal(await page.$eval(`${section} .language-version-tabs`, node => node.textContent.trim()), expectedLanguage, 'Stale content/language responses cannot add or remove current language tabs');
+  assert.equal(await page.$eval(`${section} .language-current`, node => node.textContent.trim()), expectedLanguage, 'Stale responses cannot change the current language');
+  assert.equal(await page.$(`${section} .language-version-tabs`), null, 'Stale responses cannot add a translation');
   assert.equal(await page.$(`${section} [role="alert"]`), null, 'Stale errors cannot replace current success');
   if (!await page.$(`${section} .language-version-create`)) await page.click(add);
   assert.equal(await page.$eval(`${section} .language-version-create select`, node => node.value), 'en', 'Current configured target language remains available');
@@ -429,7 +430,7 @@ export async function checkLocalizedContentOwnership(browser) {
       }, {}, firstTokens);
       await done(page, 'load', loadBase + 1);
       await done(page, 'loadChoices', choicesBase + 1);
-      assert.notEqual(await page.$(`${section} .loading-panel`), null, 'Drained initial finally cannot clear the pending real-App replacement');
+      assert.equal(await page.$eval(section, node => node.ariaBusy), 'true', 'Drained initial finally cannot clear the pending real-App replacement');
       assert.equal(await page.$(`${section} [role="alert"]`), null, 'Old language results cannot publish errors');
       await checkDirtyEditor();
       await checkChoices();
@@ -443,7 +444,7 @@ export async function checkLocalizedContentOwnership(browser) {
         return indices.every(index => state.tokens[index].done);
       }, {}, secondTokens);
       await done(page, 'load', loadBase + 2);
-      assert.notEqual(await page.$(`${section} .loading-panel`), null, 'Drained replacement finally cannot clear roundtrip loading');
+      assert.equal(await page.$eval(section, node => node.ariaBusy), 'true', 'Drained replacement finally cannot clear roundtrip loading');
       assert.equal(await page.$(`${section} [role="alert"]`), null, 'Stale failure cannot poison the real-App current child');
       await checkDirtyEditor();
       await release(page, current.id);
@@ -494,7 +495,7 @@ export async function checkLocalizedContentOwnership(browser) {
         await done(page, 'translate', 1);
         await idle(page);
         if (outcome === 'success') {
-          await page.waitForFunction(() => document.querySelector('.title-field input')?.value === 'Synthetic translation');
+          await page.waitForFunction(() => document.querySelector('.title-field textarea')?.value === 'Synthetic translation');
           assert.equal(await page.evaluate(() => window.ownership.sameEditor()), false, 'Successful translation opens a new real DocumentEditor');
           const documents = (await observe(page)).jobs.filter(job => job.kind === 'document');
           assert.equal(documents.length, 2, 'One original document read and exactly one translated document read');

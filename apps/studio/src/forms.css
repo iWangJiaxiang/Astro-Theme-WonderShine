@@ -63,7 +63,10 @@
   padding-inline-start: 46px;
   font-family: ui-monospace, monospace;
 }
-.date-inputs > .field > small { font-size: 12px; color: var(--studio-muted); }
+.date-inputs > .field > small:not(.danger) { font-size: 12px; color: var(--studio-muted); }
+/* Do not describe the next publication using the last complete value. */
+.date-field:has(.date-time-input[data-incomplete]) > small.muted { display: none; }
+.publication-date-fields .date-time-input + small.danger { grid-column: 1 / -1; }
 
 /* Align the switch with its label even when the description spans several lines. */
 .field.form-switch {

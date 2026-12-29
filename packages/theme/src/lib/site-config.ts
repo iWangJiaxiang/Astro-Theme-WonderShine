@@ -33,8 +33,22 @@ export function localizedSettings(config: DataRecord, lang: string) {
   return { data: localized, inherited };
 }
 
+export function imagePath(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 export function localeConfig(site: Pick<Site, 'config'>, lang: string): DataRecord {
-  return localizedSettings(site.config, lang).data;
+  const config = localizedSettings(site.config, lang).data;
+  // Apply image defaults only when rendering. Studio must retain explicit empty overrides.
+  const settings = config.extra.site ?? {};
+  const logo = imagePath(settings.logo) || '/img/logo.svg';
+  config.extra.site = {
+    ...settings,
+    logo,
+    favicon: imagePath(settings.favicon) || logo,
+    author: { ...settings.author, avatar: imagePath(settings.author?.avatar) || logo },
+  };
+  return config;
 }
 
 export function publicProfileUrl(value: unknown): URL | undefined {
@@ -58,4 +72,12 @@ export function paginationSize(value: unknown, source: string): number {
 
 export function normalizeLayout(value: unknown): string | undefined {
   return typeof value === 'string' ? value.replace(/^page\//, '').replace(/\.html$/, '') : undefined;
+}
+
+// Public files take precedence over the legacy static directory, even for translations.
+export function friendFiles(language: string) {
+  return ['public', 'static'].map(directory => ({
+    shared: directory + '/data/friends.json',
+    localized: directory + '/data/friends.' + language + '.json',
+  }));
 }

@@ -150,9 +150,9 @@ export async function captureExtraEditor({ browser, base, studio, capture, passw
 
     singleLanguage = true;
     await openOriginal();
-    await page.waitForSelector('.language-versions > p.muted.small', {visible:true});
+    await page.waitForSelector('.language-versions[aria-busy="false"] .language-current', { visible: true });
     assert.equal(await page.$$('.language-version-bar > button[aria-expanded]').then(nodes => nodes.length), 0);
-    assert.equal(await page.$$eval('.language-version-tabs [role=tab]', nodes => nodes.length), 1);
+    assert.equal(await page.$('.language-version-tabs'), null, 'A single version needs no language switcher');
     await shot('translation-single-language');
     assert.deepEqual(errors, []);
   } finally {

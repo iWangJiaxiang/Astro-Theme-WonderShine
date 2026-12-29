@@ -3,32 +3,6 @@
    合并自: reward-background.css, reward-description.css, reward-list-button.css
    ======================================== */
 
-/* -------------------- 赞赏背景 -------------------- */
-
-#quit-box {
-    position: fixed;
-    width: 100vw;
-    height: calc(100vh);
-    background: rgba(0, 0, 0, .2);
-    opacity: 0.01;
-    top: 0;
-    left: 0;
-    display: none;
-    z-index: 109;
-    margin: 0 !important
-}
-
-.post-tools-left #quit-box {
-    display: none;
-}
-
-@media screen and (max-width: 768px) {
-    #quit-box {
-        z-index: 109;
-        display: none !important;
-    }
-}
-
 /* -------------------- 赞赏描述 -------------------- */
 
 .reward-dec {

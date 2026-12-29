@@ -124,7 +124,7 @@ export const CoverError: Story = {
 };
 
 export const PanelWidth: Story = {
-  name: '文章 / 编辑区宽度切换',
+  name: '文章 / 正文、属性与发布的宽度切换',
   render: () => <PanelWidthExample />,
 };
 function ImagePickerExample() {
@@ -206,7 +206,7 @@ function LongArticle() {
     <DocumentEditor
       path="content/articles/voyage/index.md"
       initial={{
-        title: '海上的十六天',
+        title: '海上的十六天，从旧灯塔到最北边的渡口，沿途的风景变了多少？',
         description: '从旧码头到海角灯塔，记录沿途的风景。',
         draft: true,
         date: '2026-12-16T01:31:13.719Z',
@@ -230,7 +230,7 @@ export const MobileWriting: Story = {
 };
 export const Article = documentStory('article', '文章 / 正文与属性');
 export const QuickThread: Story = {
-  name: '动态图片来源与单条发布',
+  name: '写动态、继续编辑与单条发布',
   parameters: { showMedia: true, publishThread: true },
   render: () => <ThreadComposer />,
 };
@@ -310,7 +310,7 @@ export const SubscribeError: Story = {
 };
 export const Shortcode = documentStory('shortcode', '页面 / shortcode 保护');
 export const LongTitle = documentStory('long', '长标题与窄屏');
-export const Translation = documentStory('review', '译文校对');
+export const Translation = documentStory('review', '译文对照与校对');
 export const SaveError: Story = {
   name: '长文保存失败 / 保留输入',
   render: () => <LongArticle />,

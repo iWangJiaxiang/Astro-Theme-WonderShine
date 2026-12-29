@@ -10,6 +10,7 @@ export function supportsLanguageSettings(group: string) {
 }
 
 export const geoRecommendationsPath = 'geo.recommend_posts';
+export const legacyAuthorProfiles = field('extra.site.author.same_as', '作者公开资料链接', [], 'structured');
 
 export const expandedThreadCountPath = 'extra.activity.home_expanded_count';
 export const homeThreadFields = [
@@ -63,10 +64,17 @@ export const settingsSchemas: SettingsSchema[] = [
     field('base_url', '站点地址', '/', 'text', '正式站点完整地址，例如 https://blog.example.com'),
     field('timezone', '站点时区', 'Asia/Shanghai', 'text', '所有语言使用同一时区，例如 Asia/Shanghai 或 America/New_York。'),
     field('default_language', '默认语言', 'zh'), field('extra.site.seo', 'SEO 描述', '', 'textarea'),
-    field('extra.site.logo', '站点标志'), field('extra.site.favicon', '浏览器图标'), field('extra.site.default_cover', '默认封面'),
+    field('extra.site.logo', '站点标志', '', 'text', '留空时使用主题标志。'),
+    field('extra.site.favicon', '浏览器图标', '', 'text', '清空后使用站点标志。'),
+    field('extra.site.default_cover', '默认封面', '', 'text', '留空时，无封面的文章使用主题封面。'),
     field('extra.site.email', '联系邮箱'), field('extra.site.start_year', '建站年份'), field('extra.site.compliance_icp', 'ICP备案号'),
     field('extra.site.compliance_security', '公安备案号'), field('extra.site.compliance_security_link', '公安备案链接'),
-    field('extra.site.author.avatar', '作者头像'), field('extra.site.author.about_image', '关于页横幅'),
+    field('extra.site.author.avatar', '作者头像', '', 'text', '留空时使用站点标志。'),
+    field('extra.site.author.about_image', '个人照片', '', 'text', '用于关于页的「性格与照片」卡片。'),
+    // Omitted fields inherit packages/theme/defaults/config.toml. The starter explicitly opts out.
+    field('extra.post.copyrights.enable', '显示文章版权声明', true, 'boolean', '控制版权标记和文末声明。关闭后保留已填写的文字。'),
+    field('extra.post.copyrights.content', '原创文章声明', '', 'textarea', '显示在原创文章末尾。可按语言单独设置，留空不显示。支持 HTML，请只使用可信内容。'),
+    field('extra.post.copyrights.reprintContent', '转载文章声明', '本文是转载文章，版权归原作者所有。建议访问原文，转载本文请联系原作者。\n', 'textarea', '文章填写了转载来源时使用这段文字。留空不显示。支持 HTML，请只使用可信内容。'),
   ] },
   { id: 'promotion', title: '推广与短链', description: '管理外站短链、投放渠道和 UTM 参数。保存后随博客发布。', file: 'data.toml', fields: [
     field('shortlinks', '推广设置', promotionSettings(), 'structured'),
@@ -123,7 +131,7 @@ export const settingsSchemas: SettingsSchema[] = [
   ] },
   { id: 'about', title: '关于页设置', description: '维护个人介绍和关于页组件。页面正文可在「页面」中编辑。', file: 'config.toml', fields: [
     field('extra.about.hello', '问候语'), field('extra.about.content', '个人介绍 HTML', '', 'textarea'),
-    field('extra.about.idea', '创作方向 HTML', '', 'textarea'), field('extra.about.widget_list', '组件顺序', [], 'structured'),
+    field('extra.about.idea', '创作方向 HTML', '', 'textarea'), field('extra.about.widget_list', '组件顺序', [], 'structured', '只显示已填写的内容。成对的卡片可以只填一张。'),
     field('extra.about.author_info_left_tags', '左侧个人标签', [], 'structured'), field('extra.about.author_info_right_tags', '右侧个人标签', [], 'structured'),
     field('extra.about.photos', '照片', [], 'structured'), field('extra.about.careers', '职业经历', {}, 'structured'),
     field('extra.about.textarea_left', '左侧文字卡片', {}, 'structured'), field('extra.about.textarea_right', '右侧文字卡片', {}, 'structured'),
@@ -142,6 +150,7 @@ export const documentFields: Field[] = [
   field('extra.translation_ready', '可发布', false, 'boolean'),
   field('extra.translation_reviewed', '已校对', true, 'boolean'),
   field('extra.translation_source', '原文文件位置'),
+  field('extra.translation_source_hash', '校对时的原文版本'),
   field('extra.topics', '关联话题', [], 'structured'),
   field('extra.references', '引用文章', [], 'structured'),
   field('title', '标题'), field('description', '摘要', '', 'textarea'), field('path', '公开 URL 路径'),
@@ -170,7 +179,7 @@ export const fieldLabels: Record<string, string> = {
   authorInfo: '个人信息', authorInfoTitle: '项目', authorInfoContent: '内容', authorInfoColor: '颜色',
   items: '清单', img: '图片', model: '型号', button_title: '按钮文字', button_url: '按钮链接',
   svg_symbol_id: 'SVG 图标标识', svg_sprite: 'SVG 图标集', bg_color: '背景色', widget: '组件',
-  amount: '金额', date: '日期', avatar: '头像', occupation: '职业', background: '背景', bg: '背景图片',
+  amount: '金额', date: '日期', avatar: '头像', occupation: '职业', background: '背景', bg: '背景图片', bg_url: '背景图片',
   tittle: '标题', textarea_up: '上方文字', textarea_down: '下方文字', bottom: '底部文字',
   wxPay: '微信收款码', alipay: '支付宝收款码', enable_wz: '显示赞赏文字', StrengthenTitle: '居住地', backgroundDark: '深色地图背景', link: '链接', class: '卡片样式', uid: '账号标识', tags: '职业标签',
 };
