@@ -1,5 +1,5 @@
 ---
-import {commentsEnabled} from '../lib/comments';
+import {commentsEnabled, visitCounter} from '../lib/comments';
 import {calendarDay, dateTitle} from '../lib/date-display';
 import LocalizedEmpty from './LocalizedEmpty.astro';
 import ResponsiveImage from './ResponsiveImage.astro';
@@ -19,6 +19,7 @@ const {site,route}=Astro.props,{document:doc,lang,type}=route;
 const config=localizeConfig(site,lang),tr=(key:string)=>t(key,lang,site);
 const listing=['collection-list','collection-category'].includes(type),category=type==='collection-category',content=type==='collection-content';
 const children=childSections(site,doc,true),collection=ownerCollection(site,doc),comments=config.extra.comments;
+const counter = visitCounter(config, doc);
 const CollectionHeading = collection.render ? 'a' : 'div';
 ---
 {listing ? <main class="layout hide-aside" id="content-inner"><div id="page">
@@ -39,7 +40,8 @@ const CollectionHeading = collection.render ? 'a' : 'div';
     {content&&<><CollectionBreadcrumb site={site} document={doc} lang={lang}/><h1 class="post-title" id="post-title">{doc.title}</h1><div class="post-meta"><span class="collection-meta-items">
       {doc.date&&<span class="post-meta-date"><i class="icon-calendar-days post-meta-icon"/><time datetime={doc.date} title={dateTitle(doc.date, site.config.timezone)}>{calendarDay(doc.date, site.config.timezone).replaceAll('-','/')}</time></span>}
       {(doc.updated||doc.date)&&<span class="post-meta-date"><i class="icon-pencil post-meta-icon" title={tr('updated')}/><time datetime={doc.updated||doc.date} title={dateTitle(doc.updated||doc.date, site.config.timezone)}>{calendarDay((doc.updated||doc.date), site.config.timezone).replaceAll('-','/')}</time></span>}
-      <span class="collection-meta-item"><i class="icon-file-word post-meta-icon" title={tr('word_count')}/><span class="word-count">{doc.wordCount}</span></span><span class="collection-meta-item"><i class="icon-clock post-meta-icon" title={tr('reading_time')}/><span>{doc.readingTime} {tr('minutes')}</span></span><span class="post-meta-pv" title={tr('views')}><i class="icon-fire post-meta-icon"/><span id="twikoo_visitors">{doc.extra.visit||'—'}</span></span>
+      <span class="collection-meta-item"><i class="icon-file-word post-meta-icon" title={tr('word_count')}/><span class="word-count">{doc.wordCount}</span></span><span class="collection-meta-item"><i class="icon-clock post-meta-icon" title={tr('reading_time')}/><span>{doc.readingTime} {tr('minutes')}</span></span>
+      {counter && <span class="post-meta-pv" title={tr('views')}><i class="icon-fire post-meta-icon"/><span id={counter.id}>{counter.value}</span></span>}
       {commentsEnabled(config,doc)&&comments.twikoo?.env_id&&<a class="post-meta-commentcount" href="#post-comment" title={tr('comment_count')}><i class="icon-chat--fill post-meta-icon"/><span id="twikoo-count">—</span></a>}
     </span></div></>}
     <div class="page-content"><article class:list={['post-content',{'line-numbers':config.extra.code.enable_line}]} id="article-container" data-pagefind-body set:html={doc.html}/>

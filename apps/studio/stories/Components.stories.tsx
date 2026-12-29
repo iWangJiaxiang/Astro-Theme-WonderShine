@@ -82,6 +82,7 @@ function MenuExample() {
 export const Menu: Story = { name: '菜单、子菜单与搜索', render: () => <MenuExample /> };
 
 function DisclosureExample() {
+  const [labels, setLabels] = useState<Json>(['喜欢记录城市里的散步路线']);
   const [groups, setGroups] = useState<Json>([
     { display_name: '独立博客', links: [{ display_name: '潮汐笔记', url: 'https://tide.example.com' }] },
   ]);
@@ -109,6 +110,7 @@ function DisclosureExample() {
         更多属性
       </ContentGroupToggle>
       <ValueEditor name="groups" label="友链分组" value={groups} onChange={setGroups} />
+      <ValueEditor name="extra.about.author_info_right_tags" label="右侧个人标签" value={labels} onChange={setLabels} />
       <div id="sample-panel" hidden={!open}>
         <ValueEditor name="menu.nav_menu" label="顶部导航" value={menu} onChange={setMenu} />
       </div>

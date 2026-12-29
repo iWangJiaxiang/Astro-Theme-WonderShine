@@ -1,3 +1,4 @@
+import { isPublishedContent } from '../src/thread-detail.js';
 import { siteBanner, validateSiteAddress, validateSiteTimezone } from './site-settings.js';
 import { dependencyResolutionHint, checkPackageRevision, readThemePackage, themePackageWrites } from './theme-package.js';
 import { channelPath, pinPath, versionPath, themePin, themeChannel, resolveThemeVersion } from './theme-channel.js';
@@ -8,12 +9,12 @@ import { parse } from 'smol-toml';
 import type { Article, ArticleSummary, ContentLanguages, DocumentVersion, Json, Settings, Field } from '../shared/types.js';
 import {
   settingsSchemas, legacyAppearance, documentFields, homeThreadFields, expandedThreadCountPath, geoRecommendationsPath,
-  threadPrefixPath, threadLengthPath, threadTitleError,
+  threadPrefixPath, threadLengthPath, threadTitleError, legacyAuthorProfiles,
 } from '../shared/settings.js';
 import { validatePromotion, promotionSettings, type Promotion, type StoredPromotion } from '../../../packages/theme/src/lib/promotion.js';
 import { isHomeThreadLimit } from '../../../packages/theme/src/lib/home-thread-config.js';
 import { shortLinkScriptReady } from '../../../packages/theme/src/lib/analytics.js';
-import { publicProfileUrl } from '../../../packages/theme/src/lib/site-config.js';
+import { normalizeLayout, publicProfileUrl } from '../../../packages/theme/src/lib/site-config.js';
 import { defaultThreadTitleLength, feedFilenames } from '../../../packages/theme/src/lib/feed-config.js';
 import { subscriptionChannels, subscriptionFeedUrls } from '../../../packages/theme/src/lib/subscription-channels.js';
 import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadata, removeTomlFields } from './content.js';
@@ -125,12 +126,35 @@ export class ContentService {
     if (!schema) throw new StudioError(404, '未找到配置分组');
     const source = await settingsSource(this.repository, schema, language);
     const pageLanguage = language || String(source.data.default_language || 'en');
+    // Resetting just the channel list still keeps language-specific legacy links.
+    const inheritedData = source.localization?.overrides.includes(subscriptionChannelsPath)
+      ? source.localization.baseData : source.data;
+    const inheritedChannels = getValue(inheritedData, subscriptionChannelsPath);
+    let wechatPage: string | undefined;
+    if (id === 'page-subscribe' && legacyShortcode &&
+        !Array.isArray(inheritedChannels) &&
+        getValue(source.data, 'extra.subscribe.wechat_url') === undefined) {
+      const defaultLanguage = source.data.default_language || 'en';
+      const path = pageLanguage === defaultLanguage ? '/wechat/' : '/' + pageLanguage + '/wechat/';
+      const now = this.now().getTime();
+      const timeZone = typeof source.data.timezone === 'string' ? source.data.timezone : undefined;
+      const pages = (await this.list()).filter(item => item.kind === 'page' && isPublishedContent(item, now, timeZone));
+      const original = pages.find(item => item.lang === defaultLanguage && item.publicPath === '/wechat/');
+      const localized = pages.filter(item => item.lang === pageLanguage);
+      const page = localized.find(item => original?.translationKey && item.translationKey === original.translationKey)
+        ?? localized.find(item => item.publicPath === path)
+        ?? localized.find(item => item.aliases?.includes(path))
+        ?? localized.find(item => normalizeLayout(item.layout) === 'wechat');
+      wechatPage = page?.publicPath;
+    }
     function valuesFrom(data: Record<string, unknown>) {
       return Object.fromEntries(source.fields.map(field => {
         if (field.path === subscriptionChannelsPath) {
           // A language-specific legacy URL is part of the default list until channels is set.
-          const channelData = source.localization?.overrides.includes(field.path) ? data : source.data;
-          return [field.path, asJson(subscriptionChannels(channelData, pageLanguage, legacyShortcode))];
+          const channels = data === source.data ? getValue(data, field.path) : inheritedChannels;
+          const links = getValue(source.data, 'extra.subscribe') as Record<string, unknown> | undefined;
+          const channelData = { ...source.data, extra: { subscribe: { ...links, channels } } };
+          return [field.path, asJson(subscriptionChannels(channelData, pageLanguage, legacyShortcode, wechatPage))];
         }
         if (field.path === 'shortlinks') {
           return [field.path, asJson(promotionSettings(data.shortlinks as StoredPromotion))];
@@ -172,7 +196,7 @@ export class ContentService {
     // Older clients can still submit legacy fields within the original settings group.
     const fields = [...source.fields];
     if (id === 'site' && !source.localization) {
-      fields.push({ path: 'extra.site.author.same_as', kind: 'structured', label: '作者公开资料链接', default: [] });
+      fields.push(legacyAuthorProfiles);
     }
     if (id === 'page-subscribe') fields.push(...legacySubscriptionFields);
     validateChanges(changes, fields);
@@ -284,6 +308,9 @@ export class ContentService {
     let text: string | null;
     if (source.path.endsWith('.json')) {
       const friends = original ? JSON.parse(original) : {};
+      if (resetFields.length && source.localization?.shadowed) {
+        throw new StudioError(400, 'public 和 static 目录里都有此语言的友链。请先合并两份清单，再恢复继承。');
+      }
       if (resetFields.length && Object.keys(friends).some(key => key !== 'groups')) {
         throw new StudioError(400, '此语言的友链文件还包含自定义字段，无法安全移除文件来恢复继承。');
       }

@@ -2,6 +2,7 @@
 import LanguageIcon from '../LanguageIcon.astro';
 import MenuTree from './MenuTree.astro';
 import type { NavigationMenu } from '../../lib/navigation';
+import { articles } from '../../lib/queries';
 import { siteNavigation } from '../../lib/site-navigation';
 import LeftMenu from './LeftMenu.astro';
 import { t, localizeConfig, localizeData, localizeUrl, localeHome, languageDestinations } from '../../lib/locale';
@@ -23,7 +24,11 @@ const showShortcuts = nav.phone_left_menu !== false && nav.pc_left_menu !== fals
     </div>}
     <a href={localeHome(lang,site)} id="site-name" class="nav-item icon-home" title={tr('home')}><span>{config.title}</span></a>
   </div>
-  <div id="page-name-mask"><div id="page-name"><button id="page-name-text" class="nav-item" type="button" onclick="btf.scrollToDest(0,500)">{title || config.title}</button></div></div>
+  <div id="page-name-mask"><div id="page-name">
+    <button id="page-name-text" class="nav-item" type="button" aria-label={tr('back_top')} onclick="btf.scrollToDest(0,500)">
+      {title || config.title}
+    </button>
+  </div></div>
   <div id="menus"><div class="menus_items">
     {menus.map((menu) => <>
       <div class:list={['menus_item',{'compact-secondary':isSecondary(menu)}]}>
@@ -65,7 +70,7 @@ const showShortcuts = nav.phone_left_menu !== false && nav.pc_left_menu !== fals
         <i class="nav-icon icon-eicon_train-line" aria-hidden="true"/>
       </a>
     </div>}
-    {nav.right?.article && <div class="nav-button" id="randomPost_button">
+    {nav.right?.article && articles(site, lang).length > 0 && <div class="nav-button" id="randomPost_button">
       <button class="site-page nav-item" onclick="toRandomPost()" aria-label={tr('random_article')} title={tr('random_article')}>
         <i class="nav-icon icon-dice" aria-hidden="true"/>
       </button>

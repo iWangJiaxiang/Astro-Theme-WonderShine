@@ -1,4 +1,7 @@
 import themeCover from '../../../../packages/theme/assets/img/default-cover.svg?url';
+import themeLogo from '../../../../packages/theme/assets/img/logo.svg?url';
+import themeAvatar from '../../../../packages/theme/assets/img/avatar.svg?url';
+import themeWechat from '../../../../packages/theme/assets/img/wechat.svg?url';
 import RepositoryImage from './RepositoryImage';
 import { Action } from './design/Controls';
 import { followChoiceChange } from '../choice-focus';
@@ -25,6 +28,13 @@ type Props = {
   onChange(value: string): void;
 };
 
+const themeImages: Record<string, string> = {
+  'public/img/default-cover.svg': themeCover,
+  'public/img/logo.svg': themeLogo,
+  'public/img/avatar.svg': themeAvatar,
+  'public/img/wechat.svg': themeWechat,
+};
+
 export default function ImageField(props: Props) {
   useMediaState();
   const t = useTranslation();
@@ -41,7 +51,8 @@ export default function ImageField(props: Props) {
         ? props.value
         : '';
   const [fallback, setFallback] = useState('');
-  const src = source && source === fallback ? themeCover : source;
+  const themeImage = path && themeImages[path];
+  const src = themeImage && source === fallback ? themeImage : source;
   useEffect(() => {
     setFailed(false);
     setFallback('');
@@ -69,7 +80,7 @@ export default function ImageField(props: Props) {
               decoding="async"
               referrerPolicy="no-referrer"
               onError={() => {
-                if (path === 'public/img/default-cover.svg' && src !== themeCover) setFallback(source);
+                if (themeImage && src !== themeImage) setFallback(source);
                 else setFailed(true);
               }}
             />

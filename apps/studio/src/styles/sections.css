@@ -63,7 +63,8 @@
 .settings-page.embedded-settings > .page-heading { position: static; background: none; padding: 0; }
 .embedded-settings .page-heading:has(> div:empty) { display: none; }
 .template-settings-layout .section-nav.settings-group-tabs { padding: 4px; }
-.settings-group-tabs + .embedded-settings .section-nav,
+/* A pending-save notice can sit between the two navigation levels. */
+.settings-group-tabs ~ .embedded-settings .section-nav,
 .settings-page:has(.page-heading .section-nav) .settings-card .section-nav {
   position: static;
   border: none;
@@ -71,13 +72,13 @@
   background: transparent;
   padding: 0;
 }
-.settings-group-tabs + .embedded-settings .section-nav button,
+.settings-group-tabs ~ .embedded-settings .section-nav button,
 .settings-page:has(.page-heading .section-nav) .settings-card .section-nav button {
   border-radius: 0;
   border-block-end: 2px solid transparent;
   background: transparent;
 }
-.settings-group-tabs + .embedded-settings .section-nav button[aria-current],
+.settings-group-tabs ~ .embedded-settings .section-nav button[aria-current],
 .settings-page:has(.page-heading .section-nav) .settings-card .section-nav button[aria-current] {
   border-color: var(--studio-action-ink);
 }

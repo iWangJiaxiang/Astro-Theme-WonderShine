@@ -121,7 +121,8 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
  ].join('\n'));
  run(['run','build'],site);
  const builtPage = route => readFile(path.join(site, 'dist', route, 'index.html'), 'utf8');
- assert.match(await builtPage('articles/older'), /href="\/js\/abstract\/local\.js"/);
+ assert.match(await builtPage('articles/welcome'), /href="\/js\/abstract\/local\.js"/);
+ assert.doesNotMatch(await builtPage('articles/older'), /href="\/js\/abstract\/local\.js"/);
  assert.doesNotMatch(await builtPage('collections/field-notes/first'), /(?:href|src)="\/js\/abstract\//);
  const equipment = await builtPage('equipment');
  const [keyboard] = equipment.match(/<picture\b[^>]*equipment-item-content-item-image[^>]*>[\s\S]*?<\/picture>/g) || [];
@@ -280,9 +281,10 @@ links = [{ name = "Install", code = "app", enabled = true, mode = "standard", ur
  for (let visit = 0; visit < 2; visit++) {
    const article = await (await request('/articles/older/')).text();
    assert.match(article, /Older text/);
-   assert.match(article, /href="\/js\/abstract\/local\.js"/);
+   assert.doesNotMatch(article, /href="\/js\/abstract\/local\.js"/);
  }
  assert.equal(globalThis.blogReads.filter(key => key.startsWith('bodies/')).length, 1);
+ assert.match(await (await request('/articles/welcome/')).text(), /href="\/js\/abstract\/local\.js"/);
  const unchanged = await publishSite(options);
  assert.equal(unchanged.rendered, 0);
  assert.equal(unchanged.uploaded, 0);

@@ -14,25 +14,33 @@ if (options.dynamic_render) {
   }));
 }
 const showComments = hasCommentArea('links', config, doc);
-const hasRandomFriend = groups.some(group => group.display_style !== 'deprecated' && group.items?.length);
-const all = groups.flatMap(group => group.items || []);
-const pairs = Array.from({length:Math.ceil(all.length / 2)},(_,index)=>all.slice(index*2,index*2+2));
+const all = groups.flatMap(group => group.display_style === 'deprecated' ? [] : group.items || []);
+const hasRandomFriend = all.some(item => item.url);
 const logo = (item: Friend) => options.prefer_local_logo ? (item.local_logo || item.logo) : (item.logo || item.local_logo);
+const pictured = all.filter(item => item.url && logo(item));
+// The decorative wall needs at least two columns. Every logo remains in the list below.
+const pairs = pictured.length < 3 ? [] : Array.from(
+  { length: Math.ceil(pictured.length / 2) }, (_, index) => pictured.slice(index * 2, index * 2 + 2)
+);
 ---
 <main class="layout hide-aside" id="content-inner"><div id="page">
-  <div class="flink" id="banners"><div class="banners-title"><div class="banners-title-small">{options.small_title}</div><div class="banners-title-big">{options.big_title}</div></div>
-    <div class="banner-button-group">
+  <div id="banners" class:list={['flink', {'no-logos': !pairs.length}]}><div class="banners-title">{options.small_title && <div class="banners-title-small">{options.small_title}</div>}
+    <h1 class="banners-title-big">{options.big_title || doc.title}</h1></div>
+    {(hasRandomFriend || showComments) && <div class="banner-button-group">
       {hasRandomFriend && <button type="button" class="banner-button secondary" data-random-friend><i class="icon-paper-plane1"></i><span class="banner-button-text">{t('random_visit',lang,site)}</span></button>}
       {showComments && <a class="banner-button" href="#post-comment"><i class="icon-link"></i><span class="banner-button-text">{t('request_link',lang,site)}</span></a>}
-    </div>
-    <div class="tags-group-all nowrapMove"><div class="tags-group-wrapper" id="tags-group-wrapper">{pairs.map(pair => <div class="tags-group-icon-pair">{pair.map(item => <a class="tags-group-icon" target="_blank" rel="noopener noreferrer" href={item.url} title={item.display_name}><img src={logo(item)} alt={item.display_name || ''} loading="lazy" decoding="async" /></a>)}</div>)}</div></div>
+    </div>}
+    {pairs.length > 0 && <div class="tags-group-all nowrapMove"><div class="tags-group-wrapper" id="tags-group-wrapper">{pairs.map(pair => <div class="tags-group-icon-pair">{pair.map(item => <a class="tags-group-icon" target="_blank" rel="noopener noreferrer" href={item.url} title={item.display_name}><img src={logo(item)} alt={item.display_name || ''} loading="lazy" decoding="async" /></a>)}</div>)}</div></div>}
   </div>
+  {!groups.length && !doc?.html?.trim() && <p>{t('friends_empty',lang,site)}</p>}
   <div class="flink" id="friend-container"><div id="friend-groups">{groups.map((group,index) => <>
     {group.display_name && <h2 id={`friend-group-${index}`}><a class="headerlink" href={`#friend-group-${index}`} title={group.display_name}></a>{group.display_name} ({(group.items || []).length})</h2>}
     {group.description && <div class="flink-desc">{group.description}</div>}
     {group.display_style !== 'deprecated' && <div class={group.display_style === 'default' ? 'flink-list' : 'site-card-group'}>{(group.items || []).map(item => group.display_style === 'default' ?
-      <div class="flink-list-item">{item.label && <span style={{backgroundColor:item.label_color}} class="site-card-tag">{item.label}</span>}<a class="cf-friends-link friend-link" rel="external nofollow noopener noreferrer" target="_blank" href={item.url} title={item.display_name}><img class="flink-avatar cf-friends-avatar" src={logo(item)} alt={item.display_name || ''} loading="lazy"/><div class="flink-item-info no-lightbox"><span class="flink-item-name cf-friends-name">{item.display_name}</span><span class="flink-item-desc" title={item.description}>{item.description}</span><img src={logo(item)} alt="" loading="lazy"/></div></a></div> :
-      <div class="site-card">{item.label && <span style={{backgroundColor:item.label_color}} class="site-card-tag">{item.label}</span>}<a class="img" target="_blank" href={item.url} title={item.display_name} rel="external nofollow noopener noreferrer"><img class="flink-avatar" style="pointer-events:none" src={item.siteshot || logo(item)} alt={item.display_name || ''} loading="lazy" /></a><a class="info cf-friends-link" target="_blank" href={item.url} title={item.display_name} rel="external nofollow noopener noreferrer"><div class="site-card-avatar no-lightbox"><img class="flink-avatar cf-friends-avatar" src={logo(item)} alt={item.display_name || ''} loading="lazy" /></div><div class="site-card-text"><span class="title cf-friends-name">{item.display_name}</span><span class="desc" title={item.description}>{item.description}</span></div></a></div>
+      <div class="flink-list-item">{item.label && <span style={{backgroundColor:item.label_color}} class="site-card-tag">{item.label}</span>}<a class="cf-friends-link friend-link" rel="external nofollow noopener noreferrer" target="_blank" href={item.url} title={item.display_name}>{logo(item) && <img class="flink-avatar cf-friends-avatar" src={logo(item)} alt={item.display_name || ''} loading="lazy"/>}<div class="flink-item-info no-lightbox"><span class="flink-item-name cf-friends-name">{item.display_name}</span><span class="flink-item-desc" title={item.description}>{item.description}</span>{logo(item) && <img src={logo(item)} alt="" loading="lazy"/>}</div></a></div> :
+      <div class="site-card">{item.label && <span style={{backgroundColor:item.label_color}} class="site-card-tag">{item.label}</span>}<a class="img" target="_blank" href={item.url} title={item.display_name} rel="external nofollow noopener noreferrer">{item.siteshot || logo(item)
+        ? <img class="flink-avatar" style="pointer-events:none" src={item.siteshot || logo(item)} alt={item.display_name || ''} loading="lazy" />
+        : <span class="friend-initial" aria-hidden="true">{Array.from(item.display_name || '')[0]}</span>}</a><a class="info cf-friends-link" target="_blank" href={item.url} title={item.display_name} rel="external nofollow noopener noreferrer"><div class="site-card-avatar no-lightbox">{logo(item) && <img class="flink-avatar cf-friends-avatar" src={logo(item)} alt={item.display_name || ''} loading="lazy" />}</div><div class="site-card-text"><span class="title cf-friends-name">{item.display_name}</span><span class="desc" title={item.description}>{item.description}</span></div></a></div>
     )}</div>}
   </>)}</div></div>
   <div id="article-container" set:html={doc?.html || ''} />
@@ -60,4 +68,60 @@ const logo = (item: Friend) => options.prefer_local_logo ? (item.local_logo || i
   });
 })();
 </script>
+<style>
+.friend-initial {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    font-size: 2rem;
+    font-weight: 600;
+    background: var(--wjx-secondbg);
+    color: var(--wjx-fontcolor);
+}
+
+#banners.flink .banners-title-big {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+#banners.flink.no-logos {
+    height: auto;
+    gap: 1rem;
+}
+
+#banners.flink.no-logos .banners-title,
+#banners.flink.no-logos .banner-button-group {
+    position: static;
+}
+
+@media screen and (min-width: 1200px) {
+    #banners.flink.no-logos { padding: 1rem 1.5rem; }
+}
+
+@media screen and (max-width: 1199px) {
+    #banners.flink {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    #banners.flink .tags-group-all { display: none; }
+    #banners.flink .banner-button-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .75rem;
+    }
+
+    #banners.flink .banner-button {
+        display: inline-flex;
+        align-items: center;
+        gap: .4rem;
+        min-height: 44px;
+        padding: .4rem .75rem;
+        border-radius: 12px;
+        background: var(--wjx-secondbg);
+        color: var(--wjx-fontcolor);
+    }
+}
+</style>
 <style is:global>.flink .banner-button.secondary{font:inherit;cursor:pointer;border:0}.tk-submit{overflow:inherit!important}</style>

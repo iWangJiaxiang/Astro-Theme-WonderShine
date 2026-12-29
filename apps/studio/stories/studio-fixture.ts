@@ -389,7 +389,12 @@ function exampleTransport(example: StudioExample, images: Map<string, string>): 
     );
     if (schema) {
       const values = Object.fromEntries(schema.fields.map((field) => [field.path, field.default]));
-      if (schema.id === 'site') Object.assign(values, siteEdits.get(url.search));
+      if (schema.id === 'site') {
+        Object.assign(values, {
+          'extra.site.logo': '/img/logo.svg',
+          'extra.site.author.avatar': '/img/avatar.svg',
+        }, siteEdits.get(url.search));
+      }
       if (schema.id === 'analytics') Object.assign(values, analyticsEdits);
       if (schema.id === 'promotion') {
         if (failSave) return Response.json({ error: '操作失败' }, { status: 503 });

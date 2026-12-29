@@ -42,7 +42,20 @@ npm install --save-exact "@wondershine/theme@<主题版本>" "astro@<Astro版本
 
 升级后未设置 `geo.recommend_posts` 的站点仍沿用首页手选列表。[独立推荐](configuration.md#单独设置-ai-索引推荐)和[作者别名与公开资料](configuration.md#作者身份)均可选。自动生成的目录和全文会追加 WonderShine 技术栈说明。如果已有脚本解析全文，请按二级标题识别篇名，一级标题现在只用于站名。单篇正文标题层级也会自动调整，无需修改源文件。
 
+升级不会改写你的站点文件。以前依赖主题示例邮箱、项目 GitHub 或示例个人标签的站点，升级后这些位置会留空。已经保存到站点文件里的示例内容仍会显示，请按需检查作者资料和社交链接。
+
+动态友链按以下顺序读取第一份存在的清单，Studio 也在原文件中保存修改。默认语言同样适用。
+
+1. `public/data/friends.<语言>.json`
+2. `public/data/friends.json`
+3. `static/data/friends.<语言>.json`
+4. `static/data/friends.json`
+
+译文没有独立清单时，编辑译文会单独保存该语言的文件。如果移除译文文件会让另一份旧译文重新生效，Studio 会保留两份文件并提示合并。
+
 先升级主题，再用新版 Studio 管理[社交媒体](configuration.md#社交媒体)。打开设置或只修改简介不会迁移链接。未设置 `extra.social.links` 时，侧栏继续读取 `extra.sidebar.profile.socialMedia`，页脚读取 `extra.footer.social_media.left` 和 `right`。旧站已有的 `extra.site.author.same_as` 在未指定社交开关时仍显示于作者行。设置 `extra.geo.show_social_links = false` 可关闭自动添加的外链。
+
+旧站若给某种语言单独写过 `same_as`，首次迁移会保留该语言的主页列表，包括明确设置的空列表。后来单独选入 GEO 的链接仍按 GEO 设置显示。已经迁移并删除的旧账号不会因升级重新显示。
 
 首次修改并保存链接时，Studio 按网址合并，保留各位置的顺序、显示差异和旧字段。只有旧站已填写作者姓名时，原来指定的本人主页才会预选进入 GEO。未署名的站点仍保留本人主页标记，网站图标和主题自带的示例不会自动公开。新列表接管后，即使写入 `links = []` 也不会重新显示旧链接。旧版针对某种语言单独设置的网页位置继续优先，确认网址后可删除对应的旧语言覆盖。回退版本前要核对保留的旧字段，它们不会跟着新表更新。
 
@@ -58,7 +71,7 @@ npm install --save-exact "@wondershine/theme@<主题版本>" "astro@<Astro版本
 
 已有[订阅页](configuration.md#订阅页)可以保留原网址和正文中的 `{{ subscribe_list() }}`。未配置 `channels` 时，主题仍读取 `[extra.subscribe]` 下的 `wechat_url`、`follow_url` 和 `rss_url`。
 
-普通页面上的旧短代码沿用原来的订阅顺序。自定义 `rss_url` 只替换首个订阅源，已生成的「文章 RSS」和「动态 RSS」仍会列出。没有指定公众号网址时，Studio 会保留原来的 `/wechat/` 入口，可以手动隐藏或删除。
+普通页面上的旧短代码沿用原来的订阅顺序。自定义 `rss_url` 只替换首个订阅源，已生成的「文章 RSS」和「动态 RSS」仍会列出。未配置 `wechat_url` 时，Studio 和主题只在当前语言有公开的公众号页时自动补上入口，支持自定义地址。手写的渠道列表仍按原顺序生效。
 
 新站的订阅页默认只提供订阅源。保存渠道列表后，该语言按列表显示，旧链接不会再自动追加。
 

@@ -202,7 +202,7 @@ export default function SocialLinksField({ settings, values, onChange }: Props) 
     <div className="full-width social-links" ref={list}>
       {info?.oldVersion && <p className="notice small">{t('当前主题 {version} 不支持共享社交链接。请先升级主题，旧版仍读取原字段。', { version: info.oldVersion })}</p>}
       {info?.legacy && <p className="notice small">{t('正在沿用旧配置。修改链接并保存时会统一管理，保留原字段。请先升级主题。')}</p>}
-      {!!info?.overrides.length && <p className="notice small">{t('以下语言仍沿用自己的网页链接。{languages}', { languages: info.overrides.join(', ') })}</p>}
+      {!!info?.overrides.length && <p className="notice small">{t('以下语言保留了单独配置的网页链接或作者主页。{languages}', { languages: info.overrides.join(', ') })}</p>}
       {info?.geoEnabled === false && <p className="muted small">{t('GEO 或全站抓取已关闭，恢复后才会生成社交区。')}</p>}
       <div className="social-tools">
         <SelectionField name="social.position" label={t('展示位置')} value={filter}

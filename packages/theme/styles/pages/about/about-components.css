@@ -47,7 +47,8 @@
 
 .reward #TA-con {
     width: 157px;
-    height: 50px;
+    min-height: 50px;
+    padding: 6px 10px;
     background-color: #f25d8e;
     -webkit-box-shadow: 0 4px 4px rgba(255, 112, 159, .3);
     box-shadow: 0 4px 4px rgba(255, 112, 159, .3);
@@ -64,9 +65,16 @@
 }
 
 @media screen and (max-width: 768px) {
+    .reward .about-reward {
+        position: static;
+        margin-top: .75rem;
+    }
+    .reward .about-reward #con { display: none; }
     .reward #TA-con {
-        width: 125px;
-        left: 54px
+        position: static;
+        transform: none;
+        width: auto;
+        max-width: 100%;
     }
 }
 
@@ -75,18 +83,17 @@
 }
 
 .reward #text-con {
-    width: 100px;
-    height: 100%;
-    margin: 0 auto;
-    position: relative
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
 }
 
 .reward #linght {
     width: 0;
     height: 0;
-    position: absolute;
-    top: 36%;
-    left: 4px;
+    flex: none;
+    position: relative;
     border-color: transparent;
     border-style: solid;
     border-width: 10px;
@@ -119,8 +126,8 @@
 }
 
 .reward #TA {
-    float: right;
-    line-height: 50px;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
     font-size: 15px;
     color: #fff
 }

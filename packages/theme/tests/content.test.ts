@@ -166,7 +166,7 @@ test('shortcodes render outside code while code samples and raw HTML remain inta
 });
 
 test('table, footnote and subscription shortcode output is usable', () => {
-  const { html } = renderMarkdown('| A | B |\n| - | - |\n| 1 | 2 |\n\nText[^note]\n\n[^note]: Footnote\n\n{{ subscribe_list() }}', context);
+  const { html } = renderMarkdown('| A | B |\n| - | - |\n| 1 | 2 |\n\nText[^note]\n\n[^note]: Footnote\n\n{{ subscribe_list() }}', { ...context, wechatPage: '/wechat/' });
   assert.match(html, /<table>/);
   assert.match(html, /footnote/);
   assert.match(html, /rss-plan-list/);
@@ -193,11 +193,11 @@ test('feed excerpts end at an authored marker and preserve literal examples', ()
 test('subscription URLs follow the configured default language and explicit overrides', () => {
   const english = { ...context, config: { ...config, generate_feeds: true, default_language: 'en' }, document: { ...context.document, lang: 'en' } };
   const defaultHtml = renderMarkdown('{{ subscribe_list() }}', english).html;
-  assert.match(defaultHtml, /href="\/wechat\/"/);
+  assert.doesNotMatch(defaultHtml, /href="\/wechat\/"/);
   assert.match(defaultHtml, /href="\/rss.xml"/);
   assert.doesNotMatch(defaultHtml, /href="\/en\//);
-  const translatedHtml = renderMarkdown('{{ subscribe_list() }}', { ...english, config: { ...english.config, default_language: 'zh-CN' } }).html;
-  assert.match(translatedHtml, /href="\/en\/wechat\/"/);
+  const translatedHtml = renderMarkdown('{{ subscribe_list() }}', { ...english, wechatPage: '/en/follow/', config: { ...english.config, default_language: 'zh-CN' } }).html;
+  assert.match(translatedHtml, /href="\/en\/follow\/"/);
   assert.match(translatedHtml, /href="\/en\/rss.xml"/);
   const atomOnly = renderMarkdown('{{ subscribe_list() }}', { ...english, config: { ...english.config, feed_filenames: ['atom.xml'] } }).html;
   assert.match(atomOnly, /href="\/atom.xml"/);

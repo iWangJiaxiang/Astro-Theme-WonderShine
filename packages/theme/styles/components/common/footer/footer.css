@@ -31,7 +31,16 @@ div#wjx-footer-bar {
     display: flex;
     flex-direction: column;
     align-items: center;
-    margin-top: 16px
+    margin-top: 16px;
+    padding-inline: 1rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+    .post div#wjx-footer-bar {
+        padding-inline: 3rem;
+    }
 }
 
 div#wjx-footer-bar a.footer-bar-link {
@@ -52,7 +61,8 @@ div#wjx-footer-bar a.footer-bar-link:hover {
 }
 
 div#wjx-footer-bar .footer-logo {
-    font-size: 24px
+    font-size: 24px;
+    line-height: 1.35;
 }
 
 div#wjx-footer-bar .footer-bar-description {

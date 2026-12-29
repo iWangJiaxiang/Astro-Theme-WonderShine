@@ -6,7 +6,7 @@ export interface ArticleSummary {
   path: string; title: string; date: string; draft: boolean; parentDraft?: boolean; activityDisabled?: boolean; translationReady?: boolean; kind: 'article' | 'page' | 'collection' | 'thread' | 'topic';
   tags: string[]; categories: string[]; displayTags?: string[]; layout?: string; error?: string;
   id?: string; topics?: string[]; updated?: string; lang?: string; availableLanguages?: string[];
-  translationKey?: string; references?: ArticleReference[];
+  translationKey?: string; references?: ArticleReference[]; aliases?: string[];
   cover?: string; publicPath?: string; linkWarning?: string; description?: string; render?: boolean; weight?: number;
   excludeMarkdown?: boolean;
 }

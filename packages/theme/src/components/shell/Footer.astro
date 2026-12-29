@@ -2,25 +2,36 @@
 import ResponsiveImage from '../ResponsiveImage.astro';
 import { webSocialLinks } from '../../lib/social';
 import {calendarDay} from '../../lib/date-display';
-import { t,localizeConfig,localizeData,subscriptionUrl,localizeUrl,localeHome } from '../../lib/locale';
-const {site,lang,geoIndex} = Astro.props;
+import { t,localizeConfig,localizeData,subscriptionUrl,localizeUrl,localeHome,sitePageUrl } from '../../lib/locale';
+const {site,lang,geoIndex,showFriends} = Astro.props;
 const config = localizeConfig(site,lang), data=localizeData(site,lang), footer=config.extra.footer || {}, social=footer.social_media || {};
 const leftLinks = webSocialLinks(site, lang, config, 'footer_left');
 const rightLinks = webSocialLinks(site, lang, config, 'footer_right');
 const tr=(key:string)=>t(key,lang,site);
 const subscribe=subscriptionUrl(site,lang);
-const year=Number(calendarDay(new Date(), site.config.timezone).slice(0, 4)), start=Number(config.extra.site.start_year || year);
+const about = footer.about && sitePageUrl(site, lang, 'about');
+const copyright = footer.copyright && sitePageUrl(site, lang, 'copyright');
+const feedback = footer.feedback && footer.feedback_url?.trim();
+const notice = config.extra.tool.snackbar;
+const privacyUrl = notice?.introduction_url ? localizeUrl(notice.introduction_url, lang, site) : sitePageUrl(site, lang, 'privacy');
+const year = Number(calendarDay(new Date(), site.config.timezone).slice(0, 4));
+const startYear = Number(config.extra.site.start_year);
+const start = Number.isInteger(startYear) && startYear > 0 && startYear <= year ? startYear : year;
 ---
 <footer id="footer">
-  {footer.footer_bar?.enable && <div id="wjx-footer-bar"><div class="footer-logo">{config.author}</div><div class="footer-bar-description">{config.description}</div><a class="footer-bar-link" href={localizeUrl('/about/',lang,site)}>{tr('about')}</a></div>}
+  {footer.footer_bar?.enable && <div id="wjx-footer-bar">
+    <div class="footer-logo">{config.author?.trim() || config.title}</div>
+    {config.description && <div class="footer-bar-description">{config.description}</div>}
+    {about && <a class="footer-bar-link" href={about}>{tr('about')}</a>}
+  </div>}
   <div id="footer_deal">
     {leftLinks.map((link:any)=><a class={link.option_social_data==='custom'?'custom_socials':'deal_link'} href={link.url} title={link.name} target="_blank" rel="external nofollow noopener noreferrer">{link.option_social_data==='custom'?<Fragment set:html={link.icon}/>:<i class={link.icon}/>}</a>)}
     {social.img_enable && <ResponsiveImage site={site} pictureClass="footer_mini_logo" pictureStyle="border-radius:500px;overflow:hidden;flex-shrink:0" src={config.extra.site.logo} alt={tr('back_top')} width={50} height={50} sizes="50px" loading="lazy" style="border-radius:500px" onclick="btf.scrollToDest(0,500)"/>}
     {rightLinks.map((link:any)=><a class={link.option_social_data==='custom'?'custom_socials':'deal_link'} href={link.url} title={link.name} target="_blank" rel="external nofollow noopener noreferrer">{link.option_social_data==='custom'?<Fragment set:html={link.icon}/>:<i class={link.icon}/>}</a>)}
   </div>
-  {data.menu?.footer_menu && <div id="wjx-footer">
+  {(data.menu?.footer_menu?.length > 0 || showFriends) && <div id="wjx-footer">
     {data.menu.footer_menu.map((group:any)=><div class="footer-group"><h3 class="footer-title">{group.name}</h3><div class="footer-links">{(group.menus || []).map((link:any)=><a class="footer-item" href={localizeUrl(link.href,lang,site)} target={link.target || '_blank'} rel={link.rel || (link.target!=='_self'?'noopener':undefined)}>{link.name}</a>)}</div></div>)}
-    {footer.footer_group?.enable && <div class="footer-group"><div class="footer-title-group"><h3 class="footer-title">{tr('friends')}</h3><button class="random-friends-btn" id="footer-random-friends-btn" onclick="wjx.addFriendLinksInFooter()" title={tr('refresh_friends')}><i class="icon-arrow-rotate-right" style="font-size:16px"/></button></div><div class="footer-links" id="friend-links-in-footer"/></div>}
+    {showFriends && <div class="footer-group" hidden data-footer-friends><div class="footer-title-group"><h3 class="footer-title">{tr('friends')}</h3><button class="random-friends-btn" id="footer-random-friends-btn" onclick="wjx.addFriendLinksInFooter()" title={tr('refresh_friends')}><i class="icon-arrow-rotate-right" style="font-size:16px"/></button></div><div class="footer-links" id="friend-links-in-footer" data-more={tr("more")}/></div>}
   </div>}
   {footer.enable && <div id="footer-bar" style={`padding-block: ${footer.footer_banner_padding || 0}rem`}><div class="footer-bar-links">
     <div class="footer-bar-left"><div id="footer-bar-tips">
@@ -35,11 +46,19 @@ const year=Number(calendarDay(new Date(), site.config.timezone).slice(0, 4)), st
       {subscribe&&<a class="footer-bar-link" href={subscribe}>{tr('subscribe')}</a>}
       {geoIndex && <a class="footer-bar-link" href={geoIndex} data-astro-reload>{tr('geo_index')}</a>}
       {footer.theme && <a class="footer-bar-link" href="https://github.com/iWangJiaxiang/WonderShine" target="_blank" rel="noopener">{tr('theme')}</a>}
-      {footer.about && <a class="footer-bar-link" href={localizeUrl('/about/',lang,site)}>{tr('about')}</a>}
-      {footer.feedback && <a class="footer-bar-link" href={footer.feedback_url} target="_blank" rel="noopener">{tr('feedback')}</a>}
-      {footer.copyright && <a class="footer-bar-link cc" href={localizeUrl('/copyright/',lang,site)} title={tr('license')} rel="license"><i class="icon-copyright-line"/><i class="icon-creative-commons-by-line"/><i class="icon-creative-commons-nc-line"/><i class="icon-creative-commons-nd-line"/></a>}
+      {about && <a class="footer-bar-link" href={about}>{tr('about')}</a>}
+      {feedback && <a class="footer-bar-link" href={localizeUrl(feedback, lang, site)} target="_blank" rel="noopener">{tr('feedback')}</a>}
+      {copyright && <a class="footer-bar-link cc" href={copyright} title={tr('license')} rel="license"><i class="icon-copyright-line"/><i class="icon-creative-commons-by-line"/><i class="icon-creative-commons-nc-line"/><i class="icon-creative-commons-nd-line"/></a>}
     </div>
   </div></div>}
-  {config.extra.tool.snackbar?.switch && <div class="needEndHide" id="cookies-window"><div class="cookies-window-title">{config.extra.tool.snackbar.introduction_title}</div><div class="cookies-window-content"><span class="cookies-tip">{config.extra.tool.snackbar.introduction_tip}</span><a class="cookies-link" href={localizeUrl(config.extra.tool.snackbar.introduction_url,lang,site)} title={config.extra.tool.snackbar.introduction_name}><i class="bber-gotobb icon-circle-arrow-right"/></a></div></div>}
-  <div id="quit-box" onclick="typeof RemoveRewardMask === 'function' && RemoveRewardMask()"/>
+  {notice?.switch && privacyUrl && <div class="needEndHide" id="cookies-window">
+    <div class="cookies-window-title">{notice.introduction_title}</div>
+    <div class="cookies-window-content">
+      <span class="cookies-tip">{notice.introduction_tip}</span>
+      <a class="cookies-link" href={privacyUrl} title={notice.introduction_name}><i class="bber-gotobb icon-circle-arrow-right"/></a>
+    </div>
+  </div>}
 </footer>
+<style is:global>
+  [data-footer-friends][hidden] { display: none !important; }
+</style>

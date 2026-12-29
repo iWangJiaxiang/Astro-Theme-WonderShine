@@ -1,16 +1,17 @@
 ---
-import {t,localizeConfig,localizeUrl} from '../lib/locale';
+import {t,localizeConfig,sitePageUrl} from '../lib/locale';
 import {commentsEnabled} from '../lib/comments';
 const {site,lang,document}=Astro.props;
 const config=localizeConfig(site,lang);
 const comments=config.extra.comments;
 const thread=document?.kind==='thread';
 const commentPath=thread?(document.extra.id?`/threads/${document.extra.id}/`:document.url):document?.extra.comment_path;
-const visitorMail=comments.twikoo?.env_id && comments.visitor_mail?.enable?String(comments.visitor_mail.mail||''):undefined;
+const visitorMail = comments.twikoo?.env_id && comments.visitor_mail?.enable && comments.visitor_mail.mail?.trim();
+const privacy = sitePageUrl(site, lang, 'privacy');
 ---
 {commentsEnabled(config,document) && <div id="post-comment" class:list={{'activity-comments':thread}} data-comment-path={commentPath}>
   {thread?<h2>{t('comments',lang,site,'activity')} {comments.twikoo?.env_id && <span id="twikoo-count"></span>}</h2>:<>
-  <div class="comment-head"><div class="comment-headline"><i class="icon-chat--fill"></i> <span>{t('comments',lang,site)}</span></div><div class="comment-randomInfo">{visitorMail!==undefined&&<button type="button" data-visitor-mail={visitorMail} disabled onclick="wjx.addRandomCommentInfo(this.dataset.visitorMail)">{t('ui_anonymous_comments',lang,site)}</button>}<a href={localizeUrl('/privacy',lang,site)}>{t('ui_privacy_policy',lang,site)}</a></div><div class="comment-tips" id="comment-tips"><span>{t('ui_keep_blank_lines_for_the_best_comment_formatting',lang,site)}</span></div></div>
+  <div class="comment-head"><div class="comment-headline"><i class="icon-chat--fill"></i> <span>{t('comments',lang,site)}</span></div><div class="comment-randomInfo">{visitorMail&&<button type="button" data-visitor-mail={visitorMail} disabled onclick="wjx.addRandomCommentInfo(this.dataset.visitorMail)">{t('ui_anonymous_comments',lang,site)}</button>}{privacy && <a href={privacy}>{t('ui_privacy_policy',lang,site)}</a>}</div><div class="comment-tips" id="comment-tips"><span>{t('ui_keep_blank_lines_for_the_best_comment_formatting',lang,site)}</span></div></div>
   </>}
   {comments.twikoo?.env_id ? <div id="twikoo-wrap"></div> : <p>{t("comments_unavailable",lang,site)}</p>}
 </div>}

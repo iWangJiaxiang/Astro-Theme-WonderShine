@@ -1,31 +1,64 @@
 ---
 import ResponsiveImage from '../ResponsiveImage.astro';
 import { webSocialLinks } from '../../lib/social';
-import {localizeConfig,localizeUrl,t} from '../../lib/locale';
-const {site,lang}=Astro.props;
-const config=localizeConfig(site,lang),profile=config.extra.sidebar.profile;
-const one=profile.profile_style==='one';
-const social = webSocialLinks(site, lang, config, 'sidebar');
-const tr=(key:string)=>t(key,lang,site);
+import { localizeConfig, sitePageUrl, t } from '../../lib/locale';
 import profileStyles from './profile-default.css?raw';
 import oneStyles from './profile-one.css?raw';
+
+const { site, lang } = Astro.props;
+const config = localizeConfig(site, lang);
+const profile = config.extra.sidebar.profile;
+const one = profile.profile_style === 'one';
+const background = !one && profile.background_img
+  ? { backgroundImage: `url(${JSON.stringify(profile.background_img)})` }
+  : undefined;
+const avatar = config.extra.site.author?.avatar || config.extra.site.logo;
+const displayName = config.author?.trim() || config.title;
+const social = webSocialLinks(site, lang, config, 'sidebar');
+const about = sitePageUrl(site, lang, 'about');
+const Author = about ? 'a' : 'div';
+const hasTags = config.extra.about.author_info_left_tags?.some(Boolean) || config.extra.about.author_info_right_tags?.some(Boolean);
+const Greeting = hasTags ? 'button' : 'div';
 ---
 <div class="card-widget card-info">
-  {one ? <div class="card-content">
-    <div class="card-info-avatar is-center"><div class="author-info__top-group"><div class="author-info__sayhi" id="author-info__sayhi" onclick="wjx.changeSayHelloText()">{tr('welcome_back')}</div></div></div>
-    <div class="avatar-img-group"><ResponsiveImage site={site} src={config.extra.site.logo} class="avatar-img" alt={config.author} width={118} height={118} sizes="118px"/></div>
-    <div class="author-info__description_group" set:html={profile.profile_desc}/>
-    <div class="author-info__bottom-group">
-      {config.author&&<a class="author-info__bottom-group-left" href={localizeUrl('/about/',lang,site)}><div class="author-info__name">{config.author}</div><div class="author-info__desc">{config.description}</div></a>}
-      <div class="card-info-social-icons is-center">{social.map((item:any)=><a class="social-icon" href={item.url} title={item.name} target="_blank" rel="external nofollow noopener"><i class={item.icon}/></a>)}</div>
+  <div class="card-content" style={background}>
+    <div class="card-info-avatar is-center">
+      <div class="author-info__top-group">
+        <Greeting class="author-info__sayhi" id="author-info__sayhi" onclick={hasTags ? 'wjx.changeSayHelloText()' : undefined}>
+          {t('welcome_back', lang, site)}
+        </Greeting>
+        {!one && <ResponsiveImage site={site} src={avatar} class="avatar-img" alt="" width={28} height={28} sizes="28px"/>}
+      </div>
+      {!one && <>
+        <div class="author-info__name">{displayName}</div>
+        {profile.profile_desc?.trim() && <div class="author-info__description" set:html={profile.profile_desc}/>}
+      </>}
     </div>
-  </div> : <>
-    <div class="card-content" style={{backgroundImage:`url(${profile.background_img})`}}><div class="card-info-avatar is-center">
-      <div class="author-info__top-group"><div class="author-info__sayhi" id="author-info__sayhi" onclick="wjx.changeSayHelloText()">{tr('welcome_back')}</div><ResponsiveImage site={site} src={config.extra.site.author?.avatar||config.extra.site.logo} class="avatar-img" alt={config.author} width={28} height={28} sizes="28px"/></div>
-      <div class="author-info__name">{config.author||config.title}</div><div class="author-info__description" set:html={profile.profile_desc}/>
-    </div></div>
-    <div class="banner-button-group"><a class="banner-button" href={localizeUrl('/about/',lang,site)}><i class="icon-circle-arrow-right"/><span class="banner-button-text">{tr('about')}</span></a></div>
-    <div class="card-info-social-icons is-center">{social.map((item:any)=><a class="social-icon" href={item.url} title={item.name} target="_blank" rel="external nofollow noopener"><i class={item.icon}/></a>)}</div>
-  </>}
+    {one && <>
+      <div class="avatar-img-group">
+        <ResponsiveImage site={site} src={avatar} class="avatar-img" alt="" width={118} height={118} sizes="118px"/>
+      </div>
+      {profile.profile_desc?.trim() && <div class="author-info__description_group" set:html={profile.profile_desc}/>}
+    </>}
+    {(one || social.length > 0 || about) && <div class={one ? 'author-info__bottom-group' : 'profile-actions'}>
+      {one && <Author class="author-info__bottom-group-left" href={about}>
+        <div class="author-info__name">{displayName}</div>
+        {config.description && <div class="author-info__desc">{config.description}</div>}
+      </Author>}
+      {social.length > 0 && <div class="card-info-social-icons is-center">
+        {social.map((item: any) => (
+          <a class="social-icon" href={item.url} title={item.name} target="_blank" rel="external nofollow noopener">
+            <i class={item.icon}/>
+          </a>
+        ))}
+      </div>}
+      {!one && about && <div class="banner-button-group">
+        <a class="banner-button" href={about}>
+          <i class="icon-circle-arrow-right"/>
+          <span class="banner-button-text">{t('about', lang, site)}</span>
+        </a>
+      </div>}
+    </div>}
+  </div>
 </div>
-<style is:inline set:html={one?oneStyles:profileStyles}/>
+<style is:inline set:html={one ? oneStyles : profileStyles}/>

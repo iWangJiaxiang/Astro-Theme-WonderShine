@@ -5,7 +5,7 @@ import { languageDestinations, localeHome, t, taxonomyUrl } from './locale';
 import { pageAt, pageRoutes } from './route-index';
 import { articleReferences, cover, documentAuthors, taxonomyName } from './queries';
 import { canIndex } from './robots';
-import { socialDirectory, socialProfileUrl } from './social';
+import { hasLocalProfiles, socialDirectory, socialProfileUrl } from './social';
 import { pagePath, type Route } from './routes';
 import type { DataRecord, Site } from './types';
 
@@ -70,7 +70,7 @@ export function siteAuthor(site: Site, lang: string, config: DataRecord) {
   const alias = typeof settings.alternate_name === 'string' ? settings.alternate_name.trim() : '';
   const profile = pageRoutes(site).find(route => route.lang === lang && route.type === 'about' && canIndex(site, route));
   const profiles = new Set<string>();
-  const directory = socialDirectory(config);
+  const directory = hasLocalProfiles(config, lang) ? undefined : socialDirectory(config);
   const accounts = directory
     ? directory.links.filter(link => link?.author_profile === true).map(link => link.url)
     : Array.isArray(settings.same_as) ? settings.same_as : [];

@@ -243,11 +243,6 @@ function initializeNavigation() {
         $('#to_comment').attr('style', 'display: none');
     }
 
-    // 滚动条小于 0 的时候
-    if ($rightside && document.body.scrollHeight <= innerHeight) {
-        $rightside.style.cssText = 'opacity: 1; transform: translateX(-58px)'
-    }
-
     const adjustMenu = (change = false) => {
         if (homeNav) {
             // Reserve space on both sides of the centered menu without counting its own drawer trigger.

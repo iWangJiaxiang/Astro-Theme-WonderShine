@@ -20,6 +20,7 @@ import { canonicalPath } from '../../../../packages/theme/src/lib/content-paths'
 import { localizedArticlePath } from '../../../../packages/theme/src/lib/article-paths';
 import { normalizedDate } from '../../../../packages/theme/src/lib/date-parts';
 import { publicationDue } from '../../../../packages/theme/src/lib/date-display';
+import { normalizeLayout } from '../../../../packages/theme/src/lib/site-config';
 import { currentTimestamp, publicationDateLabel } from '../../shared/form-fields';
 import { ContentGroupToggle } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
@@ -888,16 +889,20 @@ export default function DocumentEditor(props: Props) {
         });
       } else {
         const doc = await api<Article>(`/document?path=${encodeURIComponent(props.path)}`);
+        const values = Object.fromEntries(
+          documentFields.map((field) => [
+            field.path,
+            get(doc.metadata, field.path) ?? (field.path === 'draft' ? false : field.default),
+          ]),
+        );
+        // Resolve legacy template names before taking the baseline so a body edit preserves the original keys.
+        values.layout = normalizeLayout(doc.metadata.layout || doc.metadata.template) ?? '';
+        values.child_layout = normalizeLayout(doc.metadata.child_layout || doc.metadata.page_template) ?? '';
         update({
           body: doc.body,
           originalBody: doc.body,
           revision: doc.revision,
-          values: Object.fromEntries(
-            documentFields.map((field) => [
-              field.path,
-              get(doc.metadata, field.path) ?? (field.path === 'draft' ? false : field.default),
-            ]),
-          ),
+          values,
         });
         if (live.current.values.draft && live.current.values['extra.translation_source'] &&
             live.current.values['extra.ai_translation'] && get(doc.metadata, 'extra.translation_ready') === undefined) {
@@ -966,6 +971,15 @@ export default function DocumentEditor(props: Props) {
         !Object.values(terms).every((ids) => Array.isArray(ids) && ids.every((id) => typeof id === 'string'))
       ) {
         throw new Error('本地草稿格式不正确');
+      }
+      // Older drafts stored a blank layout for pages that only had a template.
+      if (draft.revision && draft.revision === live.current.revision) {
+        for (const field of ['layout', 'child_layout']) {
+          if (draft.values[field] === draft.baseline[field]) {
+            draft.values[field] = live.current.baseline[field];
+          }
+          draft.baseline[field] = live.current.baseline[field];
+        }
       }
       runtime.lastDraft = stored || '';
       destroyEditor(false);

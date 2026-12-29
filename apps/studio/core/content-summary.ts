@@ -1,4 +1,5 @@
 import { articleBundle, localizedArticlePath } from '../../../packages/theme/src/lib/article-paths.js';
+import { canonicalPath } from '../../../packages/theme/src/lib/content-paths.js';
 import { allowsDocumentIndex, supportsMarkdown } from '../../../packages/theme/src/lib/robots.js';
 import { normalizeLayout } from '../../../packages/theme/src/lib/site-config.js';
 import { splitDocument } from './document-frontmatter.js';
@@ -19,7 +20,7 @@ export interface ContentSummaryFacts {
   fields?: {
     title: string | undefined; threadTitle: string; date: string; updated: string; id: string;
     references: ArticleReference[]; topics: string[]; draft: boolean; translationReady?: boolean;
-    tags: string[]; categories: string[]; displayTags: string[]; layout?: string;
+    tags: string[]; categories: string[]; displayTags: string[]; layout?: string; aliases?: string[];
     link: { path?: string; slug?: string };
     cover?: string; description: string; render: boolean; weight: number; excludeMarkdown?: boolean;
   };
@@ -75,10 +76,11 @@ export function readContentSummaryFacts(file: { path: string; text: string }): C
       date: date(metadata.date), updated: date(metadata.updated),
       id: (kind === 'thread' || kind === 'topic') && !/\/_index(?:\.[^.]+)?\.md$/.test(path) ? String(getValue(metadata, 'extra.id') || '') : '',
       references: summaryReferences(getValue(metadata, 'extra.references')),
+      ...(kind === 'page' && Array.isArray(metadata.aliases) && { aliases: stringValues(metadata.aliases).map(canonicalPath) }),
       topics: stringValues(getValue(metadata, 'extra.topics')), draft: metadata.draft === true,
       ...(metadata.draft && getValue(metadata, 'extra.translation_ready') === true && { translationReady: true }),
       tags: stringValues(getValue(metadata, 'taxonomies.tags')), categories: stringValues(getValue(metadata, 'taxonomies.categories')),
-      displayTags: stringValues(getValue(metadata, 'extra.tags')), layout: typeof metadata.layout === 'string' ? metadata.layout : normalizeLayout(metadata.template),
+      displayTags: stringValues(getValue(metadata, 'extra.tags')), layout: normalizeLayout(metadata.layout || metadata.template),
       link: { ...(typeof link.path === 'string' ? { path: link.path } : {}), ...(typeof link.slug === 'string' ? { slug: link.slug } : {}) },
       description: typeof metadata.description === 'string' ? metadata.description : '', render: metadata.render !== false,
       ...((getValue(metadata, 'extra.allow_crawling') === false || (kind !== 'thread' && !body.trim())) && { excludeMarkdown: true }),
@@ -127,6 +129,7 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
       ...(localized ? { id: fields.id } : {}),
       ...(localized && getValue(config, 'extra.activity.enable') === false && { activityDisabled: true }),
       references: summaryReferences(fields.references),
+      ...(fields.aliases?.length && { aliases: [...fields.aliases] }),
       updated: fields.updated, topics: [...fields.topics], draft: fields.draft, kind,
       ...(fields.translationReady && { translationReady: true }),
       tags: [...fields.tags], categories: [...fields.categories], displayTags: [...fields.displayTags], layout: fields.layout,
