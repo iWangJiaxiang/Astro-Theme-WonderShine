@@ -17,6 +17,7 @@ export function contentLanguageSuffix(path: string, config?: ContentLanguages): 
 
 // Public routes also come from read-only sections such as content/timeline.
 export function contentSourceLocation(path: string, config: ContentLanguages) {
+  if (!/^content\/.+\.md$/.test(path)) throw new Error('请选择文章或页面路径');
   const suffix = contentLanguageSuffix(path, config);
   const sourceLanguage = suffix ?? config.defaultLanguage;
   const translationKey = suffix ? path.slice(0, -(suffix.length + 4)) + '.md' : path;

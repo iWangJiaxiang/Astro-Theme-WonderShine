@@ -233,11 +233,16 @@ export default function SettingsView(props: Props) {
         const value = !language || language === languages?.defaultLanguage ? '/' : '/' + language + '/';
         return { value, label: t('首页') + ' (' + value + ')' };
       });
-      const links = [...homes, ...live.current.links.filter(item => !homes.some(home => home.value === item.value))];
-      // Generated destinations such as the timeline have no source document.
+      const links: Choice[] = [...homes, ...live.current.links.filter(item => !homes.some(home => home.value === item.value))];
+      // Show the same name as the reader menu, but keep the source title and aliases searchable.
       for (const { name, href } of live.current.settings?.activityNavigation ?? []) {
-        if (!links.some(item => item.value === href)) {
-          links.push({ value: href, label: name + ' (' + href + ')' });
+        const index = links.findIndex(item => item.value === href);
+        const label = name + ' (' + href + ')';
+        if (index < 0) {
+          links.push({ value: href, label });
+        } else {
+          const source = links[index];
+          links[index] = { ...source, label, searchTerms: [source.label, ...(source.searchTerms ?? [])] };
         }
       }
       return links;
