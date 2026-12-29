@@ -28,6 +28,16 @@ export function scopeThreadDrafts(owner: string, scope: string) {
 export interface ThreadDraft { path: string; initial?: Record<string, Json>; initialBody?: string }
 export interface EditorDraft { initial: Record<string, Json>; initialBody: string }
 
+// This is a layout hint only. The editor rechecks the backup after loading the document.
+export function composerLoadingLayout(owner: string, path?: string) {
+  try {
+    if (path && localStorage.getItem(`studio-draft:${owner}:${path}`)) return 'composer-recovery';
+  } catch {
+    // Storage can be unavailable.
+  }
+  return 'composer';
+}
+
 // Vditor represents an untouched empty document with a newline on mode changes.
 export function richEditorBody(previous: string, value: string): string {
   return previous === '' && value === '\n' ? '' : value;

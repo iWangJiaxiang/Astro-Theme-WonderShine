@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Skeleton, Spinner } from '@radix-ui/themes';
 import { useTranslation, type Message } from '../i18n';
 import { Action } from './design/Controls';
+import DraftRecovery from './DraftRecovery';
 import './LoadingState.css';
 
 type Layout =
@@ -9,6 +10,8 @@ type Layout =
   | 'recent'
   | 'list'
   | 'media'
+  | 'composer'
+  | 'composer-recovery'
   | 'editor'
   | 'detail'
   | 'text'
@@ -75,6 +78,27 @@ function Placeholder({ layout }: { layout: Exclude<Layout, 'launch'> }) {
   switch (layout) {
     case 'language':
       return <Skeleton className="skeleton-language" height="36px" />;
+    case 'composer':
+    case 'composer-recovery':
+      return (
+        <>
+          <div className="thread-attachments">
+            <small><Skeleton width="10em" height="0.8em" /></small>
+          </div>
+          {layout === 'composer-recovery' && <DraftRecovery loading />}
+          <div className="writing-card">
+            <div className="skeleton-writing">
+              <Skeleton width="52%" height="14px" />
+            </div>
+          </div>
+          <div className="composer-tools">
+            <Skeleton width="40px" height="16px" />
+            <Skeleton width="40px" height="16px" />
+            <Skeleton width="40px" height="16px" />
+            <Skeleton width="20px" height="8px" />
+          </div>
+        </>
+      );
     case 'menu':
       return [68, 52, 76].map((width) => <Skeleton key={width} width={width + '%'} height="14px" />);
     case 'login':

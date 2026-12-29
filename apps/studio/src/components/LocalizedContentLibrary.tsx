@@ -21,6 +21,7 @@ import DeleteContentDialog from './DeleteContentDialog';
 import ThreadComposer from './ThreadComposer';
 type Props = {
   kind: LocalizedKind;
+  initialLanguages?: ContentLanguages;
   ref?: React.Ref<unknown>;
   onOpen?(path: string): void;
   onCreate?(path: string, initial: Record<string, Json>): void;
@@ -130,6 +131,7 @@ export default function LocalizedContentLibrary(props: Props) {
       {props.kind === 'thread' ? (
         <ThreadComposer
           ref={composer}
+          initialLanguages={props.initialLanguages}
           listLanguage={language}
           onShowLanguage={(next, path) => {
             setExcluded(undefined);

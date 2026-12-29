@@ -10,6 +10,22 @@
 .loading-caption strong { font-size: 14px; font-weight: 500; }
 .loading-caption p { margin: 4px 0 0; font-size: 13px; line-height: 1.6; }
 .loading-caption + .loading-skeleton { margin-top: 16px; }
+/* A slow draft has room for its waiting message inside the writing area. */
+.loading-panel[data-layout^='composer']:has(.loading-caption) {
+  display: grid;
+  align-items: center;
+}
+.loading-panel[data-layout^='composer'] :is(.loading-caption, .loading-skeleton) {
+  grid-area: 1 / 1;
+  margin-top: 0;
+}
+.loading-panel[data-layout^='composer'] .loading-caption {
+  z-index: 1;
+  padding-inline: calc(var(--composer-inset) + 14px);
+}
+.loading-panel[data-layout^='composer'] .loading-caption + .loading-skeleton .skeleton-writing {
+  visibility: hidden;
+}
 .operation-progress {
   display: flex;
   flex-wrap: wrap;
@@ -106,7 +122,8 @@
 }
 
 /* Animate one group, overriding the individual Radix pulses. */
-.loading-skeleton .rt-Skeleton {
+.loading-skeleton .rt-Skeleton,
+.composer-heading .rt-Skeleton {
   animation: none !important;
   background-color: color-mix(in srgb, var(--studio-muted) 17%, transparent);
   border-radius: 7px;

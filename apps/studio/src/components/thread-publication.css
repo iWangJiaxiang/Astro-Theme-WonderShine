@@ -35,3 +35,21 @@
   padding-inline: var(--composer-inset);
   padding-block: 0 .5rem;
 }
+
+/* Keep the actions together and allow for either result of the online check. */
+.composer-publication { row-gap: 0; }
+.composer-publication > span { flex: 1 1 10em; }
+.composer-publication:lang(en) > span { flex-basis: 16em; }
+.composer-publication small { display: block; }
+.composer-publication-actions {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-inline-size: min(100%, 10em);
+}
+.composer-publication-actions:lang(en) { min-inline-size: min(100%, 14em); }
+.composer-publication-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--studio-touch-target);
+}
