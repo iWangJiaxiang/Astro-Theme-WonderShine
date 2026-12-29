@@ -97,12 +97,21 @@
   line-height: 1.45;
 }
 @media (max-width: 760px) {
-  .section-nav { width: 100%; }
+  .section-nav { width: 100%; flex-wrap: wrap; }
   .settings-card > .section-nav + .settings-groups { margin-block-start: 12px; }
   .settings-page[data-settings-group="taxonomies"] .structured-item > .item-actions {
     justify-content: flex-start;
   }
-  .section-nav button { padding-inline: 5px; font-size: .8125rem; }
+  .section-nav button {
+    padding-inline: 5px;
+    font-size: .8125rem;
+    min-inline-size: min-content;
+    overflow-wrap: break-word;
+  }
+}
+@media (max-width: 600px) {
+  /* Five peers fit in two balanced rows. Allow longer words to reserve their own width. */
+  .section-nav[data-count="5"] button { flex: 1 1 30%; }
 }
 @media (max-width: 480px) {
   .section-nav[data-count="4"]:lang(en) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }

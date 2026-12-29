@@ -1,7 +1,8 @@
 import RepositoryImage from './RepositoryImage';
 import { LibraryHeader, LibraryList, LibraryRow } from './design/LibraryControls';
 import { Action } from './design/Controls';
-import { matchesLibraryItem, orderLibrary } from '../library-query';
+import { contentStatusLabel } from './design/StatusBadge';
+import { librarySearchQuery, matchesLibraryItem, orderLibrary } from '../library-query';
 import { useLibrary, usePage } from '../library-session';
 import { mediaURL, storedMediaPath } from '../../shared/media';
 import { media, useMediaState } from '../media-store';
@@ -19,6 +20,7 @@ import {
 } from '../../shared/library';
 import { childLayoutChoices, pageProfile } from '../../shared/page-settings';
 import { subscriptionPagePath, translationLocation } from '../../shared/translation';
+import { pageLink } from '../../shared/content-links';
 import type { ArticleSummary, ContentLanguages, Json } from '../../shared/types';
 import { publicationDateLabel } from '../../shared/form-fields';
 import { languageName, locale, useTranslation, translateOptions, type Message } from '../i18n';
@@ -107,13 +109,14 @@ export default function ContentLibrary(props: Props) {
   const searchable = !!search.trim() || status !== 'all';
   const visible = languageItems.filter((item) => item.kind === props.kind && isLibraryItem(item));
   const filtered = (() => {
-    const query = search.trim().toLowerCase();
+    const query = librarySearchQuery(search);
     const matches = visible.filter((item) => {
       if (props.kind === 'collection' && !searchable)
         return canonical(parentSection(item, languageItems)) === canonical(folder);
       const labels: string[] = [];
       if (query) {
         labels.push(displayTitle(item));
+        if (props.kind === 'page') labels.push(t(pageProfile(item.layout || '').label));
         for (const tag of item.tags) labels.push(tagLabels.get(tag) || tag);
         for (const category of item.categories) labels.push(categoryLabels.get(category) || category);
         if (props.kind === 'collection')
@@ -207,6 +210,13 @@ export default function ContentLibrary(props: Props) {
   })();
   const validSlug = /^[a-z0-9][a-z0-9-]*$/.test(slug);
   const canCreate = !loading && validCreateLanguage && validLocation && !!title.trim() && validSlug;
+  const pageFile = `content/pages/${slug}.md`;
+  const pagePath = childLayout === 'subscribe'
+    ? subscriptionPagePath(slug, createLanguage, languages?.defaultLanguage ?? createLanguage)
+    : '';
+  const pagePreview = props.kind === 'page' && validSlug && languages && validCreateLanguage
+    ? pageLink(translationLocation(pageFile, createLanguage, languages).path, { path: pagePath }, languages)
+    : undefined;
   function create() {
     if (!canCreate) return;
     const metadata: Record<string, Json> = {
@@ -215,11 +225,9 @@ export default function ContentLibrary(props: Props) {
     };
     let path = '';
     if (props.kind === 'page') {
-      path = `content/pages/${slug}.md`;
+      path = pageFile;
       metadata.layout = childLayout;
-      if (childLayout === 'subscribe') {
-        metadata.path = languages ? subscriptionPagePath(slug, createLanguage, languages.defaultLanguage) : slug;
-      }
+      if (pagePath) metadata.path = pagePath;
     }
     if (props.kind === 'collection') {
       if (subtype !== 'chapter') {
@@ -276,11 +284,17 @@ export default function ContentLibrary(props: Props) {
   }
   function metadata(item: ArticleSummary) {
     const versions = item.availableLanguages?.filter((code) => code !== item.lang) || [];
-    const languages = versions.length ? [item.lang || language, ...versions].map(languageName) : [];
+    const otherVersions = versions.map(code => {
+      const version = item.translationKey && items.find(candidate =>
+        candidate.translationKey === item.translationKey && candidate.lang === code);
+      if (!version) return languageName(code);
+      const status = contentStatusLabel({ item: version, timeZone: languages?.timezone });
+      return languageName(code) + ' ' + t(status);
+    });
     return (
       <>
         {summary(item)}
-        {languages.length > 0 && <span> {languages.join(' / ')}</span>}
+        {versions.length > 0 && <span> {[languageName(item.lang || language), ...otherVersions].join(' / ')}</span>}
       </>
     );
   }
@@ -481,6 +495,9 @@ export default function ContentLibrary(props: Props) {
               />
               <small id={slugHintId} className="muted">
                 {t('以小写字母或数字开头，可用连字符。创建后无法在 Studio 更改此标识。')}
+                {pagePreview?.publicPath && (
+                  <span> {t('预计公开路径 {path}，可在页面属性中修改。', { path: pagePreview.publicPath })}</span>
+                )}
               </small>
             </label>
             {props.kind === 'page' ? (

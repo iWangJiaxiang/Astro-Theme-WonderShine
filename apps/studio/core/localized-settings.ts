@@ -36,8 +36,13 @@ async function friendSources(repository: Repository, language: string, languages
   };
 }
 
+function languageField(field: string, language: string) {
+  if (field.startsWith('extra.')) return `extra.locale.${language}.${field.slice('extra.'.length)}`;
+  return `languages.${language}.${field}`;
+}
+
 export async function settingsSource(repository: Repository, schema: SettingsSchema, language?: string) {
-  const needsConfig = language || ['geo', 'promotion', 'friends'].includes(schema.id) || schema.file === 'config.toml';
+  const needsConfig = language || ['geo', 'promotion', 'friends', 'navigation'].includes(schema.id) || schema.file === 'config.toml';
   const config = needsConfig ? await repository.read('config.toml') : null;
   const siteConfig = parseFile(config);
   const languages = threadLanguages(siteConfig);
@@ -57,8 +62,14 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
     const path = file?.path ?? friends?.paths.shared ?? schema.file;
     const identity = (revision: string | null) => JSON.stringify(['settings-v2', language, path, revision, path === 'config.toml' ? revision : config?.revision ?? null]);
     const revision = identity(file?.revision ?? null);
+    const otherLanguages = languages.languages.filter(code => code !== language);
+    const inheritedBy = schema.file === 'config.toml' && otherLanguages.length
+      ? Object.fromEntries(fields.map(({ path }) => [
+          path, otherLanguages.filter(code => getValue(baseData, languageField(path, code)) === undefined),
+        ]))
+      : undefined;
     return {
-      fields, path, file, data: file === base ? baseData : parseFile(file), siteConfig, revision,
+      fields, path, file, data: file === base ? baseData : parseFile(file), siteConfig, revision, inheritedBy,
       mapPath: (path: string) => path, revisionAfter: (next: string) => identity(next),
       guard: async (current: Repository) => {
         if ((await settingsSource(current, schema, language)).revision !== revision) throw new StudioError(409, '文件已更新，请重新加载并合并修改');
@@ -74,17 +85,17 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
       'title', 'description', 'author', 'extra.site.author.alternate_name', 'extra.site.author.bio',
       'extra.site.seo', 'extra.site.logo', 'extra.site.favicon', 'extra.site.default_cover',
       'extra.site.author.avatar', 'extra.site.author.about_image',
+      'extra.post.copyrights.enable', 'extra.post.copyrights.content', 'extra.post.copyrights.reprintContent',
     ].includes(field.path))
     : fields.map(field => {
       // The theme reads this override, but the publisher uses the global switch.
       if (field.path !== 'extra.activity.enable') return field;
       return { ...field, hint: '仅影响当前语言的首页动态和自动导航。能否发布动态由默认语言的全站设置决定。' };
     });
-  function mapPath(field: string) {
+  const mapPath = (field: string) => {
     if (schema.file !== 'config.toml') return field;
-    if (field.startsWith('extra.')) return `extra.locale.${language}.${field.slice('extra.'.length)}`;
-    return `languages.${language}.${field}`;
-  }
+    return languageField(field, language);
+  };
   const target = path === schema.file ? baseData : parseFile(file);
   // The reader selects a complete JSON document. A missing groups key is also an empty list.
   if (friends && file && !Array.isArray(target.groups)) target.groups = [];

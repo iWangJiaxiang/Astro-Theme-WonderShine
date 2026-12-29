@@ -74,7 +74,7 @@ export function createSummaryIndexBuilder(repository: Repository, yieldToUI: () 
 
 /** Persist a display projection and, for private checkouts, the facts needed to rebuild it. */
 export type SummaryPreviewRow = Pick<ArticleSummary, 'path' | 'title' | 'date' | 'draft' | 'kind' | 'tags' | 'categories'>;
-export const SUMMARY_INDEX_CACHE_RECIPE = 'summary-preview-v4';
+export const SUMMARY_INDEX_CACHE_RECIPE = 'summary-preview-v5';
 export interface SummaryIndexCacheRecord {
   version: 1;
   recipe: typeof SUMMARY_INDEX_CACHE_RECIPE;

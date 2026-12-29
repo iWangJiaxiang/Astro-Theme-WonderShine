@@ -124,7 +124,7 @@ export const CoverError: Story = {
 };
 
 export const PanelWidth: Story = {
-  name: '文章 / 编辑区宽度切换',
+  name: '文章 / 正文、属性与发布的宽度切换',
   render: () => <PanelWidthExample />,
 };
 function ImagePickerExample() {
@@ -230,7 +230,7 @@ export const MobileWriting: Story = {
 };
 export const Article = documentStory('article', '文章 / 正文与属性');
 export const QuickThread: Story = {
-  name: '动态图片来源与单条发布',
+  name: '写动态、继续编辑与单条发布',
   parameters: { showMedia: true, publishThread: true },
   render: () => <ThreadComposer />,
 };
@@ -310,7 +310,7 @@ export const SubscribeError: Story = {
 };
 export const Shortcode = documentStory('shortcode', '页面 / shortcode 保护');
 export const LongTitle = documentStory('long', '长标题与窄屏');
-export const Translation = documentStory('review', '译文校对');
+export const Translation = documentStory('review', '译文对照与校对');
 export const SaveError: Story = {
   name: '长文保存失败 / 保留输入',
   render: () => <LongArticle />,

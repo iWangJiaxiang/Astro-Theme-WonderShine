@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { validateRemote } from '../../platform/hosting';
 import type { ArticleSummary } from '../../shared/types';
 import { useTranslation } from '../i18n';
-import { publicContentUrl } from '../thread-detail';
+import { isPublishedContent, publicContentUrl } from '../thread-detail';
 import { Action } from './design/Controls';
 import StudioResources from './StudioResources';
 
@@ -12,6 +12,8 @@ export type BlogToolsProps = {
   onReconnect?(address?: string): Promise<void>;
   articles?: ArticleSummary[];
   localPreview?: boolean;
+  timeZone?: string;
+  saveScope?: string;
 };
 
 function repositoryDetails(remote?: string) {
@@ -29,15 +31,35 @@ function repositoryDetails(remote?: string) {
   }
 }
 
-export default function BlogTools({ blogFolder, remote, onReconnect, articles, localPreview }: BlogToolsProps) {
+function localPreviewUrl(path: string, root: string) {
+  const url = publicContentUrl(path, root);
+  if (!url) return;
+  const { hostname, port } = new URL(url);
+  if (['localhost', '127.0.0.1', '[::1]'].includes(hostname) && port !== '0') return url;
+}
+
+export default function BlogTools({ blogFolder, remote, onReconnect, articles, localPreview, timeZone, saveScope }: BlogToolsProps) {
   const t = useTranslation();
   const [address, setAddress] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [selected, setSelected] = useState('/');
+  const [selected, setSelected] = useState('');
   const repository = repositoryDetails(remote);
-  const previewRoot = 'http://127.0.0.1:4321/';
-  const preview = publicContentUrl(selected, previewRoot);
+  const previewHint = useId();
+  const previewKey = 'studio.preview-root:' + saveScope;
+  const [previewRoot, setPreviewRoot] = useState(() => {
+    const fallback = 'http://127.0.0.1:4321/';
+    try {
+      return (saveScope && sessionStorage.getItem(previewKey)) || fallback;
+    } catch { return fallback; }
+  });
+  const now = Date.now();
+  const pages = localPreview && articles ? articles.filter(item => {
+    if (!item.publicPath || item.publicPath === '/' || item.linkWarning) return false;
+    return isPublishedContent(item, now, timeZone) && publicContentUrl(item.publicPath, 'http://localhost/');
+  }) : [];
+  const current = pages.find(item => item.path === selected);
+  const preview = localPreviewUrl(current?.publicPath || '/', previewRoot);
   async function reconnect(newRemote?: string) {
     if (!onReconnect || busy) return;
     setError('');
@@ -77,14 +99,28 @@ export default function BlogTools({ blogFolder, remote, onReconnect, articles, l
           <p>{t('请让 AI 或你信任的人检查博客脚本。使用 Node.js 22.23.4 或更高版本，新站首次运行 npm run theme:install，已有锁文件则运行 npm ci。再运行 npm run dev，按终端显示的地址预览。')}</p>
           <label className="field">
             <span>{t('预览已保存的页面')}</span>
-            <select value={selected} onChange={event => setSelected(event.target.value)}>
-              <option value="/">{t('首页')}</option>
-              {articles?.filter(item => item.kind === 'article' && item.publicPath && !item.error).map(item =>
-                <option key={item.path} value={item.publicPath}>{item.title}</option>)}
+            <select value={current?.path || ''} onChange={event => setSelected(event.target.value)}>
+              <option value="">{t('首页')}</option>
+              {pages.map(item =>
+                <option key={item.path} value={item.path}>{item.title} ({item.publicPath})</option>)}
             </select>
           </label>
-          <p>{t('草稿和未来文章可能没有页面，可在编辑器中预览正文。')}</p>
-          {preview && <StudioResources links={[{ label: t('打开 4321 端口预览'), url: preview }]} />}
+          <p>{t('这里只列出可生成的页面。草稿和定时内容请在编辑器中预览正文。')}</p>
+          <label className="field">
+            <span>{t('终端显示的本机地址')}</span>
+            <input type="url" dir="ltr" autoComplete="off" value={previewRoot} aria-invalid={!preview}
+              aria-describedby={previewHint} onChange={event => {
+                const root = event.target.value.trim();
+                setPreviewRoot(root);
+                if (saveScope && localPreviewUrl('/', root)) {
+                  try { sessionStorage.setItem(previewKey, root); } catch { /* Optional per-tab preference. */ }
+                }
+              }} />
+          </label>
+          <p id={previewHint} dir="auto" role="status">
+            {preview || t('请输入本机根地址，例如 http://localhost:4321/，不要附加页面路径。')}
+          </p>
+          {preview && <StudioResources links={[{ label: t('打开本地预览'), url: preview }]} />}
         </>
       )}
       {repository && (

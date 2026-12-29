@@ -14,7 +14,7 @@ import {
 import { validatePromotion, promotionSettings, type Promotion, type StoredPromotion } from '../../../packages/theme/src/lib/promotion.js';
 import { isHomeThreadLimit } from '../../../packages/theme/src/lib/home-thread-config.js';
 import { shortLinkScriptReady } from '../../../packages/theme/src/lib/analytics.js';
-import { normalizeLayout, publicProfileUrl } from '../../../packages/theme/src/lib/site-config.js';
+import { localizedSettings, normalizeLayout, publicProfileUrl } from '../../../packages/theme/src/lib/site-config.js';
 import { defaultThreadTitleLength, feedFilenames } from '../../../packages/theme/src/lib/feed-config.js';
 import { subscriptionChannels, subscriptionFeedUrls } from '../../../packages/theme/src/lib/subscription-channels.js';
 import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadata, removeTomlFields } from './content.js';
@@ -119,6 +119,20 @@ async function hasCollectionParent(repository: Repository, path: string, languag
   return sections.some(Boolean);
 }
 
+// Studio manages the menu, not the theme's generated timeline. Use the standard
+// activity routes here and let the theme's navigationMenus handle custom positions.
+function activityNavigation(config: Record<string, unknown>, language?: string) {
+  const { defaultLanguage } = threadLanguages(config);
+  const locale = language || defaultLanguage;
+  if (!localizedSettings(config, locale).data.extra?.activity?.enable) return [];
+  const prefix = locale === defaultLanguage ? '' : '/' + locale;
+  const chinese = locale.toLowerCase().startsWith('zh');
+  return [
+    { name: chinese ? '动态' : 'Threads', href: prefix + '/threads/' },
+    { name: chinese ? '时间线' : 'Timeline', href: prefix + '/timeline/' },
+  ];
+}
+
 export class ContentService {
   constructor(private repository: Repository, private now: () => Date = () => new Date(), private themeFetch: typeof fetch = fetch) {}
   async settings(id: string, language?: string, legacyShortcode = false): Promise<Settings> {
@@ -169,6 +183,8 @@ export class ContentService {
     if (social) social.oldVersion = await oldSocialTheme(this.repository, source.data);
     return {
       ...schema, fields: source.fields, file: source.path, values, social, revision: source.revision,
+      inheritedBy: source.inheritedBy,
+      activityNavigation: id === 'navigation' ? activityNavigation(source.siteConfig, language) : undefined,
       shortLinkTrackingReady: id === 'promotion'
         ? shortLinkScriptReady(getValue(source.siteConfig, 'extra.site.analytics.custom'))
         : undefined,

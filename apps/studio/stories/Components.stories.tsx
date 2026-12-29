@@ -208,7 +208,7 @@ function SaveExample() {
   const [draft, setDraft] = useState('我的博客');
   return (
     <div className="spec-stack">
-      <TaskHeader title="基本信息" scope="示例 / 变更仅保存在本次演示中" />
+      <TaskHeader title="基本信息" scope="示例 / Ctrl+S 或 ⌘S 仅保存到本次演示" />
       <label className="field">
         站点名称
         <input value={draft} onChange={(event) => setDraft(event.target.value)} />
@@ -394,6 +394,7 @@ function SectionExample() {
   const items = [
     { id: 'site', label: '基本信息' },
     { id: 'author', label: '作者身份', changed: true },
+    { id: 'copyright', label: '文章版权' },
     { id: 'brand', label: '站点视觉' },
     { id: 'contact', label: '联系与备案' },
   ];

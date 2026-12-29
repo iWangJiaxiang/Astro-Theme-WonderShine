@@ -244,6 +244,8 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   align-items: center;
   justify-content: space-between;
   flex: none;
+  /* A route without refresh or publish must not move the sidebar's click targets. */
+  min-height: calc(var(--bar-target) + 4px);
   margin-top: 8px;
   padding: 2px;
   font-size: 12px;
@@ -267,6 +269,10 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   white-space: nowrap;
 }
 .workspace-actions .status-dot { flex: none; }
+.workspace-actions .nav-refresh-slot:empty {
+  display: inline-flex;
+  width: var(--bar-target);
+}
 .workspace-actions .header-publish span { display: none; }
 .workspace-actions .visit-site span {
   padding-inline: 10px 14px;

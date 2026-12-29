@@ -51,6 +51,8 @@ import type Vditor from 'vditor';
 import { collectionChoices, stringValues, taxonomyChoices, type Choice } from '../../shared/choices';
 import { markdownImage, mediaValue, type MediaItem } from '../../shared/media';
 import { childLayoutChoices, pageProfile } from '../../shared/page-settings';
+import { pageLink } from '../../shared/content-links';
+import { revisionOf } from '../../core/portable';
 import { documentFields } from '../../shared/settings';
 import { translationLocation } from '../../shared/translation';
 import type { Article, ArticleSummary, Field, Json, SaveResult, Settings } from '../../shared/types';
@@ -211,13 +213,14 @@ export default function DocumentEditor(props: Props) {
     dateEdits: 0,
     propertiesOpen: true,
     threadTab: 'body' as EditorPanel,
-    threadAdvanced: false,
+    threadAdvanced: !props.embedded && props.path.startsWith('content/threads/'),
     translating: false,
     creatingTopic: false,
     articleTab: (sections?.get('editor') === 'properties' ? 'properties' : 'body') as EditorPanel,
     articleCollection: '',
     topicItems: [] as ArticleSummary[],
     documentLanguage: '',
+    contentLanguages: undefined as ContentLanguages | undefined,
     siteTimeZone: undefined as string | undefined,
     commentsDisabled: false,
     pageTab: (restoreSettings ? 'settings' : 'content') as 'content' | 'settings',
@@ -320,6 +323,7 @@ export default function DocumentEditor(props: Props) {
             'extra.translation_reviewed',
             'extra.translation_ready',
             'extra.translation_source',
+            'extra.translation_source_hash',
             'extra.references',
           ].includes(field.path) &&
           (!isTopic || field.path === 'extra.cover') &&
@@ -643,6 +647,36 @@ export default function DocumentEditor(props: Props) {
     }
   }, [working]);
   const currentItem = snapshot.topicItems.find(item => item.path === runtime.path);
+  const sourcePath = snapshot.values['extra.translation_source'] || currentItem?.translationKey;
+  const sourceArticle = article && snapshot.revision && sourcePath !== runtime.path
+    ? snapshot.topicItems.find(item => item.kind === 'article' && item.path === sourcePath &&
+        item.translationKey === currentItem?.translationKey && !item.error)
+    : undefined;
+  const [comparison, setComparison] = useState<{ path: string; source: Article; hash: string }>();
+  const [sourceError, setSourceError] = useState(false);
+  const [sourceRequest, setSourceRequest] = useState(0);
+  useEffect(() => {
+    setSourceError(false);
+    setComparison(undefined);
+    if (!sourceArticle) return;
+    const path = sourceArticle.path;
+    const controller = new AbortController();
+    async function loadSource() {
+      try {
+        const source = await api<Article>(`/document?path=${encodeURIComponent(path)}`, 'GET', undefined, controller.signal);
+        // Only editorial text matters here. Repository revisions can change for unrelated metadata.
+        const hash = await revisionOf(JSON.stringify([source.metadata.title, source.metadata.description, source.body]));
+        if (!controller.signal.aborted) setComparison({ source, path, hash });
+      } catch {
+        if (!controller.signal.aborted) setSourceError(true);
+      }
+    }
+    void loadSource();
+    return () => controller.abort();
+  }, [sourceArticle?.path, sourceRequest, snapshot.revision]);
+  const reference = comparison?.path === sourceArticle?.path ? comparison : undefined;
+  const previousHash = snapshot.values['extra.translation_source_hash'];
+  const sourceChanged = !!(reference && previousHash && reference.hash !== previousHash);
   const isCollection = props.path.startsWith('content/collections/');
   const isSection = /\/_index(?:\.[^.]+)?\.md$/.test(props.path);
   const articleTabs = !props.embedded && (article || isTopic || isCollection);
@@ -687,10 +721,16 @@ export default function DocumentEditor(props: Props) {
     }
   }
   const isPage = props.path.startsWith('content/pages/') && !isSection;
+  const pageTemplate = isPage ? pageProfile(String(snapshot.values.layout || ''), snapshot.body) : undefined;
+  const hasPageSettings = !!pageTemplate?.groups.length || snapshot.settingsDirty;
   const editingPageSettings = isPage && snapshot.pageTab === 'settings';
   useLayoutEffect(() => {
+    if (editingPageSettings && snapshot.ready && !hasPageSettings) {
+      update({ pageTab: 'content', settingsOpened: false });
+      return;
+    }
     if (isPage) sections?.set('page', snapshot.pageTab);
-  }, [sections, isPage, snapshot.pageTab]);
+  }, [sections, isPage, snapshot.pageTab, editingPageSettings, snapshot.ready, hasPageSettings]);
   function showPageSettings() {
     if (live.current.busy) return;
     flush();
@@ -737,6 +777,7 @@ export default function DocumentEditor(props: Props) {
       update({
         topicItems: items,
         siteTimeZone: languages.timezone,
+        contentLanguages: languages,
         documentLanguage,
         commentsDisabled: !languages.commentLanguages?.includes(documentLanguage),
       });
@@ -774,6 +815,10 @@ export default function DocumentEditor(props: Props) {
     update({
       values: {
         ...live.current.values,
+        ...(reference && {
+          'extra.translation_source': reference.path,
+          'extra.translation_source_hash': reference.hash,
+        }),
         ['extra.translation_reviewed']: true,
       },
     });
@@ -1510,12 +1555,12 @@ export default function DocumentEditor(props: Props) {
           receipt = '上级公开后才会显示';
         } else if (!submittedValues.draft && currentItem?.activityDisabled) {
           receipt = '站点已关闭动态，请先启用动态再发布';
-        } else if (isThread && submittedSaveMode === 'local') {
+        } else if (isThread && submittedSaveMode === 'local' && nonDraftStatusLabel() !== '可发布') {
           receipt = submittedValues.draft ? '草稿已保存' : '已保存到本地工作区，站点构建并部署后可见。';
-        } else if (article && submittedSaveMode === 'local' && nonDraftStatusLabel() === '可发布') {
+        } else if ((article || isPage || isThread) && submittedSaveMode === 'local' && nonDraftStatusLabel() === '可发布') {
           receipt = submittedValues.draft
             ? '草稿已保存'
-            : '文章已保存。到达发布时间并完成部署后可见。首次上线请查看「使用指南」。';
+            : '已保存到本地工作区，站点构建并部署后可见。到达发布时间后，可先在本机预览。';
         }
         update({ saveReceipt: receipt });
       }
@@ -1694,7 +1739,9 @@ export default function DocumentEditor(props: Props) {
   function saveState() {
     // The sticky save bar owns pending writes. Show local backups separately.
     if (live.current.busy || live.current.branchPending) return null;
-    if (derived.dirty) return live.current.backupCurrent ? <StatusBadge status="已在此浏览器备份" /> : null;
+    if (derived.dirty) {
+      return <StatusBadge status={live.current.backupCurrent ? '未保存，已在浏览器备份' : '未保存'} />;
+    }
     return <StatusBadge status={live.current.revision ? '已保存' : '尚未保存'} />;
   }
   function fileActions() {
@@ -1857,6 +1904,13 @@ export default function DocumentEditor(props: Props) {
       );
     }
 
+    if (isThread && path === 'extra.disable_comment') {
+      return (
+        <SwitchField key={path} label={t('允许评论')} checked={!value}
+          disabled={snapshot.busy} hint={snapshot.commentsDisabled ? t('当前语言未启用评论') : undefined}
+          onChange={allowed => setValue(!allowed)} />
+      );
+    }
     let hint = t(field.hint);
     if (path === 'extra.disable_comment' && snapshot.commentsDisabled) hint = t('当前语言未启用评论');
     if (yearlyArticle && path === 'slug') {
@@ -1866,13 +1920,23 @@ export default function DocumentEditor(props: Props) {
     } else if (isSection && path === 'slug') {
       hint = t('只填写这一层的网址标识，例如 music。留空使用目录名。下级自动生成的网址也会变化，手动设置的 path 优先。');
     } else if (article && path === 'date') {
-      hint = t('未设置或清空时使用本次保存时间。');
+      hint = t(snapshot.revision && snapshot.baseline.date
+        ? '保留日期不改，保存时会沿用原发布时间。清空日期才会重设为本次保存时间。'
+        : '未设置或清空时使用本次保存时间。');
     } else if (article && path === 'path') {
       hint = t('留空时沿用文件所在路径。');
+    } else if (isPage && path === 'path' && snapshot.contentLanguages) {
+      const link = pageLink(runtime.path, snapshot.values, snapshot.contentLanguages);
+      if (link.publicPath) hint = t(value ? '预计公开路径 {path}' : '留空时的公开路径 {path}', { path: link.publicPath });
+      if (link.linkWarning) hint = t(link.linkWarning);
     }
 
     if (savedArticlePath && (path === 'path' || path === 'slug') && value !== snapshot.baseline[path]) {
       hint = articleAddressHint(path, String(value || ''), savedArticlePath) ?? hint;
+    }
+    if (article && currentItem?.aliases?.length && (path === 'path' || (yearlyArticle && path === 'slug'))) {
+      const redirects = t('已保留的旧址 {paths}', { paths: currentItem.aliases.join('、') });
+      hint = [hint, redirects].filter(Boolean).join(' ');
     }
 
     return (
@@ -1947,9 +2011,10 @@ export default function DocumentEditor(props: Props) {
 
     if (!groupProperties) {
       const advanced = isThread && !snapshot.threadAdvanced ? [] : fields;
-      const visible = props.embedded
-        ? advanced.filter((field) => !['taxonomies.tags', 'date', 'extra.disable_comment'].includes(field.path))
-        : advanced;
+      const visible = advanced.filter(field => {
+        if (isThread && field.path === 'date') return false;
+        return !props.embedded || !['taxonomies.tags', 'extra.disable_comment'].includes(field.path);
+      });
       return (
         <>
           {topics}
@@ -2015,13 +2080,13 @@ export default function DocumentEditor(props: Props) {
   }
 
   let editorHint: string | undefined;
-  if (isPage && snapshot.pageTab === 'content') {
-    editorHint = t(pageProfile(String(snapshot.values.layout || ''), snapshot.body).description);
+  if (pageTemplate && snapshot.pageTab === 'content') {
+    editorHint = t(pageTemplate.description);
   } else if (isLocalized && !props.embedded) {
     editorHint = t('保存写入仓库，完成网站构建与部署后才会上线。');
   }
   const translationReady = !!snapshot.values.draft && !!snapshot.values['extra.translation_ready'];
-  const reviewed = snapshot.values['extra.translation_reviewed'] === true;
+  const reviewed = snapshot.values['extra.translation_reviewed'] === true && !sourceChanged;
   const showLabel = snapshot.values['extra.ai_translation'] === true;
   const selectedTopics = stringValues(snapshot.values['extra.topics']);
   const pendingTopic = supportsTopics && derived.topicChoices.some(topic =>
@@ -2107,16 +2172,6 @@ export default function DocumentEditor(props: Props) {
             <PageActions>
               <div className="row editor-save-actions" data-operation={!!snapshot.operation || undefined}>
                 {saveAction()}
-                {isThread && (
-                  <Action className="thread-advanced" icon="more" disabled={working} aria-label={t('更多选项')}
-                    aria-expanded={snapshot.threadAdvanced}
-                    onClick={() => update({
-                      threadAdvanced: !live.current.threadAdvanced,
-                      propertiesOpen: true,
-                      threadTab: 'properties',
-                    })}
-                  />
-                )}
               </div>
             </PageActions>
           )}
@@ -2190,7 +2245,7 @@ export default function DocumentEditor(props: Props) {
         </GitFailure>
       ) : null}
       {snapshot.saveReceipt && !snapshot.message && !snapshot.publishing && (
-        <Toast inline severity={derived.dirty ? 'info' : 'success'}>{t(snapshot.saveReceipt)}</Toast>
+        <Toast inline persistent severity={derived.dirty ? 'info' : 'success'}>{t(snapshot.saveReceipt)}</Toast>
       )}
       {snapshot.message && !snapshot.publishing ? (
         snapshot.message === '未能读取本机照片，请检查浏览器存储权限' ||
@@ -2234,7 +2289,7 @@ export default function DocumentEditor(props: Props) {
         </div>
       ) : null}
       {!articleTabs && documentControls()}
-      {isPage ? (
+      {isPage && hasPageSettings ? (
         <div className="page-editor-tabs">
           <button
             aria-pressed={snapshot.pageTab === 'content'}
@@ -2265,7 +2320,7 @@ export default function DocumentEditor(props: Props) {
           </button>
         </div>
       ) : null}
-      {isPage && snapshot.settingsOpened ? (
+      {isPage && hasPageSettings && snapshot.settingsOpened ? (
         <div
           inert={snapshot.busy}
           className="page-settings-pane"
@@ -2300,6 +2355,31 @@ export default function DocumentEditor(props: Props) {
           )}
         </div>
       ) : null}
+      {sourceArticle && (
+        <details className="translation-comparison">
+          <summary>
+            {t('对照{language}版本', { language: languageName(sourceArticle.lang) })}
+            <span>{t(sourceChanged ? '原文有更新' : !previousHash ? '尚无对照记录' : reviewed ? '已校对' : '未校对')}</span>
+          </summary>
+          {reference ? (
+            <>
+              <div className="comparison-text" lang={sourceArticle.lang} tabIndex={0}>
+                <strong>{String(reference.source.metadata.title || '')}</strong>
+                {!!reference.source.metadata.description && <p>{String(reference.source.metadata.description)}</p>}
+                <div>{reference.source.body}</div>
+              </div>
+              <p className="small muted">{t('对照已保存的标题、摘要和正文。确认后保存译文，才会记录这次校对。不会更改发布状态。')}</p>
+            </>
+          ) : <p role="status">{t(sourceError ? '原文读取失败，请重试。' : '正在读取内容…')}</p>}
+          <div className="row">
+            <Action tone="quiet" icon="sync" disabled={snapshot.busy || (!reference && !sourceError)}
+              onClick={() => setSourceRequest(value => value + 1)}>{t('重新读取原文')}</Action>
+            {reference && (!previousHash || !reviewed) && (
+              <Action icon="check" disabled={working} onClick={reviewTranslation}>{t('标记为已校对')}</Action>
+            )}
+          </div>
+        </details>
+      )}
       {editorHint ? (
         <p className="editor-hint">
           <Icon name="info" size={16} />
@@ -2538,6 +2618,7 @@ export default function DocumentEditor(props: Props) {
                 {derived.canPublishThread ? siteLabel : t('当前模式不会直接发布')}
               </small>
             )}
+            {isThread && !props.embedded && fields.filter(field => field.path === 'date').map(renderMetadataField)}
             {(isLocalized || translationReady) && (!props.embedded || snapshot.threadAdvanced) ? (
               <div className="row thread-status-actions">
                 <Action disabled={snapshot.busy || derived.emptyThread}
@@ -2646,7 +2727,7 @@ export default function DocumentEditor(props: Props) {
             {!props.embedded && (!isThread || snapshot.threadAdvanced) && (
               <div className="property-controls" data-section-panel="more" hidden={groupProperties && currentProperty !== 'more'}>
                 <div className="property-heading"><h3>{t('内容属性')}</h3></div>
-                {fileActions()}
+                {!isThread && fileActions()}
                 {autosaveControl()}
               </div>
             )}
@@ -2722,6 +2803,12 @@ export default function DocumentEditor(props: Props) {
               />
             )}
             {metadataFields()}
+            {isThread && !props.embedded && (
+              <div className="property-controls">
+                <div className="property-heading"><h3>{t('文件操作')}</h3></div>
+                {fileActions()}
+              </div>
+            )}
           </div>
         </aside>
       </div>
@@ -2819,7 +2906,7 @@ export default function DocumentEditor(props: Props) {
               update({ publishing: null });
               if (request.approvedTopics.some(topic => topic.blocked)) {
                 selectProperty('classify');
-                update({ threadTab: 'properties', articleTab: 'properties', propertiesOpen: true, threadAdvanced: !!props.embedded });
+                update({ threadTab: 'properties', articleTab: 'properties', propertiesOpen: true, threadAdvanced: true });
                 requestAnimationFrame(() => editorPage.current?.querySelector<HTMLButtonElement>('[data-field="extra.topics"] .choice-trigger')?.click());
               } else {
                 void save(request);

@@ -60,6 +60,20 @@ function summaryReferences(value: unknown): ArticleReference[] {
   return references;
 }
 
+function articleAliases(aliases: unknown[]) {
+  const paths: string[] = [];
+  for (const alias of aliases) {
+    if (typeof alias !== 'string' || !alias.trim()) continue;
+    try {
+      paths.push(canonicalPath(alias));
+    } catch {
+      // A bad legacy alias must not make an otherwise readable article disappear.
+      // Address changes validate the complete original list before writing.
+    }
+  }
+  return paths;
+}
+
 /** Parse exactly one changed document. Missing fields represent a visible repair row. */
 export function readContentSummaryFacts(file: { path: string; text: string }): ContentSummaryFacts {
   const path = file.path;
@@ -77,6 +91,7 @@ export function readContentSummaryFacts(file: { path: string; text: string }): C
       id: (kind === 'thread' || kind === 'topic') && !/\/_index(?:\.[^.]+)?\.md$/.test(path) ? String(getValue(metadata, 'extra.id') || '') : '',
       references: summaryReferences(getValue(metadata, 'extra.references')),
       ...(kind === 'page' && Array.isArray(metadata.aliases) && { aliases: stringValues(metadata.aliases).map(canonicalPath) }),
+      ...(kind === 'article' && Array.isArray(metadata.aliases) && { aliases: articleAliases(metadata.aliases) }),
       topics: stringValues(getValue(metadata, 'extra.topics')), draft: metadata.draft === true,
       ...(metadata.draft && getValue(metadata, 'extra.translation_ready') === true && { translationReady: true }),
       tags: stringValues(getValue(metadata, 'taxonomies.tags')), categories: stringValues(getValue(metadata, 'taxonomies.categories')),

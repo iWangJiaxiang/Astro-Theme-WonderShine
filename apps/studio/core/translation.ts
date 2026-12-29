@@ -125,7 +125,7 @@ export class TranslationService {
     const removedTaxonomies = Object.keys(metadata.taxonomies || {}).filter(name => !names.has(name)).map(name => ['taxonomies', name]);
     const bundle = articleBundle(target.path, metadata.path);
     const header = removeTomlFields(doc.header, [
-      'path', 'aliases', 'updated', 'extra.translation_ready', 'extra.thread_root', 'extra.reply_to',
+      'path', 'aliases', 'updated', 'extra.translation_ready', 'extra.translation_source_hash', 'extra.thread_root', 'extra.reply_to',
       ...(bundle ? ['slug'] : []),
       ...(input.path.startsWith('content/threads/') ? ['extra.comment_path'] : []),
       ...removedTaxonomies,

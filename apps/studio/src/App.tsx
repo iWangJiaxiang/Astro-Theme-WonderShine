@@ -1,5 +1,5 @@
 import { Action } from './components/design/Controls';
-import { listenForMobileBack } from './mobile-back';
+import { activeOverlay, listenForMobileBack, mobileBackEvent } from './mobile-back';
 import { MediaCleanup } from './features/MediaCleanup';
 import { Dashboard } from './features/home/Dashboard';
 import { dashboardArticlesForLanguage } from './library-query';
@@ -705,6 +705,49 @@ function App(props: Props) {
     return !canLeaveNow();
   });
   const swipeEnabled = useEffectEvent(() => !!session.value && !reauthentication.value && mobileNavigation);
+  // Keep a single browser step between the library and its editor. The existing return
+  // action owns prompts, overlays, focus and scroll. Never put paths or drafts in history.
+  const browserEntry = useRef({
+    id: 0,
+    active: false,
+    forward: null as Destination['doc'],
+    scope: '',
+  });
+  const [browserStep, setBrowserStep] = useState(0);
+  const inDocument = !!document;
+  useLayoutEffect(() => {
+    if ('__TAURI_INTERNALS__' in window || window.top !== window) return;
+    const entry = browserEntry.current;
+    if (inDocument && !entry.active) {
+      entry.id = Date.now();
+      entry.active = true;
+      entry.forward = null;
+      entry.scope = saveContext.value.scope;
+      history.pushState({ studioDocument: entry.id }, '');
+    } else if (!inDocument && entry.active) {
+      entry.active = false;
+      if (history.state?.studioDocument === entry.id) history.back();
+    }
+  }, [inDocument, browserStep]);
+  const browserReturn = useEffectEvent((event: PopStateEvent) => {
+    const entry = browserEntry.current;
+    if (!entry.id || !session.value || entry.scope !== saveContext.value.scope) return;
+    if (entry.active && document && event.state?.studioDocument !== entry.id) {
+      entry.active = false;
+      entry.forward = document.initial ? null : { path: document.path, mode: document.mode };
+      window.dispatchEvent(new Event(mobileBackEvent, { cancelable: true }));
+      // Closing a dialog or cancelling a return leaves the document open. Re-arm its step.
+      setBrowserStep(step => step + 1);
+    } else if (!entry.active && !document && event.state?.studioDocument === entry.id &&
+        entry.forward && !dirty.current && !activeOverlay() && !reauthentication.value) {
+      entry.active = true;
+      openDocument(entry.forward.path, entry.forward.mode);
+    }
+  });
+  useEffect(() => {
+    window.addEventListener('popstate', browserReturn);
+    return () => window.removeEventListener('popstate', browserReturn);
+  }, []);
   const swipeBack = useEffectEvent(canSwipeBack);
   const handleSwipe = useEffectEvent(
     (action: Parameters<Parameters<typeof installNavigationSwipe>[2]>[0]) => {
@@ -1304,6 +1347,7 @@ function App(props: Props) {
                             blogFolder={props.blogFolder}
                             canSync={data?.workspaceCanSync}
                             articles={articles}
+                            timeZone={data?.contentLanguages?.timezone}
                             remote={props.remote}
                             onReconnect={props.onReconnect}
                             createdSite={createdSite}

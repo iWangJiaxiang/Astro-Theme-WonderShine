@@ -239,9 +239,9 @@ export function Dashboard({
       </Glass>
 
       <Glass asChild>
-        <section className="home-grid" aria-busy={loading} aria-label={t('继续创作')}>
+        <section className="home-grid" aria-busy={loading} aria-label={t('最近文章')}>
           <div className={styles.heading}>
-            <h2>{t('继续创作')}</h2>
+            <h2>{t('最近文章')}</h2>
             <Action data-open-library tone="quiet" onClick={() => onNavigate('article')}>
               {t('全部文章')}
             </Action>

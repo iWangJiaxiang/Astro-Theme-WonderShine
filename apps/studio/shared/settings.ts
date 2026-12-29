@@ -71,6 +71,9 @@ export const settingsSchemas: SettingsSchema[] = [
     field('extra.site.compliance_security', '公安备案号'), field('extra.site.compliance_security_link', '公安备案链接'),
     field('extra.site.author.avatar', '作者头像', '', 'text', '留空时使用站点标志。'),
     field('extra.site.author.about_image', '个人照片', '', 'text', '用于关于页的「性格与照片」卡片。'),
+    field('extra.post.copyrights.enable', '显示文章版权声明', false, 'boolean', '控制版权标记和文末声明。关闭后保留已填写的文字。'),
+    field('extra.post.copyrights.content', '原创文章声明', '', 'textarea', '显示在原创文章末尾。可按语言单独设置，留空不显示。支持 HTML，请只使用可信内容。'),
+    field('extra.post.copyrights.reprintContent', '转载文章声明', '', 'textarea', '文章填写了转载来源时使用这段文字。留空不显示。支持 HTML，请只使用可信内容。'),
   ] },
   { id: 'promotion', title: '推广与短链', description: '管理外站短链、投放渠道和 UTM 参数。保存后随博客发布。', file: 'data.toml', fields: [
     field('shortlinks', '推广设置', promotionSettings(), 'structured'),
@@ -146,6 +149,7 @@ export const documentFields: Field[] = [
   field('extra.translation_ready', '可发布', false, 'boolean'),
   field('extra.translation_reviewed', '已校对', true, 'boolean'),
   field('extra.translation_source', '原文文件位置'),
+  field('extra.translation_source_hash', '校对时的原文版本'),
   field('extra.topics', '关联话题', [], 'structured'),
   field('extra.references', '引用文章', [], 'structured'),
   field('title', '标题'), field('description', '摘要', '', 'textarea'), field('path', '公开 URL 路径'),

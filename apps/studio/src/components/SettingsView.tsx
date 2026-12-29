@@ -18,6 +18,7 @@ import type { SaveMode } from '../../shared/save';
 import type { Choice } from '../../shared/choices';
 import { localizedPostChoices } from '../recommendations';
 import { isPublishedContent } from '../thread-detail';
+import { navigationMenus, type NavigationMenu } from '../../../../packages/theme/src/lib/navigation';
 import { subscriptionChannelsPath, subscriptionPromptPath } from '../../shared/page-settings';
 import {
   geoRecommendationsPath,
@@ -114,6 +115,17 @@ function aboutOrderWithHidden(visible: Json[], previous: Json[]) {
     order.splice(neighbor < 0 ? order.length : neighbor, 0, widget);
   }
   return order;
+}
+
+function previewMenus(entries: Json[]): NavigationMenu[] {
+  return entries.flatMap(entry => {
+    if (!entry || Array.isArray(entry) || typeof entry !== 'object') return [];
+    return [{
+      name: typeof entry.name === 'string' ? entry.name : '',
+      href: typeof entry.href === 'string' ? entry.href : undefined,
+      menus: Array.isArray(entry.menus) ? previewMenus(entry.menus) : undefined,
+    }];
+  });
 }
 
 export default function SettingsView(props: Props) {
@@ -350,6 +362,28 @@ export default function SettingsView(props: Props) {
   }, [snapshot.settings, props.focusField]);
   const previousGeoPicks = useRef<Json[] | undefined>(undefined);
   const widgetOrder = useRef<Json[]>([]);
+  function navigationPreview() {
+    const defaults = snapshot.settings?.activityNavigation;
+    const configured = snapshot.values['menu.nav_menu'];
+    if (!defaults?.length || !Array.isArray(configured) || !configured.length) return null;
+    const manualMenus = previewMenus(configured);
+    const menus = navigationMenus(manualMenus, defaults, props.languages?.languages);
+    if (menus.length === manualMenus.length) return null;
+    return (
+      <div className="menu-order-preview full-width">
+        <strong>{t('读者端顶部导航预览')}</strong>
+        <ol>
+          {menus.map((item, index) => (
+            <li key={index}>
+              {item.name || item.href || t('未命名内容')}
+              {defaults.some(entry => entry === item) && <small>{t('自动加入')} {item.href}</small>}
+            </li>
+          ))}
+        </ol>
+        <p className="muted small">{t('动态功能会在第一项后补齐入口。手动添加同一链接即可指定位置，也可放进子菜单。')}</p>
+      </div>
+    );
+  }
   function structuredControl(field: Field) {
     if (field.path === 'extra.social' && snapshot.settings) {
       return <SocialLinksField settings={snapshot.settings} values={snapshot.values} onChange={changes => {
@@ -737,6 +771,10 @@ export default function SettingsView(props: Props) {
         paths: ['author', 'extra.site.author.alternate_name', 'extra.site.author.bio', 'extra.site.author.same_as'],
       },
       {
+        title: '文章版权',
+        paths: ['extra.post.copyrights.enable', 'extra.post.copyrights.content', 'extra.post.copyrights.reprintContent'],
+      },
+      {
         title: '站点视觉',
         paths: [
           'extra.site.logo',
@@ -821,6 +859,10 @@ export default function SettingsView(props: Props) {
   const activeSection = sections.find(group => group.title === selectedSection)?.title ?? sections[0]?.title;
   const sectioned = sections.length > 1;
   const changes = derived.changes;
+  const inheritedBy = snapshot.settings?.inheritedBy;
+  const affectedLanguages = inheritedBy
+    ? [...new Set(Object.keys(changes).flatMap(path => inheritedBy[path] ?? []))]
+    : [];
   const changedPaths = new Set([...Object.keys(changes), ...derived.resetFields]);
   function showFieldSection(path: string) {
     const group = sections.find(section => section.fields.some(field =>
@@ -1724,7 +1766,7 @@ export default function SettingsView(props: Props) {
                 {(!props.embedded || props.singleGroup) && <Heading>{t(props.groupLabel || snapshot.settings.title)}</Heading>}
                 {initialGroup === 'robots' && <p className="muted small">{t(snapshot.settings.description)}</p>}
                 {props.singleGroup && (
-                  <p className="muted small">{t('同语言、同模板的页面共享设置，需单独保存。')}</p>
+                  <p className="muted small">{t('模板设置需单独保存，使用该模板及继承这些设置的其他语言页面也会受影响。只改本页请编辑正文。')}</p>
                 )}
                 {props.headingControl}
                 {languageControls()}
@@ -1779,6 +1821,13 @@ export default function SettingsView(props: Props) {
               </div>
             </PageActions>
           </div>
+          {affectedLanguages.length > 0 && (
+            <p role="status" className="notice">
+              {t('这些更改也会影响继承设置的语言（{languages}）。若要保持原样，请先在相应语言中设为独立配置。', {
+                languages: affectedLanguages.map(languageName).join(', '),
+              })}
+            </p>
+          )}
           {snapshot.unknownSaveObligation ? (
             <p role="status" className="notice">
               {t(
@@ -1954,6 +2003,7 @@ export default function SettingsView(props: Props) {
                       ) : control;
                       return (
                         <Fragment key={field.path}>
+                          {field.path === 'menu.nav_menu' && navigationPreview()}
                           {aboutWidgetSwitch(field)}
                           {section.title === subscriptionFeedGroup.title && field.path === threadPrefixPath && (
                             <>

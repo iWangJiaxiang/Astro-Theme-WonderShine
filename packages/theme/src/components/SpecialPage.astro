@@ -43,11 +43,17 @@ type === 'wechat' ? <>
       <p>{t('music_empty',lang,site)}</p>
     </>}
   </div></main>
-</> : <main class:list={['layout', config.extra.sidebar.location, { 'subscribe-page': type === 'subscribe' }]} id="content-inner" style="flex-direction:column;">
+</> : <main class:list={['layout', config.extra.sidebar.location, { 'subscribe-page': type === 'subscribe', 'standalone-page': type !== 'subscribe' }]} id="content-inner" style="flex-direction:column;">
   <h1 id="page-title" style="letter-spacing:6px;margin:0 auto;font-size:2rem;font-weight:bold">{title}</h1>
   <article class:list={['post-content', {'line-numbers': config.extra.code.enable_line}]} id="article-container" set:html={doc?.html || ''} />
 </main>}
 <style is:global>
+  @media (max-width: 768px) {
+    #content-inner.standalone-page {
+      padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+      overflow-wrap: anywhere;
+    }
+  }
   .wechatOA .wechat-intro { text-align: center; color: var(--wjx-fontcolor); }
   .wechatOA .wechat-intro h1 { font-size: 1.1rem; margin: 0; }
   .wechatOA .wechat-intro p { color: var(--wjx-secondtext); font-size: .8rem; margin: .4rem 0; }

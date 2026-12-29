@@ -1,4 +1,4 @@
-import type { Json } from './types.js';
+import type { ContentLanguages, Json } from './types.js';
 import { translationLocation } from './translation.js';
 import { canonicalNativeThreadRoute } from './thread-routes.js';
 import { collectionDirectorySegments, type CollectionSections } from '../../../packages/theme/src/lib/collection-paths.js';
@@ -10,6 +10,18 @@ function publicRoute(path: string) {
   } catch {
     return { linkWarning: '公开路径无效，请检查内容的路径设置' };
   }
+}
+
+// The editor removes a blank path on save. Preview the same fallback as the content index.
+export function pageLink(file: string, values: Record<string, Json>, languages: ContentLanguages) {
+  const metadata: Record<string, Json> = {};
+  if (values.path) metadata.path = values.path;
+  if (values.slug) metadata.slug = values.slug;
+  return contentLink(file, metadata, {
+    default_language: languages.defaultLanguage,
+    languages: Object.fromEntries(languages.languages.map(language => [language, {}])),
+    slugify: languages.slugify ?? {},
+  });
 }
 
 // A front-matter path is absolute, including translated pages (legacy URL compatibility).

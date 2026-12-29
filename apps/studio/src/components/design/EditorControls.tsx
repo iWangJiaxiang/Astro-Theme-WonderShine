@@ -182,7 +182,7 @@ export function EditorPanels({ thread, value, onChange }: PanelProps) {
       </button>
       <button type="button" aria-pressed={value === 'properties'} onClick={() => onChange('properties')}>
         <Icon name="sliders" size={16} />
-        {t('属性')}
+        {t(thread ? '属性' : '属性与发布')}
       </button>
     </div>
   );
