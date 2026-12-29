@@ -5,6 +5,7 @@ import { themeVersion, themeReleaseContext } from '../scripts/npm-release.mjs';
 import { nextCanary } from '../scripts/theme-version.mjs';
 import { artifactManifest, verifyArtifact } from '../scripts/npm-artifact.mjs';
 import { onlyPublicSiteChanges } from '../scripts/public-site-changes.mjs';
+import { onlyStarterCanaryBump } from '../scripts/public-site-inputs.mjs';
 
 const repository = 'fixture/theme', sha = 'a'.repeat(40);
 const pkg = { name: '@wondershine/theme', version: '0.2.0', repository: { url: `https://github.com/${repository}.git` } };
@@ -22,7 +23,7 @@ test('site builds and docs skip product builds and canaries unless a product inp
   after.lock.packages['apps/docs/node_modules/@astrojs/starlight'] = { version: '0.43.3' };
   const paths = [
     'apps/docs/package.json', 'apps/website/src/pages/index.astro', 'apps/public-sites.css',
-    'apps/Coastline.astro', 'assets/readme/theme-home.png',
+    'apps/Coastline.astro', 'apps/publishing/Flow.astro', 'assets/readme/theme-home.png',
     'apps/studio/README.md', 'packages/theme/README.md', 'packages/cli/README.md',
     'package-lock.json', 'package.json', 'tests/npm-release.test.mjs',
     '.github/workflows/studio.yml', '.github/workflows/npm-publish.yml', 'scripts/public-site-changes.mjs',
@@ -42,6 +43,22 @@ test('site builds and docs skip product builds and canaries unless a product inp
   assert.equal(onlyPublicSiteChanges(paths, before, changedScope), false);
   after.lock.packages['node_modules/astro'].version = '7.5.1';
   assert.equal(onlyPublicSiteChanges(paths, before, after), false);
+});
+
+test('only a synchronized newer Canary can supersede a queued Starter archive', () => {
+  const starter = version => ({
+    dependencies: { '@wondershine/theme': version, '@wondershine/cli': version, astro: '7.5.0' },
+  });
+  const previous = starter('1.0.1-canary.99');
+  const current = starter('1.0.1-canary.100');
+  assert.equal(onlyStarterCanaryBump(previous, current), true);
+  assert.equal(onlyStarterCanaryBump(starter('1.0.0'), current), true);
+  assert.equal(onlyStarterCanaryBump(current, previous), false);
+  assert.equal(onlyStarterCanaryBump(previous, starter('1.0.1')), false);
+  assert.equal(onlyStarterCanaryBump(previous, starter('1.1.0-canary.100')), false);
+  assert.equal(onlyStarterCanaryBump(previous, { ...current, scripts: { build: 'other' } }), false);
+  current.dependencies['@wondershine/cli'] = '1.0.1-canary.99';
+  assert.throws(() => onlyStarterCanaryBump(previous, current), /matching theme and CLI/);
 });
 
 test('theme versions reject unsafe and noncanonical values; prereleases never become latest', () => {

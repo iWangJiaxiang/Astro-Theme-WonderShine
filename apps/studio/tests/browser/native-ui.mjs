@@ -13,6 +13,7 @@ import puppeteer from 'puppeteer-core';
 import { configureGestureEmulation, inspectGestureEnvironment, dragFinger, exerciseScroll, exercisePinch, exerciseLockedPinch, pinchWithTwoFingers } from './ui-audit-gestures.mjs';
 import { auditViewports } from './audit-viewports.mjs';
 import { mobileGitFixture } from './mobile-git-fixture.mjs';
+import { deployFirstBlog } from '../launch/deploy-first-blog.mjs';
 
 // Real production React/native adapter code; only the Tauri IPC host is mocked.
 const studio = fileURLToPath(new URL('../../', import.meta.url));
@@ -24,6 +25,7 @@ const profile = { id: 'f6347560-bbe9-4c35-9d89-b0429108882b', label: '本地写�
   url: 'https://git.example.test/ui-fixture.git', branch: 'main', username: 'fixture', authorName: '本地作者', authorEmail: 'fixture@example.com' };
 const root = join(appData, 'workspaces', profile.id, 'repo');
 const localRoot = join(base, 'selected local blog');
+const newBlog = join(base, '第一次建站 Studio blog');
 let selectedFolder = null, folderGranted = false;
 let browser, server, page, mobile;
 const errors = [], cspErrors = [], failedResources = [], ipcFailures = [];
@@ -99,7 +101,8 @@ try {
   const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon' };
   function confined(path) {
     const location = resolve(path);
-    if (location !== appData && !location.startsWith(appData + sep) && !(folderGranted && (location === localRoot || location.startsWith(localRoot + sep)))) throw new Error('Fixture filesystem request escaped AppData');
+    const selected = folderGranted && selectedFolder && (location === selectedFolder || location.startsWith(selectedFolder + sep));
+    if (location !== appData && !location.startsWith(appData + sep) && !selected) throw new Error('Fixture filesystem request escaped AppData');
     return location;
   }
   function fileInfo(stat) {
@@ -145,7 +148,10 @@ try {
     commands.add(command);
     try {
       let value;
-      if (command === 'native_review_owner') {
+      if (command === 'plugin:window|set_title') {
+        assert.equal(args.label, 'main');
+        assert.ok(['奇光Studio', 'WonderShine Studio'].includes(args.value));
+      } else if (command === 'native_review_owner') {
         if (resumeGate) await resumeGate;
         // Mirror the process-lifetime Rust IPC contract, not its OS lock implementation.
         assert.deepEqual(Object.keys(args).sort(), ['claimRecovery', 'epoch', 'workspaceId']);
@@ -166,17 +172,42 @@ try {
           assert.ok(reviewClaims.has(args.workspaceId), 'Review operations require a prior recovery claim');
           value = false;
         }
+      } else if (command === 'native_workspace_markdown') {
+        assert.ok(reviewClaims.has(args.workspaceId));
+        const directory = args.localPath ?? join(appData, 'workspaces', args.workspaceId, 'repo');
+        if (args.localPath) assert.equal(args.localPath, selectedFolder);
+        value = await mobile.invoke({ root: confined(directory), validation: args.validation, paths: args.paths });
+      } else if (command === 'native_workspace_media') {
+        assert.ok(reviewClaims.has(args.workspaceId));
+        const mediaRoot = args.localPath ?? join(appData, 'workspaces', args.workspaceId, 'repo');
+        if (args.localPath) assert.equal(args.localPath, selectedFolder);
+        mediaDirectoryReads++;
+        value = await mobile.invoke({ root: confined(mediaRoot) });
+      } else if (command === 'native_workspace_status') {
+        assert.ok(reviewClaims.has(args.profile.id));
+        if (args.profile.source === 'local') {
+          assert.equal(confined(args.localPath), selectedFolder);
+          assert.equal(args.localPath, args.profile.localPath);
+        } else assert.equal(args.localPath, null);
+        await workspaceReadGate;
+        value = await mobile.invoke({ ...args, job: { action: 'inspect', writable: false } });
       } else if (command === 'native_workspace_stat') {
         const path = confined(args.path);
         assert.match(path.slice(appData.length), /^\/workspaces\/[0-9a-f-]{36}\/repo(?:\/|$)/);
         if (path === join(root, 'public/uploads/example.png')) thumbnailSourceStats++;
-        const info = await fs.lstat(path).catch(error => {
+        // Rust's Duration::as_millis truncates sub-millisecond fractions.
+        // Node's Date fields round them, which can change the thumbnail key.
+        const info = await fs.lstat(path, { bigint: true }).catch(error => {
           if (error.code !== 'ENOENT') throw error;
           return null;
         });
         if (info?.isSymbolicLink()) throw new Error('Private workspace path contains a symlink');
-        value = info && { ...fileInfo(info), mtimeMs: info.mtime.getTime(), ctimeMs: info.birthtime.getTime(),
-          kind: info.isFile() ? 'file' : info.isDirectory() ? 'directory' : 'other' };
+        value = info && {
+          mtimeMs: Number(info.mtimeNs / 1_000_000n), ctimeMs: Number(info.birthtimeNs / 1_000_000n),
+          size: Number(info.size), mode: Number(info.mode), dev: Number(info.dev),
+          ino: Number(info.ino), uid: Number(info.uid), gid: Number(info.gid),
+          kind: info.isFile() ? 'file' : info.isDirectory() ? 'directory' : 'other',
+        };
       } else if (command === 'plugin:dialog|open') { value = selectedFolder; folderGranted = !!value; }
       else if (command === 'plugin:path|resolve_directory') value = appData;
       else if (command === 'plugin:fs|write_file') {
@@ -346,6 +377,7 @@ try {
       ]));
     }
     window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: 'main' } },
       invoke: async (command, args = {}, options) => {
         const value = args instanceof Uint8Array ? Array.from(args) : args;
         if (value.data instanceof Uint8Array) value.data = Array.from(value.data);
@@ -471,7 +503,7 @@ try {
         const title = header.querySelector('.content-group-title');
         const word = document.createRange();
         word.setStart(title.firstChild, 0);
-        word.setEnd(title.firstChild, 'WonderShine'.length);
+        word.setEnd(title.firstChild, title.textContent.split(' ')[0].length);
         return { width: innerWidth, open: header.querySelector('details').open, font: getComputedStyle(title).fontSize,
           wordRects: [...word.getClientRects()].map(r => r.toJSON()), header: header.getBoundingClientRect().toJSON(),
           about: header.querySelector('details').getBoundingClientRect().toJSON(),
@@ -541,7 +573,7 @@ try {
     await page.reload({waitUntil:'networkidle0'});
     if (id !== profile.id) {
       await heading('今天，写点什么？');
-      await click('设置'); await click('切换工作区');
+      await click('设置'); await click('高级设置'); await click('切换工作区');
     }
     await heading('连接创作工作区');
     await page.click('.archived-workspaces summary');
@@ -556,9 +588,68 @@ try {
   await page.waitForSelector('.connection-about .native-update-controls button', { visible: true });
   await page.click('.connection-about summary');
   await screenshot('connection-git-desktop'); await auditNativePage('git'); await noOverflow('desktop connection');
-  await click('添加工作区'); await screenshot('connection-folder-desktop'); await auditNativePage('folder');
+  await click('添加工作区');
+  await page.click('.workspace-choices button:nth-child(2)');
+  await screenshot('connection-folder-desktop'); await auditNativePage('folder');
   await page.click('.folder-picker');
   assert.equal(await page.$('.selected-repository'), null, 'cancelled picker does not select a folder');
+  await click('新建博客');
+  await fs.mkdir(newBlog);
+  selectedFolder = newBlog;
+  await click('选择空文件夹');
+  await page.waitForSelector('.new-site-destination strong');
+  await page.type('.new-site-form input[name=title]', 'First blog');
+  await page.type('.new-site-form input[name=author]', 'Writer');
+  await page.select('.new-site-form select:has(option[value=all])', 'all');
+  await page.select('.language-switcher select', 'en');
+  await page.waitForFunction(() => document.querySelector('.new-site-form button[type=submit]')?.textContent.includes('Create'));
+  assert.equal(await page.$eval('.new-site-form input[name=title]', field => field.value), 'First blog');
+  assert.equal(await page.$eval('.new-site-form select', field => field.value), 'zh-CN');
+  await page.select('.language-switcher select', 'zh-CN');
+  await setViewport({width:320,height:700});
+  await noOverflow('new blog form');
+  await page.focus('.new-site-form input[name=author]');
+  await page.keyboard.press('Enter');
+  await heading('使用指南');
+  await page.waitForSelector('.launch-review li');
+  await noOverflow('new blog launch checklist');
+  await screenshot('new-blog-launch-checklist');
+  assert.equal(execFileSync('git', ['-C', newBlog, 'branch', '--show-current']).toString().trim(), 'main');
+  assert.equal(execFileSync('git', ['-C', newBlog, 'status', '--porcelain']).toString(), '');
+  await setViewport({width:1440,height:1000});
+  const added = await page.evaluate(() => JSON.parse(localStorage.getItem('wondershine.native.workspaces.v1'))[0]);
+  assert.equal(added.localPath, newBlog);
+  await click('查看提示词');
+  assert.match(await page.$eval('.guide-deploy textarea', field => field.value), /npm run theme:install/);
+  await page.locator('.guide-page [data-section="start"]').click();
+  await page.click('.guide-step:nth-child(3)');
+  await page.waitForSelector('.title-field input', { visible: true });
+  await page.type('.title-field input', 'Garden news');
+  await page.type('.editor-page .markdown-source', 'A first post from Studio.\n\n![Garden](/uploads/garden.svg)');
+  const draftSwitch = '.publication-settings [role=switch]';
+  assert.equal(await page.$eval(draftSwitch, field => field.getAttribute('aria-checked')), 'true');
+  await click('本地保存');
+  await page.waitForSelector('.editor-page .notice.success');
+  const [article] = execFileSync('git', ['-C', newBlog, 'ls-files', '--others', '--exclude-standard', '--', 'content/articles'], { encoding: 'utf8' }).trim().split('\n');
+  assert.match(await fs.readFile(join(newBlog, article), 'utf8'), /draft = true/);
+  await page.click(draftSwitch);
+  await click('本地保存');
+  await page.waitForFunction(() => document.querySelector('.editor-page .notice.success')?.textContent.includes('部署后可见'));
+  assert.equal(await page.$eval('.publication-settings .badge', badge => badge.textContent.trim()), '可发布');
+  assert.doesNotMatch(await page.$eval('.publication-settings', panel => panel.textContent), /分享与推广|blog\.invalid/);
+  assert.match(await fs.readFile(join(newBlog, article), 'utf8'), /draft = false/);
+  await screenshot('first-article-saved');
+  await page.reload({ waitUntil: 'networkidle0' });
+  await heading('今天，写点什么？');
+  await click('设置');
+  await click('高级设置');
+  await click('切换工作区');
+  await heading('连接创作工作区');
+  await recordAction(added.id, '删除记录');
+  await answerStudioPrompt(page, true);
+  await page.waitForSelector(`[data-workspace-id="${added.id}"]`, { hidden: true });
+  await click('添加工作区');
+  await page.click('.workspace-choices button:nth-child(2)');
   selectedFolder = localRoot; await page.click('.folder-picker'); await page.waitForSelector('.selected-repository');
   await click('本地文件夹');
   assert.ok(await page.$('.selected-repository'), 'Reselecting the active mode preserves the unsaved folder');
@@ -624,7 +715,7 @@ try {
   console.log('PASS: thread return, continue editing, save and return, discard and return.');
   await click('工作区同步'); await page.waitForSelector('.workspace-status-grid');
   assert.equal(await page.$$eval('button', buttons => buttons.find(b => b.textContent.trim() === '同步 Git').disabled), true, 'local repository without a remote disables sync');
-  await click('设置'); await click('切换工作区'); await heading('连接创作工作区');
+  await click('设置'); await click('高级设置'); await click('切换工作区'); await heading('连接创作工作区');
   assert.equal(await page.$('.studio-shell'), null, 'switch tears down the previous App before choosing another workspace');
   assert.equal(await page.$$('.workspace-record').then(records => records.length), 3, 'local, clone and service records coexist');
   await page.click(`[data-workspace-id="${profile.id}"] > button`);
@@ -721,6 +812,7 @@ try {
     window.setInterval = (handler, delay, ...args) => original(handler, delay === 30000 ? 200 : delay, ...args);
   });
   await page.type('.markdown-source', '\nAutomatic branch save.');
+  await page.locator('.editor-aside [data-section="more"]').click();
   await page.select('.autosave-control select', '30');
   await page.waitForFunction(() => document.querySelector('.autosave-status')?.textContent.includes('自动保存于'));
   await page.select('.autosave-control select', '0');
@@ -818,6 +910,7 @@ try {
   await setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }); await screenshot('workspace-mobile'); await noOverflow('mobile workspace');
   await setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await click('设置'); await heading('设置');
+  await page.locator('.studio-settings [data-section="ai"]').click();
   await page.waitForSelector('.native-ai-settings form');
   const fillSetting = async (label, value) => {
     const input = await page.evaluateHandle(label => [...document.querySelectorAll('.native-ai-settings label')].find(node => node.querySelector('span')?.textContent === label)?.querySelector('input'), label);
@@ -887,6 +980,25 @@ try {
   assert.ok(await fs.stat(root), 'deleting the connection record preserves the checkout');
   assert.ok(await page.evaluate(key => localStorage.getItem(key), recoveryKey), 'deleting the record preserves drafts');
   await page.evaluate(()=>localStorage.setItem('wondershine.native.workspaces.v1','[]'));
+  await page.reload({ waitUntil: 'networkidle0' });
+  await page.waitForSelector('.workspace-choices');
+  assert.deepEqual(await page.$$eval('.workspace-choices strong', items => items.map(item => item.textContent)),
+    ['接入 Git 仓库', '打开本地博客', '从零新建博客']);
+  assert.equal(await page.$('.native-connect form'), null, 'First launch has no preselected mode');
+  await screenshot('first-desktop-choices');
+  await page.select('.language-switcher select', 'en');
+  await page.waitForFunction(() => document.title === 'WonderShine Studio');
+  await setViewport({ width: 320, height: 640 });
+  await screenshot('first-desktop-choices-en');
+  await noOverflow('English desktop choices');
+  await page.select('.language-switcher select', 'zh-CN');
+  for (const [index, selector] of ['.connection-url input', '.folder-picker', '.new-site-form'].entries()) {
+    await page.focus(`.workspace-choices button:nth-child(${index + 1})`);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector(selector);
+    await page.click('.connection-titlebar .page-back');
+    await page.waitForSelector('.workspace-choices');
+  }
   await page.setUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36');
   await setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   await page.reload({waitUntil:'networkidle0'});await heading('连接创作工作区');
@@ -977,7 +1089,7 @@ try {
       assert.equal(workspace.url, provider === 'GitHub' ? githubRemote : cnbRemote);
       assert.equal(workspace.branch, provider === 'GitHub' ? 'main' : 'release/blog');
       assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('oauth-fixture-token')), false);
-      await click('设置'); await click('切换工作区');
+      await click('设置'); await click('高级设置'); await click('切换工作区');
       await heading('连接创作工作区');
       await click('选择工作区');
       await page.waitForSelector('.connection-repository');
@@ -1079,14 +1191,15 @@ try {
     resumeGate = undefined;
   }
   await heading('今天，写点什么？');
-  await page.waitForSelector('.thread-composer textarea');
+  await page.waitForSelector('[data-quick-thread][aria-expanded=false]:enabled', { visible: true });
+  assert.equal(await page.$('.thread-composer'), null, 'A fresh workspace should not mount a hidden thread editor');
   assert.equal(await page.$eval('html', node => node.dataset.theme), 'dark', 'The restored workspace keeps the startup appearance');
   assert.equal(await page.$('.native-connect'), null, 'A cold phone launch reopens the last checkout offline');
   await page.evaluate(() => localStorage.removeItem('studio-appearance'));
   const epochBeforeReload = reviewEpoch;
   await page.reload({ waitUntil: 'networkidle0' });
   await heading('今天，写点什么？');
-  await page.waitForSelector('.thread-composer textarea');
+  await page.waitForSelector('[data-quick-thread][aria-expanded=false]:enabled', { visible: true });
   assert.notEqual(reviewEpoch, epochBeforeReload, 'Mobile reload resumes in a fresh document');
   await page.click('.visit-site');
   await page.waitForFunction(() => !!document.querySelector('.topbar button.navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]'));
@@ -1166,7 +1279,16 @@ try {
   execFileSync('git', ['-C', phoneRepo, 'add', syncArticle]);
   execFileSync('git', ['-C', phoneRepo, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.org', 'commit', '-m', 'Quick sync fixture']);
   assert.equal(await page.$$eval('.topbar .navigation-refresh', buttons => buttons.length), 1);
-  await page.locator('.topbar .navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]').click();
+  const quickSyncButton = '.topbar .navigation-refresh[aria-disabled=false][aria-label="同步 Git 并刷新当前内容"]';
+  const currentRemoteCommit = () => execFileSync('git', [...remoteArgs, 'rev-parse', 'release/blog']).toString().trim();
+  const beforeQuickSync = currentRemoteCommit();
+  await page.locator(quickSyncButton).click();
+  await page.waitForFunction(() => document.querySelector('.quick-sync-progress')?.textContent.includes('请确认仓库可见性'));
+  await click('稍后');
+  await page.waitForSelector('.quick-sync-progress', { hidden: true });
+  assert.equal(currentRemoteCommit(), beforeQuickSync, 'Deferring first sync must not publish the local commit');
+  await page.locator(quickSyncButton).click();
+  await click('确认同步');
   await waitForToast('分支已同步');
   assert.equal(execFileSync('git', [...remoteArgs, 'log', '-1', '--format=%s', 'release/blog']).toString().trim(), 'Quick sync fixture');
   await page.waitForSelector('.quick-sync-progress', { hidden: true });
@@ -1176,7 +1298,7 @@ try {
   await page.waitForFunction(() => document.querySelector('.home-grid')?.textContent.includes('Local refresh without a commit'));
   assert.equal(phoneGit('log', '-1', '--format=%s'), 'Quick sync fixture');
   await fs.writeFile(join(phoneRepo, syncArticle), syncBody);
-  await click('设置'); await click('切换工作区'); await heading('连接创作工作区');
+  await click('设置'); await click('高级设置'); await click('切换工作区'); await heading('连接创作工作区');
   assert.equal(await page.$('.studio-shell'), null, 'Explicit switching leaves the chooser open');
   await click('添加工作区');
   assert.equal(await page.$eval(submoduleOption, input => input.ariaChecked === 'true'), false);
@@ -1281,6 +1403,9 @@ try {
     await finishReauthorization();
     assert.notEqual(remoteHead(), 'CNB quick sync after reauthorization', 'Signing in alone does not push');
     await click('重试同步');
+    await page.waitForFunction(() => document.querySelector('.quick-sync-progress')?.textContent.includes('请确认仓库可见性'));
+    assert.notEqual(remoteHead(), 'CNB quick sync after reauthorization', 'The new workspace still requires first push approval');
+    await click('确认同步');
     await waitForToast('分支已同步');
     assert.equal(remoteHead(), 'CNB quick sync after reauthorization');
     const authLog = await fs.readFile(debugPath, 'utf8');
@@ -1293,7 +1418,6 @@ try {
 
 
     await reopenWithExpiredGrant();
-    await page.waitForSelector('.thread-composer textarea');
     await expandQuickThread(page);
     await page.type('.thread-composer textarea', 'CNB publication after reauthorization');
     await page.click('.composer-tools .composer-more[aria-expanded=false]');
@@ -1345,6 +1469,7 @@ try {
   }
   assert.deepEqual(errors, []); assert.deepEqual(cspErrors, []); assert.deepEqual(failedResources, []);
   assert.deepEqual(gestureFindings(), [], 'Native synthetic gesture findings (all reached mobile screenshot surfaces; see gesture-report.json)');
+  await deployFirstBlog(newBlog, article, screenshots);
   console.log('Native UI passed: desktop/mobile connection modes, offline dashboard, source save, bundled Vditor, native asset preview, client API settings, secret redaction, configuration reopen, logout.');
   console.log('Screenshots: ' + screenshots);
 } catch (error) {

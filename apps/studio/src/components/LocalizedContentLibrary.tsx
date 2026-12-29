@@ -16,7 +16,7 @@ import {
 import { locale, useTranslation, type Message } from '../i18n';
 import '../thread-detail.css';
 import { classes, type EditorHandle } from '../ui';
-import { useId, useState, useImperativeHandle, useRef } from 'react';
+import { useId, useState, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import DeleteContentDialog from './DeleteContentDialog';
 import ThreadComposer from './ThreadComposer';
 type Props = {
@@ -72,10 +72,31 @@ export default function LocalizedContentLibrary(props: Props) {
   const unclassified = unclassifiedContentErrors(items, props.kind);
   const filtered = (() => {
     const query = search.trim().toLowerCase();
-    const matches = items.filter((item) => item.lang === language && matchesLibraryItem(item, query, status));
+    const matches = items.filter((item) => item.lang === language && matchesLibraryItem(item, query, status, [], languages?.timezone));
     return orderLibrary(matches, props.kind, sort);
   })();
   const rows = usePage(filtered, view, edit);
+  const library = useRef<HTMLElement>(null);
+  const [locating, setLocating] = useState<string>();
+  const [excluded, setExcluded] = useState<string>();
+  useLayoutEffect(() => {
+    if (!locating || loading) return;
+    const index = filtered.findIndex(item => item.path === locating);
+    const page = Math.floor(index / view.pageSize) + 1;
+    if (index >= 0 && page !== view.page) {
+      edit({ page });
+      return;
+    }
+    if (index < 0 && (search || status !== 'all')) setExcluded(locating);
+    const row = library.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(locating)}"]`);
+    const target = row ?? library.current?.querySelector<HTMLElement>('.clear-filters')
+      ?? library.current?.querySelector<HTMLElement>('.library-filters button');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center' });
+    setLocating(undefined);
+  }, [locating, loading, filtered, view.page, view.pageSize]);
+  const excludedByFilter = excluded && items.some(item => item.path === excluded && item.lang === language)
+    && !filtered.some(item => item.path === excluded);
   function metadata(item: ArticleSummary) {
     if (item.error) return t('内容格式异常，请打开检查');
     const date = displayDate(item.date);
@@ -93,7 +114,7 @@ export default function LocalizedContentLibrary(props: Props) {
     props.onCreate?.(draft.path, draft.initial);
   }
   return (
-    <section className={classes('content-library localized-library', `${props.kind}-library`)}>
+    <section ref={library} className={classes('content-library localized-library', `${props.kind}-library`)}>
       <LibraryHeader
         kind={props.kind}
         searchId={searchId}
@@ -109,6 +130,12 @@ export default function LocalizedContentLibrary(props: Props) {
       {props.kind === 'thread' ? (
         <ThreadComposer
           ref={composer}
+          listLanguage={language}
+          onShowLanguage={(next, path) => {
+            setExcluded(undefined);
+            setLocating(path);
+            changeLanguage(next);
+          }}
           onDirty={changed}
           onSaved={() => {
             load();
@@ -152,8 +179,16 @@ export default function LocalizedContentLibrary(props: Props) {
           {t('请先保存当前编辑，再删除列表中的内容。')}
         </p>
       )}
+      {excludedByFilter && (
+        <p role="status" className="notice small">{t('当前筛选条件隐藏了这条动态。清除筛选后可在列表中查看。')}</p>
+      )}
       <LibraryList
         {...controls}
+        onClear={() => {
+          if (excludedByFilter) setLocating(excluded);
+          setExcluded(undefined);
+          controls.onClear();
+        }}
         kind={props.kind}
         searchId={searchId}
         languages={languages?.languages}
@@ -169,6 +204,7 @@ export default function LocalizedContentLibrary(props: Props) {
             item={item}
             title={item.title || item.description || t('无标题动态')}
             metadata={metadata(item)}
+            timeZone={languages?.timezone}
             tags={item.tags}
             onOpen={() => openItem(item.path)}
             onDelete={

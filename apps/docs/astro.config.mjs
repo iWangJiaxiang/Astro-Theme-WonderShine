@@ -1,7 +1,7 @@
 import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
-import { docsOptions, repository } from '../public-sites.mjs';
+import { analyticsScriptUrl, docsOptions, repository } from '../public-sites.mjs';
 import { groups, guideLinks } from './guides.mjs';
 
 export default defineConfig({
@@ -11,6 +11,9 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'WonderShine',
+      head: [
+        { tag: 'script', attrs: { src: analyticsScriptUrl, defer: true } },
+      ],
       components: {
         SiteTitle: './src/SiteTitle.astro',
         PageTitle: './src/GuideTitle.astro',

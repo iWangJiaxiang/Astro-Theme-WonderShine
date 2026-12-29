@@ -2,8 +2,19 @@
   container-type: inline-size;
   padding: clamp(14px, 2vw, 24px);
 }
-.cover-dialog { width: 1100px; }
-.cover-dialog > .card-heading { padding: 0 0 14px; margin-bottom: 16px; }
+.shared-modal.cover-dialog {
+  width: 1100px;
+  --cover-pad: clamp(14px, 2vw, 24px);
+  padding-top: 0;
+}
+.shared-modal.cover-dialog > .card-heading {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--studio-card);
+  padding: 10px var(--cover-pad);
+  margin: 0 calc(-1 * var(--cover-pad)) 14px;
+}
 .cover-dialog h2 { margin: 0; font-size: var(--studio-dialog-title); }
 .cover-panel {
   display: grid;
@@ -176,13 +187,7 @@
 @container (max-width: 710px) {
   .cover-panel .cover-preview { display: contents; }
   .cover-panel .cover-stage { width: min(100%, 50dvh); }
-  .cover-panel .cover-export { order: 1; margin: 0; }
+  .cover-panel .cover-export { margin: 0; }
   .cover-panel .cover-caption, .cover-panel .cover-tools { margin: 0; }
-  .cover-panel[data-inspecting=true] > .cover-controls {
-    max-height: max(300px, 48dvh);
-    overflow-y: auto;
-    padding: 4px;
-    margin: -4px;
-  }
   .cover-panel .cover-stack { max-height: none; overflow-y: visible; }
 }

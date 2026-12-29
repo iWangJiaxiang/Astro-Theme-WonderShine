@@ -11,9 +11,11 @@ import {
   LoadingState,
   Modal,
   PublicationDateField,
+  RecommendationField,
   SaveButton,
   SelectionField,
   SettingsSection,
+  SectionNav,
   StudioMenu,
   TaskHeader,
   TaskRow,
@@ -69,7 +71,7 @@ function MaterialExample() {
 export const Material: Story = { name: '玻璃材质与对比度', render: () => <MaterialExample /> };
 
 function MenuExample() {
-  const [current, setCurrent] = useState('theme');
+  const [current, setCurrent] = useState('home');
   const groups = studioMenuGroups({ groups: settingsSchemas, workspace: true });
   return (
     <div className="spec-menu-sample card ws-menu">
@@ -77,7 +79,7 @@ function MenuExample() {
     </div>
   );
 }
-export const Menu: Story = { name: '菜单与搜索', render: () => <MenuExample /> };
+export const Menu: Story = { name: '菜单、子菜单与搜索', render: () => <MenuExample /> };
 
 function DisclosureExample() {
   const [groups, setGroups] = useState<Json>([
@@ -113,6 +115,21 @@ function DisclosureExample() {
     </div>
   );
 }
+function RecommendationExample() {
+  const [paths, setPaths] = useState(['first.md', 'draft.md', 'old.md']);
+  const article = { date: '2025-01-01', draft: false, kind: 'article' as const, tags: [], categories: [] };
+  return (
+    <RecommendationField name="geo.recommend_posts" paths={paths} geo language="zh-CN" onChange={setPaths}
+      posts={[
+        { ...article, path: 'first.md', title: 'First chapter', lang: 'en', translationKey: 'first' },
+        { ...article, path: 'first.zh-CN.md', title: '第一章', lang: 'zh-CN', translationKey: 'first' },
+        { ...article, path: 'draft.md', title: '海边的夏天', draft: true },
+        { ...article, path: 'next.md', title: '旅行计划' },
+      ]} />
+  );
+}
+
+export const Recommendations: Story = { name: '推荐选文', render: () => <RecommendationExample /> };
 export const Disclosure: Story = { name: '折叠区域', render: () => <DisclosureExample /> };
 
 function FieldExample() {
@@ -323,6 +340,7 @@ function StatusExample() {
         <div className="card">
           <Toast>内容已加载</Toast>
           <TaskRow
+            icon="folder"
             title="从写作到发布，一个非常长的标题也应在窄屏完整换行"
             detail="简体中文"
             status="草稿"
@@ -353,7 +371,7 @@ function SettingsExample() {
           onChange={setDescription}
         />
       </SettingsSection>
-      <SettingsSection title="内容属性">
+      <SettingsSection title="内容属性" collapsible>
         <FormField
           name="draft"
           label="保留为草稿"
@@ -368,3 +386,20 @@ function SettingsExample() {
 }
 
 export const Settings: Story = { name: '设置分组、输入框和开关', render: () => <SettingsExample /> };
+
+function SectionExample() {
+  const [current, select] = useState('site');
+  const items = [
+    { id: 'site', label: '基本信息' },
+    { id: 'author', label: '作者身份', changed: true },
+    { id: 'brand', label: '站点视觉' },
+    { id: 'contact', label: '联系与备案' },
+  ];
+  return (
+    <div className="spec-stack">
+      <SectionNav label="站点信息" items={items} current={current} onSelect={select} describedBy="section-note" />
+      <div id="section-note">{items.find(item => item.id === current)?.label}</div>
+    </div>
+  );
+}
+export const SectionNavigation: Story = { name: '页内导航', render: () => <SectionExample /> };

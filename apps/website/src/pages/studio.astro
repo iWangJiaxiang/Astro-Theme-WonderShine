@@ -4,21 +4,21 @@ import Icon from '../components/Icon.astro';
 import writer from '../../../../assets/readme/studio-dashboard.png?url';
 import { docsRoot } from '../../../public-sites.mjs';
 
-const connect = docsRoot + 'getting-started/#5-连接-studio-编辑器';
+const connect = docsRoot + 'getting-started/#连接-studio-编辑器';
 ---
 <Layout
   title="WonderShine Studio 开源博客编辑器"
-  description="WonderShine Studio 是一款开源博客编辑器，直接读写博客仓库中的 Markdown 文件，支持离线编辑和 Git 同步。"
+  description="WonderShine Studio 是开源的博客编辑器，提供网页版、桌面版和移动版。你可以离线编辑 Markdown 文章，将改动同步到博客的 Git 仓库。"
 >
   <div class="frame">
     <header>
       <h1>WonderShine Studio</h1>
-      <p><span>面向独立博客的开源编辑器。</span>支持离线写作和 Git 同步。</p>
+      <p><span>Studio 是 WonderShine 的开源编辑器，直接读写博客里的 Markdown 文件。</span>你可以在电脑或手机上离线写作，联网后再把改动同步到 Git 仓库。</p>
       <div class="actions">
         <a class="action" href={import.meta.env.BASE_URL + 'download/'}>
           <Icon name="download" /> 下载 Studio
         </a>
-        <a class="text-link" href={connect}>网页版安装指南</a>
+        <a class="text-link" href={connect}>运行网页版</a>
       </div>
     </header>
 
@@ -39,38 +39,42 @@ const connect = docsRoot + 'getting-started/#5-连接-studio-编辑器';
       </figure>
 
       <nav aria-label="工作台使用指南">
-        <a class="thread" href={docsRoot + 'studio-first-thread/'}>
-          <h2>动态与引用 <Icon name="arrow" /></h2>
-          <p>动态的标题可以留空。引用站内文章后，原文末尾会自动显示这条动态。</p>
-        </a>
         <a class="article" href={docsRoot + 'studio-first-article/'}>
-          <h2>文章编辑 <Icon name="arrow" /></h2>
-          <p>源码模式和可视化模式共用一份 Markdown 文件。图片可随正文保存在同一目录。</p>
+          <h2>编辑文章 <Icon name="arrow" /></h2>
+          <p>你可以在可视化模式和 Markdown 源码模式之间切换。原稿和译文保存在同一目录里，配图也可以随文章一起保存。</p>
+        </a>
+        <a class="thread" href={docsRoot + 'studio-first-thread/'}>
+          <h2>发布动态 <Icon name="arrow" /></h2>
+          <p>简短的文字或照片可以单独发布，不必填写标题。每条动态都有自己的网址，也可以归入已有的话题。</p>
         </a>
         <a class="crawling" href={docsRoot + 'configuration/#抓取许可'}>
           <h2>抓取许可 <Icon name="arrow" /></h2>
-          <p>文章和动态可以采用不同的抓取规则，也可以单独禁止抓取某一页。</p>
+          <p>你可以允许搜索引擎抓取文章，同时要求它们跳过动态或指定页面。这些设置不影响读者通过网址访问博客。</p>
         </a>
       </nav>
     </div>
 
     <section>
       <div>
-        <h2>工作区</h2>
+        <h2>连接博客</h2>
         <a class="text-link" href={docsRoot + 'studio-workspaces/'}>保存、提交与同步</a>
       </div>
       <dl>
         <div>
-          <dt>本地目录</dt>
+          <dt>接入 Git 仓库</dt>
+          <dd>桌面版和移动版都能通过 HTTPS 下载博客，之后可离线编辑。同步时会推送本地提交。在动态编辑器中选择「发布」会立即提交并推送这条动态。</dd>
+        </div>
+        <div>
+          <dt>打开本地博客</dt>
           <dd>桌面版可以直接打开本地 Git 仓库。普通目录适合用<a href={connect}>本地网页版</a>编辑，保存时只写文件。</dd>
         </div>
         <div>
-          <dt>远程仓库</dt>
-          <dd>App 通过 HTTPS 克隆仓库。离线提交在同步时推送，直接发布的动态会立即推送。</dd>
+          <dt>从零新建博客</dt>
+          <dd>在桌面 Beta 版或本地网页版用空文件夹<a href={docsRoot + 'getting-started/#用-studio-创建博客'}>创建博客</a>，填写站点信息并选择导航，再按<a href={docsRoot + 'ai-deployment/'}>AI 部署指南</a>发布。</dd>
         </div>
         <div>
           <dt>自建服务</dt>
-          <dd>浏览器和 App 可共用<a href={docsRoot + 'deployment/#creator-studio'}>自建 Studio 服务</a>。在线 Git 模式保存即推送，持久化工作区则允许延后同步。</dd>
+          <dd>通过浏览器或 App 连接<a href={docsRoot + 'deployment/#creator-studio'}>自建的 Studio 服务</a>时，服务器负责读写博客文件。在线 Git 模式会在每次保存时推送改动。配置持久化工作区后，你可以先把草稿留在服务器上，稍后再同步。</dd>
         </div>
       </dl>
     </section>

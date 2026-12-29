@@ -1,0 +1,118 @@
+.section-start {
+  position: absolute;
+  height: 0;
+  margin: 0;
+  pointer-events: none;
+}
+.section-nav {
+  position: sticky;
+  top: var(--studio-header-height, 0px);
+  z-index: 4;
+  display: flex;
+  gap: 3px;
+  align-items: stretch;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--studio-line);
+  border-radius: 14px;
+  background: var(--studio-card);
+  box-shadow: var(--studio-panel-shadow);
+}
+.section-nav button,
+.page-heading .section-nav + .settings-languages button {
+  min-height: var(--studio-touch-target, 36px);
+}
+.section-nav button {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 7px 16px;
+  border-radius: 10px;
+  color: var(--studio-muted);
+  font-size: var(--studio-control);
+  font-weight: var(--studio-semibold);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.section-nav button:hover:enabled { background: var(--studio-soft); }
+.section-nav button[aria-current=true],
+.section-nav button[aria-current=true]:hover {
+  background: var(--studio-tint);
+  color: var(--studio-choice-ink);
+}
+.section-nav button:focus-visible { outline: var(--studio-focus-ring); outline-offset: -2px; }
+.section-changed {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  width: 6px;
+  height: 6px;
+  background: var(--studio-action-ink);
+  border-radius: 50%;
+}
+[data-section-panel][hidden] { display: none !important; }
+.settings-groups > [data-section-panel] { min-width: 0; }
+.settings-card > .section-nav + .settings-groups { margin-block-start: 16px; }
+.settings-page .page-heading:has(.section-nav) > div:first-child { width: 100%; }
+.page-heading .section-nav { position: static; }
+.page-heading .section-nav + .settings-languages:has(button) {
+  border: 1px solid transparent;
+}
+.settings-page.embedded-settings > .page-heading { position: static; background: none; padding: 0; }
+.embedded-settings .page-heading:has(> div:empty) { display: none; }
+.template-settings-layout .section-nav.settings-group-tabs { padding: 4px; }
+.settings-group-tabs + .embedded-settings .section-nav,
+.settings-page:has(.page-heading .section-nav) .settings-card .section-nav {
+  position: static;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+}
+.settings-group-tabs + .embedded-settings .section-nav button,
+.settings-page:has(.page-heading .section-nav) .settings-card .section-nav button {
+  border-radius: 0;
+  border-block-end: 2px solid transparent;
+  background: transparent;
+}
+.settings-group-tabs + .embedded-settings .section-nav button[aria-current],
+.settings-page:has(.page-heading .section-nav) .settings-card .section-nav button[aria-current] {
+  border-color: var(--studio-action-ink);
+}
+.settings-page [data-section-panel] :is(input, textarea, select, button) { scroll-margin-block: 72px 108px; }
+.settings-page > .settings-discard { margin-top: 16px; }
+.guide-page .section-nav { margin-bottom: 20px; }
+.guide-page .section-nav + .guide-connection { margin-top: 0; }
+.studio-menu .menu-match {
+  min-width: 0;
+  white-space: normal;
+  text-align: start;
+}
+.studio-menu .menu-match small {
+  display: block;
+  color: var(--studio-muted);
+  line-height: 1.45;
+}
+@media (max-width: 760px) {
+  .section-nav { width: 100%; }
+  .settings-card > .section-nav + .settings-groups { margin-block-start: 12px; }
+  .settings-page[data-settings-group="taxonomies"] .structured-item > .item-actions {
+    justify-content: flex-start;
+  }
+  .section-nav button { padding-inline: 5px; font-size: .8125rem; }
+}
+@media (max-width: 480px) {
+  .section-nav[data-count="4"]:lang(en) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .editor-aside > .section-nav[data-count="4"]:lang(en),
+  .settings-page[data-settings-group="about"] .settings-card .section-nav[data-count="4"]:lang(en) {
+    display: flex;
+  }
+}
+@media (max-height: 520px) {
+  .section-nav { position: static; }
+}
+@media (forced-colors: active) {
+  .section-nav button[aria-current=true] { border: 2px solid Highlight; }
+}

@@ -43,8 +43,8 @@ export async function publicContent(root: string) {
   const renderer = digest(JSON.stringify([1, theme.version, site.config]));
   let rendered = 0;
   renderSite(index, (body, context) => {
-    const { relativePath, path, lang } = context.document;
-    const key = digest(JSON.stringify([renderer, relativePath, path, lang, context.insertAnchorLinks, body]));
+    const { relativePath, path, lang, layout } = context.document;
+    const key = digest(JSON.stringify([renderer, relativePath, path, lang, layout, context.insertAnchorLinks, body]));
     const cached = previous[key];
     if (cached && cached.links.every(([source, target]) => context.documentsBySource.get(source)?.path === target)) {
       for (const [source] of cached.links) context.referencedSources?.add(source);

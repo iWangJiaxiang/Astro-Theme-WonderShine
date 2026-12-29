@@ -1,18 +1,20 @@
 import { Action } from './design/Controls';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { WorkspacePanel } from '../../platform/WorkspacePanel';
 import type { WorkspaceStatus } from '../../shared/workspace';
-import { api, workspaceWrite } from '../api';
+import { api, subscribeWrites, workspaceWrite } from '../api';
 import { useTranslation } from '../i18n';
-import {subscribeWrites} from '../api';
 import { subscribeWorkspaceChanged } from '../workspace-events';
 
-export default function HeaderPublish({ disabled }: { disabled: boolean }) {
+export default function HeaderPublish({ disabled, host }: { disabled: boolean; host: HTMLElement | null }) {
   const t = useTranslation();
   const [pending, setPending] = useState(false);
   const [open, setOpen] = useState(false);
   const checkStatus = useRef<() => void>(() => {});
+  const hasHost = !!host;
   useEffect(() => {
+    if (!hasHost) return;
     let sequence = 0;
     let timer: ReturnType<typeof setTimeout>;
     function refresh() {
@@ -52,14 +54,17 @@ export default function HeaderPublish({ disabled }: { disabled: boolean }) {
     refresh();
     return () => {
       ++sequence;
+      checkStatus.current = () => {};
       clearTimeout(timer);
       stopWrites();
       stopSync();
       window.removeEventListener('focus', refreshOutsideReview);
     };
-  }, []);
+  }, [hasHost]);
+  // Move just the button between the sidebar and the mobile bar. The review
+  // owns the confirmed Git snapshot and must survive a screen rotation.
   return <>
-    {(pending || open) && (
+    {host && (pending || open) && createPortal(
       <Action
         tone="quiet"
         className="header-publish"
@@ -71,7 +76,8 @@ export default function HeaderPublish({ disabled }: { disabled: boolean }) {
         onClick={() => setOpen(true)}
       >
         <span>{t('发布全部更改')}</span>
-      </Action>
+      </Action>,
+      host,
     )}
     {open && <WorkspacePanel publishWorkspace onClose={() => { setOpen(false); checkStatus.current(); }} />}
   </>;

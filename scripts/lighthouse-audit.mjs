@@ -1,4 +1,4 @@
-import { startUmamiFixture } from './lighthouse-umami-fixture.mjs';
+import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -22,9 +22,10 @@ const pages = comparison ? [['home','/'], ['threads','/threads/'], ['timeline','
   ['home', '/'], ['article', '/articles/welcome/'], ['timeline', '/timeline/'],
   ['collection', '/collections/field-notes/'], ['chinese-home', '/zh-CN/'],
 ];
-const fixture = comparison ? 'umami-' + process.env.AUDIT_ANALYTICS : deployedUrl ? 'deployed-page' : 'theme-demo';
+const fixture = comparison ? 'custom-js-' + process.env.AUDIT_ANALYTICS : deployedUrl ? 'deployed-page' : 'theme-demo';
 const description = deployedUrl ? `Deployed page at ${deployedUrl.href}.` : 'Theme demo production preview.';
 let preview, collector;
+const visits = [];
 let current;
 async function run(args) {
   await new Promise((resolve, reject) => {
@@ -51,7 +52,17 @@ function agenticBrowsingSummary(report) {
 
 const results = [];
 try {
-  if (process.env.AUDIT_ANALYTICS === 'on') collector = await startUmamiFixture();
+  // The demo's custom snippet reports only to the loopback interface on the CI runner.
+  if (!deployedUrl && process.env.AUDIT_ANALYTICS === 'on') {
+    collector = createServer(async (request, response) => {
+      if (request.url !== '/pageview' || request.method !== 'POST') return response.writeHead(404).end();
+      let pathname = '';
+      for await (const chunk of request) pathname += chunk;
+      visits.push(pathname);
+      response.writeHead(204).end();
+    });
+    await new Promise((resolve, reject) => collector.once('error', reject).listen(4400, '127.0.0.1', resolve));
+  }
   if (!deployedUrl) {
     const requireSite = createRequire(path.join(site, 'package.json'));
     const astro = path.join(path.dirname(requireSite.resolve('astro/package.json')), 'bin/astro.mjs');
@@ -74,14 +85,14 @@ try {
     if (!response.ok) throw new Error(`Audit page ${route}: HTTP ${response.status}`);
     const runs = [];
     for (let repeat = 1; repeat <= 3; repeat++) {
-      const visitCount = collector?.visits.length;
+      const visitCount = visits.length;
       const basename = path.join(output, `${name}-${repeat}`);
       console.log(`Audit ${device} ${route}, run ${repeat}/3`);
       await run([origin + route, '--output=json', '--output=html', `--output-path=${basename}`,
         '--only-categories=performance,accessibility,best-practices,seo,agentic-browsing', '--chrome-flags=--headless --disable-dev-shm-usage',
         '--quiet', ...(device === 'desktop' ? ['--preset=desktop'] : [])]);
       const report = JSON.parse(await readFile(basename + '.report.json', 'utf8'));
-      if (collector && !collector.visits.slice(visitCount).includes(route)) throw new Error('Missing Umami PV for ' + route);
+      if (collector && !visits.slice(visitCount).includes(route)) throw new Error('Missing custom pageview for ' + route);
       if (report.runtimeError) throw new Error(JSON.stringify(report.runtimeError));
       const categories = Object.fromEntries(Object.entries(report.categories).map(([key, value]) => [key, value.score === null ? null : Math.round(value.score * 100)]));
       if (Object.values(categories).some(value => value === null)) throw new Error(`Incomplete categories for ${name}`);
@@ -118,7 +129,7 @@ try {
     ...rows, '',
   ].join('\n'));
 } finally {
-  collector?.server.close();
+  collector?.close();
   current?.kill('SIGTERM');
   preview?.kill('SIGTERM');
 }

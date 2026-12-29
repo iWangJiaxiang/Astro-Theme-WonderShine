@@ -82,20 +82,21 @@ npm run dev -w @wondershine/docs -- --port 4322 --host 127.0.0.1
 
 ## 检查与发布隔离
 
-自动验收只监听以 `main` 为目标的 PR 和 `main` 推送。同一个 PR 更新时会取消旧的验收任务。其他分支可从 **Run workflow** 手动验收。
+站点工作流监听以 `main` 为目标的 PR 和 `main` 推送。自动 Canary 发布成功后，主题工作流也会调用同一套站点验收。同一个 PR 更新时会取消旧的验收任务。其他分支可从 **Run workflow** 手动验收。
 
 | 变更 | 站点 CI | 自动发布 |
 | --- | --- | --- |
 | 两站源码、工作区依赖、公开指南、引用的图片和建站模板 | 构建并验收 | 仅上游 `main` 常规推送且已开启开关 |
+| 主题和 CLI 自动发布 Canary，更新 Starter 的版本 | 按 npm 发布提交重新构建，核对下载包的依赖 | 仅上游 `main` 已开启开关且两个包均可下载 |
 | 站点工作流、验收和发布脚本、浏览器字体、草稿文件头解析器 | 构建并验收 | 跳过 |
 | 只改 `docs/studio-workspaces.md` 中「保存方式与默认值」以外的内容 | 只比较公开段落 | 跳过 |
 | 只改根依赖清单或锁文件、内部文档、未引用的图片、其他产品代码 | 不触发 | 跳过 |
 
 单独升级根目录的共享依赖或修改根构建命令时，如需验证站点，手动运行工作流。验收覆盖规范网址、内部链接、锚点、试写、下载文件、搜索与移动目录。完整产物 `public-sites` 和截图 `site-browser-screenshots` 保留 14 天。
 
-[发布脚本](../../scripts/deploy-public-sites.mjs) 复用 Studio 的 EdgeOne CLI 封装。部署任务单独排队，上传前核对提交、产物摘要和目标项目 ID。排队期间若 `main` 上的站点或发布代码已更新，旧任务停止。只有部署步骤能读取官网令牌。
+[发布脚本](../../scripts/deploy-public-sites.mjs) 复用 Studio 的 EdgeOne CLI 封装。部署前先核对来源，等 Starter 指定的两个 Canary 包都能下载后再进正式部署队列。出队后重新读取 `main`，核对提交、产物摘要和目标项目 ID。只有部署步骤能读取官网令牌。
 
-若验收通过后在 `Check that main still contains this version of the sites` 停止，先检查 `main` 上更新的任务。主题 Canary 升版也会改动建站包使用的 `examples/starter/package.json`。若没有更新的站点发布任务，等对应版本在 npm 发布成功后，从最新 `main` 手动运行 **Verify public sites** 并勾选 `deploy`。重跑旧任务仍会校验旧提交。
+若站点输入中只有 Starter 的主题与 CLI 版本同步升到下一版 Canary，自动任务会记录原因并跳过旧包。新版本由 **Theme npm package → public-sites** 接续，使用同一发布提交重新构建两站。其他站点内容或部署代码变化、版本不匹配、手动重跑过期提交仍会拦截。若 npm 尚未完成处理，等待步骤会自动重试下载。持续失败时先检查两个包的可用性，再重跑失败的任务，无需重复发布 npm 包。
 
 发布后从正式域名比对版本文件、官网、Studio 介绍页、下载页、指南首页、入门页和搜索索引入口。等待生效期间只重试读取。自动任务重跑时，线上内容与本次产物一致就跳过上传。手动发布会重新上传。
 

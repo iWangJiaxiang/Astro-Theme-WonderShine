@@ -85,6 +85,7 @@ export async function captureExtraActions({browser, base, origin, capture, passw
     await filterStatus(page, choose, {field:'status', root:'.content-library', prefix:'article', draft:'A riverside walk', published:'A small place for big ideas'}, capture);
     await page.locator('.content-row[data-path="' + source + '"]').click();
     await page.waitForSelector('.editor-page .markdown-source');
+    await page.locator('.editor-aside [data-section="more"]').click();
     await page.locator('.editor-file-actions .danger').click();
     const modal = '.delete-content-dialog:modal';
     const scope = modal + ' .delete-content-scope select:enabled';

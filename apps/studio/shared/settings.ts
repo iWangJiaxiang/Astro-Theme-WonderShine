@@ -1,3 +1,4 @@
+import { promotionSettings } from '../../../packages/theme/src/lib/promotion.js';
 import type { Field, Json, SettingsSchema } from './types.js';
 import { defaultThreadTitleLength, threadTitleBodyLimit, usesEnglishWords } from '../../../packages/theme/src/lib/feed-config.js';
 import { homeThreadDefaults } from '../../../packages/theme/src/lib/home-thread-config.js';
@@ -67,6 +68,14 @@ export const settingsSchemas: SettingsSchema[] = [
     field('extra.site.compliance_security', '公安备案号'), field('extra.site.compliance_security_link', '公安备案链接'),
     field('extra.site.author.avatar', '作者头像'), field('extra.site.author.about_image', '关于页横幅'),
   ] },
+  { id: 'promotion', title: '推广与短链', description: '管理外站短链、投放渠道和 UTM 参数。保存后随博客发布。', file: 'data.toml', fields: [
+    field('shortlinks', '推广设置', promotionSettings(), 'structured'),
+  ] },
+  { id: 'analytics', title: '访问统计', description: '访问统计使用自定义 JS。关闭后仍可生成推广链接和使用短链。', file: 'config.toml', fields: [
+    field('extra.site.analytics.custom.enable', '启用自定义统计脚本', false, 'boolean'),
+    field('extra.site.analytics.custom.script', '网页追踪脚本（自定义 JS）', '', 'textarea', '仅粘贴可信的完整 script 标签。脚本可访问公开页面和访客数据，请勿填写私钥。Studio 不执行脚本。'),
+    field('extra.site.analytics.custom.shortlinks', '也在短链跳转页加载脚本', false, 'boolean', '仅在「推广与短链」的「跳转与统计」中已开启短链打开事件时生效。脚本可监听 wondershine:shortlink。请在跳转页关闭自动浏览统计，避免重复计数。'),
+  ] },
   { id: 'social', title: '社交媒体', description: '统一管理侧栏、页脚 Logo 两侧和 AI 索引的链接。各处可独立排序。', file: 'config.toml', fields: [
     field('extra.geo.show_social_links', '在 GEO 中显示社交媒体', false, 'boolean', '只控制 llms.txt 和 llms-full.txt 的社交区。关闭后保留选择，网页和作者身份不受影响。'),
     field('extra.footer.social_media.img_enable', '显示页脚中央 Logo', true, 'boolean'),
@@ -97,6 +106,7 @@ export const settingsSchemas: SettingsSchema[] = [
     field('post.tags', '标签', [], 'structured'), field('post.categories', '分类', [], 'structured'),
   ] },
   { id: 'activity', title: '动态页面', description: '设置首页动态、页面说明和订阅标题。', file: 'config.toml', fields: [
+    field('extra.activity.enable', '启用动态和时间线', true, 'boolean', '影响首页动态、自动导航和动态发布。关闭后仍会保留已有文件和手动添加的导航链接。'),
     field('extra.activity.threads_intro', '动态说明', '', 'textarea'),
     field('extra.activity.topics_intro', '话题说明', '', 'textarea'),
     field('extra.activity.timeline_intro', '时间线说明', '', 'textarea'),
@@ -151,6 +161,8 @@ export const documentFields: Field[] = [
 ];
 
 export const fieldLabels: Record<string, string> = {
+  code: '渠道码', source: '流量来源', medium: '媒介', mode: '参数模式',
+  key: '参数名', value: '参数值',
   name: '名称', id: '标识', index: '顺序', title: '标题', description: '描述', href: '链接', url: '地址',
   icon: '图标', target: '打开方式', menus: '子菜单', is_vertical: '纵向排列', display_name: '名称',
   display_style: '展示样式', links: '链接列表', logo: '图标地址', local_logo: '本地图标', enable: '启用',

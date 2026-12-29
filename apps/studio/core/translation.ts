@@ -5,6 +5,7 @@ import { articleBundle, isArticlePath } from '../shared/library.js';
 import { articleRoutes } from './article-path.js';
 import {
   checkTranslationJob,
+  subscriptionPagePath,
   translationLocation,
   type TranslationJob,
   type TranslationRequest,
@@ -148,6 +149,10 @@ export class TranslationService {
         if (input.language !== languages.defaultLanguage) changes.path = input.language + '/' + base;
         else if (base !== route) changes.path = base;
       }
+    }
+    const subscriptionPage = target.path.startsWith('content/pages/') && metadata.layout === 'subscribe';
+    if (subscriptionPage && typeof metadata.path === 'string' && metadata.path) {
+      changes.path = subscriptionPagePath(metadata.path, input.language, languages.defaultLanguage, target.sourceLanguage);
     }
     if (input.path.startsWith('content/topics/')) changes.updated = new Date().toISOString();
     if (target.path.startsWith('content/threads/') && !/\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(target.path)) {

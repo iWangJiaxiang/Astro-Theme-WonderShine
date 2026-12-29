@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parse } from 'parse5';
 import puppeteer from 'puppeteer-core';
+import { analyticsScriptUrl } from '../apps/public-sites.mjs';
 import { readDocumentHeader } from '../packages/theme/src/lib/document-header.ts';
 
 const websiteRequire = createRequire(new URL('../apps/website/package.json', import.meta.url));
@@ -159,11 +160,23 @@ async function checkViewport(browser, width, height) {
     await page.setViewport({ width, height, isMobile: mobileWebsite, hasTouch: mobileWebsite });
     await page.setCacheEnabled(false);
     await page.setBypassServiceWorker(true);
+    // Keep automated visits out of production analytics.
+    await page.setRequestInterception(true);
+    page.on('request', request => {
+      if (request.url() === analyticsScriptUrl) return request.abort();
+      return request.continue();
+    });
     page.on('pageerror', error => problems.push(String(error)));
     page.on('response', response => {
       if (response.status() >= 400) problems.push(response.status() + ' ' + response.url());
     });
     // The coast keeps moving after the illustration fills in. Capture its finished still.
+    if (width === 320) {
+      await page.emulateMediaFeatures([reducedMotion, { name: 'prefers-color-scheme', value: 'dark' }]);
+      await visit('/', 'home');
+      await visit('/download/', 'download');
+      return;
+    }
     await page.emulateMediaFeatures([reducedMotion]);
     await visit('/', 'home');
     assert.equal(await page.$eval('#coast', coast => coast.animationsPaused()), true);
@@ -205,6 +218,9 @@ async function checkViewport(browser, width, height) {
     await page.locator('#starter-form [type="submit"]').click();
     const starter = await readDownload(downloadPath, 'my-blog.zip');
     assert(starter['.gitignore'] && starter['package.json'] && starter['astro.config.mjs']);
+    const sourceManifest = JSON.parse(await readFile('examples/starter/package.json', 'utf8'));
+    const downloadedManifest = JSON.parse(strFromU8(starter['package.json']));
+    assert.deepEqual(downloadedManifest.dependencies, sourceManifest.dependencies, 'Starter must pin the verified dependencies');
     assert.match(strFromU8(starter['config.toml']), /^title = "海边手记"$/m);
     assert(starter['content/articles/after-the-hike/index.md']);
     await page.locator('#start .close').click();
@@ -228,6 +244,7 @@ async function checkViewport(browser, width, height) {
     await visit('/docs/studio-first-article/', 'article-guide');
     await visit('/docs/reader-access/', 'reader-access');
     await visit('/docs/on-demand/', 'on-demand');
+    await page.waitForSelector('.ws-flow[data-flow="edge"][data-ready]');
     await visit('/docs/getting-started/', 'start');
     if (width < 768) {
       await page.focus('mobile-starlight-toc summary');
@@ -235,6 +252,21 @@ async function checkViewport(browser, width, height) {
       await page.waitForSelector('mobile-starlight-toc details[open]');
       await capture('contents');
     }
+
+    // Exercise the first descent with motion enabled and the real lazy player.
+    await page.goto(origin + '/', { waitUntil: 'networkidle0' });
+    if (mobileWebsite) {
+      await page.tap('.flow-link');
+    } else {
+      await page.mouse.move(width / 2, height / 2);
+      await page.mouse.wheel({ deltaY: Math.round(height / 3) });
+    }
+    await page.waitForFunction(() => {
+      const diagram = document.querySelector('.ws-flow[data-scene]');
+      return diagram && Math.abs(document.getElementById('products').getBoundingClientRect().top) < 1 &&
+        diagram.getBoundingClientRect().bottom <= window.innerHeight;
+    });
+    await capture('publishing');
   } catch (error) {
     await page.screenshot({ path: output + '/failure-' + width + '.png' });
     throw error;
@@ -246,7 +278,7 @@ async function checkViewport(browser, width, height) {
 const browser = await puppeteer.launch({ executablePath: process.env.STUDIO_TEST_BROWSER, headless: true });
 try {
   const failures = [];
-  for (const [width, height] of [[390, 844], [1440, 900]]) {
+  for (const [width, height] of [[320, 700], [390, 844], [1440, 900]]) {
     try {
       await checkViewport(browser, width, height);
     } catch (error) {

@@ -1,4 +1,4 @@
-import { stableVersion } from './context.mjs';
+import { distributionVersion } from './context.mjs';
 import { updaterPlatforms } from './updater-manifest.mjs';
 import { readdir, mkdir, copyFile, writeFile, readFile } from 'node:fs/promises';
 import { basename, join, dirname, resolve } from 'node:path';
@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 
 const platform = process.env.STUDIO_PLATFORM;
 if (!/^(linux|windows|macos)-(x64|arm64)$|^(android|ios)$/.test(platform)) throw new Error('Invalid platform');
-const version = stableVersion(process.env.STUDIO_VERSION);
+const { version } = distributionVersion(process.env.STUDIO_VERSION);
 const assetPrefix = `WonderShine-Studio-${platform}-${version}`;
 const output = resolve('temp/studio-artifacts');
 await mkdir(output, { recursive: true });
@@ -64,4 +64,6 @@ if (platform.includes('-')) {
   const config = JSON.parse(await readFile('apps/studio/src-tauri/tauri.conf.json', 'utf8'));
   await updaterPlatforms(files, output, platform, '', config.plugins.updater.pubkey);
 }
-await writeFile(join(output, `${platform}.json`), JSON.stringify({ platform, version, source: process.env.STUDIO_SOURCE, files }, null, 2));
+const manifest = { platform, version, source: process.env.STUDIO_SOURCE, files };
+if (/^(windows|macos)-/.test(platform)) manifest.signing = process.env.STUDIO_SIGNING || 'off';
+await writeFile(join(output, `${platform}.json`), JSON.stringify(manifest, null, 2));

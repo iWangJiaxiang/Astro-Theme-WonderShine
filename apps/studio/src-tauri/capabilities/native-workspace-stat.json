@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "studio-native-workspace-stat",
-  "description": "Bundled main WebView only. Inspect metadata in a private Studio checkout.",
+  "description": "Bundled main WebView only. Inspect private paths, image metadata and Markdown in authorized blogs.",
   "local": true,
   "webviews": ["main"],
-  "permissions": ["allow-native-workspace-stat"]
+  "permissions": ["allow-native-workspace-stat", "allow-native-workspace-media", "allow-native-workspace-markdown"]
 }

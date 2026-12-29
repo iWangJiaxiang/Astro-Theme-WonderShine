@@ -1,4 +1,6 @@
 import type { ArticleSummary, Json } from '../shared/types.js';
+import { isSection } from '../shared/library.js';
+import { pendingSiteAddress } from '../shared/site-setup.js';
 import { normalizedDate } from '../../../packages/theme/src/lib/date-parts.js';
 import { publicationDue } from '../../../packages/theme/src/lib/date-display.js';
 
@@ -15,14 +17,21 @@ export function publicContentUrl(path: string | undefined, base: string | undefi
   if (!path || !base || !path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return undefined;
   try {
     const site = new URL(base), url = new URL(path, site);
+    if (site.origin === pendingSiteAddress || site.pathname !== '/' || site.search || site.hash) return undefined;
     if (!['https:', 'http:'].includes(site.protocol) || site.username || site.password || url.origin !== site.origin) return undefined;
     return url.href;
   } catch { return undefined; }
 }
 
+export function isScheduledContent(item: { kind?: string; date?: string; draft: boolean; parentDraft?: boolean; activityDisabled?: boolean; render?: boolean; error?: string }, timeZone?: string): boolean {
+  if (item.error || item.draft || item.parentDraft || item.activityDisabled || item.render === false || !item.date) return false;
+  const date = normalizedDate(item.date);
+  return !!date && !publicationDue(date, Date.now(), timeZone);
+}
+
 export function isPublishedContent(item: ArticleSummary | undefined, now = Date.now(), timeZone?: string): boolean {
-  if (!item || item.draft || item.error || item.render === false) return false;
-  if (!item.date && (item.kind === 'page' || item.kind === 'collection')) return true;
+  if (!item || item.draft || item.parentDraft || item.activityDisabled || item.error || item.render === false) return false;
+  if (!item.date && (isSection(item) || item.kind === 'page' || item.kind === 'collection')) return true;
   const date = normalizedDate(item.date);
   return !!date && publicationDue(date, now, timeZone);
 }

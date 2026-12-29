@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-native-workspace-status"
+description = "Read offline Git status in a private Studio checkout or an authorized blog folder."
+commands.allow = ["native_workspace_status"]

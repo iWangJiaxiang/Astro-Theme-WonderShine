@@ -10,7 +10,12 @@ import { hashPassword } from '../server/password.js';
 
 const password = 'test-admin-long-password';
 const hash = hashPassword(password);
-async function fixture(t: test.TestContext, mediaLimit?: number, repositoryFactory = (root: string) => new LocalRepository(root)) {
+async function fixture(
+  t: test.TestContext,
+  mediaLimit?: number,
+  repositoryFactory = (root: string) => new LocalRepository(root),
+  allowSiteSetup = false,
+) {
   const root = await mkdtemp(join(tmpdir(), 'studio-api-'));
   t.after(async () => { await rm(root, { force: true, recursive: true }); await rm(root + '.studio-revisions-v1', { force: true, recursive: true }); });
   await writeFile(join(root, 'config.toml'), '# keep\ntitle="Original"\nsecret="not-returned"\n[extra.style]\ntheme_light_skin="#425AEF"\n');
@@ -18,7 +23,7 @@ async function fixture(t: test.TestContext, mediaLimit?: number, repositoryFacto
   await mkdir(join(root, 'content/articles/example'), { recursive: true });
   await writeFile(join(root, 'content/articles/example/index.md'), '+++\ntitle="Example"\ndraft=true\n[extra]\ncustom="keep"\n+++\n\n{{ image(src="cover.png") }}\n');
   const app = createApp({ config: { origin: 'http://localhost:5173', secureCookies: false, sessionSecret: 'x'.repeat(32),
-    sessionSeconds: 3600, username: 'owner', passwordHash: await hash }, repository: repositoryFactory(root), state: new FileState(join(root, '.state')), mediaLimit });
+    sessionSeconds: 3600, username: 'owner', passwordHash: await hash, allowSiteSetup }, repository: repositoryFactory(root), state: new FileState(join(root, '.state')), mediaLimit });
   const login = () => app.request('/api/auth/login', { method: 'POST', headers: { origin: 'http://localhost:5173', 'content-type': 'application/json' }, body: JSON.stringify({ username: 'owner', password }) });
   return { app, root, login };
 }
@@ -34,6 +39,41 @@ test('password sessions protect APIs, require CSRF and are revoked on logout', a
   assert.equal((await app.request('/api/auth/logout', { method: 'POST', headers: { cookie, origin: 'http://localhost:5173' } })).status, 403);
   assert.equal((await app.request('/api/auth/logout', { method: 'POST', headers: { cookie, origin: 'http://localhost:5173', 'x-csrf-token': session.csrf } })).status, 200);
   assert.equal((await app.request('/api/content', { headers: { cookie } })).status, 401);
+});
+test('first login creates only the configured blog and never overwrites an existing checkout', async t => {
+  const { app, root, login } = await fixture(t, undefined, folder => new LocalRepository(join(folder, 'blog')), true);
+  const endpoint = '/api/site/initialize';
+  const site = { title: '海风来信', author: 'Lin', language: 'zh-CN', timezone: 'Asia/Shanghai',
+    description: '', address: '', navigation: 'basic' };
+  const logged = await login();
+  const cookie = logged.headers.get('set-cookie')!.split(';')[0];
+  const session = await logged.json();
+  const headers = { cookie, origin: 'http://localhost:5173', 'content-type': 'application/json' };
+  const request = { method: 'POST', headers, body: JSON.stringify(site) };
+  assert.equal((await app.request(endpoint, { method: 'POST' })).status, 401);
+  assert.equal((await app.request('/api/content-backup')).status, 401);
+  assert.equal((await app.request('/api/launch-review')).status, 401);
+  assert.equal((await app.request(endpoint, request)).status, 403);
+  const authorized = { ...request, headers: { ...headers, 'x-csrf-token': session.csrf } };
+  async function bootstrap() {
+    const response = await app.request('/api/bootstrap', { headers });
+    return response.json();
+  }
+  assert.deepEqual(await bootstrap(), { newSiteDirectory: 'blog' });
+  const redirected = JSON.stringify({ ...site, path: root });
+  assert.equal((await app.request(endpoint, { ...authorized, body: redirected })).status, 400);
+  assert.equal((await app.request(endpoint, authorized)).status, 201);
+  assert.equal((await bootstrap()).site.title, site.title);
+  const documents = await (await app.request('/api/content-backup', { headers })).json();
+  assert.ok(documents.some((item: { path: string }) => item.path === 'content/pages/about.md'));
+  assert.ok(documents.every((item: { path: string }) => item.path.startsWith('content/')));
+  const branch = join(root, 'blog/.git/refs/heads/main');
+  const firstCommit = await readFile(branch, 'utf8');
+  assert.match(firstCommit.trim(), /^[0-9a-f]{40}$/);
+  const replacement = JSON.stringify({ ...site, title: 'Overwritten' });
+  assert.equal((await app.request(endpoint, { ...authorized, body: replacement })).status, 409);
+  assert.equal((await bootstrap()).site.title, site.title);
+  assert.equal(await readFile(branch, 'utf8'), firstCommit);
 });
 test('settings expose only allowed fields, persist one change and reject stale updates', async t => {
   const { app, root, login } = await fixture(t);

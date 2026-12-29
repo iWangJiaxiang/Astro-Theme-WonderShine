@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { equipmentImageDirectory, isSafeMediaPath, type MediaItem, type MediaMode } from '../../shared/media';
+import { equipmentImageDirectory, mediaChanged, isSafeMediaPath, type MediaItem, type MediaMode } from '../../shared/media';
 import type { MediaReview } from '../../shared/publication';
 import { api, apiTransportGeneration, errorMessage, identityEpoch } from '../api';
 import { useTranslation, type Message } from '../i18n';
@@ -54,6 +54,10 @@ export default function PhotoManager(props: Props) {
         if (!active || !current()) return;
         const result = await api<MediaReview>('/media/references', 'POST', { path, manage: true });
         if (!active || !current()) return;
+        if (mediaChanged(props.item, result)) {
+          setProblem('照片已变化，请刷新媒体库后重试。');
+          return;
+        }
         const references = [...new Set([...result.references, ...privateReferences(path)])];
         setReview({ ...result, references });
         if (props.current || references.length) setAction('copy');
@@ -63,7 +67,7 @@ export default function PhotoManager(props: Props) {
     }
     void inspect();
     return () => { active = false; };
-  }, [path, owner, transport]);
+  }, [path, props.item.sourceVersion, owner, transport]);
 
   async function apply() {
     if (!review || inUse || invalid || busy) return;

@@ -65,7 +65,7 @@ export default function CoverGenerator(props: Props) {
 
   return (
     <section className="cover-tool">
-      <TaskHeader title={t('封面生成')} scope={t('工具与帮助')} />
+      <TaskHeader title={t('封面生成')} scope={t('图片工具')} />
       <Glass intensity="strong" className="cover-workspace">
         {panel}
       </Glass>

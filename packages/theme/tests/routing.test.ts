@@ -7,6 +7,7 @@ import { archiveNavigation, archiveUrl, subscriptionUrl } from '../src/lib/local
 import { feeds, renderFeed } from '../src/lib/feeds';
 import { activeTimestamp, articles, descendants, events, internalReference, isPublic, threads, taxonomySlug, topics } from '../src/lib/queries';
 import { routes } from '../src/lib/routes';
+import { shortLinkTracking } from '../src/lib/analytics';
 import type { Document, Site } from '../src/lib/types';
 
 const repository = path.resolve(import.meta.dirname, '../..');
@@ -447,4 +448,67 @@ test('activity routes paginate visible members of each filter and rank topics ac
   const unpaged = routes(site).filter(route => route.document === topic);
   assert.deepEqual(unpaged.map(route => route.path), [topic.url, topic.url + 'filter/article/', topic.url + 'filter/thread/']);
   assert.deepEqual(unpaged[1].items, articles);
+});
+
+test('campaign links merge queries, separate QR attribution and work without an analytics provider', () => {
+  const site = fixture();
+  const link = {
+    name: 'Download', code: 'app', enabled: true,
+    url: 'https://app.example.test/get?id=123&utm_campaign=v1#install',
+    utm: { utm_campaign: 'v2', utm_id: 'launch' },
+    parameters: [{ key: 'plan', value: 'A&B' }],
+  };
+  site.data.shortlinks = {
+    sites: [{ name: 'App', domain: 'app.example.test', mode: 'mapped' }],
+    channels: [{ name: 'WeChat', code: 'wx', source: 'wechat', medium: 'social' }],
+    aliases: { utm_source: 'src', utm_campaign: 'campaign' },
+    links: [link], track_opens: true,
+  };
+  assert.equal(shortLinkTracking(site), undefined);
+  const custom = { enable: true, script: ' ', shortlinks: true };
+  const analytics = { umami: { enable: true, js: '/legacy.js', id: 'site' }, custom };
+  site.config.extra.site = { analytics };
+  assert.equal(shortLinkTracking(site), undefined);
+  custom.script = '<script src="/stats.js"></script>';
+  custom.shortlinks = false;
+  assert.equal(shortLinkTracking(site), undefined);
+  custom.shortlinks = true;
+  assert.equal(shortLinkTracking(site), custom.script);
+  custom.enable = false;
+  assert.equal(shortLinkTracking(site), undefined);
+  const paths = routes(site);
+  const qr = paths.find(route => route.path === '/s/app/wx/qr/')!.shortLink!;
+  const target = new URL(qr.destination);
+  assert.equal(target.hash, '#install');
+  assert.deepEqual([...target.searchParams], [
+    ['id', '123'], ['src', 'wechat'], ['utm_medium', 'social'], ['campaign', 'v2'],
+    ['utm_content', 'app-wx-qr'], ['utm_id', 'launch'], ['plan', 'A&B'],
+  ]);
+  assert.equal(qr.event.utm_source, 'wechat');
+  assert.equal(paths.find(route => route.path === '/s/app/wx/')?.shortLink?.event.utm_content, 'app-wx-link');
+  const settings = site.data.shortlinks;
+  settings.aliases.utm_id = 'id';
+  assert.throws(() => routes(site), /同名参数/);
+  // An explicit mode wins over the old domain setting, even on the same host.
+  settings.links = [{ ...link, mode: 'standard' }, { ...link, code: 'signed', mode: 'none' }];
+  settings.forward = 'id';
+  const updated = routes(site);
+  const standard = updated.find(route => route.path === '/s/app/wx/')!.shortLink!;
+  const standardUrl = new URL(standard.destination);
+  assert.equal(standardUrl.searchParams.get('id'), '123');
+  assert.equal(standardUrl.searchParams.get('utm_source'), 'wechat');
+  assert.deepEqual(standard.forward, ['id']);
+  const unchanged = updated.find(route => route.path === '/s/signed/wx/')!.shortLink!;
+  assert.equal(unchanged.destination, link.url);
+  assert.deepEqual(unchanged.forward, []);
+
+  link.url = 'https://other.example.test/get';
+  settings.links = [link];
+  const other = routes(site).find(route => route.path === '/s/app/wx/')!.shortLink!;
+  assert.equal(other.event.target_host, 'other.example.test');
+  assert.equal(new URL(other.destination).searchParams.get('utm_source'), 'wechat');
+  settings.links = [{ ...link, mode: 'invalid' }];
+  assert.throws(() => routes(site), /参数模式/);
+  settings.links = [{ ...link, url: 'http://app.example.test/get' }];
+  assert.throws(() => routes(site), /https:\/\//i);
 });

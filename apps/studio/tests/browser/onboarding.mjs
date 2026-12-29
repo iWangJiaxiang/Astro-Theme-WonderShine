@@ -35,7 +35,36 @@ export async function checkOnboarding({ page, click, heading, screenshots }) {
   await page.select('.language-switcher select', 'zh-CN');
   await click('工作台'); await heading('今天，写点什么？');
   assert.equal(await page.$('.getting-started'), null);
+  const oldDraft = 'studio-draft:password:owner:content/articles/never-saved/index.md';
+  const otherDraft = 'studio-draft:password:another:content/articles/private/index.md';
+  await page.evaluate((oldDraft, otherDraft) => {
+    localStorage.setItem(oldDraft, JSON.stringify({ revision: null, body: 'Unsaved text' }));
+    localStorage.setItem(otherDraft, JSON.stringify({ revision: null, body: 'Other user' }));
+  }, oldDraft, otherDraft);
   await click('使用指南'); await heading('使用指南');
+  await page.locator('.guide-page [data-section="tools"]').click();
+  const recovered = await page.evaluate(async (oldDraft, otherDraft) => {
+    const createUrl = URL.createObjectURL;
+    let backup;
+    URL.createObjectURL = file => {
+      backup = file;
+      return createUrl(file);
+    };
+    try {
+      const button = [...document.querySelectorAll('.guide-page button')].find(item => item.innerText.trim() === '单独导出旧版草稿');
+      button.click();
+      return { retained: !!localStorage.getItem(oldDraft), files: JSON.parse(await backup.text()).files };
+    } finally {
+      URL.createObjectURL = createUrl;
+      localStorage.removeItem(oldDraft);
+      localStorage.removeItem(otherDraft);
+    }
+  }, oldDraft, otherDraft);
+  assert.deepEqual(recovered, {
+    retained: true,
+    files: [{ path: 'content/articles/never-saved/index.md', local: true, text: 'Unsaved text' }],
+  });
+  await page.locator('.guide-page [data-section="faq"]').click();
   const faq = '.guide-page details:first-of-type > summary';
   await page.focus(faq);
   await page.keyboard.down('Shift');

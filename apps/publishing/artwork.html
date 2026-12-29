@@ -1,0 +1,215 @@
+<svg class="ws-defs" width="0" height="0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="wsflow-blue" x2=".55" y2="1">
+      <stop stop-color="var(--art-blue)"/><stop offset="1" stop-color="color-mix(in srgb,var(--art-blue) 68%,var(--shade))"/>
+    </linearGradient>
+    <linearGradient id="wsflow-desk" x1="0" x2=".2" y2="1">
+      <stop stop-color="var(--lit)"/><stop offset="1" stop-color="var(--metal)"/>
+    </linearGradient>
+    <linearGradient id="wsflow-violet" x2=".8" y2="1">
+      <stop stop-color="color-mix(in srgb,var(--art-purple) 60%,var(--lit))"/>
+      <stop offset=".62" stop-color="var(--art-purple)"/><stop offset="1" stop-color="color-mix(in srgb,var(--art-purple) 68%,var(--shade))"/>
+    </linearGradient>
+    <linearGradient id="wsflow-apricot" x2=".25" y2="1">
+      <stop stop-color="light-dark(#ffbe55,#ffc274)"/><stop offset=".88" stop-color="var(--art-orange)"/>
+      <stop offset="1" stop-color="color-mix(in srgb,var(--art-orange) 75%,#e1401c)"/>
+    </linearGradient>
+    <linearGradient id="wsflow-dawn-sky" x2="0" y2="1">
+      <stop stop-color="#51b5fc"/><stop offset="1" stop-color="#c8f3f9"/>
+    </linearGradient>
+    <linearGradient id="wsflow-dusk-sky" x2="0" y2="1">
+      <stop stop-color="#ff7d6a"/><stop offset="1" stop-color="#ffd386"/>
+    </linearGradient>
+    <symbol id="wsflow-emblem" viewBox="0 0 100 100">
+      <rect width="100" height="100" rx="24" fill="url(#wsflow-blue)"/>
+      <path d="M13 29Q26 29 30 38L40 61 50 43 60 61 70 38Q74 29 87 29L70 79Q60 79 50 66Q40 79 30 79Z" fill="var(--lit)"/>
+      <path d="M30 79L50 43 70 79Q60 79 50 66Q40 79 30 79Z" fill="#b5daff"/>
+      <path d="M50 13C53 21 54 22 63 25C54 28 53 29 50 37C47 29 46 28 37 25C46 22 47 21 50 13Z" fill="var(--lit)"/>
+    </symbol>
+    <symbol id="wsflow-seascape" viewBox="0 0 144 64">
+      <path d="M0 38Q10 29 20 34T45 33Q55 30 74 38T103 33Q123 22 144 33V55H0Z" fill="var(--hill,#5593b5)"/>
+      <path d="M0 37H144V64H0Z" fill="var(--water,#218ddc)"/>
+      <path d="M0 43Q37 39 68 44T144 41M27 56Q40 54 65 57M88 52Q108 49 141 54" stroke="var(--lit)" stroke-opacity=".26" stroke-width="1.5" fill="none"/>
+      <path d="M27 40H47M20 43H39M29 47H50M19 50H34M25 54H41M14 58H29" stroke="var(--gleam,#fff9b5)" stroke-width="1.6" opacity=".85" stroke-linecap="round"/>
+      <path d="M0 51L8 49L19 55L23 58L32 60L41 64H0ZM144 46L136 52L127 51L117 57L100 60L99 64H144Z" fill="var(--rock,#154889)"/>
+      <path d="M75 49H105L100 54H80Z" fill="#0c3567"/>
+      <path d="M90 19V47H73Z" fill="#fff"/><path d="M92 25V47H105Z" fill="var(--sail,#fb6840)"/>
+      <path d="M90 18V49" stroke="var(--rock,#154889)" stroke-width="1.2"/>
+      <path d="M75 56H100M82 59H93" stroke="var(--lit)" opacity=".7" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="wsflow-morning" viewBox="0 0 144 64">
+      <path fill="url(#wsflow-dawn-sky)" d="M0 0H144V64H0Z"/>
+      <circle cx="35" cy="22" r="15" fill="#ffeb81" opacity=".4"/><circle cx="35" cy="22" r="11" fill="#ffeb81"/>
+      <path d="M64 18C64 14 67 12 71 13C73 5 84 6 85 12C92 10 96 14 96 18ZM114 25C115 21 118 21 121 21C124 16 130 17 133 21Q138 21 140 25Z" fill="#fff" opacity=".92"/>
+      <path d="M50 22q3-1 6 2q2-4 6-4m-3 9q3-1 5 2q1-3 4-3" fill="none" stroke="#265a93" stroke-width="1.4" stroke-linecap="round"/>
+      <use href="#wsflow-seascape" width="144" height="64"/>
+    </symbol>
+    <symbol id="wsflow-evening" viewBox="0 0 144 64">
+      <path fill="url(#wsflow-dusk-sky)" d="M0 0H144V64H0Z"/>
+      <circle cx="35" cy="32" r="23" fill="#ffdf75" opacity=".35"/><circle cx="35" cy="32" r="16" fill="#fff4a6"/>
+      <path d="M0 19H28M28 23H59M92 14H130M111 19H144" stroke="#ffdeb3" stroke-linecap="round" stroke-width="3"/>
+      <path d="M68 12q4-1 7 2q2-4 7-4m-22 8q2-1 5 2q1-3 4-3" fill="none" stroke="#8c494e" stroke-width="1.4" stroke-linecap="round"/>
+      <use href="#wsflow-seascape" width="144" height="64" style="--hill:#ce6960;--water:#ea7661;--rock:#623957;--gleam:#fff08c;--sail:#ffcd4b"/>
+    </symbol>
+    <symbol id="wsflow-branch-mark" viewBox="0 0 50 50">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="4">
+        <path d="M18 11V39M18 30C18 21 34 29 34 16"/>
+        <circle cx="18" cy="10" r="4.2"/><circle cx="18" cy="40" r="4.2"/><circle cx="34" cy="12" r="4.2"/>
+      </g>
+    </symbol>
+    <symbol id="wsflow-network-slot" viewBox="0 0 180 46">
+      <path d="M4 16Q4 10 12 8L32 2H163Q175 2 175 13V29Q175 35 167 38L149 44H14Q4 44 4 35Z" fill="url(#wsflow-blue)"/>
+      <rect x="4" y="11" width="153" height="33" rx="8" fill="var(--metal)" stroke="var(--edge)" stroke-width=".8"/>
+      <rect x="11" y="16" width="139" height="21" rx="4.5" fill="var(--shade)"/>
+      <rect x="19" y="23.5" width="46" height="5" rx="2.5" fill="var(--art-blue)"/>
+      <path d="M74 23v7M80 23v7M86 23v7M92 23v7M98 23v7" stroke="var(--edge)" stroke-linecap="round" stroke-width="2"/>
+      <circle cx="126" cy="26.5" r="3" fill="#62ebbe"/><circle cx="139" cy="26.5" r="3" fill="#62aaff"/>
+    </symbol>
+    <symbol id="wsflow-cloud" viewBox="0 0 100 72">
+      <path d="M21 63a19 19 0 1 1 5-37a24 24 0 0 1 48 3a17 17 0 1 1 6 34Z" fill="url(#wsflow-desk)" stroke="var(--edge)" stroke-width="1.6"/>
+      <path d="M37 32l-9 9 9 9M62 32l9 9-9 9M54 28l-8 26" fill="none" stroke="var(--art-purple)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="wsflow-pages" viewBox="0 0 100 72">
+      <path d="M12 57V19L22 9H84V57" fill="var(--metal)" stroke="var(--edge)" stroke-width="1.8"/>
+      <path d="M22 61V3H70L86 18V61Z" fill="var(--lit)" stroke="var(--edge)" stroke-width="1.6"/>
+      <path d="M70 3V18H86" fill="var(--metal)" stroke="var(--edge)" stroke-width="1.4"/>
+      <path d="M31 15H57" stroke="var(--shade)" stroke-width="4" stroke-linecap="round"/>
+      <use href="#wsflow-morning" x="31" y="22" width="46" height="20.44"/>
+      <path d="M31 49H73M31 55H54" stroke="var(--edge)" stroke-width="2.6" stroke-linecap="round"/>
+    </symbol>
+    <clipPath id="wsflow-article-frame"><rect x="23" y="51" width="174" height="77.3" rx="5"/></clipPath>
+    <clipPath id="wsflow-cache-frame"><rect x="57" y="27" width="81" height="36" rx="4"/></clipPath>
+  </defs>
+</svg>
+
+<svg data-drawing="source" viewBox="0 0 200 180" aria-hidden="true">
+  <ellipse cx="99" cy="163" rx="82" ry="9" fill="var(--cast)"/>
+  <g>
+    <path d="M17 144L10 54Q9 44 19 44H63L77 57H164Q175 57 175 70V151H27Z" fill="#d75423"/>
+    <path d="M15 77L20 49Q21 44 28 43L132 30Q140 30 141 38L154 110Z" fill="#ffcb7d"/>
+    <g class="ws-paper-in-folder">
+      <g transform="rotate(-7 100 70)">
+        <rect x="38" y="15" width="121" height="127" rx="7" fill="var(--pearl)" stroke="var(--edge)" stroke-width="1.2"/>
+        <rect x="49" y="25" width="97" height="105" rx="7" fill="var(--metal)"/>
+      </g>
+      <g transform="rotate(5 110 77)">
+        <rect x="56" y="11" width="115" height="125" rx="7" fill="var(--lit)" stroke="var(--edge)" stroke-width="1.1"/>
+        <path d="M66 23H121M66 30H103" stroke="var(--shade)" stroke-width="3.2" stroke-linecap="round"/>
+        <text x="162" y="30" text-anchor="end" font-family="system-ui, sans-serif" font-weight="750" fill="var(--shade)" font-size="15">.md</text>
+        <use href="#wsflow-morning" x="65" y="37" width="96" height="42.67"/>
+        <use class="ws-evening" href="#wsflow-evening" x="65" y="37" width="96" height="42.67"/>
+        <path d="M66 86H151M66 94H126" stroke="var(--edge)" stroke-width="3.2" stroke-linecap="round"/>
+      </g>
+    </g>
+    <path d="M16 87Q15 80 24 80H76L88 91H180Q190 91 187 104L175 154Q173 163 161 163H32Q22 163 21 153Z" fill="#d75423"/>
+    <path d="M14 86Q13 78 23 78H77L90 88H181Q191 88 188 100L175 150Q173 158 161 158H32Q22 158 21 149Z" fill="url(#wsflow-apricot)"/>
+    <path d="M18 81Q19 79 25 79H76L89 89H181" fill="none" stroke="#ffe499" stroke-width="1.8"/>
+    <path class="ws-blob" d="M86 136a12 12 0 1 1 4-23a16 16 0 0 1 31 1a11 11 0 1 1 4 22Z" fill="var(--lit)"/>
+    <use class="ws-branch" href="#wsflow-branch-mark" x="73" y="95" width="50" height="50" color="var(--lit)" transform="skewX(-3)"/>
+    <path d="M147 140H164M150 134H166" stroke="#bc4920" opacity=".5" stroke-width="2.3" stroke-linecap="round"/>
+  </g>
+  <g class="ws-edit-pencil">
+    <g transform="rotate(36 168 39)">
+      <path d="M161 17H175V76L168 90L161 76Z" fill="#f5ce88" stroke="var(--shade)" stroke-width="1.3"/>
+      <rect x="161" y="12" width="14" height="13" rx="3" fill="#ff9d8b" stroke="var(--shade)" stroke-width="1.3"/>
+      <path d="M161 22H175V74L171 77L168 74L165 77L161 74Z" fill="#ffc634" stroke="var(--shade)" stroke-width="1.3"/>
+      <path d="M171 27V75" stroke="#e7941d" stroke-width="3"/>
+      <path d="M161 22H175V28H161Z" fill="var(--lit)" stroke="var(--shade)" stroke-width="1.2"/>
+      <path d="M164 83H172L168 91Z" fill="var(--shade)"/>
+    </g>
+  </g>
+</svg>
+
+<svg data-drawing="builder" viewBox="0 0 200 180" aria-hidden="true">
+  <ellipse cx="101" cy="164" rx="79" ry="9" fill="var(--cast)"/>
+  <g>
+    <path fill="var(--shade)" d="M34 147H59V165H34ZM140 147H164V165H140Z"/>
+    <path d="M21 75Q21 64 33 60L52 51H161Q179 51 179 70V135Q179 147 167 152L146 160H36Z" fill="url(#wsflow-violet)"/>
+    <path d="M22 70L50 55Q54 53 65 53H162Q170 53 174 60L146 73Z" fill="#bca5ff"/>
+    <path d="M45 61H143" stroke="var(--shade)" stroke-linecap="round" stroke-width="5"/>
+    <g>
+      <use class="ws-cloud" href="#wsflow-cloud" x="48" y="0" width="98" height="70.56"/>
+      <use class="ws-pages" href="#wsflow-pages" x="47" y="0" width="100" height="72"/>
+    </g>
+    <rect x="21" y="66" width="139" height="94" rx="15" fill="url(#wsflow-desk)" stroke="var(--edge)" stroke-width="1.2"/>
+    <rect x="29" y="74" width="123" height="76" rx="10" fill="url(#wsflow-violet)"/>
+    <rect x="38" y="83" width="68" height="57" rx="7" fill="var(--shade)"/>
+    <g class="ws-processor-idle">
+      <path d="M56 117L65 94Q66 91 69 91H76Q79 91 80 94L89 117L80 114L73 97L66 114Z" fill="var(--lit)"/>
+      <path d="M63 117Q72 123 82 117Q83 123 77 125Q73 126 74 133Q69 130 69 125Q62 125 63 117" fill="#ff8953"/>
+    </g>
+    <g class="ws-processor-running">
+      <use href="#wsflow-morning" x="43" y="89" width="58" height="25.78"/>
+      <use class="ws-evening" href="#wsflow-evening" x="43" y="89" width="58" height="25.78"/>
+      <path d="M45 122H96M45 129H75" stroke="var(--metal)" stroke-width="3.5" stroke-linecap="round"/>
+      <path class="ws-scanner" d="M40 89H104" stroke="#94f6ff" stroke-width="2.8" stroke-linecap="round"/>
+    </g>
+    <g class="ws-dial">
+      <circle cx="129" cy="103" r="14" fill="var(--shade)"/>
+      <circle cx="129" cy="103" r="11" fill="url(#wsflow-desk)"/>
+      <path d="M129 102V95" stroke="var(--shade)" stroke-width="2.8" stroke-linecap="round"/>
+    </g>
+    <rect x="115" y="125" width="27" height="10" rx="5" fill="var(--shade)"/>
+    <circle class="ws-run-light" cx="121" cy="130" r="3.1" fill="#62ebbe"/>
+    <path d="M129 130h8" stroke="var(--edge)" stroke-width="2" stroke-linecap="round"/>
+    <path d="M167 103v25m5-27v25" stroke="#4520a8" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>
+
+<svg data-drawing="server" viewBox="0 0 200 180" aria-hidden="true">
+  <ellipse cx="102" cy="164" rx="83" ry="9" fill="var(--cast)"/>
+  <g>
+    <use href="#wsflow-network-slot" x="12" y="116" width="176" height="45"/>
+    <use href="#wsflow-network-slot" x="12" y="87" width="176" height="45"/>
+    <use href="#wsflow-network-slot" x="12" y="58" width="176" height="45"/>
+    <g class="ws-cache-file">
+      <rect x="44" y="16" width="107" height="66" rx="9" fill="var(--shade)"/>
+      <rect x="44" y="12" width="107" height="66" rx="9" fill="url(#wsflow-desk)" stroke="var(--edge)" stroke-width="1.3"/>
+      <rect x="51" y="20" width="93" height="50" rx="6" fill="var(--lit)"/>
+      <g class="ws-cache-globe" fill="none" stroke="var(--art-blue)" stroke-width="2.5">
+        <circle cx="98" cy="45" r="18"/>
+        <ellipse cx="98" cy="45" rx="8" ry="18"/>
+        <path d="M80 45h36m-32-11q14 7 28 0M84 56q14-7 28 0"/>
+      </g>
+      <g class="ws-cache-picture" clip-path="url(#wsflow-cache-frame)">
+        <use href="#wsflow-morning" x="57" y="27" width="81" height="36"/>
+        <use class="ws-evening" href="#wsflow-evening" x="57" y="27" width="81" height="36"/>
+      </g>
+    </g>
+    <g class="ws-cache-check">
+      <circle cx="149" cy="65" r="16.5" fill="#08ae85" stroke="var(--lit)" stroke-width="2.5"/>
+      <path d="M142 65l5 5 9-11" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="var(--lit)" stroke-width="3.5"/>
+    </g>
+    <g class="ws-cache-time">
+      <circle cx="149" cy="65" r="17" fill="#ffb94f" stroke="var(--lit)" stroke-width="2.3"/>
+      <path d="M149 54V65" stroke="var(--shade)" stroke-linecap="round" stroke-width="3.2" class="ws-clock-hand"/>
+      <path d="M149 65l-6 4" stroke="var(--shade)" stroke-linecap="round" stroke-width="3.2"/>
+    </g>
+  </g>
+</svg>
+
+<svg data-drawing="reader" viewBox="0 0 220 180" aria-hidden="true">
+  <ellipse cx="112" cy="165" rx="94" ry="8" fill="var(--cast)"/>
+  <g>
+    <path d="M93 134L89 158H73Q66 159 66 165H155Q155 159 147 158H132L128 134Z" fill="url(#wsflow-desk)" stroke="var(--edge)" stroke-width="1.4"/>
+    <rect x="10" y="14" width="200" height="134" rx="11" fill="var(--shade)"/>
+    <rect x="15" y="19" width="190" height="120" rx="6" fill="var(--lit)"/>
+    <path d="M15 34V25Q15 19 21 19H199Q205 19 205 25V34Z" fill="var(--metal)"/>
+    <circle cx="24" cy="26.5" r="2.5" fill="#f0756d"/><circle cx="32" cy="26.5" r="2.5" fill="#efb132"/><circle cx="40" cy="26.5" r="2.5" fill="#46bd97"/>
+    <rect x="59" y="23.5" width="114" height="6" rx="3" fill="var(--lit)"/>
+    <g class="ws-browser-art">
+      <path d="M26 43H72M81 43H101M151 43H173M181 43H194" stroke="var(--shade)" stroke-width="3.5" stroke-linecap="round"/>
+      <g clip-path="url(#wsflow-article-frame)">
+        <use href="#wsflow-morning" x="23" y="51" width="174" height="77.3"/>
+        <use class="ws-evening" href="#wsflow-evening" x="23" y="51" width="174" height="77.3"/>
+      </g>
+    </g>
+    <g class="ws-browser-empty">
+      <use href="#wsflow-emblem" x="89" y="56" width="42" height="42"/>
+    </g>
+  </g>
+  <g class="ws-pointer">
+    <circle class="ws-click-ring" r="20" cx="167" cy="108" fill="none" stroke="var(--art-blue)" stroke-width="2.4"/>
+    <path d="M167 108L179 147L187 135L200 151L208 144L195 128L210 125Z" fill="var(--shade)" stroke="var(--lit)" stroke-width="2.7" stroke-linejoin="round"/>
+  </g>
+</svg>

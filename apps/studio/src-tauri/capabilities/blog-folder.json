@@ -1,0 +1,7 @@
+{
+  "identifier": "studio-blog-folder",
+  "webviews": ["main"],
+  "local": true,
+  "platforms": ["windows", "macOS", "linux"],
+  "permissions": ["allow-open-blog-folder", "dialog:allow-save"]
+}

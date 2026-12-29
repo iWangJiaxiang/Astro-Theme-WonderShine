@@ -132,7 +132,7 @@ export async function checkBrowser(options = demo) {
       assert.equal(response.status(), 200, route);
       await settled();
       if (options === demo) {
-        assert.equal(await page.$('script[data-umami-src]'), null, 'Demo analytics default to off');
+        assert.equal(await page.$('script[data-analytics-events]'), null, 'Demo analytics default to off');
         if (name === 'topics') assert.equal(await page.$eval('.topic-card[data-count="1"] .topic-stats span', el => el.textContent.trim()), '1 entry');
         const surface = {home:'home', chinese:'home', threads:'threads', timeline:'timeline'}[name];
         if (surface) assert.ok(await page.$(`[data-thread-surface="${surface}"] [data-thread-id]`));
@@ -194,20 +194,29 @@ export async function checkBrowser(options = demo) {
         const subscriptionPage = await browser.newPage();
         try {
           await subscriptionPage.goto(origin + subscribe);
-          const feeds = await subscriptionPage.$$eval('.rss-plan-rss', links => links.map(link => link.pathname));
-          assert.deepEqual(feeds, ['rss.xml', 'articles.xml', 'threads.xml'].map(name => prefix + '/' + name));
-          for (const feed of feeds) {
-            const rss = await fetch(origin + feed);
+          const feeds = await subscriptionPage.$$eval('.feed-card .rss-plan-rss', links => links.map(link => link.pathname));
+          assert.deepEqual(feeds, ['rss.xml', 'articles.xml'].map(name => prefix + '/' + name));
+          assert.equal(await subscriptionPage.$eval('.feed-card .rss-plan-atom', link => link.pathname), prefix + '/atom.xml');
+          for (const filename of ['rss.xml', 'articles.xml', 'threads.xml', 'timeline.xml']) {
+            const rss = await fetch(origin + prefix + '/' + filename);
             assert.equal(rss.status, 200);
             assert.match(await rss.text(), /<rss version="2.0"/);
           }
           if (!prefix) {
             await subscriptionPage.setViewport({width:390,height:844,deviceScaleFactor:1});
             await subscriptionPage.$eval('.rss-plan-list', list => list.scrollIntoView({block:'center'}));
-            assert.ok(await subscriptionPage.$$eval('.rss-plan-item', cards => cards.every(card => {
+            await subscriptionPage.waitForSelector('.feed-copy:not([hidden])');
+            assert.ok(await subscriptionPage.$$eval('.feed-card', rows => rows.every(row => {
+              const link = row.querySelector('a');
+              const copy = row.querySelector('.feed-copy').getBoundingClientRect();
+              return new URL(link.querySelector('.feed-url').textContent).pathname === link.pathname &&
+                link.getBoundingClientRect().right <= innerWidth && copy.height >= 44 && copy.right <= innerWidth;
+            })));
+            assert.ok(await subscriptionPage.$$eval('.rss-plan-list > a.rss-plan-item', cards => cards.every(card => {
               const title = card.querySelector('.rss-plan-title').getBoundingClientRect();
-              const icon = card.querySelector('img').getBoundingClientRect();
-              return title.right <= icon.left && icon.right <= innerWidth;
+              const icon = card.querySelector('.rss-plan-icon').getBoundingClientRect();
+              const arrow = card.querySelector('.rss-plan-arrow').getBoundingClientRect();
+              return icon.right <= title.left && title.right <= arrow.left && arrow.right <= innerWidth;
             })));
             await subscriptionPage.waitForFunction(() => !document.querySelector('#loading-box .loading-bg') || getComputedStyle(document.querySelector('#loading-box .loading-bg')).visibility === 'hidden', {polling:100});
             await subscriptionPage.screenshot({path:path.join(screenshots, 'blog-subscriptions.png')});

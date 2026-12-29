@@ -1,3 +1,4 @@
+import { siteBanner, validateSiteAddress, validateSiteTimezone } from './site-settings.js';
 import { dependencyResolutionHint, checkPackageRevision, readThemePackage, themePackageWrites } from './theme-package.js';
 import { channelPath, pinPath, versionPath, themePin, themeChannel, resolveThemeVersion } from './theme-channel.js';
 import { saveBatch, validateSaveMode } from './save.js';
@@ -9,15 +10,18 @@ import {
   settingsSchemas, legacyAppearance, documentFields, homeThreadFields, expandedThreadCountPath, geoRecommendationsPath,
   threadPrefixPath, threadLengthPath, threadTitleError,
 } from '../shared/settings.js';
+import { validatePromotion, promotionSettings, type Promotion, type StoredPromotion } from '../../../packages/theme/src/lib/promotion.js';
 import { isHomeThreadLimit } from '../../../packages/theme/src/lib/home-thread-config.js';
+import { shortLinkScriptReady } from '../../../packages/theme/src/lib/analytics.js';
 import { publicProfileUrl } from '../../../packages/theme/src/lib/site-config.js';
-import { defaultThreadTitleLength } from '../../../packages/theme/src/lib/feed-config.js';
+import { defaultThreadTitleLength, feedFilenames } from '../../../packages/theme/src/lib/feed-config.js';
+import { subscriptionChannels, subscriptionFeedUrls } from '../../../packages/theme/src/lib/subscription-channels.js';
 import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadata, removeTomlFields } from './content.js';
 import { type Repository, type RepositoryWrite, validatePath } from '../shared/repository.js';
 import { StudioError } from './errors.js';
 import { articleBundle, isArticlePath } from '../shared/library.js';
-import { articleRoutes, generateArticlePath } from './article-path.js';
-import { dateParts } from '../shared/form-fields.js';
+import { articleRoutes, checkPageAddresses, checkPromotionAddresses, generateArticlePath, preserveArticleAddresses } from './article-path.js';
+import { dateParts, entryAddressError, settingsFieldErrors } from '../shared/form-fields.js';
 import { isEquipmentImage } from '../shared/media.js';
 import { fillFieldDefaults } from '../shared/form-defaults.js';
 import { prepareThreadTaxonomies, validateThreadTaxonomies, prepareLocalizedTaxonomies, validateLocalizedTaxonomies } from './thread-taxonomies.js';
@@ -25,7 +29,7 @@ import { confirmedTopicWrites, publicationTopics } from './publication-topics.js
 import { topicIds, validateContentRelations } from './content-relations.js';
 import { topicChanges } from './topics.js';
 import { threadLanguages, threadWriteGuard, threadRouteChanges } from './threads.js';
-import { pageSettingsSchemas } from '../shared/page-settings.js';
+import { channelIssue, legacySubscriptionFields, pageSettingsSchemas, subscriptionChannelsPath } from '../shared/page-settings.js';
 import { translationLocation } from '../shared/translation.js';
 import { contentLanguages, localeSectionWrites } from './content-locales.js';
 import { guardTermRemoval, prepareDocumentTerms } from './taxonomy-terms.js';
@@ -36,6 +40,24 @@ import { contentSummarySteps, createContentSummaryContext, readContentSummaryFac
 const allSettingsSchemas = [...settingsSchemas, legacyAppearance, ...pageSettingsSchemas];
 
 export const asJson = (value: unknown): Json => JSON.parse(JSON.stringify(value)) as Json;
+
+// Count unchanged URLs across groups so reordering an old file never forces a migration.
+function entryAddresses(groups: unknown, childKey: string, equipment: boolean) {
+  const addresses: unknown[] = [];
+  if (!Array.isArray(groups)) return addresses;
+  const menu = childKey === 'menus';
+  for (const group of groups) {
+    const children = getValue(group, childKey);
+    const entries = Array.isArray(children) ? [...children] : [];
+    if (menu) entries.push(group);
+    for (const entry of entries) {
+      addresses.push(equipment ? getValue(entry, 'button_url')
+        : getValue(entry, 'url') ?? (menu ? getValue(entry, 'href') : undefined));
+    }
+  }
+  return addresses;
+}
+
 function validateChanges(changes: unknown, fields: Field[]): asserts changes is Record<string, Json> {
   if (!changes || typeof changes !== 'object' || Array.isArray(changes)) throw new StudioError(400, '修改内容必须是字段对象');
   for (const [path, value] of Object.entries(changes)) {
@@ -50,7 +72,13 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
     }
     const valid = field.kind === 'structured' ? Array.isArray(field.default) ? Array.isArray(value) : value !== null && typeof value === 'object' && !Array.isArray(value)
       : field.kind === 'boolean' ? typeof value === 'boolean' : field.kind === 'number' ? typeof value === 'number' && Number.isFinite(value) : typeof value === 'string';
-    if (!valid && !(path === 'generate_feeds' && value === null)) throw new StudioError(400, '字段“{path}”的格式不正确', { path });
+    if (!valid && !(path === 'generate_feeds' && field.default === null && value === null)) throw new StudioError(400, '字段“{path}”的格式不正确', { path });
+    if (path === subscriptionChannelsPath) {
+      for (const channel of value) {
+        const issue = channelIssue(channel);
+        if (issue) throw new StudioError(400, issue.message);
+      }
+    }
     if (path === expandedThreadCountPath && !isHomeThreadLimit(value, 1)) {
       throw new StudioError(400, '展开后的动态条数必须是正整数。');
     }
@@ -70,17 +98,8 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
         }
       }
     }
-    if (path === 'timezone') {
-      try { new Intl.DateTimeFormat('en', { timeZone: String(value) }); }
-      catch { throw new StudioError(400, '请输入有效的站点时区，例如 Asia/Shanghai'); }
-    }
-    if (path === 'base_url') {
-      let url: URL | undefined;
-      try { url = new URL(String(value)); } catch { /* Reject incomplete site addresses below. */ }
-      if (!url || !/^https?:\/\/\S+$/i.test(String(value)) || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash || url.search) {
-        throw new StudioError(400, '站点地址必须是完整的 HTTP(S) 地址，例如 https://blog.example.com');
-      }
-    }
+    if (path === 'timezone') validateSiteTimezone(String(value));
+    if (path === 'base_url') validateSiteAddress(String(value));
     if (path.endsWith('_skin') && !/^#[\da-fA-F]{6}$/.test(String(value))) throw new StudioError(400, '主题色需要使用六位十六进制颜色');
     if (path.endsWith('color_scheme') && !['system', 'dark', 'light'].includes(String(value))) throw new StudioError(400, '颜色模式应为 system、light 或 dark');
     if ((path === 'date' || path === 'updated') && value !== '' && !dateParts(String(value))) throw new StudioError(400, '请选择有效的日期和时间');
@@ -101,12 +120,21 @@ async function hasCollectionParent(repository: Repository, path: string, languag
 
 export class ContentService {
   constructor(private repository: Repository, private now: () => Date = () => new Date(), private themeFetch: typeof fetch = fetch) {}
-  async settings(id: string, language?: string): Promise<Settings> {
+  async settings(id: string, language?: string, legacyShortcode = false): Promise<Settings> {
     const schema = allSettingsSchemas.find(s => s.id === id);
     if (!schema) throw new StudioError(404, '未找到配置分组');
     const source = await settingsSource(this.repository, schema, language);
+    const pageLanguage = language || String(source.data.default_language || 'en');
     function valuesFrom(data: Record<string, unknown>) {
       return Object.fromEntries(source.fields.map(field => {
+        if (field.path === subscriptionChannelsPath) {
+          // A language-specific legacy URL is part of the default list until channels is set.
+          const channelData = source.localization?.overrides.includes(field.path) ? data : source.data;
+          return [field.path, asJson(subscriptionChannels(channelData, pageLanguage, legacyShortcode))];
+        }
+        if (field.path === 'shortlinks') {
+          return [field.path, asJson(promotionSettings(data.shortlinks as StoredPromotion))];
+        }
         const value = asJson(getValue(data, field.path) ?? field.default);
         return [field.path, fillFieldDefaults(field.path, value, field.default)];
       }));
@@ -117,8 +145,17 @@ export class ContentService {
     if (social) social.oldVersion = await oldSocialTheme(this.repository, source.data);
     return {
       ...schema, fields: source.fields, file: source.path, values, social, revision: source.revision,
+      shortLinkTrackingReady: id === 'promotion'
+        ? shortLinkScriptReady(getValue(source.siteConfig, 'extra.site.analytics.custom'))
+        : undefined,
       geo: id === 'geo' ? geoSettings(source.siteConfig, language) : undefined,
       contentLanguages: id === 'site' && !language ? contentLanguages(source.data) : undefined,
+      // Include configured files so the editor can reflect a toggle before saving.
+      subscription: id === 'page-subscribe' ? {
+        language: pageLanguage,
+        baseUrl: String(source.data.base_url || ''),
+        feeds: subscriptionFeedUrls(source.data, pageLanguage, feedFilenames(source.data, pageLanguage)),
+      } : undefined,
       localization: localization && {
         defaultLanguage: localization.defaultLanguage,
         inherited: valuesFrom(localization.baseData),
@@ -132,10 +169,12 @@ export class ContentService {
     const schema = allSettingsSchemas.find(s => s.id === id);
     if (!schema) throw new StudioError(404, '未找到配置分组');
     const source = await settingsSource(this.repository, schema, language);
-    // Clients with an old form may still submit same_as until the directory takes over.
-    const fields = id === 'site' && !source.localization
-      ? [...source.fields, { path: 'extra.site.author.same_as', kind: 'structured' as const, label: '作者公开资料链接', default: [] }]
-      : source.fields;
+    // Older clients can still submit legacy fields within the original settings group.
+    const fields = [...source.fields];
+    if (id === 'site' && !source.localization) {
+      fields.push({ path: 'extra.site.author.same_as', kind: 'structured', label: '作者公开资料链接', default: [] });
+    }
+    if (id === 'page-subscribe') fields.push(...legacySubscriptionFields);
     validateChanges(changes, fields);
     if (!Array.isArray(resetFields) || resetFields.some(path =>
       typeof path !== 'string' || !source.localization?.overrides.includes(path) || Object.hasOwn(changes, path))) {
@@ -154,7 +193,64 @@ export class ContentService {
       const error = threadTitleError(String(prefix), Number(length), titleLanguage);
       if (error) throw new StudioError(400, error);
     }
+    for (const [path, value] of Object.entries(changes)) {
+      const menu = id === 'navigation' && path.startsWith('menu.');
+      const equipment = path === 'equipment.groups';
+      if (path.startsWith('extra.about.') || path === 'extra.equipment.btn_url' || path === 'extra.site.analytics.custom.script') {
+        const errors = settingsFieldErrors(path, value, getValue(source.data, path));
+        const first = Object.values(errors)[0];
+        if (first) throw new StudioError(400, first);
+      }
+      if (!menu && !equipment && path !== 'groups' && path !== 'friend.groups') continue;
+      const childKey = menu ? 'menus' : path === 'groups' ? 'links' : 'items';
+      const previous = entryAddresses(getValue(source.data, path), childKey, equipment);
+      for (const address of entryAddresses(value, childKey, equipment)) {
+        const error = entryAddressError(address, menu || equipment);
+        if (!error) continue;
+        const existing = previous.indexOf(address);
+        if (existing < 0) throw new StudioError(400, error);
+        previous.splice(existing, 1);
+      }
+    }
     const mapped = Object.fromEntries(Object.entries(changes).map(([path, value]) => [source.mapPath(path), value]));
+    // Only update generated banner text. Respect custom HTML and language overrides.
+    if (id === 'site' && !source.localization && getValue(source.data, 'extra.top.banner_left.follow_site_info') === true) {
+      const title = String(source.data.title ?? '');
+      const description = String(source.data.description ?? '');
+      const current = siteBanner(title, description);
+      const next = siteBanner(String(changes.title ?? title), String(changes.description ?? description));
+      for (const key of ['title_big', 'title_small'] as const) {
+        const path = 'extra.top.banner_left.' + key;
+        if (next[key] !== current[key] && getValue(source.data, path) === current[key]) mapped[path] = next[key];
+      }
+    }
+    // Keep existing tables, comments and unedited sections when only one setting changes.
+    let promotionToCheck: Promotion | undefined;
+    if (id === 'promotion' && mapped.shortlinks) {
+      const settings = mapped.shortlinks as StoredPromotion;
+      const current = source.data.shortlinks as StoredPromotion | undefined;
+      let next: Promotion;
+      const config = await this.repository.read('config.toml');
+      const baseUrl = config && parse(config.text).base_url;
+      try {
+        // Resolve legacy modes before validating, including fields omitted by a partial update.
+        next = promotionSettings({ ...current, ...settings });
+        validatePromotion(next, typeof baseUrl === 'string' ? baseUrl : undefined);
+      } catch (error) {
+        throw new StudioError(400, error instanceof Error ? error.message : '推广设置无效');
+      }
+      const codes = new Set(next.links.map(link => link.code));
+      if (current?.links?.some(link => !codes.has(link.code))) {
+        throw new StudioError(400, '已保存的短码不能更改或移除，请停用对应短链');
+      }
+      promotionToCheck = next;
+      delete mapped.shortlinks;
+      // Only write link-level modes. Leave any old site records and comments untouched.
+      for (const key of Object.keys(next) as (keyof Promotion)[]) {
+        if (Object.hasOwn(settings, key)) mapped['shortlinks.' + key] = next[key];
+      }
+      if (settings.sites && !settings.links) mapped['shortlinks.links'] = next.links;
+    }
     if (id === 'social') prepareSocialChanges(source.data, mapped);
     if (Object.hasOwn(mapped, 'extra.site.author.same_as') && Array.isArray(getValue(source.data, 'extra.social.links'))) {
       throw new StudioError(400, '请在社交媒体中管理作者本人主页。');
@@ -205,6 +301,10 @@ export class ContentService {
     }
     const saved = await saveBatch(this.repository, [{ path: source.path, text, expectedRevision: source.file?.revision ?? null }, ...packages], async current => {
       await source.guard?.(current);
+      if (promotionToCheck) {
+        const previous = promotionSettings(source.data.shortlinks as StoredPromotion);
+        await checkPromotionAddresses(current, promotionToCheck, previous);
+      }
       if (id === 'taxonomies') await guardTermRemoval(current, source.data, effectiveChanges, language);
       if (selecting || retrying) await checkPackageRevision(current, site);
     }, saveMode);
@@ -309,7 +409,9 @@ export class ContentService {
       : effectiveChanges;
     let text = updateDocument(base, documentChanges, body);
     const { metadata, header, start, end } = splitDocument(text);
-    if (!isThread && (!metadata.title || typeof metadata.title !== 'string')) throw new StudioError(400, '请填写标题');
+    if (!isThread && !isTopic && (typeof metadata.title !== 'string' || !metadata.title.trim())) {
+      throw new StudioError(400, '请填写标题');
+    }
     let articleDate: string | undefined;
     let articlePath: string | undefined;
     let routes: Awaited<ReturnType<typeof articleRoutes>> | undefined;
@@ -318,18 +420,19 @@ export class ContentService {
       const storedDate = metadata.date instanceof Date ? metadata.date.toISOString() : metadata.date;
       if (typeof effectiveChanges.date === 'string' && effectiveChanges.date) {
         articleDate = effectiveChanges.date;
-      } else if (text !== current?.text || typeof storedDate !== 'string' || !dateParts(storedDate)) {
-        // An unchanged branch-save retry must reuse the already saved publication date.
+      } else if (!current || typeof storedDate !== 'string' || !dateParts(storedDate)) {
+        // Ordinary edits and branch retries must preserve an existing publication date.
         articleDate = now;
         updates.date = now;
         metadata.date = now;
       }
-      if (bundle) {
+      if (bundle && (!current || effectiveChanges.slug !== undefined)) {
         routes = await articleRoutes(this.repository, path, metadata.slug, await this.languages());
         articlePath = routes.path;
         updates.path = routes.path;
         if (routes.slug) updates.slug = routes.slug;
-      } else if (metadata.path === undefined || (typeof metadata.path === 'string' && !metadata.path.trim())) {
+      } else if (!current && (metadata.path === undefined || (typeof metadata.path === 'string' && !metadata.path.trim()))) {
+        // Legacy posts already have a public URL derived from their file location.
         const languages = await this.languages();
         const locale = translationLocation(path, languages.defaultLanguage, languages);
         const translated = locale.sourceLanguage !== languages.defaultLanguage;
@@ -356,12 +459,23 @@ export class ContentService {
     const topics = publishTopics
       ? await confirmedTopicWrites(this.repository, path, metadata, approvedTopics ?? [], retry)
       : { entries: [], branchFiles: [] };
-    const documents = [{ path, text, expectedRevision: revision || null }, ...sections.entries, ...topics.entries];
+    const document = { path, text, expectedRevision: revision || null };
+    const changingAddress = isArticlePath(path) && (current
+      ? effectiveChanges.path !== undefined || effectiveChanges.slug !== undefined
+      : typeof effectiveChanges.path === 'string' && !!effectiveChanges.path.trim());
+    const checkPageRoute = (isCollectionPage || path.startsWith('content/pages/'))
+      && (!current || effectiveChanges.path !== undefined || effectiveChanges.slug !== undefined);
+    const checkAddresses = changingAddress
+      ? await preserveArticleAddresses(this.repository, [document, ...(routes?.entries ?? [])])
+      : undefined;
+    const documents = [document, ...sections.entries, ...topics.entries];
     const terms = await prepareDocumentTerms(this.repository, [...documents, ...topics.branchFiles], newTerms, saveMode === 'branch');
     const saved = await persist(this.repository, [...documents, ...(routes?.entries ?? []), ...terms.entries], async repository => {
       await terms.guard?.(repository);
       await sections.guard(repository);
       await routes?.guard(repository);
+      await checkAddresses?.(repository);
+      if (checkPageRoute) await checkPageAddresses(repository, document);
       const configFile = await repository.read('config.toml');
       const config = configFile ? parse(configFile.text) : {};
       // Recheck under the write lock in case the parent disappeared after preflight.
@@ -378,7 +492,7 @@ export class ContentService {
         await confirmedTopicWrites(repository, path, metadata, approvedTopics ?? [], retry);
         for (const topic of topics.entries) await validateContentRelations(repository, topic.path, topic.text);
       }
-      await validateContentRelations(repository, path, text);
+      await validateContentRelations(repository, path, document.text);
     }, saveMode, [...terms.branchFiles, ...topics.branchFiles]);
     const pendingTopics: Record<string, string> = {};
     if (saved.branchPending) {

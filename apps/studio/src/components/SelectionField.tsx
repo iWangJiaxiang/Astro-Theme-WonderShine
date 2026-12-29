@@ -24,6 +24,7 @@ type Props = {
   allowCustomValues?: boolean;
   disabled?: boolean;
   hint?: string;
+  error?: string;
   preview?: string;
   compact?: boolean | 'toolbar';
   inlineAction?: boolean;
@@ -35,13 +36,16 @@ type Props = {
   createdHint?: string;
   searchPlaceholder?: string;
 };
+function choiceStatus(option?: Choice) {
+  if (option?.draft) return '草稿';
+  if (option?.parentDraft) return '上级为草稿';
+  if (option?.scheduled) return '未到发布时间';
+}
+
 function choiceLabel(option: Choice) {
-  if (!option.draft) return option.label;
-  return (
-    <>
-      {option.label} <StatusBadge status="草稿" />
-    </>
-  );
+  const status = choiceStatus(option);
+  if (!status) return option.label;
+  return <>{option.label} <StatusBadge status={status} /></>;
 }
 export default function SelectionField(props: Props) {
   const t = useTranslation();
@@ -92,7 +96,7 @@ export default function SelectionField(props: Props) {
   const pendingValues = new Set(pending);
   const filtered = options.filter((option) =>
     normalized(
-      `${option.label} ${option.draft ? t('草稿') : ''} ${option.value} ${(option.searchTerms || []).join(' ')}`,
+      `${option.label} ${t(choiceStatus(option))} ${option.value} ${(option.searchTerms || []).join(' ')}`,
     ).includes(normalized(search)),
   );
   const visibleChoice = filtered.find((option) => option.value === pending[0]);
@@ -115,7 +119,9 @@ export default function SelectionField(props: Props) {
   }
   function plainLabel(value: string) {
     const choice = choicesByValue.get(value);
-    return choice?.draft ? choice.label + ' ' + t('草稿') : choice?.label || value;
+    const status = choiceStatus(choice);
+    if (choice && status) return choice.label + ' (' + t(status) + ')';
+    return choice?.label || value;
   }
   const compactValues = selected.filter((value) => !!value || (!props.multiple && choicesByValue.has(value)));
   function toggle(values: string[], value: string): string[] {
@@ -347,7 +353,8 @@ export default function SelectionField(props: Props) {
           tabIndex={-1}
           disabled={props.disabled}
           aria-labelledby={`${id}-label`}
-          aria-describedby={props.hint ? `${id}-hint` : undefined}
+          aria-invalid={props.error ? true : undefined}
+          aria-describedby={props.error ? `${id}-error` : props.hint ? `${id}-hint` : undefined}
           className={classes('choice-options', {
             'radio-options': !props.multiple,
           })}
@@ -383,7 +390,8 @@ export default function SelectionField(props: Props) {
           disabled={props.disabled || (creating && !opened)}
           aria-haspopup="dialog"
           aria-expanded={opened}
-          aria-describedby={props.hint ? `${id}-hint` : undefined}
+          aria-invalid={props.error ? true : undefined}
+          aria-describedby={props.error ? `${id}-error` : props.hint ? `${id}-hint` : undefined}
           aria-labelledby={props.compact && !compactValues.length ? `${id}-label` : `${id}-label ${id}-value`}
           title={
             props.compact && compactValues.length
@@ -481,6 +489,7 @@ export default function SelectionField(props: Props) {
           ))}
         </div>
       ) : null}
+      {props.error && <small id={`${id}-error`} role="alert" className="danger">{props.error}</small>}
       {props.hint ? (
         <small id={`${id}-hint`} className="muted">
           {props.hint}
@@ -640,17 +649,12 @@ export default function SelectionField(props: Props) {
                       title={props.multiple ? undefined : visibleChoice?.label}
                     >
                       {props.multiple
-                        ? t('已选 {p0} 项', {
-                            p0: pending.length,
-                          })
+                        ? t('已选 {selected}/{count} 项', { selected: pending.length, count: options.length })
                         : visibleChoice
-                          ? t('已选：{label}', {
-                              label: visibleChoice.label,
-                            })
-                          : t('单选')}{' '}
-                      {t('共 {count} 项', {
-                        count: options.length,
-                      })}
+                          ? t('已选：{label}', { label: plainLabel(visibleChoice.value) })
+                          : search.trim()
+                            ? t('找到 {count} 项', { count: filtered.length })
+                            : t('共 {count} 项', { count: options.length })}
                     </small>
                     <Action tone="primary"
                       type="button"

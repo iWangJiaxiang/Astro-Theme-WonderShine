@@ -1,4 +1,4 @@
-import { managePhoto, optimizePhoto } from '../core/photo-actions.js';
+import { managePhoto, optimizePhoto, reviewOptimization } from '../core/photo-actions.js';
 import { importMedia } from '../core/media-import.js';
 import { downloadImage } from './media-download.js';
 import { publishThread } from '../core/publication.js';
@@ -14,7 +14,11 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { Configuration } from 'openid-client';
 import type { StudioConfig } from './config.js';
-import type { Repository } from './repository.js';
+import { basename } from 'node:path';
+import { LocalRepository, type Repository } from './repository.js';
+import { initializeLocalSite, siteNeedsSetup } from './site-setup.js';
+import { reviewLaunch } from '../core/launch-review.js';
+import { listRepositoryText } from '../core/repository-text.js';
 import type { StateStore } from './state.js';
 import { Authentication, type Session } from './auth.js';
 import { OidcAuthentication } from './oidc.js';
@@ -31,6 +35,8 @@ import { applyThemeUpdate, checkThemeUpdate } from '../core/theme-update.js';
 export interface AppOptions { config: StudioConfig; repository: Repository; state: StateStore; mediaLimit?: number; translationFetch?: typeof fetch; aiFetch?: typeof fetch; themeFetch?: typeof fetch; oidcDiscover?: () => Promise<Configuration>; summaryRuntime?: SummaryRuntime; summaryStore?: SummaryIndexStore; summaryScope?: string }
 export function createApp(options: AppOptions) {
   const app = new Hono<{ Variables: { session: Session } }>();
+  const setupRoot = options.config.allowSiteSetup && options.repository instanceof LocalRepository
+    ? options.repository.root : undefined;
   const onlineGit = options.repository instanceof GitRepository ? options.repository : undefined;
   const auth = new Authentication(options.config, options.state);
   const oidc = new OidcAuthentication(auth, options.oidcDiscover);
@@ -128,6 +134,23 @@ export function createApp(options: AppOptions) {
     await next();
   });
   app.post('/api/auth/logout', async c => { await auth.revoke(c); return c.json({ ok: true }); });
+  if (setupRoot) {
+    app.post('/api/site/initialize', async c => {
+      await initializeLocalSite(setupRoot, await c.req.json());
+      runtime.invalidate();
+      return c.json({ ok: true }, 201);
+    });
+    app.use('/api/*', async (c, next) => {
+      if (!await siteNeedsSetup(setupRoot)) return next();
+      // Bootstrap and both content reads start in parallel after login.
+      if (c.req.method === 'GET') {
+        if (c.req.path === '/api/bootstrap') return c.json({ newSiteDirectory: basename(setupRoot) });
+        if (c.req.path === '/api/content') return c.json([]);
+        if (c.req.path === '/api/content-preview') return c.json(null);
+      }
+      throw new StudioError(409, '请先完成站点初始化。');
+    });
+  }
   // Only cache repository data after authentication. Responses, sessions and
   // write preflights never enter this cache. Local folders may change at any time.
   function snapshotRead<T>(load: (snapshot?: object) => Promise<T>) {
@@ -154,7 +177,12 @@ export function createApp(options: AppOptions) {
   }
 
   const articles = snapshotRead(snapshot => runtime.list({ fresh: true, snapshot }));
+  app.get('/api/launch-review', async c => c.json(await reviewLaunch(options.repository, await articles())));
+  app.get('/api/content-backup', async c => c.json(await listRepositoryText(options.repository)));
   const bootstrap = snapshotRead(async () => {
+    if (onlineGit && !await options.repository.read('config.toml')) {
+      throw new StudioError(400, '此分支根目录缺少 config.toml。请选择博客源码分支，首次建站请使用桌面版或本地 Web 版。');
+    }
     const [site, appearance] = await Promise.all([content.settings('site'), content.settings('appearance')]);
     return {
       site: site.values,
@@ -254,7 +282,10 @@ export function createApp(options: AppOptions) {
     return c.json(await checkThemeUpdate(options.repository, themeFetch));
   });
   app.post('/api/theme-update', async c => c.json(await applyThemeUpdate(options.repository, themeFetch, new Date(), await c.req.json())));
-  app.get('/api/settings/:id', async c => c.json(await content.settings(c.req.param('id'), c.req.query('language'))));
+  app.get('/api/settings/:id', async c => {
+    const legacyShortcode = c.req.query('legacyShortcode') === '1';
+    return c.json(await content.settings(c.req.param('id'), c.req.query('language'), legacyShortcode));
+  });
   app.put('/api/settings/:id', async c => {
     const input = await c.req.json<{ revision: string | null; changes: unknown; saveMode?: unknown; retryPackage?: unknown; resetFields?: unknown }>();
     return c.json(await content.saveSettings(c.req.param('id'), input.changes, input.revision, c.req.query('language'), input.saveMode, input.retryPackage, input.resetFields));
@@ -270,6 +301,10 @@ export function createApp(options: AppOptions) {
   });
   app.post('/api/media/manage', async c =>
     c.json(await managePhoto(options.repository, await c.req.json(), c.get('session').csrf, mediaLimit)));
+  app.post('/api/media/optimize/review', async c => {
+    const { path } = await c.req.json();
+    return c.json(await reviewOptimization(options.repository, path, mediaLimit));
+  });
   app.post('/api/media/optimize', async c =>
     c.json(await optimizePhoto(options.repository, await c.req.json(), mediaLimit)));
   app.post('/api/media/delete', async c => {

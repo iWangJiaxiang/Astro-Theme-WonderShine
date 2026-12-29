@@ -6,7 +6,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { hashPassword } from '../../server/password.ts';
 import { translate } from '../../shared/i18n.ts';
-import { revealField } from './controls.mjs';
+import { revealField, settingsSaveSuccess } from './controls.mjs';
 import { prepareCapture } from './ux-capture.mjs';
 import { mobileGitFixture } from './mobile-git-fixture.mjs';
 
@@ -78,6 +78,20 @@ export async function withGitStudio({ browser, base, studio, remote, checkout, h
 }
 
 export async function clickButton(page, selector, label) {
+  if (selector === '.sidebar nav button') {
+    const section = await page.waitForFunction((selector, label) => {
+      const target = [...document.querySelectorAll(selector)].find(node => node.textContent.trim() === label);
+      if (!target) return false;
+      return { group: target.closest('[data-panel][hidden]')?.dataset.panel };
+    }, {}, selector, label);
+    const { group } = await section.jsonValue();
+    await section.dispose();
+    if (group) {
+      const back = '.sidebar .menu-panel:not([hidden]) .menu-back';
+      if (await page.$(back)) await page.locator(back).click();
+      await page.locator(`.sidebar [data-submenu="${group}"]`).click();
+    }
+  }
   const result = await page.waitForFunction((selector,label) => [...document.querySelectorAll(selector)].find(node =>
     node.textContent.trim() === label && node.getClientRects().length && !node.disabled),{},selector,label);
   try { await result.asElement().click(); } finally { await result.dispose(); }
@@ -259,7 +273,7 @@ export async function captureWorkspace({ browser, base, studio, capture }) {
       await revealField(page,title);
       await page.locator(title).fill('在线保存验收');
       await page.locator('.topbar .settings-save-actions .save-button-main').click();
-      await page.waitForSelector(form + ' .notice.success');
+      await page.waitForSelector(settingsSaveSuccess);
       assert.notEqual(git(bare,'rev-parse','main'),head);
       assert.match(git(bare,'show','main:config.toml'),/在线保存验收/);
       await capture('save-online-complete',{page});

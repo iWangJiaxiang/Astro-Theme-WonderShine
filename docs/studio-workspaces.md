@@ -2,7 +2,9 @@
 
 The existing HTTP API and cloud-function deployment remain supported. No WebSocket or Rust/WASM server runtime is required.
 
-## Native App workspace chooser (desktop and iOS)
+## Native App workspace chooser (desktop, iOS and Android)
+
+Desktop **New blog** creates the first commit in a selected empty folder. The folder becomes a local workspace. It has no remote until you or your deployment assistant add one. See the [first deployment guide](ai-deployment.md#english-prompt).
 
 The App starts with a single list of saved local Git repositories, downloaded remote Git repositories, and HTTPS Studio service connections. Select a record to open its connection form; use **Add workspace** for another repository, or the self-hosted Studio connection action for a service. Only one workspace is active at a time. Desktop supports selecting existing Git folders. iOS/Android do not offer the desktop folder picker; they use clones or remote services.
 
@@ -16,7 +18,7 @@ Service records contain only an ID, display label and HTTPS origin (no path, que
 
 ## Choose storage deliberately
 
-- `STUDIO_SITE_ROOT`: edit an existing local site directory. Saving writes files; Studio does not manage Git for this mode.
+- `STUDIO_SITE_ROOT` opens a local site. For a new site, choose option 3 in Setup to enable `STUDIO_INIT_SITE=1` on localhost. After the initial commit, saving writes files. Use an external Git tool to commit and push.
 - `STUDIO_GIT_URL` without a workspace: the existing online/cloud workflow. Each save creates a temporary checkout, commits the edited files, and pushes.
 - `STUDIO_GIT_URL` with `STUDIO_GIT_WORKSPACE`: retain a local checkout across application restarts. Save locally, commit locally, then explicitly synchronize.
 
@@ -111,7 +113,7 @@ A `pending` marker in `content-revisions-v1` means baseline publication was inte
 
 ## 保存方式与默认值
 
-在保存按钮右侧的菜单中切换保存方式。自动保存沿用当前编辑器的选择。草稿不会进入公开构建，但推送后仓库读者能看到源文件。
+草稿保存在哪里，取决于工作区的位置和保存方式。保存按钮右侧的菜单会列出当前工作区支持的选项，自动保存也会沿用你的选择。
 
 | 工作区 | 保存方式 |
 | --- | --- |
@@ -120,17 +122,19 @@ A `pending` marker in `content-revisions-v1` means baseline publication was inte
 | `STUDIO_SITE_ROOT` 普通目录 | 本地保存 |
 | 在线 Git 或云函数（无持久工作区） | 远端保存 |
 
-「将当前方式设为默认」只更新当前设备的 `localStorage`，不会触发保存。默认值按工作区和登录身份隔离，自建服务还按服务地址隔离。
+选择「将当前方式设为默认」时，Studio 只把这项偏好写入当前设备的 `localStorage`，不会保存正在编辑的内容。不同工作区和登录账号分别记录默认值，连接自建服务时还会区分服务地址。
 
-**本地保存**写入工作区所在的磁盘。App 直连仓库时写入设备，自建 Node 服务写入服务器。
+**本地保存**只写文件，不会提交或推送。App 直连 Git 仓库时，草稿保存在当前设备上。如果浏览器连接的是自建 Node 服务，草稿就保存在服务器上。
 
-**远端保存**提交并推送到配置的远端分支。动态编辑器的[「发布」](studio-first-thread.md#发布或存到本机)也会直接推送。
+**远端保存**会将改动提交并推送到指定的远程分支。草稿不会出现在博客上，但有仓库读取权限的人可以看到源文件。在动态编辑器中点击[「发布」](studio-first-thread.md#发布浏览器备份与工作区保存)也会直接推送。
 
-**Git 分支保存**先写入工作区，再提交到独立的本地分支 `studio/save-…`。同一文件复用同一分支，内容未变时跳过提交。当前分支和暂存区保持不变。
+**Git 分支保存**会先把文件写入工作区，再提交到独立的本地分支 `studio/save-…`，不影响当前分支和暂存区。再次保存同一文件时，Studio 会沿用这个分支。如果文件内容没有变化，会跳过提交。
 
-- 提交只包含当前文件、缺失的语言目录文件和引用的本地图片。其他草稿和已有父级文件的修改不随本次提交。提交前会在工作区锁内核对文件快照。
-- 「工作区同步」只推送配置的分支。送审时需手动推送保存分支并创建 PR。基础分支缺少的关联文章、话题或站点配置需另行提交。
-- 文件写入成功但分支提交失败时，自动保存暂停。可在原页面重试，或重新打开文件后再选「Git 分支保存」。
+提交前，Studio 会锁定工作区并核对文件快照。这次提交只包含当前文件、需要补齐的语言目录文件和引用的本地图片。其他草稿和已有父级文件的改动需要另行提交。
+
+「工作区同步」只推送工作区配置的分支。要提交评审，需手动推送 `studio/save-…` 分支并创建 PR。如果基础分支缺少相关的文章、话题或站点配置，也要单独提交。
+
+文件写入后如果提交失败，Studio 会暂停自动保存。可以在原页面重试，或重新打开文件再选「Git 分支保存」。
 
 API：`PUT /api/document` 和 `PUT /api/settings/:id` 接受可选 `saveMode: "local" | "branch" | "remote"`。服务端按实际能力校验，不支持的模式在写入前返回 400。`/api/bootstrap` 返回 `saveCapabilities.modes` 和不含明文目录的 `saveScope`。部分成功响应保留 `revision`，并带 `branchPending: true`；成功的分支保存返回 `branch` 和 `commit`。
 

@@ -1,6 +1,7 @@
-import { Action } from './design/Controls';
+import { Action, OrderButtons, SwitchField } from './design/Controls';
 import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
 import {
+  entryAddressError,
   fieldChoices,
   fieldControl,
   isFriendGroup,
@@ -12,32 +13,49 @@ import {
 } from '../../shared/form-fields';
 import { isImageField } from '../../shared/media';
 import { fieldLabels } from '../../shared/settings';
+import { channelIssue, subscriptionChannelsPath } from '../../shared/page-settings';
 import type { Json } from '../../shared/types';
 import { useTranslation } from '../i18n';
 import { classes } from '../ui';
-import { followChoiceChange } from '../choice-focus';
-import { useState, useId } from 'react';
+import { useState, useId, useContext, useLayoutEffect, useRef } from 'react';
+import { fieldValidation } from '../form-context';
 import Icon from './Icon';
 import Modal from './Modal';
 import { useStudioPrompt } from './design/Prompt';
 import SelectionField from './SelectionField';
 import FormField from './FormField';
+import ChoicePreview from './ChoicePreview';
+import { absoluteChannelUrl, channelIcon, feedName, isSubscriptionFeed } from '../../../../packages/theme/src/lib/subscription-channels';
+import SubscriptionFields, { type SubscriptionOptions } from './SubscriptionFields';
+
 type Props = {
   value: Json;
   name: string;
   label?: string;
+  listHint?: string;
   depth?: number;
   sprite?: string;
   className?: string;
   childListKey?: string;
+  allowExtraFields?: boolean;
+  subscription?: SubscriptionOptions;
   onChange(value: Json): void;
 };
 
 export default function ValueEditor(props: Props) {
   const t = useTranslation();
+  const listRoot = useRef<HTMLDivElement>(null);
   const [newKey, setNewKey] = useState('');
   const [expanded, setExpanded] = useState(new Set<number>());
   const id = useId();
+  const reveal = useContext(fieldValidation)?.reveal;
+  const isList = Array.isArray(props.value);
+  useLayoutEffect(() => {
+    if (!isList || !reveal?.name.startsWith(props.name + '.')) return;
+    const index = Number(reveal.name.slice(props.name.length + 1).split('.')[0]);
+    if (Number.isInteger(index)) setExpanded(previous => new Set([...previous, index]));
+  }, [isList, props.name, reveal]);
+
   function toggle(index: number) {
     const next = new Set(expanded);
     if (next.has(index)) next.delete(index);
@@ -98,6 +116,8 @@ export default function ValueEditor(props: Props) {
 
   function compactObject(value: Json, path: string): boolean {
     if (!value || Array.isArray(value) || typeof value !== 'object') return false;
+    // Channel fields stay editable inline even when pasting long campaign values.
+    const isChannel = /^shortlinks\.channels\.\d+$/.test(path);
     const entries = Object.entries(value);
     return (
       entries.length > 0 &&
@@ -111,7 +131,7 @@ export default function ValueEditor(props: Props) {
           !isImageField(field) &&
           !isLinkField(field) &&
           !isPostReference(field) &&
-          !(typeof item === 'string' && (item.includes('\n') || item.length > 160))
+          (isChannel || typeof item !== 'string' || (!item.includes('\n') && item.length <= 160))
         );
       })
     );
@@ -122,10 +142,26 @@ export default function ValueEditor(props: Props) {
       ? compactObject(value, path)
       : !isImageField(path) && fieldControl(path) !== 'emoji';
   }
+  function focusItem(index: number, direction?: number) {
+    requestAnimationFrame(() => {
+      const root = listRoot.current;
+      if (!root) return;
+      const rows = root.querySelectorAll<HTMLElement>(':scope > .structured-item');
+      const row = rows[Math.min(index, rows.length - 1)];
+      const move = direction && row?.querySelector<HTMLElement>(`:scope > .item-actions [data-move="${direction}"]:enabled`);
+      const target = move || (direction && row?.querySelector<HTMLElement>(':scope > .structured-toggle'))
+        || row?.querySelector<HTMLElement>(':scope > .structured-body :is(input:not([type="hidden"]), textarea, select, button):enabled')
+        || row?.querySelector<HTMLElement>(':scope > .structured-toggle')
+        || root.querySelector<HTMLElement>(':scope > .add-button');
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'center' });
+    });
+  }
   function changeItem(index: number, value?: Json) {
     const items = [...(props.value as Json[])];
     if (value === undefined) {
       items.splice(index, 1);
+      focusItem(index);
       setExpanded(new Set([...expanded].filter((i) => i !== index).map((i) => (i > index ? i - 1 : i))));
     } else items[index] = value;
     props.onChange(items);
@@ -137,9 +173,12 @@ export default function ValueEditor(props: Props) {
       new Set([...expanded].map((i) => (i === index ? i + direction : i === index + direction ? index : i))),
     );
     props.onChange(items);
+    focusItem(index + direction, direction);
   }
   function addItem() {
-    setExpanded(new Set([...expanded, (props.value as Json[]).length]));
+    const index = (props.value as Json[]).length;
+    setExpanded(new Set([...expanded, index]));
+    focusItem(index);
     props.onChange([
       ...(props.value as Json[]),
       newItem(props.name, localDate(), (props.value as Json[])[0]),
@@ -155,25 +194,28 @@ export default function ValueEditor(props: Props) {
     });
     setNewKey('');
   }
-  const list = groupedLists[props.name];
+  const list = entryLists[props.name];
   if (list && Array.isArray(props.value) && props.value.every(isRecord)) {
     const supported = props.value.every((group) => {
+      if (!list.key) return true;
       const children = group[list.key];
       return children === undefined || (Array.isArray(children) && children.every(isRecord));
     });
-    if (supported) return <GroupedList {...props} label={label} groups={props.value} list={list} />;
+    if (supported) return <EntryList {...props} label={label} groups={props.value} list={list} />;
   }
   return Array.isArray(props.value) ? (
     <div
+      ref={listRoot}
       data-structured={props.name}
       className={classes('structured', props.className, {
         nested: depth > 0,
       })}
     >
-      <div className="structured-heading">
+      <div className="structured-heading" tabIndex={-1}>
         <span>{label}</span>
         <span className="count">{props.value.length}</span>
       </div>
+      {props.listHint && <p className="muted small">{props.listHint}</p>}
       {!props.value.length ? <p className="muted small">{t('暂未添加内容')}</p> : null}
       {props.value.map((item, index) => {
         const compact = compactItem(item, index);
@@ -208,6 +250,7 @@ export default function ValueEditor(props: Props) {
             <div className="item-actions">
               <button
                 type="button"
+                data-move={-1}
                 disabled={index === 0}
                 aria-label={t('上移{p0}第{p1}项', {
                   p0: label,
@@ -222,6 +265,7 @@ export default function ValueEditor(props: Props) {
               </button>
               <button
                 type="button"
+                data-move={1}
                 disabled={index === (props.value as Json[]).length - 1}
                 aria-label={t('下移{p0}第{p1}项', {
                   p0: label,
@@ -242,9 +286,7 @@ export default function ValueEditor(props: Props) {
                   p1: index + 1,
                 })}
                 className="text-button danger"
-                onClick={() => {
-                  changeItem(index);
-                }}
+                onClick={() => changeItem(index)}
               >
                 <Icon name="trash" size={16} />
                 <span>{t('移除')}</span>
@@ -254,6 +296,7 @@ export default function ValueEditor(props: Props) {
               <ValueEditor
                 value={item}
                 name={`${props.name}.${index}`}
+                allowExtraFields={props.allowExtraFields}
                 label={`${label} ${index + 1}`}
                 depth={depth + 1}
                 sprite={props.sprite}
@@ -288,6 +331,7 @@ export default function ValueEditor(props: Props) {
           key={key}
           value={value}
           name={`${props.name}.${key}`}
+          allowExtraFields={props.allowExtraFields}
           label={fieldLabels[key] || key}
           depth={depth + 1}
           sprite={
@@ -304,7 +348,7 @@ export default function ValueEditor(props: Props) {
           }}
         />
       ))}
-      <details className="advanced-field">
+      {props.allowExtraFields !== false && <details className="advanced-field">
         <ContentGroupSummary>
           {t('添加扩展字段')}
           <span className="extension-target" id={`${id}-target`}>
@@ -331,7 +375,7 @@ export default function ValueEditor(props: Props) {
             {t('添加')}
           </Action>
         </div>
-      </details>
+      </details>}
     </div>
   ) : (
     <FormField
@@ -348,10 +392,11 @@ export default function ValueEditor(props: Props) {
 }
 
 type Entry = Record<string, Json>;
-type ListSpec = { key: string; add: string; edit: string };
+type ListSpec = { key?: string; add: string; edit: string };
 
 const submenu = { key: 'menus', add: '添加子菜单', edit: '编辑子菜单' };
-const groupedLists: Record<string, ListSpec> = {
+const entryLists: Record<string, ListSpec> = {
+  [subscriptionChannelsPath]: { add: '添加渠道', edit: '编辑渠道' },
   groups: { key: 'links', add: '添加友链', edit: '编辑友链' },
   'friend.groups': { key: 'items', add: '添加友链', edit: '编辑友链' },
   'equipment.groups': { key: 'items', add: '添加设备', edit: '编辑设备' },
@@ -375,23 +420,79 @@ type ListDraft = {
   value: Entry;
 };
 
-function GroupedList({
-  groups,
+function EntryList({
+  groups: savedGroups,
   list,
   name,
   label,
   sprite,
+  subscription,
   onChange,
 }: Props & { groups: Entry[]; list: ListSpec }) {
   const t = useTranslation();
   const { prompt, showPrompt } = useStudioPrompt();
+  const listElement = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<ListDraft | null>(null);
   const menu = list.key === 'menus';
   const friends = name === 'groups' || name === 'friend.groups';
-  const addGroup = t(menu ? '添加菜单' : '添加分组');
-  const editGroup = t(menu ? '编辑菜单' : '编辑分组');
+  const channels = name === subscriptionChannelsPath;
+  const addGroup = list.key ? t(menu ? '添加菜单' : '添加分组') : t(list.add);
+  const editGroup = list.key ? t(menu ? '编辑菜单' : '编辑分组') : t(list.edit);
+
+  function channelTitle(channel: Entry) {
+    const title = String(channel.name ?? '').trim();
+    if (title) return title;
+    if (channel.type === 'qrcode') return t('二维码');
+    return feedName(String(channel.type), subscription?.language || 'en') || t('自定义链接');
+  }
+
+  function channelAddress(channel: Entry) {
+    const type = String(channel.type ?? 'link');
+    if (type === 'qrcode') return String(channel.image ?? '').trim();
+    return type === 'link' ? String(channel.url ?? '').trim() : subscription?.feeds[type] || '';
+  }
+
+  function fullAddress(channel: Entry) {
+    return absoluteChannelUrl(channelAddress(channel), subscription?.baseUrl || '');
+  }
+
+  const groups = [...savedGroups];
+  if (channels && subscription) {
+    // Offer the remaining feeds without enabling them or marking the page as changed.
+    const configured = new Set(savedGroups.map(fullAddress));
+    for (const [type, path] of Object.entries(subscription.feeds)) {
+      if (!configured.has(absoluteChannelUrl(path, subscription.baseUrl))) {
+        groups.push({ type, enabled: false });
+      }
+    }
+  }
+
+  function channelProblem(value: Entry, index: number) {
+    const issue = channelIssue(value);
+    if (issue) return issue;
+    const address = fullAddress(value);
+    if (!address || value.enabled === false) return;
+
+    const duplicate = groups.some((channel, position) =>
+      position !== index && channel.enabled !== false && fullAddress(channel) === address,
+    );
+    if (duplicate) {
+      return { field: value.type === 'qrcode' ? 'image' : 'url', message: '已有渠道使用这个地址，请修改地址或停用其中一个渠道。' };
+    }
+  }
+
+  function toggleChannel(index: number, enabled: boolean) {
+    const value = { ...groups[index], enabled };
+    const error = channelProblem(value, index);
+    if (error) {
+      showPrompt({ title: t(error.message) });
+      return;
+    }
+    apply({ index, position: index, value });
+  }
 
   function childrenOf(group: Entry): Entry[] {
+    if (!list.key) return [];
     return (group[list.key] as Entry[]) ?? [];
   }
 
@@ -421,49 +522,31 @@ function GroupedList({
     if (!remove) entries.splice(position, 0, value);
     if (parent === undefined) {
       onChange(entries);
-    } else {
+    } else if (list.key) {
       const updated = [...groups];
       updated[parent] = { ...groups[parent], [list.key]: entries };
       onChange(updated);
     }
     close();
+    if (draft && !remove) {
+      const target = listPath(parent) + '.' + position;
+      requestAnimationFrame(() => {
+        const button = listElement.current?.querySelector<HTMLButtonElement>(`[data-edit-entry="${CSS.escape(target)}"]`);
+        button?.focus({ preventScroll: true });
+        button?.scrollIntoView({ block: 'center' });
+      });
+    }
   }
 
   function moveButtons(entries: Entry[], index: number, title: string, parent?: number) {
-    if (!friends || entries.length < 2) return null;
-    function move(button: HTMLButtonElement, direction: number) {
-      const position = index + direction;
-      const listRoot = button.closest('.grouped-list');
-      const target = listPath(parent) + '.' + position;
-      followChoiceChange(button, () => {
-        const row = listRoot?.querySelector(`[data-edit-entry="${target}"]`)?.parentElement;
-        return (
-          row?.querySelector<HTMLButtonElement>(`[data-move="${direction}"]:enabled`) ??
-          row?.querySelector<HTMLButtonElement>('[data-move]:enabled')
-        );
-      });
-      apply({ parent, index, position, value: entries[index] });
-    }
-
+    if ((!friends && !channels) || entries.length < 2) return null;
     return (
-      <div className="friend-order">
-        <Action
-          tone="quiet"
-          icon="moveUp"
-          data-move="-1"
-          aria-label={t('上移「{title}」', { title })}
-          disabled={index === 0}
-          onClick={(event) => move(event.currentTarget, -1)}
-        />
-        <Action
-          tone="quiet"
-          icon="moveDown"
-          data-move="1"
-          aria-label={t('下移「{title}」', { title })}
-          disabled={index === entries.length - 1}
-          onClick={(event) => move(event.currentTarget, 1)}
-        />
-      </div>
+      <OrderButtons title={title} index={index} count={entries.length}
+        findRow={(position, controls) => {
+          const target = listPath(parent) + '.' + position;
+          return controls?.closest('.grouped-list')?.querySelector(`[data-edit-entry="${CSS.escape(target)}"]`)?.parentElement;
+        }}
+        onMove={position => apply({ parent, index, position, value: entries[index] })} />
     );
   }
 
@@ -477,15 +560,52 @@ function GroupedList({
     const title = isGroup ? (original ? editGroup : addGroup) : t(original ? list.edit : list.add);
     const childCount = original && isGroup ? childrenOf(original).length : 0;
     const hasName = Boolean(String(value.display_name ?? value.name ?? '').trim());
+    const equipment = name === 'equipment.groups' && !isGroup;
+    const addressField = equipment ? 'button_url' : menu && !Object.hasOwn(value, 'url') ? 'href' : 'url';
+    const addressChanged = !original || original[addressField] !== value[addressField];
+    const addressError = (menu || equipment || isFriendLink(path)) && addressChanged
+      ? entryAddressError(value[addressField], menu || equipment)
+      : '';
+    const errors: Record<string, string> = {};
+    if (addressError) errors[path + '.' + addressField] = addressError;
+    if (equipment && (addressChanged || original?.button_title !== value.button_title)
+      && String(value.button_url || '').trim() && !String(value.button_title || '').trim()) {
+      errors[path + '.button_title'] = '填写按钮链接后，请填写按钮文字。';
+    }
     let error = '';
-    if (isFriendLink(path) && (!hasName || !String(value.url ?? '').trim())) {
+    if (channels) {
+      const issue = channelProblem(value, index);
+      if (issue) {
+        if (issue.field === 'name' || (issue.field === 'url' && !isSubscriptionFeed(value.type))) {
+          errors[path + '.' + issue.field] = issue.message;
+        } else {
+          error = t(issue.message);
+        }
+      }
+    } else if (isFriendLink(path) && (!hasName || !String(value.url ?? '').trim())) {
       error = t('请填写友链名称和地址。');
     } else if (!original && !hasName) {
       error = t('请填写名称。');
     }
+    function applyEntry() {
+      if (!channels || isSubscriptionFeed(value.type)) {
+        apply(change);
+        return;
+      }
+      // Keep both drafts while switching types. Only persist the active destination.
+      const channel = { ...value };
+      if (channel.type === 'qrcode') {
+        delete channel.url;
+      } else {
+        delete channel.image;
+        delete channel.tips;
+      }
+      apply({ ...change, value: channel });
+    }
+
     function confirmDelete() {
       showPrompt({
-        title: t('删除「{title}」？', { title: entryTitle(original) || title }),
+        title: t('删除「{title}」？', { title: channels ? channelTitle(original) : entryTitle(original) || title }),
         message: childCount ? t('同时删除其中的 {count} 项内容。', { count: childCount }) : undefined,
         action: t('删除'),
         destructive: true,
@@ -505,38 +625,49 @@ function GroupedList({
             {t('取消')}
           </Action>
         </header>
-        <div className="entry-fields">
-          <ValueEditor
-            value={value}
-            name={path}
-            label={title}
-            childListKey={isGroup ? list.key : undefined}
-            sprite={sprite}
-            onChange={(updated) => {
-              if (isRecord(updated)) setDraft({ ...change, value: updated });
-            }}
-          />
-          {!friends && count > 1 && (
-            <SelectionField
-              name={'order-' + path}
-              label={t('顺序')}
-              value={String(change.position)}
-              options={Array.from({ length: count }, (_, position) => ({
-                value: String(position),
-                label: String(position + 1),
-              }))}
-              onChange={(position) => setDraft({ ...change, position: Number(position) })}
-            />
-          )}
-        </div>
+        <fieldValidation.Provider value={{ errors, reveal: equipment && value.button_url ? { name: path + '.button_title' } : undefined }}>
+          <div className="entry-fields">
+            {channels ? (
+              <SubscriptionFields
+                path={path}
+                value={value}
+                subscription={subscription}
+                onChange={updated => setDraft({ ...change, value: updated })}
+              />
+            ) : (
+              <ValueEditor
+                value={value}
+                name={path}
+                label={title}
+                childListKey={isGroup ? list.key : undefined}
+                sprite={sprite}
+                onChange={(updated) => {
+                  if (isRecord(updated)) setDraft({ ...change, value: updated });
+                }}
+              />
+            )}
+            {!friends && !channels && count > 1 && (
+              <SelectionField
+                name={'order-' + path}
+                label={t('顺序')}
+                value={String(change.position)}
+                options={Array.from({ length: count }, (_, position) => ({
+                  value: String(position),
+                  label: String(position + 1),
+                }))}
+                onChange={(position) => setDraft({ ...change, position: Number(position) })}
+              />
+            )}
+          </div>
+        </fieldValidation.Provider>
         <footer>
           <small role="status">{error || t('应用后请在页面保存更改。')}</small>
-          {original && (
+          {original && (!channels || !isSubscriptionFeed(original.type)) && (
             <Action tone="quiet" className="danger" icon="trash" onClick={confirmDelete}>
               {t('删除')}
             </Action>
           )}
-          <Action tone="primary" className="apply-entry" disabled={!!error} onClick={() => apply(change)}>
+          <Action tone="primary" className="apply-entry" disabled={!!error || Object.keys(errors).length > 0} onClick={applyEntry}>
             {t('应用更改')}
           </Action>
         </footer>
@@ -545,16 +676,60 @@ function GroupedList({
   }
 
   return (
-    <div className={classes('structured grouped-list', { 'friend-list': friends })} data-structured={name}>
+    <div ref={listElement} className={classes('structured grouped-list', { 'friend-list': friends, 'channel-list': channels })} data-structured={name}>
       <div className="structured-heading">
-        <span>{label}</span>
-        <span className="count">{groups.length}</span>
-        <Action aria-haspopup="dialog" icon="plus" onClick={() => openEntry(groups.length)}>
+        {channels ? <h2>{label}</h2> : <span>{label}</span>}
+        <span className="count">
+          {channels ? groups.filter(channel => channel.enabled !== false).length + ' / ' : ''}
+          {groups.length}
+        </span>
+        <Action tone={channels ? 'primary' : 'secondary'} aria-haspopup="dialog" icon="plus" onClick={() => openEntry(groups.length)}>
           {addGroup}
         </Action>
       </div>
-      {!groups.length && <p className="muted small">{t('暂未添加内容')}</p>}
+      {!groups.length && (
+        <p className="muted small">{t(channels ? '尚未添加自定义渠道。' : '暂未添加内容')}</p>
+      )}
+      {channels && subscription?.generated === false && (
+        <p className="muted small">{t('订阅源卡片暂时隐藏。请在下方「RSS 和 Atom 输出设置」中开启生成。')}</p>
+      )}
       {groups.map((group, groupIndex) => {
+        if (channels) {
+          const title = channelTitle(group);
+          const address = channelAddress(group);
+          const feed = isSubscriptionFeed(group.type);
+          const filenameStart = feed ? address.lastIndexOf('/') + 1 : 0;
+          return (
+            <div className="entry-line" data-hidden={group.enabled === false || undefined} key={groupIndex}>
+              <Action
+                tone="quiet"
+                className="entry-row"
+                data-edit-entry={name + '.' + groupIndex}
+                aria-haspopup="dialog"
+                aria-label={editGroup + ' ' + title}
+                onClick={() => openEntry(groupIndex)}
+              >
+                <ChoicePreview kind="icon" value={channelIcon(group)} />
+                <span className="entry-info">
+                  <strong>{title}</strong>
+                  <small title={address}>
+                    {feed && <span className="feed-directory">{address.slice(0, filenameStart)}</span>}
+                    {group.type === 'qrcode' ? t('二维码') : address.slice(filenameStart) || t('尚未生成此订阅源')}
+                  </small>
+                </span>
+                <Icon name="pen" size={16} />
+              </Action>
+              <SwitchField
+                name={name + '.' + groupIndex + '.enabled'}
+                label={t('在订阅页显示「{title}」', { title })}
+                className="channel-visibility"
+                checked={group.enabled !== false}
+                onChange={enabled => toggleChannel(groupIndex, enabled)}
+              />
+              {moveButtons(groups, groupIndex, title)}
+            </div>
+          );
+        }
         const items = childrenOf(group);
         const groupTitle = entryTitle(group) || label + ' ' + (groupIndex + 1);
         return (

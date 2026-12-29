@@ -24,6 +24,7 @@ import { StudioError } from '../core/errors.js';
 import { requireWorkspaceConfirmation, type ReviewState } from '../shared/workspace-confirmation.js';
 import { nodeReviewSource, nodeWorkspaceReviews } from './review-store.js';
 import { fetchWorkspace } from '../platform/fetch-workspace.js';
+import { withWorkspaceLock } from '../platform/queue.js';
 
 function managed(path: string): boolean {
   try { validateRepositoryPath(path); return true; } catch { /* Try media paths next. */ }
@@ -125,6 +126,12 @@ export class GitWorkspaceRepository implements Repository {
       const staging = await mkdtemp(`${this.root}.clone-`);
       try {
         await git.clone({ fs, http: this.http, dir: staging, url: this.options.url, ref: this.options.branch, singleBranch: true, depth: 1, noTags: true, onAuth: this.auth });
+        const config = await lstat(join(staging, 'config.toml')).catch(error => {
+          if (error.code !== 'ENOENT') throw error;
+        });
+        if (!config?.isFile()) {
+          throw new StudioError(400, '此分支根目录缺少 config.toml。请选择博客源码分支，首次建站请使用桌面版或本地 Web 版。');
+        }
         // The destination is empty, and it remains untouched until the complete clone is ready.
         await rename(staging, this.root);
       } catch (error) {
@@ -305,7 +312,11 @@ export class GitWorkspaceRepository implements Repository {
   listForSummary() { return this.run(() => this.local.listForSummary()); }
   listContentForValidation() { return this.run(() => this.local.listContentForValidation()); }
   listMedia() { return this.run(() => this.local.listMedia()); }
-  readMedia(path: string) { return this.run(() => this.local.readMedia(path)); }
+  readMedia(path: string) {
+    // A gallery requests several images at once. Queue this process's readers
+    // instead of making every image poll the same on-disk lock every 25 ms.
+    return withWorkspaceLock(this.root, () => this.run(() => this.local.readMedia(path)));
+  }
   changeLocalPhoto(path: string, guard: WriteGuard, replacement?: Uint8Array) {
     return this.run(async () => {
       await this.mutable();

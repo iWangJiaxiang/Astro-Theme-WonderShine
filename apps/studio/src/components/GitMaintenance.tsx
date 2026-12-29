@@ -60,7 +60,7 @@ export default function GitMaintenance() {
 
   return (
     <section className="settings-page workspace-panel git-maintenance">
-      <TaskHeader title={t('本地 Git 瘦身')} scope={t('工具与帮助')} />
+      <TaskHeader title={t('本地 Git 瘦身')} scope={t('站点管理')} />
       <Glass intensity="strong" className="workspace-sync-card">
         <h2>{t('仅保留最新提交')}</h2>
         <p>{t('清理这台设备上的旧 Git 对象。工作区文件、草稿和远端仓库不变。')}</p>

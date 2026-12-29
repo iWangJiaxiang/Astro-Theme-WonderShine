@@ -4,6 +4,7 @@ import { resolve, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { parseEnv } from 'node:util';
 import { parse } from 'smol-toml';
+import { checkNewSiteDirectory, siteNeedsSetup } from '../server/site-setup.js';
 import { inspectConfig } from '../server/config.js';
 import { LocalRepository } from '../server/repository.js';
 import { hashPassword } from '../server/password.js';
@@ -47,7 +48,7 @@ export async function localSiteProblem(root: string): Promise<string | null> {
   return null;
 }
 export interface SetupInput {
-  origin: string; siteRoot?: string; username: string; password: string;
+  origin: string; siteRoot?: string; initializeSite?: boolean; username: string; password: string;
   git?: { url: string; branch: string; username: string; token: string };
 }
 export async function makeSetupEnvironment(input: SetupInput): Promise<Record<string, string>> {
@@ -63,7 +64,10 @@ export async function makeSetupEnvironment(input: SetupInput): Promise<Record<st
     STUDIO_GIT_USERNAME: input.git.username, STUDIO_GIT_TOKEN: input.git.token,
     STUDIO_GIT_AUTHOR: 'Creator Studio', STUDIO_GIT_EMAIL: 'studio@localhost',
   });
-  else env.STUDIO_SITE_ROOT = resolve(input.siteRoot || '..');
+  else {
+    env.STUDIO_SITE_ROOT = resolve(input.siteRoot || '..');
+    if (input.initializeSite) env.STUDIO_INIT_SITE = '1';
+  }
   inspectConfig(env);
   return env;
 }
@@ -95,6 +99,18 @@ export async function diagnose(env: NodeJS.ProcessEnv, connect = false): Promise
   }
   if (parsed.repository.mode === 'local') {
     const root = (parsed.repository as LocalRepository).root;
+    if (parsed.config.allowSiteSetup) {
+      try {
+        if (await siteNeedsSetup(root)) {
+          await checkNewSiteDirectory(root);
+          add('pass', 'Sign in to Studio to create the blog in the selected folder.', '目录已就绪，登录 Studio 后即可创建博客。');
+          return items;
+        }
+      } catch {
+        add('fail', 'Choose a writable empty folder for STUDIO_SITE_ROOT.', '请将 STUDIO_SITE_ROOT 指向可写的空文件夹。');
+        return items;
+      }
+    }
     const problem = await localSiteProblem(root);
     if (problem) add('fail', `${problem} is missing, invalid or unreadable. Set STUDIO_SITE_ROOT to the site root.`, `${problem} 缺失、格式无效或无法读取。请将 STUDIO_SITE_ROOT 指向站点根目录。`);
     else add('pass', 'config.toml, data.toml and content/ are readable.', 'config.toml、data.toml 和 content/ 可读取。');

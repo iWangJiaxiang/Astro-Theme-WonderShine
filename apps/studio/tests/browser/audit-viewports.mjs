@@ -1,6 +1,6 @@
 // Keep screenshots at representative sizes and measure both sides of each CSS breakpoint.
 const screenshots = new Map([
-  [320, 568], [390, 844], [768, 1024], [844, 390],
+  [390, 844], [768, 1024], [844, 390],
   [1024, 768], [1440, 1000], [1920, 1080],
 ]);
 

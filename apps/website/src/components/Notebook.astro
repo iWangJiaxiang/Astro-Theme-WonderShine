@@ -2,16 +2,16 @@
 import { docsRoot } from '../../../public-sites.mjs';
 import Icon from './Icon.astro';
 
-const thread = 'RSS 订阅也依赖稳定的地址。';
-const title = '链接的寿命';
-const story = '文章一旦被引用，网址就成了别人文章的一部分。即使标题改了，原来的链接也应该有效。';
+const thread = '如果系统开启了「减少动态效果」，首页会默认暂停动画，读者仍然可以手动播放。';
+const title = '首页的海岸动画';
+const story = '官网首页的海岸和纸飞机都是用 SVG 绘制的。页面会根据标题的位置和屏幕宽度计算飞行路线，让纸飞机从下划线的末端飞向灯塔。';
 const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
 ---
 <section id="playground" aria-labelledby="try">
   <div class="frame trial-grid">
     <div class="composer">
       <h2 class="section-title" id="try">文章与动态</h2>
-      <p class="lede">每条动态都有独立的网址。文章末尾会自动列出引用它的公开动态。</p>
+      <p class="lede">文章和动态各有独立的网址。动态引用文章后，读者可以从动态打开<a href="#journal" data-read>原文</a>，也能在文章末尾看到这条动态。</p>
       <form id="writer" autocomplete="off" novalidate hidden>
         <div class="row writing-label">
           <label for="thread-body"><Icon name="edit" /> 动态正文</label>
@@ -47,12 +47,12 @@ const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
         </div>
       </form>
       <p class="note">
-        <span id="privacy" hidden>内容不会上传，刷新后清空。</span>
-        <a href={docsRoot + 'studio-first-thread/'} target="_blank" rel="noopener">动态与引用 <Icon name="external" /></a>
+        <span id="privacy" hidden>试写内容不会上传，刷新页面后会清空。</span>
+        <a href={docsRoot + 'studio-first-thread/'} target="_blank" rel="noopener">如何引用文章 <Icon name="external" /></a>
       </p>
       <p class="note result">
         <span role="status" id="feedback"></span>
-        <a href={importGuide} id="import-help" hidden target="_blank" rel="noopener">导入博客 <Icon name="arrow" /></a>
+        <a href={importGuide} id="import-help" hidden target="_blank" rel="noopener">导入草稿指南 <Icon name="arrow" /></a>
       </p>
     </div>
 
@@ -108,13 +108,23 @@ const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
       </div>
       <p class="note result">
         <span id="reader-feedback" role="status"></span>
-        <a href={importGuide} hidden target="_blank" rel="noopener">导入博客 <Icon name="arrow" /></a>
+        <a href={importGuide} hidden target="_blank" rel="noopener">导入草稿指南 <Icon name="arrow" /></a>
       </p>
     </section>
     <svg id="delivery" aria-hidden="true" viewBox="-44 -29 96 58">
       <use href="#airframe" />
     </svg>
   </div>
+  <svg class="horizon" aria-hidden="true" viewBox="0 0 1600 245" preserveAspectRatio="xMidYMax slice">
+    <g transform="translate(0 -578)">
+      <ellipse cx="636" cy="682" rx="514" ry="164" fill="url(#horizon-light)" opacity=".58"/>
+      <use href="#sun" transform="translate(636 636) scale(.63)"/>
+      <use href="#bay"/>
+      <use href="#sail" transform="translate(-80 157) scale(.77)" fill="white" stroke="#426598"/>
+      <use href="#gull" transform="translate(362 657) rotate(-14) scale(.64)" fill="currentColor"/>
+      <use href="#gull" transform="translate(298 668) rotate(-8) scale(.48)" fill="currentColor"/>
+    </g>
+  </svg>
 </section>
 
 <script>
@@ -126,11 +136,11 @@ const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
 <style>
   #playground {
     --highlight: light-dark(#bcebee, #225067);
-    padding-block: clamp(80px, 8.4vw, 142px);
-    background:
-      radial-gradient(ellipse at 86% 80%, light-dark(#d6f4f5, #183857), transparent 57%),
-      linear-gradient(125deg, light-dark(#fffbf3, #141f3e), var(--paper) 55%);
-    overflow-x: clip;
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    background: linear-gradient(var(--wash), light-dark(#d5eeff, #172f54) 63%, light-dark(#9bd6ff, #455881) 89%);
+    padding-block: clamp(76px, 7.8vw, 138px) max(184px, 15.5vw);
   }
 
   .trial-grid {
@@ -474,9 +484,19 @@ const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
     z-index: 2;
   }
 
+  .horizon {
+    position: absolute;
+    inset: auto 0 -1px;
+    width: 100%;
+    max-width: none;
+    height: max(168px, 15.3vw);
+    color: light-dark(#285e8b, #f9f2ff);
+    overflow: visible;
+    z-index: -1;
+  }
   @media (max-width: 860px) {
     #playground {
-      padding-block: 64px;
+      padding-top: 64px;
     }
 
     .trial-grid {
@@ -507,8 +527,10 @@ const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
 
   @media (max-width: 520px) {
     #playground {
-      padding-block: 53px 62px;
+      padding-block: 53px 124px;
     }
+
+    .horizon { width: 760px; height: 116px; left: -56px; }
 
     .tools {
       margin-top: 18px;

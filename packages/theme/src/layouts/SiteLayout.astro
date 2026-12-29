@@ -5,9 +5,12 @@ import ResponsiveImage from '../components/ResponsiveImage.astro';
 import Navigation from '../components/shell/Navigation.astro';
 import Footer from '../components/shell/Footer.astro';
 import Chrome from '../components/shell/Chrome.astro';
+import SubscriptionQrDialog from '../components/SubscriptionQrDialog.astro';
 import CommentBarrage from '../components/shell/CommentBarrage.astro';
 import RecentComments from '../components/shell/RecentComments.astro';
 import {hasCommentArea} from '../lib/comments';
+import campaignScript from '../scripts/campaign.js?raw';
+import { customAnalyticsScript } from '../lib/analytics';
 import {browserConfig} from '../components/shell/config';
 import {localizeConfig,localeHome,t} from '../lib/locale';
 import {discoveryFilenames,feedFilenames,siteFeedFilenames} from '../lib/feed-config';
@@ -24,6 +27,9 @@ import type {Site,Document} from '../lib/types';
 interface Props {site:Site;route?:Route;lang:string;title:string;description?:string;canonical?:string;feedBase?:string;document?:Document;pageType?:string;bodyClass?:string;}
 const {site,lang,title,document:doc,pageType='page',bodyClass=''}=Astro.props;
 const config=localizeConfig(site,lang), e=config.extra;
+const promotion = site.data.shortlinks;
+const aliases = promotion?.aliases ?? {};
+const customScript = customAnalyticsScript(site.config.extra.site.analytics?.custom, 'page');
 const showTwikoo = hasCommentArea(pageType, config, doc) && Boolean(e.comments.twikoo?.env_id);
 const showBarrage = showTwikoo && e.comments.barrage?.enable;
 const pathname = Astro.props.canonical || doc?.url || Astro.url.pathname;
@@ -60,6 +66,7 @@ if (pageType === 'threads' || pageType === 'taxonomy') {
   }
 }
 const hasCode = e.code.enable && renderedBodies.some(item => /<pre[\s>]/.test(item.html));
+const hasSubscriptionQr = renderedBodies.some(item => item.html.includes('rss-plan-qrcode'));
 const hasMath = e.lib?.katex && renderedBodies.some(hasMathMarkup);
 const hasToc=Boolean(e.other.toc_enable && isPost && doc?.toc.length);
 const activityList=['timeline','topic','topics','threads'].includes(pageType);
@@ -76,7 +83,12 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   <script>import '../scripts/navigation'; import '../scripts/code-tools';</script>
   <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="format-detection" content="telephone=no"/>
   <meta name="generator" content="Astro"/>
+  {(Object.values(aliases).some(Boolean) || customScript) && (
+    <script is:inline data-astro-rerun data-aliases={JSON.stringify(aliases)}
+      data-restore={promotion?.restore_url === true ? 'yes' : undefined} set:html={campaignScript} />
+  )}
   <title>{pageTitle}</title>
+  {customScript && <Fragment set:html={customScript} />}
   {abstractScript && <link rel="preload" as="script" href={abstractScript}/>}
   <meta name="description" content={description}/>
   {authors.map(name => <meta name="author" content={name}/>)}
@@ -178,6 +190,7 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
     {pageType!=='wechat'&&<Footer site={site} lang={lang} geoIndex={geoIndex}/>}
   </div>
   <Chrome showBarrage={showBarrage} site={site} lang={lang} pageType={pageType} document={doc}/>
+  {hasSubscriptionQr && <SubscriptionQrDialog site={site} lang={lang}/>}
   {e.tool.nav_music?.enable&&<div class="needEndHide" id="nav-music"><a id="nav-music-hoverTips" onclick="wjx.musicToggle()">{lang.startsWith('zh')?'播放音乐':'Play music'}</a><div id="console-music-bg"/><meting-js data-lazy transition:persist="nav-music-player" id={e.tool.nav_music.id} server={e.tool.nav_music.server} type="playlist" mutex="true" preload="none" theme="var(--wjx-main)" data-lrctype="0" order="random"/></div>}
   {e.tool.nav_music?.enable&&<script is:inline defer src="/js/nav-music.js"/>}
   {pageType==='music'&&<><script is:inline defer src="/libs/aplayer/APlayer.min.js"/><script is:inline defer src="/libs/aplayer/Meting2.min.js"/></>}
@@ -213,9 +226,6 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   {showBarrage && <CommentBarrage site={site} lang={lang}/>}
   <slot name="scripts"/>
   <RecentComments site={site} lang={lang}/>
-  {e.site.analytics?.umami?.enable&&<script is:inline type="module" src="/js/analytics.js" data-umami-src={e.site.analytics.umami.js} data-website-id={e.site.analytics.umami.id} data-host-url={e.site.analytics.umami.remote_url||undefined} data-domains={e.site.analytics.umami.domain||undefined}/>}
-  {e.site.analytics?.clarity?.enable&&<script is:inline define:vars={{clarityId:e.site.analytics.clarity.id}}>
-    (function(c,l,a,r,i){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};const s=l.createElement(r);s.async=true;s.src='https://www.clarity.ms/tag/'+i;l.head.appendChild(s)})(window,document,'clarity','script',clarityId);
-  </script>}
+  {customScript && <script is:inline type="module" src="/js/analytics.js" data-analytics-events/>}
 </body>
 </html>

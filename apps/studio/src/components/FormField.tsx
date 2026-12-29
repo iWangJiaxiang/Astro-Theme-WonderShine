@@ -14,11 +14,11 @@ import {
 import { isSection } from '../../shared/library';
 import { isBackupImageField, isImageField } from '../../shared/media';
 import type { Json } from '../../shared/types';
-import { formContext } from '../form-context';
+import { fieldValidation, formContext } from '../form-context';
 import { languageName, useTranslation } from '../i18n';
 import { emojiChoices, glyphs, iconChoices, symbolChoices } from '../icons';
 import { classes } from '../ui';
-import { useContext, useId, type ReactNode } from 'react';
+import { useContext, useId, useState, type ReactNode } from 'react';
 import DateTimeInput from './DateTimeInput';
 import ImageField from './ImageField';
 import SelectionField from './SelectionField';
@@ -28,6 +28,7 @@ type Props = {
   name: string;
   label: string;
   hint?: string;
+  placeholder?: string;
   kind?: string;
   disabled?: boolean;
   required?: boolean;
@@ -51,6 +52,12 @@ export default function FormField(props: Props) {
     return 'public';
   })();
   const text = String(props.value ?? '');
+  const validation = useContext(fieldValidation);
+  const [edited, setEdited] = useState(false);
+  const issue = validation?.errors[props.name];
+  // Inserting a message on blur can move a touch target between pointer down and click.
+  const error = issue && (text || edited || validation?.reveal) ? t(issue) : '';
+  const errorId = error ? 'error-' + props.name : undefined;
   const choiceOptions = (() => {
     if (props.name === 'default_language') {
       const codes = new Set([text, 'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'fr', 'de', 'es']);
@@ -90,13 +97,18 @@ export default function FormField(props: Props) {
       }).segment(text),
     ].find((item) => /\p{Extended_Pictographic}/u.test(item.segment))?.segment || '';
   function set(value: Json) {
-    if (!props.disabled) props.onChange?.(value);
+    if (props.disabled) return;
+    if (validation) setEdited(true);
+    props.onChange?.(value);
   }
   function chooseEmoji(value: string | string[]) {
     const next = String(value);
     set(emoji ? text.replace(emoji, next) : `${next}${text ? ' ' + text : ''}`);
   }
-  const friendAddress = props.name.endsWith('.url') && isFriendLink(props.name.slice(0, props.name.lastIndexOf('.')));
+  const unavailable = !error && isLinkField(props.name) && context?.linkUnavailable?.(text);
+  const warningId = unavailable ? 'warning-' + props.name : undefined;
+  const optionalPagePicker = props.name.endsWith('.url') &&
+    (isFriendLink(props.name.slice(0, props.name.lastIndexOf('.'))) || props.name.startsWith('extra.subscribe.channels.'));
   const sitePicker = isLinkField(props.name) && context ? (
     <SelectionField
       value={text}
@@ -123,6 +135,8 @@ export default function FormField(props: Props) {
       name={props.name}
       label={label}
       options={choiceOptions}
+      allowCustomValues={props.name !== 'post.today_recommend.post_path'}
+      error={issue && t(issue)}
       createOption={
         props.name === 'default_language'
           ? async (value: string) => {
@@ -343,8 +357,11 @@ export default function FormField(props: Props) {
         <textarea
           id={`field-${props.name}`}
           name={props.name}
+          placeholder={props.placeholder}
           value={text}
           disabled={props.disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={errorId || warningId}
           rows={3}
           onInput={($event) => {
             set(($event.target as HTMLTextAreaElement).value);
@@ -354,6 +371,7 @@ export default function FormField(props: Props) {
         <input
           id={`field-${props.name}`}
           name={props.name}
+          placeholder={props.placeholder}
           type={
             props.kind === 'number' || typeof props.value === 'number'
               ? 'number'
@@ -363,6 +381,8 @@ export default function FormField(props: Props) {
           }
           value={text}
           disabled={props.disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={errorId || warningId}
           step={props.kind === 'number' || typeof props.value === 'number' ? 'any' : undefined}
           onInput={($event) => {
             set(
@@ -373,7 +393,9 @@ export default function FormField(props: Props) {
           }}
         />
       )}
-      {sitePicker && friendAddress ? (
+      {error && <small className="danger" id={errorId} role="alert">{error}</small>}
+      {unavailable && <small role="status" id={warningId}>{t('此地址对应的内容当前不公开。请在发布前核对链接。')}</small>}
+      {sitePicker && optionalPagePicker ? (
         <details className="advanced-field">
           <ContentGroupSummary chevron>{t('选择站内页面')}</ContentGroupSummary>
           {sitePicker}

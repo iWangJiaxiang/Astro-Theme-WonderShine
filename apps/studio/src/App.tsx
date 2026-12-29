@@ -1,4 +1,3 @@
-import { transitionPage } from './components/ViewTransition';
 import { Action } from './components/design/Controls';
 import { listenForMobileBack } from './mobile-back';
 import { MediaCleanup } from './features/MediaCleanup';
@@ -27,6 +26,9 @@ import {
   MediaLibrary,
   Modal,
   NavigationBar,
+  NewSiteForm,
+  StudioResources,
+  TaskHeader,
   PageBackButton,
   QuickSync,
   SettingsView,
@@ -36,17 +38,27 @@ import {
   ThreadDetail,
   ViewTransition,
 } from './components';
-import { navigation, primaryNavigation, studioMenuGroups } from './components/design/navigation';
+import {
+  deploymentSection,
+  menuRoot,
+  navigation,
+  primaryNavigation,
+  promotionTrackingSection,
+  studioMenuGroups,
+  type MenuSection,
+} from './components/design/navigation';
 import { NavigationGitSync, NavigationRefresh, PageActionHost, RefreshHost, type GitSyncAction } from './navigation-refresh';
 import { LegacyRecovery } from '../platform/LegacyRecovery';
 import { scopeThreadDrafts } from './thread-session';
-import { configureSaving, saveContext } from './save-preferences';
+import { configureSaving, documentOwner, saveContext } from './save-preferences';
+import { pendingSiteAddress, type SiteSetup } from '../shared/site-setup';
 import type { SaveCapabilities } from '../shared/save';
 import { WorkspacePanel } from '../platform/WorkspacePanel';
 import '../platform/native.css';
 import { useState, useRef, useEffect, useEffectEvent, useLayoutEffect, useCallback, Fragment } from 'react';
 import { installNavigationSwipe } from './navigation-swipe';
 import { navigationPosition } from './navigation-position';
+import { PageSections } from './page-sections';
 import { media, useMediaState } from './media-store';
 import { subscribeWorkspaceChanged } from './workspace-events';
 import { locale, t, type Message } from './i18n';
@@ -72,6 +84,10 @@ import { newArticlePath } from './content-model';
 import { collectionRoot, isLibraryItem, isSection } from '../shared/library';
 type Props = {
   workspaceSwitcher?: boolean;
+  createdSite?: boolean;
+  blogFolder?: string;
+  remote?: string;
+  onReconnect?(address?: string): Promise<void>;
   updateControls?: import('react').ReactNode;
 };
 function App(props: Props) {
@@ -98,6 +114,7 @@ function App(props: Props) {
   const [navigationGit, setNavigationGit] = useState<GitSyncAction | null>(null);
   const [pageActionHost, setPageActionHost] = useState<HTMLDivElement | null>(null);
   const [refreshHost, setRefreshHost] = useState<HTMLSpanElement | null>(null);
+  const [publishHost, setPublishHost] = useState<HTMLSpanElement | null>(null);
   type EditorView = {
     editorId?: string;
     flush: () => void;
@@ -105,6 +122,7 @@ function App(props: Props) {
     save?: () => Promise<boolean>;
     finishLocalDraft?: (discard: boolean) => Promise<boolean>;
     hasUnsavedSettings?: () => boolean;
+    unsavedPageSection?: () => string;
     forget?: () => void;
     refresh?: () => void;
     refreshing?: () => boolean;
@@ -118,7 +136,10 @@ function App(props: Props) {
   const [checking, setChecking] = useState(true),
     [data, setData] = useState<Bootstrap | null>(null),
     [error, setError] = useState<Message>(''),
-    [view, setView] = useState('home');
+    [view, setView] = useState(props.createdSite ? 'help' : 'home');
+  const [setup, setSetup] = useState<{ directory: string; identity: number }>();
+  const newSiteDirectory = setup?.identity === identityEpoch.value ? setup.directory : '';
+  const [createdSite, setCreatedSite] = useState(!!props.createdSite);
   // A new login or transport must establish its own draft scope. Refreshing
   // credentials for the same identity must keep the current editor mounted.
   const [savingSession, setSavingSession] = useState<{ identity: number; transport: number }>();
@@ -169,10 +190,13 @@ function App(props: Props) {
         if (active !== focused && active !== window.document.body) return;
         const selector = media.matches
           ? '.mobile-menu'
-          : sidebarHidden ? '.sidebar-toggle' : '.sidebar nav button[aria-current="page"], .sidebar nav button';
-        const targets = [...window.document.querySelectorAll<HTMLButtonElement>(selector)];
-        const target = targets.find((node) => node.hasAttribute('aria-current')) || targets[0];
-        if (target && !target.closest('[inert]') && target.getClientRects().length) target.focus();
+          : sidebarHidden ? '.sidebar-toggle' : '.sidebar nav button, .sidebar [data-submenu], .sidebar .ws-search input';
+        const targets = [...window.document.querySelectorAll<HTMLElement>(selector)]
+          .filter(node => !node.closest('[inert]') && node.getClientRects().length);
+        const target = targets.find(node => node.hasAttribute('aria-current'))
+          ?? targets.find(node => node.matches('button'))
+          ?? targets[0];
+        target?.focus();
       });
     };
     media.addEventListener('change', resize);
@@ -183,13 +207,15 @@ function App(props: Props) {
   }, [navigationSize, sidebarHidden]);
   useLayoutEffect(() => {
     if (mobileNavigation || sidebarHidden) return;
-    const menu = window.document.querySelector<HTMLElement>('#studio-navigation .sidebar-navigation');
-    const selected = menu?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!menu || !selected) return;
+    const menu = window.document.querySelector<HTMLElement>('#studio-navigation .menu-lists');
+    if (!menu) return;
 
     // Dashboard shortcuts, search and history can all enter a route off screen.
     // Only move the menu. The route owns the document scroll position.
     const observer = new ResizeObserver(() => {
+      // Selecting a search result replaces it with the route inside its submenu.
+      const selected = menu.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!selected) return;
       const bounds = menu.getBoundingClientRect();
       const item = selected.getBoundingClientRect();
       if (!item.height) return;
@@ -217,6 +243,7 @@ function App(props: Props) {
     parentFolder: () => PageBackAction | null;
   } | null>(null);
   const [localBack, setLocalBack] = useState<PageBackAction | null>(null);
+  const [moreMenu, setMoreMenu] = useState(menuRoot);
   const [collectionFolder, setCollectionFolder] = useState(collectionRoot);
   const [loadingArticles, setLoadingArticles] = useState(false),
     [articlesReady, setArticlesReady] = useState(false),
@@ -241,7 +268,7 @@ function App(props: Props) {
     workspaceRequest: 0,
     workspaceRefreshPending: false,
   }).current;
-  const dashboardArticles = (() => {
+  function recentDashboardArticles() {
     const rows = dashboardArticlesForLanguage(
       dashboardRows,
       data?.contentLanguages,
@@ -250,7 +277,7 @@ function App(props: Props) {
     const identity = session.value?.identity;
     const backups = new Set<string>();
     if (identity && !showingPreview) {
-      const prefix = `studio-draft:${identity.method}:${identity.id}:`;
+      const prefix = 'studio-draft:' + documentOwner(identity) + ':';
       try {
         for (const key of Object.keys(localStorage)) {
           if (key.startsWith(prefix)) backups.add(key.slice(prefix.length));
@@ -265,7 +292,7 @@ function App(props: Props) {
         (a, b) => Number(backups.has(b.path)) - Number(backups.has(a.path)) || timestamp(b) - timestamp(a),
       )
       .slice(0, 5);
-  })();
+  }
   function countContent(kind: string) {
     return dashboardRows.filter(
       (item) => item.kind === kind && isLibraryItem(item) && (kind !== 'collection' || isSection(item)),
@@ -285,6 +312,7 @@ function App(props: Props) {
   const siteUrl = (() => {
     try {
       const url = new URL(String(data?.site.base_url));
+      if (url.origin === pendingSiteAddress) return null;
       return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
     } catch {
       return null;
@@ -296,8 +324,15 @@ function App(props: Props) {
     const isCurrent = () => current === requests.generation && request === requests.bootstrapRequest;
     setLoadingSite(true);
     try {
-      const result = await (combined ?? api<Bootstrap>('/bootstrap' + (refresh ? '?refresh=1' : '')));
+      const result = await (combined ?? api<Bootstrap | { newSiteDirectory: string }>(
+        '/bootstrap' + (refresh ? '?refresh=1' : ''),
+      ));
       if (!isCurrent()) return;
+      if ('newSiteDirectory' in result) {
+        setSetup({ directory: result.newSiteDirectory, identity: identityEpoch.value });
+        return;
+      }
+      setSetup(undefined);
       configureClientAi(result.saveScope, !!props.workspaceSwitcher);
       configureSaving(
         `${session.value?.identity.id}:${result.saveScope}`,
@@ -398,6 +433,21 @@ function App(props: Props) {
         requests.workspaceRefreshPending = false;
     }
   }
+  async function createBlog(site: SiteSetup) {
+    const owner = session.value;
+    if (!owner || pendingMutations.value || !newSiteDirectory) return;
+    setError('');
+    try {
+      await api('/site/initialize', 'POST', site);
+      if (owner !== session.value) return;
+      setSetup(undefined);
+      setCreatedSite(true);
+      setView('help');
+      await refreshWorkspace();
+    } catch (reason) {
+      if (owner === session.value) setError(errorMessage(reason));
+    }
+  }
   async function reloadWorkspace() {
     if (loadingSite || loadingArticles) return;
     await refreshWorkspace();
@@ -444,6 +494,8 @@ function App(props: Props) {
       setError('');
       await loadDashboard();
     } else {
+      setSetup(undefined);
+      setCreatedSite(false);
       setLoadingArticles(false);
       setLoadingSite(false);
       setDocument(null);
@@ -509,11 +561,19 @@ function App(props: Props) {
       const sameDocument = currentEditor?.editorId && currentEditor.editorId === activeEditor?.editorId;
       if (activeEditor !== currentEditor && !sameDocument) return;
       if (canLeaveNow()) continueNavigation();
-    });
+    }, currentEditor?.unsavedPageSection?.());
   }
   const [viewportPosition] = useState(navigationPosition);
+  const firstGuideReady = createdSite && !checking && !!data;
+  useLayoutEffect(() => {
+    // Web and native setup enter the guide without going through navigate().
+    // Wait for the site's save scope so the focused heading survives the remount.
+    if (firstGuideReady) viewportPosition.enter(positionKey('help', null));
+  }, [firstGuideReady, viewportPosition]);
+  const [pageSections, setPageSections] = useState(() => new Map<string, string>());
   type Destination = {
     view: string;
+    sections?: Map<string, string>;
     folderTitle?: string;
     doc: {
       path: string;
@@ -526,19 +586,23 @@ function App(props: Props) {
       subscribeSession(() => {
         viewportPosition.clear();
         previous.current = [];
+        setPageSections(new Map());
+        setMoreMenu(menuRoot);
       }),
     [],
   );
   const canSwipeBack = () => !!backAction;
-  function rememberDestination(nextKey: string) {
+  function rememberDestination(nextKey: string, openingMenu = false) {
     const key = positionKey();
     viewportPosition.remember(key);
     if (key === nextKey) return;
     const last = previous.current.at(-1);
-    if (last && positionKey(last.view, last.doc) === nextKey) {
+    if (!openingMenu && last && positionKey(last.view, last.doc) === nextKey) {
       previous.current.pop();
+      setPageSections(last.sections ?? new Map());
       return;
     }
+    setPageSections(new Map());
     // Draft contents belong to the editor's recovery store, never navigation.
     const doc = document;
     if (doc?.initial) return;
@@ -546,6 +610,7 @@ function App(props: Props) {
       ...previous.current.slice(-31),
       {
         view: view,
+        sections: pageSections,
         doc: doc && {
           path: doc.path,
           mode: doc.mode,
@@ -582,8 +647,15 @@ function App(props: Props) {
           doc: null,
         };
   }
+  const insideMore = view === 'more' && Boolean(moreMenu.query || moreMenu.group);
   const backAction = (() => {
     if (localBack) return localBack;
+    if (insideMore) {
+      return {
+        label: t(moreMenu.query && moreMenu.group ? moreMenu.group : '更多'),
+        onClick: () => setMoreMenu(moreMenu.query ? { ...moreMenu, query: '' } : menuRoot),
+      };
+    }
     if (!document && view === 'collection') {
       const folder = libraryView?.parentFolder?.();
       if (folder)
@@ -603,7 +675,9 @@ function App(props: Props) {
     );
   })();
   const headerBackAction = (() => {
-    if (!localBack && !document && tabs.some((tab) => tab.id === view)) return null;
+    const source = previous.current.at(-1);
+    if (view === 'more' && source && (source.doc || !tabs.some(tab => tab.id === source.view))) return backAction;
+    if (!localBack && !insideMore && !document && tabs.some((tab) => tab.id === view)) return null;
     return backAction;
   })();
   function restoreParent(destination: Destination) {
@@ -611,13 +685,12 @@ function App(props: Props) {
     const last = previous.current.at(-1);
     if (last && positionKey(last.view, last.doc) === positionKey(destination.view, destination.doc))
       previous.current.pop();
-    transitionPage(() => {
-      setDocument(destination.doc);
-      setView(destination.view);
-      dirty.current = false;
-      viewportPosition.enter(positionKey(destination.view, destination.doc), true);
-      if (!destination.doc && destination.view === 'home') void loadArticles();
-    });
+    setPageSections(destination.sections ?? new Map());
+    setDocument(destination.doc);
+    setView(destination.view);
+    dirty.current = false;
+    viewportPosition.enter(positionKey(destination.view, destination.doc), true);
+    if (!destination.doc && destination.view === 'home') void loadArticles();
   }
   const handleBack = useEffectEvent(() => {
     if (reauthentication.value) return true;
@@ -653,16 +726,28 @@ function App(props: Props) {
       viewportPosition.dispose();
     };
   }, [viewportPosition]);
+
+  let settingsDestination = 'social';
+  if (view === 'promotion') settingsDestination = 'analytics';
+  if (view === 'analytics') settingsDestination = 'promotion';
+  const canOpenRelatedSettings = data?.groups.some(group => group.id === settingsDestination);
+
   function navigationGroups(more: boolean) {
     return (
       <div className={more ? 'more-groups' : 'sidebar-navigation'}>
-        <StudioMenu current={view} groups={studioMenuGroups(data)} more={more} onNavigate={navigate} />
+        <StudioMenu
+          current={view}
+          groups={studioMenuGroups(data)}
+          more={more ? { position: moreMenu, onChange: setMoreMenu } : undefined}
+          onNavigate={(destination, section) => navigate(destination, false, '', section)}
+        />
         {loadingSite && !data && <LoadingState label="正在加载站点…" layout="menu" />}
       </div>
     );
   }
   function accountControls(more = false) {
     const identity = session.value!.identity;
+    const role = t(identity.method === 'oidc' ? 'OIDC 管理员' : '站点管理员');
     return (
       <Fragment>
         <LegacyRecovery />
@@ -674,8 +759,8 @@ function App(props: Props) {
             </div>
           )}
           <div>
-            <strong>{identity.name}</strong>
-            <small>{t(identity.method === 'oidc' ? 'OIDC 管理员' : '站点管理员')}</small>
+            <strong title={identity.name}>{identity.name}</strong>
+            <small title={role}>{role}</small>
           </div>
           <button
             type="button"
@@ -694,20 +779,32 @@ function App(props: Props) {
     return doc ? `document:${doc.path}:${doc.mode}` : `view:${section}`;
   }
   const [createOnEntry, setCreateOnEntry] = useState(false);
-  function navigate(next: string, create = false) {
+  const settingsFocus = useRef('');
+  function navigate(next: string, create = false, field = '', section?: MenuSection) {
+    // A search within the current form can change sections without discarding edits.
+    const switchesForm = section?.key.startsWith('template:') && (pageSections.get(section.key) ?? view) !== section.id;
+    if (next === view && !document && !switchesForm && !create && !field && (section || dirty.current)) {
+      if (section) setPageSections(new Map(pageSections).set(section.key, section.id));
+      viewportPosition.enter(positionKey(next, null), false);
+      return;
+    }
     leave(() => {
-      transitionPage(() => {
-        setCreateOnEntry(create);
-        const returning =
-          (!!document && next === view) || (next === 'more' && previous.current.at(-1)?.view === 'more');
-        rememberDestination(positionKey(next, null));
-        if (next === 'home') previous.current = [];
-        setDocument(null);
-        dirty.current = false;
-        setView(next);
-        viewportPosition.enter(positionKey(next, null), returning);
-        if (next === 'home') void loadArticles();
-      });
+      setCreatedSite(false);
+      settingsFocus.current = field;
+      setCreateOnEntry(create);
+      // Opening the dock from a detail must leave a way back to the same object.
+      const openingMenu = next === 'more' && !!(document || localBack);
+      const returning = (!!document && next === view) ||
+        (next === 'more' && !openingMenu && previous.current.at(-1)?.view === 'more');
+      if (next === 'more' && !returning) setMoreMenu(menuRoot);
+      rememberDestination(positionKey(next, null), openingMenu);
+      if (section) setPageSections(new Map([[section.key, section.id]]));
+      if (next === 'home') previous.current = [];
+      setDocument(null);
+      dirty.current = false;
+      setView(next);
+      viewportPosition.enter(positionKey(next, null), returning);
+      if (next === 'home') void loadArticles();
     });
   }
 
@@ -718,15 +815,13 @@ function App(props: Props) {
     initialBody?: string,
   ) {
     leave(() => {
-      transitionPage(() => {
-        const nextView = view === 'home' ? 'article' : view;
-        const destination = positionKey(nextView, { path, mode });
-        rememberDestination(destination);
-        setDocument({ path, initial, initialBody, mode });
-        dirty.current = false;
-        setView(nextView);
-        viewportPosition.enter(destination);
-      });
+      const nextView = view === 'home' || view === 'help' ? 'article' : view;
+      const destination = positionKey(nextView, { path, mode });
+      rememberDestination(destination);
+      setDocument({ path, initial, initialBody, mode });
+      dirty.current = false;
+      setView(nextView);
+      viewportPosition.enter(destination);
     });
   }
 
@@ -883,14 +978,6 @@ function App(props: Props) {
       </span>
     );
   }
-  function publishAction() {
-    return data?.workspace && data.workspaceCanSync !== false && !reauthentication.value ? (
-      <HeaderPublish
-        key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.saveScope])}
-        disabled={pendingMutations.value > 0 || media.uploading}
-      />
-    ) : null;
-  }
   function workspaceActions() {
     return (
       <>
@@ -902,7 +989,7 @@ function App(props: Props) {
           </span>
         ) : null}
         {!mobilePublish && visitSite()}
-        {publishAction()}
+        <span className="nav-publish-slot" ref={setPublishHost} />
       </>
     );
   }
@@ -937,6 +1024,29 @@ function App(props: Props) {
         <LoadingState label="正在打开创作中心…" layout="launch" />
       ) : !session.value ? (
         <LoginView />
+      ) : newSiteDirectory ? (
+        <main className="native-connect" inert={reauthentication.value}>
+          <Glass asChild>
+            <section className="connection-card">
+              <div className="row">
+                <BrandMark />
+                <LanguageSwitcher />
+              </div>
+              <TaskHeader title={t('新建博客')} scope={t('奇光Studio')}>
+                <Action tone="quiet" onClick={logout} disabled={!!pendingWrites}>{t('退出登录')}</Action>
+              </TaskHeader>
+              {error && (
+                <ErrorNotice source="NewSiteForm" message={error}>
+                  <Action tone="quiet" disabled={!!pendingWrites || loadingSite} onClick={reloadWorkspace}>
+                    {t('重新检查目录')}
+                  </Action>
+                </ErrorNotice>
+              )}
+              <NewSiteForm directory={newSiteDirectory} busy={!!pendingWrites} onCreate={createBlog} />
+              <StudioResources />
+            </section>
+          </Glass>
+        </main>
       ) : (
         <NavigationGitSync.Provider value={navigationGit}>
           <PageActionHost.Provider value={pageActionHost}>
@@ -972,12 +1082,19 @@ function App(props: Props) {
                   onManage={() => navigate('workspace')}
                 />
               ) : null}
+              {data?.workspace && data.workspaceCanSync !== false && !reauthentication.value && (
+                <HeaderPublish
+                  key={JSON.stringify([identityEpoch.value, apiTransportGeneration.value, data.saveScope])}
+                  host={publishHost}
+                  disabled={pendingMutations.value > 0 || media.uploading}
+                />
+              )}
               <Glass asChild>
                 <aside id="studio-navigation" hidden={mobileNavigation || sidebarHidden} className="sidebar">
                   <div className="brand">
                     <BrandMark />
                     <div>
-                      {'Wonder Shine'}
+                      {t('奇光Studio')}
                       <small>{t('创作中心')}</small>
                     </div>
                   </div>
@@ -1027,7 +1144,8 @@ function App(props: Props) {
                   items={tabs}
                   current={view}
                   onNavigate={destination => {
-                    if (destination === view && !document) window.scrollTo(0, 0);
+                    if (destination === view && insideMore) backAction?.onClick();
+                    else if (destination === view && !document) window.scrollTo(0, 0);
                     else navigate(destination);
                   }}
                 />
@@ -1047,178 +1165,201 @@ function App(props: Props) {
                     </ErrorNotice>
                   ) : null}
                   <RefreshHost.Provider value={refreshHost}>
-                    <ViewTransition
-                      viewId={document?.editorKey ?? document?.path ?? (view === 'collection' ? collectionFolder : view)}
-                      mode={document?.mode ?? 'section'}
-                    >
-                      {waitingForOwner ? (
-                        loadingSite && <LoadingState label="正在加载站点…" layout="text" />
-                      ) : document?.mode === 'detail' ? (
-                        <ThreadDetail
-                          ref={attachEditor}
-                          key={`detail:${document.path}`}
-                          path={document.path}
-                          siteUrl={siteUrl || undefined}
-                          onEdit={edit}
-                          onOpen={open}
-                          onDeleted={removed}
-                        />
-                      ) : document ? (
-                        <DocumentEditor
-                          ref={attachEditor}
-                          key={`edit:${document.editorKey ?? document.path}`}
-                          path={document.path}
-                          initial={document.initial}
-                          initialBody={document.initialBody}
-                          onOpen={edit}
-                          onDirty={($event) => {
-                            dirty.current = $event;
-                          }}
-                          onSaved={saved}
-                          onDeleted={removed}
-                          onExit={() => navigate('home')}
-                        />
-                      ) : view === 'more' ? (
-                        <section className="more-page">
-                          {navigationGroups(true)}
-                          {accountControls(true)}
-                        </section>
-                      ) : view === 'home' ? (
-                        <Dashboard
-                          key={threadOwner}
-                          identity={threadOwner}
-                          deferComposer={hasGitDashboard}
-                          recent={dashboardArticles}
-                          timeZone={data?.contentLanguages?.timezone}
-                          counts={Object.fromEntries(
-                            ['article', 'thread', 'collection', 'page'].map((kind) => [
-                              kind,
-                              countContent(kind),
-                            ]),
-                          )}
-                          loading={loadingArticles}
-                          ready={articlesReady}
-                          cached={showingPreview}
-                          mobile={mobileNavigation}
-                          blocked={reauthentication.value || !savingReady}
-                          onNavigate={navigate}
-                          onCreate={(kind) => {
-                            if (kind === 'article') {
-                              open(newArticlePath, { draft: true });
-                            } else navigate(kind, true);
-                          }}
-                          onOpen={open}
-                          guide={
-                            data && (
-                              <GettingStarted
-                                identityKey={`${session.value.identity.method}:${session.value.identity.id}`}
-                                mode={data.mode}
-                                workspace={data.workspace}
-                                onNavigate={navigate}
-                              />
-                            )
-                          }
-                        >
-                          {savingReady && <ThreadComposer
+                    <PageSections.Provider value={pageSections}>
+                      <ViewTransition
+                        viewId={document?.editorKey ?? document?.path ?? (view === 'collection' ? collectionFolder : view)}
+                        mode={document?.mode ?? 'section'}
+                      >
+                        {waitingForOwner ? (
+                          loadingSite && <LoadingState label="正在加载站点…" layout="text" />
+                        ) : document?.mode === 'detail' ? (
+                          <ThreadDetail
                             ref={attachEditor}
+                            key={`detail:${document.path}`}
+                            path={document.path}
+                            siteUrl={siteUrl || undefined}
+                            onEdit={edit}
+                            onOpen={open}
+                            onDeleted={removed}
+                          />
+                        ) : document ? (
+                          <DocumentEditor
+                            ref={attachEditor}
+                            key={`edit:${document.editorKey ?? document.path}`}
+                            path={document.path}
+                            initial={document.initial}
+                            initialBody={document.initialBody}
+                            onOpen={edit}
+                            onDirty={($event) => {
+                              dirty.current = $event;
+                            }}
+                            onSaved={saved}
+                            onDeleted={removed}
+                            onExit={() => navigate('home')}
+                          />
+                        ) : view === 'more' ? (
+                          <section className="more-page">
+                            {navigationGroups(true)}
+                            {accountControls(true)}
+                          </section>
+                        ) : view === 'home' ? (
+                          <Dashboard
+                            key={threadOwner}
+                            identity={threadOwner}
+                            deferComposer={hasGitDashboard || props.workspaceSwitcher}
+                            recent={recentDashboardArticles()}
+                            multilingual={(data?.contentLanguages?.languages.length ?? 0) > 1}
+                            timeZone={data?.contentLanguages?.timezone}
+                            counts={Object.fromEntries(
+                              ['article', 'thread', 'collection', 'page'].map((kind) => [
+                                kind,
+                                countContent(kind),
+                              ]),
+                            )}
+                            loading={loadingArticles}
+                            ready={articlesReady}
+                            cached={showingPreview}
+                            mobile={mobileNavigation}
+                            blocked={reauthentication.value || !savingReady}
+                            onNavigate={navigate}
+                            onCreate={(kind) => {
+                              if (kind === 'article') {
+                                open(newArticlePath, { draft: true });
+                              } else navigate(kind, true);
+                            }}
+                            onOpen={open}
+                            guide={
+                              data && (
+                                <GettingStarted
+                                  identityKey={`${session.value.identity.method}:${session.value.identity.id}`}
+                                  siteAddress={String(data.site.base_url || '')}
+                                  saveScope={data.saveScope}
+                                  blogFolder={props.blogFolder}
+                                  canSync={data.workspaceCanSync}
+                                  onNewArticle={() => open(newArticlePath, { draft: true })}
+                                  mode={data.mode}
+                                  workspace={data.workspace}
+                                  onNavigate={id => navigate(id, false, '', id === 'help' ? deploymentSection : undefined)}
+                                />
+                              )
+                            }
+                          >
+                            {savingReady && <ThreadComposer
+                              ref={attachEditor}
+                              onDirty={(value) => {
+                                dirty.current = value;
+                              }}
+                              onSaved={() => {
+                                void loadArticles();
+                              }}
+                            />}
+                          </Dashboard>
+                        ) : view === 'thread' || view === 'topic' ? (
+                          <LocalizedContentLibrary
+                            ref={attachEditor}
+                            key={view}
+                            kind={view}
+                            onDirty={($event) => {
+                              dirty.current = $event;
+                            }}
+                            onOpen={open}
+                            onCreate={open}
+                            onDeleted={removed}
+                          />
+                        ) : contentKind ? (
+                          <ContentLibrary
+                            ref={setLibraryView}
+                            key={view}
+                            kind={contentKind}
+                            folder={collectionFolder}
+                            onWorking={($event) => {
+                              setLibraryBusy($event);
+                            }}
+                            onDeleted={removed}
+                            onBrowse={($event) => {
+                              setCollectionFolder($event);
+                            }}
+                            onOpen={open}
+                            onCreate={open}
+                          />
+                        ) : view === 'git-maintenance' && data?.gitMaintenance ? (
+                          <GitMaintenance />
+                        ) : view === 'cover-generator' ? (
+                          <CoverGenerator />
+                        ) : view === 'media-cleanup' || view === 'photo-optimize' ? (
+                          <MediaCleanup optimize={view === 'photo-optimize'} key={JSON.stringify([view, identityEpoch.value, apiTransportGeneration.value])} />
+                        ) : view === 'media' ? (
+                          <MediaLibrary
+                            startUploading={createOnEntry}
+                            onStarted={() => {
+                              setCreateOnEntry(false);
+                            }}
+                          />
+                        ) : view === 'help' ? (
+                          <GettingStarted
+                            expanded
+                            identityKey={`${session.value.identity.method}:${session.value.identity.id}`}
+                            siteAddress={String(data?.site.base_url || '')}
+                            saveScope={data?.saveScope}
+                            blogFolder={props.blogFolder}
+                            canSync={data?.workspaceCanSync}
+                            articles={articles}
+                            remote={props.remote}
+                            onReconnect={props.onReconnect}
+                            createdSite={createdSite}
+                            onNewArticle={() => open(newArticlePath, { draft: true })}
+                            mode={data?.mode}
+                            workspace={data?.workspace}
+                            onNavigate={navigate}
+                          />
+                        ) : view === 'workspace' ? (
+                          <WorkspacePanel />
+                        ) : view === 'appearance' || view === 'native-ai' ? (
+                          <AppearanceSettings
+                            ready={!!data}
+                            nativeAi={!!data?.nativeAi}
+                            initialSection={view === 'native-ai' ? 'ai' : 'interface'}
+                            workspace={data?.workspace}
+                            updateControls={props.updateControls}
+                            onSwitchWorkspace={props.workspaceSwitcher ? logout : undefined}
+                            onDirty={(value) => { dirty.current = value; }}
+                          />
+                        ) : supportsLanguageSettings(view) ? (
+                          <LocalizedSettings
+                            onBackAction={setLocalBack}
+                            onNavigate={canOpenRelatedSettings
+                              ? (group, field) => navigate(group, false, field) : undefined}
+                            focusField={settingsFocus}
+                            key={view}
+                            initialLanguages={data?.contentLanguages}
+                            group={view}
+                            onExit={() => navigate('home')}
                             onDirty={(value) => {
                               dirty.current = value;
                             }}
-                            onSaved={() => {
-                              void loadArticles();
+                            onSaved={bootstrap}
+                          />
+                        ) : (
+                          <SettingsView
+                            onBackAction={setLocalBack}
+                            onNavigate={canOpenRelatedSettings
+                              ? group => navigate(group, false, '', group === 'promotion' ? promotionTrackingSection : undefined)
+                              : undefined}
+                            key={view}
+                            group={view}
+                            onExit={() => navigate('home')}
+                            onDirty={($event) => {
+                              dirty.current = $event;
                             }}
-                          />}
-                        </Dashboard>
-                      ) : view === 'thread' || view === 'topic' ? (
-                        <LocalizedContentLibrary
-                          ref={attachEditor}
-                          key={view}
-                          kind={view}
-                          onDirty={($event) => {
-                            dirty.current = $event;
-                          }}
-                          onOpen={open}
-                          onCreate={open}
-                          onDeleted={removed}
-                        />
-                      ) : contentKind ? (
-                        <ContentLibrary
-                          ref={setLibraryView}
-                          key={view}
-                          kind={contentKind}
-                          folder={collectionFolder}
-                          onWorking={($event) => {
-                            setLibraryBusy($event);
-                          }}
-                          onDeleted={removed}
-                          onBrowse={($event) => {
-                            setCollectionFolder($event);
-                          }}
-                          onOpen={open}
-                          onCreate={open}
-                        />
-                      ) : view === 'git-maintenance' && data?.gitMaintenance ? (
-                        <GitMaintenance />
-                      ) : view === 'cover-generator' ? (
-                        <CoverGenerator />
-                      ) : view === 'media-cleanup' || view === 'photo-optimize' ? (
-                        <MediaCleanup optimize={view === 'photo-optimize'} key={JSON.stringify([view, identityEpoch.value, apiTransportGeneration.value])} />
-                      ) : view === 'media' ? (
-                        <MediaLibrary
-                          startUploading={createOnEntry}
-                          onStarted={() => {
-                            setCreateOnEntry(false);
-                          }}
-                        />
-                      ) : view === 'help' ? (
-                        <GettingStarted
-                          expanded
-                          identityKey={`${session.value.identity.method}:${session.value.identity.id}`}
-                          mode={data?.mode}
-                          workspace={data?.workspace}
-                          onNavigate={navigate}
-                        />
-                      ) : view === 'workspace' ? (
-                        <WorkspacePanel />
-                      ) : view === 'appearance' || view === 'native-ai' ? (
-                        <AppearanceSettings
-                          ready={!!data}
-                          nativeAi={!!data?.nativeAi}
-                          updateControls={props.updateControls}
-                          onSwitchWorkspace={props.workspaceSwitcher ? logout : undefined}
-                          onDirty={(value) => { dirty.current = value; }}
-                        />
-                      ) : supportsLanguageSettings(view) ? (
-                        <LocalizedSettings
-                          onBackAction={setLocalBack}
-                          onNavigate={data?.groups.some(group => group.id === 'social') ? navigate : undefined}
-                          key={view}
-                          initialLanguages={data?.contentLanguages}
-                          group={view}
-                          onExit={() => navigate('home')}
-                          onDirty={(value) => {
-                            dirty.current = value;
-                          }}
-                          onSaved={bootstrap}
-                        />
-                      ) : (
-                        <SettingsView
-                          onBackAction={setLocalBack}
-                          onNavigate={data?.groups.some(group => group.id === 'social') ? navigate : undefined}
-                          key={view}
-                          group={view}
-                          onExit={() => navigate('home')}
-                          onDirty={($event) => {
-                            dirty.current = $event;
-                          }}
-                          onSaved={bootstrap}
-                        />
-                      )}
-                    </ViewTransition>
+                            onSaved={bootstrap}
+                          />
+                        )}
+                      </ViewTransition>
+                    </PageSections.Provider>
                   </RefreshHost.Provider>
                 </main>
                 {!props.workspaceSwitcher && (
-                  <footer className="studio-footer">{t('Wonder Shine 创作中心')} </footer>
+                  <footer className="studio-footer">{t('奇光Studio')}</footer>
                 )}
               </div>
             </div>
@@ -1238,13 +1379,13 @@ function App(props: Props) {
           <div className="card modal">
             <h2 id="editor-return-title">{t('有未保存的更改')}</h2>
             <p>
-              {t('返回「{page}」前，要保存这次修改吗？', {
-                page: pageName(returnDialogParent),
-              })}
+              {editorView?.unsavedPageSection?.()
+                ? t('返回「{page}」前，要保存「正文与属性」的修改吗？', { page: pageName(returnDialogParent) })
+                : t('返回「{page}」前，要保存这次修改吗？', { page: pageName(returnDialogParent) })}
             </p>
             <div className="row">
               <Action tone="primary" type="button" className="primary" onClick={() => void finishEditorReturn(false)}>
-                {t(editorView?.finishLocalDraft ? '存到本机并返回' : '保存并返回')}
+                {t(editorView?.finishLocalDraft ? '备份到此浏览器并返回' : '保存并返回')}
               </Action>
               <Action
                 type="button"

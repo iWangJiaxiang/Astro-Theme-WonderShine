@@ -1,0 +1,204 @@
+/* Reserve the same space for every caption and the lazy illustration. */
+.ws-flow {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--sans);
+  text-align: center;
+  container: publishing / inline-size;
+  --flow-blue: light-dark(#1c62bc, #9bcaff);
+  --flow-line: color-mix(in srgb, var(--muted) 65%, var(--paper));
+}
+.ws-flow figcaption > strong {
+  display: block;
+  font: 700 clamp(1.375rem, 4.25cqw, 3.125rem)/1.35 var(--serif);
+  letter-spacing: -.03em;
+}
+.ws-captions {
+  display: grid;
+  align-items: center;
+  margin: .65em auto 0;
+  color: var(--muted);
+  font-size: clamp(.9375rem, 1.75cqw, 1.1875rem);
+  line-height: 1.7;
+  text-wrap: balance;
+}
+.ws-flow figcaption em { font-style: normal; color: var(--flow-blue); }
+.ws-captions span { grid-area: 1 / 1; }
+.ws-captions [aria-hidden="true"] { visibility: hidden; }
+
+.ws-stage {
+  --bridge: 8.5cqw;
+  --legend: clamp(3.875rem, 7cqw, 5.375rem);
+  display: grid;
+  grid-template-columns: 1fr var(--bridge) 1fr var(--bridge) 1fr var(--bridge) 1fr;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  margin: clamp(1.5rem, 3.75cqw, 2.875rem) auto clamp(1rem, 2.5cqw, 2rem);
+}
+.ws-stage::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1rem 0 0;
+  background: radial-gradient(var(--flow-line) .85px, transparent 1px) center / 17px 17px;
+  mask-image: radial-gradient(ellipse 72% 57% at 50% 44%, #0006, transparent);
+}
+.ws-stop {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ws-art {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  height: 16cqw;
+}
+.ws-art span {
+  color: var(--flow-blue);
+  font: 600 5cqw/1 var(--serif);
+}
+.ws-art svg { display: block; width: 100%; height: 100%; min-height: 0; overflow: visible; }
+.ws-legend {
+  height: var(--legend);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.5;
+  gap: .125rem;
+}
+.ws-legend strong { font-size: clamp(.9375rem, 2.05cqw, 1.375rem); }
+.ws-legend span {
+  color: var(--muted);
+  font-size: clamp(.8125rem, 1.58cqw, 1.0625rem);
+}
+.ws-route {
+  width: var(--bridge);
+  justify-self: center;
+  position: relative;
+  height: 2px;
+  margin-bottom: var(--legend);
+  background: radial-gradient(circle, currentColor 1px, transparent 1.5px) left center / 6px 2px repeat-x;
+  color: var(--flow-line);
+}
+.ws-flow:not([data-ready]) .ws-route::after,
+.ws-direction::after {
+  content: '';
+  position: absolute;
+  inset: 50% 3px auto auto;
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.ws-controls {
+  display: grid;
+  grid-template-columns: auto repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(3px, .9cqw, 12px);
+  margin-inline: auto;
+  padding-top: clamp(.5rem, 1.35cqw, 1rem);
+  border-top: 1px solid var(--rule);
+  max-width: 54rem;
+}
+.ws-flow:not([data-ready]) .ws-controls { visibility: hidden; }
+.ws-controls button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6em;
+  padding: 0;
+  min-height: 44px;
+  border: none;
+  border-radius: .65rem;
+  color: var(--muted);
+  background: transparent;
+  font: 540 clamp(.875rem, 1.65cqw, 1.0625rem)/1.35 var(--sans);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ws-controls button:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.ws-controls button span { font-size: .8em; font-variant-numeric: tabular-nums; }
+.ws-controls button :is(b, small) { font: inherit; }
+.ws-controls button small { display: none; }
+.ws-controls .ws-toggle {
+  width: 44px;
+  border-radius: 50%;
+  background: var(--flow-blue);
+  color: var(--action-fg);
+}
+.ws-toggle:hover { background: var(--action-hover); }
+.ws-flow[data-manual] .ws-toggle {
+  grid-column: 1 / -1;
+  justify-self: center;
+  visibility: visible;
+  width: auto;
+  padding: 0 1.25em;
+  border-radius: 2em;
+}
+.ws-flow[data-manual] .ws-toggle::after { content: '播放演示'; }
+.ws-flow[data-manual] [data-chapter] { display: none; }
+.ws-toggle path { display: none; }
+.ws-toggle:not([data-icon]) .ws-play,
+.ws-toggle[data-icon="pause"] .ws-pause,
+.ws-toggle[data-icon="replay"] .ws-replay { display: block; }
+.ws-controls [data-chapter]:hover { color: var(--link); background: var(--wash); }
+.ws-controls [aria-current="step"] {
+  font-weight: 680;
+  color: var(--flow-blue);
+  background: var(--wash);
+}
+.ws-controls i {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 8px;
+  height: 3px;
+  border-radius: 6px;
+  transform-origin: left;
+}
+.ws-controls [aria-current] i { background: currentColor; }
+
+@container publishing (max-width: 35rem) {
+  .ws-stage {
+    --bridge: clamp(2.5rem, 14cqw, 4.25rem);
+    --legend: 3.5rem;
+    grid-template-columns: minmax(0,1fr) var(--bridge) minmax(0,1fr);
+    grid-template-rows: auto var(--bridge) auto;
+    max-width: 26rem;
+    margin-block: .875rem 1rem;
+  }
+  .ws-art { height: clamp(5rem, 28cqw, 8.25rem); }
+  .ws-art span { font-size: 1.5rem; }
+  .ws-stop:is([data-place="source"], [data-place="builder"]) { flex-direction: column-reverse; }
+  .ws-stop[data-place="reader"] { grid-area: 3 / 1; }
+  .ws-stop[data-place="server"] { grid-area: 3 / 3; }
+  .ws-route:nth-child(2) { margin: var(--legend) 0 0; }
+  .ws-route:nth-child(4) { grid-area: 2 / 3; margin: 0; transform: rotate(90deg); }
+  .ws-route:nth-child(6) { grid-area: 3 / 2; transform: rotate(180deg); }
+  .ws-route:nth-child(4) .ws-parcel::before { transform: translate(-50%, -50%) rotate(-90deg); }
+  .ws-route:nth-child(6) .ws-parcel::before { transform: translate(-50%, -50%) rotate(-180deg); }
+  .ws-controls span { display: none; }
+  .ws-captions { font-size: .875rem; }
+  .ws-controls button { font-size: .875rem; }
+}
+@container publishing (max-width: 21.5rem) {
+  .ws-legend strong { font-size: .875rem; }
+  .ws-legend span { font-size: .8125rem; }
+  .ws-controls button b { display: none; }
+  .ws-controls button small { display: inline; }
+}
+@media (scripting: none), print {
+  .ws-controls { display: none; }
+}
+@supports not (color: light-dark(white, black)) {
+  .ws-flow { --flow-blue: var(--link); --flow-line: var(--muted); }
+  .ws-controls .ws-toggle { color: ButtonFace; background: ButtonText; }
+}
+@media (forced-colors: active) {
+  .ws-controls button { border: 1px solid ButtonText; }
+  .ws-controls [aria-current] { outline: 2px solid Highlight; }
+}

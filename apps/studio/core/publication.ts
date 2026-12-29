@@ -1,3 +1,4 @@
+import { pendingSiteAddress } from '../shared/site-setup.js';
 import { parse } from 'smol-toml';
 import { getValue, splitDocument } from './content.js';
 import { translationLocation } from '../shared/translation.js';
@@ -31,7 +32,7 @@ export async function publishThread(repository: Repository, input: ThreadSubmiss
     let url = '';
     try {
       const base = new URL(String(site.base_url));
-      if (['https:', 'http:'].includes(base.protocol) && !base.username && !base.password)
+      if (base.origin !== pendingSiteAddress && ['https:', 'http:'].includes(base.protocol) && !base.username && !base.password)
         url = new URL(route, base).href;
     } catch {
       /* Old blogs may not have an absolute site address. */

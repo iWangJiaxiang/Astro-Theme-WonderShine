@@ -137,8 +137,12 @@ test('article saves record the current instant and honor an explicitly selected 
   await repository.write(legacyPath, '+++\ntitle="Legacy"\ndate=2026-10-01\n+++\nBody', null);
   const legacy = await service.document(legacyPath);
   await service.saveDocument(legacyPath, { title: 'Edited' }, legacy.body, legacy.revision);
-  assert.equal((await service.document(legacyPath)).metadata.date, now.toISOString());
+  const edited = await service.document(legacyPath);
+  assert.equal(edited.metadata.date, '2026-10-01');
+  assert.equal(edited.metadata.path, undefined);
   const scheduled = '2026-11-02T10:30:00+08:00';
   await service.saveDocument(path, { date: scheduled }, created.body, created.revision);
+  const announcement = await service.document(path);
+  await service.saveDocument(path, { description: 'Review' }, announcement.body, announcement.revision);
   assert.equal((await service.document(path)).metadata.date, scheduled);
 });

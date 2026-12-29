@@ -268,6 +268,10 @@ pub(super) fn clone_into(
             .force()
             .progress(|_, n, total| progress("Updating workdir", n, total));
         repo.checkout_head(Some(&mut checkout)).map_err(|_| CLONE)?;
+        let config = fs::symlink_metadata(staging.path().join("config.toml"));
+        if !config.is_ok_and(|entry| entry.is_file()) {
+            return Err("此分支根目录缺少 config.toml。请选择博客源码分支，首次建站请使用桌面版或本地 Web 版。".into());
+        }
         if include_submodules {
             submodules(&repo, p, password, progress)?;
         }

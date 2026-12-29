@@ -1,10 +1,13 @@
 import { configureSaving } from '../src/save-preferences';
+import { PageActionHost } from '../src/navigation-refresh';
 import { MediaCleanup } from '../src/features/MediaCleanup';
 import {
   Action,
+  ArticlePromotion,
   CoverGenerator,
   DocumentEditor,
   MediaLibrary,
+  NavigationBar,
   FormField,
   RepositoryImage,
   ThreadComposer,
@@ -20,13 +23,12 @@ import './studio.css';
 const meta = {
   title: 'Editors/Studio',
   beforeEach(context) {
-    const cleanup = prepareStudio(
-      context.parameters.failSave === true,
-      context.parameters.showMedia === true,
-      context.parameters.photos === true,
-      false,
-      context.parameters.translate === 'slow' ? 'slow' : context.parameters.translate === true,
-    );
+    const cleanup = prepareStudio({
+      failSave: context.parameters.failSave === true,
+      showMedia: context.parameters.showMedia === true,
+      photos: context.parameters.photos === true,
+      translate: context.parameters.translate === 'slow' ? 'slow' : context.parameters.translate === true,
+    });
     if (context.parameters.publishThread) {
       configureSaving('storybook', { modes: ['local'] }, true, 'https://studio.example', 'storybook');
     }
@@ -44,11 +46,28 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+function PageEditorExample({ path }: { path: string }) {
+  const [actions, setActions] = useState<HTMLDivElement | null>(null);
+  return (
+    <PageActionHost.Provider value={actions}>
+      <NavigationBar
+        title="编辑内容"
+        leading={null}
+        trailing={<div className="page-actions" ref={setActions} />}
+      />
+      <DocumentEditor path={path} />
+    </PageActionHost.Provider>
+  );
+}
+
 function documentStory(key: keyof typeof paths, name: string): Story {
+  const path = paths[key];
   return {
     name,
     parameters: { showMedia: true, publishThread: key === 'thread' },
-    render: () => <DocumentEditor key={key} path={paths[key]} />,
+    render: () => path.startsWith('content/pages/')
+      ? <PageEditorExample key={key} path={path} />
+      : <DocumentEditor key={key} path={path} />,
   };
 }
 
@@ -73,13 +92,30 @@ function PanelWidthExample() {
   );
 }
 
+export const Promotion: Story = {
+  name: '文章 / 分享与推广',
+  render: () => <ArticlePromotion address="https://blog.example.com/articles/first-light/" />,
+};
+
+export const PromotionNarrow: Story = {
+  ...Promotion,
+  name: '文章 / 窄屏推广链接',
+  globals: { viewport: { value: '390', isRotated: false } },
+};
+
+export const PromotionFailure: Story = {
+  ...Promotion,
+  name: '文章 / 渠道加载失败',
+  parameters: { failSave: true },
+};
+
 export const Cover: Story = {
   name: '封面生成 / 模板、图层与导出',
   render: () => <CoverGenerator />,
 };
 export const NarrowCover: Story = {
   name: '封面生成 / 窄屏图层编辑',
-  render: () => <div style={{ maxWidth: 320 }}><CoverGenerator /></div>,
+  render: () => <div style={{ maxWidth: 390 }}><CoverGenerator /></div>,
 };
 export const CoverError: Story = {
   name: '封面生成 / 上传失败与恢复',
@@ -190,7 +226,7 @@ export const LongArticleBody: Story = {
 export const MobileWriting: Story = {
   name: '手机写作 / 长文与格式工具栏',
   render: () => <LongArticle />,
-  globals: { viewport: { value: '320', isRotated: false } },
+  globals: { viewport: { value: '390', isRotated: false } },
 };
 export const Article = documentStory('article', '文章 / 正文与属性');
 export const QuickThread: Story = {
@@ -201,7 +237,7 @@ export const QuickThread: Story = {
 export const MobileThread: Story = {
   name: '窄屏动态图片菜单',
   parameters: { showMedia: true, publishThread: true },
-  render: () => <div style={{ maxWidth: 320 }}><ThreadComposer /></div>,
+  render: () => <div style={{ maxWidth: 390 }}><ThreadComposer /></div>,
 };
 export const ImageUploadError: Story = {
   name: '文章图片上传失败与重试',
@@ -214,6 +250,11 @@ export const ThreadSaveError: Story = {
   render: () => <ThreadComposer />,
 };
 
+export const SavedThread: Story = {
+  name: '动态 / 重开已保存的稿件',
+  render: () => <DocumentEditor path={paths.thread} embedded />,
+  globals: { viewport: { value: '390', isRotated: false } },
+};
 export const Thread = documentStory('thread', '动态 / 独立编辑');
 export const TranslatedThread: Story = {
   name: '动态 / 译文属性与草稿话题',
@@ -223,7 +264,7 @@ export const TranslatedThread: Story = {
 export const NarrowThreadProperties: Story = {
   ...TranslatedThread,
   name: '动态 / 窄屏译文属性',
-  globals: { viewport: { value: '320', isRotated: false } },
+  globals: { viewport: { value: '390', isRotated: false } },
 };
 export const ThreadPropertiesError: Story = {
   ...TranslatedThread,
@@ -239,7 +280,7 @@ export const TranslationDependencies: Story = {
 export const NarrowTranslation: Story = {
   ...TranslationDependencies,
   name: '动态 / 窄屏翻译长词条',
-  globals: { viewport: { value: '320', isRotated: false } },
+  globals: { viewport: { value: '390', isRotated: false } },
 };
 export const SlowTranslation: Story = {
   ...TranslationDependencies,
@@ -256,6 +297,17 @@ export const Collection = documentStory('collection', '合集 / 栏目');
 export const Series = documentStory('series', '合集 / 系列');
 export const Chapter = documentStory('chapter', '合集 / 章节');
 export const Page = documentStory('page', '页面 / 正文和模板');
+export const Subscribe = documentStory('subscribe', '订阅页 / 订阅源、链接和二维码');
+export const NarrowSubscribe: Story = {
+  ...Subscribe,
+  name: '订阅页 / 窄屏选择二维码',
+  globals: { viewport: { value: '390', isRotated: false } },
+};
+export const SubscribeError: Story = {
+  ...Subscribe,
+  name: '订阅页 / 渠道保存失败',
+  parameters: { showMedia: true, failSave: true },
+};
 export const Shortcode = documentStory('shortcode', '页面 / shortcode 保护');
 export const LongTitle = documentStory('long', '长标题与窄屏');
 export const Translation = documentStory('review', '译文校对');

@@ -19,6 +19,7 @@ export interface SummaryPersistenceOptions {
 export interface OidcSettings { issuer: string; clientId: string; clientSecret?: string; subjects: string[]; label: string }
 export interface StudioConfig {
   origin: string; secureCookies: boolean; sessionSecret: string; sessionSeconds: number;
+  allowSiteSetup?: boolean;
   translation?: TranslationSettings;
   imageGeneration?: ImageGenerationSettings;
   username?: string; passwordHash?: string; oidc?: OidcSettings;
@@ -61,6 +62,8 @@ export function inspectConfig(env: NodeJS.ProcessEnv = process.env): { config: S
   if (env.STUDIO_STATE === 'blob' && repository.mode !== 'git') throw new Error('Makers 部署必须配置 Git 仓库，不能保存到临时文件系统');
   if (env.STUDIO_STATE && !['file', 'blob'].includes(env.STUDIO_STATE)) throw new Error('STUDIO_STATE 必须是 file 或 blob');
   return { config: { origin: origin.origin, secureCookies: origin.protocol === 'https:', sessionSecret: secret,
+    allowSiteSetup: env.STUDIO_INIT_SITE === '1' && !env.STUDIO_GIT_URL &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname),
     sessionSeconds: 8 * 3600, username, passwordHash, oidc, translation: inspectTranslationSettings(env), imageGeneration: inspectImageSettings(env) }, repository, stateMode: env.STUDIO_STATE === 'blob' ? 'blob' : 'file', stateDirectory };
 }
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, persistence?: SummaryPersistenceOptions): {

@@ -44,7 +44,9 @@ export async function checkLanguages({ browser, origin, screenshots, base }) {
     await fill('[name=username]', 'owner'); await fill('[name=password]', 'studio-browser-test-2026'); await click('Sign in');
     await heading('What will you write today?');
     assert.equal(await page.evaluate(() => document.body.innerText.includes('非草稿')), false);
-    await page.waitForFunction(() => [...document.querySelectorAll('.badge')].some(el => el.textContent === 'Published'));
+    // This Web fixture writes local files and has no sync or deployment target.
+    await page.waitForFunction(() => [...document.querySelectorAll('.badge')].some(el => el.textContent === 'Ready to publish'));
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.badge')].some(el => el.textContent === 'Published')), false);
     await page.screenshot({ path: screenshots + '/language-dashboard-en.png' });
 
     await click('Site information'); await heading('Site information');

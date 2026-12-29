@@ -164,8 +164,11 @@ function initHomeHighlights() {
         footer.hidden = !hasRelated && !hasExtraThreads && list.offsetHeight <= available + 1;
       }
       const bottom = clip.getBoundingClientRect().top + available - (footer?.offsetHeight ?? 0);
-      // A partially visible link needs a full 24px target above the expand button.
-      const firstClipped = links.findIndex(link => link.getBoundingClientRect().top + 24 > bottom);
+      // Do not leave a strip of a link tappable just above the expand button.
+      const firstClipped = links.findIndex(link => {
+        const bounds = link.getBoundingClientRect();
+        return bounds.height > 0 && bottom - bounds.top < Math.min(24, bounds.height);
+      });
       links.forEach((link, index) => {
         const clipped = firstClipped !== -1 && index >= firstClipped;
         if (link.inert !== clipped) link.inert = clipped;

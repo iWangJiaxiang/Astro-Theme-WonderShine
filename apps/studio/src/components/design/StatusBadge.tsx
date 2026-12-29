@@ -2,6 +2,7 @@ import {useTranslation} from '../../i18n';
 import {useSaving} from '../../save-preferences';
 import { Badge } from '@radix-ui/themes';
 import { t } from '../../i18n';
+import { isScheduledContent } from '../../thread-detail';
 import { nonDraftStatusLabel } from '../../save-preferences';
 import Icon from '../Icon';
 import './status.css';
@@ -9,9 +10,13 @@ import './status.css';
 const colors = { success: 'green', draft: 'amber', ready: 'blue', review: 'purple', alert: 'red', neutral: 'gray' } as const;
 
 const statuses = {
+  未到发布时间: { tone: 'neutral', icon: 'clock' },
   已上线: { tone: 'success', icon: 'check' },
+  已检查: { tone: 'success', icon: 'check' },
   已发布: { tone: 'success', icon: 'check' },
   待处理: { tone: 'draft', icon: 'alert' },
+  动态已关闭: { tone: 'neutral', icon: 'alert' },
+  上级为草稿: { tone: 'draft', icon: 'folder' },
   草稿: { tone: 'draft', icon: 'pen' },
   可发布: { tone: 'ready', icon: 'upload' },
   仅作分组: { tone: 'neutral', icon: 'folder' },
@@ -48,19 +53,23 @@ export function StatusBadge({ status, className = '' }: { status: StatusLabel; c
 }
 
 type ContentStatusProps = {
-  item: { draft: boolean; translationReady?: boolean; kind?: string; error?: string; render?: boolean };
+  item: { draft: boolean; parentDraft?: boolean; activityDisabled?: boolean; date?: string; translationReady?: boolean; kind?: string; error?: string; render?: boolean };
+  timeZone?: string;
   cached?: boolean;
   className?: string;
 };
 
-export function ContentStatus({ item, cached, className }: ContentStatusProps) {
+export function ContentStatus({ item, cached, timeZone, className }: ContentStatusProps) {
   useTranslation();
   useSaving();
   let status: StatusLabel;
   if (cached) status = '缓存摘要';
   else if (item.error) status = '需要检查';
   else if (item.render === false) status = '仅作分组';
+  else if (item.parentDraft && (!item.draft || item.translationReady)) status = '上级为草稿';
+  else if (item.activityDisabled && (!item.draft || item.translationReady)) status = '动态已关闭';
   else if (item.draft) status = item.translationReady ? '可发布' : '草稿';
-  else status = nonDraftStatusLabel(item.kind === 'thread');
+  else if (isScheduledContent(item, timeZone)) status = '未到发布时间';
+  else status = nonDraftStatusLabel();
   return <StatusBadge status={status} className={className} />;
 }

@@ -68,6 +68,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   padding-block: 18px;
 }
+.countScope { grid-column: 1 / -1; color: var(--studio-muted); font-size: var(--studio-caption); padding: 0 18px 10px; }
 .counts button {
   display: grid;
   grid-template-columns: auto 1fr auto;

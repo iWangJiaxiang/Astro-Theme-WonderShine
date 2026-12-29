@@ -1,4 +1,6 @@
 import { articleBundle, localizedArticlePath } from '../../../packages/theme/src/lib/article-paths.js';
+import { allowsDocumentIndex, supportsMarkdown } from '../../../packages/theme/src/lib/robots.js';
+import { normalizeLayout } from '../../../packages/theme/src/lib/site-config.js';
 import { splitDocument } from './document-frontmatter.js';
 import type { ArticleReference, ArticleSummary, ContentLanguages, Json } from '../shared/types.js';
 import { stringValues } from '../shared/choices.js';
@@ -76,7 +78,7 @@ export function readContentSummaryFacts(file: { path: string; text: string }): C
       topics: stringValues(getValue(metadata, 'extra.topics')), draft: metadata.draft === true,
       ...(metadata.draft && getValue(metadata, 'extra.translation_ready') === true && { translationReady: true }),
       tags: stringValues(getValue(metadata, 'taxonomies.tags')), categories: stringValues(getValue(metadata, 'taxonomies.categories')),
-      displayTags: stringValues(getValue(metadata, 'extra.tags')), layout: typeof metadata.layout === 'string' ? metadata.layout : undefined,
+      displayTags: stringValues(getValue(metadata, 'extra.tags')), layout: typeof metadata.layout === 'string' ? metadata.layout : normalizeLayout(metadata.template),
       link: { ...(typeof link.path === 'string' ? { path: link.path } : {}), ...(typeof link.slug === 'string' ? { slug: link.slug } : {}) },
       description: typeof metadata.description === 'string' ? metadata.description : '', render: metadata.render !== false,
       ...((getValue(metadata, 'extra.allow_crawling') === false || (kind !== 'thread' && !body.trim())) && { excludeMarkdown: true }),
@@ -114,13 +116,17 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
     if (!fields) throw new Error('Invalid document');
     const localized = (kind === 'thread' || kind === 'topic') && !/\/_index(?:\.[^.]+)?\.md$/.test(path) ? (kind === 'topic' ? topicPath : threadPath)(path, languages) : undefined;
     const locale = translationLocation(path, languages.defaultLanguage, languages);
-    // The Markdown selector accepts published posts and chapters. Undated articles
-    // and ordinary pages do not participate, so keep their existing summaries.
-    const selectable = kind === 'collection' || (kind !== 'page' && !!fields.date);
-    const excludeMarkdown = selectable && (fields.excludeMarkdown || getValue(config, 'extra.robots.' + kind + 's') === false);
+    const layout = normalizeLayout(fields.layout) || (kind === 'article' ? 'post'
+      : kind === 'collection' ? 'collection-content' : kind);
+    const rules = getValue(config, 'extra.robots') as Record<string, Json> | undefined;
+    const selectable = kind === 'page' || kind === 'collection' || !!fields.date;
+    const excludeMarkdown = selectable && (fields.excludeMarkdown || !supportsMarkdown(layout)
+      || !allowsDocumentIndex(rules ?? {}, layout, kind));
     return { path, title: fields.title ?? ((kind === 'thread' && localized ? fields.threadTitle : '') || path.split('/').slice(-2).join('/')), date: fields.date,
       lang: locale.sourceLanguage, translationKey: locale.translationKey,
-      ...(localized ? { id: fields.id } : {}), references: summaryReferences(fields.references),
+      ...(localized ? { id: fields.id } : {}),
+      ...(localized && getValue(config, 'extra.activity.enable') === false && { activityDisabled: true }),
+      references: summaryReferences(fields.references),
       updated: fields.updated, topics: [...fields.topics], draft: fields.draft, kind,
       ...(fields.translationReady && { translationReady: true }),
       tags: [...fields.tags], categories: [...fields.categories], displayTags: [...fields.displayTags], layout: fields.layout,
@@ -144,10 +150,12 @@ export function* contentSummarySteps(facts: Iterable<ContentSummaryFacts>, conte
   const articleSlugs = new Map<string, string>();
   const languageGroups = new Map<string, string[]>();
   const collectionSections: CollectionSections = new Map();
+  const sectionDrafts = new Map<string, boolean>();
   const collectionLinks = new Map<ArticleSummary, { slug?: string; path?: string }>();
   for (const fact of facts) {
     const item = projectContentSummary(fact, context);
     summaries.push(item);
+    if (isSection(item) && !item.error) sectionDrafts.set(item.path, item.draft);
     if (item.lang === context.languages.defaultLanguage && fact.fields?.link.slug) {
       const bundle = articleBundle(item.path);
       const slug = fact.fields.link.slug;
@@ -174,6 +182,23 @@ export function* contentSummarySteps(facts: Iterable<ContentSummaryFacts>, conte
       const bundle = articleBundle(item.path)!;
       item.publicPath = '/' + localizedArticlePath(bundle.year, slug, item.lang, context.languages.defaultLanguage) + '/';
       delete item.linkWarning;
+    }
+    // Prefer the localized section, including an explicit non-draft translation.
+    // Inherited visibility must never change the author's own draft switch.
+    if (!item.error) {
+      const suffix = item.lang && item.lang !== context.languages.defaultLanguage ? '.' + item.lang : '';
+      const parts = item.path.split('/');
+      parts.pop();
+      if (isSection(item)) parts.pop();
+      while (parts.length) {
+        const base = parts.join('/') + '/_index';
+        const draft = sectionDrafts.get(base + suffix + '.md') ?? sectionDrafts.get(base + '.md');
+        if (draft) {
+          item.parentDraft = true;
+          break;
+        }
+        parts.pop();
+      }
     }
     // Parent sections may appear after their children in a repository listing.
     const link = collectionLinks.get(item);

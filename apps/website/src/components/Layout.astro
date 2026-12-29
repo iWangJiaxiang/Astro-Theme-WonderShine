@@ -1,7 +1,7 @@
 ---
 import mark from '../../../../assets/readme/logo.svg?raw';
 import artwork from '../../../../assets/readme/theme-home.png?url';
-import { docsRoot, repository } from '../../../public-sites.mjs';
+import { analyticsScriptUrl, docsRoot, repository } from '../../../public-sites.mjs';
 import Icon from './Icon.astro';
 import '../styles/site.css';
 
@@ -40,6 +40,7 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
         <meta name="twitter:card" content="summary_large_image" />
       </>
     )}
+    <script is:inline src={analyticsScriptUrl} defer></script>
   </head>
   <body id="top" class:list={{ landing }}>
     <a class="skip" href="#content">跳到正文</a>
@@ -54,7 +55,7 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
       </button>
       <nav id="navigation" aria-label="主导航">
         <div class="middle">
-          <a href={home + '#journal'} data-read>示例博客</a>
+          <a href={home + '#theme'}>博客主题</a>
           <a href={home + 'studio/'} aria-current={current === home + 'studio/' ? 'page' : undefined}>Studio 编辑器</a>
           <a href={docsRoot}>文档</a>
         </div>
@@ -70,6 +71,7 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
         <a class="signature" href={home}>WonderShine <span>开源博客解决方案</span></a>
         <a href={docsRoot}>作者指南</a>
         <a href={repository + '/blob/main/LICENSE'}>AGPL-3.0+</a>
+        <a href={repository + '/blob/main/docs/studio-code-signing.md'}>Code signing policy</a>
         <a href={repository}>GitHub <Icon name="external" /></a>
         <a class="up" href="#top" aria-label="返回页首"><Icon name="up" /></a>
       </div>
@@ -249,6 +251,15 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
   }
 
   @media (max-height: 615px) { header { padding-top: 7px; } }
+  @media (max-width: 36rem) {
+    footer .frame {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto 44px;
+    }
+    footer .frame a { white-space: normal; }
+    .signature { grid-column: 1 / -1; }
+    .up { grid-column: 3; grid-row: 2 / 4; }
+  }
   @media (max-width: 390px) {
     footer .frame { column-gap: .75rem; }
     footer .frame a { font-size: .8125rem; }

@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 
+// Standalone settings use the shared toaster. Embedded forms and theme updates keep inline notices.
+export const settingsSaveSuccess = '.studio-toaster [data-slot="toast"].success[data-state="open"]';
+
 export async function revealField(page, selector) {
   await page.waitForSelector(selector);
-  // Structured forms now start collapsed; open their summaries from the outside in.
+  const section = await page.$eval(selector, field => field.closest('[data-section-panel][hidden]')?.dataset.sectionPanel);
+  if (section) {
+    await page.locator(`main .section-nav [data-section="${section}"]`).click();
+  }
+  // Open any nested disclosure after entering the field's section.
   await page.evaluate(selector => {
     const summaries = [];
     for (let node = document.querySelector(selector)?.parentElement; node; node = node.parentElement) {
@@ -74,7 +81,6 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   }
   const beforeAppearance = await readFile(configFile, 'utf8');
   await click('设置'); await heading('设置');
-  await page.click('.studio-preferences > summary');
   assert.equal(await page.$('[data-field="extra.theme.channel"]'), null);
   assert.equal(await page.$('[data-field="extra.style.universe"]'), null);
   await choose('extra.style.color_scheme', 'dark');
@@ -149,6 +155,7 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   assert.equal(parse(await readFile(base + '/site/config.toml', 'utf8')).extra.theme.channel, 'canary');
   await page.screenshot({ path: screenshots + '/form-colors.png', fullPage: true });
 
+  await page.locator('[data-section="主题版本"]').click();
   await click('检查更新');
   await page.waitForFunction(() => document.querySelector('.theme-update-controls')?.textContent.includes('1.2.3-canary.1'));
   const beforeRebuild = await readFile(configFile, 'utf8');
@@ -174,7 +181,7 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   assert.equal(typeof freshAppearance.revision, 'string');
   assert.ok(freshAppearance.revision);
   await heading('主题维护');
-  await page.waitForSelector('button[name="extra.style.font_family"]');
+  await revealField(page, 'button[name="extra.style.font_family"]');
   assert.equal(await page.$('[data-field="extra.style.font_family"] fieldset'), null, 'six values use a modal, including existing custom value');
   await page.click('button[name="extra.style.font_family"]'); await page.waitForSelector('.selection-dialog[open]');
   assert.equal(await page.$eval('.selection-dialog[open] .selection-results', el => el.querySelectorAll('input').length), 6);
@@ -265,7 +272,8 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   await page.evaluate(() => document.fonts.ready);
   assert.ok(await page.$eval(`[data-field="${name}"] .studio-glyph`, el => el.textContent.length > 0 && getComputedStyle(el).fontFamily.includes('studio-icons')));
   await click('应用更改');
-  await click('本地保存'); await page.waitForSelector('.notice.success');
+  await click('本地保存');
+  await page.waitForSelector(settingsSaveSuccess);
   assert.equal(parse(await readFile(base + '/site/data.toml', 'utf8')).menu.nav_menu[0].menus[0].icon, 'icon-github');
 
   await click('关于页设置'); await heading('关于页设置');
@@ -274,13 +282,15 @@ export async function checkControls({ page, click, heading, fill, base, screensh
   const before = await page.$eval(`[name="${emojiField}"]`, el => el.value);
   await choose(emojiField + '-emoji', '🚀');
   assert.ok(await page.$eval(`[name="${emojiField}"]`, el => el.value.includes('🚀') && el.value.includes('数码科技爱好者')));
-  await click('本地保存'); await page.waitForSelector('.notice.success');
+  await click('本地保存');
+  await page.waitForSelector(settingsSaveSuccess);
   assert.notEqual(before, parse(await readFile(base + '/site/config.toml', 'utf8')).extra.about.author_info_left_tags[0]);
 
   await click('首页推荐'); await heading('首页推荐');
   const path = 'articles/welcome/index.md';
   await choose('post.today_recommend.post_path', path);
-  await click('本地保存'); await page.waitForSelector('.notice.success');
+  await click('本地保存');
+  await page.waitForSelector(settingsSaveSuccess);
   assert.equal(parse(await readFile(base + '/site/data.toml', 'utf8')).post.today_recommend.post_path, path);
 
   // Creation form remains open when Enter is pressed in a nested chooser.

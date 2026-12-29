@@ -20,7 +20,7 @@ const exportsByModule: Record<string, string[]> = {
   './fetch-workspace': ['fetchWorkspace'],
   './native-ai': ['NativeAiController'],
   '@tauri-apps/api/path': ['appDataDir'],
-  '@tauri-apps/api/core': ['convertFileSrc'],
+  '@tauri-apps/api/core': ['convertFileSrc', 'invoke'],
   '@tauri-apps/plugin-fs': ['mkdir'],
   '@tauri-apps/plugin-http': ['fetch'],
   '../core/transport': ['createContentTransport'],
@@ -53,7 +53,7 @@ function bundle() {
     bundle: true, write: false, platform: 'node', format: 'cjs', target: 'node22',
     plugins: [{ name: 'native-runtime-boundaries', setup(builder) {
       builder.onResolve({ filter: /.*/ }, args => {
-        if (args.kind === 'entry-point' || args.path === './app-platform') return;
+        if (args.kind === 'entry-point' || args.path === './app-platform' || args.path === '../core/errors') return;
         const key = args.path.replace(/\.js$/, '');
         if (!exportsByModule[key]) throw new Error('Unmocked runtime import: ' + args.path);
         return { path: key, namespace: 'runtime-boundary' };

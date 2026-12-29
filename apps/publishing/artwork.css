@@ -1,0 +1,93 @@
+.ws-flow {
+  --art-blue: #3076e4;
+  --art-purple: #7063dc;
+  --art-orange: #ff843a;
+  --lit: #fff;
+  --shade: #142e59;
+  --cast: #1a396822;
+  --edge: #afc1dd;
+  --metal: #dfeafa;
+  --pearl: #f4f9ff;
+}
+.ws-defs { position: absolute; pointer-events: none; }
+
+.ws-flow[data-flow="static"] :is(.ws-cloud, .ws-blob),
+.ws-flow[data-flow="edge"] :is(.ws-branch, .ws-pages) { display: none; }
+.ws-flow :is(.ws-processor-idle, .ws-cache-globe, .ws-cache-time, .ws-browser-empty, .ws-evening, .ws-scanner, .ws-click-ring) {
+  opacity: 0;
+}
+.ws-flow[data-scene="write"] .ws-pages { transform: translateY(58px); }
+.ws-flow:is([data-scene="write"], [data-scene="hit"], [data-scene="edit"]) .ws-processor-idle,
+.ws-flow:is([data-scene="write"], [data-scene="build"]) .ws-cache-globe,
+.ws-flow:is([data-scene="write"], [data-scene="build"], [data-scene="deploy"]) .ws-browser-empty,
+.ws-flow[data-scene="edit"] :is(.ws-cache-time, [data-place="source"] .ws-evening),
+.ws-flow[data-scene="purge"] .ws-evening { opacity: 1; }
+
+.ws-flow:is([data-scene="write"], [data-scene="hit"], [data-scene="edit"]) .ws-processor-running,
+.ws-flow:is([data-scene="write"], [data-scene="build"]) :is(.ws-cache-picture, .ws-cache-check),
+.ws-flow:is([data-scene="write"], [data-scene="build"], [data-scene="deploy"]) .ws-browser-art,
+.ws-flow[data-scene="edit"] .ws-cache-check { opacity: 0; }
+.ws-flow:is([data-scene="hit"], [data-scene="edit"]) [data-place="builder"] .ws-art,
+.ws-flow[data-scene="hit"] [data-place="source"] .ws-art { opacity: .58; }
+
+.ws-flow[data-scene="write"] [data-place="source"],
+.ws-flow[data-scene="build"] [data-place="builder"],
+.ws-flow[data-scene="deploy"] [data-place="server"],
+.ws-flow[data-scene="read"] [data-place="reader"],
+.ws-flow[data-scene="miss"] [data-place="builder"],
+.ws-flow[data-scene="hit"] [data-place="server"],
+.ws-flow[data-scene="edit"] [data-place="source"],
+.ws-flow[data-scene="purge"] [data-place="reader"] { color: var(--flow-blue); }
+.ws-flow[data-scene="edit"] [data-place="source"] span,
+.ws-flow[data-scene="purge"] .ws-legend span { color: var(--coral); font-weight: 600; }
+.ws-flow :is(.ws-dial, .ws-click-ring, .ws-clock-hand, .ws-cache-check) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ws-flow .ws-clock-hand { transform-origin: center bottom; }
+.ws-flow .ws-pointer { transform-origin: 167px 108px; }
+
+.ws-direction { position: absolute; inset: 0; }
+.ws-parcel, .ws-request {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.ws-parcel::before, .ws-request::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  left: 0;
+  background: currentColor;
+  border: 2px solid var(--sheet);
+}
+.ws-parcel::after, .ws-request::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 32%;
+  background: linear-gradient(to right, currentColor, transparent);
+}
+.ws-parcel::after { transform: translateX(-100%) rotate(180deg); }
+.ws-parcel::before, .ws-request::before { z-index: 1; }
+.ws-request { color: var(--flow-blue); }
+.ws-request::before {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 18%, transparent);
+}
+.ws-parcel { color: var(--sea); }
+.ws-flow[data-scene="purge"] .ws-parcel,
+.ws-flow[data-flow="static"] .ws-route:nth-child(2) .ws-parcel { color: var(--coral); }
+.ws-parcel::before {
+  width: 18px;
+  height: 23px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px currentColor;
+  background: linear-gradient(currentColor, currentColor) 35% 21% / 65% 2px no-repeat,
+    repeating-linear-gradient(currentColor 0 2px, transparent 2px 5px) center 85% / 80% 7px no-repeat,
+    var(--sheet);
+}

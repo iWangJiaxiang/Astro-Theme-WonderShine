@@ -221,11 +221,31 @@ async function checkTouchNavigation(page, screenshots) {
     await openMore(phone);
     await swipe(8, 135, 200);
     await active('article');
+    const visibleFrames = await phone.evaluateHandle(() => {
+      const content = document.querySelector('.studio-view');
+      let minimumOpacity = 1;
+      let frame;
+      function sample() {
+        minimumOpacity = Math.min(minimumOpacity, Number(getComputedStyle(content).opacity));
+        frame = requestAnimationFrame(sample);
+      }
+      sample();
+      return () => {
+        cancelAnimationFrame(frame);
+        return minimumOpacity;
+      };
+    });
     await phone.tap(tab('media'));
     await active('media');
     // Navigation restores focus and scroll after the asynchronous gallery loads.
     await phone.waitForSelector('.media-library h1:focus');
     await phone.waitForSelector('.media-browser[aria-busy=false] .media-card');
+    const minimumOpacity = await visibleFrames.evaluate(async stop => {
+      await new Promise(requestAnimationFrame);
+      return stop();
+    });
+    await visibleFrames.dispose();
+    assert.equal(minimumOpacity, 1, 'The main content stays opaque during a touch navigation');
     await phone.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     assert.ok(await phone.evaluate(() => document.querySelector('.studio-footer').getBoundingClientRect().bottom <=
       document.querySelector('.mobile-tabbar').getBoundingClientRect().top + 1), 'The final page content clears the bar');
@@ -266,8 +286,10 @@ async function checkTouchNavigation(page, screenshots) {
     await phone.locator('.studio-settings .choice-tile:has(input[value=light])').click();
     await phone.select('.studio-settings .language-switcher select', 'zh-CN');
     await phone.tap('.topbar .page-back');
-    await phone.waitForSelector('.more-page nav[aria-label="站点设置"]');
-    await phone.$eval('.more-page nav[aria-label="站点设置"]', nav => [...nav.querySelectorAll('button')].find(button => button.textContent.trim() === '站点信息').click());
+    await phone.waitForSelector('.more-page [data-view=appearance]:focus');
+    await phone.locator('.more-page [data-submenu="站点管理"]').click();
+    await phone.waitForSelector('.more-page nav[aria-label="站点设置"] [data-view=site]:focus');
+    await phone.locator('.more-page [data-view=site]').click();
     await phone.waitForSelector('.settings-card input');
     // The destination restores focus and scroll together after settings load.
     await phone.waitForSelector('.settings-page h1:focus');

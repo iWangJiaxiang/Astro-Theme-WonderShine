@@ -1,5 +1,6 @@
 import { Writable } from 'node:stream';
 import { createInterface } from 'node:readline/promises';
+import { checkNewSiteDirectory } from '../server/site-setup.js';
 import { resolve } from 'node:path';
 import { commandLocale, configurationError, exists, localSiteProblem, makeSetupEnvironment, writeNewEnvironment } from './setup-support.js';
 
@@ -35,10 +36,26 @@ async function main() {
   try {
     console.log(say('Creator Studio setup. Ctrl+C cancels without saving. Passwords and tokens are hidden.', '创作中心首次设置。Ctrl+C 取消，不写入配置。密码与 token 输入不回显。'));
     let mode = '';
-    while (!['1', '2'].includes(mode)) mode = await ask('Content source: 1 local site, 2 HTTPS Git', '内容来源：1 本地站点，2 HTTPS Git', '1');
+    while (!['1', '2', '3'].includes(mode)) {
+      mode = await ask('1 Open a local blog\n2 Connect a Git repository (HTTPS)\n3 Start a new blog\nChoose 1, 2 or 3',
+        '1 打开本地博客\n2 接入 Git 仓库（HTTPS）\n3 从零新建博客\n请输入 1、2 或 3');
+    }
     let siteRoot: string | undefined;
     let git: { url: string; branch: string; username: string; token: string } | undefined;
-    if (mode === '1') {
+    if (mode === '3') {
+      while (true) {
+        siteRoot = resolve(await ask('New blog folder (new or empty, outside this project)',
+          '博客目录（新目录或空文件夹，请放在本项目之外）', '../../../my-blog'));
+        try {
+          await checkNewSiteDirectory(siteRoot);
+          console.log(say('Create after signing in: ', '登录后将在这里建站：') + siteRoot);
+          break;
+        } catch {
+          console.log(say('Choose an empty folder or a new folder under a writable directory.',
+            '请选择可写的空文件夹，或在已有的可写目录下指定新文件夹。'));
+        }
+      }
+    } else if (mode === '1') {
       const suggested = '../../examples/demo';
       while (true) {
         siteRoot = resolve(await ask('Site root (contains config.toml, data.toml, content/)', '站点根目录（含 config.toml、data.toml、content/）', suggested));
@@ -71,7 +88,7 @@ async function main() {
       else if (password.length < 12 || Buffer.byteLength(password) > 1024) console.log(say('Use at least 12 characters and no more than 1024 bytes.', '密码至少 12 个字符，最多 1024 字节。'));
       else break;
     }
-    const env = await makeSetupEnvironment({ origin, username, password, siteRoot, git });
+    const env = await makeSetupEnvironment({ origin, username, password, siteRoot, git, initializeSite: mode === '3' });
     password = '';
     if (cancelled) return;
     await writeNewEnvironment(destination, env);

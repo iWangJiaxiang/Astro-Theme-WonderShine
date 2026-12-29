@@ -1,0 +1,158 @@
+---
+import { t } from '../lib/locale';
+import type { Site } from '../lib/types';
+
+interface Props {
+  site: Site;
+  lang: string;
+}
+
+const { site, lang } = Astro.props;
+const tr = (key: string) => t(key, lang, site);
+---
+<dialog id="subscription-qr" aria-labelledby="qr-title" aria-describedby="qr-tips" data-pagefind-ignore>
+  <div class="qr-content">
+    <form method="dialog">
+      <button type="submit" aria-label={tr('close')} autofocus>
+        <i class="icon-xmark" aria-hidden="true"></i>
+      </button>
+    </form>
+    <h2 id="qr-title"></h2>
+    <img class="no-lightbox" alt={tr('subscription_qr')} />
+    <p id="qr-tips" role="status" data-error={tr('subscription_qr_error')}></p>
+    <a target="_blank" rel="noopener">
+      {tr('subscription_qr_original')}
+      <i class="icon-circle-arrow-up-right-1" aria-hidden="true"></i>
+    </a>
+    <button class="qr-retry" type="button" hidden>{tr('subscription_qr_retry')}</button>
+  </div>
+</dialog>
+
+<script>
+  // Keep the image link usable without JavaScript and for modified clicks.
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!(event.target instanceof Element)) return;
+    const card = event.target.closest<HTMLAnchorElement>('a.rss-plan-qrcode');
+    if (!card) return;
+    const dialog = document.querySelector<HTMLDialogElement>('#subscription-qr');
+    if (!dialog?.showModal) return;
+
+    event.preventDefault();
+    const image = dialog.querySelector('img')!;
+    const tips = dialog.querySelector<HTMLElement>('#qr-tips')!;
+    const original = dialog.querySelector('a')!;
+    const retry = dialog.querySelector<HTMLButtonElement>('.qr-retry')!;
+    dialog.querySelector('#qr-title')!.textContent = card.querySelector('.rss-plan-title')!.textContent;
+    original.href = card.href;
+
+    const loadImage = () => {
+      retry.hidden = true;
+      tips.textContent = card.dataset.qrTips || '';
+      original.hidden = false;
+      image.hidden = false;
+      image.src = card.href;
+    };
+    image.onerror = () => {
+      image.hidden = true;
+      original.hidden = true;
+      tips.textContent = tips.dataset.error || '';
+      retry.hidden = false;
+    };
+    retry.onclick = () => {
+      dialog.querySelector<HTMLButtonElement>('form button')?.focus();
+      loadImage();
+    };
+    loadImage();
+    dialog.onclick = click => {
+      if (click.target === dialog) dialog.close();
+    };
+    // The native dialog restores focus to the card when it closes.
+    card.focus({ preventScroll: true });
+    dialog.showModal();
+  });
+</script>
+
+<style>
+  :global(html:has(#subscription-qr:modal)) {
+    overflow: hidden;
+  }
+  dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(368px, 100vw - 28px);
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    border: none;
+    border-radius: 20px;
+    background: var(--wjx-card-bg);
+    color: var(--wjx-fontcolor);
+    box-shadow: 0 24px 90px rgb(0 0 0 / 28%);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    background: rgb(12 19 32 / 52%);
+    backdrop-filter: blur(5px);
+  }
+  .qr-content {
+    padding: 24px clamp(16px, 5vw, 28px) 14px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  form button {
+    position: absolute;
+    top: 10px;
+    inset-inline-end: 10px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: var(--wjx-secondtext);
+    cursor: pointer;
+  }
+  form button:hover {
+    color: var(--wjx-theme);
+    background: var(--wjx-theme-op);
+  }
+  h2 {
+    margin: 0 28px 18px;
+    font-size: 20px;
+    line-height: 1.4;
+    color: inherit;
+  }
+  #subscription-qr img:not([hidden]) {
+    display: block;
+    width: min(100%, 248px, 60dvh);
+    aspect-ratio: 1;
+    object-fit: contain;
+    background: white;
+    padding: 10px;
+    margin: auto;
+    border-radius: 12px;
+    filter: none;
+    user-select: auto;
+    -webkit-touch-callout: default;
+  }
+  p {
+    margin: 14px 0 0;
+    color: var(--wjx-secondtext);
+    font-size: 15px;
+    line-height: 1.65;
+    white-space: pre-line;
+    text-wrap: balance;
+  }
+  a:not([hidden]), .qr-retry:not([hidden]) {
+    display: inline-flex;
+    cursor: pointer;
+    align-items: center;
+    min-height: 44px;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 14px;
+    color: var(--wjx-theme);
+  }
+</style>

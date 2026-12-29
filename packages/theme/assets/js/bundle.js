@@ -588,18 +588,6 @@ var jqLoadAndRun = () => {
     }
 }
 
-window.trackExternalLink = () => {
-    if(!GLOBAL_CONFIG.umamiTrackExternalLink)
-        return
-    const name = 'outbound-link-click';
-    document.querySelectorAll('a').forEach(a => {
-      if (a.host !== window.location.host && !a.getAttribute('data-umami-event')) {
-        a.setAttribute('data-umami-event', name);
-        a.setAttribute('data-umami-event-url', a.href);
-      }
-    });
-};
-
 // 按需加载 js 或 css 文件，全部完成后调用 success 回调函数。 files: [{ path: '/js/file1.js', type: 'js' }, { path: '/css/file2.css', type: 'css' }]
 window.loadFiles = function (files, success) {
     let loadedCount = 0;
@@ -835,7 +823,6 @@ function initializePageWidgets() {
     wjx.addPowerLinksInPostRightSide();
     if (typeof isTagsRandomColor !== 'undefined' && isTagsRandomColor) generateTagsColor();
     GLOBAL_CONFIG.isFriendLinksInFooter && wjx.addFriendLinksInFooter();
-    window.trackExternalLink();
     if (GLOBAL_CONFIG.isMusic) wjx.changeMusicBg(false);
 }
 

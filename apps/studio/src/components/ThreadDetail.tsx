@@ -70,6 +70,12 @@ export default function ThreadDetail(props: Props) {
     language,
     languages?.defaultLanguage || language,
   );
+  function referenceStatus(path?: string) {
+    if (!path) return null;
+    const item = items.find(candidate => candidate.path === path);
+    if (!item || isPublishedContent(item, Date.now(), languages?.timezone)) return null;
+    return <ContentStatus item={item} timeZone={languages?.timezone} />;
+  }
   const publicUrl = isPublishedContent(summary, Date.now(), languages?.timezone)
     ? publicContentUrl(summary?.publicPath, props.siteUrl)
     : undefined;
@@ -200,7 +206,8 @@ export default function ThreadDetail(props: Props) {
                 }}
               >
                 {languageName(version.lang)}
-                {version.draft && <StatusBadge status="草稿" />}
+                {!isPublishedContent(version, Date.now(), languages?.timezone) &&
+                  <ContentStatus item={version} timeZone={languages?.timezone} />}
               </button>
             ))}
             {languages ? (
@@ -227,7 +234,7 @@ export default function ThreadDetail(props: Props) {
                   <div>
                     <time>{date(summary?.date)}</time>
                   </div>
-                  {summary && <ContentStatus item={summary} />}
+                  {summary && <ContentStatus item={summary} timeZone={languages?.timezone} />}
                 </header>
                 {hasShortcode ? (
                   <p className="notice small">
@@ -261,7 +268,7 @@ export default function ThreadDetail(props: Props) {
                             {reference.language ? (
                               <Fragment> {languageName(reference.language)}</Fragment>
                             ) : null}
-                            {reference.draft && <StatusBadge status="草稿" />}
+                            {referenceStatus(reference.path)}
                           </small>
                           {reference.path ? (
                             <Action tone="quiet"
@@ -334,7 +341,7 @@ export default function ThreadDetail(props: Props) {
                       <dd>{languageName(language)}</dd>
                     </div>
                     <div>
-                      <dt>{t('发布时间')}</dt>
+                      <dt>{t(summary?.draft ? '草稿日期' : '发布时间')}</dt>
                       <dd>{date(summary?.date)}</dd>
                     </div>
                     {summary?.updated ? (
@@ -345,7 +352,8 @@ export default function ThreadDetail(props: Props) {
                     ) : null}
                     <div>
                       <dt>{t('评论')}</dt>
-                      <dd>{t(meta('extra.disable_comment') ? '已关闭' : '已开启')}</dd>
+                      <dd>{t(meta('extra.disable_comment') ? '已关闭'
+                        : languages?.commentLanguages?.includes(language) ? '已开启' : '当前语言未启用评论')}</dd>
                     </div>
                     {meta('extra.ai_translation') ? (
                       <div>

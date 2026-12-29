@@ -70,7 +70,7 @@ async function deploy(digest, version) {
 
   // Linking first checks the existing project ID before the CLI can create or update anything.
   await runMakers('link', ['--mode', 'link_existing', '--skip-env-sync']);
-  if (process.env.GITHUB_EVENT_NAME === 'push') {
+  if (process.env.GITHUB_EVENT_NAME === 'push' || process.env.GITHUB_EVENT_NAME === 'repository_dispatch') {
     try {
       await verifyLiveSite();
       console.log('The production domain already serves this verified build. Skipping upload.');

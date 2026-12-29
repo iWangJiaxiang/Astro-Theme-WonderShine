@@ -113,7 +113,7 @@ export class GitSnapshot {
 
   async readMedia(path: string): Promise<MediaFile | null> {
     const image = await this.mediaPreview(path);
-    return image?.data ? { data: image.data, mime: image.mime } : null;
+    return image?.data ? { data: image.data, mime: image.mime, sourceVersion: image.etag.slice(1, -1) } : null;
   }
 
   private async mediaSize(oid: string) {
@@ -130,7 +130,7 @@ export class GitSnapshot {
       return [...entries.values()].filter(entry => entry.mode !== '120000' && entry.type !== 'commit').map(entry => ({
         name: entry.path,
         directory: entry.type === 'tree',
-        size: () => this.mediaSize(entry.oid),
+        metadata: async () => ({ size: await this.mediaSize(entry.oid), sourceVersion: entry.oid }),
       }));
     });
     return structuredClone(await this.mediaListing);
