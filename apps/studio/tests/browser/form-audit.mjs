@@ -1,4 +1,4 @@
-import { acceptStudioConfirmations } from './studio-prompts.mjs';
+import { acceptStudioConfirmations, discardEditorChangesAndLeave } from './studio-prompts.mjs';
 import { checkWithCleanup } from '../check-with-cleanup.mjs';
 import assert from 'node:assert/strict';
 import { prepareUxVariants, captureUxVariants } from './ux-variants.mjs';
@@ -329,6 +329,7 @@ async function auditForms() {
  if(!await page.$eval('.metadata-card input[name="date-time"]',e=>e.value))throw new Error('New articles need a complete publication timestamp');
  await capture('new-article-editor',{expand:true});
  await click('动态');
+ await discardEditorChangesAndLeave(page);
  await page.waitForSelector('.thread-library .thread-composer textarea', { visible: true });
  await capture('threads', { expand: true });
  const saveThread = '.thread-composer .save-button-main';

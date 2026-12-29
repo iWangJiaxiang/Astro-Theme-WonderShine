@@ -308,13 +308,14 @@ async function locale(page, language) {
   await page.waitForFunction(language => document.documentElement.lang === language, {}, language);
 }
 async function ready(page) {
-  await page.waitForSelector(`${section} .language-version-tabs`);
+  await page.waitForSelector(`${section}[aria-busy="false"] :is(.language-current, .language-version-tabs [role="tab"])`);
   assert.equal(await page.$(`${section} .loading-panel`), null, 'Current generation has finished loading');
 }
 async function latestUI(page) {
   await ready(page);
   const expectedLanguage = await page.evaluate(() => document.documentElement.lang === 'en' ? 'Simplified Chinese' : '简体中文');
-  assert.equal(await page.$eval(`${section} .language-version-tabs`, node => node.textContent.trim()), expectedLanguage, 'Stale content/language responses cannot add or remove current language tabs');
+  assert.equal(await page.$eval(`${section} .language-current`, node => node.textContent.trim()), expectedLanguage, 'Stale responses cannot change the current language');
+  assert.equal(await page.$(`${section} .language-version-tabs`), null, 'Stale responses cannot add a translation');
   assert.equal(await page.$(`${section} [role="alert"]`), null, 'Stale errors cannot replace current success');
   if (!await page.$(`${section} .language-version-create`)) await page.click(add);
   assert.equal(await page.$eval(`${section} .language-version-create select`, node => node.value), 'en', 'Current configured target language remains available');
@@ -429,7 +430,7 @@ export async function checkLocalizedContentOwnership(browser) {
       }, {}, firstTokens);
       await done(page, 'load', loadBase + 1);
       await done(page, 'loadChoices', choicesBase + 1);
-      assert.notEqual(await page.$(`${section} .loading-panel`), null, 'Drained initial finally cannot clear the pending real-App replacement');
+      assert.equal(await page.$eval(section, node => node.ariaBusy), 'true', 'Drained initial finally cannot clear the pending real-App replacement');
       assert.equal(await page.$(`${section} [role="alert"]`), null, 'Old language results cannot publish errors');
       await checkDirtyEditor();
       await checkChoices();
@@ -443,7 +444,7 @@ export async function checkLocalizedContentOwnership(browser) {
         return indices.every(index => state.tokens[index].done);
       }, {}, secondTokens);
       await done(page, 'load', loadBase + 2);
-      assert.notEqual(await page.$(`${section} .loading-panel`), null, 'Drained replacement finally cannot clear roundtrip loading');
+      assert.equal(await page.$eval(section, node => node.ariaBusy), 'true', 'Drained replacement finally cannot clear roundtrip loading');
       assert.equal(await page.$(`${section} [role="alert"]`), null, 'Stale failure cannot poison the real-App current child');
       await checkDirtyEditor();
       await release(page, current.id);

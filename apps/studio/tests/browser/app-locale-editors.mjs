@@ -227,7 +227,7 @@ export { Child as LegacyRecovery, Child as NativeAiSettings, Child as WorkspaceP
     await page.waitForSelector('.home-grid .content-row');
     await page.click('.home-grid .content-row');
     await page.waitForSelector(documentInput);
-    await page.waitForSelector('.language-version-tabs');
+    await page.waitForSelector('.language-versions[aria-busy="false"] .language-current');
     await page.waitForSelector('.editor-aside button[name="extra.topics"]:enabled');
     assert.equal(await page.$('.editor-aside .notice.error'), null);
     assert.equal(await page.$eval(documentInput, node => node.value), 'Fixture saved body');
