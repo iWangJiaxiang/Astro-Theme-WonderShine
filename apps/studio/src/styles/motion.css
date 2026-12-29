@@ -5,7 +5,13 @@
   .sidebar-navigation nav button, .more-groups nav button {
     transition: background-color var(--glass-duration), color var(--glass-duration);
   }
-  .native-connect :is(.connection-form-fields, .workspace-chooser) {
+  [data-mobile-section] .thread-composer[data-saved-draft] ~ .list-card {
+    transition: opacity 180ms ease-out;
+  }
+  .native-connect :is(.connection-form-fields, .workspace-chooser),
+  [data-mobile-section] .composer-publication[data-live],
+  [data-mobile-section] .thread-composer > .embedded-editor,
+  [data-mobile-section] .media-library .media-grid {
     animation: studio-reveal 180ms ease-out;
   }
 }

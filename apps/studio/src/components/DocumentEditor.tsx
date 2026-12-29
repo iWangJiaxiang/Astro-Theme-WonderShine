@@ -61,7 +61,8 @@ import { fieldValidation } from '../form-context';
 import { canAutosave, readAutosavePreference, writeAutosavePreference } from '../autosave';
 import { articleFilePath, contentLabel, newArticleDirectory, topicOptions, type ContentLanguages } from '../content-model';
 import { languageName, locale, t, translateOptions, type Message } from '../i18n';
-import { richEditorBody, unsavedThreadChanged } from '../thread-session';
+import { composerLoadingLayout, richEditorBody, unsavedThreadChanged } from '../thread-session';
+import DraftRecovery from './DraftRecovery';
 import { classes } from '../ui';
 import { useCallback, useContext, useId, useLayoutEffect, useEffect, useState, useRef, useImperativeHandle, Fragment } from 'react';
 import { createOrFindTopic } from '../topic-selection';
@@ -2214,7 +2215,10 @@ export default function DocumentEditor(props: Props) {
     };
   }, []);
   return live.current.loading ? (
-    <LoadingState label="正在载入文稿…" layout={props.embedded ? 'text' : 'editor'} />
+    <LoadingState
+      label="正在载入文稿…"
+      layout={props.embedded ? composerLoadingLayout(threadOwner, props.path) : 'editor'}
+    />
   ) : !live.current.ready ? (
     <ErrorNotice source="DocumentEditor" message={snapshot.error}>
       {' '}
@@ -2342,38 +2346,18 @@ export default function DocumentEditor(props: Props) {
           <Toast key={t(snapshot.message)} inline>{t(snapshot.message)}</Toast>
         )
       ) : null}
-      {snapshot.recovery ? (
-        <div
-          role="status"
-          className={classes('notice row', {
-            'composer-recovery': props.embedded,
-          })}
-        >
-          <span>
-            {t('发现本地草稿备份。')} {t('恢复或丢弃备份前，新的修改不会自动备份。')}
-          </span>
-          <Action tone="quiet"
-            className="text-button"
-            disabled={snapshot.busy}
-            onClick={() => {
-              restore();
-            }}
-          >
-            {t('恢复草稿')}
-          </Action>
-          <Action tone="quiet"
-            className="text-button"
-            disabled={snapshot.busy}
-            onClick={() => {
-              if (isThread && snapshot.photos.length) void editPhotos(async () => []);
-              discardBackup();
-              scheduleBackup();
-            }}
-          >
-            {t('丢弃备份')}
-          </Action>
-        </div>
-      ) : null}
+      {snapshot.recovery && (
+        <DraftRecovery
+          embedded={props.embedded}
+          busy={snapshot.busy}
+          onRestore={restore}
+          onDiscard={() => {
+            if (isThread && snapshot.photos.length) void editPhotos(async () => []);
+            discardBackup();
+            scheduleBackup();
+          }}
+        />
+      )}
       {!articleTabs && documentControls()}
       {isPage && hasPageSettings ? (
         <div className="page-editor-tabs">

@@ -51,6 +51,8 @@ export function navigationPosition() {
     enter(key: string, restore = false) {
       cancelPending();
       const saved = restore ? positions.get(key) : undefined;
+      // A fresh destination starts at the top even while its heading or list is loading.
+      if (!saved) window.scrollTo(0, 0);
       let frame = 0, cancelled = false;
       const observer = new MutationObserver(() => schedule());
       const stop = () => {
@@ -82,7 +84,7 @@ export function navigationPosition() {
         stop();
         if (!target.matches('button, a[href], input, select, textarea, [tabindex]')) target.tabIndex = -1;
         target.focus({ preventScroll: true });
-        window.scrollTo(saved?.x ?? 0, saved?.y ?? 0);
+        if (saved) window.scrollTo(saved.x, saved.y);
         if ((saved?.row || saved?.menuView) && target !== heading) {
           const rect = target.getBoundingClientRect();
           const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);

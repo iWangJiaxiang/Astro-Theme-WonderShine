@@ -133,7 +133,7 @@
   background: var(--studio-tint);
   color: var(--studio-choice-ink);
 }
-.thread-composer .embedded-editor .writing-card {
+.thread-composer :is(.embedded-editor, .loading-skeleton) .writing-card {
   margin-inline: var(--composer-inset);
   background: var(--form-surface);
   box-shadow: none;

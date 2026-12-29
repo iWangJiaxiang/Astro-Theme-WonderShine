@@ -1,3 +1,4 @@
+import { Skeleton } from '@radix-ui/themes';
 import { useStudioPrompt } from './design/Prompt';
 import { Action } from './design/Controls';
 import { usePublication } from '../publication';
@@ -11,7 +12,12 @@ import type { ArticleSummary, ContentLanguages, Json } from '../../shared/types'
 import { api, errorMessage } from '../api';
 import { contentLabel, newThread } from '../content-model';
 import { languageName, useTranslation, type Message } from '../i18n';
-import { retainThreadDraft, retargetThreadDraft, type ThreadDraft as Draft } from '../thread-session';
+import {
+  composerLoadingLayout,
+  retainThreadDraft,
+  retargetThreadDraft,
+  type ThreadDraft as Draft,
+} from '../thread-session';
 import type { EditorHandle } from '../ui';
 import { useState, useEffect, useRef, useImperativeHandle, type Ref } from 'react';
 import DocumentEditor from './DocumentEditor';
@@ -20,6 +26,7 @@ import LoadingState from './LoadingState';
 type Props = {
   onDirty?(value: boolean): void;
   onSaved?(path: string): void;
+  initialLanguages?: ContentLanguages;
   listLanguage?: string;
   onShowLanguage?(language: string, path: string): void;
   ref?: Ref<Pick<EditorHandle, 'flush' | 'forget' | 'isBusy' | 'open'>>;
@@ -37,17 +44,40 @@ export default function ThreadComposer(props: Props) {
 
   const [firstLanguage, setLanguage] = useState('');
   const [error, setError] = useState<Message>('');
-  const [drafts, setDrafts] = useState<Draft[]>([]);
   const editor = useRef<EditorHandle>(null);
   const dirty = useRef(false);
   const [hasChanges, setHasChanges] = useState(false);
   const host = useRef<HTMLElement>(null);
   const alive = useRef(true);
   const activeDraft = useRef<Draft | undefined>(undefined);
-  const recoverable = useRef<Draft[]>([]);
   const [threadOwner] = useState(() => saveContext.value.threadOwner);
   const storageKey = `studio-thread-session:${threadOwner}`;
   const draftsKey = storageKey + ':unsaved';
+  const [drafts, setDrafts] = useState<Draft[]>(() => {
+    try {
+      const pending = JSON.parse(localStorage.getItem(draftsKey) || '[]');
+      if (Array.isArray(pending)) {
+        return pending.filter(item => item?.initial && typeof item.path === 'string');
+      }
+    } catch {
+      // An unreadable list should not hide the active draft.
+    }
+    return [];
+  });
+  const recoverable = useRef(drafts);
+  const [stored] = useState<Draft | undefined>(() => {
+    try {
+      const draft = JSON.parse(localStorage.getItem(storageKey) || 'null');
+      if (
+        typeof draft?.path === 'string' &&
+        /^content\/threads\/[a-zA-Z0-9][a-zA-Z0-9_-]*\/index(?:\.[A-Za-z0-9-]+)?\.md$/.test(draft.path)
+      ) {
+        return draft;
+      }
+    } catch {
+      // Start a new session if a stored pointer is unavailable.
+    }
+  });
   function rememberDrafts(next: Draft[]) {
     recoverable.current = next;
     setDrafts(next);
@@ -204,24 +234,7 @@ export default function ThreadComposer(props: Props) {
         return;
       }
       setLanguage(config.defaultLanguage);
-      try {
-        const pending = JSON.parse(localStorage.getItem(draftsKey) || '[]');
-        if (Array.isArray(pending))
-          rememberDrafts(pending.filter((item) => item?.initial && typeof item.path === 'string'));
-      } catch {
-        // An unreadable list should not hide the active draft.
-      }
-      let stored: Draft | null = null;
-      try {
-        stored = JSON.parse(localStorage.getItem(storageKey) || 'null');
-      } catch {
-        /* Start a new session if a stored pointer is unavailable. */
-      }
-      if (
-        stored &&
-        typeof stored.path === 'string' &&
-        /^content\/threads\/[a-zA-Z0-9][a-zA-Z0-9_-]*\/index(?:\.[A-Za-z0-9-]+)?\.md$/.test(stored.path)
-      ) {
+      if (stored) {
         const language = translationLocation(stored.path, config.defaultLanguage, config).sourceLanguage;
         setLanguage(language);
         // A save may have succeeded without a response. Prefer the saved version when available.
@@ -262,54 +275,62 @@ export default function ThreadComposer(props: Props) {
     };
   }, []);
   useImperativeHandle(props.ref, () => ({ flush, open, forget, isBusy: () => working }), [working, document, languages, firstLanguage]);
+  // Size the disabled picker from the current workspace while checking the draft.
+  const headingLanguages = languages ?? props.initialLanguages;
+  const currentDraft = document ?? stored;
+  const editingSaved = !!currentDraft && !currentDraft.initial;
+  const otherDrafts = drafts.filter(item => item.path !== currentDraft?.path);
   return (
-    <section ref={host} aria-label={t('写动态')} className="card thread-composer">
+    <section
+      ref={host}
+      aria-label={t('写动态')}
+      className="card thread-composer"
+      data-saved-draft={editingSaved || undefined}
+    >
       {prompt}
       <div className="composer-heading">
         <div>
           <span className="composer-mark">
             <Icon name="pen" size={19} />
           </span>
-          <h2>{t(document && !document.initial ? '编辑动态' : '写动态')}</h2>
+          <h2>{t(editingSaved ? '编辑动态' : '写动态')}</h2>
         </div>
         <div className="row">
-          {document?.initial && languages ? (
-            <label className="composer-initial-language">
-              <Icon name="globe" size={15} />
-              <span className="sr-only">{t('内容语言')}</span>
-              <select
-                value={firstLanguage ?? ''}
-                disabled={working || !!photoCount}
-                onChange={(event) => {
-                  changeFirstLanguage(event.currentTarget.value);
-                }}
-              >
-                {languages.languages.map((language) => (
-                  <option key={language} value={language}>
-                    {languageName(language)}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {!editingSaved && headingLanguages && (document || !error) ? (
+            <Skeleton loading={!document}>
+              <label className="composer-initial-language">
+                <Icon name="globe" size={15} />
+                <span className="sr-only">{t('内容语言')}</span>
+                <select
+                  value={firstLanguage || headingLanguages.defaultLanguage}
+                  disabled={!document || working || !!photoCount}
+                  onChange={(event) => changeFirstLanguage(event.currentTarget.value)}
+                >
+                  {headingLanguages.languages.map((language) => (
+                    <option key={language} value={language}>
+                      {languageName(language)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </Skeleton>
           ) : null}
-          {document && (!document.initial || hasChanges) ? (
-            <Action tone="quiet"
-              disabled={working}
-              className="text-button"
-              onClick={() => {
-                create();
-              }}
-            >
-              {t('＋ 新动态')}
-            </Action>
+          {(editingSaved || hasChanges) && (document || !error) ? (
+            <Skeleton loading={!document}>
+              <Action tone="quiet" disabled={!document || working} className="text-button" onClick={create}>
+                {t('＋ 新动态')}
+              </Action>
+            </Skeleton>
           ) : null}
         </div>
       </div>
       {publication && (
-        <div className="thread-attachments" role="status">
-          <span>{t(publication.live ? '最近一条动态已上线' : '已发送，尚未确认上线')}</span>
-          {publication.receipt.refreshRequired && <small>{t('已发送，本机内容待刷新')}</small>}
-          {publication.url && <>
+        <div className="thread-attachments composer-publication" role="status" data-live={publication.live || undefined}>
+          <span>
+            {t(publication.live ? '最近一条动态已上线' : '已发送，尚未确认上线')}
+            {publication.receipt.refreshRequired && <small>{t('已发送，本机内容待刷新')}</small>}
+          </span>
+          {publication.url && <div className="composer-publication-actions">
             <a href={publication.url} target="_blank" rel="noreferrer">{t('查看动态')}</a>
             {publication.live ? (
               <Action tone="quiet" onClick={async () => {
@@ -321,7 +342,7 @@ export default function ThreadComposer(props: Props) {
                 {t(copied === publication.url ? '已复制' : '复制链接')}
               </Action>
             ) : <Action tone="quiet" onClick={publication.check}>{t('重新检查')}</Action>}
-          </>}
+          </div>}
         </div>
       )}
       {published && !publication && <Toast inline>{t('已发送，尚未确认上线')}</Toast>}
@@ -330,25 +351,22 @@ export default function ThreadComposer(props: Props) {
           {t('查看{language}动态列表', { language: languageName(firstLanguage) })}
         </Action>
       )}
-      {drafts.some((item) => item.path !== document?.path) ? (
+      {otherDrafts.length > 0 ? (
         <details className="composer-unsaved">
           <ContentGroupSummary>
-            {t('未保存的动态')} {drafts.filter((item) => item.path !== document?.path).length}
+            {t('未保存的动态')} {otherDrafts.length}
           </ContentGroupSummary>
           <div className="row">
-            {drafts
-              .filter((item) => item.path !== document?.path)
-              .map((draft) => (
-                <Action
-                  key={draft.path}
-                  className="secondary"
-                  onClick={() => {
-                    open(draft.path, draft.initial, draft.initialBody);
-                  }}
-                >
-                  {contentLabel(draft.initialBody || '', draft.initial?.title) || t('无标题动态')}
-                </Action>
-              ))}
+            {otherDrafts.map((draft) => (
+              <Action
+                key={draft.path}
+                className="secondary"
+                disabled={!languages}
+                onClick={() => open(draft.path, draft.initial, draft.initialBody)}
+              >
+                {contentLabel(draft.initialBody || '', draft.initial?.title) || t('无标题动态')}
+              </Action>
+            ))}
           </div>
         </details>
       ) : null}
@@ -402,7 +420,7 @@ export default function ThreadComposer(props: Props) {
           onDeleted={deleted}
         />
       ) : !error ? (
-        <LoadingState label="正在载入文稿…" layout="text" />
+        <LoadingState label="正在载入文稿…" layout={composerLoadingLayout(threadOwner, stored?.path)} />
       ) : null}
     </section>
   );

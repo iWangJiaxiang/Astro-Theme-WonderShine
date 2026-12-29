@@ -291,13 +291,15 @@ export const Confirmation: Story = { name: '删除范围与确认', render: () =
 
 export const Loading = {
   name: '启动页、骨架屏与操作等待状态',
-  render: (args: React.ComponentProps<typeof LoadingState>) => <LoadingState {...args} />,
+  render: (args: React.ComponentProps<typeof LoadingState>) => args.layout?.startsWith('composer')
+    ? <section className="card thread-composer"><LoadingState {...args} /></section>
+    : <LoadingState {...args} />,
   args: { layout: 'launch', label: '正在打开创作中心…', compact: false },
   argTypes: {
     layout: {
       control: 'select',
       options: [
-        'launch', 'menu', 'language', 'recent', 'list', 'media', 'editor',
+        'launch', 'menu', 'language', 'recent', 'list', 'media', 'composer', 'composer-recovery', 'editor',
         'detail', 'text', 'settings', 'fields', 'workspace', 'login', 'operation',
       ],
     },

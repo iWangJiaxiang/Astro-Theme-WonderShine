@@ -1249,6 +1249,7 @@ function App(props: Props) {
                       <ViewTransition
                         viewId={document?.editorKey ?? document?.path ?? (view === 'collection' ? collectionFolder : view)}
                         mode={document?.mode ?? 'section'}
+                        mobileTab={mobileNavigation ? tabs.findIndex(tab => tab.id === view) : undefined}
                       >
                         {waitingForOwner ? (
                           loadingSite && <LoadingState label="正在加载站点…" layout="text" />
@@ -1327,6 +1328,7 @@ function App(props: Props) {
                           >
                             {savingReady && <ThreadComposer
                               ref={attachEditor}
+                              initialLanguages={data?.contentLanguages}
                               onDirty={(value) => {
                                 dirty.current = value;
                               }}
@@ -1340,6 +1342,7 @@ function App(props: Props) {
                             ref={attachEditor}
                             key={view}
                             kind={view}
+                            initialLanguages={data?.contentLanguages}
                             onDirty={($event) => {
                               dirty.current = $event;
                             }}
