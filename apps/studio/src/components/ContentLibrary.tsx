@@ -23,6 +23,7 @@ import { subscriptionPagePath, translationLocation } from '../../shared/translat
 import { pageLink } from '../../shared/content-links';
 import type { ArticleSummary, ContentLanguages, Json } from '../../shared/types';
 import { publicationDateLabel } from '../../shared/form-fields';
+import { isScheduledContent, scheduledDateLabel } from '../thread-detail';
 import { languageName, locale, useTranslation, translateOptions, type Message } from '../i18n';
 import { classes } from '../ui';
 import { useId, useState, useImperativeHandle, useRef, Fragment } from 'react';
@@ -172,7 +173,9 @@ export default function ContentLibrary(props: Props) {
     const ancestors =
       props.kind === 'collection' ? sectionTrail(item.path, languageItems).map(displayTitle) : [];
     const display = props.kind === 'article' ? 'compact' : 'date';
-    const date = item.date ? publicationDateLabel(item.date, locale.value, languages?.timezone, display) : '';
+    const date = item.date && isScheduledContent(item, languages?.timezone)
+      ? scheduledDateLabel(item.date, languages?.timezone)
+      : item.date ? publicationDateLabel(item.date, locale.value, languages?.timezone, display) : '';
     if (props.kind === 'article' && date) {
       return (
         <>

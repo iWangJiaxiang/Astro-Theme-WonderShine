@@ -20,6 +20,7 @@ import { emojiChoices, glyphs, iconChoices, symbolChoices } from '../icons';
 import { classes } from '../ui';
 import { useContext, useId, useState, type ReactNode } from 'react';
 import DateTimeInput from './DateTimeInput';
+import { librarySearchQuery } from '../library-query';
 import ImageField from './ImageField';
 import SelectionField from './SelectionField';
 type Props = {
@@ -113,6 +114,8 @@ export default function FormField(props: Props) {
     <SelectionField
       value={text}
       options={context.links}
+      searchQuery={librarySearchQuery}
+      searchPlaceholder={t('搜索标题、网址或旧址…')}
       name={`${props.name}-site-link`}
       label={t('选择站内页面')}
       disabled={props.disabled || context.loading}

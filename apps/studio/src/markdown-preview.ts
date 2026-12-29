@@ -44,3 +44,35 @@ export function usePreviewImages(html: string) {
     };
   }, [html]);
 }
+
+// Vditor keeps the Markdown URL in text markers and replaces the rendered
+// image as its paragraph changes. Resolve only those images, never the markers.
+export function connectRichImages(container: HTMLElement, documentPath: string) {
+  const queued = new Map<HTMLImageElement, () => void>();
+  function resolveImages() {
+    for (const [image, release] of queued) {
+      if (!container.contains(image)) {
+        release();
+        queued.delete(image);
+      }
+    }
+    for (const image of container.querySelectorAll<HTMLImageElement>('[data-type="img"] img[src]')) {
+      const path = storedMediaPath(image.getAttribute('src') || '', 'document', documentPath);
+      if (!path) continue;
+      if (hasGitDashboard) {
+        queued.get(image)?.();
+        image.removeAttribute('src');
+        queued.set(image, queueRepositoryImage(image, mediaURL(path)));
+      } else {
+        image.src = mediaURL(path);
+      }
+    }
+  }
+  resolveImages();
+  const observer = new MutationObserver(resolveImages);
+  observer.observe(container, { childList: true, subtree: true, attributeFilter: ['src'] });
+  return () => {
+    observer.disconnect();
+    for (const release of queued.values()) release();
+  };
+}

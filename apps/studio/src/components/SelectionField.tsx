@@ -18,6 +18,7 @@ type Props = {
   onChange?(value: string | string[]): void;
   value: Json | undefined;
   options: Choice[];
+  searchQuery?: (search: string) => string;
   name: string;
   label: string;
   multiple?: boolean;
@@ -94,10 +95,11 @@ export default function SelectionField(props: Props) {
   })();
   const checkedValues = new Set(selected);
   const pendingValues = new Set(pending);
+  const searchText = normalized(props.searchQuery?.(search) ?? search);
   const filtered = options.filter((option) =>
     normalized(
       `${option.label} ${t(choiceStatus(option))} ${option.value} ${(option.searchTerms || []).join(' ')}`,
-    ).includes(normalized(search)),
+    ).includes(searchText),
   );
   const visibleChoice = filtered.find((option) => option.value === pending[0]);
   const canConfirm =

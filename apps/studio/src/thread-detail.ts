@@ -2,7 +2,7 @@ import type { ArticleSummary, Json } from '../shared/types.js';
 import { isSection } from '../shared/library.js';
 import { pendingSiteAddress } from '../shared/site-setup.js';
 import { normalizedDate } from '../../../packages/theme/src/lib/date-parts.js';
-import { publicationDue } from '../../../packages/theme/src/lib/date-display.js';
+import { dateTitle, defaultTimeZone, publicationDue } from '../../../packages/theme/src/lib/date-display.js';
 
 export function metadataValue(metadata: Record<string, Json>, path: string): Json | undefined {
   let current: Json | undefined = metadata;
@@ -27,6 +27,13 @@ export function isScheduledContent(item: { kind?: string; date?: string; draft: 
   if (item.error || item.draft || item.parentDraft || item.activityDisabled || item.render === false || !item.date) return false;
   const date = normalizedDate(item.date);
   return !!date && !publicationDue(date, Date.now(), timeZone);
+}
+
+export function scheduledDateLabel(value: string, timeZone = defaultTimeZone) {
+  const date = normalizedDate(value);
+  if (!date) return value;
+  const time = date.length === 10 ? date + ' 00:00' : dateTitle(date, timeZone);
+  return time + ' (' + timeZone + ')';
 }
 
 export function isPublishedContent(item: ArticleSummary | undefined, now = Date.now(), timeZone?: string): boolean {

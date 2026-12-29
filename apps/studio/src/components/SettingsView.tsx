@@ -541,7 +541,11 @@ export default function SettingsView(props: Props) {
           continue;
         }
         unavailablePaths.delete(path);
-        links.set(path, { value: path, label: item.title ? item.title + ' (' + path + ')' : path });
+        links.set(path, {
+          value: path,
+          label: item.title ? item.title + ' (' + path + ')' : path,
+          searchTerms: item.aliases,
+        });
       }
       if (!current()) return;
       update({

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dialog } from '@radix-ui/themes';
 import * as Collapsible from '@radix-ui/react-collapsible';
 import { publicationDateLabel } from '../../../shared/form-fields';
+import { isScheduledContent, scheduledDateLabel } from '../../thread-detail';
 import { Action, Glass, Icon, ContentStatus, ErrorDetails, LoadingState } from '../../components';
 import type { ArticleSummary } from '../../../shared/types';
 import { displayTitle } from '../../../shared/library';
@@ -73,7 +74,9 @@ export function Dashboard({
 }: Props) {
   const t = useTranslation();
   function metadata(item: ArticleSummary) {
-    const date = item.date && publicationDateLabel(item.date, locale.value, timeZone, 'compact');
+    const date = item.date && (isScheduledContent(item, timeZone)
+      ? scheduledDateLabel(item.date, timeZone)
+      : publicationDateLabel(item.date, locale.value, timeZone, 'compact'));
     return (
       <>
         {date && <time>{date}</time>}

@@ -20,6 +20,7 @@ type Props = {
   path: string;
   kind: ArticleSummary['kind'];
   revision: string | null;
+  currentLanguage?: string;
   dirty: boolean;
   settingsDirty?: boolean;
   busy: boolean;
@@ -310,8 +311,8 @@ export default function LocalizedContentContext(props: Props) {
     if (changed || refresh) void load();
   }, [contextActive, props.path, props.kind, props.revision, locale.value]);
   return (
-    <section aria-label={t('语言版本')} className="language-versions">
-      {loading ? (
+    <section aria-label={t('语言版本')} className="language-versions" aria-busy={loading}>
+      {loading && !languages && !props.currentLanguage ? (
         <LoadingState label="正在读取内容…" layout="language" />
       ) : (
         <div className="language-version-bar">
@@ -334,8 +335,8 @@ export default function LocalizedContentContext(props: Props) {
               </select>
             </label>
           ) : null}
-          {versions.length === 1 ? (
-            <strong className="language-current">{languageName(language)}</strong>
+          {versions.length === 1 || (!languages && props.currentLanguage) ? (
+            <strong className="language-current">{languageName(language || props.currentLanguage!)}</strong>
           ) : (
             <div
               role="tablist"

@@ -46,7 +46,7 @@ import {
   prepareEditorLute,
 } from '../editor-assets';
 import { documentChoices } from '../document-choices';
-import { markdownPreview, usePreviewImages } from '../markdown-preview';
+import { connectRichImages, markdownPreview, usePreviewImages } from '../markdown-preview';
 import type Vditor from 'vditor';
 import { collectionChoices, stringValues, taxonomyChoices, type Choice } from '../../shared/choices';
 import { markdownImage, mediaValue, type MediaItem } from '../../shared/media';
@@ -71,7 +71,7 @@ import ArticleReferences from './ArticleReferences';
 import ArticlePromotion from './ArticlePromotion';
 import { PageSections, usePageSection } from '../page-sections';
 import { SectionNav } from './SectionNav';
-import { publicContentUrl } from '../thread-detail';
+import { isScheduledContent, publicContentUrl, scheduledDateLabel } from '../thread-detail';
 import ChoiceSelect from './ChoiceSelect';
 import DeleteContentDialog from './DeleteContentDialog';
 import FormField from './FormField';
@@ -161,6 +161,7 @@ export default function DocumentEditor(props: Props) {
     alive: true,
     generation: 0,
     richReady: false,
+    disconnectImages: undefined as (() => void) | undefined,
     richBaseline: undefined as
       | {
           source: string;
@@ -182,6 +183,7 @@ export default function DocumentEditor(props: Props) {
     error: '' as Message,
     message: '' as Message,
     saveReceipt: '' as Message,
+    savedLocally: false,
     titleInvalid: false,
     addressError: undefined as { name: 'path' | 'slug'; message: Message } | undefined,
     mode: 'source' as WritingMode,
@@ -1092,6 +1094,8 @@ export default function DocumentEditor(props: Props) {
     runtime.generation++;
     runtime.richBaseline = undefined;
     runtime.richReady = false;
+    runtime.disconnectImages?.();
+    runtime.disconnectImages = undefined;
     update({ richLoading: false });
     const old = runtime.editor;
     runtime.editor = undefined;
@@ -1272,6 +1276,9 @@ export default function DocumentEditor(props: Props) {
               serialized: runtime.editor.getValue(),
             };
             runtime.richReady = true;
+            if (editorElement.current) {
+              runtime.disconnectImages = connectRichImages(editorElement.current, destination());
+            }
             update({ richLoading: false });
           });
         },
@@ -1560,9 +1567,11 @@ export default function DocumentEditor(props: Props) {
         } else if ((article || isPage || isThread) && submittedSaveMode === 'local' && nonDraftStatusLabel() === '可发布') {
           receipt = submittedValues.draft
             ? '草稿已保存'
-            : '已保存到本地工作区，站点构建并部署后可见。到达发布时间后，可先在本机预览。';
+            : scheduledFor(submittedValues)
+              ? '已保存到本地工作区，站点构建并部署后可见。到达发布时间后，可先在本机预览。'
+              : '已保存到本地工作区，站点构建并部署后可见。';
         }
-        update({ saveReceipt: receipt });
+        update({ saveReceipt: receipt, savedLocally: submittedSaveMode === 'local' });
       }
       if (result.branchPending) {
         update({
@@ -1698,6 +1707,7 @@ export default function DocumentEditor(props: Props) {
             }
             path={props.path}
             revision={snapshot.revision}
+            currentLanguage={snapshot.documentLanguage}
             switchMenu={articleTabs}
             dirty={derived.dirty}
             settingsDirty={snapshot.settingsDirty}
@@ -1711,10 +1721,25 @@ export default function DocumentEditor(props: Props) {
       </div>
     );
   }
+  function scheduledFor(values: Record<string, Json>) {
+    return isScheduledContent({
+      date: String(values.date || ''),
+      draft: !!values.draft,
+      parentDraft: currentItem?.parentDraft,
+      activityDisabled: currentItem?.activityDisabled,
+      render: values.render !== false,
+    }, snapshot.siteTimeZone);
+  }
+  const scheduled = scheduledFor(snapshot.values);
+  const previouslyScheduled = !!snapshot.revision && scheduledFor(snapshot.baseline);
+  const draftChanged = snapshot.baseline.draft !== snapshot.values.draft;
   function publicationState() {
+    if (scheduled && (!previouslyScheduled || snapshot.values.date !== snapshot.baseline.date)) {
+      return <StatusBadge status="保存后排期" />;
+    }
     // A new file or an unsaved change to the draft switch cannot confirm publication.
     if (!live.current.revision && !live.current.values.draft) return <StatusBadge status="尚未保存" />;
-    if (live.current.revision && live.current.baseline.draft !== live.current.values.draft) {
+    if (snapshot.revision && (draftChanged || (previouslyScheduled && !scheduled && snapshot.values.render !== false))) {
       if (live.current.values.draft) return <StatusBadge status="保存后转为草稿" />;
       if (currentItem?.parentDraft) return <StatusBadge status="上级为草稿" />;
       if (currentItem?.activityDisabled) return <StatusBadge status="动态已关闭" />;
@@ -1742,6 +1767,7 @@ export default function DocumentEditor(props: Props) {
     if (derived.dirty) {
       return <StatusBadge status={live.current.backupCurrent ? '未保存，已在浏览器备份' : '未保存'} />;
     }
+    if (snapshot.saveReceipt && snapshot.savedLocally) return <StatusBadge status="已保存到本地" />;
     return <StatusBadge status={live.current.revision ? '已保存' : '尚未保存'} />;
   }
   function fileActions() {
@@ -1923,6 +1949,12 @@ export default function DocumentEditor(props: Props) {
       hint = t(snapshot.revision && snapshot.baseline.date
         ? '保留日期不改，保存时会沿用原发布时间。清空日期才会重设为本次保存时间。'
         : '未设置或清空时使用本次保存时间。');
+      if (scheduled) {
+        const time = scheduledDateLabel(String(value), snapshot.siteTimeZone);
+        hint = t(snapshot.revision && !snapshot.baseline.draft && !previouslyScheduled
+          ? '改期后重新构建会暂时移除此文。请在 {time} 后重新构建并部署。'
+          : '请在 {time} 后重新构建并部署，此前构建的站点不显示此文。', { time });
+      }
     } else if (article && path === 'path') {
       hint = t('留空时沿用文件所在路径。');
     } else if (isPage && path === 'path' && snapshot.contentLanguages) {
@@ -2109,6 +2141,10 @@ export default function DocumentEditor(props: Props) {
   const title = String(snapshot.values.title || '').trim();
   const preview = snapshot.mode === 'preview' ? derived.preview : '';
   const previewImages = usePreviewImages(preview);
+  const separateProgress = snapshot.operation && (props.embedded || snapshot.operation !== '正在保存…');
+  const receipt = snapshot.saveReceipt && !snapshot.message && !snapshot.publishing && (
+    <Toast inline persistent severity={derived.dirty ? 'info' : 'success'}>{t(snapshot.saveReceipt)}</Toast>
+  );
   const richEditorHeight = props.embedded ? 180 : 'auto';
   useLayoutEffect(() => {
     if (!snapshot.addressError || snapshot.busy) return;
@@ -2170,7 +2206,7 @@ export default function DocumentEditor(props: Props) {
           </div>
           {snapshot.pageTab === 'content' && (
             <PageActions>
-              <div className="row editor-save-actions" data-operation={!!snapshot.operation || undefined}>
+              <div className="row editor-save-actions" data-operation={separateProgress || undefined}>
                 {saveAction()}
               </div>
             </PageActions>
@@ -2232,7 +2268,7 @@ export default function DocumentEditor(props: Props) {
           </p>}
         </div>
       )}
-      {!!snapshot.operation && <LoadingState layout="operation" label={snapshot.operation} />}
+      {separateProgress && <LoadingState layout="operation" label={snapshot.operation} />}
       {snapshot.savedBranch ? <code className="saved-branch">{snapshot.savedBranch}</code> : null}
       {snapshot.error ? (
         <GitFailure source="DocumentEditor" message={snapshot.error} disabled={snapshot.busy}
@@ -2244,9 +2280,7 @@ export default function DocumentEditor(props: Props) {
           {t('编辑内容已保留。如有版本冲突，请先下载备份，再重新打开文件合并。')}
         </GitFailure>
       ) : null}
-      {snapshot.saveReceipt && !snapshot.message && !snapshot.publishing && (
-        <Toast inline persistent severity={derived.dirty ? 'info' : 'success'}>{t(snapshot.saveReceipt)}</Toast>
-      )}
+      {props.embedded && receipt}
       {snapshot.message && !snapshot.publishing ? (
         snapshot.message === '未能读取本机照片，请检查浏览器存储权限' ||
         snapshot.message === '浏览器草稿备份不可用，请及时保存或下载。' ||
@@ -2969,6 +3003,7 @@ export default function DocumentEditor(props: Props) {
           </div>
         </Modal>
       )}
+      {!props.embedded && receipt}
     </section>
   );
 }

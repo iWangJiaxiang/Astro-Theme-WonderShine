@@ -11,6 +11,7 @@ const colors = { success: 'green', draft: 'amber', ready: 'blue', review: 'purpl
 
 const statuses = {
   未到发布时间: { tone: 'neutral', icon: 'clock' },
+  保存后排期: { tone: 'ready', icon: 'clock' },
   已上线: { tone: 'success', icon: 'check' },
   已检查: { tone: 'success', icon: 'check' },
   已发布: { tone: 'success', icon: 'check' },
@@ -25,6 +26,7 @@ const statuses = {
   未校对: { tone: 'review', icon: 'clock' },
   已校对: { tone: 'success', icon: 'check' },
   已保存: { tone: 'neutral', icon: 'check' },
+  已保存到本地: { tone: 'success', icon: 'check' },
   尚未保存: { tone: 'draft', icon: 'clock' },
   未保存: { tone: 'draft', icon: 'clock' },
   有未保存的更改: { tone: 'draft', icon: 'clock' },

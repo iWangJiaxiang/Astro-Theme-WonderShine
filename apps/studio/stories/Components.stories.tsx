@@ -180,7 +180,7 @@ export const Selection: Story = { name: '多选与长标签', render: () => <Sel
 
 function DateInputsExample() {
   const [date, setDate] = useState('');
-  const [time, setTime] = useState('09:45:12.345');
+  const [time, setTime] = useState('');
   return (
     <div className="date-inputs">
       <div className="field">
@@ -188,8 +188,9 @@ function DateInputsExample() {
         <DateTimeInput type="date" aria-label="日期" value={date} onChange={setDate} />
       </div>
       <div className="field">
-        <small>时间</small>
+        <small>时间（输入时分，秒默认为 00）</small>
         <DateTimeInput type="time" aria-label="时间" value={time} onChange={setTime} />
+        <small>{time || '未设置时间'}</small>
       </div>
     </div>
   );

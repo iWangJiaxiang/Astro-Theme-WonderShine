@@ -1,7 +1,7 @@
 import { parseDate, parseTime } from '@internationalized/date';
-import { useRef } from 'react';
+import { useContext, useLayoutEffect, useRef } from 'react';
 import { DateField, DateInput, DateSegment } from 'react-aria-components/DateField';
-import { TimeField } from 'react-aria-components/TimeField';
+import { TimeField, TimeFieldStateContext } from 'react-aria-components/TimeField';
 import { I18nProvider } from 'react-aria-components/I18nProvider';
 import { timeToSeconds } from '../../shared/form-fields';
 import { locale, useTranslation } from '../i18n';
@@ -16,6 +16,20 @@ type Props = {
   value: string;
   onChange(value: string): void;
 };
+
+// A second-granularity field only commits complete times. Fill just the
+// optional seconds so 09:30 is saved and the next keystroke can still edit them.
+function DefaultSeconds() {
+  const field = useContext(TimeFieldStateContext);
+  useLayoutEffect(() => {
+    if (!field || field.isDisabled) return;
+    const missing = field.segments.filter(segment => segment.isPlaceholder);
+    if (missing.length === 1 && missing[0].type === 'second') {
+      field.setSegment('second', 0);
+    }
+  }, [field]);
+  return null;
+}
 
 export default function DateTimeInput({ type, value, onChange, ...attributes }: Props) {
   const t = useTranslation();
@@ -54,6 +68,7 @@ export default function DateTimeInput({ type, value, onChange, ...attributes }: 
             value={displayed ? parseTime(displayed) : null}
             onChange={(time) => onChange(time?.toString() ?? '')}
           >
+            {!displayed && <DefaultSeconds />}
             {segments}
           </TimeField>
         ) : (
