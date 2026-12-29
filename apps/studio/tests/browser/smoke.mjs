@@ -246,8 +246,8 @@ try {
  await click('文章');
  await heading('文章');
  await click('新建文章');
- await page.waitForSelector('.title-field input', { visible: true });
- await fill('.title-field input', 'Browser test story');
+ await page.waitForSelector('.title-field textarea', { visible: true });
+ await fill('.title-field textarea', 'Browser test story');
  await fill('input[name="slug"]', 'studio-browser-test');
  await heading('Browser test story');
  assert.equal(await page.$eval('.metadata-card input[name=date]', input => input.value), '2026-10-27');
@@ -338,7 +338,7 @@ try {
  await page.screenshot({path:screenshots+'/editor-desktop.png'});
  await click('Markdown');
  await writeFile(join(base, 'site', articleFolder, 'index.md'),source.replace('Browser test story','Changed externally'));
- await fill('.title-field input','My local edit');await click('本地保存');await page.waitForSelector('.notice.error');assert.match(await page.$eval('.notice.error',e=>e.textContent),/文件已更新/);
+ await fill('.title-field textarea','My local edit');await click('本地保存');await page.waitForSelector('.notice.error');assert.match(await page.$eval('.notice.error',e=>e.textContent),/文件已更新/);
  assert.match(await readFile(join(base, 'site', articleFolder, 'index.md'),'utf8'),/Changed externally/);
  await click('工作台');await heading('今天，写点什么？');
  await page.setViewport({width:390,height:844,deviceScaleFactor:1});await page.waitForFunction(() => document.querySelector('.sidebar').getBoundingClientRect().right <= 0);await page.screenshot({path:screenshots+'/dashboard-mobile.png',fullPage:true});
@@ -375,8 +375,8 @@ try {
 
   // The article flow can select an existing collection without typing a directory.
   await click('文章'); await heading('文章'); await click('新建文章');
-  await page.waitForSelector('.title-field input', { visible: true });
-  await fill('.title-field input', 'Selected collection story');
+  await page.waitForSelector('.title-field textarea', { visible: true });
+  await fill('.title-field textarea', 'Selected collection story');
   await fill('input[name="slug"]', 'selected-story');
   await choose('article-collection', 'studio-column/studio-collection');
   await heading('Selected collection story');

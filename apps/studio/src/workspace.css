@@ -89,7 +89,7 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 .editor-page > .page-heading .path-label { margin-top: 8px; }
 .editor-page > .localized-context { margin-bottom: 14px; }
 .writing-card > .field { margin: 18px 20px; }
-.title-field input { font-size: 19px; }
+.title-field textarea { font-size: 19px; }
 .metadata-card { padding: clamp(12px, 2vw, 18px); gap: 10px; }
 .metadata-card .date-field { grid-template-columns: minmax(0, 1fr); }
 .metadata-card .date-field > :nth-child(n) { grid-column: 1; grid-row: auto; }

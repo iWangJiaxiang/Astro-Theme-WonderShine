@@ -163,10 +163,10 @@ window.ownership = {
     return writes.length === 1 && JSON.stringify(writes[0].body) === JSON.stringify({ path, revision: 'document-r1', language: 'en' });
   },
   rememberEditor() {
-    window.ownershipNodes = ['.editor-page', '.markdown-source', '.title-field input', '.editor-save-actions .save-button-main', '.language-versions'].map(selector => document.querySelector(selector));
+    window.ownershipNodes = ['.editor-page', '.markdown-source', '.title-field textarea', '.editor-save-actions .save-button-main', '.language-versions'].map(selector => document.querySelector(selector));
     return window.ownershipNodes.every(Boolean);
   },
-  sameEditor() { return ['.editor-page', '.markdown-source', '.title-field input', '.editor-save-actions .save-button-main', '.language-versions'].every((selector, index) => window.ownershipNodes[index]?.isConnected && document.querySelector(selector) === window.ownershipNodes[index]); },
+  sameEditor() { return ['.editor-page', '.markdown-source', '.title-field textarea', '.editor-save-actions .save-button-main', '.language-versions'].every((selector, index) => window.ownershipNodes[index]?.isConnected && document.querySelector(selector) === window.ownershipNodes[index]); },
   rememberDraft() { window.ownershipDraft = localStorage.getItem(documentKey); return !!window.ownershipDraft; },
   draftIntact() {
     const raw = localStorage.getItem(documentKey), draft = JSON.parse(raw || 'null');
@@ -494,7 +494,7 @@ export async function checkLocalizedContentOwnership(browser) {
         await done(page, 'translate', 1);
         await idle(page);
         if (outcome === 'success') {
-          await page.waitForFunction(() => document.querySelector('.title-field input')?.value === 'Synthetic translation');
+          await page.waitForFunction(() => document.querySelector('.title-field textarea')?.value === 'Synthetic translation');
           assert.equal(await page.evaluate(() => window.ownership.sameEditor()), false, 'Successful translation opens a new real DocumentEditor');
           const documents = (await observe(page)).jobs.filter(job => job.kind === 'document');
           assert.equal(documents.length, 2, 'One original document read and exactly one translated document read');

@@ -156,12 +156,12 @@ async function checkTouchNavigation(page, screenshots) {
     await phone.waitForSelector(sheet, { visible: true });
     await phone.tap(sheet + ' [data-create=article]');
     const systemBack = () => phone.evaluate(() => window.dispatchEvent(new Event('studio:back', { cancelable: true })));
-    await phone.waitForSelector('.article-editor .title-field input', { visible: true });
+    await phone.waitForSelector('.article-editor .title-field textarea', { visible: true });
     await active('article');
     assert.equal(await systemBack(), false, 'Back returns from the empty editor to the dashboard');
     await active('home');
     await phone.tap('[data-new-article]');
-    await phone.waitForSelector('.article-editor .title-field input', { visible: true });
+    await phone.waitForSelector('.article-editor .title-field textarea', { visible: true });
     await active('article');
     assert.equal(await systemBack(), false);
     await active('home');

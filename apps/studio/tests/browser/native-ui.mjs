@@ -623,8 +623,8 @@ try {
   assert.match(await page.$eval('.guide-deploy textarea', field => field.value), /npm run theme:install/);
   await page.locator('.guide-page [data-section="start"]').click();
   await page.click('.guide-step:nth-child(3)');
-  await page.waitForSelector('.title-field input', { visible: true });
-  await page.type('.title-field input', 'Garden news');
+  await page.waitForSelector('.title-field textarea', { visible: true });
+  await page.type('.title-field textarea', 'Garden news');
   await page.type('.editor-page .markdown-source', 'A first post from Studio.\n\n![Garden](/uploads/garden.svg)');
   const draftSwitch = '.publication-settings [role=switch]';
   assert.equal(await page.$eval(draftSwitch, field => field.getAttribute('aria-checked')), 'true');

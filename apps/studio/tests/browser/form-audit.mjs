@@ -303,7 +303,7 @@ async function auditForms() {
   }
   await click(newLabel);
   if (kind === '文章') {
-    await page.waitForSelector('.title-field input', { visible: true });
+    await page.waitForSelector('.title-field textarea', { visible: true });
     await capture('create-article');
     await page.locator('.editor-aside [data-section="classify"]').click();
     await page.locator('button[name="article-collection"]').click();
@@ -322,8 +322,8 @@ async function auditForms() {
  }
  await click('文章');
  await click('新建文章');
- await page.waitForSelector('.title-field input', { visible: true });
- await page.type('.title-field input', '新文章发布时间');
+ await page.waitForSelector('.title-field textarea', { visible: true });
+ await page.type('.title-field textarea', '新文章发布时间');
  await page.type('input[name="slug"]', 'publication-audit');
  await page.waitForSelector('.metadata-card input[name="date-time"]');
  if(!await page.$eval('.metadata-card input[name="date-time"]',e=>e.value))throw new Error('New articles need a complete publication timestamp');

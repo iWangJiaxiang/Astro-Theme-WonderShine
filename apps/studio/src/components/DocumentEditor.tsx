@@ -1122,7 +1122,8 @@ export default function DocumentEditor(props: Props) {
       update({ articleTab: 'properties', propertiesOpen: true });
       requestAnimationFrame(() => {
         incomplete.focus({ preventScroll: true });
-        incomplete.scrollIntoView({ block: 'center' });
+        const dateField = incomplete.closest('.date-field') ?? incomplete;
+        dateField.scrollIntoView({ block: 'nearest' });
       });
     }
     return false;
@@ -1368,7 +1369,7 @@ export default function DocumentEditor(props: Props) {
       selectProperty('publish');
       update({ titleInvalid: true, articleTab: articleTabs && snapshot.revision ? 'properties' : 'body' });
       requestAnimationFrame(() => {
-        const input = editorPage.current?.querySelector<HTMLInputElement>('.title-field input');
+        const input = editorPage.current?.querySelector<HTMLTextAreaElement>('.title-field textarea');
         input?.focus({ preventScroll: true });
         input?.scrollIntoView({ block: 'center' });
       });

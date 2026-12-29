@@ -206,7 +206,7 @@ function LongArticle() {
     <DocumentEditor
       path="content/articles/voyage/index.md"
       initial={{
-        title: '海上的十六天',
+        title: '海上的十六天，从旧灯塔到最北边的渡口，沿途的风景变了多少？',
         description: '从旧码头到海角灯塔，记录沿途的风景。',
         draft: true,
         date: '2026-12-16T01:31:13.719Z',
