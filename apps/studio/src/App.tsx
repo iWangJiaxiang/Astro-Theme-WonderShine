@@ -122,6 +122,7 @@ function App(props: Props) {
     save?: () => Promise<boolean>;
     finishLocalDraft?: (discard: boolean) => Promise<boolean>;
     keepBrowserDraft?: () => Promise<boolean>;
+    correctDate?: () => void;
     hasUnsavedSettings?: () => boolean;
     unsavedPageSection?: () => string;
     forget?: () => void;
@@ -293,10 +294,9 @@ function App(props: Props) {
       listMemory.capture('article').language(),
     );
     const timestamp = (item: ArticleSummary) => Date.parse(item.updated || item.date) || 0;
+    const backupPriority = (item: ArticleSummary) => draftPaths?.has(item.path) ? 1 : 0;
     return rows
-      .sort(
-        (a, b) => Number(!!draftPaths?.has(b.path)) - Number(!!draftPaths?.has(a.path)) || timestamp(b) - timestamp(a),
-      )
+      .sort((first, second) => backupPriority(second) - backupPriority(first) || timestamp(second) - timestamp(first))
       .slice(0, 5);
   }
   function countContent(kind: string) {
@@ -942,6 +942,15 @@ function App(props: Props) {
     void loadArticles();
   }
   const [returnDialogParent, setReturnDialogParent] = useState<(Destination & { enterView?: () => void }) | null>(null);
+  const backupLabel = returnDialogParent?.enterView ? '备份到此浏览器并离开' : '备份到此浏览器并返回';
+  function editorReturnMessage() {
+    if (!returnDialogParent) return '';
+    if (editorView?.correctDate) return t('请先补全日期或时间，才能保存或备份这次修改。');
+    const page = pageName(returnDialogParent);
+    if (returnDialogParent.enterView) return t('前往「{page}」前，要如何处理这次修改？', { page });
+    if (editorView?.unsavedPageSection?.()) return t('返回「{page}」前，要保存「正文与属性」的修改吗？', { page });
+    return t('返回「{page}」前，要保存这次修改吗？', { page });
+  }
   function requestPageReturn(parent: Destination, enterView?: () => void) {
     if (!canLeaveNow()) return;
     const editor = editorRef.current;
@@ -1452,22 +1461,25 @@ function App(props: Props) {
         >
           <div className="card modal">
             <h2 id="editor-return-title">{t('有未保存的更改')}</h2>
-            <p>
-              {returnDialogParent.enterView
-                ? t('前往「{page}」前，要如何处理这次修改？', { page: pageName(returnDialogParent) })
-                : editorView?.unsavedPageSection?.()
-                ? t('返回「{page}」前，要保存「正文与属性」的修改吗？', { page: pageName(returnDialogParent) })
-                : t('返回「{page}」前，要保存这次修改吗？', { page: pageName(returnDialogParent) })}
-            </p>
+            <p>{editorReturnMessage()}</p>
             <div className="row">
-              <Action tone="primary" type="button" className="primary" onClick={() => void finishEditorReturn('save')}>
-                {editorView?.finishLocalDraft
-                  ? t(returnDialogParent.enterView ? '备份到此浏览器并离开' : '备份到此浏览器并返回')
-                  : t(returnDialogParent.enterView ? '保存并离开' : '保存并返回')}
-              </Action>
-              {editorView?.keepBrowserDraft && (
+              {editorView?.correctDate ? (
+                <Action tone="primary" type="button" className="primary" onClick={() => {
+                  setReturnDialogParent(null);
+                  editorView.correctDate?.();
+                }}>
+                  {t('补全日期或时间')}
+                </Action>
+              ) : (
+                <Action tone="primary" type="button" className="primary" onClick={() => void finishEditorReturn('save')}>
+                  {editorView?.finishLocalDraft
+                    ? t(backupLabel)
+                    : t(returnDialogParent.enterView ? '保存并离开' : '保存并返回')}
+                </Action>
+              )}
+              {editorView?.keepBrowserDraft && !editorView.correctDate && (
                 <Action type="button" onClick={() => void finishEditorReturn('backup')}>
-                  {t(returnDialogParent.enterView ? '备份到此浏览器并离开' : '备份到此浏览器并返回')}
+                  {t(backupLabel)}
                 </Action>
               )}
               <Action

@@ -63,7 +63,7 @@ import { articleFilePath, contentLabel, newArticleDirectory, topicOptions, type 
 import { languageName, locale, t, translateOptions, type Message } from '../i18n';
 import { richEditorBody, unsavedThreadChanged } from '../thread-session';
 import { classes } from '../ui';
-import { useContext, useId, useLayoutEffect, useEffect, useState, useRef, useImperativeHandle, Fragment } from 'react';
+import { useCallback, useContext, useId, useLayoutEffect, useEffect, useState, useRef, useImperativeHandle, Fragment } from 'react';
 import { createOrFindTopic } from '../topic-selection';
 import AiAssistant from './AiAssistant';
 import CoverGenerator from './CoverGenerator';
@@ -232,6 +232,7 @@ export default function DocumentEditor(props: Props) {
     newTerms: {} as Record<string, string[]>,
     pristineValues: '{}',
     backupCurrent: false,
+    incompleteDate: false,
   }));
   const live = useRef(snapshot);
   function update(patch: Partial<typeof snapshot>) {
@@ -265,7 +266,8 @@ export default function DocumentEditor(props: Props) {
         };
       }
     }
-    if (changed) {
+    const dateValidityChanged = before.incompleteDate !== next.incompleteDate;
+    if (changed || dateValidityChanged) {
       if (next.addressError && next.values[next.addressError.name] !== before.values[next.addressError.name]) {
         next.addressError = undefined;
       }
@@ -274,7 +276,7 @@ export default function DocumentEditor(props: Props) {
     }
     live.current = next;
     setSnapshot(next);
-    if (changed) scheduleBackup();
+    if (changed || dateValidityChanged) scheduleBackup();
   }
   const derived = {
     get canPublishThread() {
@@ -366,7 +368,7 @@ export default function DocumentEditor(props: Props) {
       );
     },
     get dirty() {
-      if (live.current.photos.length) return true;
+      if (live.current.photos.length || live.current.incompleteDate) return true;
       return !live.current.revision && props.embedded
         ? unsavedThreadChanged(
             props.initialBody,
@@ -382,9 +384,6 @@ export default function DocumentEditor(props: Props) {
         live.current.values['extra.ai_translation'] === true ||
         live.current.values['extra.translation_reviewed'] === false
       );
-    },
-    get preview() {
-      return markdownPreview(live.current.body, destination() || props.path).body.innerHTML;
     },
     get wordCount() {
       return live.current.body.replace(/\s/g, '').length;
@@ -854,6 +853,11 @@ export default function DocumentEditor(props: Props) {
   useLayoutEffect(notifyDirty);
   function scheduleBackup() {
     if (runtime.forgotten || !live.current.ready || live.current.recovery) return;
+    if (live.current.incompleteDate) {
+      // Partial segments live in the input. Keep the last complete backup intact.
+      backup.cancel();
+      return;
+    }
     if (derived.dirty) {
       backup.schedule();
       return;
@@ -1106,6 +1110,10 @@ export default function DocumentEditor(props: Props) {
   function readRichSoon() {
     richSync.schedule();
   }
+  const syncDateValidity = useCallback(() => {
+    const incompleteDate = !!incompleteDateSegment(editorPage.current);
+    if (live.current.incompleteDate !== incompleteDate) update({ incompleteDate });
+  }, []);
   function checkDateInputs() {
     const incomplete = incompleteDateSegment(editorPage.current);
     if (!incomplete) return true;
@@ -1179,6 +1187,7 @@ export default function DocumentEditor(props: Props) {
       keepBrowserDraft: !isThread && live.current.revision && !live.current.branchPending
         ? () => finishLocalDraft(false)
         : undefined,
+      correctDate: snapshot.incompleteDate ? checkDateInputs : undefined,
       draft: () => {
         flush();
         return {
@@ -1187,7 +1196,7 @@ export default function DocumentEditor(props: Props) {
         };
       },
     }),
-    [editorId, snapshot.choicesLoading, snapshot.loading, working, props.initial, derived.canPublishThread],
+    [editorId, snapshot.choicesLoading, snapshot.loading, snapshot.incompleteDate, working, props.initial, derived.canPublishThread],
   );
   function attachSource(field: HTMLTextAreaElement | null) {
     sourceElement.current = field;
@@ -1784,6 +1793,7 @@ export default function DocumentEditor(props: Props) {
   function saveState() {
     // The sticky save bar owns pending writes. Show local backups separately.
     if (live.current.busy || live.current.branchPending) return null;
+    if (live.current.incompleteDate) return <StatusBadge status="日期或时间未填完" />;
     if (derived.dirty) {
       return <StatusBadge status={live.current.backupCurrent ? '未保存，已在浏览器备份' : '未保存'} />;
     }
@@ -2002,6 +2012,7 @@ export default function DocumentEditor(props: Props) {
         imageAction={coverAction(path)}
         documentPath={destination() || undefined}
         required={path === 'date' && !isSection && !article && !isPage}
+        onDateValidityChange={syncDateValidity}
         onChange={setValue}
       />
     );
@@ -2159,7 +2170,14 @@ export default function DocumentEditor(props: Props) {
   }
   const siteLabel = siteAddress?.replace(/^https?:\/\//, '').replace(/\/$/, '') || t('当前站点');
   const title = String(snapshot.values.title || '').trim();
-  const preview = snapshot.mode === 'preview' ? derived.preview : '';
+  const preview = snapshot.mode === 'preview'
+    ? markdownPreview(snapshot.body, destination() || props.path, {
+        items: snapshot.topicItems,
+        publicPath: savedArticlePath || currentItem?.publicPath,
+        siteUrl: siteAddress,
+        timeZone: snapshot.siteTimeZone,
+      })
+    : '';
   const previewImages = usePreviewImages(preview);
   const separateProgress = snapshot.operation && (props.embedded || snapshot.operation !== '正在保存…');
   const receipt = snapshot.saveReceipt && !snapshot.message && !snapshot.publishing && (
@@ -2842,6 +2860,7 @@ export default function DocumentEditor(props: Props) {
             {isThread && (
               <ArticleReferences
                 timeZone={snapshot.siteTimeZone}
+                tags={snapshot.choices['taxonomies.tags']}
                 value={snapshot.values['extra.references']}
                 items={snapshot.topicItems}
                 language={snapshot.documentLanguage}

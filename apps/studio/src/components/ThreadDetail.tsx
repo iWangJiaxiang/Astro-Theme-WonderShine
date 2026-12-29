@@ -15,7 +15,6 @@ import {
   isPublishedContent,
   metadataValue,
   threadReferences,
-  previewLink,
   publicContentUrl,
 } from '../thread-detail';
 import '../thread-detail.css';
@@ -80,22 +79,12 @@ export default function ThreadDetail(props: Props) {
     ? publicContentUrl(summary?.publicPath, props.siteUrl)
     : undefined;
   const hasShortcode = /\{%|\{\{/.test(document?.body || '');
-  const preview = (() => {
-    const parsed = markdownPreview(document?.body || '', props.path);
-    for (const link of parsed.querySelectorAll('a[href]')) {
-      const href = link.getAttribute('href') || '';
-      if (href.startsWith('#')) continue;
-      const target = previewLink(href, items, summary?.publicPath, props.siteUrl, languages?.timezone);
-      if (!target) {
-        link.removeAttribute('href');
-        continue;
-      }
-      link.setAttribute('href', target);
-      link.setAttribute('target', '_blank');
-      link.setAttribute('rel', 'noopener noreferrer');
-    }
-    return parsed.body.innerHTML;
-  })();
+  const preview = markdownPreview(document?.body || '', props.path, {
+    items,
+    publicPath: summary?.publicPath,
+    siteUrl: props.siteUrl,
+    timeZone: languages?.timezone,
+  });
   const previewImages = usePreviewImages(preview);
   function date(value: string | undefined) {
     return publicationDateLabel(value, locale.value, languages?.timezone);

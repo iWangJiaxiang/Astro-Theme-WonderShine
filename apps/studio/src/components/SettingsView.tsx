@@ -233,7 +233,14 @@ export default function SettingsView(props: Props) {
         const value = !language || language === languages?.defaultLanguage ? '/' : '/' + language + '/';
         return { value, label: t('首页') + ' (' + value + ')' };
       });
-      return [...homes, ...live.current.links.filter(item => !homes.some(home => home.value === item.value))];
+      const links = [...homes, ...live.current.links.filter(item => !homes.some(home => home.value === item.value))];
+      // Generated destinations such as the timeline have no source document.
+      for (const { name, href } of live.current.settings?.activityNavigation ?? []) {
+        if (!links.some(item => item.value === href)) {
+          links.push({ value: href, label: name + ' (' + href + ')' });
+        }
+      }
+      return links;
     },
     get fieldGroups() {
       const fields = (live.current.settings?.fields || []).filter(field => !field.path.endsWith('.social.labels'));

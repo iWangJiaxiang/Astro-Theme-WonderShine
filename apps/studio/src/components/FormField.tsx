@@ -38,6 +38,7 @@ type Props = {
   sprite?: string;
 
   onChange?(value: Json): void;
+  onDateValidityChange?(): void;
 };
 export default function FormField(props: Props) {
   const t = useTranslation();
@@ -173,6 +174,7 @@ export default function FormField(props: Props) {
             type="date"
             required={props.required}
             value={parts?.date || ''}
+            onValidityChange={props.onDateValidityChange}
             disabled={props.disabled}
             onChange={(date) => set(updateDate(text, 'date', date))}
           />
@@ -184,6 +186,7 @@ export default function FormField(props: Props) {
             aria-label={t('{p0}时间', { p0: label })}
             type="time"
             value={parts?.time || ''}
+            onValidityChange={props.onDateValidityChange}
             disabled={props.disabled || !parts?.date}
             onChange={(time) => set(updateDate(text, 'time', time))}
           />

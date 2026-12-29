@@ -55,7 +55,9 @@ export function previewLink(href: string, items: ArticleSummary[], currentPath: 
     return url ? url + href.slice(pathname.length) : undefined;
   }
   try {
-    const target = new URL(href, publicContentUrl(currentPath, siteUrl));
+    // A new draft has no canonical path yet. Root-relative links only need the site origin.
+    const basePath = href.startsWith('/') ? '/' : currentPath;
+    const target = new URL(href, publicContentUrl(basePath, siteUrl));
     if (!['http:', 'https:', 'mailto:'].includes(target.protocol) || target.username || target.password) return undefined;
     return target.href;
   } catch { return undefined; }

@@ -4,10 +4,35 @@ import { useCallback } from 'react';
 import { isMediaPath, mediaURL, storedMediaPath } from '../shared/media';
 import { hasGitDashboard } from './api';
 import { queueRepositoryImage } from './repository-images';
+import type { ArticleSummary } from '../shared/types';
+import { previewLink } from './thread-detail';
 
-export function markdownPreview(source: string, documentPath: string): Document {
+type PreviewContext = {
+  items: ArticleSummary[];
+  publicPath?: string;
+  siteUrl?: string;
+  timeZone?: string;
+};
+
+export function markdownPreview(source: string, documentPath: string, context: PreviewContext): string {
   const html = DOMPurify.sanitize(marked.parse(source, { async: false }));
   const document = new DOMParser().parseFromString(html, 'text/html');
+  for (const link of document.querySelectorAll('a[href]')) {
+    const href = link.getAttribute('href') || '';
+    if (href.startsWith('#')) continue;
+    const target = previewLink(href, context.items, context.publicPath, context.siteUrl, context.timeZone);
+    if (!target) {
+      // Without a public address, keep the path readable without navigating into Studio.
+      link.removeAttribute('href');
+      if (href && href !== link.textContent && !/^[a-z][a-z0-9+.-]*:/i.test(href)) {
+        link.append(' (' + href + ')');
+      }
+      continue;
+    }
+    link.setAttribute('href', target);
+    link.setAttribute('target', '_blank');
+    link.setAttribute('rel', 'noopener noreferrer');
+  }
   for (const image of document.querySelectorAll('img')) {
     image.removeAttribute('data-studio-image');
     try {
@@ -26,7 +51,7 @@ export function markdownPreview(source: string, documentPath: string): Document 
       // An unrecognized image URL keeps its sanitized source.
     }
   }
-  return document;
+  return document.body.innerHTML;
 }
 
 // React replaces the preview's inner HTML when the rendered Markdown changes.

@@ -29,6 +29,7 @@ const statuses = {
   已保存到本地: { tone: 'success', icon: 'check' },
   尚未保存: { tone: 'draft', icon: 'clock' },
   未保存: { tone: 'draft', icon: 'clock' },
+  日期或时间未填完: { tone: 'alert', icon: 'clock' },
   有未保存的更改: { tone: 'draft', icon: 'clock' },
   '保存后转为草稿': { tone: 'draft', icon: 'clock' },
   '保存后设为已发布': { tone: 'ready', icon: 'clock' },

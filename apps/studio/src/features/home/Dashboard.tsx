@@ -7,6 +7,7 @@ import { Action, Glass, Icon, ContentStatus, ErrorDetails, LoadingState } from '
 import type { ArticleSummary } from '../../../shared/types';
 import { displayTitle } from '../../../shared/library';
 import { locale, useTranslation } from '../../i18n';
+import { useTaxonomyLabels } from '../../library-session';
 import styles from './Dashboard.module.css';
 
 const sections = [
@@ -75,6 +76,9 @@ export function Dashboard({
   children,
 }: Props) {
   const t = useTranslation();
+  // Recent articles belong to one content language, independent of the Studio interface.
+  const hasTags = !cached && recent.some((item) => item.tags.length > 0);
+  const { tagLabels } = useTaxonomyLabels(hasTags ? recent[0]?.lang ?? '' : undefined, loading);
   function metadata(item: ArticleSummary) {
     const date = item.date && (isScheduledContent(item, timeZone)
       ? scheduledDateLabel(item.date, timeZone)
@@ -83,7 +87,7 @@ export function Dashboard({
       <>
         {draftPaths?.has(item.path) && <strong>{t('有浏览器备份')}</strong>}
         {date && <time>{date}</time>}
-        {!!item.tags.length && <span>{item.tags.join(t('、'))}</span>}
+        {!!item.tags.length && <span>{item.tags.map((tag) => tagLabels.get(tag) || tag).join(t('、'))}</span>}
       </>
     );
   }

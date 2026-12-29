@@ -15,6 +15,7 @@ type Props = {
   disabled?: boolean;
   value: string;
   onChange(value: string): void;
+  onValidityChange?(): void;
 };
 
 function SegmentValidity({ onIncomplete }: { onIncomplete(incomplete: boolean): void }) {
@@ -49,12 +50,15 @@ export function incompleteDateSegment(container: HTMLElement | null) {
   return container?.querySelector<HTMLElement>('.date-time-input[data-incomplete] [data-placeholder]');
 }
 
-export default function DateTimeInput({ type, value, onChange, ...attributes }: Props) {
+export default function DateTimeInput({ type, value, onChange, onValidityChange, ...attributes }: Props) {
   const t = useTranslation();
   const picker = useRef<HTMLInputElement>(null);
   const isTime = type === 'time';
   const displayed = isTime ? timeToSeconds(value) : value;
   const [incomplete, setIncomplete] = useState(false);
+  useLayoutEffect(() => {
+    onValidityChange?.();
+  }, [incomplete, onValidityChange]);
   const issueId = useId();
   const date = useMemo(() => !isTime && displayed ? parseDate(displayed) : null, [isTime, displayed]);
   const time = useMemo(() => isTime && displayed ? parseTime(displayed) : null, [isTime, displayed]);
