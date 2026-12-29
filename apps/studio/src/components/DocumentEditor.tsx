@@ -724,7 +724,12 @@ export default function DocumentEditor(props: Props) {
   }
   const isPage = props.path.startsWith('content/pages/') && !isSection;
   const pageTemplate = isPage ? pageProfile(String(snapshot.values.layout || ''), snapshot.body) : undefined;
-  const hasPageSettings = !!pageTemplate?.groups.length || snapshot.settingsDirty;
+  // PageSettings edits the saved body. Saving those settings must not switch tabs
+  // just because the draft adds or removes a subscription shortcode.
+  const savedPageTemplate = isPage && snapshot.revision && !derived.templateChanged
+    ? pageProfile(derived.savedTemplate, snapshot.originalBody)
+    : undefined;
+  const hasPageSettings = !!(savedPageTemplate ?? pageTemplate)?.groups.length || snapshot.settingsDirty;
   const editingPageSettings = isPage && snapshot.pageTab === 'settings';
   useLayoutEffect(() => {
     if (editingPageSettings && snapshot.ready && !hasPageSettings) {
@@ -2146,6 +2151,11 @@ export default function DocumentEditor(props: Props) {
   let editorHint: string | undefined;
   if (pageTemplate && snapshot.pageTab === 'content') {
     editorHint = t(pageTemplate.description);
+    if (savedPageTemplate && savedPageTemplate.groups.length !== pageTemplate.groups.length) {
+      editorHint = pageTemplate.groups.length > savedPageTemplate.groups.length
+        ? t('保存正文后，可在「页面设置」中管理订阅渠道。')
+        : t('保存正文后，本页将隐藏订阅设置，已配置的渠道会保留。');
+    }
   } else if (isLocalized && !props.embedded) {
     editorHint = t('保存写入仓库，完成网站构建与部署后才会上线。');
   }

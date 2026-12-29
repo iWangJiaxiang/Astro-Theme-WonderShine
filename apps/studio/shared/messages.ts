@@ -1942,6 +1942,8 @@ export const english: Record<string, string> = {
   "丢弃备份": "Discard backup",
   "正文与属性": "Content & properties",
   "页面设置": "Page settings",
+  "保存正文后，可在「页面设置」中管理订阅渠道。": "Save the content to manage subscription channels in Page settings.",
+  "保存正文后，本页将隐藏订阅设置，已配置的渠道会保留。": "Saving the content will hide subscription settings on this page. Your channels will be kept.",
   "未保存": "Unsaved",
   "请先保存页面内容与模板，再编辑对应的页面设置。": "Save the page and layout before editing its settings.",
   "为这篇内容写一个标题…": "Enter a title…",
