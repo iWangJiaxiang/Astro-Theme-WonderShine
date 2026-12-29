@@ -74,6 +74,7 @@ export default function LaunchChecklist({ owner, workspace, onNavigate }: Props)
     }
     return () => { current = false; };
   }, [owner, workspace, revision]);
+  const checking = !review && !failed;
   const checks = review ? [
     { done: review.siteInfo, label: t('站点名称和作者'), view: 'site' },
     { done: !!review.address, label: t('正式网址使用公开域名根路径'), view: 'site' },
@@ -91,12 +92,24 @@ export default function LaunchChecklist({ owner, workspace, onNavigate }: Props)
     <section className="launch-review" aria-labelledby="launch-review-title">
       <div className="row">
         <h2 id="launch-review-title">{t('首次上线检查')}</h2>
-        <Action tone="quiet" disabled={!review && !failed} onClick={() => setRevision(revision + 1)}>
+        <Action tone="quiet" aria-disabled={checking} aria-busy={checking} onClick={() => {
+          if (checking) return;
+          // Clear the previous result before announcing a new check.
+          setReview(undefined);
+          setFailed(false);
+          setRevision(revision + 1);
+        }}>
           {t('重新检查')}
         </Action>
       </div>
       {failed && <p role="alert">{t('无法读取检查结果。请检查连接和站点配置后重试。')}</p>}
-      {!review && !failed && <p role="status">{t('正在检查工作区…')}</p>}
+      {!failed && (
+        <p role="status" className="muted small">
+          {checking ? t('正在检查工作区…') : t('上线检查已完成，待处理 {count} 项', {
+            count: checks.filter(check => !check.done).length,
+          })}
+        </p>
+      )}
       {review && (
         <>
           <ul>

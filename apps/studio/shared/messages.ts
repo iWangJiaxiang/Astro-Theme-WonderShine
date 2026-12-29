@@ -1369,6 +1369,7 @@ export const english: Record<string, string> = {
   "完成": "Done",
   "仓库登录": "Repository sign-in",
   "正在检查工作区…": "Checking workspace…",
+  "上线检查已完成，待处理 {count} 项": "Launch check complete. Items needing attention: {count}",
   "正在保存版本…": "Saving version…",
   "正在同步仓库…": "Syncing repository…",
   "Git 处理已中断，请检查工作区后重试。": "Git processing stopped. Check the workspace and try again.",

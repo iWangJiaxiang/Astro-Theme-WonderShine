@@ -16,6 +16,19 @@ import deploymentGuide from '../../../../docs/ai-deployment.md?raw';
 // Keep the offline copy and the published guide on the same prompts.
 const prompts = [...deploymentGuide.matchAll(/```text\r?\n([\s\S]*?)```/g)].map(match => match[1].trim());
 
+function scrollInGuide(target: HTMLElement, block: 'start' | 'nearest') {
+  // The page already reserves the header. The guide tabs can wrap to two rows.
+  const navigation = target.closest('.guide-page')?.querySelector<HTMLElement>('.section-nav');
+  if (navigation && getComputedStyle(navigation).position === 'sticky') {
+    const previousMargin = target.style.scrollMarginTop;
+    target.style.scrollMarginTop = navigation.offsetHeight + 'px';
+    target.scrollIntoView({ block });
+    target.style.scrollMarginTop = previousMargin;
+  } else {
+    target.scrollIntoView({ block });
+  }
+}
+
 function DeploymentPrompt() {
   const t = useTranslation();
   const prompt = prompts[locale.value === 'zh-CN' ? 0 : 1];
@@ -178,6 +191,11 @@ function Guide(props: Props & { owner: string }) {
     <section
       aria-labelledby="guide-title"
       className={props.expanded ? 'card getting-started guide-page' : 'card getting-started'}
+      onFocus={event => {
+        const target = event.target;
+        if (!props.expanded || target.tabIndex < 0 || target.closest('.section-nav')) return;
+        if (target.matches(':focus-visible')) scrollInGuide(target, 'nearest');
+      }}
     >
       <div className="guide-heading">
         {props.expanded ? (
@@ -264,15 +282,8 @@ function Guide(props: Props & { owner: string }) {
             requestAnimationFrame(() => {
               const target = deployment.current?.querySelector<HTMLElement>('.guide-deploy');
               if (!target) return;
-              // The page already reserves the header. The guide tabs can wrap to two rows.
-              const navigation = target.closest('.guide-page')?.querySelector<HTMLElement>('.section-nav');
-              if (navigation && getComputedStyle(navigation).position === 'sticky') {
-                target.style.scrollMarginTop = navigation.offsetHeight + 'px';
-              } else {
-                target.style.removeProperty('scroll-margin-top');
-              }
               target.focus({ preventScroll: true });
-              target.scrollIntoView({ block: 'start' });
+              scrollInGuide(target, 'start');
             });
           }}>{t('用 AI 完成首次部署')}</Action>
           {!props.expanded && (
