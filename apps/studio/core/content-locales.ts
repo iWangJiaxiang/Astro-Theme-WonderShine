@@ -11,6 +11,13 @@ import { StudioError } from './errors.js';
 
 export function contentLanguages(config: Record<string, unknown>) {
   const languages = threadLanguages(config);
+  if (config.slugify && typeof config.slugify === 'object') {
+    const slugify = config.slugify as Record<string, unknown>;
+    languages.slugify = {
+      paths: String(slugify.paths || 'on'),
+      paths_keep_dates: slugify.paths_keep_dates === true,
+    };
+  }
   const commentLanguages = languages.languages.filter(language =>
     commentsEnabled(localizedSettings(config, language).data));
   if (commentLanguages.length) languages.commentLanguages = commentLanguages;
@@ -48,7 +55,7 @@ export async function localeSectionWrites(repository: Repository, path: string) 
         const metadata = doc.metadata;
         const names = taxonomyNames(config, language);
         const unsupported = Object.keys(metadata.taxonomies || {}).filter(name => !names.has(name)).map(name => ['taxonomies', name]);
-        const header = removeTomlFields(doc.header, ['path', 'aliases', 'extra.ai_translation', 'extra.translation_ready', 'extra.translation_reviewed', 'extra.translation_source', ...unsupported]);
+        const header = removeTomlFields(doc.header, ['path', 'aliases', 'extra.ai_translation', 'extra.translation_ready', 'extra.translation_reviewed', 'extra.translation_source', 'extra.translation_source_hash', ...unsupported]);
         entries.push({ path: target, text: `+++\n${header.trim()}\n+++\n`, expectedRevision: null });
         sources.push({ path: candidate.path, revision: candidate.revision, language: candidateLanguage, metadata });
         break;

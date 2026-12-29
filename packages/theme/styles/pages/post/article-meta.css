@@ -52,7 +52,8 @@ a.post-meta-original:hover {
         height: 200%;
         bottom: 0;
         left: 0;
-        box-shadow: 0px -214px 287px 45px var(--wjx-main) inset;
+        /* White metadata must stay readable with light cover colors and dark-mode accents. */
+        box-shadow: 0 -214px 287px 45px color-mix(in srgb, var(--wjx-main) 42%, #111827) inset;
         z-index: 0;
     }
 

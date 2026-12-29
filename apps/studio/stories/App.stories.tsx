@@ -162,12 +162,12 @@ export const NewBlogNarrow: Story = {
 };
 
 export const Mobile: Story = {
-  name: '手机导航 / 滚动收放与更多',
+  name: '手机导航 / 收起后展开菜单与进入更多',
   globals: { viewport: { value: '390', isRotated: false } },
 };
 
 export const BlogFolder: Story = {
-  name: '博客目录与远程仓库',
+  name: '博客目录、本地页面预览与远程仓库',
   render: () => <App createdSite blogFolder="/Users/author/我的博客" onReconnect={async () => {
     throw new Error('尚未找到 origin。请填写 HTTPS 仓库地址或先让 AI 完成连接。');
   }} />,
@@ -185,7 +185,7 @@ export const Login: Story = {
 };
 
 export const Site: Story = {
-  name: '站点设置',
+  name: '站点设置与分语言版权声明',
   play: openSettings('site'),
 };
 

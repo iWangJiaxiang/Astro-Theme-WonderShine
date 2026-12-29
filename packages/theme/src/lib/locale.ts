@@ -38,6 +38,11 @@ export function localizeConfig(site: Site, lang: string): Dictionary {
   const skeleton = {site:{logo:'/img/logo.svg',analytics:{},author:{}},style:{theme_light_skin:'#425AEF',theme_dark_skin:'#f2b94b',color_scheme:'system',translate:{}},nav:{right:{}},tool:{rightside:{},right_menu:{},nav_music:{},snackbar:{}},other:{loading_box:{},lazyload:{}},post:{abstract:{},copyrights:{}},sidebar:{},footer:{},about:{},about_reward:{},comments:{barrage:{}},activity:{},lib:{},code:{},top:{global_background:{}}};
   const extra = mergeData(mergeData(skeleton, defaults), site.config.extra || {});
   const config = localeConfig({ config: { ...site.config, extra } }, lang);
+  // The page player and all playback controls require a playlist.
+  const music = config.extra.tool.nav_music;
+  if (music?.enable && !String(music.id ?? '').trim()) {
+    config.extra.tool.nav_music = { ...music, enable: false };
+  }
   if (site.publication || process.env.WONDERSHINE_BUILD_ID) {
     languages.set(lang, config);
     localizedConfigs.set(site, languages);
@@ -76,6 +81,8 @@ export function t(key: string, lang: string, site?: Site, kind = 'theme', count?
     if (label != null) return String(label);
   }
   if (site?.publication && kind === 'theme') {
+    if (key === 'music_empty') return lang.startsWith('zh') ? '暂无公开歌单' : 'No public playlist yet';
+    if (key === 'equipment_empty') return lang.startsWith('zh') ? '暂无装备' : 'No equipment listed yet';
     const previousLabel = legacyThemeLabels.get(key);
     if (previousLabel) return t(previousLabel, lang, site);
   }
@@ -217,16 +224,39 @@ export function archiveUrl(site: Site, lang: string) {
   return archiveNavigation(site, lang).url;
 }
 
+// Public page URLs, aliases and layout names can all differ on a translated site.
+const specialPages = new WeakMap<Site, Map<string, Document>>();
+export function sitePageUrl(site: Site, lang: string, name: string): string | undefined {
+  const standard = '/' + name + '/';
+  const localized = localizeUrl(standard, lang, site);
+  const path = localeHome(lang, site) + name + '/';
+  const direct = documentAt(site, routeKey(localized === standard ? path : localized));
+  if (direct?.lang === lang && isPublic(direct, site)) return direct.url;
+
+  let pages = specialPages.get(site);
+  if (!pages) {
+    pages = new Map();
+    for (const page of [...site.documents, ...site.sections]) {
+      if (!isPublic(page, site)) continue;
+      for (const alias of page.aliases) pages.set(alias, page);
+      const layout = localeHome(page.lang, site) + page.layout + '/';
+      if (page.layout && !pages.has(layout)) pages.set(layout, page);
+    }
+    specialPages.set(site, pages);
+  }
+  const page = pages.get(path);
+  if (page?.lang === lang && isPublic(page, site)) return page.url;
+}
+
+export function copyrightUrl(site: Site, lang: string, document: Document) {
+  const url = document.extra.reprint_url || document.extra.copyright_url;
+  return url ? localizeUrl(url, lang, site) : sitePageUrl(site, lang, 'copyright');
+}
+
 export function subscriptionUrl(site: Site, lang: string): string | undefined {
+  const page = sitePageUrl(site, lang, 'subscribe');
+  if (page) return page;
   const home = localeHome(lang, site);
-  const localized = localizeUrl('/subscribe/', lang, site);
-  const pages = [...site.documents, ...site.sections];
-  const standardPath = home + 'subscribe/';
-  const page = pages.find(doc =>
-    doc.lang === lang && (doc.url === standardPath || doc.url === localized || doc.aliases.includes(standardPath)) && isPublic(doc, site));
-  if (page) return page.url;
-  const customPage = pages.find(doc => doc.lang === lang && doc.layout === 'subscribe' && isPublic(doc, site));
-  if (customPage) return customPage.url;
   const filename = defaultFeedFilename(siteFeedFilenames(site.config, lang));
   return filename && home + filename;
 }

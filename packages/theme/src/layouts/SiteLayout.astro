@@ -16,7 +16,7 @@ import {localizeConfig,localeHome,t} from '../lib/locale';
 import {discoveryFilenames,feedFilenames,siteFeedFilenames} from '../lib/feed-config';
 import {sectionFeedFilenames} from '../lib/feeds';
 import {ardManifestPath, geoIndexPath, markdownPath} from '../lib/geo-paths';
-import {articleListPath, citingThreads, hasMathMarkup} from '../lib/queries';
+import {articleListPath, articles, citingThreads, hasMathMarkup} from '../lib/queries';
 import {pageAt} from '../lib/route-index';
 import {canIndex} from '../lib/robots';
 import {pageMetadata, searchAlternates, structuredDataForPage} from '../lib/seo';
@@ -42,8 +42,9 @@ const ardManifest = indexable && ardManifestPath(site);
 const markdown = indexable && markdownPath(site, route);
 const structuredData = indexable ? structuredDataForPage(site, route, config, metadata) : undefined;
 const alternates = indexable ? searchAlternates(site, route) : [];
-const clientConfig = browserConfig(site, lang, route.type, title, stylesheets['/dist/css/fancybox.css'], config);
+const clientConfig = browserConfig(site, lang, route.type, title, stylesheets['/dist/css/fancybox.css'], config, doc);
 const { htmlType, isPost } = clientConfig;
+const showMusicPlayer = clientConfig.isMusic && clientConfig.navMusicEnable;
 const abstractScript = clientConfig.source.postAi.script;
 const safeJSON=(value:unknown)=>JSON.stringify(value).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
 const themeColors=`[data-theme=light]{--wjx-theme:${e.style.theme_light_skin};--wjx-theme-op:${e.style.theme_light_skin}23;--wjx-theme-op-deep:${e.style.theme_light_skin}dd;--wjx-theme-none:${e.style.theme_light_skin}00}[data-theme=dark]{--wjx-theme:${e.style.theme_dark_skin};--wjx-theme-op:${e.style.theme_dark_skin}23;--wjx-theme-op-deep:${e.style.theme_dark_skin}dd;--wjx-theme-none:${e.style.theme_dark_skin}00}:root{--wjx-main:var(--wjx-theme)!important;--wjx-main-op:var(--wjx-theme-op)!important;--wjx-main-op-deep:var(--wjx-theme-op-deep)!important;--wjx-main-none:var(--wjx-theme-none)!important}`;
@@ -58,7 +59,7 @@ const feedScopes = [
   ...(Astro.props.feedBase ? [{base:Astro.props.feedBase, names:feedFilenames(site.config,lang), title}] : []),
   {base:home, names:siteFeeds, title:config.title},
 ];
-const articleURLs = articleListPath(lang);
+const articleURLs = articles(site, lang).length ? articleListPath(lang) : [];
 const renderedBodies = doc ? [doc] : [];
 if (pageType === 'threads' || pageType === 'taxonomy') {
   for (const item of route.items ?? []) {
@@ -130,7 +131,7 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   <link rel="stylesheet" href={stylesheets[splitStyles ? '/dist/css/base.css' : '/dist/css/global.css']}/><link rel="stylesheet" href={stylesheets['/icon/font.css']}/>
   {splitStyles&&styles.map(name=><link rel="stylesheet" href={stylesheets[`/dist/css/${name}.css`]}/>)}
   {pageType==='wechat'&&<link rel="stylesheet" href={stylesheets['/dist/css/wechat.css']}/>}
-  {pageType==='music'&&<><link rel="stylesheet" href="/libs/aplayer/music.css"/><link data-site-vendor rel="stylesheet" href="/libs/aplayer/APlayer.min.css"/></>}
+  {showMusicPlayer && <><link rel="stylesheet" href="/libs/aplayer/music.css"/><link data-site-vendor rel="stylesheet" href="/libs/aplayer/APlayer.min.css"/></>}
   <link rel="stylesheet" href={stylesheets['/css/i18n.css']}/><link rel="stylesheet" href={stylesheets['/css/custom.css']}/>
   {e.activity?.enable&&needsActivityStyles&&<link rel="stylesheet" href={stylesheets['/css/activity.css']}/>}
   <link rel="stylesheet" href="/libs/snackbar/snackbar.min.css"/>
@@ -150,7 +151,7 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
   <style is:inline id="wjx-theme-styles" set:html={themeColors}/>
   {fontStyles&&<style is:inline id="wjx-font-styles" set:html={fontStyles}/>}
   <style is:inline set:html={`:root{--code-max-height:${Number(e.code.height_limit||300)}px}`}/>
-  <script is:inline data-astro-rerun id="site-config" set:html={`var GLOBAL_CONFIG=${safeJSON(clientConfig)};var ASTRO_ARTICLES=${safeJSON(articleURLs)};var meting_api=${safeJSON(e.tool.nav_music?.meting_api||'')};var innerHeight=window.innerHeight;`}/>
+  <script is:inline data-astro-rerun id="site-config" set:html={`var GLOBAL_CONFIG=${safeJSON(clientConfig)};var ASTRO_ARTICLES=${safeJSON(articleURLs)};var meting_api=${safeJSON(e.tool.nav_music?.meting_api||'')};`}/>
   <script is:inline defer src="/libs/jquery/jquery-3.7.1.min.js"/>
   <script is:inline defer src="/js/utils.js"/>
   <script is:inline define:vars={{colorScheme:e.style.color_scheme}}>
@@ -187,13 +188,13 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
         document.addEventListener('astro:before-preparation', () => box?.classList.remove('initial-load-complete'), {once:true});
       }
     </script>
-    {pageType!=='wechat'&&<Footer site={site} lang={lang} geoIndex={geoIndex}/>}
+    {pageType!=='wechat'&&<Footer site={site} lang={lang} geoIndex={geoIndex} showFriends={clientConfig.isFriendLinksInFooter}/>}
   </div>
   <Chrome showBarrage={showBarrage} site={site} lang={lang} pageType={pageType} document={doc}/>
   {hasSubscriptionQr && <SubscriptionQrDialog site={site} lang={lang}/>}
   {e.tool.nav_music?.enable&&<div class="needEndHide" id="nav-music"><a id="nav-music-hoverTips" onclick="wjx.musicToggle()">{lang.startsWith('zh')?'播放音乐':'Play music'}</a><div id="console-music-bg"/><meting-js data-lazy transition:persist="nav-music-player" id={e.tool.nav_music.id} server={e.tool.nav_music.server} type="playlist" mutex="true" preload="none" theme="var(--wjx-main)" data-lrctype="0" order="random"/></div>}
   {e.tool.nav_music?.enable&&<script is:inline defer src="/js/nav-music.js"/>}
-  {pageType==='music'&&<><script is:inline defer src="/libs/aplayer/APlayer.min.js"/><script is:inline defer src="/libs/aplayer/Meting2.min.js"/></>}
+  {showMusicPlayer && <><script is:inline defer src="/libs/aplayer/APlayer.min.js"/><script is:inline defer src="/libs/aplayer/Meting2.min.js"/></>}
   <script is:inline data-astro-rerun>window.$rightside=document.getElementById('rightside');</script>
   {pageType==='about'&&<script is:inline defer src="/libs/countup/countup.js"/>}
   <script is:inline defer src="/libs/snackbar/snackbar.min.js"/>{isPost&&e.post?.dynamicBackground&&<script is:inline defer src="/libs/fast-average-color/index.browser.min.js"/>}

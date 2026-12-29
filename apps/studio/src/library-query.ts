@@ -26,6 +26,18 @@ export function dashboardArticlesForLanguage(
   return groups.get(defaultLanguage) ?? preferredArticles ?? groups.values().next().value ?? [];
 }
 
+export function librarySearchQuery(search: string) {
+  const query = search.trim().toLowerCase();
+  if (!/^(https?:\/\/|\/)/.test(query)) return query;
+  try {
+    const path = new URL(query, 'https://localhost/').pathname;
+    return path === '/' ? query : decodeURI(path).toLowerCase();
+  } catch {
+    // Incomplete URLs and percent escapes are still valid free text while typing.
+    return query;
+  }
+}
+
 export function matchesLibraryItem(
   item: ArticleSummary,
   query: string,
@@ -41,8 +53,10 @@ export function matchesLibraryItem(
   if (status === 'scheduled' && !isScheduledContent(item, timeZone)) return false;
   if (status === 'published' && (item.error || item.render === false || item.draft || item.parentDraft || item.activityDisabled || isScheduledContent(item, timeZone))) return false;
   if (!query) return true;
-  const fields = [item.title, item.description, item.path, ...item.tags, ...item.categories, ...labels];
-  return fields.some((field) => field?.toLowerCase().includes(query));
+  const fields = [item.title, item.description, item.path, item.date, ...item.tags, ...item.categories, ...labels];
+  if (fields.some(field => field?.toLowerCase().includes(query))) return true;
+  const routes = [item.publicPath, ...(item.aliases ?? [])];
+  return routes.some(route => route?.toLowerCase().includes(query));
 }
 
 const titles = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });

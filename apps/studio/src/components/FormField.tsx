@@ -20,6 +20,7 @@ import { emojiChoices, glyphs, iconChoices, symbolChoices } from '../icons';
 import { classes } from '../ui';
 import { useContext, useId, useState, type ReactNode } from 'react';
 import DateTimeInput from './DateTimeInput';
+import { librarySearchQuery } from '../library-query';
 import ImageField from './ImageField';
 import SelectionField from './SelectionField';
 type Props = {
@@ -37,6 +38,7 @@ type Props = {
   sprite?: string;
 
   onChange?(value: Json): void;
+  onDateValidityChange?(): void;
 };
 export default function FormField(props: Props) {
   const t = useTranslation();
@@ -113,6 +115,8 @@ export default function FormField(props: Props) {
     <SelectionField
       value={text}
       options={context.links}
+      searchQuery={librarySearchQuery}
+      searchPlaceholder={t('搜索标题、网址或旧址…')}
       name={`${props.name}-site-link`}
       label={t('选择站内页面')}
       disabled={props.disabled || context.loading}
@@ -170,6 +174,7 @@ export default function FormField(props: Props) {
             type="date"
             required={props.required}
             value={parts?.date || ''}
+            onValidityChange={props.onDateValidityChange}
             disabled={props.disabled}
             onChange={(date) => set(updateDate(text, 'date', date))}
           />
@@ -181,6 +186,7 @@ export default function FormField(props: Props) {
             aria-label={t('{p0}时间', { p0: label })}
             type="time"
             value={parts?.time || ''}
+            onValidityChange={props.onDateValidityChange}
             disabled={props.disabled || !parts?.date}
             onChange={(time) => set(updateDate(text, 'time', time))}
           />

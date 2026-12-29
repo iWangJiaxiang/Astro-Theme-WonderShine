@@ -90,6 +90,7 @@ export const menuSections: Record<string, MenuSection[]> = {
   site: [
     settingsSection('site', '基本信息', ['站点地址', '站点时区']),
     settingsSection('site', '作者身份'),
+    settingsSection('site', '文章版权', ['原创文章声明', '转载文章声明']),
     settingsSection('site', '站点视觉', ['站点图标', 'Logo']),
     settingsSection('site', '联系与备案', ['备案']),
   ],

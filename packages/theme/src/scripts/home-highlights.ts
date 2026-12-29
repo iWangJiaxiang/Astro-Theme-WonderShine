@@ -115,7 +115,8 @@ function initHomeHighlights() {
   panel.dataset.ready = 'true';
   const setCarouselExpanded = initCarousel(panel);
   const featured = panel.querySelector<HTMLElement>('.home-featured');
-  const sidebar = panel.querySelector<HTMLElement>('.home-threads')!;
+  const sidebar = panel.querySelector<HTMLElement>('.home-threads');
+  if (!sidebar) return;
   const clip = sidebar.querySelector<HTMLElement>('.home-feed-clip');
   if (!clip) return;
 
@@ -198,8 +199,8 @@ function initHomeHighlights() {
 
   // A fixed feed still needs clipping and focus management, but no gesture handlers.
   if (!footer) return;
-  const headerMore = sidebar.querySelector<HTMLAnchorElement>('.home-threads-more')!;
-  const more = footer.querySelector('a')!;
+  const headerMore = sidebar.querySelector<HTMLAnchorElement>('.home-threads-more');
+  const more = footer.querySelector('a');
   const expand = footer.querySelector('button')!;
   const collapse = sidebar.querySelector<HTMLButtonElement>('.home-feed-collapse')!;
 
@@ -212,10 +213,10 @@ function initHomeHighlights() {
     clip.scrollTop = 0;
     panel.toggleAttribute('data-closing', !open && hasExtraThreads);
     panel.toggleAttribute('data-expanded', open);
-    headerMore.hidden = open;
+    if (headerMore) headerMore.hidden = open;
     collapse.hidden = !open;
     expand.hidden = open;
-    more.hidden = !open;
+    if (more) more.hidden = !open;
     expand.setAttribute('aria-expanded', String(open));
     collapse.setAttribute('aria-expanded', String(open));
 
@@ -243,7 +244,7 @@ function initHomeHighlights() {
     }
     if (restoreFocus && (focused.closest('[hidden], [inert]') || (!open && clip.contains(focused)))) {
       const toggle = open ? collapse : expand;
-      (footer.hidden ? headerMore : toggle).focus({ preventScroll: true });
+      (footer.hidden ? headerMore : toggle)?.focus({ preventScroll: true });
     }
   };
 

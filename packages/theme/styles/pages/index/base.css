@@ -39,6 +39,7 @@
 }
 .home-highlights > :only-child { grid-column: 1 / -1; }
 .home-featured {
+    min-height: var(--hero-height);
     position: relative;
     overflow: hidden;
     min-width: 0;
@@ -465,8 +466,9 @@
         max-width: max(30%, 5rem);
     }
     .home-threads { padding: 16px 18px 0; }
+    .home-threads:not(:has(.home-feed-clip)) { height: auto; padding-bottom: 16px; }
     .home-threads:only-child { --feed-height: 340px; }
-    .home-featured + .home-threads {
+    .home-featured + .home-threads:has(.home-feed-clip) {
         --feed-height: max(240px, var(--hero-height));
         min-height: var(--feed-height);
         height: auto;

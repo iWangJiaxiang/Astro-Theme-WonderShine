@@ -86,7 +86,7 @@ test('WeChat page renders every saved page setting and escapes text', async t =>
     'extra.wechat.help_url': 'https://example.com/wechat-help',
   });
   fixture.build();
-  const html = (await fixture.html('wechat')).match(/<(?:div|main) class="wechatOA"[\s\S]*?<\/a>/)?.[0] || '';
+  const html = (await fixture.html('wechat')).match(/<(?:div|main) class="wechatOA"[\s\S]*?<\/main>/)?.[0] || '';
   assert.match(html, /class="wechatOA-name">Studio WeChat &amp; &lt;name&gt;<\/div>/);
   assert.match(html, /class="wechatOA-description">Studio description &amp; &lt;description&gt;<\/div>/);
   assert.match(html, /class="tips">Studio scan &amp; &lt;tips&gt;<\/div>/);
@@ -102,13 +102,10 @@ test('WeChat legacy and partial configurations retain defaults and author/logo f
   for (const settings of [null, { 'extra.wechat.name': '', 'extra.wechat.avatar': '' }]) {
     if (settings) await fixture.patch(settings);
     fixture.build();
-    const html = (await fixture.html('wechat')).match(/<(?:div|main) class="wechatOA"[\s\S]*?<\/a>/)?.[0] || '';
+    const html = (await fixture.html('wechat')).match(/<(?:div|main) class="wechatOA"[\s\S]*?<\/main>/)?.[0] || '';
     assert.match(html, /class="wechatOA-name">Fallback author<\/div>/);
     assert.match(html, /class="wechatOA-head"[^>]*\/img\/fallback-logo.webp/);
-    assert.match(html, /class="wechatOA-description">跨界 无极限<\/div>/);
-    assert.match(html, /尚未设置公众号二维码/);
-    assert.doesNotMatch(html, /class="qrcode progressive-picture"/);
-    assert.match(html, /href="https:\/\/kf.qq.com\/touch\/wxappfaq\/1208117b2mai141113jaqAnU.html\?platform=14"[^>]*>不会扫码？<\/a>/);
+    assert.doesNotMatch(html, /class="wechatOA-description"|class="tips"|class="qrcode progressive-picture"|kf\.qq\.com/);
   }
 });
 
@@ -120,7 +117,7 @@ test('WeChat accepts remote QR images and avatar filenames containing quotes', a
   await mkdir(join(fixture.root, 'public/img'), { recursive: true });
   await cp(fileURLToPath(new URL('../../../../packages/theme/assets/img/logo.svg', import.meta.url)), join(fixture.root, "public/img/owner's.webp"));
   fixture.build();
-  const html = (await fixture.html('wechat')).match(/<(?:div|main) class="wechatOA"[\s\S]*?<\/a>/)?.[0] || '';
+  const html = (await fixture.html('wechat')).match(/<(?:div|main) class="wechatOA"[\s\S]*?<\/main>/)?.[0] || '';
   assert.match(html, /class="qrcode progressive-picture">[\s\S]*?<img[^>]+src="https:\/\/example.invalid\/qr.png\?one=1&amp;two=2"/);
   assert.match(html, /<img class="wechatOA-head" src="\/img\/owner(?:&#x27;|&#39;|')s.webp"/);
   assert.ok((await readFile(join(fixture.root, "dist/img/owner's.webp"))).length > 0);

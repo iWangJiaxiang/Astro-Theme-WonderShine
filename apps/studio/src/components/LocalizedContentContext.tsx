@@ -20,6 +20,7 @@ type Props = {
   path: string;
   kind: ArticleSummary['kind'];
   revision: string | null;
+  currentLanguage?: string;
   dirty: boolean;
   settingsDirty?: boolean;
   busy: boolean;
@@ -310,13 +311,13 @@ export default function LocalizedContentContext(props: Props) {
     if (changed || refresh) void load();
   }, [contextActive, props.path, props.kind, props.revision, locale.value]);
   return (
-    <section aria-label={t('语言版本')} className="language-versions">
-      {loading ? (
+    <section aria-label={t('语言版本')} className="language-versions" aria-busy={loading}>
+      {loading && !languages && !props.currentLanguage ? (
         <LoadingState label="正在读取内容…" layout="language" />
       ) : (
         <div className="language-version-bar">
           {props.manageVersions && <span>{t('内容语言')}</span>}
-          {props.switchMenu && language ? (
+          {props.switchMenu && language && versions.length > 1 ? (
             <label className="language-select">
               <span className="sr-only">{t('切换语言')}</span>
               <select
@@ -334,8 +335,8 @@ export default function LocalizedContentContext(props: Props) {
               </select>
             </label>
           ) : null}
-          {props.manageVersions && versions.length === 1 ? (
-            <strong className="language-current">{languageName(language)}</strong>
+          {versions.length === 1 || (!languages && props.currentLanguage) ? (
+            <strong className="language-current">{languageName(language || props.currentLanguage!)}</strong>
           ) : (
             <div
               role="tablist"
@@ -402,7 +403,7 @@ export default function LocalizedContentContext(props: Props) {
               {t('添加语言')}
             </Action>
           ) : null}
-          {props.dirty || props.settingsDirty || !props.revision ? (
+          {(hasMissingVersion || versions.length > 1) && (props.dirty || props.settingsDirty || !props.revision) ? (
             <span className="muted small">{props.kind === 'page' && props.revision
               ? t('请先保存{section}，再切换语言。', {
                   section: props.settingsDirty && props.dirty
@@ -533,9 +534,6 @@ export default function LocalizedContentContext(props: Props) {
           </div>
         </Modal>
       )}
-      {languages?.languages.length === 1 ? (
-        <p className="muted small">{t('在站点配置中添加语言后，可在这里创建译文。')}</p>
-      ) : null}
     </section>
   );
 }

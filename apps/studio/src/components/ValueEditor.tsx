@@ -28,6 +28,8 @@ import ChoicePreview from './ChoicePreview';
 import { absoluteChannelUrl, channelIcon, feedName, isSubscriptionFeed } from '../../../../packages/theme/src/lib/subscription-channels';
 import SubscriptionFields, { type SubscriptionOptions } from './SubscriptionFields';
 
+const editableControl = ':is(input:not([type="hidden"]), textarea, select, button):enabled';
+
 type Props = {
   value: Json;
   name: string;
@@ -59,7 +61,15 @@ export default function ValueEditor(props: Props) {
   function toggle(index: number) {
     const next = new Set(expanded);
     if (next.has(index)) next.delete(index);
-    else next.add(index);
+    else {
+      next.add(index);
+      requestAnimationFrame(() => {
+        const panel = document.getElementById(`${id}-${index}`);
+        if (!panel || panel.hidden) return;
+        // Reveal the first control without opening the touch keyboard or moving focus off the toggle.
+        panel.querySelector<HTMLElement>(editableControl)?.scrollIntoView({ block: 'nearest' });
+      });
+    }
     setExpanded(next);
   }
   function itemTitle(item: Json, index: number): string {
@@ -150,7 +160,7 @@ export default function ValueEditor(props: Props) {
       const row = rows[Math.min(index, rows.length - 1)];
       const move = direction && row?.querySelector<HTMLElement>(`:scope > .item-actions [data-move="${direction}"]:enabled`);
       const target = move || (direction && row?.querySelector<HTMLElement>(':scope > .structured-toggle'))
-        || row?.querySelector<HTMLElement>(':scope > .structured-body :is(input:not([type="hidden"]), textarea, select, button):enabled')
+        || row?.querySelector<HTMLElement>(`:scope > .structured-body ${editableControl}`)
         || row?.querySelector<HTMLElement>(':scope > .structured-toggle')
         || root.querySelector<HTMLElement>(':scope > .add-button');
       target?.focus({ preventScroll: true });
@@ -649,7 +659,7 @@ function EntryList({
             {!friends && !channels && count > 1 && (
               <SelectionField
                 name={'order-' + path}
-                label={t('顺序')}
+                label={t(listPath(parent) === 'menu.nav_menu' ? '手动菜单顺序' : '顺序')}
                 value={String(change.position)}
                 options={Array.from({ length: count }, (_, position) => ({
                   value: String(position),

@@ -88,7 +88,6 @@ function DeploymentPrompt() {
 
 type Props = BlogToolsProps & {
   identityKey: string;
-  saveScope?: string;
   mode?: string;
   workspace?: boolean;
   canSync?: boolean;
@@ -159,7 +158,7 @@ function Guide(props: Props & { owner: string }) {
     {
       view: 'about',
       title: '介绍自己',
-      description: '在关于页设置问候语、个人介绍和组件顺序。页面正文单独保存。',
+      description: '修改共享的介绍与组件，继承设置的语言也会更新。只改一页请到「页面」编辑正文。',
     },
     {
       view: 'taxonomies',
@@ -388,7 +387,7 @@ function Guide(props: Props & { owner: string }) {
             <ContentGroupSummary>{t('页面正文和页面设置有什么区别？')}</ContentGroupSummary>
             <p>
               {t(
-                '正文与属性管理当前页面；页面设置管理模板使用的配置。两者分别保存，同模板页面可能共用设置。',
+                '正文与属性只影响当前页面。模板设置需单独保存，同模板页面和继承设置的其他语言都会受影响。',
               )}
             </p>
           </details>

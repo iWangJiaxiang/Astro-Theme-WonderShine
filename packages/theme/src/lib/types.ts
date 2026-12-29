@@ -75,6 +75,7 @@ export interface Site {
     friends: Record<string, { path: string; groups: DataRecord[] }>;
   };
   referenceIndex?: ReferenceIndex;
+  personalityImages?: Record<string, string>;
   root: string;
   config: DataRecord;
   data: DataRecord;

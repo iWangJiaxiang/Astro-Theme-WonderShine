@@ -1,5 +1,5 @@
 import { Action } from './components/design/Controls';
-import { listenForMobileBack } from './mobile-back';
+import { activeOverlay, listenForMobileBack, mobileBackEvent } from './mobile-back';
 import { MediaCleanup } from './features/MediaCleanup';
 import { Dashboard } from './features/home/Dashboard';
 import { dashboardArticlesForLanguage } from './library-query';
@@ -121,6 +121,8 @@ function App(props: Props) {
     isBusy?: () => boolean;
     save?: () => Promise<boolean>;
     finishLocalDraft?: (discard: boolean) => Promise<boolean>;
+    keepBrowserDraft?: () => Promise<boolean>;
+    correctDate?: () => void;
     hasUnsavedSettings?: () => boolean;
     unsavedPageSection?: () => string;
     forget?: () => void;
@@ -268,12 +270,7 @@ function App(props: Props) {
     workspaceRequest: 0,
     workspaceRefreshPending: false,
   }).current;
-  function recentDashboardArticles() {
-    const rows = dashboardArticlesForLanguage(
-      dashboardRows,
-      data?.contentLanguages,
-      listMemory.capture('article').language(),
-    );
+  function browserDraftPaths() {
     const identity = session.value?.identity;
     const backups = new Set<string>();
     if (identity && !showingPreview) {
@@ -286,11 +283,20 @@ function App(props: Props) {
         /* Show the server list when storage is unavailable. */
       }
     }
+    return backups;
+  }
+  const draftPaths = !document && ['home', 'article', 'page', 'collection'].includes(view)
+    ? browserDraftPaths() : undefined;
+  function recentDashboardArticles() {
+    const rows = dashboardArticlesForLanguage(
+      dashboardRows,
+      data?.contentLanguages,
+      listMemory.capture('article').language(),
+    );
     const timestamp = (item: ArticleSummary) => Date.parse(item.updated || item.date) || 0;
+    const backupPriority = (item: ArticleSummary) => draftPaths?.has(item.path) ? 1 : 0;
     return rows
-      .sort(
-        (a, b) => Number(backups.has(b.path)) - Number(backups.has(a.path)) || timestamp(b) - timestamp(a),
-      )
+      .sort((first, second) => backupPriority(second) - backupPriority(first) || timestamp(second) - timestamp(first))
       .slice(0, 5);
   }
   function countContent(kind: string) {
@@ -705,6 +711,57 @@ function App(props: Props) {
     return !canLeaveNow();
   });
   const swipeEnabled = useEffectEvent(() => !!session.value && !reauthentication.value && mobileNavigation);
+  // Keep a single browser step between the library and its editor. The existing return
+  // action owns prompts, overlays, focus and scroll. Never put paths or drafts in history.
+  const browserEntry = useRef({
+    id: 0,
+    active: false,
+    forward: null as Destination['doc'],
+    scope: '',
+  });
+  const [browserStep, setBrowserStep] = useState(0);
+  const inDocument = !!document;
+  // Studio restores the destination after confirmation. Browser restoration
+  // would scroll the still-open editor to the previous list before the user decides.
+  useLayoutEffect(() => {
+    if ('__TAURI_INTERNALS__' in window || window.top !== window) return;
+    const original = history.scrollRestoration;
+    history.scrollRestoration = 'manual';
+    return () => { history.scrollRestoration = original; };
+  }, []);
+  useLayoutEffect(() => {
+    if ('__TAURI_INTERNALS__' in window || window.top !== window) return;
+    const entry = browserEntry.current;
+    if (inDocument && !entry.active) {
+      entry.id = Date.now();
+      entry.active = true;
+      entry.forward = null;
+      entry.scope = saveContext.value.scope;
+      history.pushState({ studioDocument: entry.id }, '');
+    } else if (!inDocument && entry.active) {
+      entry.active = false;
+      if (history.state?.studioDocument === entry.id) history.back();
+    }
+  }, [inDocument, browserStep]);
+  const browserReturn = useEffectEvent((event: PopStateEvent) => {
+    const entry = browserEntry.current;
+    if (!entry.id || !session.value || entry.scope !== saveContext.value.scope) return;
+    if (entry.active && document && event.state?.studioDocument !== entry.id) {
+      entry.active = false;
+      entry.forward = document.initial ? null : { path: document.path, mode: document.mode };
+      window.dispatchEvent(new Event(mobileBackEvent, { cancelable: true }));
+      // Closing a dialog or cancelling a return leaves the document open. Re-arm its step.
+      setBrowserStep(step => step + 1);
+    } else if (!entry.active && !document && event.state?.studioDocument === entry.id &&
+        entry.forward && !dirty.current && !activeOverlay() && !reauthentication.value) {
+      entry.active = true;
+      openDocument(entry.forward.path, entry.forward.mode);
+    }
+  });
+  useEffect(() => {
+    window.addEventListener('popstate', browserReturn);
+    return () => window.removeEventListener('popstate', browserReturn);
+  }, []);
   const swipeBack = useEffectEvent(canSwipeBack);
   const handleSwipe = useEffectEvent(
     (action: Parameters<Parameters<typeof installNavigationSwipe>[2]>[0]) => {
@@ -781,6 +838,10 @@ function App(props: Props) {
   const [createOnEntry, setCreateOnEntry] = useState(false);
   const settingsFocus = useRef('');
   function navigate(next: string, create = false, field = '', section?: MenuSection) {
+    if (next === view && document?.mode === 'edit' && !create && !field && !section) {
+      requestPageReturn({ view, doc: null });
+      return;
+    }
     // A search within the current form can change sections without discarding edits.
     const switchesForm = section?.key.startsWith('template:') && (pageSections.get(section.key) ?? view) !== section.id;
     if (next === view && !document && !switchesForm && !create && !field && (section || dirty.current)) {
@@ -788,7 +849,7 @@ function App(props: Props) {
       viewportPosition.enter(positionKey(next, null), false);
       return;
     }
-    leave(() => {
+    function enterView() {
       setCreatedSite(false);
       settingsFocus.current = field;
       setCreateOnEntry(create);
@@ -805,7 +866,12 @@ function App(props: Props) {
       setView(next);
       viewportPosition.enter(positionKey(next, null), returning);
       if (next === 'home') void loadArticles();
-    });
+    }
+    if (document?.mode === 'edit' && !create && !field && !section) {
+      requestPageReturn({ view: next, doc: null }, enterView);
+    } else {
+      leave(enterView);
+    }
   }
 
   function openDocument(
@@ -875,27 +941,38 @@ function App(props: Props) {
     }
     void loadArticles();
   }
-  const [returnDialogParent, setReturnDialogParent] = useState<Destination | null>(null);
-  function requestPageReturn(parent: Destination) {
+  const [returnDialogParent, setReturnDialogParent] = useState<(Destination & { enterView?: () => void }) | null>(null);
+  const backupLabel = returnDialogParent?.enterView ? '备份到此浏览器并离开' : '备份到此浏览器并返回';
+  function editorReturnMessage() {
+    if (!returnDialogParent) return '';
+    if (editorView?.correctDate) return t('请先补全日期或时间，才能保存或备份这次修改。');
+    const page = pageName(returnDialogParent);
+    if (returnDialogParent.enterView) return t('前往「{page}」前，要如何处理这次修改？', { page });
+    if (editorView?.unsavedPageSection?.()) return t('返回「{page}」前，要保存「正文与属性」的修改吗？', { page });
+    return t('返回「{page}」前，要保存这次修改吗？', { page });
+  }
+  function requestPageReturn(parent: Destination, enterView?: () => void) {
     if (!canLeaveNow()) return;
     const editor = editorRef.current;
     editor?.flush();
     if (dirty.current && document?.mode === 'edit' && editor?.save && !editor.hasUnsavedSettings?.()) {
-      setReturnDialogParent(parent);
+      setReturnDialogParent({ ...parent, enterView });
       return;
     }
-    leave(() => restoreParent(parent));
+    leave(enterView ?? (() => restoreParent(parent)));
   }
-  async function finishEditorReturn(discard: boolean) {
+  async function finishEditorReturn(action: 'save' | 'backup' | 'discard') {
     const editor = editorRef.current;
     const parent = returnDialogParent;
     if (!editor || !parent || !canLeaveNow()) return;
     const currentSession = session.value;
     setReturnDialogParent(null);
-    if (editor.finishLocalDraft) {
+    if (action === 'backup') {
+      if (!(await editor.keepBrowserDraft?.())) return;
+    } else if (editor.finishLocalDraft) {
       // Returning from a thread editor must never invoke a remote document save.
-      if (!(await editor.finishLocalDraft(discard))) return;
-    } else if (discard) editor.forget?.();
+      if (!(await editor.finishLocalDraft(action === 'discard'))) return;
+    } else if (action === 'discard') editor.forget?.();
     else if (!(await editor.save?.())) return;
     // Saving changes the busy flag and refreshes the imperative handle. Only
     // the same mounted document in the same session may finish this return.
@@ -903,7 +980,10 @@ function App(props: Props) {
     if (session.value !== currentSession || !activeEditor) return;
     if (editor !== activeEditor && (!editor.editorId || activeEditor.editorId !== editor.editorId)) return;
     activeEditor.flush();
-    if ((editor.finishLocalDraft || !dirty.current) && canLeaveNow()) restoreParent(parent);
+    if (action !== 'backup' && !editor.finishLocalDraft && dirty.current) return;
+    if (!canLeaveNow()) return;
+    if (parent.enterView) parent.enterView();
+    else restoreParent(parent);
   }
   useLayoutEffect(() => {
     setReturnDialogParent(null);
@@ -1208,6 +1288,7 @@ function App(props: Props) {
                             identity={threadOwner}
                             deferComposer={hasGitDashboard || props.workspaceSwitcher}
                             recent={recentDashboardArticles()}
+                            draftPaths={draftPaths}
                             multilingual={(data?.contentLanguages?.languages.length ?? 0) > 1}
                             timeZone={data?.contentLanguages?.timezone}
                             counts={Object.fromEntries(
@@ -1269,6 +1350,7 @@ function App(props: Props) {
                         ) : contentKind ? (
                           <ContentLibrary
                             ref={setLibraryView}
+                            draftPaths={draftPaths}
                             key={view}
                             kind={contentKind}
                             folder={collectionFolder}
@@ -1304,6 +1386,7 @@ function App(props: Props) {
                             blogFolder={props.blogFolder}
                             canSync={data?.workspaceCanSync}
                             articles={articles}
+                            timeZone={data?.contentLanguages?.timezone}
                             remote={props.remote}
                             onReconnect={props.onReconnect}
                             createdSite={createdSite}
@@ -1378,15 +1461,27 @@ function App(props: Props) {
         >
           <div className="card modal">
             <h2 id="editor-return-title">{t('有未保存的更改')}</h2>
-            <p>
-              {editorView?.unsavedPageSection?.()
-                ? t('返回「{page}」前，要保存「正文与属性」的修改吗？', { page: pageName(returnDialogParent) })
-                : t('返回「{page}」前，要保存这次修改吗？', { page: pageName(returnDialogParent) })}
-            </p>
+            <p>{editorReturnMessage()}</p>
             <div className="row">
-              <Action tone="primary" type="button" className="primary" onClick={() => void finishEditorReturn(false)}>
-                {t(editorView?.finishLocalDraft ? '备份到此浏览器并返回' : '保存并返回')}
-              </Action>
+              {editorView?.correctDate ? (
+                <Action tone="primary" type="button" className="primary" onClick={() => {
+                  setReturnDialogParent(null);
+                  editorView.correctDate?.();
+                }}>
+                  {t('补全日期或时间')}
+                </Action>
+              ) : (
+                <Action tone="primary" type="button" className="primary" onClick={() => void finishEditorReturn('save')}>
+                  {editorView?.finishLocalDraft
+                    ? t(backupLabel)
+                    : t(returnDialogParent.enterView ? '保存并离开' : '保存并返回')}
+                </Action>
+              )}
+              {editorView?.keepBrowserDraft && !editorView.correctDate && (
+                <Action type="button" onClick={() => void finishEditorReturn('backup')}>
+                  {t(backupLabel)}
+                </Action>
+              )}
               <Action
                 type="button"
                 className="secondary continue-editing"
@@ -1399,9 +1494,9 @@ function App(props: Props) {
               <Action tone="quiet"
                 type="button"
                 className="text-button danger"
-                onClick={() => void finishEditorReturn(true)}
+                onClick={() => void finishEditorReturn('discard')}
               >
-                {t('放弃修改并返回')}
+                {t(returnDialogParent.enterView ? '放弃修改并离开' : '放弃修改并返回')}
               </Action>
             </div>
           </div>

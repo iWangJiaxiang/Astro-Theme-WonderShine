@@ -70,23 +70,11 @@ function initializeCopyButtons() {
 
 // 友链随机传送
 window.travelling = function (files, success) {
-    // 动态读取缓存
-    const data = JSON.parse(saveToLocal.get('links-data'))
-    // 去重
-    var map = new Map();
-    data.forEach(item => {
-        for (let link of item.links) {
-            map.set(link["display_name"], link);
-        }
-    });
-    var linksData = [...map.values()]
-    var name = ''
-    var link = ''
-    if (linksData.length > 0) {
-        var randomFriendLinks = getArrayItems(linksData, 1);
-        name = randomFriendLinks[0].display_name;
-        link = randomFriendLinks[0].url;
-    }
+    const friends = document.getElementById('friend-links-in-footer')?.friends;
+    if (!friends?.length) return;
+    const [friend] = getArrayItems(friends, 1);
+    const name = friend.display_name;
+    const link = friend.url;
     var msg = "点击前往按钮进入随机一个友链，不保证跳转网站的安全性和可用性。本次随机到的是本站友链：「" + name + "」";
     const style = document.createElement('style');
     document.head.appendChild(style);
@@ -121,7 +109,9 @@ window.addFriendLink = function (files, success) {
     if (!input) return;
     let evt = document.createEvent('HTMLEvents');
     evt.initEvent('input', true, true);
-    input.value = '昵称（请勿包含博客等字样）：\n网站地址（要求博客地址，请勿提交个人主页）：\n头像图片url（请提供尽可能清晰的图片，我会上传到我自己的图床）：\n描述：\n';
+    input.value = document.documentElement.lang.startsWith('zh')
+        ? '网站名称：\n网站地址：\n图标地址：\n简介：\n'
+        : 'Site name: \nWebsite URL: \nIcon URL: \nDescription: \n';
     input.dispatchEvent(evt);
     wjx.scrollTo("post-comment");
     input.focus();
@@ -360,18 +350,28 @@ function getContrastYIQ(hexcolor) {
     }
 }
 
-// 移除赞赏蒙版
-function RemoveRewardMask() {
-    if (!document.querySelector(".reward-main")) return;
-    document.querySelector(".reward-main").style.display = "none";
-    document.getElementById("quit-box").style.display = "none";
+function closePostReward() {
+    const panel = document.getElementById('post-reward-panel');
+    const trigger = document.querySelector('.post-reward .reward-button');
+    if (!panel || !trigger) return;
+    if (panel.contains(document.activeElement)) trigger.focus({ preventScroll: true });
+    trigger.setAttribute('aria-expanded', 'false');
+    delete trigger.dataset.preview;
 }
 
-//添加赞赏蒙版
-function AddRewardMask() {
-    if (!document.querySelector(".reward-main")) return;
-    document.querySelector(".reward-main").style.display = "flex";
-    document.getElementById("quit-box").style.display = "flex";
+function togglePostReward(preview = false) {
+    const trigger = document.querySelector('.post-reward .reward-button');
+    if (!trigger) return;
+    if (trigger.getAttribute('aria-expanded') === 'true') {
+        if (preview) return;
+        if (!trigger.dataset.preview) return closePostReward();
+    }
+    trigger.setAttribute('aria-expanded', 'true');
+    if (preview) {
+        trigger.dataset.preview = 'true';
+        return;
+    }
+    delete trigger.dataset.preview;
 }
 
 // 评论弹幕初始化
@@ -720,32 +720,11 @@ window.getTimeState = function() {
     if (!document.documentElement.lang.startsWith('zh')) {
         return hour < 6 ? 'Rest well' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
     }
-    if (GLOBAL_CONFIG.profileStyle == 'default') {
-        const hours = hour;
-        // 设置默认文字
-        var text = ``;
-        // 判断当前时间段
-        if (hours >= 0 && hours <= 5) {
-            text = `晚安`;
-        } else if (hours > 5 && hours <= 10) {
-            text = `早上好`;
-        } else if (hours > 10 && hours <= 14) {
-            text = `中午好`;
-        } else if (hours > 14 && hours <= 18) {
-            text = `下午好`;
-        } else if (hours > 18 && hours <= 24) {
-            text = `晚上好`;
-        }
-        // 返回当前时间段对应的状态
-        return text;
-    }
-
-    if (GLOBAL_CONFIG.profileStyle == 'one') {
-        var e = hour
-            , t = "";
-        return e >= 0 && e <= 5 ? t = "睡个好觉，保证精力充沛" : e > 5 && e <= 10 ? t = "一日之计在于晨" : e > 10 && e <= 14 ? t = "吃饱了才有力气干活" : e > 14 && e <= 18 ? t = "集中精力，攻克难关" : e > 18 && e <= 24 && (t = "不要太劳累了，早睡更健康"),
-            t
-    }
+    if (hour < 6) return '晚安';
+    if (hour < 11) return '早上好';
+    if (hour < 15) return '中午好';
+    if (hour < 19) return '下午好';
+    return '晚上好';
 },
     //深色模式切换
     switchDarkMode = () => {
@@ -769,15 +748,12 @@ const legacyShortcuts = new Map([
     ['a', () => wjx.showConsole()],
     ['m', () => wjx.musicToggle()],
     ['r', () => window.toRandomPost?.()],
-    ['h', () => pjax.loadUrl('/')],
     ['d', () => navFn.switchDarkMode()],
-    ['l', () => pjax.loadUrl('/link/')],
-    ['p', () => pjax.loadUrl('/about/')],
-    ['t', () => pjax.loadUrl('/tlink/')],
 ]);
 window.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
     if (event.key === 'Escape') {
+        closePostReward();
         wjx.hideLoading();
         wjx.hideConsole();
         window.rm?.hideRightMenu();
@@ -798,7 +774,16 @@ window.addEventListener('keydown', event => {
         return;
     }
     if (!wjx_keyboard) return;
-    const action = legacyShortcuts.get(wjx.shiftShortcut?.(event));
+    const shortcut = wjx.shiftShortcut?.(event);
+    const destination = GLOBAL_CONFIG.shortcuts?.[shortcut];
+    if (destination) {
+        event.preventDefault();
+        pjax.loadUrl(destination);
+        return;
+    }
+    if (shortcut === 'm' && !GLOBAL_CONFIG.navMusicEnable) return;
+    if (shortcut === 'r' && !window.ASTRO_ARTICLES?.length) return;
+    const action = legacyShortcuts.get(shortcut);
     if (!action) return;
     event.preventDefault();
     action();
@@ -810,12 +795,27 @@ window.addEventListener("resize", (function () {
 }
 ));
 
-document.addEventListener('touchstart', e => {
-    RemoveRewardMask()
-}, false)
+function dismissOutsideReward(event) {
+    if (!event.target.closest?.('.post-reward') && document.querySelector('.reward-button[aria-expanded="true"]')) {
+        closePostReward();
+    }
+}
+document.addEventListener('focusin', dismissOutsideReward);
+document.addEventListener('pointerdown', dismissOutsideReward);
 
 function initializePageWidgets() {
     initializeCopyButtons();
+    const reward = document.querySelector('.post-reward');
+    if (reward && !reward.dataset.ready) {
+        reward.dataset.ready = 'true';
+        reward.querySelector('.reward-button')?.addEventListener('click', () => togglePostReward());
+        reward.addEventListener('pointerenter', event => {
+            if (event.pointerType === 'mouse') togglePostReward(true);
+        });
+        reward.addEventListener('pointerleave', () => {
+            if (reward.querySelector('[data-preview]') && !reward.matches(':focus-within')) closePostReward();
+        });
+    }
     document.getElementById('console')?.addEventListener('wheel', e => e.preventDefault());
     initObserver();
     document.getElementById("post-comment") && owoBig();
@@ -823,7 +823,7 @@ function initializePageWidgets() {
     wjx.addPowerLinksInPostRightSide();
     if (typeof isTagsRandomColor !== 'undefined' && isTagsRandomColor) generateTagsColor();
     GLOBAL_CONFIG.isFriendLinksInFooter && wjx.addFriendLinksInFooter();
-    if (GLOBAL_CONFIG.isMusic) wjx.changeMusicBg(false);
+    if (GLOBAL_CONFIG.isMusic && GLOBAL_CONFIG.navMusicEnable) wjx.changeMusicBg(false);
 }
 
 const abstractHandlers = new Map();

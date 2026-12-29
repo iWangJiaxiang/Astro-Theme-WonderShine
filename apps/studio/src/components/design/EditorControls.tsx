@@ -3,6 +3,7 @@ import { DropdownMenu } from 'radix-ui';
 import { IconButton } from '@radix-ui/themes';
 import { Glass } from '../glass/glass';
 import { useTranslation } from '../../i18n';
+import { useContentHeight } from '../../features/editor/useContentHeight';
 import Icon from '../Icon';
 import PublicationDateField from '../PublicationDateField';
 import { Action, SwitchField } from './Controls';
@@ -182,7 +183,7 @@ export function EditorPanels({ thread, value, onChange }: PanelProps) {
       </button>
       <button type="button" aria-pressed={value === 'properties'} onClick={() => onChange('properties')}>
         <Icon name="sliders" size={16} />
-        {t('属性')}
+        {t(thread ? '属性' : '属性与发布')}
       </button>
     </div>
   );
@@ -201,18 +202,27 @@ type IntroProps = {
 
 export function DocumentIntro(props: IntroProps) {
   const errorId = useId();
+  const titleInput = useRef<HTMLTextAreaElement>(null);
+  useContentHeight(titleInput, props.title);
   const t = useTranslation();
   return (
     <>
       <label className="field field-inline title-field">
         <span>{t('标题')}</span>
-        <input
+        <textarea
+          ref={titleInput}
+          rows={1}
+          aria-multiline={false}
           value={props.title}
           required={props.required}
           aria-invalid={props.invalid || undefined}
           aria-describedby={props.invalid ? errorId : undefined}
           placeholder={t('为这篇内容写一个标题…')}
-          onInput={(event) => props.onTitle(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229)
+              event.preventDefault();
+          }}
+          onInput={(event) => props.onTitle(event.currentTarget.value.replace(/[\r\n]/g, ''))}
         />
         {props.invalid && <small id={errorId} role="alert" className="danger">{t('请填写标题')}</small>}
       </label>

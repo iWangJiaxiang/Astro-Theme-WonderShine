@@ -89,30 +89,25 @@ export function feedPrompt(template: string, name: string, type: string, languag
 }
 
 // A saved list, even an empty one, is the complete display order.
-export function subscriptionChannels(config: DataRecord, lang: string, legacyShortcode = false): SubscriptionChannel[] {
+export function subscriptionChannels(config: DataRecord, lang: string, legacyShortcode = false, wechatPage?: string): SubscriptionChannel[] {
   const settings = config.extra?.subscribe ?? {};
   if (Array.isArray(settings.channels)) return settings.channels;
 
   const channels: SubscriptionChannel[] = [];
   const chinese = lang.startsWith('zh');
-  let wechatUrl = settings.wechat_url;
-  // The original shortcode supplied this entry even without a configured URL.
-  if (legacyShortcode && !wechatUrl) {
-    const prefix = lang === (config.default_language || 'en') ? '' : `/${lang}`;
-    wechatUrl = `${prefix}/wechat/`;
-  }
+  const wechatUrl = settings.wechat_url ?? (legacyShortcode ? wechatPage : undefined);
   if (isChannelUrl(wechatUrl)) {
     channels.push({
       type: 'link', url: wechatUrl, icon: 'icon-weixingongzhonghao',
       name: chinese ? '公众号订阅' : 'WeChat subscription',
-      description: chinese ? '推送精选文章\n推送全文' : 'Selected articles\nFull text',
+      description: chinese ? '前往公众号页面' : 'Visit the WeChat page',
     });
   }
   if (isChannelUrl(settings.follow_url)) {
     channels.push({
       type: 'link', url: settings.follow_url, icon: 'icon-follow',
       name: chinese ? 'Follow 订阅' : 'Follow subscription',
-      description: chinese ? '推送全部文章\n推送封面与简介' : 'All articles\nCovers and descriptions',
+      description: chinese ? '使用 Follow 订阅' : 'Subscribe in Follow',
     });
   }
 

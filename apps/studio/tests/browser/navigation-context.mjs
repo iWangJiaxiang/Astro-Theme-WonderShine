@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { discardEditorChangesAndLeave } from './studio-prompts.mjs';
 
 const library = '.content-library';
 const rows = `${library} .content-row`;
@@ -362,11 +363,11 @@ export async function checkNavigationContext({ page, origin, screenshots }) {
   await cancelledDraftNavigation(page);
   if (screenshots) await page.screenshot({ path: `${screenshots}/navigation-context-cancelled-draft.png` });
 
-  // The runner's default accept handler explicitly approves leaving this draft.
   // At the exact stacked-layout boundary the sidebar is directly clickable.
   await page.setViewport({ width: 1180, height: 844, deviceScaleFactor: 1 });
   await frames(page);
   await navigate(page, '媒体库');
+  await discardEditorChangesAndLeave(page);
   await headingAtTop(page, '.media-library h1', '媒体库');
   await mediaContext(page, 1180, screenshots);
   await mediaContext(page, 390, screenshots);

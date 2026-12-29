@@ -15,20 +15,16 @@ export async function reviewLaunch(repository: Repository, articles: ArticleSumm
   ]);
   const config = parse(configFile?.text || '');
   const data = parse(dataFile?.text || '');
-  const activity = getValue(config, 'extra.activity.enable') === true;
+  const activity = getValue(config, 'extra.activity.enable') !== false;
   const now = Date.now();
   const published = articles.filter(article =>
     isPublishedContent(article, now, String(config.timezone || 'UTC')) &&
     (activity || !['thread', 'topic'].includes(article.kind)),
   );
-  const publicPaths = new Set(['/', '/articles/', '/collections/']);
-  if (activity) {
-    publicPaths.add('/threads/');
-    publicPaths.add('/topics/');
-    publicPaths.add('/timeline/');
-  }
+  const publicPaths = new Set(['/']);
   for (const article of published) {
     if (article.publicPath) publicPaths.add(article.publicPath);
+    for (const alias of article.aliases ?? []) publicPaths.add(alias);
   }
   let links = 0;
   let unchecked = 0;

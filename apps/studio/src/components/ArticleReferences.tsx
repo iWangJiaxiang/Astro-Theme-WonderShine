@@ -3,6 +3,7 @@ import { Action } from './design/Controls';
 import { ContentStatus } from './design/StatusBadge';
 import { ErrorNotice } from './ErrorNotice';
 import type { ArticleSummary, Json } from '../../shared/types';
+import type { Choice } from '../../shared/choices';
 import { languageName, useTranslation } from '../i18n';
 import { followChoiceChange } from '../choice-focus';
 import { createBusinessModal } from '../modal-layer';
@@ -14,6 +15,7 @@ type Props = {
   onChange?(value: Json): void;
   value: Json | undefined;
   items: ArticleSummary[];
+  tags?: Choice[];
   language: string;
   timeZone?: string;
   disabled?: boolean;
@@ -61,9 +63,13 @@ export default function ArticleReferences(props: Props) {
   const linkedArticles = new Set(
     references.flatMap((reference) => (reference.kind === 'internal' ? [reference.path] : [])),
   );
-  const filtered = articles.filter((item) =>
-    [item.title, item.path, ...item.tags].join(' ').toLowerCase().includes(search.trim().toLowerCase()),
-  );
+  const query = search.trim().toLowerCase();
+  const tagNames = new Map(props.tags?.map((tag) => [tag.value, tag.label]));
+  const filtered = articles.filter((item) => {
+    if (!query) return true;
+    const names = item.tags.map((tag) => tagNames.get(tag));
+    return [item.title, item.path, ...item.tags, ...names].some((text) => text?.toLowerCase().includes(query));
+  });
   const visibleChoice = filtered.find((item) => key(item) === selected && !linkedArticles.has(key(item)));
   function label(reference: Reference) {
     return reference.kind === 'external'

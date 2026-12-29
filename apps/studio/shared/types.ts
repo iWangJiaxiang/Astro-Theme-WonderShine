@@ -6,7 +6,7 @@ export interface ArticleSummary {
   path: string; title: string; date: string; draft: boolean; parentDraft?: boolean; activityDisabled?: boolean; translationReady?: boolean; kind: 'article' | 'page' | 'collection' | 'thread' | 'topic';
   tags: string[]; categories: string[]; displayTags?: string[]; layout?: string; error?: string;
   id?: string; topics?: string[]; updated?: string; lang?: string; availableLanguages?: string[];
-  translationKey?: string; references?: ArticleReference[];
+  translationKey?: string; references?: ArticleReference[]; aliases?: string[];
   cover?: string; publicPath?: string; linkWarning?: string; description?: string; render?: boolean; weight?: number;
   excludeMarkdown?: boolean;
 }
@@ -15,6 +15,8 @@ export interface Article extends FileSnapshot { body: string; metadata: Record<s
 export interface Field { path: string; label: string; hint?: string; kind: 'text' | 'textarea' | 'boolean' | 'number' | 'structured'; default: Json }
 export interface SettingsSchema { id: string; title: string; description: string; file: string; fields: Field[] }
 export interface Settings extends SettingsSchema {
+  activityNavigation?: { name: string; href: string }[];
+  inheritedBy?: Record<string, string[]>;
   shortLinkTrackingReady?: boolean;
   social?: { legacy: boolean; overrides: string[]; geoEnabled: boolean; oldVersion?: string };
   geo?: {
@@ -40,6 +42,7 @@ export interface Identity { id: string; name: string; method: 'password' | 'oidc
 export interface ContentLanguages {
   defaultLanguage: string;
   languages: string[];
+  slugify?: Record<string, Json>;
   timezone?: string;
   commentLanguages?: string[];
 }

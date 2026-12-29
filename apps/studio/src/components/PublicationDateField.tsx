@@ -2,7 +2,7 @@ import { ContentGroupSummary } from './ContentGroup';
 import { currentTimestamp, editorDateParts, editorTimeZone, timeToSeconds } from '../../shared/form-fields';
 import type { Json } from '../../shared/types';
 import { useTranslation } from '../i18n';
-import DateTimeInput from './DateTimeInput';
+import DateTimeInput, { incompleteDateSegment } from './DateTimeInput';
 import Modal from './Modal';
 import { publicationDateDraft, publicationDateValue } from '../publication-date';
 import { Action } from './design/Controls';
@@ -80,6 +80,11 @@ export default function PublicationDateField(props: Props) {
           <form
             onSubmit={($event) => {
               $event.preventDefault();
+              const missing = incompleteDateSegment($event.currentTarget);
+              if (missing) {
+                missing.focus();
+                return;
+              }
               apply();
             }}
           >

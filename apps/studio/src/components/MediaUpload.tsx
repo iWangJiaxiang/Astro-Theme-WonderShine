@@ -345,7 +345,9 @@ export default function MediaUpload(props: Props) {
                 : t('请选择保存位置')}
             </small>
           )}
-          <small className="muted">{t('上传会立即写入仓库。public 中的图片即使未被引用也可能公开。')}</small>
+          <small className="muted">{t(props.mode === 'document' && target.startsWith('content/')
+            ? '上传会立即写入文稿目录。其他文稿可复制此图；如需共用同一文件，请选择公共图片。'
+            : '上传会立即写入仓库。public 中的图片即使未被引用也可能公开。')}</small>
           {!props.svgOnly && method === 'file' && (
             <SwitchField label={t('移除本地 JPEG 的定位和相机信息')}
               hint={t('保留方向。其他格式和链接导入请自行检查。')}
@@ -500,7 +502,7 @@ export function uploadDestinations(mode: MediaMode, documentPath: string, t: Ret
     ];
   const choices: { value: string; label: string }[] = [];
   if (mode !== 'colocated') {
-    choices.push({ value: 'public/uploads', label: t('公共图片（默认）') });
+    choices.push({ value: 'public/uploads', label: t(bundle && mode === 'document' ? '公共图片' : '公共图片（默认）') });
     const directories = new Set<string>();
     for (const item of media.listing.items) {
       if (!item.path.startsWith('public/') || item.directory === 'public/uploads') continue;

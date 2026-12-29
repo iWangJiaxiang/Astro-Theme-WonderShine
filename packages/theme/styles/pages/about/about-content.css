@@ -45,25 +45,28 @@
     line-height: 1.1;
 }
 
+.author-content-item.personalities:has(.image) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(33%, 12rem);
+    column-gap: 1rem;
+    align-content: center;
+}
+
 .author-content-item.personalities .image {
-    position: absolute;
-    right: -40px;
-    bottom: -10rem;
+    grid-column: 2;
+    grid-row: 1 / 5;
+    align-self: center;
     transition: transform 2s cubic-bezier(0.13, 0.45, 0.21, 1.02);
+}
+
+.author-content-item.personalities .image img {
+    width: 100%;
+    max-height: 12rem;
+    object-fit: contain;
 }
 
 .author-content-item.personalities:hover .image {
     transform: rotate(-10deg);
-}
-
-@media screen and (max-width: 768px) {
-    .author-content-item.personalities {
-        min-height: 360px;
-    }
-
-    .author-content-item.personalities .image {
-        right: -70px;
-    }
 }
 /* 关于页面我的照片 */
 
@@ -150,6 +153,7 @@
 
 .author-content-item.skills .skill-info {
     display: flex;
+    max-width: 100%;
     align-items: center;
     margin-right: 10px;
     margin-top: 10px;
@@ -166,6 +170,7 @@
 }
 
 .author-content-item.skills .skill-icon {
+    flex: none;
     width: 32px;
     height: 32px;
     border-radius: 32px;
@@ -182,6 +187,19 @@
 }
 
 .author-content-item.skills .skill-name {
+    min-width: 0;
     font-weight: bold;
     line-height: 1
+}
+
+/* Short lists don't fill a scrolling wall. Keep their names visible without hover. */
+.author-content-item.skills:not(:has(.tags-group-all)) { min-height: auto; }
+.author-content-item.skills:not(:has(.tags-group-all)) .card-content {
+    position: static;
+    height: auto;
+    padding: 0;
+}
+.author-content-item.skills:not(:has(.tags-group-all)) .skills-list {
+    position: static;
+    opacity: 1;
 }

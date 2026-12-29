@@ -2,7 +2,7 @@ import type { ArticleSummary, Json } from '../shared/types.js';
 import { isSection } from '../shared/library.js';
 import { pendingSiteAddress } from '../shared/site-setup.js';
 import { normalizedDate } from '../../../packages/theme/src/lib/date-parts.js';
-import { publicationDue } from '../../../packages/theme/src/lib/date-display.js';
+import { dateTitle, defaultTimeZone, publicationDue } from '../../../packages/theme/src/lib/date-display.js';
 
 export function metadataValue(metadata: Record<string, Json>, path: string): Json | undefined {
   let current: Json | undefined = metadata;
@@ -29,6 +29,13 @@ export function isScheduledContent(item: { kind?: string; date?: string; draft: 
   return !!date && !publicationDue(date, Date.now(), timeZone);
 }
 
+export function scheduledDateLabel(value: string, timeZone = defaultTimeZone) {
+  const date = normalizedDate(value);
+  if (!date) return value;
+  const time = date.length === 10 ? date + ' 00:00' : dateTitle(date, timeZone);
+  return time + ' (' + timeZone + ')';
+}
+
 export function isPublishedContent(item: ArticleSummary | undefined, now = Date.now(), timeZone?: string): boolean {
   if (!item || item.draft || item.parentDraft || item.activityDisabled || item.error || item.render === false) return false;
   if (!item.date && (isSection(item) || item.kind === 'page' || item.kind === 'collection')) return true;
@@ -48,7 +55,9 @@ export function previewLink(href: string, items: ArticleSummary[], currentPath: 
     return url ? url + href.slice(pathname.length) : undefined;
   }
   try {
-    const target = new URL(href, publicContentUrl(currentPath, siteUrl));
+    // A new draft has no canonical path yet. Root-relative links only need the site origin.
+    const basePath = href.startsWith('/') ? '/' : currentPath;
+    const target = new URL(href, publicContentUrl(basePath, siteUrl));
     if (!['http:', 'https:', 'mailto:'].includes(target.protocol) || target.username || target.password) return undefined;
     return target.href;
   } catch { return undefined; }

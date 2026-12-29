@@ -11,6 +11,7 @@ const colors = { success: 'green', draft: 'amber', ready: 'blue', review: 'purpl
 
 const statuses = {
   未到发布时间: { tone: 'neutral', icon: 'clock' },
+  保存后排期: { tone: 'ready', icon: 'clock' },
   已上线: { tone: 'success', icon: 'check' },
   已检查: { tone: 'success', icon: 'check' },
   已发布: { tone: 'success', icon: 'check' },
@@ -25,13 +26,15 @@ const statuses = {
   未校对: { tone: 'review', icon: 'clock' },
   已校对: { tone: 'success', icon: 'check' },
   已保存: { tone: 'neutral', icon: 'check' },
+  已保存到本地: { tone: 'success', icon: 'check' },
   尚未保存: { tone: 'draft', icon: 'clock' },
   未保存: { tone: 'draft', icon: 'clock' },
+  日期或时间未填完: { tone: 'alert', icon: 'clock' },
   有未保存的更改: { tone: 'draft', icon: 'clock' },
   '保存后转为草稿': { tone: 'draft', icon: 'clock' },
   '保存后设为已发布': { tone: 'ready', icon: 'clock' },
   '保存后设为可发布': { tone: 'ready', icon: 'clock' },
-  '已在此浏览器备份': { tone: 'neutral', icon: 'file' },
+  '未保存，已在浏览器备份': { tone: 'draft', icon: 'file' },
   '正在保存…': { tone: 'ready', icon: 'sync' },
 } as const;
 
@@ -59,9 +62,7 @@ type ContentStatusProps = {
   className?: string;
 };
 
-export function ContentStatus({ item, cached, timeZone, className }: ContentStatusProps) {
-  useTranslation();
-  useSaving();
+export function contentStatusLabel({ item, cached, timeZone }: ContentStatusProps) {
   let status: StatusLabel;
   if (cached) status = '缓存摘要';
   else if (item.error) status = '需要检查';
@@ -71,5 +72,11 @@ export function ContentStatus({ item, cached, timeZone, className }: ContentStat
   else if (item.draft) status = item.translationReady ? '可发布' : '草稿';
   else if (isScheduledContent(item, timeZone)) status = '未到发布时间';
   else status = nonDraftStatusLabel();
-  return <StatusBadge status={status} className={className} />;
+  return status;
+}
+
+export function ContentStatus(props: ContentStatusProps) {
+  useTranslation();
+  useSaving();
+  return <StatusBadge status={contentStatusLabel(props)} className={props.className} />;
 }

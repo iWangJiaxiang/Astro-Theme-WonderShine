@@ -4,15 +4,15 @@ logo = "/img/logo.svg"
 favicon = "/img/logo.svg"
 default_cover = "/img/default-cover.svg"
 email = ""
-start_year = "2026"
+start_year = ""
 
 [extra.site.author]
 alternate_name = ""
 # Omit bio to keep the existing about-page description on older sites.
 # bio = "A short introduction."
 same_as = []
-avatar = "/img/avatar.svg"
-about_image = "/img/default-cover.svg"
+avatar = ""
+about_image = ""
 
 [extra.site.analytics]
 [extra.lib]
@@ -74,30 +74,8 @@ img = ""
 video = ""
 
 [extra.top.banner_left]
-title_big = "<div class=\"banners-title-big\">WonderShine</div>"
-title_small = "Ideas, stories, and everyday moments."
-
-[[extra.top.banner_left.category_groups]]
-title = "推荐"
-icon = "icon-book"
-url = "/tags/featured"
-
-[extra.top.banner_left.category_groups.colors]
-light_one = "#358bff"
-light_two = "#15c6ff"
-dark_one = "#0653b8"
-dark_two = "#2fcbff"
-
-[[extra.top.banner_left.category_groups]]
-title = "热门"
-icon = "icon-fire"
-url = "/tags/hot"
-
-[extra.top.banner_left.category_groups.colors]
-light_one = "#ff6655"
-light_two = "#ffbf37"
-dark_one = "#e22a16"
-dark_two = "#da980c"
+# Omit titles to follow the localized site name and description.
+category_groups = []
 
 [extra.top.banner_right.today_recommend]
 enable = true
@@ -177,13 +155,8 @@ widget = "recent-posts"
 [extra.sidebar.profile]
 profile_style = "one"
 background_img = "/img/default-cover.svg"
-profile_desc = "A space for your ideas."
-
-# Legacy fallback only. An explicit extra.social.links list replaces the website defaults.
-[[extra.sidebar.profile.socialMedia]]
-icon = "icon-github"
-name = "GitHub"
-url = "https://github.com/iWangJiaxiang/WonderShine"
+profile_desc = ""
+socialMedia = []
 
 [extra.sidebar.wechat]
 enable = false
@@ -208,7 +181,7 @@ icp_icon = true
 gongwangan = true
 copyright = true
 feedback = true
-feedback_url = "mailto:mail@example.com"
+feedback_url = ""
 yunzhichi_list = ""
 yunzhichi_url = ""
 yunzhichi_url_link = ""
@@ -220,17 +193,8 @@ enable = true
 [extra.footer.social_media]
 img_enable = true
 
-[[extra.footer.social_media.left]]
-option_social_data = "icon"
-icon = "icon-envelope"
-name = "Mail"
-url = "mailto:mail@example.com"
-
-[[extra.footer.social_media.right]]
-option_social_data = "icon"
-icon = "icon-github"
-name = "Github"
-url = "https://github.com/iWangJiaxiang/WonderShine"
+left = []
+right = []
 
 [extra.footer.footer_group]
 enable = true
@@ -251,8 +215,8 @@ switch_btn = false
 btn_link = ""
 random_num = 3
 basic_word_count = 1000
-key = "xxxx"
-referers = "https://xx.xx/"
+key = ""
+referers = ""
 
 [extra.post.passage_tip]
 enable = true
@@ -260,7 +224,7 @@ day = 60
 
 [extra.post.post_edit]
 enable_post_edit = false
-post_edit_url = "/rss"
+post_edit_url = ""
 
 [extra.post.share_right]
 mobile_edit = true
@@ -270,29 +234,27 @@ copyurl_edit = true
 [extra.post.copyrights]
 enable = true
 copy_info = false
-content = "Original content by the site author."
+content = ""
 reprintContent = "本文是转载文章，版权归原作者所有。建议访问原文，转载本文请联系原作者。\n"
 
 [extra.friend]
-small_title = "友情链接"
-big_title = "与各位博主一同进步"
-links_url = "/friends"
+small_title = ""
+links_url = ""
 enable_comment = true
 prefer_local_logo = true
 dynamic_render = true
 
 [extra.equipment]
-background_img = "/img/default-cover.svg"
-small_title = "好物"
-big_title = "实物装备推荐"
-detail = "跟我一起享受科技带来的乐趣"
-btn_title = "主页"
-btn_url = "/"
+background_img = ""
+small_title = ""
+detail = ""
+btn_title = ""
+btn_url = ""
 
 [extra.about]
-hello = "Hello"
-content = "<div class=\"title1\">Welcome to WonderShine</div>"
-idea = "A place for your ideas."
+hello = ""
+content = ""
+idea = ""
 widget_list = []
 author_info_left_tags = []
 author_info_right_tags = []
@@ -300,7 +262,7 @@ photos = []
 
 [extra.about_reward]
 enable = false
-title = "Support"
+title = ""
 content = ""
 
 [extra.about_reward.reward]
@@ -313,7 +275,7 @@ env_id = ""
 
 [extra.comments.visitor_mail]
 enable = false
-mail = "visitor@xxx.com"
+mail = ""
 
 [extra.comments.barrage]
 enable = false
@@ -362,7 +324,7 @@ meting_api = ""
 switch = false
 introduction_title = "协议提醒助手"
 introduction_tip = "查看本站为你的个人隐私做出的努力"
-introduction_url = "/privacy"
+introduction_url = ""
 introduction_name = "本站如何保护你的隐私"
 
 [extra.tool.rightside]
@@ -393,45 +355,7 @@ background = "/img/404.svg"
 [extra.other.greeting]
 enable = false
 
-[[extra.other.greeting.settings]]
-greeting = "晚安😴"
-start_time = 0
-end_time = 5
-
-[[extra.other.greeting.settings]]
-greeting = "早上好鸭👋, 祝你一天好心情！"
-start_time = 6
-end_time = 9
-
-[[extra.other.greeting.settings]]
-greeting = "上午好👋, 状态很好，鼓励一下"
-start_time = 10
-end_time = 10
-
-[[extra.other.greeting.settings]]
-greeting = "11点多啦, 在坚持一下就吃饭啦～"
-start_time = 11
-end_time = 11
-
-[[extra.other.greeting.settings]]
-greeting = "午安👋, 宝贝"
-start_time = 12
-end_time = 14
-
-[[extra.other.greeting.settings]]
-greeting = "🌈充实的一天辛苦啦！"
-start_time = 14
-end_time = 18
-
-[[extra.other.greeting.settings]]
-greeting = "19点喽, 奖励一顿丰盛的大餐吧🍔。"
-start_time = 19
-end_time = 19
-
-[[extra.other.greeting.settings]]
-greeting = "晚上好👋, 在属于自己的时间好好放松😌~"
-start_time = 20
-end_time = 24
+settings = []
 
 [extra.activity]
 enable = true

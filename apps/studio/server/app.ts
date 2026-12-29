@@ -177,7 +177,7 @@ export function createApp(options: AppOptions) {
   }
 
   const articles = snapshotRead(snapshot => runtime.list({ fresh: true, snapshot }));
-  app.get('/api/launch-review', async c => c.json(await reviewLaunch(options.repository, await articles())));
+  app.get('/api/launch-review', async c => c.json(await reviewLaunch(options.repository, await content.list('navigation'))));
   app.get('/api/content-backup', async c => c.json(await listRepositoryText(options.repository)));
   const bootstrap = snapshotRead(async () => {
     if (onlineGit && !await options.repository.read('config.toml')) {

@@ -19,12 +19,12 @@ export function fieldChoices(path: string): Choice[] | undefined {
   if (key === 'color_scheme') return choices(['system', 'light', 'dark'], ['跟随系统', '浅色', '深色']);
   if (key === 'target') return choices(['_self', '_blank'], ['当前窗口', '新窗口']);
   if (key === 'display_style') return choices(['beautify', 'default'], ['卡片', '简洁']);
-  if (key === 'mbti') return choices(['intj','intp','entj','entp','infj','infp','enfj','enfp','istj','isfj','estj','esfj','istp','isfp','estp','esfp'], ['INTJ 建筑师','INTP 逻辑学家','ENTJ 指挥官','ENTP 辩论家','INFJ 提倡者','INFP 调停者','ENFJ 主人公','ENFP 竞选者','ISTJ 物流师','ISFJ 守卫者','ESTJ 总经理','ESFJ 执政官','ISTP 鉴赏家','ISFP 探险家','ESTP 企业家','ESFP 表演者']);
+  if (key === 'mbti') return choices(['','intj','intp','entj','entp','infj','infp','enfj','enfp','istj','isfj','estj','esfj','istp','isfp','estp','esfp'], ['不显示', 'INTJ 建筑师','INTP 逻辑学家','ENTJ 指挥官','ENTP 辩论家','INFJ 提倡者','INFP 调停者','ENFJ 主人公','ENFP 竞选者','ISTJ 物流师','ISFJ 守卫者','ESTJ 总经理','ESFJ 执政官','ISTP 鉴赏家','ISFP 探险家','ESTP 企业家','ESFP 表演者']);
   if (path === 'extra.tool.nav_music.server') return choices(['tencent', 'netease', 'kugou', 'kuwo', 'baidu'], ['QQ 音乐', '网易云音乐', '酷狗', '酷我', '百度音乐']);
   if (path === 'extra.style.font_family') return choices(['PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'system-ui', 'sans-serif'], ['苹方', '微软雅黑', '思源黑体', '系统字体', '无衬线字体']);
   if (/^extra\.about\.widget_list\.\d+$/.test(path)) return aboutWidgets;
   if (/^extra\.sidebar\.widgets\..*\.widget$/.test(path)) return sidebarWidgets;
-  if (/^extra\.about\.hobbies\.\d+\.class$/.test(path)) return choices(['game-lol', 'game-wolf', 'comic-content'], ['游戏卡片', '兴趣卡片', '动漫卡片']);
+  if (/^extra\.about\.hobbies\.\d+\.class$/.test(path)) return choices(['', 'game-lol', 'game-wolf', 'comic-content'], ['通用卡片', '游戏卡片', '兴趣卡片', '动漫卡片']);
 }
 export function fieldControl(path: string): 'color' | 'date' | 'icon' | 'symbol' | 'emoji' | 'text' {
   const key = path.split('.').at(-1) || '';
@@ -122,7 +122,7 @@ export function newItem(path: string, today: string, example?: Json): Json {
   if (path === 'post.tags' || path === 'post.categories') return { id: '', name: '', index: 0 };
   if (path === 'extra.about.photos') return { url: '', description: '' };
   if (path === 'extra.about.careers.tags') return { background: '#425AEF', occupation: '' };
-  if (path === 'extra.about.hobbies') return { tips: '', title: '', uid: '', class: 'game-lol', url: '' };
+  if (path === 'extra.about.hobbies') return { tips: '', title: '', uid: '', class: '', url: '', bg_url: '' };
   if (path === 'extra.about.map.authorInfo') return { authorInfoTitle: '', authorInfoContent: '', authorInfoColor: '#425AEF' };
   return blankItem(example);
 }

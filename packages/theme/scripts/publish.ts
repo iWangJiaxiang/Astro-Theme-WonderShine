@@ -214,7 +214,7 @@ export async function publishSite({
   // All three can now reuse the same language and taxonomy indexes.
   site.publication = publication;
   const snapshot: Publication = {
-    format: 1, settings: { config, localizedData, languages, defaultLanguage },
+    format: 1, settings: { config, localizedData, languages, defaultLanguage, personalityImages: site.personalityImages },
     publication, documents: [], files: {},
   };
   const previous: PublishState | null = state ? JSON.parse(state) : null;

@@ -18,10 +18,12 @@ import type { SaveMode } from '../../shared/save';
 import type { Choice } from '../../shared/choices';
 import { localizedPostChoices } from '../recommendations';
 import { isPublishedContent } from '../thread-detail';
+import { navigationMenus, type NavigationMenu } from '../../../../packages/theme/src/lib/navigation';
 import { subscriptionChannelsPath, subscriptionPromptPath } from '../../shared/page-settings';
 import {
   geoRecommendationsPath,
   homeThreadFields,
+  legacyAuthorProfiles,
   threadLengthPath,
   threadPrefixPath,
   threadTitleError,
@@ -44,7 +46,7 @@ import {
 } from '../api';
 import { siteAddressIssue } from '../../core/site-settings';
 import { isPublicRoot } from '../../shared/site-address.mjs';
-import { settingsFieldErrors } from '../../shared/form-fields';
+import { aboutWidgets, settingsFieldErrors } from '../../shared/form-fields';
 import { fieldValidation, formContext } from '../form-context';
 import { languageName, locale, t, type Message } from '../i18n';
 import { classes } from '../ui';
@@ -90,6 +92,42 @@ const subscriptionFeedGroup = {
   title: 'RSS 和 Atom 输出设置',
   paths: ['generate_feeds', 'extra.feed.full_content_in_feed', subscriptionPromptPath, ...threadTitleGroup.paths],
 };
+// A pair of cards shares one place in the layout. Put its switch by the first field.
+const aboutWidgetFields: Record<string, { widget: string; label: string }> = {
+  'extra.about.hello': { widget: 'hello-about', label: '显示问候语' },
+  'extra.about.content': { widget: 'content-idea', label: '显示个人介绍和创作方向' },
+  'extra.about.careers': { widget: 'author-career', label: '显示职业与技能' },
+  'extra.about.map': { widget: 'statistics-map', label: '显示统计与个人信息' },
+  'extra.about.photos': { widget: 'personalities-photo', label: '显示性格与照片' },
+  'extra.about.hobbies': { widget: 'hobby', label: '显示兴趣爱好' },
+  'extra.about.like': { widget: 'like-music', label: '显示关注和音乐偏好' },
+  'extra.about.textarea_left': { widget: 'textarea', label: '显示文字卡片' },
+};
+
+function aboutOrderWithHidden(visible: Json[], previous: Json[]) {
+  const order = [...visible];
+  // The editor owns the visible order. Insert hidden cards before their old neighbors,
+  // starting at the end so consecutive hidden cards retain their relative positions.
+  for (let index = previous.length - 1; index >= 0; index--) {
+    const widget = previous[index];
+    if (order.includes(widget)) continue;
+    const neighbor = order.indexOf(previous[index + 1]);
+    order.splice(neighbor < 0 ? order.length : neighbor, 0, widget);
+  }
+  return order;
+}
+
+function previewMenus(entries: Json[]): NavigationMenu[] {
+  return entries.flatMap(entry => {
+    if (!entry || Array.isArray(entry) || typeof entry !== 'object') return [];
+    return [{
+      name: typeof entry.name === 'string' ? entry.name : '',
+      href: typeof entry.href === 'string' ? entry.href : undefined,
+      menus: Array.isArray(entry.menus) ? previewMenus(entry.menus) : undefined,
+    }];
+  });
+}
+
 export default function SettingsView(props: Props) {
   const pageActionHost = useContext(PageActionHost);
   useApiState();
@@ -195,7 +233,19 @@ export default function SettingsView(props: Props) {
         const value = !language || language === languages?.defaultLanguage ? '/' : '/' + language + '/';
         return { value, label: t('首页') + ' (' + value + ')' };
       });
-      return [...homes, ...live.current.links.filter(item => !homes.some(home => home.value === item.value))];
+      const links: Choice[] = [...homes, ...live.current.links.filter(item => !homes.some(home => home.value === item.value))];
+      // Show the same name as the reader menu, but keep the source title and aliases searchable.
+      for (const { name, href } of live.current.settings?.activityNavigation ?? []) {
+        const index = links.findIndex(item => item.value === href);
+        const label = name + ' (' + href + ')';
+        if (index < 0) {
+          links.push({ value: href, label });
+        } else {
+          const source = links[index];
+          links[index] = { ...source, label, searchTerms: [source.label, ...(source.searchTerms ?? [])] };
+        }
+      }
+      return links;
     },
     get fieldGroups() {
       const fields = (live.current.settings?.fields || []).filter(field => !field.path.endsWith('.social.labels'));
@@ -256,6 +306,7 @@ export default function SettingsView(props: Props) {
   const endpoint = `/settings/${initialGroup}${parameters ? '?' + parameters : ''}`;
   const [owner] = useState(() => initialIdentity ? documentOwner(initialIdentity) : '');
   const storageKey = `studio-settings:${owner}:${initialGroup === 'theme' ? 'appearance' : initialGroup}:${initialLanguage || 'default'}`;
+  const widgetPositionsKey = `studio-about-order:${owner}:${initialLanguage || 'default'}`;
   function ownsInstance() {
     return (
       runtime.alive &&
@@ -322,6 +373,29 @@ export default function SettingsView(props: Props) {
     return () => cancelAnimationFrame(frame);
   }, [snapshot.settings, props.focusField]);
   const previousGeoPicks = useRef<Json[] | undefined>(undefined);
+  const widgetOrder = useRef<Json[]>([]);
+  function navigationPreview() {
+    const defaults = snapshot.settings?.activityNavigation;
+    const configured = snapshot.values['menu.nav_menu'];
+    if (!defaults?.length || !Array.isArray(configured) || !configured.length) return null;
+    const manualMenus = previewMenus(configured);
+    const menus = navigationMenus(manualMenus, defaults, props.languages?.languages);
+    if (menus.length === manualMenus.length) return null;
+    return (
+      <div className="menu-order-preview full-width">
+        <strong>{t('读者端顶部导航预览')}</strong>
+        <ol>
+          {menus.map((item, index) => (
+            <li key={index}>
+              {item.name || item.href || t('未命名内容')}
+              {defaults.some(entry => entry === item) && <small>{t('自动加入')} {item.href}</small>}
+            </li>
+          ))}
+        </ol>
+        <p className="muted small">{t('动态功能会在第一项后补齐入口。手动添加同一链接即可指定位置，也可放进子菜单。')}</p>
+      </div>
+    );
+  }
   function structuredControl(field: Field) {
     if (field.path === 'extra.social' && snapshot.settings) {
       return <SocialLinksField settings={snapshot.settings} values={snapshot.values} onChange={changes => {
@@ -479,7 +553,11 @@ export default function SettingsView(props: Props) {
           continue;
         }
         unavailablePaths.delete(path);
-        links.set(path, { value: path, label: item.title ? item.title + ' (' + path + ')' : path });
+        links.set(path, {
+          value: path,
+          label: item.title ? item.title + ' (' + path + ')' : path,
+          searchTerms: item.aliases,
+        });
       }
       if (!current()) return;
       update({
@@ -709,6 +787,10 @@ export default function SettingsView(props: Props) {
         paths: ['author', 'extra.site.author.alternate_name', 'extra.site.author.bio', 'extra.site.author.same_as'],
       },
       {
+        title: '文章版权',
+        paths: ['extra.post.copyrights.enable', 'extra.post.copyrights.content', 'extra.post.copyrights.reprintContent'],
+      },
+      {
         title: '站点视觉',
         paths: [
           'extra.site.logo',
@@ -793,6 +875,10 @@ export default function SettingsView(props: Props) {
   const activeSection = sections.find(group => group.title === selectedSection)?.title ?? sections[0]?.title;
   const sectioned = sections.length > 1;
   const changes = derived.changes;
+  const inheritedBy = snapshot.settings?.inheritedBy;
+  const affectedLanguages = inheritedBy
+    ? [...new Set(Object.keys(changes).flatMap(path => inheritedBy[path] ?? []))]
+    : [];
   const changedPaths = new Set([...Object.keys(changes), ...derived.resetFields]);
   function showFieldSection(path: string) {
     const group = sections.find(section => section.fields.some(field =>
@@ -846,6 +932,7 @@ export default function SettingsView(props: Props) {
             ...(derived.localization && {
               overrideModes: live.current.overrideModes,
               previousOverrides: live.current.previousOverrides,
+              resetFields: derived.resetFields,
             }),
             revision: live.current.settings.revision,
           })
@@ -885,6 +972,15 @@ export default function SettingsView(props: Props) {
       const result = await api<Settings>(endpoint);
       if (!current()) return;
       previousGeoPicks.current = undefined;
+      if (initialGroup === 'about') {
+        widgetOrder.current = [];
+        try {
+          const saved = JSON.parse(localStorage.getItem(widgetPositionsKey) ?? sessionStorage.getItem(widgetPositionsKey) ?? '[]');
+          if (Array.isArray(saved)) {
+            widgetOrder.current = saved.filter(id => aboutWidgets.some(widget => widget.value === id));
+          }
+        } catch { /* The order in the site file remains usable without browser storage. */ }
+      }
       let nextModes: Record<string, boolean> = {};
       let previousOverrides: Record<string, Json> = {};
       let nextValues = structuredClone(result.values),
@@ -919,8 +1015,32 @@ export default function SettingsView(props: Props) {
           }
           nextModes = draft.overrideModes ?? {};
           previousOverrides = draft.previousOverrides ?? {};
-          nextValues = draft.values;
-          nextBaseline = draft.baseline;
+          const profiles = legacyAuthorProfiles.path;
+          if (initialGroup === 'site' && !result.localization && Array.isArray(draft.values[profiles])
+            && JSON.stringify(draft.values[profiles]) !== JSON.stringify(draft.baseline[profiles])) {
+            // Only expose the retired editor when an older tab still has unsaved profile edits.
+            result.fields.push(legacyAuthorProfiles);
+            nextValues[profiles] = draft.values[profiles];
+            nextBaseline[profiles] = draft.baseline[profiles];
+          }
+          if (draft.revision === result.revision) {
+            // Defaults can change between Studio releases without a change to the site file.
+            // Reapply edits, not the defaults from the old tab.
+            for (const path of Object.keys(result.values)) {
+              // Editing after "Restore inheritance" leaves the last switch position unchanged.
+              const resetting = draft.resetFields?.includes(path) ?? (nextModes[path] === false
+                && JSON.stringify(draft.values[path]) === JSON.stringify(result.localization?.inherited[path]));
+              if (resetting && result.localization) {
+                nextValues[path] = structuredClone(result.localization.inherited[path]);
+              } else if (Object.hasOwn(draft.values, path) && (nextModes[path] === true
+                || JSON.stringify(draft.values[path]) !== JSON.stringify(draft.baseline[path]))) {
+                nextValues[path] = draft.values[path];
+              }
+            }
+          } else {
+            nextValues = draft.values;
+            nextBaseline = draft.baseline;
+          }
           nextRevision = draft.revision;
           restored = true;
         }
@@ -1147,6 +1267,15 @@ export default function SettingsView(props: Props) {
         });
       }
       previousGeoPicks.current = undefined;
+      const layout = submitted['extra.about.widget_list'];
+      if (initialGroup === 'about' && Array.isArray(layout)) {
+        widgetOrder.current = aboutOrderWithHidden(layout, widgetOrder.current);
+        try {
+          const knownWidgets = widgetOrder.current.filter(id => aboutWidgets.some(widget => widget.value === id));
+          localStorage.setItem(widgetPositionsKey, JSON.stringify(knownWidgets));
+          sessionStorage.removeItem(widgetPositionsKey);
+        } catch { /* The saved layout is still authoritative. */ }
+      }
       update({ baseline: submitted });
       const socialEdited = Object.keys(input.changes).some(path => path === 'extra.social' || path.endsWith('.social.labels'));
       if (live.current.settings?.social?.legacy && socialEdited && !result.branchPending) {
@@ -1575,6 +1704,28 @@ export default function SettingsView(props: Props) {
       </Modal>
     );
   }
+  function aboutWidgetSwitch(field: Field) {
+    const item = aboutWidgetFields[field.path];
+    if (!item || initialGroup !== 'about') return null;
+    const layoutPath = 'extra.about.widget_list';
+    const layout = snapshot.values[layoutPath];
+    if (!Array.isArray(layout)) return null;
+    const visible = layout.includes(item.widget);
+    return (
+      <SwitchField className="full-width" name={layoutPath + '.' + item.widget}
+        label={t(item.label)} checked={visible} disabled={snapshot.busy}
+        hint={!visible ? t('关闭时仍可保存内容。开启后可在「页面布局」调整顺序。') : undefined}
+        onChange={enabled => {
+          if (!canInteract()) return;
+          const order = aboutOrderWithHidden(layout, widgetOrder.current);
+          if (enabled && !order.includes(item.widget)) order.push(item.widget);
+          widgetOrder.current = order;
+          const next = order.filter(widget => widget === item.widget ? enabled : layout.includes(widget));
+          update({ values: { ...live.current.values, [layoutPath]: next } });
+        }}
+      />
+    );
+  }
   function inheritanceControl(field: Field) {
     if (!derived.localization) return null;
     const overridden = isOverridden(field.path);
@@ -1631,7 +1782,7 @@ export default function SettingsView(props: Props) {
                 {(!props.embedded || props.singleGroup) && <Heading>{t(props.groupLabel || snapshot.settings.title)}</Heading>}
                 {initialGroup === 'robots' && <p className="muted small">{t(snapshot.settings.description)}</p>}
                 {props.singleGroup && (
-                  <p className="muted small">{t('同语言、同模板的页面共享设置，需单独保存。')}</p>
+                  <p className="muted small">{t('模板设置需单独保存，使用该模板及继承这些设置的其他语言页面也会受影响。只改本页请编辑正文。')}</p>
                 )}
                 {props.headingControl}
                 {languageControls()}
@@ -1686,6 +1837,13 @@ export default function SettingsView(props: Props) {
               </div>
             </PageActions>
           </div>
+          {affectedLanguages.length > 0 && (
+            <p role="status" className="notice">
+              {t('这些更改也会影响继承设置的语言（{languages}）。若要保持原样，请先在相应语言中设为独立配置。', {
+                languages: affectedLanguages.map(languageName).join(', '),
+              })}
+            </p>
+          )}
           {snapshot.unknownSaveObligation ? (
             <p role="status" className="notice">
               {t(
@@ -1861,6 +2019,8 @@ export default function SettingsView(props: Props) {
                       ) : control;
                       return (
                         <Fragment key={field.path}>
+                          {field.path === 'menu.nav_menu' && navigationPreview()}
+                          {aboutWidgetSwitch(field)}
                           {section.title === subscriptionFeedGroup.title && field.path === threadPrefixPath && (
                             <>
                               <h4 className="full-width">{t(threadTitleGroup.title)}</h4>

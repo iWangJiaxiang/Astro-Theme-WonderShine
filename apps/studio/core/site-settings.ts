@@ -1,13 +1,5 @@
-import { escapeHtml } from '../../../packages/theme/src/lib/escape-html.js';
+export { siteBanner } from '../../../packages/theme/src/lib/escape-html.js';
 import { StudioError } from './errors.js';
-
-// The article-only homepage renders these two fields as HTML.
-export function siteBanner(title: string, description: string) {
-  return {
-    title_big: '<div class="banners-title-big">' + escapeHtml(title) + '</div>',
-    title_small: escapeHtml(description),
-  };
-}
 
 export function validateSiteTimezone(timezone: string) {
   try {

@@ -25,9 +25,7 @@
 }
 
 .card-widget.card-info .banner-button-group {
-    position: absolute;
-    right: 1rem;
-    bottom: 1rem;
+    margin-left: auto;
     display: flex;
 }
 
@@ -141,7 +139,11 @@
 }
 
 /* 作者打招呼 */
-div#author-info__sayhi {
+#author-info__sayhi {
+    border: none;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+    font-family: inherit;
     text-align: center;
     width: fit-content;
     color: var(--wjx-white);
@@ -150,7 +152,6 @@ div#author-info__sayhi {
     margin-right: auto;
     padding: 2px 8px;
     border-radius: 12px;
-    cursor: pointer;
     -webkit-user-select: none;
     -moz-user-select: none;
     -ms-user-select: none;
@@ -160,7 +161,9 @@ div#author-info__sayhi {
     min-width: 100px
 }
 
-div#author-info__sayhi:hover {
+button#author-info__sayhi { cursor: pointer; }
+
+button#author-info__sayhi:is(:hover, :focus-visible) {
     background: var(--wjx-white);
     color: var(--wjx-main);
     transform: scale(1.1)

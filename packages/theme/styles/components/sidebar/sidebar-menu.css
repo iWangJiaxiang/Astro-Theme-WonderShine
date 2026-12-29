@@ -485,7 +485,7 @@ li.card-archive-list-item {
 
 .author-info__top-group {
     display: flex;
-    height: 28px;
+    min-height: 28px;
 }
 
 /* -------------------- 侧边导航样式 -------------------- */

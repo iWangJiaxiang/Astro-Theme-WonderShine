@@ -24,7 +24,9 @@ else if (more !== 'hide') {
   moreUrl = pageRoutes(site).find(route =>
     route.lang === lang && route.type === 'taxonomy-list' && route.taxonomy === moreKind)?.path;
 }
-const visible=taxonomy||['category','tag','custom-category','custom-tag','custom-url'].includes(mode);
+const entries = mode === 'custom-url' ? settings.nav_custom_url || [] : terms;
+const visible = taxonomy || (['category','tag','custom-category','custom-tag','custom-url'].includes(mode)
+  && (entries.length > 0 || moreUrl));
 ---
 {visible&&<div id="category-bar"><div class="category-bar-items" id="category-bar-items">
   {currentTerm&&<div class="category-bar-item select" id={currentTerm.term}><a href={currentTerm.url}>{currentTerm.name}</a></div>}

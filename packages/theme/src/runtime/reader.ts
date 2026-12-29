@@ -6,7 +6,7 @@ export type ReadObject = (key: string) => Promise<string | ArrayBuffer | Readabl
 
 export interface Publication {
   format: 1;
-  settings: Pick<Site, 'config' | 'localizedData' | 'languages' | 'defaultLanguage'>;
+  settings: Pick<Site, 'config' | 'localizedData' | 'languages' | 'defaultLanguage' | 'personalityImages'>;
   publication: NonNullable<Site['publication']>;
   documents: (Omit<Document, 'translations' | 'assets'> & { translations: string[]; bodyKey?: string })[];
   files: Record<string, { key: string; contentType: string }>;

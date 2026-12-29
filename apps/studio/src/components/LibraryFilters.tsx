@@ -84,7 +84,7 @@ export default function LibraryFilters(props: FilterProps) {
   statuses.push({ value: 'scheduled', label: t('未到发布时间') });
   if (props.kind === 'thread' || props.kind === 'topic') statuses.push({ value: 'disabled', label: t('动态已关闭') });
   if (directory) statuses.push({ value: 'group', label: t('仅作分组') });
-  statuses.push({ value: 'invalid', label: t('需要检查') });
+  statuses.push({ value: 'invalid', label: t('文件异常') });
 
   const orders = [{ value: 'default', label: t(defaultOrder) }];
   if (props.kind === 'topic') orders.push({ value: 'updated', label: t('最近更新') });

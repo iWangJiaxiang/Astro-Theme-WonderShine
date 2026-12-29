@@ -1,4 +1,15 @@
 ---
+import type { Skill } from './types';
+interface Props { item: Skill; sprite?: string }
 const { item, sprite } = Astro.props;
+const iconSet = item.svg_sprite || sprite || '/img/icons/sprite.svg';
 ---
-{item.logo ? <img src={item.logo} title={item.name} alt={item.name || ''} loading="lazy" decoding="async" /> : item.icon ? <i class={item.icon}></i> : item.svg_symbol_id ? <svg role="img" aria-label={item.name}><use href={`${item.svg_sprite || sprite}#${item.svg_symbol_id}`} /></svg> : <span>{item.name?.slice(0,1)}</span>}
+{item.logo ? (
+  <img src={item.logo} title={item.name} alt={item.name || ''} loading="lazy" decoding="async"/>
+) : item.icon ? (
+  <i class={item.icon}></i>
+) : item.svg_symbol_id ? (
+  <svg role="img" aria-label={item.name}><use href={`${iconSet}#${item.svg_symbol_id}`}/></svg>
+) : (
+  <span style={{color: item.bg_color ? undefined : 'var(--wjx-fontcolor)'}}>{Array.from(item.name || '')[0]}</span>
+)}
