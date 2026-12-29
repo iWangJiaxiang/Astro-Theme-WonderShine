@@ -241,7 +241,7 @@ export default function DocumentEditor(props: Props) {
       ...patch,
     };
     const before = live.current;
-    if (before.settingsDirty && !next.settingsDirty &&
+    if (before.settingsDirty && (!next.settingsDirty || next.pageTab === 'settings') &&
         (next.error === saveBlockedBySettings || next.error === restoreBlockedBySettings)) {
       next.error = '';
     }
@@ -2155,6 +2155,7 @@ export default function DocumentEditor(props: Props) {
       editorHint = pageTemplate.groups.length > savedPageTemplate.groups.length
         ? t('保存正文后，可在「页面设置」中管理订阅渠道。')
         : t('保存正文后，本页将隐藏订阅设置，已配置的渠道会保留。');
+      if (snapshot.settingsDirty) editorHint = t(saveBlockedBySettings);
     }
   } else if (isLocalized && !props.embedded) {
     editorHint = t('保存写入仓库，完成网站构建与部署后才会上线。');
@@ -2319,7 +2320,9 @@ export default function DocumentEditor(props: Props) {
       )}
       {separateProgress && <LoadingState layout="operation" label={snapshot.operation} />}
       {snapshot.savedBranch ? <code className="saved-branch">{snapshot.savedBranch}</code> : null}
-      {snapshot.error ? (
+      {snapshot.error === saveBlockedBySettings || snapshot.error === restoreBlockedBySettings ? (
+        <ErrorNotice source="DocumentEditor" message={snapshot.error} />
+      ) : snapshot.error ? (
         <GitFailure source="DocumentEditor" message={snapshot.error} disabled={snapshot.busy}
           onAuthorized={() => {
             update({ error: '' });

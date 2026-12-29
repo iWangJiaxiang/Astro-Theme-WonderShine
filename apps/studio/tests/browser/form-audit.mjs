@@ -414,9 +414,9 @@ async function auditForms() {
  await click('页面');
  await page.locator('.content-row[data-path="content/pages/privacy.md"]').click();
  await page.waitForSelector('.markdown-source');
- await capture('page-body');
- await click('页面设置');
- await page.waitForSelector('.template-intro');
+ await page.waitForFunction(() => document.querySelector('.editor-hint')?.innerText.includes('没有独立的模板配置'));
+ assert.equal(await page.$('.page-editor-tabs'), null, 'Plain pages should not offer an empty settings tab');
+ assert.equal(await page.$('.embedded-settings'), null);
  await capture('page-without-settings');
  for(const layout of ['about','equipment','friends','music','wechat','archives','subscribe']){
   console.log('Opening page template', layout);
@@ -431,6 +431,10 @@ async function auditForms() {
   });
   await page.locator(pageRow).click();
   await page.waitForSelector('.page-editor-tabs');
+  if (layout === 'about') {
+   await page.waitForSelector('.markdown-source', { visible: true });
+   await capture('page-body');
+  }
   await click('页面设置');
   await page.waitForSelector('.embedded-settings .settings-grid');
   const groups = pageProfile(layout).groups;
