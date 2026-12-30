@@ -2,8 +2,9 @@ import RepositoryImage from './RepositoryImage';
 import { LibraryHeader, LibraryList, LibraryRow } from './design/LibraryControls';
 import { Action } from './design/Controls';
 import { contentStatusLabel } from './design/StatusBadge';
-import { librarySearchQuery, matchesLibraryItem, orderLibrary } from '../library-query';
+import { duplicateTitles, librarySearchQuery, matchesLibraryItem, orderLibrary } from '../library-query';
 import { useLibrary, usePage } from '../library-session';
+import { usePageSection } from '../page-sections';
 import { mediaURL, storedMediaPath } from '../../shared/media';
 import { media, useMediaState } from '../media-store';
 import { ErrorNotice } from './ErrorNotice';
@@ -23,9 +24,9 @@ import { pageLink } from '../../shared/content-links';
 import type { ArticleSummary, ContentLanguages, Json } from '../../shared/types';
 import { publicationDateLabel } from '../../shared/form-fields';
 import { isScheduledContent, scheduledDateLabel } from '../thread-detail';
-import { languageName, locale, useTranslation, translateOptions, type Message } from '../i18n';
+import { languageName, locale, useTranslation, translateOptions } from '../i18n';
 import { classes } from '../ui';
-import { useId, useMemo, useState, useImperativeHandle, useRef, Fragment } from 'react';
+import { useId, useMemo, useState, useImperativeHandle, useLayoutEffect, useRef, Fragment } from 'react';
 import DeleteContentDialog from './DeleteContentDialog';
 import Icon from './Icon';
 import Modal from './Modal';
@@ -33,6 +34,7 @@ import SelectionField from './SelectionField';
 type Props = {
   kind: 'article' | 'page' | 'collection';
   draftPaths?: ReadonlySet<string>;
+  newArticleBackups?: React.ReactNode;
   folder?: string;
   ref?: React.Ref<unknown>;
   onOpen?(path: string): void;
@@ -47,6 +49,7 @@ export default function ContentLibrary(props: Props) {
   const {
     view,
     controls,
+    recentSave,
     edit,
     browse,
     load,
@@ -61,6 +64,13 @@ export default function ContentLibrary(props: Props) {
     categoryLabels,
   } = useLibrary(props.kind, props.onBrowse);
   const { search, status, sort, folder } = view;
+  const [requestedTemplate, setRequestedTemplate] = usePageSection('page-template');
+  const templateLabel = requestedTemplate ? t(pageProfile(requestedTemplate).label) : '';
+  useLayoutEffect(() => {
+    if (props.kind !== 'page' || !templateLabel || search === templateLabel) return;
+    edit({ search: templateLabel, status: 'all' });
+  }, [templateLabel, props.kind]);
+  const matchingTemplate = props.kind === 'page' && childLayoutChoices.find(choice => t(choice.label) === search);
   const [deleteTarget, setDeleteTarget] = useState<ArticleSummary>();
   function deleted(paths: string[]) {
     setItems(items.filter((item) => !paths.includes(item.path)));
@@ -72,15 +82,23 @@ export default function ContentLibrary(props: Props) {
   const searchId = useId(),
     creationTitleId = useId(),
     slugHintId = useId();
-  const creationStarted = useRef(false);
-  const [createError, setCreateError] = useState<Message>('');
+  const pausedForms = useRef(new Map<string, {
+    title: string;
+    slug: string;
+    language: string;
+    childLayout: string;
+    parent: string;
+    subtype: string;
+  }>());
   const [creating, setCreating] = useState(false),
     [title, setTitle] = useState(''),
     [slug, setSlug] = useState(''),
-    [parent, setParent] = useState(''),
+    [selectedParent, setParent] = useState(''),
     [subtype, setSubtype] = useState('collection'),
     [childLayout, setChildLayout] = useState('empty');
   const [createLanguage, setCreateLanguage] = useState('');
+  const titleInput = useRef<HTMLInputElement>(null);
+  const [resumed, setResumed] = useState(false);
   const languageItems = useMemo(() => items.filter(item =>
     item.kind === props.kind && (!item.lang || item.lang === language),
   ), [items, props.kind, language]);
@@ -92,15 +110,29 @@ export default function ContentLibrary(props: Props) {
     languages ? translationLocation(path, languages.defaultLanguage, languages).path : path;
   const currentFolder = canonical(folder);
   const atRoot = currentFolder === collectionRoot;
-  const parents = useMemo(() => creating && props.kind === 'collection'
-    ? collectionChoices(items, subtype === 'chapter', createLanguage) : [],
-  [creating, props.kind, items, subtype, createLanguage]);
-  const creatingAlbum = parent === 'album' || parent.startsWith('album/');
+  const albumGroup = subtype === 'album-group';
+  const topLevel = subtype === 'column' || albumGroup;
+  const leaf = subtype === 'chapter' || subtype === 'track';
+  const creatingAlbum = subtype === 'album' || subtype === 'track';
+  const parents = useMemo(() => {
+    if (!creating || props.kind !== 'collection') return [];
+    return collectionChoices(items, leaf, createLanguage).filter(option => {
+      const inAlbums = option.value === 'album' || option.value.startsWith('album/');
+      return inAlbums === creatingAlbum;
+    });
+  }, [creating, props.kind, items, leaf, createLanguage, creatingAlbum]);
+  const currentDirectory = atRoot ? '' : sectionDirectory(folder).slice('content/collections/'.length, -1);
+  const defaultParent = parents.find(option => option.value === currentDirectory)
+    ?? (subtype === 'album' ? parents.find(option => option.value === 'album') : undefined)
+    ?? (parents.length === 1 ? parents[0] : undefined);
+  const parent = selectedParent || defaultParent?.value || '';
+  const hasAlbums = items.some(item => /^content\/collections\/album\/_index(?:\.[^.]+)?\.md$/.test(item.path));
   const createLabel = props.kind === 'article' ? '新建文章' : props.kind === 'page' ? '新建页面' : '新建内容';
   function creationHeading() {
     if (props.kind !== 'collection') return t(createLabel);
+    if (albumGroup) return t('新建专辑分组');
     if (subtype === 'column') return t('新建分组');
-    if (subtype === 'chapter') return t(creatingAlbum ? '新建曲目' : '新建章节');
+    if (leaf) return t(creatingAlbum ? '新建曲目' : '新建章节');
     return t(creatingAlbum ? '新建专辑' : '新建系列');
   }
   function contentLabel(item: ArticleSummary) {
@@ -115,11 +147,14 @@ export default function ContentLibrary(props: Props) {
   };
   const currentSection = props.kind === 'collection' ? languageItems.find(item => item.path === folder) : undefined;
   const trail = currentSection ? collections.sectionTrail(currentSection) : [];
-  const searchable = !!search.trim() || status !== 'all';
+  // A status narrows the open folder. Keyword searches and root-level
+  // status filters can still find entries nested anywhere in the library.
+  const allFolders = !!search.trim() || (atRoot && status !== 'all');
+  const duplicates = useMemo(() => duplicateTitles(visible.map(displayTitle)), [visible]);
   const query = librarySearchQuery(search);
   const filtered = visible.filter((item) => {
-    if (props.kind === 'collection' && !searchable)
-      return canonical(collections.parentSection(item)) === currentFolder;
+    if (props.kind === 'collection' && !allFolders &&
+        canonical(collections.parentSection(item)) !== currentFolder) return false;
     const labels: string[] = [];
     if (query) {
       labels.push(displayTitle(item));
@@ -191,34 +226,46 @@ export default function ContentLibrary(props: Props) {
     }
     return [...ancestors, date, ...labels].filter(Boolean).join(' ') || t('尚未设置日期与分类');
   }
+  const creationKey = [props.kind, folder, language, matchingTemplate ? matchingTemplate.value : ''].join(':');
+  function pauseCreate() {
+    pausedForms.current.set(creationKey, { title, slug, language: createLanguage, parent, subtype, childLayout });
+    setCreating(false);
+  }
   function startCreate() {
     if (props.kind === 'article') {
       if (languages) props.onCreate?.(translationLocation(newArticlePath, language, languages).path, { draft: true });
       return;
     }
-    // Escape/Cancel pauses this form; reopening resumes all unfinished values.
-    if (creationStarted.current) {
-      setCreating(true);
-      return;
-    }
-    creationStarted.current = true;
-    setCreateLanguage(language);
-    setTitle('');
-    setSlug('');
-    setChildLayout('empty');
-    setSubtype(atRoot ? 'column' : currentSection?.layout === 'collection-list' ? 'collection' : 'chapter');
-    setParent(atRoot ? '' : sectionDirectory(folder).slice('content/collections/'.length, -1));
+    // Resume only in the same folder, language and template.
+    const paused = pausedForms.current.get(creationKey);
+    const defaultSlug = matchingTemplate && matchingTemplate.value === 'subscribe' ? 'subscribe' : '';
+    setResumed(!!paused && (paused.title !== '' || paused.slug !== defaultSlug));
+    setCreateLanguage(paused?.language ?? language);
+    setTitle(paused?.title ?? '');
+    setSlug(paused?.slug ?? defaultSlug);
+    setChildLayout(paused?.childLayout ?? (matchingTemplate ? matchingTemplate.value : 'empty'));
+    const inAlbums = folder.startsWith('content/collections/album/');
+    const grouping = currentSection?.layout === 'collection-list';
+    const childType = inAlbums ? (grouping ? 'album' : 'track') : (grouping ? 'collection' : 'chapter');
+    setSubtype(paused?.subtype ?? (atRoot ? 'column' : childType));
+    setParent(paused?.parent ?? '');
     setCreating(true);
   }
   const validCreateLanguage = !languages || languages.languages.includes(createLanguage);
   const validLocation = (() => {
-    if (props.kind === 'collection' && subtype !== 'column')
+    if (props.kind === 'collection' && !topLevel)
       return parents.some((option) => option.value === parent);
     return true;
   })();
-  const validSlug = /^[a-z0-9][a-z0-9-]*$/.test(slug);
-  const canCreate = !loading && validCreateLanguage && validLocation && !!title.trim() && validSlug;
+  const validSlug = albumGroup || /^[a-z0-9][a-z0-9-]*$/.test(slug);
   const pageFile = `content/pages/${slug}.md`;
+  const directory = albumGroup ? 'album' : topLevel ? slug : `${parent}/${slug}`;
+  const file = props.kind === 'page' ? pageFile
+    : `content/collections/${directory}/${leaf ? 'index' : '_index'}.md`;
+  const path = languages && validSlug && validCreateLanguage && validLocation
+    ? translationLocation(file, createLanguage, languages).path : '';
+  const duplicate = !!path && items.some(item => item.path === path);
+  const canCreate = !loading && !!path && !duplicate && !!title.trim();
   const pagePath = childLayout === 'subscribe'
     ? subscriptionPagePath(slug, createLanguage, languages?.defaultLanguage ?? createLanguage)
     : '';
@@ -231,33 +278,24 @@ export default function ContentLibrary(props: Props) {
       title: title.trim(),
       draft: true,
     };
-    let path = '';
     if (props.kind === 'page') {
-      path = pageFile;
       metadata.layout = childLayout;
       if (pagePath) metadata.path = pagePath;
     }
     if (props.kind === 'collection') {
-      if (subtype !== 'chapter') {
+      if (!leaf) {
         metadata['extra.cover'] = '/img/default-cover.svg';
         metadata['extra.tags'] = [];
       }
-      const directory = subtype === 'column' ? slug : `${parent}/${slug}`;
-      path = `content/collections/${directory}/${subtype === 'chapter' ? 'index' : '_index'}.md`;
-      if (subtype === 'column') metadata.layout = 'collection-list';
-      else if (subtype === 'collection') {
+      if (topLevel) metadata.layout = 'collection-list';
+      else if (!leaf) {
         metadata.layout = 'collection-detail';
         metadata.child_layout = 'collection-content';
         metadata.render = true;
         metadata.insert_anchor_links = 'heading';
       } else metadata.layout = 'collection-content';
     }
-    if (languages) path = translationLocation(path, createLanguage, languages).path;
-    if (items.some((item) => item.path === path)) {
-      setCreateError('此语言版本已存在，请从内容库打开');
-      return;
-    }
-    setCreateError('');
+    pausedForms.current.delete(creationKey);
     props.onCreate?.(path, metadata);
   }
   function articleCover(item: ArticleSummary) {
@@ -297,13 +335,18 @@ export default function ContentLibrary(props: Props) {
         candidate.translationKey === item.translationKey && candidate.lang === code);
       if (!version) return languageName(code);
       const status = contentStatusLabel({ item: version, timeZone: languages?.timezone });
-      return languageName(code) + ' ' + t(status);
+      return t('{language}（{status}）', { language: languageName(code), status: t(status) });
     });
     return (
       <>
         {props.draftPaths?.has(item.path) && <><strong>{t('有浏览器备份')}</strong>{' '}</>}
         {summary(item)}
-        {versions.length > 0 && <span> {[languageName(item.lang || language), ...otherVersions].join(' / ')}</span>}
+        {props.kind === 'collection' && (
+          <span className="translation-versions">{t('排序权重')} {item.weight ?? 0}</span>
+        )}
+        {versions.length > 0 && <span className="translation-versions">
+          {t('其他语言版本 {versions}', { versions: otherVersions.join(' / ') })}
+        </span>}
       </>
     );
   }
@@ -317,16 +360,19 @@ export default function ContentLibrary(props: Props) {
         kind={props.kind}
         searchId={searchId}
         search={search}
-        onSearch={controls.onSearch}
+        onSearch={value => {
+          if (requestedTemplate) setRequestedTemplate('');
+          controls.onSearch(value);
+        }}
         title={
-          props.kind === 'collection' && !atRoot && currentSection && !searchable
+          props.kind === 'collection' && !atRoot && currentSection && !allFolders
             ? displayTitle(currentSection)
             : t(names[props.kind])
         }
         description={
           props.kind === 'collection' && atRoot
             ? t('文章按系列整理，音乐按专辑整理，沿用现有分组与地址。')
-            : undefined
+            : matchingTemplate ? t('打开对应页面后选择「页面设置」。没有对应页面时，可用此模板新建。') : undefined
         }
         loading={loading}
         failed={!!error}
@@ -334,6 +380,7 @@ export default function ContentLibrary(props: Props) {
         createLabel={t(createLabel)}
         onCreate={startCreate}
       />
+      {props.newArticleBackups}
       {error && !creating ? (
         <ErrorNotice source="ContentLibrary" message={error}>
           {' '}
@@ -373,7 +420,14 @@ export default function ContentLibrary(props: Props) {
         </div>
       )}
       <LibraryList
+        allFolders={allFolders}
         {...controls}
+        hiddenSave={recentSave && recentSave !== currentSection && !rows.includes(recentSave) ? recentSave : undefined}
+        onReopen={props.onOpen}
+        onClear={() => {
+          if (requestedTemplate) setRequestedTemplate('');
+          controls.onClear();
+        }}
         kind={props.kind}
         searchId={searchId}
         languages={languages?.languages}
@@ -389,6 +443,7 @@ export default function ContentLibrary(props: Props) {
             item={item}
             timeZone={languages?.timezone}
             title={displayTitle(item)}
+            showPath={duplicates.has(displayTitle(item))}
             metadata={metadata(item)}
             cover={props.kind === 'article' ? articleCover(item) : null}
             category={props.kind === 'collection' ? t(contentLabel(item)) : undefined}
@@ -412,9 +467,7 @@ export default function ContentLibrary(props: Props) {
           className="creation-modal creation-dialog"
           labelledBy={creationTitleId}
           initialFocus={'input[name="creation-title"]'}
-          onCancel={() => {
-            setCreating(false);
-          }}
+          onCancel={pauseCreate}
         >
           <form
             className="card modal"
@@ -428,14 +481,23 @@ export default function ContentLibrary(props: Props) {
               <Action tone="quiet"
                 type="button"
                 className="text-button"
-                onClick={() => {
-                  setCreating(false);
-                }}
+                onClick={pauseCreate}
               >
                 {t('取消')}
               </Action>
             </div>
-            {createError ? <ErrorNotice source="ContentLibrary" message={createError} /> : null}
+            {resumed && (
+              <div className="notice">
+                <span role="status">{t('已恢复上次填写的内容，尚未创建。')}</span>{' '}
+                <Action type="button" tone="quiet" onClick={() => {
+                  pausedForms.current.delete(creationKey);
+                  startCreate();
+                  titleInput.current?.focus();
+                }}>
+                  {t('重新填写')}
+                </Action>
+              </div>
+            )}
             {props.kind === 'collection' ? (
               <SelectionField
                 value={subtype}
@@ -446,18 +508,19 @@ export default function ContentLibrary(props: Props) {
                     value: 'column',
                     label: t('分组（一级目录）'),
                   },
-                  {
-                    value: 'collection',
-                    label: t(creatingAlbum ? '专辑（曲目集合）' : '系列（文章集合）'),
-                  },
-                  {
-                    value: 'chapter',
-                    label: t(creatingAlbum ? '曲目（正文）' : '章节（正文）'),
-                  },
+                  ...(!hasAlbums || albumGroup ? [{ value: 'album-group', label: t('专辑分组（一级目录）') }] : []),
+                  { value: 'collection', label: t('系列（文章集合）') },
+                  { value: 'chapter', label: t('章节（正文）') },
+                  ...(hasAlbums || creatingAlbum ? [
+                    { value: 'album', label: t('专辑（曲目集合）') },
+                    { value: 'track', label: t('曲目（正文）') },
+                  ] : []),
                 ]}
                 onChange={($event) => {
-                  if (subtype !== String($event)) setParent('');
-                  setSubtype(String($event));
+                  const nextType = String($event);
+                  if (nextType === subtype) return;
+                  setParent('');
+                  setSubtype(nextType);
                 }}
               />
             ) : null}
@@ -480,6 +543,7 @@ export default function ContentLibrary(props: Props) {
             <label className="field field-inline">
               <span>{t('标题')}</span>
               <input
+                ref={titleInput}
                 value={title ?? ''}
                 name="creation-title"
                 required
@@ -490,21 +554,24 @@ export default function ContentLibrary(props: Props) {
               />
             </label>
             <label className="field field-inline">
-              <span>{t('网址标识')}</span>
+              <span>{t(props.kind === 'page' ? '文件名（不含扩展名）' : '目录名')}</span>
               <input
-                value={slug ?? ''}
+                value={albumGroup ? 'album' : slug}
+                readOnly={albumGroup}
                 required
                 pattern={'[a-z0-9][a-z0-9\\-]*'}
-                aria-invalid={slug && !validSlug ? true : undefined}
+                aria-invalid={duplicate || (slug && !validSlug) ? true : undefined}
                 aria-describedby={slugHintId}
                 placeholder="my-first-story"
                 onInput={($event) => {
                   setSlug(($event.target as HTMLInputElement).value);
                 }}
               />
-              <small id={slugHintId} className="muted">
-                {t('以小写字母或数字开头，可用连字符。创建后无法在 Studio 更改此标识。')}
-                {pagePreview?.publicPath && (
+              <small id={slugHintId} className={duplicate ? 'field-error' : 'muted'} aria-live="polite">
+                {duplicate ? t('此语言版本已存在，请从内容库打开') : albumGroup ?
+                  t('专辑使用固定目录 album。保存分组后，进入该分组新建专辑，再在专辑内添加曲目。') :
+                  t('以小写字母或数字开头，可用连字符。保存后文件位置固定，公开网址可在发布设置中更改。')}
+                {!duplicate && pagePreview?.publicPath && (
                   <span> {t('预计公开路径 {path}，可在页面属性中修改。', { path: pagePreview.publicPath })}</span>
                 )}
               </small>
@@ -522,19 +589,21 @@ export default function ContentLibrary(props: Props) {
                 }}
               />
             ) : null}
-            {props.kind === 'collection' && subtype !== 'column' ? (
+            {props.kind === 'collection' && !topLevel ? (
               <SelectionField
                 value={parent}
                 allowCustomValues={false}
                 name="collection-parent"
                 label={
-                  subtype === 'chapter'
+                  leaf
                     ? t(creatingAlbum ? '所属专辑' : '所属系列')
-                    : t('所属分组 / 系列 / 专辑')
+                    : t(creatingAlbum ? '所属分组或专辑' : '所属分组或系列')
                 }
                 options={parents}
                 disabled={loading || !parents.length}
-                hint={t('先创建对应分组、系列或专辑，再添加子内容。')}
+                hint={!parents.length
+                  ? t('先创建对应分组、系列或专辑，再添加子内容。')
+                  : !validLocation ? t('请选择上级目录。') : undefined}
                 onChange={($event) => {
                   setParent(String($event));
                 }}

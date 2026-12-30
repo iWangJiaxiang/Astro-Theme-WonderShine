@@ -123,7 +123,7 @@ test('writes invalidate both boundaries; overlapping reads wait and cannot resto
   const save = api('/document', 'PUT', { title: 'saved' });
   const during = api('/content'); await tick();
   assert.equal(pendingMutations.value, 1); assert.equal(reads, 1); assert.equal(writes, 1);
-  await assert.rejects(api('/auth/logout', 'POST'), /正在保存/);
+  await assert.rejects(api('/auth/logout', 'POST'), { status: 409, message: '正在处理，请稍候…' });
   old.resolve(Response.json(['old'])); await tick();
   assert.equal(reads, 1);
   write.resolve(Response.json({})); await save;
@@ -169,8 +169,8 @@ test('failed mutations also release waiting readers and logout retains its trans
   const logoutResponse = deferred<Response>();
   setApiTransport(() => logoutResponse.promise);
   const logout = api('/auth/logout', 'POST');
-  await assert.rejects(api('/content'), /正在保存/);
-  await assert.rejects(api('/document', 'PUT', {}), /正在保存/);
+  await assert.rejects(api('/content'), { status: 409, message: '正在退出登录，请稍候。' });
+  await assert.rejects(api('/document', 'PUT', {}), { status: 409, message: '正在退出登录，请稍候。' });
   setApiTransport(async () => Response.json({}));
   logoutResponse.resolve(Response.json({})); await logout;
   assert.equal(pendingMutations.value, 0);

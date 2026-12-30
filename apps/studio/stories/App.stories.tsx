@@ -247,6 +247,21 @@ export const PromotionLong: Story = {
   play: editShortLink('edit'),
 };
 
+export const PromotionQR: Story = {
+  name: '推广与短链 / 核对扫码渠道与目标',
+  parameters: { promotion: 'current' },
+  play: async context => {
+    await editShortLink('edit')!(context);
+    const { canvasElement, userEvent } = context;
+    const generate = await waitFor(() => {
+      const button = [...canvasElement.querySelectorAll('button')].find(button => button.textContent?.trim() === '生成二维码');
+      if (!button) throw new Error('二维码入口未加载');
+      return button;
+    }, { container: canvasElement });
+    await userEvent.click(generate);
+  },
+};
+
 export const Analytics: Story = {
   name: '访问统计',
   play: openSettings('analytics'),

@@ -64,6 +64,7 @@ const layerSchema = z.object({
   saturation: z.number().min(0).max(200),
 });
 export const designSchema = z.object({
+  projectName: z.string().max(100).optional(),
   layout: z.enum(Object.keys(layouts) as Layout[]),
   color,
   gradientEnd: color,
@@ -133,9 +134,36 @@ export function keyColors(layout: Layout, color: string) {
     : { label: contrast, mark: mix(color, '#111527', 0.22) };
 }
 
-function templateLayers(layout: Layout, title: string, color: string) {
+function keyLabels(title: string) {
+  // Split a new CJK title between words, keeping saved projects' layer text intact.
+  if (/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+$/u.test(title)) {
+    const language = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(title) ? 'ja' : 'zh';
+    const words = new Intl.Segmenter(language, { granularity: 'word' }).segment(title);
+    let boundary = 0;
+    for (const word of words) {
+      if (Math.abs(word.index - title.length / 2) < Math.abs(boundary - title.length / 2)) {
+        boundary = word.index;
+      }
+    }
+    if (boundary) return [title.slice(0, boundary), title.slice(boundary)];
+  }
   const letters = Array.from(title.slice(0, 512));
   const half = Math.ceil(letters.length / 2);
+  let split = half;
+  let closest = Infinity;
+  for (let index = 1; index < letters.length; index++) {
+    const previous = letters[index - 1];
+    const current = letters[index];
+    const wordStart = /\s/u.test(previous) || (/\p{Ll}/u.test(previous) && /\p{Lu}/u.test(current));
+    if (wordStart && Math.abs(index - half) < closest) {
+      split = index;
+      closest = Math.abs(index - half);
+    }
+  }
+  return [letters.slice(0, split).join('').trimEnd(), letters.slice(split).join('').trimStart()];
+}
+
+function templateLayers(layout: Layout, title: string, color: string) {
   function text(
     id: string,
     value: string,
@@ -181,18 +209,19 @@ function templateLayers(layout: Layout, title: string, color: string) {
       const gap = glass ? 458 : keyboard ? 409 : 324;
       const rise = glass ? 0 : keyboard ? 46 : 34;
       const middle = glass ? 500 : keyboard ? 475 : 485;
-      const options = {
+      const [left, right] = keyLabels(title);
+      const options = (label: string) => ({
         rotation,
         color: glass ? '#ffffff' : ink.label,
-        stacked: !glass,
+        stacked: !glass && /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{3,}$/u.test(label),
         glass,
         height: glass ? 260 : keyboard ? 246 : 200,
-      };
+      });
       const width = glass ? 530 : keyboard ? 276 : 218;
       const fontSize = glass ? 222 : keyboard ? 118 : 94;
       return [
-        text('left', letters.slice(0, half).join(''), 800 - gap, middle + rise, width, fontSize, options),
-        text('right', letters.slice(half).join(''), 800 + gap, middle - rise, width, fontSize, options),
+        text('left', left, 800 - gap, middle + rise, width, fontSize, options(left)),
+        text('right', right, 800 + gap, middle - rise, width, fontSize, options(right)),
         icon(800, glass ? 500 : keyboard ? 468 : 476, glass ? 332 : keyboard ? 222 : 169, {
           rotation,
           glass,

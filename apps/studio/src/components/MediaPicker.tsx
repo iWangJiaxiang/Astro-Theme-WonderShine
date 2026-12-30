@@ -15,19 +15,21 @@ type Props = {
   returnFocus?: HTMLElement;
   svgOnly: boolean;
   existingOnly?: boolean;
-  onSelect?(item: MediaItem, value: string): void;
+  insertIntoBody?: boolean;
+  onSelect?(item: MediaItem, value: string, altText?: string): void;
   onClose?(): void;
 };
 export default function MediaPicker(props: Props) {
   useMediaState();
   const id = useId();
   const t = useTranslation();
-  const [pending, setPending] = useState<{ item: MediaItem; value: string }>();
+  const [pending, setPending] = useState<{ item: MediaItem; value: string; altText?: string }>();
   const [refreshHost, setRefreshHost] = useState<HTMLElement | null>(null);
   const [managing, setManaging] = useState(false);
   const [notice, setNotice] = useState('');
   const [browserKey, setBrowserKey] = useState(0);
   const [visiblePath, setVisiblePath] = useState('');
+  const [visibleLabel, setVisibleLabel] = useState('');
   const visibleChoice = pending?.item.path === visiblePath ? pending : undefined;
   const canConfirm = !!visibleChoice && !media.loading && !media.uploading && !media.error;
   useEffect(() => {
@@ -42,7 +44,7 @@ export default function MediaPicker(props: Props) {
   }
   function confirm() {
     if (canConfirm && visibleChoice) {
-      props.onSelect?.(visibleChoice.item, visibleChoice.value);
+      props.onSelect?.(visibleChoice.item, visibleChoice.value, visibleChoice.altText);
       close();
     }
   }
@@ -56,7 +58,9 @@ export default function MediaPicker(props: Props) {
     >
       <div className="media-dialog-panel">
         <div className="card-heading">
-          <h2 id={id}>{t('选择图片')}</h2>
+          <h2 id={id}>{t(props.mode === 'equipment' ? '设备图片' :
+            props.mode === 'public' ? '公共图片' :
+            props.mode === 'colocated' ? '当前文稿目录' : '选择图片')}</h2>
           <nav className="picker-navigation" ref={setRefreshHost} aria-label={t('图片导航')} />
           <Action
             type="button"
@@ -71,6 +75,9 @@ export default function MediaPicker(props: Props) {
           </Action>
         </div>
         <div className="media-dialog-body">
+          {props.mode === 'equipment' && (
+            <p className="muted small">{t('设备清单使用单独的图片目录。要复用横幅等公共图片，请在这里上传原文件。')}</p>
+          )}
           {notice && <Toast inline>{notice}</Toast>}
           <RefreshHost.Provider value={refreshHost}>
             {
@@ -82,8 +89,9 @@ export default function MediaPicker(props: Props) {
                 selected={pending?.item.path || ''}
                 current={props.selected}
                 svgOnly={props.svgOnly}
-                onVisibleSelection={(path: string) => {
+                onVisibleSelection={(path, label) => {
                   setVisiblePath(path);
+                  setVisibleLabel(label);
                 }}
                 onSelect={(item, value) =>
                   setPending({
@@ -95,11 +103,22 @@ export default function MediaPicker(props: Props) {
             }
           </RefreshHost.Provider>
         </div>
+        {props.insertIntoBody && visibleChoice && (
+          <label className="field media-alt-text">
+            {t('图片说明（可选）')}
+            <input
+              type="text"
+              placeholder={t('描述图片内容，留空使用文件名')}
+              value={visibleChoice.altText ?? ''}
+              onChange={event => setPending({ ...visibleChoice, altText: event.target.value })}
+            />
+          </label>
+        )}
         <div className="selection-footer">
-          <small className="muted media-pending" title={visibleChoice?.item.name}>
+          <small className="muted media-pending" title={visibleChoice?.item.path}>
             {visibleChoice
               ? t('已选：{label}', {
-                  label: visibleChoice.item.name,
+                  label: visibleLabel,
                 })
               : props.selected
                 ? t('尚未更改；选择图片后确认')
@@ -132,7 +151,7 @@ export default function MediaPicker(props: Props) {
             setManaging(false);
             setNotice(item ? t('已保存到 {path}', { path: item.path }) : t('已删除图片'));
             const value = item && mediaValue(item, props.mode, props.documentPath);
-            setPending(item && value ? { item, value } : undefined);
+            setPending(item && value ? { ...pending, item, value } : undefined);
             setBrowserKey(previous => previous + 1);
           }}
         />

@@ -10,7 +10,7 @@ import StudioResources from './StudioResources';
 type Props = {
   owner: string;
   workspace?: boolean;
-  onNavigate?(view: string): void;
+  onNavigate?(view: string, field?: string): void;
 };
 
 function LaunchConfirmation({ owner, address }: { owner: string; address: string }) {
@@ -76,14 +76,15 @@ export default function LaunchChecklist({ owner, workspace, onNavigate }: Props)
   }, [owner, workspace, revision]);
   const checking = !review && !failed;
   const checks = review ? [
-    { done: review.siteInfo, label: t('站点名称和作者'), view: 'site' },
-    { done: !!review.address, label: t('正式网址使用公开域名根路径'), view: 'site' },
+    { done: review.siteInfo, label: t('站点名称和作者'), view: 'site', field: 'title' },
+    { done: !!review.address, label: t('正式网址使用公开域名根路径'), view: 'site', field: 'base_url' },
     {
       done: review.links > 0 && !review.unchecked, view: 'navigation',
       label: t('导航共 {total} 个手动链接，需核对 {count} 个外部或未知目标', { total: review.links, count: review.unchecked }),
     },
     { done: review.publicArticles > 0, label: t('已到发布时间的文章 {count} 篇', { count: review.publicArticles }), view: 'article' },
-    { done: !review.sampleContact, label: t('检查示例邮箱和社交链接'), view: 'site' },
+    { done: !review.sampleEmail, label: t('检查联系邮箱是否仍为示例地址'), view: 'site', field: 'extra.site.email' },
+    { done: !(review.sampleSocial ?? review.sampleContact), label: t('检查社交链接是否仍为示例地址'), view: 'social' },
     { done: review.dependencies === 'locked', label: review.dependencies === 'no-package'
       ? t('缺少 package.json，请核对源码目录或构建仓库')
       : t('依赖锁文件 package-lock.json'), view: '' },
@@ -117,17 +118,38 @@ export default function LaunchChecklist({ owner, workspace, onNavigate }: Props)
               <li key={check.label}>
                 <StatusBadge status={check.done ? '已检查' : '待处理'} />
                 <span>{check.label}</span>
-                {!check.done && check.view && (
-                  <Action tone="quiet" aria-label={check.label} onClick={() => onNavigate?.(check.view)}>
+                {!check.done && check.view &&
+                  !(check.view === 'navigation' && review.uncheckedLinks?.length) &&
+                  !(check.view === 'social' && review.sampleSocialLinks?.length) && (
+                  <Action tone="quiet" aria-label={check.label} onClick={() => onNavigate?.(check.view, check.field)}>
                     {t('前往')}
                   </Action>
                 )}
               </li>
             ))}
           </ul>
+          {review.sampleSocialLinks?.map(({ id, name, url }) => (
+            <div className="row" key={id}>
+              <Action tone="quiet" onClick={() => onNavigate?.('social', 'extra.social.links.' + id)}>
+                {t('前往')} {name}
+              </Action>
+              <span dir="auto" className="muted small">{url}</span>
+            </div>
+          ))}
+          {review.uncheckedLinks?.map(({ field, names, address }) => {
+            const group = field.startsWith('menu.nav_left_menu.') ? '左侧折叠菜单' :
+              field.startsWith('menu.footer_menu.') ? '页脚菜单' : '顶部导航';
+            const target = [t(group), ...names].join(' › ');
+            return (
+              <div className="row" key={field}>
+                <Action tone="quiet" onClick={() => onNavigate?.('navigation', field)}>{t('前往')} {target}</Action>
+                <span dir="auto" className="muted small">{address}</span>
+              </div>
+            );
+          })}
           <p className="muted">{t('只检查已保存的主语言配置和内容索引。请在预览中逐个打开菜单，检查自动添加的页面。')}</p>
           <p className="muted">{t('新站的静态首页横幅跟随站点名称和简介。自定义横幅请检查 config.toml 中的 extra.top.banner_left。')}</p>
-          {review.dependencies === 'no-lock' && <p>{t('锁文件会在首次安装主题时生成。可以先写文章，再让 AI 在博客目录运行 npm run theme:install 并提交锁文件。')}</p>}
+          {review.dependencies === 'no-lock' && <p>{t('可以先写文章，再安装依赖并提交锁文件。Studio 新站用 npm run theme:install，官网建站包用 npm install 保留指定版本。')}</p>}
           {!!review.errors && <p role="alert">{t('有 {count} 个条目无法读取，请到内容列表修复。', { count: review.errors })}</p>}
           <p>{t('仓库中有 {count} 份草稿。公开源码会暴露历史记录，public 下未引用的图片也可能上线。', { count: review.drafts })}</p>
           {review.address && (review.publicArticles > 0 ? (

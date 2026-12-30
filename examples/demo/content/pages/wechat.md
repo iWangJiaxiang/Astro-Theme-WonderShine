@@ -2,6 +2,5 @@
 title = "wechat"
 layout = "wechat"
 path = "wechat"
+description = "Find the WeChat account for the WonderShine demo or choose another way to subscribe."
 +++
-
-Demo page. Configure this page in Creator Studio.

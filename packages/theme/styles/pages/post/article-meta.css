@@ -13,7 +13,7 @@
 }
 
 a.post-meta-original {
-    background: var(--wjx-white-op) !important;
+    background: rgb(0 0 0 / 22%) !important;
     color: var(--wjx-white) !important;
     padding: 0 0.5rem;
     font-size: 0.7rem;
@@ -27,8 +27,8 @@ a.post-meta-original {
     display: flex;
 }
 
-a.post-meta-original:hover {
-    color: var(--wjx-main) !important;
+a.post-meta-original:is(:hover, :focus-visible) {
+    color: #17202b !important;
     background: var(--wjx-white) !important;
 }
 
@@ -54,7 +54,9 @@ a.post-meta-original:hover {
         left: 0;
         /* White metadata must stay readable with light cover colors and dark-mode accents. */
         box-shadow: 0 -214px 287px 45px color-mix(in srgb, var(--wjx-main) 42%, #111827) inset;
-        z-index: 0;
+        /* Keep the cover shading behind all header text and links. */
+        z-index: -1;
+        pointer-events: none;
     }
 
     .meta-secondline {
@@ -134,7 +136,6 @@ a.post-meta-original:hover {
 
 #post-firstinfo .post-meta__tags {
     color: var(--wjx-white);
-    opacity: 0.8;
     margin-right: 8px;
     padding: 0 8px 0 4px;
     border-radius: 12px;
@@ -146,11 +147,11 @@ a.post-meta-original:hover {
 #post-firstinfo .post-meta__tags:hover {
     color: var(--wjx-white);
     opacity: 1;
-    background: var(--wjx-white-op)
+    background: rgb(0 0 0 / 22%);
 }
 
 span.post-meta-categories {
-    background-color: var(--wjx-white-op);
+    background-color: rgb(0 0 0 / 22%);
     padding: 0 0.5rem;
     border-radius: 12px;
     line-height: 32px;
@@ -163,7 +164,7 @@ span.post-meta-categories:not(:first-child) {
     margin-left: 8px;
 }
 
-span.post-meta-categories:hover {
+span.post-meta-categories:is(:hover, :focus-within) {
     background-color: var(--wjx-white);
 }
 
@@ -175,8 +176,8 @@ span.post-meta-categories a {
     display: flex;
 }
 
-span.post-meta-categories:hover a {
-    color: var(--wjx-main);
+span.post-meta-categories:is(:hover, :focus-within) a {
+    color: #17202b;
 }
 
 .meta-firstline .tag_share {
@@ -201,10 +202,9 @@ span.post-meta-categories:hover a {
     }
 }
 
-/* -------------------- 元信息透明度 -------------------- */
+/* -------------------- 元信息间距 -------------------- */
 
 .post-meta-wordcount {
-    opacity: 0.6;
     margin-right: 0.8rem
 }
 
@@ -214,12 +214,7 @@ span.post-meta-categories:hover a {
     }
 }
 
-.post-meta-pv-cv {
-    opacity: 0.6;
-}
-
 .post-meta-pv, .post-meta-commentcount, .post-meta-editor {
-    opacity: 0.6;
     margin-right: 2px
 }
 
@@ -287,10 +282,6 @@ span.post-meta-pv-cv {
     margin-right: 0.2rem;
 }
 
-.post-meta-date .far {
-    opacity: 0.6;
-}
-
 .post-meta-date .article-meta-label {
     display: none;
 }
@@ -305,10 +296,6 @@ span.post-meta-pv-cv {
 #post-meta .ai-translation-label {
     padding: 2px 7px;
     line-height: 1.3;
-}
-
-#post-meta .post-meta-date, #post-meta .post-meta-author {
-    opacity: .6;
 }
 
 #post-meta .post-meta-date, #post-meta .meta-secondline > .post-meta-author {

@@ -544,7 +544,7 @@
 
 @media screen and (min-width: 768px) {
     /* 隐藏弹窗 */
-    .needEndHide.hide {
+    .needEndHide.hide:not(.pagination-post):not(:focus-within) {
         bottom: -200px !important;
         opacity: 0;
     }

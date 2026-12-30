@@ -11,7 +11,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'WonderShine',
-      head: [
+      head: process.env.NODE_ENV === 'development' ? [] : [
         { tag: 'script', attrs: { src: analyticsScriptUrl, defer: true } },
       ],
       components: {

@@ -76,9 +76,18 @@ test('facts projection preserves legacy content, links, errors and locales when 
   for (const configuration of configurations) {
     // TOML tables have null prototypes; compare reference field values as exposed
     // by the JSON API while keeping strict checks (including undefined) elsewhere.
-    const expected = legacy(fixtures, configuration).map(row => row.references
-      ? { ...row, references: row.references.map(reference => ({ ...reference })) }
-      : row);
+    const expected = legacy(fixtures, configuration).map(row => {
+      if (row.error) return row;
+      const summary = row.references
+        ? { ...row, references: row.references.map(reference => ({ ...reference })) }
+        : row;
+      // Thread labels use the first line. Titled translations also show a separate excerpt.
+      if (row.path === 'content/threads/n_one/index.md') return { ...summary, title: 'Body-derived title' };
+      if (row.path === 'content/threads/n_one/index.fr.md' || row.path === 'content/threads/n_one/index.zh-CN.md') {
+        return { ...summary, threadExcerpt: 'Body' };
+      }
+      return summary;
+    });
     assert.deepEqual(projectContentSummaries(facts, createContentSummaryContext(configuration)), expected);
   }
 });

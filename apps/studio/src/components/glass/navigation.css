@@ -1,11 +1,12 @@
-/* Keep the safe area and the gap inside the sticky box. Its initial and pinned
-   positions are identical, and the save heading shares the same clearance. */
+/* The safe area stays inside the bar. Keep the gap outside its hit area so
+   the visible edge of the next row can still be tapped while scrolling. */
 html:has(.topbar) {
   --bar-inset: max(16px, var(--native-window-inset, 0px), env(safe-area-inset-top));
   --bar-target: 38px;
   --bar-padding: 4px;
   --bar-gap: 10px;
-  --studio-header-height: calc(var(--bar-inset) + var(--bar-target) + 2 * var(--bar-padding) + 2px + var(--bar-gap));
+  --bar-frame: calc(var(--bar-padding) + 1px);
+  --studio-header-height: calc(var(--bar-inset) + var(--bar-target) + 2 * var(--bar-frame) + var(--bar-gap));
   scroll-padding-top: calc(var(--studio-header-height) + 8px);
 }
 html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
@@ -23,12 +24,14 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  grid-template-rows: var(--bar-target);
   gap: 8px;
   align-items: center;
   width: min(var(--studio-page-width), 100% - 2 * var(--shell-gutter));
   margin-inline: auto;
-  padding: var(--bar-inset) 0 var(--bar-gap);
-  min-height: var(--studio-header-height);
+  margin-bottom: calc(var(--bar-gap) + var(--bar-frame));
+  padding: calc(var(--bar-inset) + var(--bar-frame)) 0 0;
+  min-height: calc(var(--bar-inset) + var(--bar-frame) + var(--bar-target));
   flex: none;
   background: transparent;
   border: none;
@@ -172,7 +175,20 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
   margin-inline: 8px;
   font-size: 12px;
 }
-.topbar .status-dot { width: 8px; height: 8px; background: #13ae7a; }
+.header-publish:has(.pending-commits) { position: relative; }
+.header-publish .pending-commits {
+  position: absolute;
+  inset: 1px 1px auto auto;
+  min-width: 15px;
+  padding-inline: 3px;
+  border-radius: 10px;
+  background: var(--wjx-theme);
+  color: var(--wjx-background);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
 body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refresh { visibility: hidden; }
 .topbar .header-publish svg { display: none; }
 .topbar .header-publish.glass-button {
@@ -261,21 +277,28 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   border-radius: var(--glass-radius-button);
 }
 .workspace-actions .visit-site:hover { background: var(--studio-soft); }
+.workspace-actions :is(.visit-site, .nav-refresh-slot, .nav-publish-slot) { flex: none; }
 .workspace-actions .connection {
   display: flex;
   justify-content: center;
   flex: 1;
+  min-width: 0;
   gap: 5px;
-  white-space: nowrap;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
-.workspace-actions .status-dot { flex: none; }
+.workspace-actions .connection svg { flex: none; }
+.workspace-actions:has(.header-publish) .connection svg { display: none; }
 .workspace-actions .nav-refresh-slot:empty {
   display: inline-flex;
   width: var(--bar-target);
 }
 .workspace-actions .header-publish span { display: none; }
 .workspace-actions .visit-site span {
-  padding-inline: 10px 14px;
+  padding-inline: 10px;
   border-inline-start: 1px solid var(--studio-line);
   font-weight: 550;
   white-space: nowrap;
@@ -287,6 +310,7 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   .workspace-actions .visit-site span { display: none; }
   .workspace-actions .visit-site svg { display: block; }
   .workspace-actions:has(.header-publish) .connection { font-size: 0; gap: 0; }
+  .workspace-actions:has(.header-publish) .connection svg { display: block; }
 }
 
 .page-actions, .page-actions .row {
@@ -444,8 +468,13 @@ body:has(.mobile-tabbar:not([hidden])) { padding-bottom: var(--tabbar-height); }
   content: '';
   position: absolute;
   inset: -15px 0 0;
-  background: linear-gradient(transparent, var(--wjx-background) 48px);
+  pointer-events: none;
+  /* Fade above the controls. A row under a navigation target must not look tappable. */
+  background: linear-gradient(transparent, var(--wjx-background) 15px);
   transition: top var(--glass-duration) ease;
+}
+.mobile-tabbar:not([hidden]):not([data-collapsed]) {
+  pointer-events: auto;
 }
 .mobile-tabbar[data-collapsed]::before {
   top: calc(100% - var(--dock-bottom) - 22px);
@@ -467,6 +496,29 @@ body:has(.mobile-tabbar:not([hidden])) { padding-bottom: var(--tabbar-height); }
 }
 .mobile-tabbar[data-collapsed] [data-slot='dock-bar'] {
   width: calc(var(--more-width) + 2 * var(--dock-padding) + 2px);
+}
+/* On a root list the empty back slot can hold the collapsed menu. Keep the
+   row actions reachable at every scroll position, including after Back. */
+.main-shell:has(.library-toolbar) .topbar:has(.topbar-back:empty):has(+ .mobile-tabbar[data-collapsed]) .topbar-back {
+  /* The search view normally removes this slot. Keep its column while the
+     menu occupies it so the start of a query remains readable and tappable. */
+  display: flex;
+  min-width: 54px;
+}
+.main-shell:has(.library-toolbar) .topbar:has(.topbar-back:empty) + .mobile-tabbar[data-collapsed] {
+  --dock-target: 46px;
+  --dock-padding: 3px;
+  top: calc(var(--bar-inset) - 2px);
+  bottom: auto;
+  height: auto;
+  padding: 0 var(--shell-gutter);
+  grid-template-columns: minmax(0, var(--studio-page-width));
+}
+.main-shell:has(.library-toolbar) .topbar:has(.topbar-back:empty) + .mobile-tabbar[data-collapsed]::before {
+  display: none;
+}
+.main-shell:has(.library-toolbar) .topbar:has(.topbar-back:empty) + .mobile-tabbar[data-collapsed] [data-slot='dock-bar'] {
+  justify-self: start;
 }
 .mobile-tabbar[data-collapsed] .mobile-menu::after {
   content: '';

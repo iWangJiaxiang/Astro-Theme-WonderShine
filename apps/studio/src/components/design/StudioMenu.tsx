@@ -7,13 +7,14 @@ import { menuKeywords, menuRoot, menuSections, primaryNavigation, type MenuGroup
 
 interface MenuProps<Id extends string> {
   current: Id;
+  localPreview?: boolean;
   groups: MenuGroup<Id>[];
   // More is a page. Its position survives leaving and returning to that page.
   more?: { position: MenuPosition; onChange(position: MenuPosition): void };
   onNavigate(id: Id, section?: MenuSection): void;
 }
 
-export function StudioMenu<Id extends string>({ current, groups, more, onNavigate }: MenuProps<Id>) {
+export function StudioMenu<Id extends string>({ current, groups, more, onNavigate, localPreview }: MenuProps<Id>) {
   const t = useTranslation();
   const menuId = useId();
   const menu = useRef<HTMLDivElement>(null);
@@ -59,15 +60,19 @@ export function StudioMenu<Id extends string>({ current, groups, more, onNavigat
 
   const matches = new Map<string, MenuSection>();
   const matchesTerm = (term: string) => t(term).toLocaleLowerCase().startsWith(search);
+  const containsTerm = (term: string) => t(term).toLocaleLowerCase().includes(search);
   const visible = groups.map(group => ({
     ...group,
     items: group.items.filter(item => {
       if (!search) return !more || !primaryNavigation.some(tab => tab.id === item.id);
-      const match = menuSections[item.id]?.find(section =>
-        matchesTerm(section.label) || section.keywords?.some(matchesTerm));
-      if (match) matches.set(item.id, match);
-      return match || menuKeywords[item.id]?.some(matchesTerm) ||
-        [group.label, item.label].some(term => t(term).toLocaleLowerCase().includes(search));
+      const sections = menuSections[item.id];
+      const match = sections?.find(section => matchesTerm(section.label) || section.keywords?.some(matchesTerm))
+        ?? sections?.find(section => containsTerm(section.label) || section.keywords?.some(containsTerm));
+      if (match) {
+        const preview = match.key === 'help' && match.id === 'tools' && localPreview;
+        matches.set(item.id, preview ? { ...match, label: '预览与备份' } : match);
+      }
+      return match || menuKeywords[item.id]?.some(containsTerm) || [group.label, item.label].some(containsTerm);
     }),
   })).filter(group => group.items.length);
 
@@ -172,6 +177,7 @@ export function StudioMenu<Id extends string>({ current, groups, more, onNavigat
                   type="button"
                   className="menu-back"
                   onClick={() => openSection()}
+                  title={t('{group}，返回全部菜单', { group: t(group.label) })}
                   aria-label={t('{group}，返回全部菜单', { group: t(group.label) })}
                 >
                   <Icon name="chevron-left" size={18} />

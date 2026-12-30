@@ -270,7 +270,7 @@
 .image-field.has-preview, .settings-card .image-field.has-preview { grid-template-columns: var(--image-label-width) minmax(0, 1fr) 48px; }
 .image-field > label, .settings-card .image-field > label { grid-column: 1; grid-row: 1; text-wrap: balance; }
 .image-field > .row, .settings-card .image-field > .row { grid-column: 2; grid-row: 1; flex-wrap: wrap; gap: 8px; }
-.image-field > small, .settings-card .image-field > small { grid-column: 2 / -1; grid-row: 2; }
+.image-field > small, .settings-card .image-field > small { grid-column: 2 / -1; grid-row: auto; }
 .image-field.has-preview > .image-field-preview, .settings-card .image-field.has-preview > .image-field-preview {
   grid-column: 3; grid-row: 1; width: 48px; height: 48px; align-self: start;
   padding: 3px; border: 1px solid var(--form-rule); border-radius: 6px; background: var(--form-surface);
@@ -466,7 +466,6 @@
   .settings-card > .card-heading { padding-inline: 16px; }
   .image-field.has-preview, .settings-card .image-field.has-preview { grid-template-columns: minmax(70px, 84px) minmax(0, 1fr); }
   .image-field.has-preview > .image-field-preview, .settings-card .image-field.has-preview > .image-field-preview { grid-column: 2; grid-row: 2; }
-  .image-field.has-preview > small, .settings-card .image-field.has-preview > small { grid-row: auto; }
   .structured .compact-item > .item-actions { grid-row: 2; padding: 0; }
   .item-actions .icon-button, .item-actions .text-button.danger { min-height: 40px; }
   .selection-result-options { grid-template-columns: minmax(0, 1fr); }
@@ -586,7 +585,13 @@
 .studio-settings .settings-grid p { margin: 0; }
 
 .settings-review { padding: 16px; margin-block: 12px; background: var(--studio-card); border: 1px solid var(--studio-line); border-radius: var(--studio-radius); }
-.settings-review textarea { width: 100%; resize: vertical; }
+.settings-review textarea {
+  width: 100%;
+  min-height: 3em;
+  max-height: min(20em, 42vh);
+  field-sizing: content;
+  resize: vertical;
+}
 .geo-settings-nav { flex-wrap: wrap; }
 .social-fields, .social-links, .geo-document {
   display: grid;

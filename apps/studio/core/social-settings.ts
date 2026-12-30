@@ -31,7 +31,7 @@ export function socialLabelFields(config: DataRecord): Field[] {
 }
 
 // Read the site's own configuration only. Never import example profiles from theme defaults.
-function importLegacy(config: DataRecord): SocialDirectory {
+export function legacySocialDirectory(config: DataRecord): SocialDirectory {
   const directory: SocialDirectory = { links: [], sidebar: [], footer_left: [], footer_right: [], geo: [] };
   const byAddress = new Map<string, SocialLink>();
 
@@ -92,7 +92,7 @@ function hadPublicProfiles(config: DataRecord, directory: SocialDirectory) {
 
 export function socialSettings(config: DataRecord, values: Record<string, Json>): Settings['social'] {
   const current = socialDirectory(config);
-  const directory = current ?? importLegacy(config);
+  const directory = current ?? legacySocialDirectory(config);
   values['extra.social'] = Object.assign({ sidebar: [], footer_left: [], footer_right: [], geo: [] }, directory);
   if (!current && config.extra?.geo?.show_social_links === undefined && hadPublicProfiles(config, directory)) {
     values['extra.geo.show_social_links'] = true;
@@ -143,7 +143,7 @@ export function prepareSocialChanges(config: DataRecord, changes: Record<string,
     }
   }
   if (!Object.hasOwn(changes, 'extra.social') && (current || !labelsChanged)) return;
-  const previous = current ?? importLegacy(config);
+  const previous = current ?? legacySocialDirectory(config);
   const next = (changes['extra.social'] ?? previous) as SocialDirectory;
   const invalid = () => new StudioError(400, '请检查社交链接的名称、地址、图标和展示位置。');
   if (!Array.isArray(next.links)) throw invalid();

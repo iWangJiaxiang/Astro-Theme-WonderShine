@@ -62,7 +62,19 @@ const statsLabels = lang.startsWith('zh') ? {today_uv:'今日人数',today_pv:'�
       {about.content?.trim() && <div class="author-content-item myInfoAndSayHello" set:html={about.content}/>}
       {about.idea?.trim() && <div class="aboutsiteTips author-content-item" set:html={about.idea}/>}
     </div>}
-    {widget === 'hello-about' && about.hello?.trim() && <div class="hello-about"><div class="cursor"></div><div class="shapes"><div class="shape shape-1"></div><div class="shape shape-2"></div><div class="shape shape-3"></div></div><div class="content"><h1>{about.hello}</h1></div></div>}
+    {widget === 'hello-about' && about.hello?.trim() && (
+      <div class="hello-about">
+        <div class="shapes">
+          <div class="shape shape-1"></div>
+          <div class="shape shape-2"></div>
+          <div class="shape shape-3"></div>
+          <div class="cursor"></div>
+        </div>
+        <div class="content">
+          <h1 class:list={{ sentence: Array.from(about.hello.trim()).length > 24 }}>{about.hello}</h1>
+        </div>
+      </div>
+    )}
     {widget === 'author-career' && (skills.length > 0 || hasCareer) && <div class="author-content">
       {skills.length > 0 && <div class="author-content-item skills">
         <div class="card-content">
@@ -251,6 +263,11 @@ const statsLabels = lang.startsWith('zh') ? {today_uv:'今日人数',today_pv:'�
 <style is:global>
   #about-page .author-content > :only-child { width: 100%; }
   #about-page .author-content-item { overflow-wrap: anywhere; }
+  #about-content a[href]:not(.headerlink) {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    text-decoration-thickness: 0.08em;
+  }
   #about-page :is(.maxim, .buff, .text-preference, .careers:not(:has(.author-content-img)), .hobbies .author-content-item) > .card-content {
     position: relative;
     height: auto;
@@ -271,15 +288,40 @@ const statsLabels = lang.startsWith('zh') ? {today_uv:'今日人数',today_pv:'�
   .author-bio { max-width: 44rem; margin: 0 auto 1.5rem; text-align: center; overflow-wrap: anywhere; }
   #about-page .progressive-content.loaded{opacity:1;position:static;width:100%;height:100%;object-fit:cover}
   .hello-about{margin:20px auto 0;width:100%;border-radius:24px;background:var(--wjx-card-bg);border:var(--style-border-always);box-shadow:var(--wjx-shadow-border);position:relative;overflow:hidden;user-select:none}
-  .hello-about .shapes{position:relative;height:315px;width:100%;background:#2128bd;overflow:hidden}
+  .hello-about .shapes{position:absolute;inset:0;background:#2128bd;overflow:hidden}
   .hello-about .shape{will-change:transform;position:absolute;border-radius:50%;transform:translate(721px,180px);transition:transform .35s ease-out}
   .hello-about .shape-1{background:#005ffe;width:650px;height:650px;margin:-325px 0 0 -325px}
-  .hello-about .shape-2{background:#ffe5e3;width:440px;height:440px;margin:-220px 0 0 -220px;transition-duration:.25s}
-  .hello-about .shape-3{background:#ffcc57;width:270px;height:270px;margin:-135px 0 0 -135px;transition-duration:.15s}
-  .hello-about .content{inset:0;position:absolute;display:flex;justify-content:center;align-items:center;height:315px;width:100%;background:#fff;mix-blend-mode:screen}
-  [data-theme=dark] .hello-about .content{background:transparent}[data-theme=dark] .hello-about h1{color:var(--wjx-white)}
-  .hello-about h1{color:#000;margin:0;text-align:center;line-height:1;font-size:calc(9.89119683vw + 58.5558852621px);width:100%;height:100%;display:flex;align-items:center;justify-content:center}
-  .hello-about .cursor{position:absolute;background:#2128bd;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;pointer-events:none;z-index:3;transform:translate(721px,180px)}
+  .hello-about .shape-2{background:#ae2660;width:440px;height:440px;margin:-220px 0 0 -220px;transition-duration:.25s}
+  .hello-about .shape-3{background:#a84809;width:270px;height:270px;margin:-135px 0 0 -135px;transition-duration:.15s}
+  .hello-about .content {
+    position: relative;
+    display: grid;
+    min-height: 315px;
+    padding: 24px;
+    place-items: center;
+    background: #fff;
+    mix-blend-mode: screen;
+  }
+  .hello-about h1 {
+    width: 100%;
+    margin: 0;
+    color: #000;
+    font-size: clamp(1.5rem, 8vw, 8rem);
+    line-height: 1.12;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .hello-about h1.sentence {
+    font-size: clamp(1.25rem, 4vw, 3.5rem);
+    line-height: 1.3;
+  }
+  [data-theme=dark] .hello-about .content {
+    background: rgb(0 0 0 / 58%);
+    mix-blend-mode: normal;
+  }
+  [data-theme=dark] .hello-about h1{color:var(--wjx-white)}
+  .hello-about .cursor{position:absolute;background:#2128bd;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;pointer-events:none;transform:translate(721px,180px)}
   .author-content-item.map{min-height:160px;max-height:400px;position:relative;overflow:hidden;margin-bottom:.5rem;height:60%;background-size:100%;transition:1s ease-in-out}
   .author-content-item.map .map-title{position:absolute;bottom:0;left:0;width:100%;background:var(--wjx-maskbg);padding:.5rem 2rem;backdrop-filter:saturate(180%) blur(20px);transition:1s ease-in-out;font-size:20px;border-radius:0 0 1rem 1rem;z-index:1}
   .author-content-item.map:has(.map-img):hover .map-title{bottom:-100%}.author-content-item.map .map-title b{color:var(--wjx-fontcolor)}

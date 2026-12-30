@@ -80,6 +80,8 @@ document.addEventListener('astro:before-swap', event => {
   // Keep the overlay above the old snapshot until the destination is painted.
   // Waiting for DOM replacement alone can expose the outgoing transition image.
   void Promise.allSettled([
+    // The browser skips the animation if the user switches tabs mid-navigation.
+    transition.viewTransition.ready,
     transition.viewTransition.updateCallbackDone,
     transition.viewTransition.finished,
   ]).then(() => {

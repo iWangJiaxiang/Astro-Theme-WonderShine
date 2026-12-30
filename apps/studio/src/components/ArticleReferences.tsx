@@ -5,6 +5,7 @@ import { ErrorNotice } from './ErrorNotice';
 import type { ArticleSummary, Json } from '../../shared/types';
 import type { Choice } from '../../shared/choices';
 import { languageName, useTranslation } from '../i18n';
+import type { DetailReference } from '../thread-detail';
 import { followChoiceChange } from '../choice-focus';
 import { createBusinessModal } from '../modal-layer';
 import { classes, preventSearchSubmit } from '../ui';
@@ -15,8 +16,10 @@ type Props = {
   onChange?(value: Json): void;
   value: Json | undefined;
   items: ArticleSummary[];
+  details?: DetailReference[];
   tags?: Choice[];
   language: string;
+  defaultLanguage?: string;
   timeZone?: string;
   disabled?: boolean;
   compact?: boolean;
@@ -45,6 +48,7 @@ export default function ArticleReferences(props: Props) {
     [title, setTitle] = useState(''),
     [error, setError] = useState('');
   const references = Array.isArray(props.value) ? (props.value as Reference[]) : [];
+  const details = props.details ?? [];
   const key = (item: ArticleSummary) => (item.translationKey || item.path).replace(/^content\//, '');
   const articles = (() => {
     const grouped = new Map<string, ArticleSummary>();
@@ -56,7 +60,8 @@ export default function ArticleReferences(props: Props) {
         !item.error,
     )) {
       const current = grouped.get(key(item));
-      if (!current || item.lang === props.language) grouped.set(key(item), item);
+      if (!current || item.lang === props.language ||
+        (current.lang !== props.language && item.lang === props.defaultLanguage)) grouped.set(key(item), item);
     }
     return [...grouped.values()].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
   })();
@@ -181,7 +186,10 @@ export default function ArticleReferences(props: Props) {
           {references.map((reference, index) => (
             <li key={index}>
               <span className="badge">{t(reference.kind === 'internal' ? '本站' : '外部')}</span>
-              <span>{label(reference)}</span>
+              <span>
+                {label(reference)}
+                {details[index]?.publicationNote && <small className="reference-note">{t(details[index].publicationNote)}</small>}
+              </span>
               <Action tone="quiet"
                 disabled={props.disabled}
                 aria-label={t('移除引用：{title}', {

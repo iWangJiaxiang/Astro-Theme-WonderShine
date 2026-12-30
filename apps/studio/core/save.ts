@@ -50,7 +50,7 @@ export async function saveBatch(repository: Repository, entries: RepositoryWrite
       }
     }
     const saved = await repository.workspace!.saveBranch!(entries[0].path, files);
-    return { ...result, ...saved, message: '已保存到本地 Git 分支，尚未推送或合并' };
+    return { ...result, ...saved, message: '已写入工作区，并另存到本地 Git 分支。尚未推送或合并。' };
   } catch {
     return { ...result, branchPending: true, message: '本地文件已保存，Git 分支提交未完成，请重试分支保存' };
   }

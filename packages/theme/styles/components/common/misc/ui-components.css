@@ -175,13 +175,10 @@
     display: none
 }
 
-@media screen and (max-width: 900px) {
-    #rightside #mobile-toc-button {
+@media screen and (max-width: 1200px) {
+    #rightside #mobile-toc-button[aria-controls] {
         display: block
     }
-}
-
-@media screen and (max-width: 900px) {
     #rightside #hide-aside-btn {
         display: none
     }
@@ -249,7 +246,7 @@
     display: flex;
 }
 
-#rightMenu .rightMenu-group .rightMenu-item:hover {
+#rightMenu .rightMenu-group .rightMenu-item:is(:hover, :focus-visible) {
     background-color: var(--wjx-lighttext);
     color: var(--wjx-card-bg);
     box-shadow: var(--wjx-shadow-main);
@@ -309,6 +306,14 @@
     left: 0px !important;
     height: 60px !important;
     transform: none !important;
+}
+
+.snackbar-container.snackbar-pos:is(.top-left, .top-center, .top-right) {
+    translate: 0 64px;
+}
+
+.snackbar-container:not(:has(.action)) {
+    pointer-events: none;
 }
 
 .snackbar-container p {

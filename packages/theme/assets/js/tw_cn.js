@@ -1,7 +1,6 @@
 /* eslint-disable no-undef */
 (function() {
     const translate = GLOBAL_CONFIG.translate
-    const snackbarData = GLOBAL_CONFIG.Snackbar
     // 網站默認語言，1: 繁體中文, 2: 簡體中文
     const defaultEncoding = translate.defaultEncoding
     // 延遲時間,若不在前, 要設定延遲翻譯時間, 如100表示100ms,默認為0
@@ -20,10 +19,18 @@
     let translateButtonObject
     let translateRightMenuButtonObject
     let initializedBody
-    const isSnackbar = GLOBAL_CONFIG.Snackbar !== undefined
+    let originalTitle
+    const literalElements = new Set(['BR', 'HR', 'PRE', 'CODE', 'KBD', 'SAMP', 'SCRIPT', 'STYLE', 'TEXTAREA'])
+
+    btf.toTraditional = Traditionalized
+    btf.toSimplified = Simplized
 
     function setLang() {
-        document.documentElement.lang = targetEncoding === 1 ? "zh-TW" : "zh-CN";
+        const language = targetEncoding === 1 ? 'zh-TW' : 'zh-CN'
+        document.body.dataset.displayLanguage = language
+        document.documentElement.lang = language
+        // Always convert from the page's own title so switching back is lossless.
+        document.title = targetEncoding === defaultEncoding ? originalTitle : translateText(originalTitle)
     }
 
     function translateText(txt) {
@@ -44,20 +51,26 @@
             objs = document.body.childNodes
         for (let i = 0; i < objs.length; i++) {
             const obj = objs.item(i)
-            if ('||BR|HR|'.indexOf('|' + obj.tagName + '|') > 0 || obj === translateButtonObject || obj === translateRightMenuButtonObject) {
-                continue
-            }
+            // A filename or identifier must match what the reader can copy.
+            if (literalElements.has(obj.tagName) || obj.getAttribute?.('translate') === 'no') continue
+            const label = obj.getAttribute?.('aria-label')
+            if (label) obj.setAttribute('aria-label', translateText(label))
             if (obj.title !== '' && obj.title != null) {
                 obj.title = translateText(obj.title)
             }
+            // The switch names the destination script. Keep that label intact
+            // while its tooltip and accessible description follow the page.
+            if (obj === translateButtonObject || obj === translateRightMenuButtonObject) continue
             if (obj.alt !== '' && obj.alt != null)
                 obj.alt = translateText(obj.alt)
             if (obj.placeholder !== '' && obj.placeholder != null)
                 obj.placeholder = translateText(obj.placeholder)
-            if (obj.tagName === 'INPUT' && obj.value !== '' && obj.type !== 'text' && obj.type !== 'hidden') {
+            if (obj.tagName === 'INPUT' && ['button', 'submit', 'reset'].includes(obj.type) && obj.value) {
                 obj.value = translateText(obj.value)
             }
-            if (obj.nodeType === 3)
+            if (obj instanceof HTMLTemplateElement)
+                translateBody(obj.content)
+            else if (obj.nodeType === 3)
                 obj.data = translateText(obj.data)
             else
                 translateBody(obj)
@@ -74,15 +87,17 @@
     }
 
     function translatePage() {
+        // Navigation can replace the page language without reloading this script.
+        const snackbarData = GLOBAL_CONFIG.Snackbar
         if (targetEncoding === 1) {
             currentEncoding = 1
             targetEncoding = 2
-            if (isSnackbar)
+            if (snackbarData)
                 btf.snackbarShow(snackbarData.cht_to_chs)
         } else if (targetEncoding === 2) {
             currentEncoding = 2
             targetEncoding = 1
-            if (isSnackbar)
+            if (snackbarData)
                 btf.snackbarShow(snackbarData.chs_to_cht)
         }
         updateLabels();
@@ -104,7 +119,7 @@
         const ss = JTPYStr()
         const tt = FTPYStr()
         for (let i = 0; i < cc.length; i++) {
-            if (cc.charCodeAt(i) > 10000 && ss.indexOf(cc.charAt(i)) !== -1) {
+            if (cc.charAt(i) !== '一' && cc.charCodeAt(i) > 10000 && ss.indexOf(cc.charAt(i)) !== -1) {
                 str += tt.charAt(ss.indexOf(cc.charAt(i)))
             } else
                 str += cc.charAt(i)
@@ -127,6 +142,7 @@
         if (GLOBAL_CONFIG.language && !GLOBAL_CONFIG.language.startsWith('zh')) return;
         if (initializedBody === document.body) return;
         initializedBody = document.body;
+        originalTitle = document.title;
         currentEncoding = defaultEncoding;
         translateButtonObject = document.getElementById("translateLink");
         translateRightMenuButtonObject = document.getElementById("menu-translate");

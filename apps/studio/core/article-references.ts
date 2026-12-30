@@ -3,7 +3,7 @@ import { translationLocation } from '../shared/translation.js';
 import { getValue, splitDocument } from './content.js';
 import { validatePath, type Repository } from '../shared/repository.js';
 import { StudioError } from './errors.js';
-import { listRepositoryText } from './repository-text.js';
+import { listRepositoryText, referenceSource } from './repository-text.js';
 
 const isArticle = (path: string) => /^content\/(articles|collections)\//.test(path) && !path.startsWith('content/collections/album/') && !/\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path);
 function references(file: Pick<FileSnapshot, 'path' | 'text'>, languages: ContentLanguages): ArticleReference[] {
@@ -51,6 +51,8 @@ export async function validateArticleReferences(repository: Repository, path: st
   const remaining = (await listRepositoryText(repository)).filter(file => file.path !== path && !deletedPaths?.has(file.path));
   if (remaining.some(file => isArticle(file.path) && translationLocation(file.path, languages.defaultLanguage, languages).translationKey === identity)) return;
   for (const file of remaining) {
-    if (references(file, languages).some(ref => ref.kind === 'internal' && `content/${ref.path}` === identity)) throw new StudioError(409, '文章仍被 {path} 引用，请先移除引用再删除最后一个语言版本', { path: file.path });
+    if (references(file, languages).some(ref => ref.kind === 'internal' && `content/${ref.path}` === identity)) {
+      throw new StudioError(409, '文章仍被 {path} 引用，请先移除引用再删除最后一个语言版本', { path: referenceSource(file) });
+    }
   }
 }

@@ -192,8 +192,10 @@
 
 #aside-content .aside-list > .aside-list-item .content {
     flex: 1 1 0%;
+    min-width: 0;
     padding-left: 10px;
-    word-break: break-all;
+    word-break: normal;
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
 }
@@ -794,16 +796,18 @@ li.card-archive-list-item {
     min-height: 58px;
     padding: 10px 23px 10px 20px;
     border: none;
-    color: #fff;
+    color: #112507;
     background: linear-gradient(123deg, #a2d65f, #57aa2d);
 }
 
 [data-theme="dark"] #aside-content .card-widget#card-wechat {
-    background: linear-gradient(123deg, #75ac3d, #3c8c23);
+    color: #fff;
+    background: linear-gradient(123deg, #33742a, #20551e);
 }
 
 @media (prefers-contrast: more) {
     html[data-theme] #aside-content .card-widget#card-wechat {
+        color: #fff;
         background: #28651f;
     }
 }
@@ -946,17 +950,19 @@ span.post-meta-position {
     }
 }
 
-/* -------------------- min-width: 901px -------------------- */
-
-@media screen and (min-width: 901px) {
-    #aside-content #card-toc {
-        right: 0px !important;
-    }
-}
-
 /* -------------------- max-width: 1200px -------------------- */
 
 @media screen and (max-width: 1200px) {
+    /* Keep the floating contents available without reserving a sidebar column. */
+    .post #aside-content:has(#card-toc),
+    .post #aside-content:has(#card-toc) > .sticky_layout {
+        display: contents;
+    }
+    .post #aside-content:has(#card-toc) > :not(.sticky_layout),
+    .post #aside-content:has(#card-toc) > .sticky_layout > :not(#card-toc) {
+        display: none;
+    }
+
     #aside-content #card-toc {
         position: fixed;
         right: 55px;
@@ -965,13 +971,21 @@ span.post-meta-position {
         max-width: 380px;
         max-height: calc(100% - 60px);
         width: calc(100% - 80px);
-        transition: transform .3s;
+        visibility: hidden;
+        transition: transform .2s, visibility .2s;
         transform: scale(0);
         transform-origin: right bottom
     }
 
     #aside-content #card-toc.open {
+        visibility: visible;
         transform: scale(1)
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #aside-content #card-toc {
+        transition: none;
     }
 }
 

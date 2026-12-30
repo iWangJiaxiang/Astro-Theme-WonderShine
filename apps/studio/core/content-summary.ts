@@ -7,7 +7,7 @@ import type { ArticleReference, ArticleSummary, ContentLanguages, Json } from '.
 import { stringValues } from '../shared/choices.js';
 import { contentLink } from '../shared/content-links.js';
 import type { CollectionSections } from '../../../packages/theme/src/lib/collection-paths.js';
-import { isSection } from '../shared/library.js';
+import { documentLabel, hasDraftParent, isSection } from '../shared/library.js';
 import { contentSourceLocation } from '../shared/translation.js';
 import { getValue } from './content.js';
 import { threadLanguages, threadPath } from './threads.js';
@@ -18,7 +18,7 @@ export interface ContentSummaryFacts {
   path: string;
   kind: ArticleSummary['kind'];
   fields?: {
-    title: string | undefined; threadTitle: string; date: string; updated: string; id: string;
+    title: string | undefined; threadTitle: string; threadTitleTruncated?: boolean; date: string; updated: string; id: string;
     references: ArticleReference[]; topics: string[]; draft: boolean; translationReady?: boolean;
     tags: string[]; categories: string[]; displayTags: string[]; layout?: string; aliases?: string[];
     link: { path?: string; slug?: string };
@@ -83,10 +83,12 @@ export function readContentSummaryFacts(file: { path: string; text: string }): C
     // Legacy link inputs were JSON-normalized (including TOML dates) before resolution.
     const link = JSON.parse(JSON.stringify({ path: metadata.path, slug: metadata.slug })) as Record<string, Json>;
     const cover = getValue(metadata, 'extra.cover') || getValue(metadata, 'extra.global_cover');
+    const excerpt = kind === 'thread' && !isSection({ path }) ? documentLabel(body) : '';
     return { path, kind, fields: {
       ...(kind === 'article' && typeof cover === 'string' && cover ? { cover } : {}),
       title: metadata.title ? String(metadata.title) : undefined,
-      threadTitle: kind === 'thread' && !metadata.title && !/\/_index(?:\.[^.]+)?\.md$/.test(path) ? body.replace(/[#*`>\[\]]/g, '').trim().slice(0, 80) : '',
+      threadTitle: excerpt.slice(0, 80),
+      ...(excerpt.length > 80 && { threadTitleTruncated: true }),
       date: date(metadata.date), updated: date(metadata.updated),
       id: (kind === 'thread' || kind === 'topic') && !/\/_index(?:\.[^.]+)?\.md$/.test(path) ? String(getValue(metadata, 'extra.id') || '') : '',
       references: summaryReferences(getValue(metadata, 'extra.references')),
@@ -139,7 +141,13 @@ export function projectContentSummary(facts: ContentSummaryFacts, context: Conte
     const selectable = kind === 'page' || kind === 'collection' || !!fields.date;
     const excludeMarkdown = selectable && (fields.excludeMarkdown || !supportsMarkdown(layout)
       || !allowsDocumentIndex(rules ?? {}, layout, kind));
-    return { path, title: fields.title ?? ((kind === 'thread' && localized ? fields.threadTitle : '') || path.split('/').slice(-2).join('/')), date: fields.date,
+    let excerpt = kind === 'thread' && localized ? fields.threadTitle : '';
+    if (excerpt && fields.threadTitleTruncated) {
+      const wholeWords = excerpt.replace(/\s+[a-z0-9’-]+$/i, '').trimEnd();
+      excerpt = (wholeWords || excerpt).replace(/[\uD800-\uDBFF]$/, '') + '…';
+    }
+    return { path, title: fields.title ?? (excerpt || path.split('/').slice(-2).join('/')), date: fields.date,
+      ...(fields.title && excerpt && fields.title !== excerpt && { threadExcerpt: excerpt }),
       lang: locale.sourceLanguage, translationKey: locale.translationKey,
       ...(localized ? { id: fields.id } : {}),
       ...(localized && getValue(config, 'extra.activity.enable') === false && { activityDisabled: true }),
@@ -209,18 +217,7 @@ export function* contentSummarySteps(facts: Iterable<ContentSummaryFacts>, conte
     // Inherited visibility must never change the author's own draft switch.
     if (!item.error) {
       const suffix = item.lang && item.lang !== context.languages.defaultLanguage ? '.' + item.lang : '';
-      const parts = item.path.split('/');
-      parts.pop();
-      if (isSection(item)) parts.pop();
-      while (parts.length) {
-        const base = parts.join('/') + '/_index';
-        const draft = sectionDrafts.get(base + suffix + '.md') ?? sectionDrafts.get(base + '.md');
-        if (draft) {
-          item.parentDraft = true;
-          break;
-        }
-        parts.pop();
-      }
+      if (hasDraftParent(item.path, suffix, sectionDrafts)) item.parentDraft = true;
     }
     // Parent sections may appear after their children in a repository listing.
     const link = collectionLinks.get(item);

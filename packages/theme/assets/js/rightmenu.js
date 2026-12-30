@@ -20,8 +20,51 @@ rm.showRightMenu = function (isTrue, x = 0, y = 0) {
 
 // 隐藏菜单
 rm.hideRightMenu = function () {
+    const menu = document.getElementById('rightMenu');
+    const restoreFocus = menu?.contains(document.activeElement);
     rm.showRightMenu(false);
     $('#rightmenu-mask').attr('style', 'display: none');
+    if (restoreFocus && rm.previousFocus?.isConnected) {
+        rm.previousFocus.focus({ preventScroll: true });
+    }
+    rm.previousFocus = null;
+}
+
+function navigateRightMenu(event) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    if (event.key === 'Tab' || event.key === 'Escape') {
+        if (event.key === 'Escape') event.preventDefault();
+        rm.hideRightMenu();
+        return;
+    }
+
+    const menu = event.currentTarget;
+    const actions = Array.from(menu.querySelectorAll('.rightMenu-line [role="menuitem"]'));
+    const shortcuts = Array.from(menu.querySelectorAll('.rightMenu-small [role="menuitem"]'));
+    const items = [...actions, ...shortcuts].filter(item => item.getClientRects().length);
+    if (!items.length) return;
+    const current = items.indexOf(document.activeElement);
+    let next;
+    switch (event.key) {
+        case 'Enter':
+        case ' ':
+            event.preventDefault();
+            if (current >= 0 && !event.repeat) items[current].click();
+            return;
+        case 'Home': next = 0; break;
+        case 'End': next = items.length - 1; break;
+        case 'ArrowRight':
+        case 'ArrowDown':
+            next = (current + 1) % items.length;
+            break;
+        case 'ArrowLeft':
+        case 'ArrowUp':
+            next = current <= 0 ? items.length - 1 : current - 1;
+            break;
+        default: return;
+    }
+    event.preventDefault();
+    items[next].focus({ preventScroll: true });
 }
 
 // 尺寸
@@ -41,7 +84,10 @@ var globalEvent = null;
 
 // 监听右键初始化
 window.oncontextmenu = function (event) {
-    if (document.body.clientWidth > 768) {
+    const menu = document.getElementById('rightMenu');
+    if (menu && document.body.clientWidth > 768) {
+        rememberSelectedText();
+        if (!menu.contains(document.activeElement)) rm.previousFocus = document.activeElement;
         let pageX = event.clientX + 10;	//加10是为了防止显示时鼠标遮在菜单上
         let pageY = event.clientY;
         // console.log(event);
@@ -155,6 +201,7 @@ window.oncontextmenu = function (event) {
 
         rm.showRightMenu(true, pageY, pageX);
         $('#rightmenu-mask').attr('style', 'display: flex');
+        menu.focus({ preventScroll: true });
         return false;
     }
 };
@@ -222,21 +269,10 @@ rm.sharePage = rm.copyPageUrl;
 
 // 复制当前选中文本
 var selectTextNow = '';
-document.onmouseup = document.ondbclick = selceText;
+document.onmouseup = document.ondbclick = rememberSelectedText;
 
-function selceText() {
-    var txt;
-    if (document.selection) {
-        txt = document.selection.createRange().text;
-    } else {
-        txt = window.getSelection() + '';
-    }
-    if (txt) {
-        selectTextNow = txt;
-        // console.log(selectTextNow);
-    } else {
-        selectTextNow = '';
-    }
+function rememberSelectedText() {
+    selectTextNow = window.getSelection()?.toString() || '';
 }
 
 // 读取剪切板
@@ -319,6 +355,8 @@ rm.copyLink = function () {
 }
 
 function addRightMenuClickEvent() {
+    const menu = document.getElementById('rightMenu');
+    if (menu) menu.onkeydown = navigateRightMenu;
     document.getElementById('rightmenu-mask')?.addEventListener('wheel', rm.hideRightMenu);
     document.getElementById('rightMenu')?.addEventListener('wheel', rm.hideRightMenu);
     // 添加点击事件

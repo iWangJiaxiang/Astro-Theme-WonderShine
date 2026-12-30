@@ -16,7 +16,7 @@ import git from 'isomorphic-git';
 import type { HttpClient } from 'isomorphic-git';
 import type { FileSnapshot, SaveResult } from '../shared/types.js';
 import { LocalRepository, type Repository, validateRepositoryPath } from './repository.js';
-import { StudioError } from '../core/errors.js';
+import { checkGitAccess, StudioError } from '../core/errors.js';
 import { gitBlobRevision } from '../core/revision.js';
 
 export interface GitOptions { url: string; branch: string; username: string; token: string; name: string; email: string }
@@ -84,8 +84,8 @@ export class GitRepository implements Repository {
   }
   private readonly auth = () => ({ username: this.options.username, password: this.options.token });
 
-  readKey() {
-    return this.readCheckout.readKey();
+  readKey(revalidate = false) {
+    return this.readCheckout.readKey(revalidate);
   }
 
   private readCheckout = new MediaCheckout(async () => {
@@ -111,6 +111,7 @@ export class GitRepository implements Repository {
         elapsedMs: Math.round(performance.now() - started),
       });
       await rm(directory, { recursive: true, force: true });
+      checkGitAccess(error, 'server');
       throw new StudioError(502, 'Git 操作失败，请检查仓库连接、权限和分支；本次修改尚未确认发布');
     }
   }, value => rm(value.directory, { recursive: true, force: true }), 5 * 60_000, {
@@ -122,7 +123,8 @@ export class GitRepository implements Repository {
           http: this.http, url: this.options.url, onAuth: this.auth, protocolVersion: 1, prefix: ref,
         });
         return refs.some(entry => entry.ref === ref && entry.oid === snapshot.head);
-      } catch {
+      } catch (error) {
+        checkGitAccess(error, 'server');
         throw new StudioError(502, 'Git 操作失败，请检查仓库连接、权限和分支；本次修改尚未确认发布');
       }
     },
@@ -164,7 +166,10 @@ export class GitRepository implements Repository {
         const pushed = await git.push({ fs, http: this.http, dir, remote: 'origin', ref: this.options.branch,
           force: false, onAuth: this.auth });
         if (!pushed.ok) throw new Error('push rejected');
-      } catch { throw new StudioError(409, 'Git 推送未确认，请刷新媒体库检查图片是否已保存后再重试'); }
+      } catch (error) {
+        checkGitAccess(error, 'server');
+        throw new StudioError(409, 'Git 推送未确认，请刷新媒体库检查图片是否已保存后再重试');
+      }
       finally { this.clearMediaCache(); }
       return { ...saved, commit };
     });
@@ -177,7 +182,7 @@ export class GitRepository implements Repository {
         singleBranch: true, depth: 1, noTags: true, onAuth: this.auth });
       return await operation(this.localRepository(directory, cache), directory);
     } catch (error) {
-      if (error instanceof StudioError) throw error;
+      checkGitAccess(error, 'server');
       throw new StudioError(502, 'Git 操作失败，请检查仓库连接、权限和分支；本次修改尚未确认发布');
     } finally { this.clearReadCache(); await rm(directory, { recursive: true, force: true }); }
   }
@@ -211,7 +216,10 @@ export class GitRepository implements Repository {
         const pushed = await git.push({ fs, http: this.http, dir, remote: 'origin', ref: this.options.branch,
           force: false, onAuth: this.auth });
         if (!pushed.ok) throw new Error('push rejected');
-      } catch { throw new StudioError(409, 'Git 推送未确认，可能有新提交或分支保护。请重新加载检查，勿重复覆盖'); }
+      } catch (error) {
+        checkGitAccess(error, 'server');
+        throw new StudioError(409, 'Git 推送未确认，可能有新提交或分支保护。请重新加载检查，勿重复覆盖');
+      }
       const revision = entries[0].text === null ? '' : (await repo.read(entries[0].path))!.revision;
       return { ...saved, revision, commit, message: '已提交到 Git；网站是否上线请以部署平台结果为准' };
     });

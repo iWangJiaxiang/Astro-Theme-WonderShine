@@ -8,7 +8,7 @@ import { guides } from '../guides.mjs';
 const chapters = guides.map(guide => guide.slug + '.md');
 export const collections = {
   docs: defineCollection({
-    loader: glob({ base: './src/content/docs', pattern: ['index.mdx', ...chapters] }),
+    loader: glob({ base: './src/content/docs', pattern: ['index.mdx', '404.mdx', ...chapters] }),
     schema: docsSchema(),
   }),
   i18n: defineCollection({ loader: i18nLoader(), schema: i18nSchema() }),

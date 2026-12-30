@@ -106,7 +106,22 @@ export default function SelectionField(props: Props) {
           });
       }
     }
-    return choices;
+    // Two labels can refer to different terms, documents or destinations.
+    const labels = new Set<string>();
+    const duplicates = new Set<string>();
+    for (const choice of choices) {
+      if (labels.has(choice.label)) duplicates.add(choice.label);
+      labels.add(choice.label);
+    }
+    if (!duplicates.size) return choices;
+    return choices.map(choice => {
+      if (!duplicates.has(choice.label)) return choice;
+      return {
+        ...choice,
+        label: `${choice.label} (${choice.value})`,
+        searchTerms: [...(choice.searchTerms ?? []), choice.label],
+      };
+    });
   })();
   const searchText = normalized(props.searchQuery?.(search) ?? search);
   const filtered = options.filter((option) =>
@@ -545,12 +560,12 @@ export default function SelectionField(props: Props) {
                   </Action>
                 </div>
                 <label className="field selection-search">
-                  <span>{t('搜索选项')}</span>
+                  <span>{t(props.createOption ? '搜索或创建选项' : '搜索选项')}</span>
                   <input
                     value={search ?? ''}
                     type="search"
                     disabled={creating}
-                    placeholder={props.searchPlaceholder || t('输入名称搜索…')}
+                    placeholder={props.searchPlaceholder || t(props.createOption ? '搜索已有项，或输入新名称…' : '输入名称搜索…')}
                     onInput={($event) => {
                       setSearch($event.currentTarget.value);
                       setCreateError('');

@@ -8,9 +8,10 @@ import '../styles/site.css';
 interface Props {
   title: string;
   description: string;
+  noIndex?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, noIndex } = Astro.props;
 const home = import.meta.env.BASE_URL;
 const current = Astro.url.pathname;
 const landing = current === home;
@@ -31,7 +32,8 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
     <meta property="og:site_name" content="WonderShine" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    {Astro.site && (
+    {noIndex && <meta name="robots" content="noindex" />}
+    {Astro.site && !noIndex && (
       <>
         <link rel="canonical" href={new URL(current, Astro.site)} />
         <meta property="og:url" content={new URL(current, Astro.site).href} />
@@ -40,7 +42,7 @@ const favicon = 'data:image/svg+xml,' + encodeURIComponent(mark);
         <meta name="twitter:card" content="summary_large_image" />
       </>
     )}
-    <script is:inline src={analyticsScriptUrl} defer></script>
+    {import.meta.env.PROD && <script is:inline src={analyticsScriptUrl} defer></script>}
   </head>
   <body id="top" class:list={{ landing }}>
     <a class="skip" href="#content">跳到正文</a>

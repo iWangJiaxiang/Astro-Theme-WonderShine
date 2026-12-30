@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useTranslation } from '../../i18n';
 import { Action } from '../../components/design/Controls';
 import { render, type CoverAssets } from './coverly';
@@ -28,6 +28,8 @@ interface Props {
   selected?: Layer;
   onSelect(id: string): void;
   onEdit(layer: Layer, group: string): void;
+  onDuplicate(): void;
+  onDelete(): void;
   onFinish(): void;
   onError(error: string): void;
 }
@@ -39,6 +41,8 @@ export function CanvasEditor({
   disabled,
   onSelect,
   onEdit,
+  onDuplicate,
+  onDelete,
   onFinish,
   onError,
 }: Props) {
@@ -48,6 +52,7 @@ export function CanvasEditor({
   const [crop, setCrop] = useState('1600 / 1000');
   const [moving, setMoving] = useState(false);
   const editable = crop === '1600 / 1000' && !disabled;
+  const canMove = editable && selected && !selected.hidden && !selected.locked;
   useLayoutEffect(() => {
     try {
       render(canvas.current!, design, assets);
@@ -78,6 +83,8 @@ export function CanvasEditor({
     }
     onSelect(layer.id);
     if (layer.locked) return;
+    // Keep the panel's undo shortcuts in scope after a direct canvas edit.
+    event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
     gesture.current = { origin, layer, mode, pointer: event.pointerId };
   }
@@ -103,10 +110,45 @@ export function CanvasEditor({
       onEdit({ ...layer, rotation: Math.abs(rotation) < 3 ? 0 : rotation }, 'drag');
     }
   }
+  function handleCanvasKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (!canMove || !selected || gesture.current || event.target !== event.currentTarget || event.altKey) return;
+    if (event.ctrlKey || event.metaKey) {
+      if (!event.shiftKey && event.key.toLowerCase() === 'd') {
+        event.preventDefault();
+        if (!event.repeat) onDuplicate();
+      }
+      return;
+    }
+    if (event.key === 'Delete' && !event.shiftKey) {
+      event.preventDefault();
+      if (!event.repeat) onDelete();
+      return;
+    }
+    const step = event.shiftKey ? 10 : 1;
+    let { x, y } = selected;
+    switch (event.key) {
+      case 'ArrowLeft': x = clamp(x - step, 1600); break;
+      case 'ArrowRight': x = clamp(x + step, 1600); break;
+      case 'ArrowUp': y = clamp(y - step, 1000); break;
+      case 'ArrowDown': y = clamp(y + step, 1000); break;
+      default: return;
+    }
+    event.preventDefault();
+    if (x !== selected.x || y !== selected.y) onEdit({ ...selected, x, y }, 'nudge');
+  }
+
   return (
     <>
       <div
         className="cover-stage"
+        tabIndex={canMove ? 0 : -1}
+        role="group"
+        aria-label={t('封面预览')}
+        onKeyDown={handleCanvasKey}
+        onKeyUp={event => {
+          if (event.key.startsWith('Arrow')) onFinish();
+        }}
+        onBlur={onFinish}
         data-editable={editable}
         onPointerDown={start}
         onPointerMove={move}
@@ -124,7 +166,7 @@ export function CanvasEditor({
           aria-label={t('封面预览')}
           style={{ aspectRatio: crop }}
         />
-        {editable && selected && !selected.hidden && !selected.locked && (
+        {canMove && selected && (
           <div
             className="cover-outline"
             style={{
@@ -182,6 +224,11 @@ export function CanvasEditor({
             : '裁切仅供预览，切回完整封面可编辑图层。',
         )}
       </small>
+      {canMove && (
+        <small className="muted">
+          {t('画布聚焦时，方向键移动 1 像素，按住 Shift 移动 10 像素。Ctrl/⌘ + D 复制，Delete 删除。')}
+        </small>
+      )}
     </>
   );
 }

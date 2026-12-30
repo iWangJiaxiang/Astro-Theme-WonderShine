@@ -1,9 +1,11 @@
 import { useRef, useLayoutEffect, useMemo, useState } from 'react';
 import { api, errorMessage } from './api';
-import type { Message } from './i18n';
+import { t, type Message } from './i18n';
+import { pageProfile } from '../shared/page-settings';
 import type { Settings, ContentLanguages } from '../shared/types';
 import { taxonomyChoices } from '../shared/choices';
-import { collectionRoot, isSection } from '../shared/library';
+import { collectionRoot, isLibraryItem, isSection } from '../shared/library';
+import { librarySearchQuery, matchesLibraryItem } from './library-query';
 import { translationLocation } from '../shared/translation';
 import type { LibraryKind } from './library-state';
 import type { ArticleSummary } from '../shared/types';
@@ -95,11 +97,13 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
   const [language, setLanguage] = useState('');
   const [languages, setLanguages] = useState<ContentLanguages>();
   const [items, setItems] = useState<ArticleSummary[]>([]);
+  const [recentPath, setRecentPath] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Message>('');
   const localized = kind === 'thread' || kind === 'topic';
   const { tagLabels, categoryLabels } = useTaxonomyLabels(localized || !language ? undefined : language, loading);
   function edit(changes: Partial<LibraryListState>) {
+    setRecentPath('');
     if (!language) earlyEdits.current = { ...earlyEdits.current, ...changes };
     setView((previous) => ({ ...previous, ...changes, page: changes.page ?? 1 }));
   }
@@ -112,6 +116,7 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
     onBrowse?.(next);
   }
   function changeLanguage(next: string) {
+    setRecentPath('');
     if (languages) restore(next, languages, items, view.folder);
   }
   function browse(folder: string) {
@@ -131,7 +136,11 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
       if (!current()) return;
       setItems(content);
       setLanguages(config);
-      const preferred = lease.language();
+      // Return to the saved language without overwriting filters for either language.
+      const savedPath = reset ? lease.takeSavedPath() : '';
+      const recent = content.find(item => item.path === savedPath && item.kind === kind && isLibraryItem(item));
+      setRecentPath(recent?.path ?? '');
+      const preferred = recent?.lang || lease.language();
       const next = preferred && config.languages.includes(preferred) ? preferred : config.defaultLanguage;
       restore(next, config, content, reset ? collectionRoot : view.folder);
     } catch (cause) {
@@ -154,8 +163,27 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
   useLayoutEffect(() => {
     if (language && languages) lease.write(language, view);
   }, [view, language, languages]);
+  function otherSearchLanguages() {
+    const query = librarySearchQuery(view.search);
+    if (!query || !languages) return [];
+    const matches = new Set<string>();
+    for (const item of items) {
+      if (!item.lang || item.lang === language || item.kind !== kind || !isLibraryItem(item) || matches.has(item.lang)) continue;
+      const labels = kind === 'page' ? [t(pageProfile(item.layout || '').label)] : [];
+      if (matchesLibraryItem(item, query, view.status, labels, languages.timezone)) matches.add(item.lang);
+    }
+    return languages.languages.filter(code => matches.has(code));
+  }
   const controls = {
     ...view,
+    otherSearchLanguages,
+    onSearchLanguage: (next: string) => {
+      // Move a failed search to the language with results. Keeping a second copy
+      // would restore the empty result even after the reader clears the search.
+      lease.write(language, { ...view, search: '', status: 'all', page: 1 });
+      changeLanguage(next);
+      edit({ search: view.search, status: view.status, page: 1 });
+    },
     onSearch: (search: string) => edit({ search }),
     onStatus: (status: string) => edit({ status }),
     onSort: (sort: LibrarySort) => edit({ sort }),
@@ -166,6 +194,7 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
   return {
     view,
     controls,
+    recentSave: recentPath ? items.find(item => item.path === recentPath) : undefined,
     edit,
     browse,
     load,

@@ -671,7 +671,7 @@ try {
   };
   await expectThreadStatus('草稿');
   await page.locator('.thread-composer .composer-more[aria-expanded=false]').click();
-  await click('设为可发布');
+  await click('保存并设为可发布');
   await expectThreadStatus('可发布');
   assert.match(await page.$eval('.thread-composer .notice.success', node => node.textContent), /已保存到本地工作区，站点构建并部署后可见/);
   assert.equal(await page.$eval('.thread-composer .save-button-main', button => button.textContent), '保存到工作区');
@@ -743,7 +743,11 @@ try {
   await page.type('.markdown-source', '# Native UI saved\n\nOffline source editing.\n');
   const switchAccount = '.sidebar-bottom button[aria-label="退出登录"]';
   await page.click(switchAccount);
-  await answerStudioPrompt(page, false);
+  const signOutReview = 'dialog[aria-labelledby="editor-return-title"]:modal';
+  await page.waitForSelector(signOutReview);
+  assert.match(await page.$eval(signOutReview, dialog => dialog.innerText), /退出登录/);
+  await page.click(signOutReview + ' .continue-editing');
+  await page.waitForSelector(signOutReview, { hidden: true });
   assert.ok(await page.$('.markdown-source'), 'cancelled dirty-workspace switch keeps the editor mounted');
   writeGate = new Promise(resolve => { releaseWrite = resolve; });
   await click('本地保存');
@@ -765,6 +769,8 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForSelector('.save-mode-menu [role=radio]:focus');
   await page.keyboard.press('Tab');
+  assert.equal(await page.$eval('.save-mode-menu button:focus', button => button.textContent.trim()), '下载备份');
+  await page.keyboard.press('Tab');
   await page.waitForSelector('.save-mode-menu', { hidden: true });
   assert.ok(await nextAfterSave.evaluate(node => node === document.activeElement), 'forward exit follows the opener in document order');
   await nextAfterSave.dispose();
@@ -781,8 +787,8 @@ try {
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement?.matches('.save-mode-default')), true);
   await page.keyboard.press('Enter');
-  await click('Git 分支保存'); await page.waitForSelector('.saved-branch');
-  const branch = await page.$eval('.saved-branch', e => e.textContent);
+  await click('Git 分支保存'); await page.waitForSelector('.saved-branch code');
+  const branch = await page.$eval('.saved-branch code', e => e.textContent);
   assert.match(branch, /^studio\/save-/);
   assert.match(git(['show', `${branch}:content/articles/example/index.md`]), /Native UI saved/);
   assert.equal(git(['rev-parse', 'HEAD']), originalHead);

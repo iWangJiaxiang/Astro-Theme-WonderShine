@@ -93,14 +93,15 @@ body.compensate-for-scrollbar {
 }
 
 .fancybox-infobar {
-    color: var(--wjx-secondtext);
+    color: var(--wjx-fontcolor);
+    background: var(--wjx-secondbg);
+    border-radius: 12px;
     font-size: 13px;
     -webkit-font-smoothing: subpixel-antialiased;
     height: 44px;
     left: 0;
     line-height: 44px;
     min-width: 44px;
-    mix-blend-mode: difference;
     padding: 0 10px;
     pointer-events: none;
     top: 0;
@@ -329,7 +330,7 @@ body.compensate-for-scrollbar {
 .fancybox-button,
 .fancybox-button:link,
 .fancybox-button:visited {
-    color: #ccc;
+    color: var(--wjx-fontcolor);
 }
 
 .fancybox-button:hover {
@@ -337,12 +338,10 @@ body.compensate-for-scrollbar {
     color: var(--wjx-card-bg);
 }
 
-.fancybox-button:focus {
-    outline: 0;
-}
-
+.fancybox-button:focus-visible,
 .fancybox-button.fancybox-focus {
-    outline: 1px dotted;
+    outline: 2px solid var(--wjx-fontcolor);
+    outline-offset: 2px;
 }
 
 .fancybox-button[disabled],

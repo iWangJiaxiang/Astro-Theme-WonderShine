@@ -3,7 +3,10 @@ export {};
 type CodeOptions = {enable?: boolean; enable_copy?: boolean; enable_expander?: boolean; enable_line?: boolean; enable_title?: boolean; enable_height_limit?: boolean; prism_limit?: number};
 const host = window as Window & {
   GLOBAL_CONFIG?: {prism?: CodeOptions};
-  btf?: {copyText(text: string): Promise<boolean>};
+  btf?: {
+    copyText(text: string): Promise<boolean>;
+    uiText(text: string): string;
+  };
 };
 
 function syncCodeTheme() {
@@ -15,7 +18,10 @@ function initializeCodeTools() {
   syncCodeTheme();
   const options = host.GLOBAL_CONFIG?.prism;
   if (!options?.enable) return;
-  const chinese = document.documentElement.lang.startsWith('zh');
+  function label(chinese: string, english: string) {
+    if (!document.documentElement.lang.startsWith('zh')) return english;
+    return host.btf?.uiText?.(chinese) ?? chinese;
+  }
   for (const code of document.querySelectorAll<HTMLElement>('#article-container pre > code, .post-content pre > code, .thread-body pre > code')) {
     const pre = code.parentElement!;
     if (pre.dataset.codeReady) continue;
@@ -34,25 +40,39 @@ function initializeCodeTools() {
       toolbar.append(element); return element;
     };
     if (options.enable_copy) {
-      const label = chinese ? '复制' : 'Copy';
-      const copy = button(label, async () => {
+      let resetTimer: number | undefined;
+      const copy = button(label('复制', 'Copy'), async () => {
         const copied = await host.btf?.copyText(source);
-        if (copied) copy.textContent = chinese ? '已复制' : 'Copied';
-        else copy.textContent = chinese ? '复制失败' : 'Copy failed';
-        setTimeout(() => {if (copy.isConnected) copy.textContent = label;}, 1600);
+        const feedback = copied ? label('已复制', 'Copied') : label('复制失败', 'Copy failed');
+        copy.textContent = feedback;
+        copy.setAttribute('aria-label', feedback);
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          if (!copy.isConnected) return;
+          copy.textContent = label('复制', 'Copy');
+          copy.setAttribute('aria-label', label('复制代码', 'Copy code'));
+        }, 1600);
       });
-      copy.dataset.codeCopy = ''; copy.setAttribute('aria-label', chinese ? '复制代码' : 'Copy code');
+      copy.dataset.codeCopy = '';
+      copy.setAttribute('aria-label', label('复制代码', 'Copy code'));
     }
     if (options.enable_expander) {
-      const fold = button('', () => {pre.classList.toggle('ws-code-collapsed'); update();});
+      const limit = options.prism_limit || 300;
+      const previewLongCode = options.enable_height_limit && pre.scrollHeight > limit;
+      const fold = button('', () => {
+        const expanded = !pre.hidden && !pre.classList.contains('ws-code-collapsed');
+        setExpanded(!expanded);
+      });
       fold.dataset.codeFold = '';
-      const update = () => {
-        const expanded = !pre.classList.contains('ws-code-collapsed');
+      function setExpanded(expanded: boolean) {
+        // A height limit alone has no visible effect on a short snippet.
+        const preview = !expanded && !!options?.enable_height_limit && pre.scrollHeight > limit;
+        pre.classList.toggle('ws-code-collapsed', preview);
+        pre.hidden = !expanded && !preview;
         fold.setAttribute('aria-expanded', String(expanded));
-        fold.textContent = expanded ? (chinese ? '折叠' : 'Collapse') : (chinese ? '展开' : 'Expand');
-      };
-      if (options.enable_height_limit && pre.scrollHeight > (options.prism_limit || 330)) pre.classList.add('ws-code-collapsed');
-      update();
+        fold.textContent = expanded ? label('折叠', 'Collapse') : label('展开', 'Expand');
+      }
+      setExpanded(!previewLongCode);
     }
     if (options.enable_line) {
       pre.classList.add('line-numbers');

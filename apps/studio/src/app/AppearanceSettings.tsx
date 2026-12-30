@@ -18,6 +18,7 @@ import {
 import { translateOptions, useTranslation } from '../i18n';
 import { backdropChoices, backdropPath, schemePath } from './appearance';
 import { useAppearance } from './StudioTheme';
+import { isAccentColor } from '../../../../packages/theme/src/lib/accent';
 
 type Props = {
   ready: boolean;
@@ -47,14 +48,28 @@ export function AppearanceSettings({ ready, nativeAi, initialSection, updateCont
     return () => { active = false; };
   }, [workspace]);
   const { values, failed, customized, reset, change } = useAppearance();
+  const [unfinishedColors, setUnfinishedColors] = useState<Record<string, string>>({});
+  function updateAppearance(path: string, value: string) {
+    // An incomplete color belongs to this input, never to the device theme.
+    if (path.endsWith('_skin') && !isAccentColor(value)) {
+      setUnfinishedColors({ ...unfinishedColors, [path]: value });
+      return;
+    }
+    if (path in unfinishedColors) {
+      const remaining = { ...unfinishedColors };
+      delete remaining[path];
+      setUnfinishedColors(remaining);
+    }
+    change(path, value);
+  }
   function renderAppearanceField(field: (typeof blogStyleFields)[number]) {
     return (
       <FormField
         key={field.path}
         name={field.path}
         label={field.label}
-        value={values[field.path]}
-        onChange={(value) => change(field.path, String(value))}
+        value={unfinishedColors[field.path] ?? values[field.path]}
+        onChange={(value) => updateAppearance(field.path, String(value))}
       />
     );
   }
@@ -91,7 +106,15 @@ export function AppearanceSettings({ ready, nativeAi, initialSection, updateCont
               onChange={value => change(backdropPath, String(value))}
             />
             {blogStyleFields.filter((field) => field.path !== schemePath).map(renderAppearanceField)}
-            <Action tone="quiet" icon="reset" disabled={!customized} onClick={reset}>
+            <Action
+              tone="quiet"
+              icon="reset"
+              disabled={!customized && !Object.keys(unfinishedColors).length}
+              onClick={() => {
+                setUnfinishedColors({});
+                reset();
+              }}
+            >
               {t('恢复 Studio 默认外观')}
             </Action>
           </div>

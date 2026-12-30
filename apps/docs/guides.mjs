@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repository } from '../public-sites.mjs';
+import { repository, websiteRoot } from '../public-sites.mjs';
 
 export const groups = [
   {
@@ -50,6 +50,7 @@ export const sourceRoot = repository + '/blob/' + sourceRef + '/';
 
 // Resolve repository links on the Markdown tree, leaving code blocks and inline code intact.
 function resolveLink(value) {
+  if (value === 'https://wondershine.jiaxiang.wang/#get-starter') return websiteRoot + '#get-starter';
   if (value.startsWith('#') || /^(https?:\/\/|mailto:)/i.test(value)) return value;
   if (!value || /^[a-z][a-z\d+.-]*:/i.test(value) || value.startsWith('//')) {
     throw new Error('Invalid guide link: ' + value);

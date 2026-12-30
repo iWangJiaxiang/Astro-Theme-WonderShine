@@ -1,13 +1,12 @@
-import MarkdownIt from 'markdown-it';
+import type MarkdownIt from 'markdown-it';
+import { createMarkdownParser, assignMarkdownHeadings } from './markdown-base';
+import { legacyHeadingIds } from './alias-redirect';
 import { escapeHtml } from './escape-html';
 import { parseFragment, serialize, type DefaultTreeAdapterMap } from 'parse5';
 import { subscriptionMarkup } from './subscription';
 import {highlightCode} from './code-highlight';
-import footnote from 'markdown-it-footnote';
-import taskLists from 'markdown-it-task-lists';
 import {responsiveImage, responsiveSizes, contentImageSizes} from './image-assets';
 import { full as emoji } from 'markdown-it-emoji';
-import { slugify } from './slugify';
 import { split as unicodeWords } from 'unicode-default-word-boundary';
 import Token from 'markdown-it/lib/token.mjs';
 import type { DataRecord, Document, TocEntry } from './types';
@@ -15,7 +14,7 @@ import type { DataRecord, Document, TocEntry } from './types';
 export interface MarkdownContext {
   root?: string;
   wechatPage?: string;
-  document: Pick<Document, 'path' | 'relativePath' | 'lang' | 'layout'>;
+  document: Pick<Document, 'path' | 'relativePath' | 'lang' | 'layout'> & { aliases?: string[] };
   config: DataRecord;
   documentsBySource: Map<string, Pick<Document, 'path'>>;
   insertAnchorLinks?: string;
@@ -83,10 +82,6 @@ function imageSources(image: ReturnType<typeof responsiveImage> | undefined, siz
     .map(([format, srcset]) => `<source type="image/${format}" srcset="${escapeHtml(srcset!)}" sizes="${escapeHtml(sizes)}">`).join('');
 }
 
-function plainText(tokens: Token[]): string {
-  return tokens.map(token => token.type === 'image' ? token.content : token.type === 'text' || token.type === 'code_inline' || token.type === 'emoji' ? token.content : token.children ? plainText(token.children) : '').join('');
-}
-
 /** Match Zola's raw-Markdown Unicode word count, excluding triple-backtick code. */
 export function readingAnalytics(body: string): { wordCount: number; readingTime: number } {
   // Zola v0.20: components/content/src/utils.rs::get_reading_analytics.
@@ -106,6 +101,35 @@ function excerptMarker(node: DefaultTreeAdapterMap['node']): DefaultTreeAdapterM
   }
 }
 
+// Markdown and pasted HTML both need a scrollable table before any scripts run.
+// Keep the original markup, including code examples and user-authored attributes.
+function wrapTables(html: string, language: string) {
+  if (!/<table[\s>]/i.test(html)) return html;
+  const label = language.startsWith('zh') ? '表格' : 'Table';
+  const parts: string[] = [];
+  let cursor = 0;
+  function visit(parent: DefaultTreeAdapterMap['parentNode']) {
+    for (const child of parent.childNodes) {
+      if (!('tagName' in child)) continue;
+      const classes = child.attrs.find(attribute => attribute.name === 'class')?.value.split(/\s+/);
+      if (classes?.includes('highlight') || classes?.includes('table-wrap')) continue;
+      if (child.tagName !== 'table') {
+        visit(child);
+        continue;
+      }
+      const location = child.sourceCodeLocation;
+      if (!location || location.startOffset < cursor) continue;
+      parts.push(html.slice(cursor, location.startOffset));
+      parts.push(`<div class="table-wrap" role="region" aria-label="${label}" tabindex="0">`);
+      parts.push(html.slice(location.startOffset, location.endOffset), '</div>');
+      cursor = location.endOffset;
+    }
+  }
+  visit(parseFragment(html, { sourceCodeLocationInfo: true }));
+  parts.push(html.slice(cursor));
+  return parts.join('');
+}
+
 function markdownExcerpt(html: string): { html: string; excerpt?: string } {
   if (!/<!--\s*more\s*-->|continue-reading/.test(html)) return { html };
   const marker = excerptMarker(parseFragment(html, { sourceCodeLocationInfo: true }));
@@ -122,10 +146,7 @@ function markdownExcerpt(html: string): { html: string; excerpt?: string } {
 export function renderMarkdown(body: string, context: MarkdownContext) {
   const settings = context.config.markdown || {};
   const siteUrl = URL.parse(context.config.base_url || 'https://content.invalid');
-  const md = new MarkdownIt({ html: true, linkify: false, typographer: Boolean(settings.smart_punctuation), breaks: false });
-  // The plugin declaration targets the CommonJS MarkdownIt type; runtime API is identical.
-  md.use(footnote as unknown as (markdown: MarkdownIt) => void);
-  md.use(taskLists);
+  const md = createMarkdownParser(Boolean(settings.smart_punctuation));
   if (settings.render_emoji) md.use(emoji as unknown as (markdown: MarkdownIt) => void);
   const subscriptionPage = context.document.layout === 'subscribe';
   let placedSubscriptions = false;
@@ -200,49 +221,13 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
     const highlighted = context.config.extra?.code?.enable ? highlightCode(token.content, language) : escapeHtml(token.content);
     return `<pre${attributes}><code${attributes}>${highlighted}</code></pre>\n`;
   };
-  // Strip IDs before inline parsing so links and footnotes use the document's definitions.
-  md.core.ruler.before('inline', 'heading_ids', state => {
-    for (const [index, heading] of state.tokens.entries()) {
-      if (heading.type !== 'heading_open') continue;
-      const inline = state.tokens[index + 1];
-      const explicit = /\s*\{#([^\s}]+)(?:\s+[^}]*)?\}\s*$/.exec(inline.content);
-      if (explicit) {
-        heading.attrSet('id', explicit[1]);
-        inline.content = inline.content.slice(0, explicit.index);
-      }
-    }
-  });
   const environment = {};
   const tokens = md.parse(body, environment);
   const toc: TocEntry[] = [];
   const parents: TocEntry[] = [];
-  const usedIds = new Set<string>();
-  const aliases = context.config.headingAliases?.[context.document.path] || {};
-  const headings: { heading: Token; inline: Token; title: string; id: string }[] = [];
-  for (let index = 0; index < tokens.length; index++) {
-    const heading = tokens[index];
-    if (heading.type !== 'heading_open') continue;
-    const inline = tokens[index + 1];
-    const title = plainText(inline.children || []);
-    let id = heading.attrGet('id') || slugify(title);
-    const base = id;
-    let suffix = 1;
-    while (usedIds.has(id)) id = `${base}-${suffix++}`;
-    usedIds.add(id);
-    headings.push({ heading, inline, title, id });
-  }
-  // Reserve existing IDs and aliases before naming the first empty slug.
-  const emptyHeading = headings.find(item => !item.id);
-  if (emptyHeading) {
-    const reserved = new Set([...usedIds, ...Object.values(aliases)]);
-    let id = 'section';
-    let suffix = 1;
-    while (reserved.has(id)) id = `section-${suffix++}`;
-    usedIds.add(id);
-    emptyHeading.id = id;
-  }
+  const legacyIds = legacyHeadingIds(context.config, context.document);
+  const { headings, usedIds } = assignMarkdownHeadings(tokens, legacyIds);
   for (const { heading, inline, title, id } of headings) {
-    heading.attrSet('id', id);
     const entry: TocEntry = { id, title, level: Number(heading.tag.slice(1)), permalink: `${context.document.path}#${id}`, children: [] };
     while (parents.length && parents[parents.length - 1].level >= entry.level) parents.pop();
     if (parents.length) parents[parents.length - 1].children.push(entry); else toc.push(entry);
@@ -267,15 +252,18 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
   }
   md.renderer.rules.heading_open = (headingTokens, index, options, _env, renderer) => {
     const current = headingTokens[index].attrGet('id') || '';
-    const legacy = Object.hasOwn(aliases, current) && typeof aliases[current] === 'string' ? aliases[current] : undefined;
-    const alias = legacy && !usedIds.has(legacy)
-      ? `<span id="${escapeHtml(legacy)}" class="legacy-anchor" aria-hidden="true" style="display:block;position:relative;top:-80px;height:0;overflow:hidden"></span>`
-      : '';
-    if (legacy) usedIds.add(legacy);
+    let anchors = '';
+    for (const legacy of legacyIds.get(current) ?? []) {
+      if (usedIds.has(legacy)) continue;
+      usedIds.add(legacy);
+      // Article anchors already share the fixed header's scroll margin.
+      anchors += `<span id="${escapeHtml(legacy)}" class="legacy-anchor" aria-hidden="true" style="display:block;height:0;overflow:hidden"></span>`;
+    }
     // Keep aliases inside headings so they do not interrupt adjacent margin collapse.
-    return renderer.renderToken(headingTokens, index, options) + alias;
+    return renderer.renderToken(headingTokens, index, options) + anchors;
   };
-  const rendered = markdownExcerpt(md.renderer.render(tokens, md.options, environment));
+  const html = md.renderer.render(tokens, md.options, environment);
+  const rendered = markdownExcerpt(wrapTables(html, context.document.lang));
   if (subscriptionPage && !placedSubscriptions) {
     rendered.html = subscriptionMarkup(context) + rendered.html;
   }

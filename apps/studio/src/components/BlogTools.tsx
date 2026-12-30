@@ -1,6 +1,7 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { validateRemote } from '../../platform/hosting';
 import type { ArticleSummary } from '../../shared/types';
+import { api } from '../api';
 import { useTranslation } from '../i18n';
 import { isPublishedContent, publicContentUrl } from '../thread-detail';
 import { Action } from './design/Controls';
@@ -53,11 +54,23 @@ export default function BlogTools({ blogFolder, remote, onReconnect, articles, l
       return (saveScope && sessionStorage.getItem(previewKey)) || fallback;
     } catch { return fallback; }
   });
+  // A public section such as Timeline has no editable entry in the library.
+  const [destinations, setDestinations] = useState<ArticleSummary[] | null>();
+  useEffect(() => {
+    if (!localPreview) return;
+    let active = true;
+    setDestinations(undefined);
+    api<ArticleSummary[]>('/content?scope=navigation').then(
+      items => { if (active) setDestinations(items); },
+      () => { if (active) setDestinations(null); },
+    );
+    return () => { active = false; };
+  }, [localPreview, saveScope]);
   const now = Date.now();
-  const pages = localPreview && articles ? articles.filter(item => {
+  const pages = (destinations ?? articles ?? []).filter(item => {
     if (!item.publicPath || item.publicPath === '/' || item.linkWarning) return false;
     return isPublishedContent(item, now, timeZone) && publicContentUrl(item.publicPath, 'http://localhost/');
-  }) : [];
+  });
   const current = pages.find(item => item.path === selected);
   const preview = localPreviewUrl(current?.publicPath || '/', previewRoot);
   async function reconnect(newRemote?: string) {
@@ -96,18 +109,23 @@ export default function BlogTools({ blogFolder, remote, onReconnect, articles, l
       {localPreview && (
         <>
           <strong>{t('本地预览')}</strong>
-          <p>{t('请让 AI 或你信任的人检查博客脚本。使用 Node.js 22.23.4 或更高版本，新站首次运行 npm run theme:install，已有锁文件则运行 npm ci。再运行 npm run dev，按终端显示的地址预览。')}</p>
+          <p>{t('请让 AI 或你信任的人检查博客脚本。使用 Node.js 22.23.4 或更高版本，已有锁文件运行 npm ci。首次安装时，Studio 新站用 npm run theme:install，官网建站包用 npm install 保留指定版本。再运行 npm run dev，按终端显示的地址预览。')}</p>
           <label className="field">
             <span>{t('预览已保存的页面')}</span>
             <select value={current?.path || ''} onChange={event => setSelected(event.target.value)}>
               <option value="">{t('首页')}</option>
               {pages.map(item =>
-                <option key={item.path} value={item.path}>{item.title} ({item.publicPath})</option>)}
+                <option key={item.path} value={item.path}>
+                  {item.title ? item.title + ' (' + item.publicPath + ')' : item.publicPath}
+                </option>)}
             </select>
           </label>
+          {destinations === undefined && <p role="status">{t('正在读取…')}</p>}
+          {destinations === null && <p role="alert">{t('未能读取完整页面列表。请重新进入预览与备份重试。')}</p>}
           <p>{t('这里只列出可生成的页面。草稿和定时内容请在编辑器中预览正文。')}</p>
           <label className="field">
             <span>{t('终端显示的本机地址')}</span>
+            <small>{t('若打开了其他网站或出现 404，请核对当前博客终端里的端口号。')}</small>
             <input type="url" dir="ltr" autoComplete="off" value={previewRoot} aria-invalid={!preview}
               aria-describedby={previewHint} onChange={event => {
                 const root = event.target.value.trim();

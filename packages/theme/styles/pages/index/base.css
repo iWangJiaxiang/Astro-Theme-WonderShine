@@ -117,6 +117,14 @@
     text-wrap: balance;
 }
 .home-slide-copy small { font-size: .75rem; }
+.home-carousel .home-slide-copy :is(strong, small) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+.home-carousel .home-slide-copy small { -webkit-line-clamp: 2; }
 .home-slide-controls {
     position: absolute; z-index: 2; right: 1rem; bottom: .75rem; display: flex;
     align-items: center; gap: 6px; color: white;
@@ -408,8 +416,10 @@
 }
 #home_top:has(.home-carousel) + #content-inner #aside-content .card-info {
     background-color: var(--wjx-main);
-    --wjx-main: color-mix(in srgb,var(--home-cover-color,var(--wjx-theme)) 62%,#252525);
-    --wjx-main-op-deep: color-mix(in srgb,var(--home-cover-color,var(--wjx-theme)) 50%,#252525);
+    /* The cover changes with every slide, including white and very pale covers. */
+    --profile-text: #fff;
+    --profile-shade: #000;
+    --wjx-main: color-mix(in srgb, var(--home-cover-color,var(--wjx-theme)) 40%, #111);
 }
 /* The alternate profile places its own background image over the card gradient. */
 #home_top:has(.home-carousel) + #content-inner #aside-content .card-info .card-content[style] {
@@ -460,10 +470,20 @@
     .home-featured { height: var(--hero-height); }
     .home-featured .home-carousel { height: 100%; }
     .home-related { display: none; }
-    .home-slide-copy { left: 1rem; bottom: .8rem; }
-    .home-carousel:has([data-page="4"]) .home-slide-copy { bottom: 3rem; }
+    .home-slide-copy { inset: auto 1rem .8rem; gap: .35rem; }
+    .home-slide::after { background: linear-gradient(rgb(0 0 0 / 10%), rgb(0 0 0 / 76%)); }
+    .home-carousel .home-slide-copy strong {
+        font-size: clamp(.95rem, 5vw, 1.15rem);
+        line-height: 1.28;
+        -webkit-line-clamp: 3;
+    }
+    .home-slide-copy small { line-height: 1.35; }
+    .home-carousel:has(.home-slide-controls:not([hidden])) .home-slide-copy {
+        bottom: calc(32px + 1.25rem);
+    }
     .home-carousel:has(.home-slide-controls:not([hidden])) .home-slide-copy small {
-        max-width: max(30%, 5rem);
+        max-width: none;
+        line-height: 1.35;
     }
     .home-threads { padding: 16px 18px 0; }
     .home-threads:not(:has(.home-feed-clip)) { height: auto; padding-bottom: 16px; }

@@ -1,8 +1,19 @@
-import type { ArticleSummary, Json } from '../shared/types.js';
+import type { ArticleSummary, ContentLanguages, Json } from '../shared/types.js';
+import type { Message } from '../shared/i18n.js';
 import { isSection } from '../shared/library.js';
 import { pendingSiteAddress } from '../shared/site-setup.js';
 import { normalizedDate } from '../../../packages/theme/src/lib/date-parts.js';
 import { dateTitle, defaultTimeZone, publicationDue } from '../../../packages/theme/src/lib/date-display.js';
+
+export function commentNotice(languages: ContentLanguages | undefined, language: string) {
+  if (!languages) return;
+  if (!languages.commentLanguages?.includes(language)) {
+    return '已允许这篇内容接受评论。站点尚未为当前语言启用评论，读者暂时无法留言。';
+  }
+  if (languages.unconfiguredCommentLanguages?.includes(language)) {
+    return '评论区已开启，但站点尚未配置 Twikoo 环境 ID。读者暂时无法留言。';
+  }
+}
 
 export function metadataValue(metadata: Record<string, Json>, path: string): Json | undefined {
   let current: Json | undefined = metadata;
@@ -66,9 +77,17 @@ export function previewLink(href: string, items: ArticleSummary[], currentPath: 
 export interface DetailReference {
   kind: 'internal' | 'external'; title: string; href?: string; path?: string;
   language?: string; draft?: boolean; missing?: boolean;
+  publicationNote?: Message;
 }
 
-export function threadReferences(value: Json | undefined, items: ArticleSummary[], language: string, defaultLanguage: string): DetailReference[] {
+export function threadReferences(
+  value: Json | undefined,
+  items: ArticleSummary[],
+  language: string,
+  defaultLanguage: string,
+  timeZone?: string,
+  siteLanguages?: string[],
+): DetailReference[] {
   if (!Array.isArray(value)) return [];
   const result: DetailReference[] = [];
   for (const reference of value) {
@@ -76,7 +95,29 @@ export function threadReferences(value: Json | undefined, items: ArticleSummary[
     if (reference.kind === 'internal' && typeof reference.path === 'string') {
       const versions = items.filter(item => !item.error && (item.translationKey || item.path).replace(/^content\//, '') === reference.path);
       const target = versions.find(item => item.lang === language) || versions.find(item => item.lang === defaultLanguage) || versions[0];
-      result.push({ kind: 'internal', title: target?.title || reference.path, path: target?.path, language: target?.lang, draft: target?.draft, missing: !target });
+      // The author can edit a draft. Readers can only follow a version included in the site.
+      const now = Date.now();
+      let publicationNote: Message | undefined;
+      if (target?.lang !== language || !isPublishedContent(target, now, timeZone)) {
+        // Match the reader's order without changing the document the author edits.
+        const visible = versions.filter(item => isPublishedContent(item, now, timeZone));
+        const order = [language, defaultLanguage, ...(siteLanguages ?? [])];
+        const fallback = order.map(code => visible.find(item => item.lang === code)).find(Boolean) ?? visible[0];
+        publicationNote = fallback
+          ? {
+              key: '读者将看到另一语言的《{title}》（{language}）{path}',
+              params: {
+                title: fallback.title || fallback.path,
+                language: fallback.lang || defaultLanguage,
+                path: fallback.publicPath || '',
+              },
+            }
+          : '目前没有可公开的版本。生成网站时会省略此引用，动态正文仍可单独公开。';
+      }
+      result.push({
+        kind: 'internal', title: target?.title || reference.path, path: target?.path,
+        language: target?.lang, draft: target?.draft, missing: !target, publicationNote,
+      });
     } else if (reference.kind === 'external' && typeof reference.url === 'string') {
       let href: string | undefined;
       try {

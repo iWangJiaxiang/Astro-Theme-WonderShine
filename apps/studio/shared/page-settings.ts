@@ -2,6 +2,7 @@ import type { Field, Json, SettingsSchema } from './types.js';
 import { threadFeedFields } from './settings.js';
 import { storedMediaPath } from './media.js';
 import { isChannelIcon, isChannelUrl, isSubscriptionFeed } from '../../../packages/theme/src/lib/subscription-channels.js';
+import { supportsMarkdown } from '../../../packages/theme/src/lib/robots.js';
 
 const field = (path: string, label: string, value: Json = '', kind: Field['kind'] = 'text', hint?: string): Field => ({ path, label, default: value, kind, hint });
 const group = (id: string, title: string, file: string, description: string, fields: Field[]): SettingsSchema => ({ id, title, file, description, fields });
@@ -42,7 +43,7 @@ export const pageSettingsSchemas: SettingsSchema[] = [
   ]),
   group('page-about-skills', '技能清单', 'data.toml', '关于页职业经历组件中的技能图标与名称。', [
     field('skill.svg_sprite', '默认 SVG 图标集', '/img/icons/sprite.svg'),
-    field('skill.items', '技能', [], 'structured', '在「介绍与组件」的「个人标签与经历」中开启「显示职业与技能」后显示。'),
+    field('skill.items', '技能', [], 'structured', '「介绍与组件」中「个人标签与经历」下的「显示职业与技能」控制这份清单是否公开。'),
   ]),
   group('page-about-reward', '赞赏名单', 'config.toml', '启用后在关于页正文下方显示赞赏组件。', [
     field('extra.about_reward.enable', '启用赞赏名单', false, 'boolean'), field('extra.about_reward.title', '标题'),
@@ -72,8 +73,8 @@ export const pageSettingsSchemas: SettingsSchema[] = [
   group('page-wechat', '公众号名片', 'config.toml', '公众号页的二维码、头像、名称、简介和扫码帮助。留空的名称使用站点作者，头像使用站点 Logo。', [
     field('extra.wechat.qrcode', '公众号二维码', '', 'text', '设置二维码后才显示扫码提示和帮助链接。'), field('extra.wechat.avatar', '公众号头像', '', 'text', '留空使用站点 Logo。'),
     field('extra.wechat.name', '公众号名称', '', 'text', '留空使用站点作者。'), field('extra.wechat.description', '公众号简介'),
-    field('extra.wechat.tips', '二维码提示', '扫描二维码关注公众号'), field('extra.wechat.help_text', '帮助文字', '不会扫码？'),
-    field('extra.wechat.help_url', '帮助链接', 'https://kf.qq.com/touch/wxappfaq/1208117b2mai141113jaqAnU.html?platform=14'),
+    field('extra.wechat.tips', '二维码提示'), field('extra.wechat.help_text', '帮助文字'),
+    field('extra.wechat.help_url', '帮助链接'),
   ]),
   group('page-archives', '归档页侧栏', 'config.toml', '归档正文自动汇总文章。以下侧栏配置与首页共用。', [
     field('extra.sidebar.widgets.indexWidget', '侧栏组件顺序', [], 'structured'),
@@ -84,7 +85,7 @@ export const pageSettingsSchemas: SettingsSchema[] = [
     field(subscriptionChannelsPath, '订阅渠道', [], 'structured'),
     field(subscriptionPromptPath, '默认订阅提示模板', '', 'textarea', '支持 {name}、{format} 和 {url}。省略 {url} 时，地址自动另起一行。'),
     field('generate_feeds', '生成 RSS 和 Atom 订阅源', false, 'boolean', '按当前语言的输出格式生成文件。关闭后对应卡片暂时隐藏，显示偏好和排序会保留。'),
-    field('extra.feed.full_content_in_feed', '综合 RSS 和 Atom 输出全文', false, 'boolean', '在综合订阅中附上全文，方便读者在阅读器里直接阅读。'),
+    field('extra.feed.full_content_in_feed', '综合 RSS 和 Atom 输出全文', false, 'boolean', '开启后，有摘要的文章也会附上全文。关闭时，无摘要的文章仍附全文，动态使用摘录或全文。此开关不影响独立的全文 RSS。'),
     ...threadFeedFields,
   ]),
 ];
@@ -95,7 +96,7 @@ const profiles: Record<string, PageProfile> = {
   'about': { label: '关于页', description: '正文和关于页组件分别维护；组件位置由「组件顺序」控制。', groups: [
     { id: 'about', label: '介绍与组件' }, { id: 'page-about-profile', label: '个人信息' }, { id: 'page-about-skills', label: '技能清单' }, { id: 'page-about-reward', label: '赞赏名单' },
   ] },
-  'equipment': { label: '装备页', description: '横幅从站点配置读取，设备清单从数据文件读取；此模板不显示 Markdown 正文。', groups: [
+  'equipment': { label: '装备页', description: '发布后，读者可以在横幅和设备清单之间看到 Markdown 正文。横幅和清单分别在页面设置中维护。', groups: [
     { id: 'page-equipment-header', label: '横幅' }, { id: 'page-equipment-items', label: '设备清单' },
   ] },
   'friends': { label: '友链页', description: '友链清单与正文中的申请说明分别维护。请选择与渲染模式对应的清单。', groups: [
@@ -105,18 +106,23 @@ const profiles: Record<string, PageProfile> = {
   'wechat': { label: '公众号页', description: '页面显示公众号名片；此模板不显示 Markdown 正文。', groups: [{ id: 'page-wechat', label: '公众号名片' }] },
   'subscribe': {
     label: '订阅页',
-    description: '订阅卡片默认显示在正文上方。可在「页面设置」中管理订阅源、链接和二维码。',
+    description: '订阅卡片默认在正文上方。要放在导语后，请在 Markdown 正文中另起一行写 {{ subscribe_list() }}。在「页面设置」中管理订阅源、链接和二维码。',
     groups: [subscriptionGroup],
   },
-  'archives': { label: '归档页', description: '文章列表自动生成，无需填写正文；标签名称在「标签与分类」中统一维护。', groups: [
+  'archives': { label: '归档页', description: '文章列表自动生成，此模板不显示 Markdown 正文。标签名称在「标签与分类」中统一维护。', groups: [
     { id: 'page-archives', label: '侧栏' }, { id: 'taxonomies', label: '标签与分类' },
   ] },
   'empty': { label: '普通页面', description: '本页由 Markdown 正文生成，没有独立的模板配置。隐私政策、版权说明等请直接编辑正文。', groups: [] },
 };
 
 export const childLayoutChoices = Object.entries(profiles).map(([value, profile]) => ({ value, label: profile.label }));
+export function pageDisplaysBody(layout: string): boolean {
+  return !Object.hasOwn(profiles, layout) || supportsMarkdown(layout);
+}
+
 export function pageProfile(layout: string, body = ''): PageProfile {
   const profile = profiles[layout || 'empty'] || { label: '自定义模板', description: '此模板尚未登记专属配置表单；可编辑页面正文与属性。', groups: [] };
+  if (!pageDisplaysBody(layout)) return profile;
   if (!/\{\{\s*subscribe_list\s*\(/.test(body)) return profile;
   const description = '订阅地址和自定义渠道会显示在正文中 subscribe_list 短代码的位置。可在「页面设置」中调整。';
   if (layout === 'subscribe') return { ...profile, description };

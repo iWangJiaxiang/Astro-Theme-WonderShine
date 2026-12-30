@@ -40,7 +40,8 @@ export class ApiError extends Error {
   }
 }
 export type ApiTransport = (path: string, init: RequestInit) => Promise<Response>;
-let transport: ApiTransport = (path, init) => fetch(`/api${path}`, init);
+const webTransport: ApiTransport = (path, init) => fetch(`/api${path}`, init);
+let transport: ApiTransport = webTransport;
 const failedRequests = new WeakMap<Error, string>();
 const contentQueries = new InflightQuery();
 let transportGeneration = 0;
@@ -93,7 +94,7 @@ subscribeLocale(() => {
 export function setApiTransport(next?: ApiTransport, nativeAi = false) {
   if (transportGeneration === Number.MAX_SAFE_INTEGER) throw new Error('Transport generation exhausted');
   connectionTransaction(() => {
-    transport = next || ((path, init) => fetch(`/api${path}`, init));
+    transport = next || webTransport;
     transportGeneration++;
     clientAiScope = undefined;
     nativeAiTransport = nativeAi;
@@ -121,8 +122,10 @@ let finishMutations: (() => void) | undefined;
 export async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const mutation = method !== 'GET' && path !== '/workspace/check';
   const logout = path === '/auth/logout';
-  if (loggingOut || (logout && pendingMutations.value > 0))
-    throw new ApiError('正在保存或生成译文，请稍候。', 409);
+  if (loggingOut) throw new ApiError('正在退出登录，请稍候。', 409);
+  if (logout && pendingMutations.value > 0) {
+    throw new ApiError('正在处理，请稍候…', 409);
+  }
   if (logout) loggingOut = true;
   if (mutation) {
     if (pendingMutations.value === 0)
@@ -282,6 +285,15 @@ async function request<T>(path: string, method: string, body?: unknown, signal?:
     });
   } catch (error) {
     debugLog('studio.api', { operation, reason: 'transport_failure' });
+    if (method !== 'GET' && activeTransport === webTransport && error instanceof TypeError) {
+      // These POSTs only check the proposed changes. No write has been confirmed yet.
+      if (method === 'POST' && (route === '/workspace/check' || route === '/media/references' ||
+          route === '/media/optimize/review' || (route.startsWith('/workspace/') && route.endsWith('/review')))) {
+        throw new ApiError('未能完成检查。请恢复连接后重新检查。', 408);
+      }
+      // A missing response does not tell us whether the write reached Studio.
+      throw new ApiError('未收到服务器响应。请恢复连接，核对操作结果后再重试。', 408);
+    }
     if (method !== 'GET' && (!signal || error instanceof ApiError || error instanceof StudioError)) throw error;
     throw new ApiError(
       error instanceof Error && error.name === 'TimeoutError'
@@ -321,6 +333,8 @@ async function request<T>(path: string, method: string, body?: unknown, signal?:
     ) {
       debugLog('studio.reauthenticate', { operation, status: 401 });
       reauthentication.value = true;
+      // This request is never replayed automatically after the login dialog.
+      throw new ApiError('登录过期中断了这次操作，请重新执行。', response.status);
     }
     throw new ApiError(data.messageKey || data.error || '请求失败，请稍后再试', response.status, data.params);
   }
@@ -329,6 +343,11 @@ async function request<T>(path: string, method: string, body?: unknown, signal?:
   }
   return data as T;
 }
+export function isRevisionConflict(message: Message) {
+  const key = typeof message === 'string' ? message : message.key;
+  return key === '文件已更新，请重新加载并合并修改' || key === '文件在分支提交前已更新，请重新加载并合并修改';
+}
+
 export function errorMessage(error: unknown): Message {
   if (!(error instanceof Error)) return '操作失败';
   const apiError = error instanceof ApiError ? error : undefined;

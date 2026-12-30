@@ -67,12 +67,16 @@ export async function managePhoto(repository: Repository, input: PhotoAction, au
 
 export async function reviewOptimization(repository: Repository, path: string, limit = MAX_UPLOAD_SIZE) {
   const photo = await readPhoto(repository, path, limit, true);
+  if (imageMime(path) === 'image/jpeg') {
+    const { checkBaseline } = await import('./photo-compression.js');
+    checkBaseline(photo.data);
+  }
   return { fingerprint: await photoFingerprint(photo.data), sourceVersion: photo.sourceVersion };
 }
 
-type Optimization = { path: string; size: number; fingerprint: string; quality?: number };
+export type Optimization = { path: string; size: number; fingerprint: string; quality?: number };
 
-export async function optimizePhoto(repository: Repository, input: Optimization, limit = MAX_UPLOAD_SIZE) {
+async function prepareOptimization(repository: Repository, input: Optimization, limit: number) {
   const { path, size, fingerprint } = input;
   const { data: original } = await readPhoto(repository, path, limit);
   if (original.length !== size || await photoFingerprint(original) !== fingerprint) {
@@ -84,9 +88,29 @@ export async function optimizePhoto(repository: Repository, input: Optimization,
   const filename = path.slice(separator + 1);
   validateUpload(directory, filename, original);
   const { compressPhoto } = await import('./photo-compression.js');
-  const data = await compressPhoto(original, mime, input.quality);
-  if (data.length >= size) return { size };
-  validateUpload(directory, filename, data);
+  const { data, losslessFallback } = await compressPhoto(original, mime, input.quality);
+  if (data.length < size) validateUpload(directory, filename, data);
+  return { data: data.length < size ? data : original, mime, losslessFallback };
+}
+
+// Confirmation rechecks the selected version. A preview never opens a write transaction.
+export async function previewOptimization(repository: Repository, input: Optimization, limit = MAX_UPLOAD_SIZE) {
+  const { data, mime, losslessFallback } = await prepareOptimization(repository, input, limit);
+  if (data.length === input.size) return { size: data.length, losslessFallback };
+  // Use whole base64 triples and keep the argument count bounded on native runtimes.
+  const chunkSize = 3 * 8192;
+  let url = 'data:' + mime + ';base64,';
+  for (let offset = 0; offset < data.length; offset += chunkSize) {
+    url += btoa(String.fromCharCode(...data.subarray(offset, offset + chunkSize)));
+  }
+  return { size: data.length, url, losslessFallback };
+}
+
+export async function optimizePhoto(repository: Repository, input: Optimization, limit = MAX_UPLOAD_SIZE) {
+  const { path, size, fingerprint } = input;
+  const { data, losslessFallback } = await prepareOptimization(repository, input, limit);
+  const result = losslessFallback ? { losslessFallback } : {};
+  if (data.length >= size) return { ...result, size };
   const updated = await photoFingerprint(data);
   async function guard(snapshot: Repository) {
     const { data: current } = await readPhoto(snapshot, path, limit);
@@ -94,7 +118,7 @@ export async function optimizePhoto(repository: Repository, input: Optimization,
   }
   if (repository.changeLocalPhoto) {
     await repository.changeLocalPhoto(path, guard, data);
-    return { size: data.length, fingerprint: updated };
+    return { ...result, size: data.length, fingerprint: updated };
   }
   if (!repository.publishSelection) throw new StudioError(409, '当前工作区不支持照片优化');
   const receipt = await repository.publishSelection(async snapshot => {
@@ -105,5 +129,5 @@ export async function optimizePhoto(repository: Repository, input: Optimization,
       receipt: { path, url: '', fingerprint: updated },
     };
   });
-  return { size: data.length, fingerprint: updated, refreshRequired: receipt.refreshRequired };
+  return { ...result, size: data.length, fingerprint: updated, refreshRequired: receipt.refreshRequired };
 }

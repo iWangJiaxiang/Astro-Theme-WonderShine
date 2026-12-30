@@ -10,16 +10,32 @@ import Icon from './Icon.astro';
     </div>
 
     <p>建站包包含博客配置、示例文章和主题依赖清单。解压后就可以在本地编辑，不需要安装 Studio。</p>
+    <p>建站包的首页默认为英语。想让访客直接看到中文首页，可在
+      <a class="studio-guide" href={docsRoot + 'getting-started/#用-studio-创建博客'} target="_blank" rel="noopener">Studio 新建博客 <Icon name="external" /></a>
+      时将主语言选为简体中文。</p>
     <form id="starter-form" method="dialog" autocomplete="off" data-repository={repository}>
       <fieldset>
-        <label for="site-name">博客名称</label>
-        <input id="site-name" type="text" maxlength="60" placeholder="我的博客" />
-        <label class="row include">
-          <input type="checkbox" id="include-drafts" />
-          将试写的文章和动态存为草稿
+        <label for="site-name">博客名称（留空使用“我的博客”）</label>
+        <input id="site-name" type="text" data-limit="60" aria-describedby="site-name-error" placeholder="我的博客" />
+        <small id="site-name-error" role="alert"></small>
+        <div class="row draft-selection">
+          <label class="row include">
+            <input type="checkbox" id="include-drafts" />
+            将试写的文章和动态存为草稿
+          </label>
+          <button class="text-button" type="button" id="edit-drafts">先试写文章和动态</button>
+        </div>
+        <label class="draft-language">
+          草稿语言
+          <select id="draft-language" aria-describedby="draft-language-hint">
+            <option value="en">英语（建站包默认）</option>
+            <option value="zh-CN">简体中文</option>
+          </select>
+          <small id="draft-language-hint">只决定文章和动态的归属，不会翻译正文或改变首页语言。每次下载都会生成新稿。要为同一篇稿件添加译文，请在 Studio 里选「添加语言」。</small>
+          <small id="draft-images" hidden></small>
         </label>
         <div class="row download">
-          <button class="action" type="submit"><Icon name="download" /> 下载建站包</button>
+          <button class="action" type="submit"><Icon name="download" /> <span id="download-label">下载建站包</span></button>
           <a class="text-link" href={repository + '/tree/main/examples/starter'} target="_blank" rel="noopener">
             Starter 源码 <Icon name="external" />
           </a>
@@ -42,30 +58,70 @@ import Icon from './Icon.astro';
 </dialog>
 
 <script>
-  import { changedDrafts, readDrafts, validateDrafts } from '../notebook';
+  import { changedDrafts, lengthWarning, localDraftImages, openWriter, readDrafts, validateDrafts } from '../notebook';
 
   const dialog = document.querySelector<HTMLDialogElement>('#start')!;
   const form = dialog.querySelector<HTMLFormElement>('#starter-form')!;
   const fields = form.querySelector('fieldset')!;
   const siteName = form.querySelector<HTMLInputElement>('#site-name')!;
+  const siteNameError = form.querySelector<HTMLElement>('#site-name-error')!;
   const includeDrafts = form.querySelector<HTMLInputElement>('#include-drafts')!;
+  const draftLanguage = form.querySelector<HTMLSelectElement>('#draft-language')!;
+  const downloadLabel = form.querySelector<HTMLElement>('#download-label')!;
+  const editDrafts = form.querySelector<HTMLButtonElement>('#edit-drafts')!;
+  const imageNotice = form.querySelector<HTMLElement>('#draft-images')!;
+  const resume = document.querySelector<HTMLButtonElement>('#resume-starter')!;
   const status = form.querySelector<HTMLElement>('#starter-status')!;
   const commands = dialog.querySelector<HTMLElement>('#commands')!;
   const copy = dialog.querySelector<HTMLButtonElement>('#copy')!;
   let session = 0;
+  let imagePaths: string[] = [];
+
+  function updateDownloadLabel() {
+    const language = draftLanguage.value === 'zh-CN' ? '简体中文' : '英语';
+    downloadLabel.textContent = includeDrafts.checked ? `下载建站包（含${language}稿）` : '下载建站包';
+  }
+
+  function showStarter(include: boolean) {
+    session++;
+    fields.disabled = false;
+    includeDrafts.checked = include;
+    updateDownloadLabel();
+    editDrafts.textContent = changedDrafts() ? '继续试写' : '先试写文章和动态';
+    imagePaths = localDraftImages();
+    imageNotice.hidden = imagePaths.length === 0;
+    if (imagePaths.length) {
+      const examples = imagePaths.slice(0, 2).map(path => path.length > 64 ? '…' + path.slice(-63) : path);
+      imageNotice.textContent = `建站包只保留图片路径。请按 README.md 核对 ${imagePaths.length} 种本地路径（${examples.join('、')}${imagePaths.length > 2 ? '等' : ''}），分别补齐文章和动态的配图。`;
+    }
+    status.textContent = '';
+    dialog.showModal();
+  }
 
   if (typeof dialog.showModal === 'function') {
+    editDrafts.addEventListener('click', () => {
+      dialog.close();
+      resume.hidden = false;
+      openWriter();
+    });
+    resume.addEventListener('click', () => {
+      showStarter(true);
+      draftLanguage.focus();
+    });
     for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-start]')) {
+      link.hidden = false;
+      const download = link.querySelector<HTMLElement>('[data-download]');
+      const fallback = link.querySelector<HTMLElement>('[data-fallback]');
+      if (download && fallback) {
+        download.hidden = false;
+        fallback.hidden = true;
+      }
       link.setAttribute('aria-haspopup', 'dialog');
       link.setAttribute('aria-controls', dialog.id);
       link.addEventListener('click', event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        session++;
-        fields.disabled = false;
-        includeDrafts.checked = changedDrafts();
-        status.textContent = '';
-        dialog.showModal();
+        showStarter(link.dataset.start === 'drafts' || changedDrafts());
       });
     }
   }
@@ -74,34 +130,57 @@ import Icon from './Icon.astro';
   dialog.addEventListener('click', event => {
     if (event.target === dialog) dialog.close();
   });
+  includeDrafts.addEventListener('change', updateDownloadLabel);
+  draftLanguage.addEventListener('change', updateDownloadLabel);
   form.addEventListener('input', () => { status.textContent = ''; });
+  siteName.addEventListener('input', () => {
+    const warning = lengthWarning(siteName);
+    siteNameError.textContent = warning;
+    siteName.setAttribute('aria-invalid', String(Boolean(warning)));
+  });
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (fields.disabled) return;
-    const name = siteName.value.trim() || siteName.placeholder;
-    const drafts = includeDrafts.checked ? readDrafts() : undefined;
-    if (drafts && Object.values(drafts).some(value => !value.trim())) {
-      dialog.close();
-      validateDrafts();
+    if (lengthWarning(siteName)) {
+      siteNameError.textContent = lengthWarning(siteName);
+      siteName.setAttribute('aria-invalid', 'true');
+      siteName.focus();
       return;
     }
+    const name = siteName.value.trim() || siteName.placeholder;
+    const drafts = includeDrafts.checked ? readDrafts() : undefined;
+    if (drafts && !validateDrafts(() => {
+      dialog.close();
+      resume.hidden = false;
+    })) return;
     // A slow import must not download old drafts after the dialog is reopened.
     const submittedSession = session;
+    const focusedField = document.activeElement;
     fields.disabled = true;
     status.textContent = '正在准备建站包…';
+    status.scrollIntoView({ block: 'nearest' });
     try {
       const { downloadStarter } = await import('../starter');
       if (!dialog.open || submittedSession !== session) return;
-      downloadStarter(name, form.dataset.repository!, drafts);
+      const language = draftLanguage.value === 'zh-CN' ? 'zh-CN' : 'en';
+      const filename = downloadStarter(name, form.dataset.repository!, drafts, language, imagePaths);
+      resume.hidden = true;
       status.textContent = drafts
-        ? '已生成 my-blog.zip。试写的两份草稿保存在 content/ 下，具体路径见 README.md。'
-        : '已生成 my-blog.zip。解压后可在 README.md 中查看预览和发布说明。';
+        ? `已生成 ${filename}。试写草稿已归入${language === 'zh-CN' ? '简体中文' : '英语'}，两份文件的路径见 README.md。`
+        : `已生成 ${filename}，不含试写草稿。解压后可在 README.md 中查看预览和发布说明。`;
     } catch {
       if (submittedSession === session) {
         status.textContent = '建站包生成失败。请检查网络后重试，或直接使用 Starter 源码。';
       }
     } finally {
-      if (submittedSession === session) fields.disabled = false;
+      if (submittedSession === session) {
+        fields.disabled = false;
+        if (dialog.open) status.scrollIntoView({ block: 'nearest' });
+        if (dialog.open && document.activeElement === document.body &&
+            focusedField instanceof HTMLElement && fields.contains(focusedField)) {
+          focusedField.focus({ preventScroll: true });
+        }
+      }
     }
   });
 
@@ -160,17 +239,51 @@ import Icon from './Icon.astro';
     background: var(--paper);
   }
   #site-name::placeholder { color: var(--muted); }
+  #site-name-error:not(:empty) {
+    display: block;
+    margin-top: .375rem;
+    color: light-dark(#a03020, #ffb9a6);
+  }
+  .draft-selection {
+    flex-wrap: wrap;
+    gap: 0 .75rem;
+    margin: .375rem 0 .875rem;
+  }
   .include {
     justify-content: flex-start;
     gap: .5rem;
     min-height: 44px;
-    margin: .375rem 0 .875rem;
     font-size: .9375rem;
     font-weight: 450;
     cursor: pointer;
   }
   #include-drafts { flex: none; width: 18px; height: 18px; accent-color: var(--link); }
+  .draft-language {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-bottom: .875rem;
+  }
+  .draft-language select {
+    flex: auto;
+    min-height: 44px;
+    border: 1px solid var(--rule);
+    border-radius: .5rem;
+    background: var(--paper);
+    color: inherit;
+    font: inherit;
+    padding-inline: .625rem;
+  }
+  .draft-selection:not(:has(:checked)) + .draft-language { display: none; }
+  .draft-language small { flex-basis: 100%; line-height: 1.55; overflow-wrap: anywhere; }
   .download { flex-wrap: wrap; }
+  .studio-guide {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+    white-space: nowrap;
+  }
   .action:disabled { opacity: .7; cursor: wait; }
   #starter-status { color: var(--link); }
   #starter-status:empty { margin-top: 0; }

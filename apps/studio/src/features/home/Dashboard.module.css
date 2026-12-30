@@ -157,6 +157,10 @@
   font-size: var(--studio-caption);
   line-height: 1.5;
 }
+.entry small > strong + *,
+.entry small > span + time {
+  margin-inline-start: .5em;
+}
 .management {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

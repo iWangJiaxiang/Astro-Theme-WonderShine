@@ -5,4 +5,5 @@
 .ws-code-toolbar button:hover{color:var(--wjx-main)}
 .ws-code-toolbar button:focus-visible{outline:2px solid var(--wjx-main);outline-offset:2px}
 #article-container .ws-code>pre,.ws-code>pre{margin:0;padding-top:14px;max-height:none}
+.ws-code > pre[hidden] { display: none !important; }
 #article-container .ws-code>pre.ws-code-collapsed,.ws-code>pre.ws-code-collapsed{max-height:var(--code-max-height,300px);overflow:auto}

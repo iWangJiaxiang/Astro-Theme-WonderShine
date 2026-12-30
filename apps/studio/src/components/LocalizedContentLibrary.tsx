@@ -1,7 +1,8 @@
 import { Action } from './design/Controls';
 import { LibraryHeader, LibraryList, LibraryRow } from './design/LibraryControls';
-import { librarySearchQuery, matchesLibraryItem, orderLibrary } from '../library-query';
+import { duplicateTitles, librarySearchQuery, matchesLibraryItem, orderLibrary } from '../library-query';
 import { useLibrary, usePage } from '../library-session';
+import { threadReferences } from '../thread-detail';
 import { publicationDateLabel } from '../../shared/form-fields';
 import { ErrorNotice } from './ErrorNotice';
 import { isLibraryItem } from '../../shared/library';
@@ -33,6 +34,7 @@ export default function LocalizedContentLibrary(props: Props) {
   const {
     view,
     controls,
+    recentSave,
     edit,
     load,
     changeLanguage,
@@ -44,7 +46,7 @@ export default function LocalizedContentLibrary(props: Props) {
   } = useLibrary(props.kind);
   const { search, status, sort, folder } = view;
   const searchId = useId();
-  const composer = useRef<Pick<EditorHandle, 'flush' | 'forget' | 'isBusy' | 'open'>>(null);
+  const composer = useRef<Pick<EditorHandle, 'flush' | 'forget' | 'isBusy' | 'open' | 'hasBrowserBackup'>>(null);
   const items = useMemo(() => content.filter(item => item.kind === props.kind && isLibraryItem(item)),
     [content, props.kind]);
   const [pendingDelete, setPendingDelete] = useState<ArticleSummary>(),
@@ -67,13 +69,17 @@ export default function LocalizedContentLibrary(props: Props) {
     props.ref,
     () => ({
       flush: () => composer.current?.flush(),
+      hasBrowserBackup: props.kind === 'thread' ? () => composer.current?.hasBrowserBackup?.() ?? false : undefined,
       isBusy: () => deleting || composer.current?.isBusy() || false,
     }),
-    [deleting],
+    [deleting, props.kind],
   );
   const unclassified = unclassifiedContentErrors(items, props.kind);
   const visible = useMemo(() => orderLibrary(items.filter(item => item.lang === language), props.kind, sort),
     [items, language, props.kind, sort]);
+  const untitled = t('无标题动态');
+  const rowTitle = (item: ArticleSummary) => item.title || item.description || untitled;
+  const duplicates = useMemo(() => duplicateTitles(visible.map(rowTitle)), [visible, untitled]);
   const query = librarySearchQuery(search);
   const filtered = visible.filter(item => matchesLibraryItem(item, query, status, [], languages?.timezone));
   const rows = usePage(filtered, view, edit);
@@ -104,6 +110,13 @@ export default function LocalizedContentLibrary(props: Props) {
     const parts = [props.kind === 'topic' ? t('创建于') + ' ' + date : date];
     if (props.kind === 'topic' && item.updated && displayDate(item.updated) !== date)
       parts.push(t('资料更新于') + ' ' + displayDate(item.updated));
+    if (item.references?.length) {
+      const references = threadReferences(
+        item.references, content, language, languages?.defaultLanguage || language,
+        languages?.timezone, languages?.languages,
+      );
+      if (references.some(reference => reference.publicationNote)) parts.push(t('请核对引用的公开状态'));
+    }
     return parts.filter(Boolean).join(' ');
   }
   function displayDate(value: string) {
@@ -176,7 +189,7 @@ export default function LocalizedContentLibrary(props: Props) {
           ))}
         </section>
       ) : null}
-      {composerDirty && (
+      {composerDirty && !loading && rows.length > 0 && (
         <p role="status" className="list-guard">
           {t('请先保存当前编辑，再删除列表中的内容。')}
         </p>
@@ -186,6 +199,8 @@ export default function LocalizedContentLibrary(props: Props) {
       )}
       <LibraryList
         {...controls}
+        hiddenSave={recentSave && !rows.includes(recentSave) ? recentSave : undefined}
+        onReopen={props.onOpen}
         onClear={() => {
           if (excludedByFilter) setLocating(excluded);
           setExcluded(undefined);
@@ -204,7 +219,8 @@ export default function LocalizedContentLibrary(props: Props) {
           <LibraryRow
             key={item.path}
             item={item}
-            title={item.title || item.description || t('无标题动态')}
+            title={rowTitle(item)}
+            showPath={duplicates.has(rowTitle(item))}
             metadata={metadata(item)}
             timeZone={languages?.timezone}
             tags={item.tags}

@@ -38,6 +38,12 @@ const sectionIcons = {timeline: 'icon-history', threads: 'icon-chat--fill', topi
 const sections = Object.fromEntries(Object.keys(sectionIcons).map(key => [
   key, pageRoutes(site).find(page => page.lang === lang && page.type === key && page.page === 1)?.path,
 ]));
+const originalListing = lang !== site.defaultLanguage && !items.length && !isDetail
+  ? pageRoutes(site).find(page =>
+      page.lang === site.defaultLanguage && page.type === type && page.page === 1 &&
+      page.path === page.document?.url && page.items?.length &&
+      (!isTopic || page.document.extra.id === document.extra.id))
+  : undefined;
 const parentUrl = isTopic ? sections.topics : sections.threads;
 const backLabel = tr(isTopic ? 'all_topics' : 'back');
 const destinations = Object.entries(sectionIcons).filter(([key]) => key !== type && sections[key]);
@@ -121,7 +127,14 @@ const timeZone = site.config.timezone;
     </div>}
   </>}
   {!items.length && <div class="activity-empty">
-    {tr(isThreads ? 'empty' : isTopics ? 'empty_topics' : isTopic ? 'no_activity' : 'empty_timeline')}
+    {lang !== site.defaultLanguage
+      ? t('empty_language_content', lang, site)
+      : tr(isThreads ? 'empty' : isTopics ? 'empty_topics' : isTopic ? 'no_activity' : 'empty_timeline')}
+    {originalListing && (
+      <a href={originalListing.path} hreflang={originalListing.lang}>
+        {t('view_original_content', lang, site)}<i class="icon-arrow-right" aria-hidden="true" />
+      </a>
+    )}
     <a href={(!isTimeline && sections.timeline) || localeHome(lang, site)}>
       {!isTimeline && sections.timeline ? tr('timeline') : t('ui_home', lang, site)}<i class="icon-arrow-right" aria-hidden="true"/>
     </a>

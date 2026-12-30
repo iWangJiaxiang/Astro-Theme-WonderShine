@@ -1,5 +1,5 @@
 import { SaxesParser } from 'saxes';
-import { numberedImageName, imageMime, isMediaPath, isSafeMediaPath, imageExtension, MAX_UPLOAD_SIZE } from '../shared/media.js';
+import { numberedImageName, imageMime, isMediaPath, isSafeMediaPath, imageExtension, mediaFilenameError, MAX_UPLOAD_SIZE } from '../shared/media.js';
 import { StudioError } from './errors.js';
 
 export function validateMediaPath(path: string): void {
@@ -110,8 +110,10 @@ export function validateUploadDirectory(directory: string): void {
 
 export function validateUpload(directory: string, name: string, data: Uint8Array): void {
   validateUploadDirectory(directory);
-  if (typeof name !== 'string' || !name.trim() || new TextEncoder().encode(name).byteLength > 200 || /[/\\]/.test(name))
-    throw new StudioError(400, '上传目录或文件名无效');
+  const nameError = mediaFilenameError(name);
+  if (nameError) throw new StudioError(400, nameError);
+  if (!imageMime(name)) throw new StudioError(400, '请选择支持的图片格式');
+  if (directory.length + name.length + 1 > 1000) throw new StudioError(400, '图片路径过长，请缩短目录或文件名。');
   validateMediaPath(`${directory}/${name}`);
   if (!data.byteLength) throw new StudioError(400, '不能上传空文件');
   if (data.byteLength > MAX_UPLOAD_SIZE) throw new StudioError(413, '每张图片不能超过 20 MB');

@@ -9,4 +9,4 @@ kind = "topic"
 id = "t_design"
 +++
 
-Notes about making things.
+记录从想法到作品的过程。

@@ -8,7 +8,7 @@ import { followChoiceChange } from '../choice-focus';
 import { ErrorNotice } from './ErrorNotice';
 import { mediaURL, storedMediaPath, type MediaMode } from '../../shared/media';
 import { useTranslation } from '../i18n';
-import { media, useMediaState } from '../media-store';
+import { hasLoadedMediaListing, loadMedia, media, useMediaState } from '../media-store';
 import { classes } from '../ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Icon from './Icon';
@@ -23,6 +23,7 @@ type Props = {
   disabled?: boolean;
   preview: boolean;
   allowAddress?: boolean;
+  error?: string;
   action?: ReactNode;
   className?: string;
   onChange(value: string): void;
@@ -53,6 +54,18 @@ export default function ImageField(props: Props) {
   const [fallback, setFallback] = useState('');
   const themeImage = path && themeImages[path];
   const src = themeImage && source === fallback ? themeImage : source;
+  // Never request a backup URL for a preview. A local path can be checked
+  // against the same listing as the image picker, without fetching the file.
+  const localBackup = props.allowAddress && !props.error && !themeImage ? path : null;
+  useEffect(() => {
+    if (localBackup) void loadMedia();
+  }, [localBackup]);
+  const missingBackup = localBackup && hasLoadedMediaListing() && !media.loading && !media.error &&
+    !media.listing.truncated && !media.listing.items.some(item => item.path === localBackup);
+  const descriptionIds = [
+    (props.error || missingBackup) && field.id + '-error',
+    props.hint && field.id + '-hint',
+  ].filter(Boolean).join(' ');
   useEffect(() => {
     setFailed(false);
     setFallback('');
@@ -100,6 +113,8 @@ export default function ImageField(props: Props) {
         {props.allowAddress && (
           <input
             {...field}
+            aria-invalid={!!props.error || undefined}
+            aria-describedby={descriptionIds || undefined}
             type="text"
             inputMode="url"
             autoCapitalize="none"
@@ -146,10 +161,16 @@ export default function ImageField(props: Props) {
           </Action>
         ) : null}
       </div>
+      {props.error && <small id={field.id + '-error'} className="danger" role="alert">{props.error}</small>}
+      {missingBackup && (
+        <small id={field.id + '-error'} role="status">
+          {t('媒体库中未找到此图片。可以保留地址，请在上线前核对路径或补传文件。')}
+        </small>
+      )}
       {props.preview && props.value && failed && (
         <ErrorNotice source="ImageField" message="暂时无法预览，已保留原地址" className="muted small full-width" />
       )}
-      {props.hint ? <small className="muted">{props.hint}</small> : null}
+      {props.hint ? <small id={field.id + '-hint'} className="muted">{props.hint}</small> : null}
       {opened ? (
         <MediaPicker
           returnFocus={pickerTrigger.current ?? undefined}

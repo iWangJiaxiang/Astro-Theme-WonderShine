@@ -1,4 +1,5 @@
 import { SwitchField } from './design/Controls';
+import { isAccentColor } from '../../../../packages/theme/src/lib/accent';
 import { ContentGroupSummary } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
 import {
@@ -85,7 +86,7 @@ export default function FormField(props: Props) {
   const colorValid = !text || CSS.supports('color', text);
   const colorId = useId();
   const colorErrorId = colorId + '-error';
-  const colorError = !colorValid || (props.name.endsWith('_skin') && !/^#[\da-f]{6}$/i.test(text));
+  const colorError = !colorValid || (props.name.endsWith('_skin') && !isAccentColor(text));
   const hexColor = /^#[\da-f]{6}$/i.test(text)
     ? text
     : /^#[\da-f]{3}$/i.test(text)
@@ -107,8 +108,8 @@ export default function FormField(props: Props) {
     const next = String(value);
     set(emoji ? text.replace(emoji, next) : `${next}${text ? ' ' + text : ''}`);
   }
-  const unavailable = !error && isLinkField(props.name) && context?.linkUnavailable?.(text);
-  const warningId = unavailable ? 'warning-' + props.name : undefined;
+  const linkWarning = !error && isLinkField(props.name) && context?.linkWarning?.(text);
+  const warningId = linkWarning ? 'warning-' + props.name : undefined;
   const optionalPagePicker = props.name.endsWith('.url') &&
     (isFriendLink(props.name.slice(0, props.name.lastIndexOf('.'))) || props.name.startsWith('extra.subscribe.channels.'));
   const sitePicker = isLinkField(props.name) && context ? (
@@ -258,9 +259,9 @@ export default function FormField(props: Props) {
       </div>
       {colorError ? (
         <small id={colorErrorId} className="danger">
-          {props.name.endsWith('_skin')
+          {error || (props.name.endsWith('_skin')
             ? t('主题色需要六位十六进制值，例如 #425AEF。')
-            : t('颜色格式暂时无法预览。')}
+            : t('颜色格式暂时无法预览。'))}
         </small>
       ) : text && !/^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(text) ? (
         <small className="muted">{t('保留原颜色表达式；使用选择器后改为十六进制颜色。')}</small>
@@ -271,6 +272,7 @@ export default function FormField(props: Props) {
     <ImageField
       action={props.imageAction}
       value={text}
+      error={error}
       name={props.name}
       label={label}
       hint={hint}
@@ -400,7 +402,7 @@ export default function FormField(props: Props) {
         />
       )}
       {error && <small className="danger" id={errorId} role="alert">{error}</small>}
-      {unavailable && <small role="status" id={warningId}>{t('此地址对应的内容当前不公开。请在发布前核对链接。')}</small>}
+      {linkWarning && <small role="status" id={warningId}>{t(linkWarning)}</small>}
       {sitePicker && optionalPagePicker ? (
         <details className="advanced-field">
           <ContentGroupSummary chevron>{t('选择站内页面')}</ContentGroupSummary>

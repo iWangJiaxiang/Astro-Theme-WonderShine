@@ -4,6 +4,9 @@
 }
 .shared-modal.cover-dialog {
   width: 1100px;
+  /* Opening layer properties must not move the canvas under the pointer. */
+  height: min(1000px, var(--studio-overlay-height));
+  scrollbar-gutter: stable;
   --cover-pad: clamp(14px, 2vw, 24px);
   padding-top: 0;
 }
@@ -97,6 +100,16 @@
   gap: 6px;
 }
 .cover-tools { margin-bottom: 10px; }
+.cover-resume:empty { display: none; }
+.cover-resume > .notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cover-resume > .notice > span { flex: 1 1 12rem; }
 .cover-tools > :last-child { margin-left: auto; }
 .cover-tabs {
   padding: 4px;

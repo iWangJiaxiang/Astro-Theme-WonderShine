@@ -22,7 +22,7 @@ export async function workspaceStatus(
   catch (error) { if (!missingFile(error)) throw error; }
   return {
     branch, head, remoteHead, ahead, behind, diverged: ahead > 0 && behind > 0, lastSync,
-    canUncommit: true, canDiscard: true, canSync, canMerge: true,
+    canUncommit: true, canDiscard: true, canSync, canMerge: true, canResolveMerge: canSync,
     changes: rows.length, dirty: rows.length > 0,
     managedChanges: rows.map(([path]) => path).filter(managed),
   };

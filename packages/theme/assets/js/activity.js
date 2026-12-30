@@ -8,7 +8,7 @@ if (typeof document !== 'undefined') {
   const initialize = () => {
     overflowObserver?.disconnect();
     const body = document.getElementById('body-wrap');
-    if (body?.dataset.language) document.documentElement.lang = body.dataset.language;
+    if (body?.dataset.language) document.documentElement.lang = document.body.dataset.displayLanguage || body.dataset.language;
     document.querySelectorAll('[data-copy-thread]').forEach(button => {
       if (!window.btf?.copyText) return;
       button.hidden = false;

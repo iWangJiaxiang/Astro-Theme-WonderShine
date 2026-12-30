@@ -3,11 +3,11 @@
     line-height: 1.38;
     margin: .3rem 0;
     text-align: justify;
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--profile-text);
 }
 
 #aside-content div.card-widget.card-info > div > div.card-info-avatar.is-center > div.author-info__description b {
-    color: var(--wjx-white);
+    color: var(--profile-text);
 }
 
 /* 作者卡片描述2 */
@@ -31,9 +31,9 @@
 
 .card-widget.card-info .banner-button-group .banner-button {
     padding: 8px 12px;
-    background: var(--wjx-white-op);
+    background: var(--profile-control);
     border-radius: 12px;
-    color: var(--wjx-white);
+    color: var(--profile-text);
     display: flex;
     align-items: center;
     z-index: 1;
@@ -53,6 +53,9 @@
 
 /* 作者卡片背景 */
 #aside-content .card-widget.card-info {
+    --profile-text: var(--profile-light-text);
+    --profile-shade: var(--profile-light-shade);
+    --profile-control: color-mix(in srgb, var(--profile-shade) 22%, transparent);
     position: relative;
     margin-top: 0;
     border: none;
@@ -61,8 +64,41 @@
     transition: 0.3s;
 }
 
+[data-theme=dark] #aside-content .card-widget.card-info {
+    --profile-text: var(--profile-dark-text);
+    --profile-shade: var(--profile-dark-shade);
+}
+
+/* A post cover can replace the site accent after the page is displayed. */
+@supports (color: contrast-color(white)) {
+    html[data-theme] #aside-content .card-widget.card-info {
+        --profile-text: contrast-color(var(--wjx-main));
+        --profile-shade: contrast-color(var(--profile-text));
+    }
+}
+@supports not (color: contrast-color(white)) {
+    #aside-content .card-widget.card-info {
+        --wjx-main: var(--wjx-theme);
+    }
+}
+
+#aside-content .card-info .card-content[style] {
+    --profile-text: #fff;
+    --profile-shade: #000;
+    --profile-control: rgba(0, 0, 0, .25);
+    box-shadow: inset 0 0 0 100vmax rgba(0, 0, 0, .6);
+}
+
+#aside-content .card-info .card-info-social-icons a:is(:hover, :focus-visible) i {
+    background: var(--profile-text);
+    color: var(--profile-shade);
+    transform: scale(1.1);
+}
+
 #aside-content .card-widget.card-info::before {
-    background: linear-gradient(-25deg, var(--wjx-main), var(--wjx-main-op-deep), var(--wjx-main), var(--wjx-main-op-deep));
+    --profile-gradient: color-mix(in srgb, var(--wjx-main) 88%, var(--profile-shade));
+    background: var(--wjx-main);
+    background-image: linear-gradient(-25deg, var(--wjx-main), var(--profile-gradient), var(--wjx-main), var(--profile-gradient));
     background-size: 400%;
     position: absolute;
     width: 100%;
@@ -146,8 +182,8 @@
     font-family: inherit;
     text-align: center;
     width: fit-content;
-    color: var(--wjx-white);
-    background: var(--wjx-white-op);
+    color: var(--profile-text);
+    background: var(--profile-control);
     font-size: 12px;
     margin-right: auto;
     padding: 2px 8px;
@@ -164,7 +200,7 @@
 button#author-info__sayhi { cursor: pointer; }
 
 button#author-info__sayhi:is(:hover, :focus-visible) {
-    background: var(--wjx-white);
-    color: var(--wjx-main);
+    background: var(--profile-text);
+    color: var(--profile-shade);
     transform: scale(1.1)
 }

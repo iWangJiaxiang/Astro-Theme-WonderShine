@@ -57,7 +57,7 @@
 .save-mode-menu button:disabled { opacity: .45; cursor: default; }
 .save-mode-menu small { font-size: 10px; }
 .save-mode-menu .save-mode-default { margin-top: 5px; border-top: 1px solid var(--studio-line); border-radius: 0 0 var(--control-radius) var(--control-radius); font-size: 12px; justify-content: center; }
-.save-mode-menu p { margin: 6px; font-size: 12px; }
+.save-mode-menu p { max-width: 36ch; margin: 6px; font-size: 12px; line-height: 1.5; }
 .saved-branch { display: block; font-family: ui-monospace, monospace; overflow-wrap: anywhere; font-size: 11px; margin: 6px 0; color: var(--studio-muted); }
 
 .media-workspace.has-directory-tree {
@@ -461,6 +461,79 @@
 .media-url-import input {
   min-width: 0;
   width: 100%;
+}
+
+.draft-comparison,
+.draft-comparison textarea {
+  width: 100%;
+  min-width: 0;
+}
+
+.draft-field-difference {
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+
+.draft-field-difference dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 12px;
+  margin: 6px 0;
+}
+
+.draft-field-difference dt {
+  color: var(--studio-muted);
+  font-size: var(--studio-caption);
+}
+
+.draft-field-difference dd {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.draft-comparison pre {
+  max-height: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.browser-draft > span,
+.media-cleanup .media-rejected li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.media-cleanup .media-rejected,
+.media-removals {
+  padding: 12px;
+  border: 1px solid var(--studio-line);
+  border-radius: var(--control-radius);
+}
+
+.media-removals {
+  max-height: 14rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.media-removals section {
+  margin-top: 12px;
+}
+
+.media-removals :is(p, ul) {
+  margin-block: 4px;
+}
+
+.media-rejected summary,
+.media-removals summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.media-rejected li + li {
+  margin-top: 8px;
 }
 
 .media-dialog .media-url-import > button.ws-action,
@@ -892,8 +965,15 @@
   background: var(--studio-choice-ink);
 }
 
+.studio-prompt .prompt-paths {
+  margin: 0;
+  padding-inline-start: 20px;
+  max-height: 30dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
 .media-name,
-.media-pending[title],
 .media-details h2 {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -972,8 +1052,13 @@ dialog.media-details {
   padding: 12px 16px;
 }
 
+.media-dialog .media-alt-text {
+  margin: 6px 16px 10px;
+}
 .media-dialog .selection-footer > .media-pending {
   min-width: 0;
+  max-height: 4.5em;
+  overflow: auto;
   flex: 1 1 0%;
   overflow-wrap: anywhere;
   font-size: 13px;
@@ -1033,8 +1118,21 @@ dialog.media-details {
   object-fit: contain;
 }
 
+.media-original-size {
+  max-height: min(420px, 50dvh);
+  overflow: auto;
+}
+
+.media-original-size img {
+  width: auto;
+  max-width: none;
+  max-height: none;
+  margin-inline: auto;
+}
+
 .media-details-meta {
   min-width: 0;
+  overflow-wrap: anywhere;
   padding: 16px;
 }
 

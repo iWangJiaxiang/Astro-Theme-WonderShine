@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Notifications } from './notifications';
-import { subscribeConnection } from './api';
+import { subscribeConnection, subscribeWrites, workspaceWrite } from './api';
 import type { Message } from './i18n';
 import { api, ApiError, apiTransportGeneration, errorMessage, identityEpoch } from './api';
 import {
@@ -26,6 +26,10 @@ export function useMediaState() {
 export function setUploading(uploading: boolean) {
   media.uploading = uploading;
   changes.publish();
+  if (!uploading && rescanAfterUpload) {
+    rescanAfterUpload = false;
+    void loadMedia(true);
+  }
 }
 export function invalidateMediaImages() {
   media.version++;
@@ -33,6 +37,27 @@ export function invalidateMediaImages() {
 }
 let request: { done: Promise<void>; uploads: Map<string, MediaItem> } | undefined;
 let loadedAt = 0;
+let rescanAfterUpload = false;
+
+// Other tabs may still have an open picker or a cached listing. Send no paths or account data.
+if (typeof window !== 'undefined' && typeof window.BroadcastChannel === 'function') {
+  const channel = new BroadcastChannel('studio-media');
+  const unsubscribe = subscribeWrites(() => {
+    if (workspaceWrite && /^\/media\/(upload|import|manage|optimize|delete)$/.test(workspaceWrite.path)) {
+      channel.postMessage('changed');
+    }
+  });
+  channel.onmessage = ({ data }) => {
+    if (data !== 'changed' || (!loadedAt && !request && !media.uploading)) return;
+    invalidateMediaListing();
+    if (media.uploading) rescanAfterUpload = true;
+    else void loadMedia(true);
+  };
+  import.meta.hot?.dispose(() => {
+    unsubscribe();
+    channel.close();
+  });
+}
 function withUploads(listing: MediaListing, uploads: ReadonlyMap<string, MediaItem>): MediaListing {
   if (!uploads.size) return listing;
   const items = listing.items.filter((item) => !uploads.has(item.path));
@@ -83,19 +108,27 @@ let preview: (() => Promise<MediaListing | null>) | undefined;
 export function setMediaPreviewLoader(load?: () => Promise<MediaListing | null>) {
   preview = load;
 }
-export function invalidateMediaListing() {
+export function invalidateMediaListing(removed?: ReadonlySet<string>) {
   request = undefined;
   loadedAt = 0;
   media.loading = false;
+  if (removed?.size) {
+    // Avoid requesting deleted thumbnails while the updated listing is loading.
+    media.listing = {
+      ...media.listing,
+      items: media.listing.items.filter(item => !removed.has(item.path)),
+    };
+  }
   changes.publish();
 }
-subscribeWorkspaceChanged(invalidateMediaListing);
+subscribeWorkspaceChanged(() => invalidateMediaListing());
 let identity = identityEpoch.value,
   transport = apiTransportGeneration.value;
 subscribeConnection(() => {
   if (identity === identityEpoch.value && transport === apiTransportGeneration.value) return;
   identity = identityEpoch.value;
   transport = apiTransportGeneration.value;
+  rescanAfterUpload = false;
   invalidateMediaListing();
   media.listing = { items: [], truncated: false };
   media.error = '';

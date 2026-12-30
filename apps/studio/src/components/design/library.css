@@ -93,6 +93,14 @@
   outline: var(--studio-focus-ring);
   outline-offset: 2px;
 }
+@media (max-width: 359px) {
+  .list-card .library-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .list-card .library-filters button:first-child {
+    grid-column: 1 / -1;
+  }
+}
 .list-card .library-filters svg {
   flex-shrink: 0;
   color: var(--status-ink, var(--studio-muted));
@@ -233,6 +241,10 @@
 .list-card .list-metadata small {
   font-size: var(--studio-caption);
   line-height: 1.5;
+}
+.list-card .translation-versions {
+  display: block;
+  overflow-wrap: anywhere;
 }
 .list-card .tags {
   gap: 4px;
@@ -401,10 +413,7 @@
   .list-card .content-title strong {
     font-size: var(--studio-body);
     line-height: 1.4;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    min-width: 0;
   }
   /* The date can stay beside the status even when the row has tags. */
   .list-card .list-metadata { display: contents; }

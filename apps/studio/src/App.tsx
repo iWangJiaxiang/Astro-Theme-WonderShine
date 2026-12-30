@@ -40,6 +40,7 @@ import {
 } from './components';
 import {
   deploymentSection,
+  hasLocalPreview,
   menuRoot,
   navigation,
   primaryNavigation,
@@ -60,8 +61,9 @@ import { installNavigationSwipe } from './navigation-swipe';
 import { navigationPosition } from './navigation-position';
 import { PageSections } from './page-sections';
 import { media, useMediaState } from './media-store';
-import { subscribeWorkspaceChanged } from './workspace-events';
-import { locale, t, type Message } from './i18n';
+import { notifyWorkspaceChanged, subscribeWorkspaceChanged } from './workspace-events';
+import { languageName, locale, t, type Message } from './i18n';
+import { publicationDateLabel } from '../shared/form-fields';
 import { useApiState, subscribeSession, subscribeChallenge, authenticationEpoch } from './api';
 import { subscribeLocale, useTranslation } from './i18n';
 import type { Json, ArticleSummary, ContentLanguages } from '../shared/types';
@@ -80,7 +82,7 @@ import {
   identityEpoch,
 } from './api';
 import { type PageBackAction } from './components/PageBackButton';
-import { newArticlePath } from './content-model';
+import { contentLabel, newArticlePath } from './content-model';
 import { collectionRoot, isLibraryItem, isSection } from '../shared/library';
 type Props = {
   workspaceSwitcher?: boolean;
@@ -122,8 +124,10 @@ function App(props: Props) {
     save?: () => Promise<boolean>;
     finishLocalDraft?: (discard: boolean) => Promise<boolean>;
     keepBrowserDraft?: () => Promise<boolean>;
+    downloadCurrentDraft?: () => void;
     correctDate?: () => void;
     hasUnsavedSettings?: () => boolean;
+    hasBrowserBackup?: () => boolean;
     unsavedPageSection?: () => string;
     forget?: () => void;
     refresh?: () => void;
@@ -158,8 +162,9 @@ function App(props: Props) {
         const focused = window.document.activeElement;
         // An in-flight mutation may disable its trigger and move focus to body.
         const underlying = [...window.document.querySelectorAll<HTMLDialogElement>('dialog:modal')].at(-1);
-        reauthenticationFocus.current =
-          focused instanceof HTMLElement && focused !== window.document.body ? focused : underlying || null;
+        reauthenticationFocus.current = focused instanceof HTMLElement && focused !== window.document.body
+          ? focused
+          : underlying || window.document.querySelector<HTMLElement>('#studio-main');
       }),
     [],
   );
@@ -287,6 +292,38 @@ function App(props: Props) {
   }
   const draftPaths = !document && ['home', 'article', 'page', 'collection'].includes(view)
     ? browserDraftPaths() : undefined;
+  // Unwritten articles have no row on the server. Offer their original
+  // language-specific editor so the user can inspect the backup before restoring it.
+  function newArticleBackups() {
+    const languages = data?.contentLanguages;
+    const identity = session.value?.identity;
+    if (!savingReady || !identity || !languages || !draftPaths?.size) return null;
+    const owner = documentOwner(identity);
+    return languages.languages.map(language => {
+      const { path } = translationLocation(newArticlePath, language, languages);
+      if (!draftPaths.has(path)) return null;
+      let title = '';
+      let savedAt = '';
+      try {
+        const draft = JSON.parse(localStorage.getItem('studio-draft:' + owner + ':' + path) || 'null');
+        if (!draft) return null;
+        title = contentLabel(draft.body || '', draft.values?.title);
+        if (typeof draft.savedAt === 'string') savedAt = draft.savedAt;
+      } catch {
+        // Keep the editor reachable even if the preview is unreadable.
+      }
+      return (
+        <div key={path} className="notice row browser-draft">
+          <span>
+            <strong dir="auto">{title || t('未命名内容')}</strong>{' '}
+            {languageName(language)}{' '}
+            {savedAt && <time dateTime={savedAt}>{publicationDateLabel(savedAt, locale.value, languages.timezone)}</time>}
+          </span>
+          <Action tone="quiet" onClick={() => open(path, { draft: true })}>{t('查看新文章备份')}</Action>
+        </div>
+      );
+    });
+  }
   function recentDashboardArticles() {
     const rows = dashboardArticlesForLanguage(
       dashboardRows,
@@ -295,9 +332,14 @@ function App(props: Props) {
     );
     const timestamp = (item: ArticleSummary) => Date.parse(item.updated || item.date) || 0;
     const backupPriority = (item: ArticleSummary) => draftPaths?.has(item.path) ? 1 : 0;
-    return rows
-      .sort((first, second) => backupPriority(second) - backupPriority(first) || timestamp(second) - timestamp(first))
-      .slice(0, 5);
+    const newest = (first: ArticleSummary, second: ArticleSummary) =>
+      backupPriority(second) - backupPriority(first) || timestamp(second) - timestamp(first);
+    const primary = new Set(rows.map(item => item.path));
+    const otherDrafts = dashboardRows.filter(item =>
+      item.kind === 'article' && isLibraryItem(item) && !primary.has(item.path) &&
+      (item.draft || draftPaths?.has(item.path)),
+    );
+    return { recent: rows.sort(newest).slice(0, 5), otherDrafts: otherDrafts.sort(newest).slice(0, 5) };
   }
   function countContent(kind: string) {
     return dashboardRows.filter(
@@ -456,7 +498,8 @@ function App(props: Props) {
   }
   async function reloadWorkspace() {
     if (loadingSite || loadingArticles) return;
-    await refreshWorkspace();
+    // Reconnect the open panel as well as the dashboard, without replaying writes.
+    await notifyWorkspaceChanged();
   }
   const workspaceChanged = useEffectEvent(() => {
     if (!session.value) return;
@@ -537,6 +580,20 @@ function App(props: Props) {
   useEffect(() => {
     void checkSession();
   }, []);
+  const logoutChannel = useRef<BroadcastChannel | null>(null);
+  useEffect(() => {
+    if (props.workspaceSwitcher || typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel('wondershine-studio-logout');
+    logoutChannel.current = channel;
+    channel.onmessage = event => {
+      // Keep the mounted editor and its unsaved changes behind the sign-in screen.
+      if (event.data === 'logout' && session.value) reauthentication.value = true;
+    };
+    return () => {
+      channel.close();
+      logoutChannel.current = null;
+    };
+  }, [props.workspaceSwitcher]);
   const pendingWrites = pendingMutations.value;
   useLayoutEffect(() => {
     if (!pendingWrites && !libraryBusy && !editorView?.isBusy?.()) {
@@ -544,12 +601,14 @@ function App(props: Props) {
     }
   }, [pendingWrites, libraryBusy, editorView, showPrompt]);
   function canLeaveNow() {
-    if (pendingMutations.value || libraryBusy || editorRef.current?.isBusy?.()) {
-      showPrompt({ title: t('正在保存或生成译文，请稍候。'), dismissWhenIdle: true });
-      return false;
-    }
     if (media.uploading) {
       showPrompt({ title: t('图片正在上传，请完成后再离开。') });
+      return false;
+    }
+    if (pendingMutations.value || libraryBusy || editorRef.current?.isBusy?.()) {
+      const title = view === 'photo-optimize' ? t('正在处理照片，请完成后再离开。') :
+        view === 'media-cleanup' ? t('正在核对或清理图片，请稍候。') : t('正在处理，请稍候…');
+      showPrompt({ title, dismissWhenIdle: true });
       return false;
     }
     return true;
@@ -562,20 +621,27 @@ function App(props: Props) {
       return;
     }
     const currentEditor = editorRef.current;
-    confirmLeave(() => {
+    function resumeNavigation() {
       const activeEditor = editorRef.current;
       const sameDocument = currentEditor?.editorId && currentEditor.editorId === activeEditor?.editorId;
       if (activeEditor !== currentEditor && !sameDocument) return;
       if (canLeaveNow()) continueNavigation();
-    }, currentEditor?.unsavedPageSection?.());
+    }
+    if (view === 'appearance' || view === 'native-ai') {
+      showPrompt({
+        title: t('AI 接口设置尚未保存'),
+        message: t('离开会丢失本次修改，已保存的接口设置不变。未保存的输入不会进入文稿备份。'),
+        action: t('放弃修改并离开'),
+        destructive: true,
+        onConfirm: resumeNavigation,
+      });
+      return;
+    }
+    confirmLeave(resumeNavigation, currentEditor?.unsavedPageSection?.(),
+      !document ? currentEditor?.hasBrowserBackup : undefined);
   }
   const [viewportPosition] = useState(navigationPosition);
   const firstGuideReady = createdSite && !checking && !!data;
-  useLayoutEffect(() => {
-    // Web and native setup enter the guide without going through navigate().
-    // Wait for the site's save scope so the focused heading survives the remount.
-    if (firstGuideReady) viewportPosition.enter(positionKey('help', null));
-  }, [firstGuideReady, viewportPosition]);
   const [pageSections, setPageSections] = useState(() => new Map<string, string>());
   type Destination = {
     view: string;
@@ -587,23 +653,26 @@ function App(props: Props) {
     } | null;
   };
   const previous = useRef<Destination[]>([]);
-  useLayoutEffect(
-    () =>
-      subscribeSession(() => {
-        viewportPosition.clear();
-        previous.current = [];
-        setPageSections(new Map());
-        setMoreMenu(menuRoot);
-      }),
-    [],
-  );
+  useLayoutEffect(() => {
+    // Renewing credentials for this same workspace keeps the path back to the original task.
+    viewportPosition.clear();
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    previous.current = [];
+    setPageSections(new Map());
+    setMoreMenu(menuRoot);
+  }, [identityEpoch.value, apiTransportGeneration.value, saveContext.value.scope, viewportPosition]);
+  useLayoutEffect(() => {
+    // Web and native setup enter the guide without going through navigate().
+    // Wait for the site's save scope so the focused heading survives the remount.
+    if (firstGuideReady) viewportPosition.enter(positionKey('help', null));
+  }, [firstGuideReady, viewportPosition]);
   const canSwipeBack = () => !!backAction;
-  function rememberDestination(nextKey: string, openingMenu = false) {
+  function rememberDestination(nextKey: string, preserveOrigin = false) {
     const key = positionKey();
     viewportPosition.remember(key);
     if (key === nextKey) return;
     const last = previous.current.at(-1);
-    if (!openingMenu && last && positionKey(last.view, last.doc) === nextKey) {
+    if (!preserveOrigin && last && positionKey(last.view, last.doc) === nextKey) {
       previous.current.pop();
       setPageSections(last.sections ?? new Map());
       return;
@@ -628,6 +697,11 @@ function App(props: Props) {
   function pageName(destination: Destination) {
     if (destination.doc) {
       if (destination.doc.mode === 'detail') return t('动态详情');
+      const path = destination.doc.path;
+      if (document && path !== document.path && translationGroup(path) === translationGroup(document.path)) {
+        const original = articles.find(item => item.path === path);
+        if (original?.lang) return languageName(original.lang);
+      }
       return t(destination.doc.path.startsWith('content/threads/') ? '编辑动态' : '编辑内容');
     }
     if (destination.folderTitle) return destination.folderTitle;
@@ -682,10 +756,19 @@ function App(props: Props) {
   })();
   const headerBackAction = (() => {
     const source = previous.current.at(-1);
-    if (view === 'more' && source && (source.doc || !tabs.some(tab => tab.id === source.view))) return backAction;
+    // A task opened from the guide or an editor still needs a way back,
+    // even when its destination also has a tab in the bottom bar.
+    if (source && (source.doc || !tabs.some(tab => tab.id === source.view))) return backAction;
     if (!localBack && !insideMore && !document && tabs.some((tab) => tab.id === view)) return null;
     return backAction;
   })();
+  function refreshPageList(target: string) {
+    // Library composers refresh their own rows. The preview picker and the
+    // dashboard both use the list owned by the shell.
+    if (target === 'home' || (target === 'help' && hasLocalPreview(data?.mode, props.blogFolder))) {
+      void loadArticles();
+    }
+  }
   function restoreParent(destination: Destination) {
     viewportPosition.remember(positionKey());
     const last = previous.current.at(-1);
@@ -696,7 +779,7 @@ function App(props: Props) {
     setView(destination.view);
     dirty.current = false;
     viewportPosition.enter(positionKey(destination.view, destination.doc), true);
-    if (!destination.doc && destination.view === 'home') void loadArticles();
+    if (!destination.doc) refreshPageList(destination.view);
   }
   const handleBack = useEffectEvent(() => {
     if (reauthentication.value) return true;
@@ -711,16 +794,15 @@ function App(props: Props) {
     return !canLeaveNow();
   });
   const swipeEnabled = useEffectEvent(() => !!session.value && !reauthentication.value && mobileNavigation);
-  // Keep a single browser step between the library and its editor. The existing return
-  // action owns prompts, overlays, focus and scroll. Never put paths or drafts in history.
+  // Mirror Studio's page stack. Only the depth and a session marker go into
+  // browser history. Paths, sections and unsaved drafts stay inside Studio.
   const browserEntry = useRef({
     id: 0,
-    active: false,
-    forward: null as Destination['doc'],
+    depth: 0,
+    destinations: new Map<number, Destination>(),
     scope: '',
   });
   const [browserStep, setBrowserStep] = useState(0);
-  const inDocument = !!document;
   // Studio restores the destination after confirmation. Browser restoration
   // would scroll the still-open editor to the previous list before the user decides.
   useLayoutEffect(() => {
@@ -732,31 +814,64 @@ function App(props: Props) {
   useLayoutEffect(() => {
     if ('__TAURI_INTERNALS__' in window || window.top !== window) return;
     const entry = browserEntry.current;
-    if (inDocument && !entry.active) {
-      entry.id = Date.now();
-      entry.active = true;
-      entry.forward = null;
-      entry.scope = saveContext.value.scope;
-      history.pushState({ studioDocument: entry.id }, '');
-    } else if (!inDocument && entry.active) {
-      entry.active = false;
-      if (history.state?.studioDocument === entry.id) history.back();
+    if (!session.value || !saveContext.value.scope) {
+      entry.destinations.clear();
+      entry.scope = '';
+      return;
     }
-  }, [inDocument, browserStep]);
+    if (entry.scope !== saveContext.value.scope) {
+      entry.id = Date.now();
+      entry.scope = saveContext.value.scope;
+      entry.depth = 0;
+      entry.destinations.clear();
+    }
+    // A newly initialized site can enter the guide directly without a dashboard entry.
+    const origin = previous.current[0];
+    const startsAtHome = origin ? origin.view === 'home' && !origin.doc : view === 'home' && !document;
+    const depth = previous.current.length + (startsAtHome ? 0 : 1);
+    // Remember the mounted page, including after a leave prompt was cancelled.
+    // Forward can reopen an existing file, but must never recreate a new draft.
+    if (document?.initial) entry.destinations.delete(depth);
+    else {
+      entry.destinations.set(depth, {
+        view,
+        sections: pageSections,
+        doc: document ? { path: document.path, mode: document.mode } : null,
+      });
+    }
+    if (depth === entry.depth) return;
+    if (depth < entry.depth) {
+      const distance = depth - entry.depth;
+      entry.depth = depth;
+      history.go(distance);
+      return;
+    }
+    while (entry.depth < depth) {
+      entry.depth++;
+      history.pushState({ studioSession: entry.id, depth: entry.depth }, '');
+    }
+  }, [view, document?.path, document?.mode, document?.initial, pageSections, session.value, saveContext.value.scope, browserStep]);
   const browserReturn = useEffectEvent((event: PopStateEvent) => {
     const entry = browserEntry.current;
     if (!entry.id || !session.value || entry.scope !== saveContext.value.scope) return;
-    if (entry.active && document && event.state?.studioDocument !== entry.id) {
-      entry.active = false;
-      entry.forward = document.initial ? null : { path: document.path, mode: document.mode };
+    const depth = event.state?.studioSession === entry.id ? event.state.depth : 0;
+    if (depth === entry.depth) return;
+    if (depth < entry.depth) {
+      entry.depth = depth;
       window.dispatchEvent(new Event(mobileBackEvent, { cancelable: true }));
-      // Closing a dialog or cancelling a return leaves the document open. Re-arm its step.
+      // A prompt or overlay can consume Back without leaving the current page.
       setBrowserStep(step => step + 1);
-    } else if (!entry.active && !document && event.state?.studioDocument === entry.id &&
-        entry.forward && !dirty.current && !activeOverlay() && !reauthentication.value) {
-      entry.active = true;
-      openDocument(entry.forward.path, entry.forward.mode);
+      return;
     }
+    const next = entry.destinations.get(depth);
+    if (!next || dirty.current || activeOverlay() || reauthentication.value || !canLeaveNow()) {
+      history.go(entry.depth - depth);
+      return;
+    }
+    entry.depth = depth;
+    if (next.doc) openDocument(next.doc.path, next.doc.mode);
+    else navigate(next.view);
+    if (next.sections) setPageSections(next.sections);
   });
   useEffect(() => {
     window.addEventListener('popstate', browserReturn);
@@ -794,6 +909,7 @@ function App(props: Props) {
       <div className={more ? 'more-groups' : 'sidebar-navigation'}>
         <StudioMenu
           current={view}
+          localPreview={hasLocalPreview(data?.mode, props.blogFolder)}
           groups={studioMenuGroups(data)}
           more={more ? { position: moreMenu, onChange: setMoreMenu } : undefined}
           onNavigate={(destination, section) => navigate(destination, false, '', section)}
@@ -837,13 +953,24 @@ function App(props: Props) {
   }
   const [createOnEntry, setCreateOnEntry] = useState(false);
   const settingsFocus = useRef('');
+  function navigateFromGuide(id: string, field = '') {
+    if (id === 'navigation') {
+      navigate(id, false, field, { key: 'settings:navigation', id: '顶部导航', label: '顶部导航', defaultLanguage: true });
+      return;
+    }
+    if (id === 'site' || id === 'activity') {
+      const title = id === 'site' ? '基本信息' : '首页动态';
+      navigate(id, false, field, { key: 'settings:' + id, id: title, label: title, defaultLanguage: true });
+    } else navigate(id, false, '', id === 'help' ? deploymentSection : undefined);
+  }
   function navigate(next: string, create = false, field = '', section?: MenuSection) {
     if (next === view && document?.mode === 'edit' && !create && !field && !section) {
       requestPageReturn({ view, doc: null });
       return;
     }
     // A search within the current form can change sections without discarding edits.
-    const switchesForm = section?.key.startsWith('template:') && (pageSections.get(section.key) ?? view) !== section.id;
+    const switchesForm = (section?.defaultLanguage && pageSections.get('settings-language') !== 'default') ||
+      (section?.key.startsWith('template:') && pageSections.get(section.key) !== section.id);
     if (next === view && !document && !switchesForm && !create && !field && (section || dirty.current)) {
       if (section) setPageSections(new Map(pageSections).set(section.key, section.id));
       viewportPosition.enter(positionKey(next, null), false);
@@ -859,13 +986,17 @@ function App(props: Props) {
         (next === 'more' && !openingMenu && previous.current.at(-1)?.view === 'more');
       if (next === 'more' && !returning) setMoreMenu(menuRoot);
       rememberDestination(positionKey(next, null), openingMenu);
-      if (section) setPageSections(new Map([[section.key, section.id]]));
+      if (section) {
+        const selected = new Map([[section.key, section.id]]);
+        if (section.defaultLanguage) selected.set('settings-language', 'default');
+        setPageSections(selected);
+      }
       if (next === 'home') previous.current = [];
       setDocument(null);
       dirty.current = false;
       setView(next);
       viewportPosition.enter(positionKey(next, null), returning);
-      if (next === 'home') void loadArticles();
+      refreshPageList(next);
     }
     if (document?.mode === 'edit' && !create && !field && !section) {
       requestPageReturn({ view: next, doc: null }, enterView);
@@ -883,7 +1014,13 @@ function App(props: Props) {
     leave(() => {
       const nextView = view === 'home' || view === 'help' ? 'article' : view;
       const destination = positionKey(nextView, { path, mode });
-      rememberDestination(destination);
+      // Opening a file for a merge review starts a new edit. Even if this
+      // file was just saved, Back must return to the pending sync.
+      rememberDestination(destination, view === 'workspace' && !document);
+      if (view === 'page' && document && !initial && pageSections.get('page') === 'settings' &&
+          translationGroup(path) === translationGroup(document.path)) {
+        setPageSections(new Map(pageSections));
+      }
       setDocument({ path, initial, initialBody, mode });
       dirty.current = false;
       setView(nextView);
@@ -900,6 +1037,7 @@ function App(props: Props) {
     openDocument(path, 'edit', initial, initialBody);
   }
   function saved(path: string) {
+    listMemory.rememberSave(path);
     if (document && (document.path === path || document.initial)) {
       // Establish the real path without remounting the editor during a save.
       setDocument({
@@ -941,11 +1079,16 @@ function App(props: Props) {
     }
     void loadArticles();
   }
-  const [returnDialogParent, setReturnDialogParent] = useState<(Destination & { enterView?: () => void }) | null>(null);
+  type ReturnPrompt = Destination & { enterView?: () => void; downloadRequested?: boolean };
+  const [returnDialogParent, setReturnDialogParent] = useState<ReturnPrompt | null>(null);
   const backupLabel = returnDialogParent?.enterView ? '备份到此浏览器并离开' : '备份到此浏览器并返回';
   function editorReturnMessage() {
     if (!returnDialogParent) return '';
     if (editorView?.correctDate) return t('请先补全日期或时间，才能保存或备份这次修改。');
+    if (editorView?.downloadCurrentDraft) {
+      return t('本机已有另一份备份，这次修改没有备份。请先下载当前编辑稿并核对文件。放弃修改后，这次输入将丢失。');
+    }
+    if (returnDialogParent.view === 'sign-out') return t('退出登录前，要如何处理这次修改？');
     const page = pageName(returnDialogParent);
     if (returnDialogParent.enterView) return t('前往「{page}」前，要如何处理这次修改？', { page });
     if (editorView?.unsavedPageSection?.()) return t('返回「{page}」前，要保存「正文与属性」的修改吗？', { page });
@@ -989,7 +1132,7 @@ function App(props: Props) {
     setReturnDialogParent(null);
   }, [session.value, document?.path, document?.mode]);
   function logout() {
-    leave(endSession);
+    requestPageReturn({ view: 'sign-out', doc: null }, endSession);
   }
 
   async function endSession() {
@@ -997,6 +1140,7 @@ function App(props: Props) {
     try {
       await api('/auth/logout', 'POST');
       if (session.value === previousSession) {
+        logoutChannel.current?.postMessage('logout');
         reauthentication.value = false;
         session.value = null;
       }
@@ -1034,6 +1178,8 @@ function App(props: Props) {
     : ['thread', 'media', 'media-cleanup', 'photo-optimize', 'cover-generator'].includes(view);
   const needsWorkspace = Boolean(document) || !['home', 'more', 'help', 'appearance'].includes(view);
   const waitingForOwner = (!sameIdentity && needsWorkspace) || (!savingReady && readsDrafts);
+  const workspaceConnectionError = view === 'workspace' && !document && !waitingForOwner
+    && typeof error === 'object' && error.diagnostic?.status === 408 ? error : '';
   const mobileHome = mobileNavigation && view === 'home' && !document;
   const mobilePublish = mobileHome && data?.workspace && data.workspaceCanSync !== false;
   function refreshAction() {
@@ -1059,13 +1205,16 @@ function App(props: Props) {
     );
   }
   function workspaceActions() {
+    let connection = t('本地站点');
+    if (data?.workspace) connection = t('本地 Git 工作区');
+    else if (data?.mode === 'git') connection = t('远端 Git 仓库');
     return (
       <>
         {refreshAction()}
         {data ? (
-          <span className="connection">
-            <span className="status-dot" />
-            {data?.mode === 'git' ? t('Git 仓库') : t('本地站点')}
+          <span className="connection" title={connection}>
+            <Icon name={data.mode === 'git' ? 'git' : 'folder'} size={14} />
+            {connection}
           </span>
         ) : null}
         {!mobilePublish && visitSite()}
@@ -1230,7 +1379,7 @@ function App(props: Props) {
                   }}
                 />
                 <main id="studio-main" tabIndex={-1} className="main-content">
-                  {error ? (
+                  {error && !workspaceConnectionError ? (
                     <ErrorNotice source="App" message={error}>
                       {' '}
                       <Action tone="quiet"
@@ -1268,6 +1417,7 @@ function App(props: Props) {
                             ref={attachEditor}
                             key={`edit:${document.editorKey ?? document.path}`}
                             path={document.path}
+                            initialLanguages={data?.contentLanguages}
                             initial={document.initial}
                             initialBody={document.initialBody}
                             onOpen={edit}
@@ -1288,7 +1438,8 @@ function App(props: Props) {
                             key={threadOwner}
                             identity={threadOwner}
                             deferComposer={hasGitDashboard || props.workspaceSwitcher}
-                            recent={recentDashboardArticles()}
+                            {...recentDashboardArticles()}
+                            newArticleBackups={newArticleBackups()}
                             draftPaths={draftPaths}
                             multilingual={(data?.contentLanguages?.languages.length ?? 0) > 1}
                             timeZone={data?.contentLanguages?.timezone}
@@ -1321,7 +1472,7 @@ function App(props: Props) {
                                   onNewArticle={() => open(newArticlePath, { draft: true })}
                                   mode={data.mode}
                                   workspace={data.workspace}
-                                  onNavigate={id => navigate(id, false, '', id === 'help' ? deploymentSection : undefined)}
+                                  onNavigate={navigateFromGuide}
                                 />
                               )
                             }
@@ -1353,6 +1504,7 @@ function App(props: Props) {
                         ) : contentKind ? (
                           <ContentLibrary
                             ref={setLibraryView}
+                            newArticleBackups={contentKind === 'article' && newArticleBackups()}
                             draftPaths={draftPaths}
                             key={view}
                             kind={contentKind}
@@ -1372,7 +1524,11 @@ function App(props: Props) {
                         ) : view === 'cover-generator' ? (
                           <CoverGenerator />
                         ) : view === 'media-cleanup' || view === 'photo-optimize' ? (
-                          <MediaCleanup optimize={view === 'photo-optimize'} key={JSON.stringify([view, identityEpoch.value, apiTransportGeneration.value])} />
+                          <MediaCleanup
+                            optimize={view === 'photo-optimize'}
+                            onBusyChange={setLibraryBusy}
+                            key={JSON.stringify([view, identityEpoch.value, apiTransportGeneration.value])}
+                          />
                         ) : view === 'media' ? (
                           <MediaLibrary
                             startUploading={createOnEntry}
@@ -1396,10 +1552,10 @@ function App(props: Props) {
                             onNewArticle={() => open(newArticlePath, { draft: true })}
                             mode={data?.mode}
                             workspace={data?.workspace}
-                            onNavigate={navigate}
+                            onNavigate={navigateFromGuide}
                           />
                         ) : view === 'workspace' ? (
-                          <WorkspacePanel />
+                          <WorkspacePanel onEditDocument={edit} connectionError={workspaceConnectionError} />
                         ) : view === 'appearance' || view === 'native-ai' ? (
                           <AppearanceSettings
                             ready={!!data}
@@ -1465,6 +1621,9 @@ function App(props: Props) {
           <div className="card modal">
             <h2 id="editor-return-title">{t('有未保存的更改')}</h2>
             <p>{editorReturnMessage()}</p>
+            {returnDialogParent.downloadRequested && (
+              <p role="status">{t('已请求下载。请在下载记录中核对文件，可在使用指南的文稿备份中试读 JSON 并复制正文。')}</p>
+            )}
             <div className="row">
               {editorView?.correctDate ? (
                 <Action tone="primary" type="button" className="primary" onClick={() => {
@@ -1473,7 +1632,7 @@ function App(props: Props) {
                 }}>
                   {t('补全日期或时间')}
                 </Action>
-              ) : (
+              ) : editorView?.finishLocalDraft && editorView.downloadCurrentDraft ? null : (
                 <Action tone="primary" type="button" className="primary" onClick={() => void finishEditorReturn('save')}>
                   {editorView?.finishLocalDraft
                     ? t(backupLabel)
@@ -1483,6 +1642,14 @@ function App(props: Props) {
               {editorView?.keepBrowserDraft && !editorView.correctDate && (
                 <Action type="button" onClick={() => void finishEditorReturn('backup')}>
                   {t(backupLabel)}
+                </Action>
+              )}
+              {editorView?.downloadCurrentDraft && !editorView.correctDate && (
+                <Action type="button" onClick={() => {
+                  editorView.downloadCurrentDraft?.();
+                  setReturnDialogParent({ ...returnDialogParent, downloadRequested: true });
+                }}>
+                  {t('下载当前编辑稿')}
                 </Action>
               )}
               <Action

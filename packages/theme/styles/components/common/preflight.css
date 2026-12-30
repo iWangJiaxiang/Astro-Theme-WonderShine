@@ -381,7 +381,7 @@ blockquote {
 }
 
 blockquote a {
-    word-break: break-all;
+    overflow-wrap: anywhere;
 }
 
 blockquote p {

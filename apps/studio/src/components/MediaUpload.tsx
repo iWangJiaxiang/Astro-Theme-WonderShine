@@ -1,4 +1,5 @@
 import { Action, SwitchField } from './design/Controls';
+import { useStudioPrompt } from './design/Prompt';
 import { privateJpeg } from '../photo-privacy';
 import Icon from './Icon';
 import { ErrorNotice } from './ErrorNotice';
@@ -8,6 +9,7 @@ import {
   equipmentImageExtensions,
   imageExtension,
   imageMime,
+  mediaFilenameError,
   isSafeMediaPath,
   MAX_UPLOAD_SIZE,
   mediaTypes,
@@ -40,19 +42,22 @@ type Props = {
   preferredDirectory?: string;
   selectedFile?: File;
   onCancel?(): void;
-  onUploaded?(item: MediaItem): void;
+  onUploaded?(item: MediaItem, altText?: string): void;
   onFeedback?(feedback: MediaUploadFeedback): void;
 };
 export default function MediaUpload(props: Props) {
   useMediaState();
   useApiState();
   const t = useTranslation();
+  const { prompt, showPrompt } = useStudioPrompt();
+  const [unconfirmed, setUnconfirmed] = useState<File[]>([]);
   const input = useRef<HTMLInputElement>(null),
     [directory, setDirectory] = useState('public/uploads'),
     [dragging, setDragging] = useState(false),
     [error, setError] = useState<Message>('');
   const [customFolder, setCustomFolder] = useState('');
   const selectedFile = props.selectedFile;
+  const [altText, setAltText] = useState('');
   const [preview, setPreview] = useState('');
   useLayoutEffect(() => {
     if (!selectedFile) return;
@@ -96,10 +101,12 @@ export default function MediaUpload(props: Props) {
   useLayoutEffect(() => {
     feedbackGeneration.current++;
     setCustomFolder('');
+    setUnconfirmed([]);
+    setResults([]);
     setImageURL('');
     setFilename('');
     setFeedback(emptyFeedback());
-  }, [identityEpoch.value, session.value]);
+  }, [identityEpoch.value, session.value, apiTransportGeneration.value]);
   function publishFeedback(snapshot: MediaUploadFeedback) {
     setFeedback(snapshot);
     props.onFeedback?.({
@@ -121,10 +128,11 @@ export default function MediaUpload(props: Props) {
   }
   const custom = publicAllowed && directory === 'custom';
   const target = custom ? customFolder.trim().replace(/\/+$/, '') : directory;
-  const invalidFolder = custom && (
-    !target.startsWith('public/') || !isSafeMediaPath(target) ||
-    target.split('/').some(part => ['node_modules', 'processed_images', 'dist'].includes(part))
-  );
+  useLayoutEffect(() => {
+    setUnconfirmed([]);
+  }, [target, props.documentPath, props.mode, selectedFile]);
+  const folderError = custom ? mediaFolderError(target, 'public', t) : '';
+  const invalidFolder = Boolean(folderError);
   const destination = destinations.find((choice) => choice.value === directory);
   const fixedDirectory = destinations.length === 1 && !publicAllowed;
   const showSaveNote = props.feedbackMode !== 'external' || !feedback.uploaded ||
@@ -172,6 +180,7 @@ export default function MediaUpload(props: Props) {
       });
     };
     setResults([]);
+    setUnconfirmed([]);
     setTotal(files.length);
     setCompleted(0);
     setUploading(true);
@@ -182,6 +191,10 @@ export default function MediaUpload(props: Props) {
         let outcome: 'uploaded' | 'failed' | undefined;
         try {
           let item: MediaItem;
+          if (file.name || !('url' in file)) {
+            const nameError = mediaFilenameError(file.name);
+            if (nameError) throw new Error(nameError);
+          }
           if ('url' in file) {
             item = await uploadMedia(target, file.name, { url: file.url, svgOnly: props.svgOnly });
             if (feedbackIsLive()) {
@@ -209,10 +222,13 @@ export default function MediaUpload(props: Props) {
             },
           ]);
           outcome = 'uploaded';
-          if (!disposed.current) props.onUploaded?.(item);
+          if (!disposed.current) props.onUploaded?.(item, selectedFile ? altText : undefined);
         } catch (reason) {
           if (!ownsBatch()) break;
           outcome = 'failed';
+          if (feedbackIsLive() && reason instanceof ApiError && reason.status === 408 && file instanceof File && !selectedFile) {
+            setUnconfirmed(previous => [...previous, file]);
+          }
           setResults((previous) => [
             ...previous,
             {
@@ -282,6 +298,18 @@ export default function MediaUpload(props: Props) {
       {destinations.length > 0 ? (
         <>
           <div className="upload-settings">
+            {selectedFile && (
+              <label className="field">
+                {t('图片说明（可选）')}
+                <input
+                  type="text"
+                  placeholder={t('描述图片内容，留空使用文件名')}
+                  disabled={media.uploading}
+                  value={altText}
+                  onChange={event => setAltText(event.target.value)}
+                />
+              </label>
+            )}
             {selectedFile ? (
               <figure className="image-insert-preview">
                 {preview && <img src={preview} alt="" />}
@@ -327,14 +355,15 @@ export default function MediaUpload(props: Props) {
               <input
                 type="text"
                 value={customFolder}
+                aria-invalid={invalidFolder}
                 placeholder="public/img/friends"
                 autoCapitalize="none"
                 spellCheck={false}
                 disabled={media.uploading}
                 onChange={event => setCustomFolder(event.currentTarget.value)}
               />
-              <small className="muted">
-                {t(invalidFolder ? '请输入 public/ 下的有效目录' : '保存图片时会自动创建目录。')}
+              <small className="muted" role="status">
+                {folderError || t('保存图片时会自动创建目录。')}
               </small>
             </label>
           )}
@@ -345,8 +374,12 @@ export default function MediaUpload(props: Props) {
                 : t('请选择保存位置')}
             </small>
           )}
-          <small className="muted">{t(props.mode === 'document' && target.startsWith('content/')
+          {props.mode === 'library' && props.preferredDirectory && !props.preferredDirectory.startsWith('public/') && (
+            <small className="muted">{t('媒体库只能上传到公共目录。文稿配图请在对应文稿中上传，设备图片请在装备清单中上传。')}</small>
+          )}
+          <small className="muted">{t(target.startsWith('content/')
             ? '上传会立即写入文稿目录。其他文稿可复制此图；如需共用同一文件，请选择公共图片。'
+            : props.mode === 'equipment' ? '上传会立即写入设备图片目录。'
             : '上传会立即写入仓库。public 中的图片即使未被引用也可能公开。')}</small>
           {!props.svgOnly && method === 'file' && (
             <SwitchField label={t('移除本地 JPEG 的定位和相机信息')}
@@ -368,7 +401,7 @@ export default function MediaUpload(props: Props) {
           )}
           <div className="upload-actions" hidden={!!selectedFile || method !== 'file'}>
             <p className="muted small">
-              {t('拖拽上传，每张最多 {limit} MB', {
+              {t('拖拽上传，每次最多 20 张，每张最多 {limit} MB', {
                 limit: maxFileSize / 1024 / 1024,
               })}
             </p>
@@ -456,7 +489,7 @@ export default function MediaUpload(props: Props) {
                       disabled={media.uploading}
                       className="text-button"
                       onClick={() => {
-                        result.item && props.onUploaded?.(result.item);
+                        result.item && props.onUploaded?.(result.item, selectedFile ? altText : undefined);
                       }}
                     >
                       {t('已上传：{name}', {
@@ -476,6 +509,21 @@ export default function MediaUpload(props: Props) {
               ))}
             </ul>
           ) : null}
+          {unconfirmed.length > 0 && !media.uploading && (
+            <Action
+              disabled={disabled}
+              onClick={() => showPrompt({
+                title: t('重试未确认的上传？'),
+                message: t('请先检查 {target}，如果文件已存在，重复上传会生成新的副本。', { target }),
+                paths: unconfirmed.map((file, index) => `${index + 1}. ${file.name}`),
+                action: t('确认重试'),
+                onConfirm: () => void upload(unconfirmed),
+              })}
+            >
+              {t('重试未确认的上传（{total}）', { total: unconfirmed.length })}
+            </Action>
+          )}
+          {prompt}
           {showSaveNote && (
             <p className="muted small upload-note">
               {t(selectedFile || props.mode === 'library' ? '上传即保存到仓库。' : '上传即保存到仓库，选用后请保存表单。')}
@@ -487,6 +535,18 @@ export default function MediaUpload(props: Props) {
       )}
     </section>
   );
+}
+
+export function mediaFolderError(path: string, root: string, t: ReturnType<typeof useTranslation>): string {
+  if (!path.startsWith(root + '/') || path === root + '/') {
+    return t('请输入包含 {root}/ 的完整子目录路径，例如 {root}/photos。', { root });
+  }
+  if (path.length > 1000) return t('目录路径过长，请缩短后重试。');
+  if (!isSafeMediaPath(path)) {
+    return t('请逐级填写目录名，用正斜杠分隔。不能以点开头或包含反斜杠、控制字符、#、?、%。');
+  }
+  const reserved = path.split('/').find(part => ['node_modules', 'processed_images', 'dist'].includes(part));
+  return reserved ? t('不能将图片保存在「{name}」目录中，请换一个名称。', { name: reserved }) : '';
 }
 
 export function uploadDestinations(mode: MediaMode, documentPath: string, t: ReturnType<typeof useTranslation>) {

@@ -9,7 +9,7 @@ import { CampaignFields, CampaignLinks } from './CampaignTools';
 import { ErrorNotice } from './ErrorNotice';
 import Modal from './Modal';
 
-export default function ArticlePromotion({ address }: { address: string }) {
+export default function ArticlePromotion({ address, language }: { address: string; language?: string }) {
   const t = useTranslation();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<Message>('');
@@ -45,7 +45,7 @@ export default function ArticlePromotion({ address }: { address: string }) {
               </ErrorNotice>
             ) : settings ? (
               <>
-                <CampaignLinks address={address} settings={settings} campaign={campaign} />
+                <CampaignLinks address={address} language={language} settings={settings} campaign={campaign} />
                 <fieldValidation.Provider value={{ errors: parameterErrors(settings.aliases, campaign.parameters) }}>
                   <CampaignFields campaign={campaign} onChange={setCampaign} />
                 </fieldValidation.Provider>

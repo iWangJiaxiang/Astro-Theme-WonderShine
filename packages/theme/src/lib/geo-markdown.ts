@@ -65,7 +65,7 @@ export function markdownBody(site: Site, html: string, canonical: string) {
     const tag = node.tagName;
     const attributes = Object.fromEntries(node.attrs.map(attribute => [attribute.name, attribute.value]));
     if (tag === 'pre' || tag === 'code') {
-      const code = node.childNodes.map(readerText).join('');
+      const code = node.childNodes.map(child => readerText(child)).join('');
       const delimiter = codeDelimiter(code, tag === 'pre' ? 3 : 1);
       if (tag === 'code') {
         const padding = code.startsWith('`') || code.endsWith('`') ? ' ' : '';

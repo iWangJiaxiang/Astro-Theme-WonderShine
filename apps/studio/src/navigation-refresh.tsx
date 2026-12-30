@@ -17,7 +17,7 @@ export type GitSyncAction = {
   busy: boolean;
   updates: boolean;
   hint: Message;
-  run: (afterSync: (workspaceRefreshed: boolean) => void) => void;
+  run: (afterSync: (workspaceRefreshed: boolean) => void | Promise<void>) => void;
 };
 export const NavigationGitSync = createContext<GitSyncAction | null>(null);
 
@@ -46,7 +46,7 @@ export function NavigationRefresh({ label, busy, blocked, onRefresh, followsWork
       if (working || !current.current) return;
       if (!git) { current.current(); return; }
       git.run(workspaceRefreshed => {
-        if (!workspaceRefreshed || !followsWorkspace) current.current?.();
+        if (!workspaceRefreshed || !followsWorkspace) return current.current?.();
       });
     }}>
     <Icon name="sync" size={20} />

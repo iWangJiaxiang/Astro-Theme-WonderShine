@@ -10,6 +10,21 @@
 .collection-breadcrumb a:hover {
     text-decoration: underline;
 }
+#post-info > .collection-breadcrumb {
+    opacity: 1;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 768px) {
+    #post-info > .collection-breadcrumb {
+        align-self: center;
+        text-align: center;
+    }
+    #post-info > .collection-breadcrumb a {
+        display: inline-block;
+        padding-inline: 0.3rem;
+        line-height: 2rem;
+    }
+}
 .collection-breadcrumb .separator {
     margin: 0 0.5rem;
     opacity: 0.6;

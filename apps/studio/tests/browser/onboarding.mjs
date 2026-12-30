@@ -65,7 +65,7 @@ export async function checkOnboarding({ page, click, heading, screenshots }) {
     files: [{ path: 'content/articles/never-saved/index.md', local: true, text: 'Unsaved text' }],
   });
   await page.locator('.guide-page [data-section="faq"]').click();
-  const faq = '.guide-page details:first-of-type > summary';
+  const faq = '.guide-page > details:first-of-type > summary';
   await page.focus(faq);
   await page.keyboard.down('Shift');
   await page.keyboard.press('Tab');

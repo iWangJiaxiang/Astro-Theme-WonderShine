@@ -2,3 +2,16 @@
 @reference "tailwindcss/utilities";
 
 @import "./pages/wechat/base.css";
+
+/* The site's explicit theme also applies when it differs from the OS. */
+:root[data-theme] {
+    --background: var(--wjx-background);
+    --card-bg: var(--wjx-card-bg);
+    --second-bg: var(--wjx-secondbg);
+    --font-color: var(--wjx-fontcolor);
+}
+
+.wechatOA :is(.wechatOA-description, .tips, .footer-item) {
+    opacity: 1;
+    color: var(--wjx-secondtext);
+}

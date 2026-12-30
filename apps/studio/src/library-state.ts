@@ -25,6 +25,7 @@ export function initialLibraryState(
 export function libraryStateMemory() {
   let context: string | null = null;
   let generation = 0;
+  let savedPath = '';
   const lists = new Map<string, LibraryListState>();
   const selected = new Map<LibraryKind, string>();
   return {
@@ -32,9 +33,13 @@ export function libraryStateMemory() {
       if (context === next) return false;
       context = next;
       generation++;
+      savedPath = '';
       lists.clear();
       selected.clear();
       return true;
+    },
+    rememberSave(path: string) {
+      if (context) savedPath = path;
     },
     capture(kind: LibraryKind) {
       const captured = generation;
@@ -42,6 +47,12 @@ export function libraryStateMemory() {
       const key = (language: string) => JSON.stringify([kind, language]);
       return {
         current,
+        takeSavedPath() {
+          if (!current()) return '';
+          const path = savedPath;
+          savedPath = '';
+          return path;
+        },
         language: () => current() ? selected.get(kind) : undefined,
         read(language: string) {
           const state = current() ? lists.get(key(language)) : undefined;

@@ -7,6 +7,7 @@ import { getValue, patchToml, splitDocument } from './content.js';
 import { StudioError } from './errors.js';
 import { settingsSource } from './localized-settings.js';
 import { threadLanguages } from './threads.js';
+import { referenceSource } from './repository-text.js';
 
 const kinds = ['tags', 'categories'] as const;
 const schema = settingsSchemas.find(group => group.id === 'taxonomies')!;
@@ -196,7 +197,12 @@ export async function guardTermRemoval(repository: Repository, data: unknown, ch
     const { metadata } = splitDocument(file.text);
     for (const kind of fields) {
       const id = references(metadata, kind, file.path).find(id => removals.get(kind)!.has(id));
-      if (id) throw new StudioError(409, '词条「{id}」仍被 {path} 引用，请先移除或替换引用', { id, path: file.path });
+      if (id) {
+        throw new StudioError(409, '词条「{id}」仍被 {path} 引用，请先移除或替换引用', {
+          id,
+          path: referenceSource(file),
+        });
+      }
     }
   }
 }

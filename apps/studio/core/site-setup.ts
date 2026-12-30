@@ -11,6 +11,7 @@ const setupSchema = z.strictObject({
   description: z.string().trim().max(500),
   address: z.string().trim().max(2048),
   language: z.enum(['zh-CN', 'en']),
+  bilingual: z.boolean().optional(),
   timezone: z.string().trim().min(1).max(100),
   navigation: z.enum(['basic', 'activity', 'all']),
 });
@@ -24,32 +25,43 @@ export function validateSiteSetup(input: unknown): SiteSetup {
   return site;
 }
 
-export function newSiteFiles(template: Record<string, string>, site: SiteSetup) {
-  const files = { ...template };
-  const chinese = site.language === 'zh-CN';
-  const menu = [{ name: chinese ? '文章' : 'Articles', href: '/articles/', icon: 'icon-book' }];
+function initialPages(template: Record<string, string>, site: SiteSetup, language: SiteSetup['language']) {
+  const chinese = language === 'zh-CN';
+  const suffix = language === site.language ? '' : '.' + language;
+  const prefix = language === site.language ? '' : language + '/';
+  const menu = [{ name: chinese ? '文章' : 'Articles', href: '/' + prefix + 'articles/', icon: 'icon-book' }];
   if (site.navigation === 'all') {
     menu.push(
-      { name: chinese ? '系列' : 'Series', href: '/collections/', icon: 'icon-folder' },
-      { name: chinese ? '话题' : 'Topics', href: '/topics/', icon: 'icon-hashtag' },
+      { name: chinese ? '系列' : 'Series', href: '/' + prefix + 'collections/', icon: 'icon-folder' },
+      { name: chinese ? '话题' : 'Topics', href: '/' + prefix + 'topics/', icon: 'icon-hashtag' },
     );
   }
   const about = chinese ? '关于' : 'About';
-  menu.push({ name: about, href: '/about/', icon: 'icon-user' });
-  files['data.toml'] = stringify({ menu: { nav_menu: menu } });
-  files['content/pages/about.md'] = '+++\n' + stringify({ title: about, layout: 'about', path: 'about' }) + '\n+++\n';
-  if (chinese) {
-    const labels: Record<string, string> = {
-      Home: '首页', Articles: '文章', Pages: '页面', Threads: '动态',
-      Timeline: '时间线', Series: '系列', Topics: '话题',
-    };
-    for (const path of Object.keys(files)) {
-      if (!path.endsWith('/_index.md')) continue;
-      files[path] = files[path].replace(/^title = "([^"]+)"$/m, (line, title: string) =>
-        labels[title] ? 'title = "' + labels[title] + '"' : line,
-      );
-    }
+  menu.push({ name: about, href: '/' + prefix + 'about/', icon: 'icon-user' });
+  const pages: Record<string, string> = {};
+  pages['data' + suffix + '.toml'] = stringify({ menu: { nav_menu: menu } });
+  const aboutPage = stringify({ title: about, layout: 'about', path: prefix + 'about' });
+  pages['content/pages/about' + suffix + '.md'] = '+++\n' + aboutPage + '\n+++\n';
+  const labels: Record<string, string> = {
+    Home: '首页', Articles: '文章', Pages: '页面', Threads: '动态',
+    Timeline: '时间线', Series: '系列', Topics: '话题',
+  };
+  for (const [path, text] of Object.entries(template)) {
+    if (!path.endsWith('/_index.md')) continue;
+    const localized = path.slice(0, -3) + suffix + '.md';
+    pages[localized] = chinese ? text.replace(/^title = "([^"]+)"$/m, (line, title: string) =>
+      labels[title] ? 'title = "' + labels[title] + '"' : line,
+    ) : text;
   }
+  return pages;
+}
+
+export function newSiteFiles(template: Record<string, string>, site: SiteSetup) {
+  const files = { ...template, ...initialPages(template, site, site.language) };
+  const chinese = site.language === 'zh-CN';
+  const secondLanguage = chinese ? 'en' : 'zh-CN';
+  const taxonomies = [{ name: 'tags' }, { name: 'categories' }];
+  if (site.bilingual) Object.assign(files, initialPages(template, site, secondLanguage));
 
   files['config.toml'] = stringify({
     title: site.title,
@@ -59,8 +71,14 @@ export function newSiteFiles(template: Record<string, string>, site: SiteSetup) 
     default_language: site.language,
     timezone: site.timezone,
     generate_feeds: true,
-    taxonomies: [{ name: 'tags' }, { name: 'categories' }],
+    taxonomies,
+    ...(site.bilingual && {
+      languages: { [secondLanguage]: { title: site.title, description: site.description, taxonomies } },
+    }),
     extra: {
+      ...(site.bilingual && {
+        locale: { [secondLanguage]: { about: { hello: chinese ? 'Hello' : '你好' } } },
+      }),
       site: { start_year: new Intl.DateTimeFormat('en', { timeZone: site.timezone, year: 'numeric' }).format() },
       // The theme inserts localized Threads and Timeline links when enabled.
       activity: { enable: site.navigation !== 'basic' },

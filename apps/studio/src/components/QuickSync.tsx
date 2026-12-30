@@ -1,17 +1,22 @@
 import { Action } from './design/Controls';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { api, errorMessage } from '../api';
+import { api, errorMessage, subscribeWrites, workspaceWrite } from '../api';
 import { useTranslation, type Message } from '../i18n';
-import { notifyWorkspaceChanged } from '../workspace-events';
+import { notifyWorkspaceChanged, remoteChecked } from '../workspace-events';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import type { GitSyncAction } from '../navigation-refresh';
 import Modal from './Modal';
 import LoadingState from './LoadingState';
 import { Toast } from './Toast';
 import { GitFailure } from '../../platform/GitFailure';
+import { PendingCommitFiles } from './WorkspaceFiles';
 
 type Counts = Pick<WorkspaceStatus, 'ahead' | 'behind'>;
-const check = () => api<Counts>('/workspace/check', 'POST');
+async function check() {
+  const counts = await api<Counts>('/workspace/check', 'POST');
+  remoteChecked.publish();
+  return counts;
+}
 
 export default function QuickSync({ onAction, editing, onManage }: { onAction(value:GitSyncAction|null):void; editing: () => boolean; onManage: () => void }) {
   const t = useTranslation();
@@ -26,6 +31,11 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
   const [error, setError] = useState<Message>('');
   const [hint, setHint] = useState<Message>('同步 Git 并刷新当前内容');
   const retryRefresh = useRef<Parameters<GitSyncAction['run']>[0] | undefined>(undefined);
+  useEffect(() => subscribeWrites(() => {
+    const operation = workspaceWrite?.path;
+    if (operation === '/workspace/publish' || operation === '/workspace/sync') setUpdates(false);
+    if (operation === '/workspace/commit' || operation === '/workspace/merge') setUpdates(true);
+  }), []);
   useEffect(() => {
     const active = ++owner.current;
     void check().then(({ ahead, behind }) => {
@@ -53,13 +63,13 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
     setReconnected(false);
     setHint('同步 Git 并刷新当前内容');
     let attemptedSync = false;
+    let synchronized = false;
     try {
       const { ahead, behind } = await check();
       if (active !== owner.current) return;
       setUpdates(ahead + behind > 0);
       if (!ahead && !behind) {
-        setHint('分支已同步');
-        setCompleted(true);
+        synchronized = true;
         return;
       }
       setVisible(true);
@@ -80,16 +90,26 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
       setVisible(false);
       setSummary('');
       setUpdates(false);
-      setCompleted(true);
-      setHint('分支已同步');
+      synchronized = true;
     } catch (reason) {
       if (active === owner.current) { setError(errorMessage(reason)); setVisible(true); }
     } finally {
       if (active === owner.current) {
-        if (attemptedSync) await notifyWorkspaceChanged();
-        if (active === owner.current) {
-          running.current = false; setBusy(false);
-          afterSync?.(attemptedSync);
+        try {
+          if (attemptedSync) await notifyWorkspaceChanged();
+          if (active === owner.current) await afterSync?.(attemptedSync);
+          if (synchronized && active === owner.current) {
+            setHint('分支已同步');
+            setCompleted(true);
+          }
+        } catch (reason) {
+          if (active === owner.current) {
+            setError(errorMessage(reason));
+            setVisible(true);
+          }
+        } finally {
+          running.current = false;
+          if (active === owner.current) setBusy(false);
         }
       }
     }
@@ -101,6 +121,7 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
       {summary && <p className="muted small">{t(summary)}</p>}
       {firstPush && (
         <>
+          <PendingCommitFiles review={firstPush} />
           <p>{t('请确认仓库可见性。推送会发送历史提交、草稿和图片，公开仓库的读者也能查看。')}</p>
           <div className="row">
             <Action onClick={() => setVisible(false)}>{t('稍后')}</Action>

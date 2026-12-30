@@ -262,9 +262,22 @@ export function subscriptionUrl(site: Site, lang: string): string | undefined {
 }
 
 export function languageDestinations(site: Site, lang: string, doc?: Document, path = doc?.url) {
-  const current = doc && path && path !== doc.url ? pageAt(site, path) : undefined;
+  const current = path && path !== doc?.url ? pageAt(site, path) : undefined;
   const view = current?.activityViews?.find(item => item.base === current.base);
   return site.languages.map(code => {
+    const destination = {code, name: languageName(code, site), current: code === lang};
+    // Taxonomies share a term ID, but each language has its own pagination.
+    if (current?.taxonomy) {
+      const base = taxonomyUrl(site, code, current.taxonomy, current.term);
+      const listing = base && pageAt(site, base);
+      if (!listing || listing.lang !== code || listing.term !== current.term) {
+        return {...destination, url: localeHome(code, site), translated: false, alternate: false};
+      }
+      const page = current.page ?? 1;
+      const alternate = page <= (listing.pages ?? 1);
+      const url = alternate ? pagePath(listing.path, page, listing.paginatePath ?? 'page') : listing.path;
+      return {...destination, url, translated: true, alternate};
+    }
     const version = code === doc?.lang && isPublic(doc, site) ? doc : doc?.translations?.find(item => item.lang === code && isPublic(item, site));
     let url = version?.url || localeHome(code, site);
     let alternate = Boolean(version);
@@ -277,6 +290,6 @@ export function languageDestinations(site: Site, lang: string, doc?: Document, p
       if (alternate && base) url = pagePath(base, current.page, listing?.paginatePath ?? 'page');
       else if (targetView) url = targetView.base;
     }
-    return {code, name: languageName(code, site), current: code === lang, url, translated: Boolean(version), alternate};
+    return {...destination, url, translated: Boolean(version), alternate};
   });
 }

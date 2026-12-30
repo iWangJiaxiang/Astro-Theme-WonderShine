@@ -1,6 +1,6 @@
 import { promotionSettings, shortLinkRoutes, type Promotion, type StoredPromotion } from '../../../packages/theme/src/lib/promotion.js';
 import { parse } from 'smol-toml';
-import { canonicalPath } from '../../../packages/theme/src/lib/content-paths.js';
+import { aliasPath, canonicalPath } from '../../../packages/theme/src/lib/content-paths.js';
 import { createContentSummaryContext, projectContentSummaries, readContentSummaryFacts, updateContentSummaryFacts, type ContentSummaryContext } from './content-summary.js';
 import { calendarDay } from '../../../packages/theme/src/lib/date-display.js';
 import { normalizedDate } from '../../../packages/theme/src/lib/date-parts.js';
@@ -118,6 +118,26 @@ function aliasAddress(alias: string, path: string) {
   }
 }
 
+function preserveRedirect(write: RepositoryWrite, oldUrl: string, newUrl: string) {
+  if (write.text === null) return;
+  const doc = splitDocument(write.text);
+  const aliases = doc.metadata.aliases ?? [];
+  if (!Array.isArray(aliases) || aliases.some(alias => typeof alias !== 'string')) {
+    throw new StudioError(400, '请先检查 {path} 中的旧网址列表。', { path: write.path });
+  }
+  const redirects: string[] = [];
+  let hasOldAddress = false;
+  for (const alias of aliases) {
+    const address = aliasAddress(String(alias), write.path);
+    if (address === newUrl) continue;
+    if (address === oldUrl) hasOldAddress = true;
+    redirects.push(String(alias));
+  }
+  if (!hasOldAddress) redirects.push(oldUrl);
+  const header = patchToml(doc.header, { aliases: redirects });
+  write.text = write.text.slice(0, doc.start) + header + write.text.slice(doc.end);
+}
+
 // Only an explicit address change reaches this path. Patch the original and its
 // affected translations in the same revision-checked batch as the new address.
 export async function preserveArticleAddresses(repository: Repository, writes: RepositoryWrite[]) {
@@ -149,23 +169,7 @@ export async function preserveArticleAddresses(repository: Repository, writes: R
     reserve(newUrl, write.path);
     if (!oldUrl || oldUrl === '/') continue;
     reserve(oldUrl, write.path);
-    if (write.text === null) continue;
-    const doc = splitDocument(write.text);
-    const aliases = doc.metadata.aliases ?? [];
-    if (!Array.isArray(aliases) || aliases.some(alias => typeof alias !== 'string')) {
-      throw new StudioError(400, '请先检查 {path} 中的旧网址列表。', { path: write.path });
-    }
-    const redirects: string[] = [];
-    let hasOldAddress = false;
-    for (const alias of aliases) {
-      const address = aliasAddress(String(alias), write.path);
-      if (address === newUrl) continue;
-      if (address === oldUrl) hasOldAddress = true;
-      redirects.push(String(alias));
-    }
-    if (!hasOldAddress) redirects.push(oldUrl);
-    const header = patchToml(doc.header, { aliases: redirects });
-    write.text = write.text.slice(0, doc.start) + header + write.text.slice(doc.end);
+    preserveRedirect(write, oldUrl, newUrl);
   }
   if (!reserved.size) return;
 
@@ -214,10 +218,14 @@ async function checkContentAddresses(
   reserved: Map<string, string>,
   change?: { path: string; text: string },
 ) {
-  function check(url: string, path: string) {
+  const moved = new Map<string, { before: string; after: string }>();
+  function check(url: string, path: string, isAlias = false) {
     const owner = reserved.get(url);
     if (owner && owner !== path) {
-      throw new StudioError(400, '网址 {url} 已被 {path} 使用，请更换网址。', { url, path });
+      // Files and directories must not claim the same name on disk. Show the
+      // actual public address of an existing file, without the comparison slash.
+      const address = isAlias ? aliasPath(url) : url;
+      throw new StudioError(400, '网址 {url} 已被 {path} 使用，请更换网址。', { url: address, path });
     }
   }
   const files = repository.listContentForValidation
@@ -234,9 +242,17 @@ async function checkContentAddresses(
       if (item.path === change.path && item.linkWarning === '公开路径无效，请检查内容的路径设置') {
         throw new StudioError(400, item.linkWarning);
       }
-      if (item.publicPath && item.publicPath !== before.get(item.path)) reserved.set(item.publicPath, item.path);
+      const oldUrl = before.get(item.path);
+      if (!item.publicPath || item.publicPath === oldUrl) continue;
+      check(item.publicPath, item.path);
+      reserved.set(item.publicPath, item.path);
+      if (oldUrl && oldUrl !== '/' && item.publicPath !== '/') {
+        check(oldUrl, item.path);
+        reserved.set(oldUrl, item.path);
+        moved.set(item.path, { before: oldUrl, after: item.publicPath });
+      }
     }
-    if (!reserved.size) return;
+    if (!reserved.size) return moved;
     await checkShortLinks(repository, context, reserved);
   }
   for (const item of summaries) {
@@ -251,13 +267,40 @@ async function checkContentAddresses(
     }
     if (!Array.isArray(aliases)) continue;
     for (const alias of aliases) {
-      if (typeof alias === 'string') check(aliasAddress(alias, file.path), file.path);
+      if (typeof alias === 'string') check(aliasAddress(alias, file.path), file.path, true);
     }
   }
+  return moved;
 }
 
-export async function checkPageAddresses(repository: Repository, change: { path: string; text: string }) {
+async function checkPageAddresses(repository: Repository, change: { path: string; text: string }) {
   const config = await repository.read('config.toml');
   const context = createContentSummaryContext(config ? parse(config.text) as Record<string, Json> : {});
-  await checkContentAddresses(repository, context, new Map(), change);
+  return checkContentAddresses(repository, context, new Map(), change);
+}
+
+// A section move can affect chapters in more than one language. Save all
+// redirects in the same transaction and confirm the route set under its lock.
+export async function preparePageAddresses(repository: Repository, change: { path: string; text: string; expectedRevision: string | null }) {
+  const moves = await checkPageAddresses(repository, change);
+  const entries: RepositoryWrite[] = [];
+  for (const [path, move] of moves) {
+    if (path === change.path) {
+      preserveRedirect(change, move.before, move.after);
+      continue;
+    }
+    const file = await repository.read(path);
+    if (!file) throw new StudioError(409, '文件已更新，请重新加载并合并修改');
+    const write = { path, text: file.text, expectedRevision: file.revision };
+    preserveRedirect(write, move.before, move.after);
+    if (write.text !== file.text) entries.push(write);
+  }
+  async function guard(current: Repository) {
+    const latest = await checkPageAddresses(current, change);
+    if (moves.size !== latest.size || [...moves].some(([path, move]) =>
+      latest.get(path)?.before !== move.before || latest.get(path)?.after !== move.after)) {
+      throw new StudioError(409, '文件已更新，请重新加载并合并修改');
+    }
+  }
+  return { entries, guard };
 }
