@@ -9,9 +9,9 @@
   "checks": [
     {
       "area": "ci",
-      "checked_at": "2026-12-29",
-      "result": "Main d152cb2 run 52549464962 produced Android accessibility artifacts with no Android failure. Only macos-testflight failed: 1.0.0 (38) still unmatched after 20 min, job 162595291344. No rejection confirmed.",
-      "follow_up": "Before reupload check App Store Connect for macOS 1.0.0 (38), (35) and iOS 1.0.0 (50). If visible, compare processing timestamps and exact version/platform relationship with testflight-status.mjs. #154 supersedes #152, #136 and #141; leave closure to maintainers."
+      "checked_at": "2026-12-30",
+      "result": "Main eacdcb6 run 52731935473 passed full-verification; iOS 1.0.0 (65) upload step succeeded but no exact match by 11:12 UTC (job 163211926689). Old log cannot distinguish empty results from unmatched releases. No rejection confirmed.",
+      "follow_up": "Check CI for repo-assist/testflight-match-diagnostics. Before reupload check App Store Connect for iOS 1.0.0 (65), (50) and macOS (38), (35). Compare visibility times and version/platform relationships. #154 supersedes #152, #136 and #141; leave closure to maintainers."
     }
   ],
   "completed_actions": [],
