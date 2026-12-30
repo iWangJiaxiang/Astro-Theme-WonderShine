@@ -38,6 +38,7 @@ function initializePage(pageType: string, options: { card?: boolean; library?: b
   const context = {
     GLOBAL_CONFIG: browserConfig(site, 'zh-CN', pageType, 'Chapter'),
     window,
+    getComputedStyle: () => ({ scrollMarginTop: '100px' }),
     runOnce: () => (callback: () => void) => callback,
     document: {
       querySelector: () => ({ querySelectorAll: () => Array.from({ length: headings }, () => ({ id: 'heading' })) }),

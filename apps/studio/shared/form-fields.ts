@@ -112,7 +112,7 @@ export function settingsFieldErrors(path: string, value: Json, previous: unknown
       const id = record ? row.id : row;
       const key = path + '.' + index + (record ? '.id' : '');
       if (typeof id !== 'string' || !id.trim()) errors[key] = '请填写词条 ID。';
-      else if (seen.has(id)) errors[key] = '此 ID 已被列表中的其他词条使用。';
+      else if (seen.has(id)) errors[key] = '词条 ID 必须唯一，请换一个未使用的 ID。';
       else seen.add(id);
     });
   }

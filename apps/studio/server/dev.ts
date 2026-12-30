@@ -6,10 +6,11 @@ import { createApp } from './app.js';
 import { loadStartupConfig } from './startup.js';
 // Each local site needs its own dependency cache and hot-reload connection.
 // Otherwise a second editor can invalidate a lazy import in the first one.
-const port = Number(new URL(process.env.STUDIO_ORIGIN || 'http://localhost:5173').port || 5173);
+// Leave validation and safe error reporting to loadStartupConfig below.
+const cachePort = URL.parse(process.env.STUDIO_ORIGIN || '')?.port || '5173';
 const server = createHttpServer();
 const vite = await createViteServer({
-  cacheDir: 'node_modules/.vite/studio-' + port,
+  cacheDir: 'node_modules/.vite/studio-' + cachePort,
   server: { middlewareMode: true, hmr: { server } },
   optimizeDeps: { include: ['vditor', 'markdown-it', 'markdown-it-footnote', 'markdown-it-task-lists'] },
   appType: 'spa',
@@ -18,6 +19,7 @@ const vite = await createViteServer({
 // Do not widen Vite's allowlist for optional preview persistence.
 const options = loadStartupConfig(vite.config.server.fs.strict ? { servingRoots: [vite.config.root, ...vite.config.server.fs.allow,
   ...(vite.config.publicDir ? [vite.config.publicDir] : []), vditorRoot] } : undefined);
+const port = Number(new URL(options.config.origin).port || 5173);
 const app = createApp(options);
 const listener = getRequestListener(app.fetch);
 server.on('request', (req, res) => {

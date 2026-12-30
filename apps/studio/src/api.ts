@@ -122,8 +122,10 @@ let finishMutations: (() => void) | undefined;
 export async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const mutation = method !== 'GET' && path !== '/workspace/check';
   const logout = path === '/auth/logout';
-  if (loggingOut || (logout && pendingMutations.value > 0))
+  if (loggingOut) throw new ApiError('正在退出登录，请稍候。', 409);
+  if (logout && pendingMutations.value > 0) {
     throw new ApiError('正在处理，请稍候…', 409);
+  }
   if (logout) loggingOut = true;
   if (mutation) {
     if (pendingMutations.value === 0)

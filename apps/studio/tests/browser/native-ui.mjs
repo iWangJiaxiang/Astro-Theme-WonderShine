@@ -743,7 +743,11 @@ try {
   await page.type('.markdown-source', '# Native UI saved\n\nOffline source editing.\n');
   const switchAccount = '.sidebar-bottom button[aria-label="退出登录"]';
   await page.click(switchAccount);
-  await answerStudioPrompt(page, false);
+  const signOutReview = 'dialog[aria-labelledby="editor-return-title"]:modal';
+  await page.waitForSelector(signOutReview);
+  assert.match(await page.$eval(signOutReview, dialog => dialog.innerText), /退出登录/);
+  await page.click(signOutReview + ' .continue-editing');
+  await page.waitForSelector(signOutReview, { hidden: true });
   assert.ok(await page.$('.markdown-source'), 'cancelled dirty-workspace switch keeps the editor mounted');
   writeGate = new Promise(resolve => { releaseWrite = resolve; });
   await click('本地保存');

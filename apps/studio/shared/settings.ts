@@ -188,7 +188,7 @@ export const documentFields: Field[] = [
   field('taxonomies.tags', '标签', [], 'structured'), field('taxonomies.categories', '分类', [], 'structured'),
   field('extra.tags', '合集展示标签', [], 'structured'),
   field('extra.cover', '文章封面'), field('extra.global_cover', '公共封面'),
-  field('weight', '排序权重', 0, 'number', '权重小的排在前面。同级同类内容权重相同时，按标题排序。'),
+  field('weight', '排序权重', 0, 'number', '权重小的排在前面。同级权重相同时，文件夹按目录路径排序，章节按标题排序。'),
   field('layout', '页面模板'),
   field('extra.wechat_url', '微信公众号链接'),
   field('generate_feeds', '生成合集订阅', null, 'boolean'),

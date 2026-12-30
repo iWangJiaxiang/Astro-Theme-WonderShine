@@ -1,5 +1,5 @@
 import type { ArticleSummary, Json } from './types.js';
-import { compareCollectionEntries } from '../../../packages/theme/src/lib/collection-order.js';
+import { compareCollectionEntries, compareCollectionFolders } from '../../../packages/theme/src/lib/collection-order.js';
 
 export function documentLabel(body: string, title?: Json): string {
   const text = title ? String(title) : body
@@ -76,7 +76,10 @@ export function sectionTrail(path: string, items: ArticleSummary[]): ArticleSumm
 export function sortLibrary(items: ArticleSummary[], kind: ArticleSummary['kind']): ArticleSummary[] {
   return [...items].sort((a, b) => {
     if (kind === 'collection') {
-      return Number(isSection(b)) - Number(isSection(a)) || compareCollectionEntries(a, b);
+      const leftFolder = isSection(a);
+      const rightFolder = isSection(b);
+      if (leftFolder !== rightFolder) return leftFolder ? -1 : 1;
+      return leftFolder ? compareCollectionFolders(a, b) : compareCollectionEntries(a, b);
     }
     if ((kind === 'article' || kind === 'thread') && a.date !== b.date) return (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0);
     return displayTitle(a).localeCompare(displayTitle(b), 'zh-CN', { numeric: true });

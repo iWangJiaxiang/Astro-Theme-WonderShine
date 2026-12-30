@@ -16,7 +16,7 @@ type Props = {
   onChange?(value: Json): void;
   value: Json | undefined;
   items: ArticleSummary[];
-  details: DetailReference[];
+  details?: DetailReference[];
   tags?: Choice[];
   language: string;
   defaultLanguage?: string;
@@ -48,6 +48,7 @@ export default function ArticleReferences(props: Props) {
     [title, setTitle] = useState(''),
     [error, setError] = useState('');
   const references = Array.isArray(props.value) ? (props.value as Reference[]) : [];
+  const details = props.details ?? [];
   const key = (item: ArticleSummary) => (item.translationKey || item.path).replace(/^content\//, '');
   const articles = (() => {
     const grouped = new Map<string, ArticleSummary>();
@@ -187,7 +188,7 @@ export default function ArticleReferences(props: Props) {
               <span className="badge">{t(reference.kind === 'internal' ? '本站' : '外部')}</span>
               <span>
                 {label(reference)}
-                {props.details[index]?.publicationNote && <small className="reference-note">{t(props.details[index].publicationNote)}</small>}
+                {details[index]?.publicationNote && <small className="reference-note">{t(details[index].publicationNote)}</small>}
               </span>
               <Action tone="quiet"
                 disabled={props.disabled}

@@ -235,7 +235,7 @@ async function auditForms() {
  await startup.setRequestInterception(true);
  startup.on('request', request => request.resourceType() === 'script' && !request.url().endsWith('/appearance.js') ? request.abort() : request.continue());
  await startup.goto(origin, { waitUntil: 'load' });
- const darkFirstPaint = await startup.evaluate(() => document.querySelector('#app')?.childElementCount === 0
+ const darkFirstPaint = await startup.evaluate(() => !!document.querySelector('#app > #studio-opening:only-child [role="status"]')
    && document.documentElement.dataset.theme === 'dark'
    && getComputedStyle(document.documentElement).backgroundColor === 'rgb(17, 17, 19)');
  if (!darkFirstPaint) throw new Error('Saved dark mode must paint the canvas before React starts');
