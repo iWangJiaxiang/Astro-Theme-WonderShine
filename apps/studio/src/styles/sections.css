@@ -24,7 +24,6 @@
   min-height: var(--studio-touch-target, 36px);
 }
 .section-nav button {
-  position: relative;
   flex: 1 1 auto;
   min-width: 0;
   padding: 7px 16px;
@@ -36,10 +35,14 @@
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-.section-nav button:hover:enabled { background: var(--studio-soft); }
+@media (hover: hover) and (pointer: fine) {
+  .section-nav button:hover:enabled {
+    background: color-mix(in srgb, var(--studio-soft) 50%, transparent);
+  }
+}
 .section-nav button[aria-current=true],
 .section-nav button[aria-current=true]:hover {
-  background: var(--studio-tint);
+  background: transparent;
   color: var(--studio-choice-ink);
 }
 .section-nav button:focus-visible { outline: var(--studio-focus-ring); outline-offset: -2px; }
@@ -78,9 +81,11 @@
   border-block-end: 2px solid transparent;
   background: transparent;
 }
-.settings-group-tabs ~ .embedded-settings .section-nav button[aria-current],
-.settings-page:has(.page-heading .section-nav) .settings-card .section-nav button[aria-current] {
-  border-color: var(--studio-action-ink);
+.settings-group-tabs ~ .embedded-settings .section-nav button > .nav-selection,
+.settings-page:has(.page-heading .section-nav) .settings-card .section-nav button > .nav-selection {
+  inset-block: auto -2px;
+  height: 2px;
+  --selection-color: var(--studio-action-ink);
 }
 :is(.settings-page, .guide-page) [data-section-panel] :is(input, textarea, select, button, summary) {
   scroll-margin-block: 72px 108px;

@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from '../../i18n';
 import Icon from '../Icon';
+import { useSelectionMotion } from '../useSelectionMotion';
 import { SearchField } from './Controls';
 import { menuKeywords, menuRoot, menuSections, primaryNavigation, type MenuGroup, type MenuPosition, type MenuSection } from './navigation';
 
@@ -22,6 +23,7 @@ export function StudioMenu<Id extends string>({ current, groups, more, onNavigat
   const position = more?.position ?? sidebar;
   const change = more?.onChange ?? setSidebar;
   const search = position.query.trim().toLocaleLowerCase();
+  const selection = useSelectionMotion(current, search || position.group);
   const submenus = groups.filter(group => group.submenuIcon && group.items.length > 1);
   const section = submenus.find(group => group.label === position.group);
   const currentSection = submenus.find(group => group.items.some(item => item.id === current))?.label ?? '';
@@ -31,7 +33,8 @@ export function StudioMenu<Id extends string>({ current, groups, more, onNavigat
 
   // Dashboard shortcuts and history also enter secondary destinations.
   useLayoutEffect(() => {
-    if (!isMore) setSidebar({ group: currentSection, query: '' });
+    if (!isMore) setSidebar(previous => previous.group === currentSection && !previous.query
+      ? previous : { group: currentSection, query: '' });
   }, [current, currentSection, isMore]);
 
   useLayoutEffect(() => {
@@ -115,6 +118,8 @@ export function StudioMenu<Id extends string>({ current, groups, more, onNavigat
                 onNavigate(item.id, target);
               }}
             >
+              {!isMore && <span className="nav-selection" aria-hidden="true"
+                ref={!search && current === item.id ? selection : undefined} />}
               <Icon name={item.icon} size={18} />
               {target ? (
                 <span className="menu-match">{t(item.label)}<small>{t(target.label)}</small></span>

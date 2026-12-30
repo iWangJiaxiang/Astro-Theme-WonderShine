@@ -74,7 +74,9 @@ function DeviceTheme({ children, preview }: { children: ReactNode; preview?: 'li
       root.dataset.pointerFocus = '';
     }
     function keyboard(event: KeyboardEvent) {
-      if (event.key === 'Tab' || event.key.startsWith('Arrow')) delete root.dataset.pointerFocus;
+      if (['Tab', 'Home', 'End'].includes(event.key) || event.key.startsWith('Arrow')) {
+        delete root.dataset.pointerFocus;
+      }
     }
     document.addEventListener('pointerdown', pointer, true);
     document.addEventListener('keydown', keyboard, true);

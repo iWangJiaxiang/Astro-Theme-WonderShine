@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useTranslation } from '../i18n';
+import { useSelectionMotion } from './useSelectionMotion';
 
 export function scrollInSection(target: HTMLElement, block: 'start' | 'nearest') {
   // The page already reserves the header. Section tabs can wrap to two rows.
@@ -35,6 +36,7 @@ type Props = {
 export function SectionNav({ label, items, current, onSelect, describedBy, className = '' }: Props) {
   const t = useTranslation();
   const start = useRef<HTMLDivElement>(null);
+  const selected = useSelectionMotion(current);
   if (items.length < 2) return null;
   return (
     <>
@@ -72,6 +74,7 @@ export function SectionNav({ label, items, current, onSelect, describedBy, class
               }
             }}
           >
+            <span className="nav-selection" aria-hidden="true" ref={item.id === current ? selected : undefined} />
             {t(item.label)}
             {item.changed && <span className="section-changed" title={t('未保存')}>
               <span className="sr-only">{t('未保存')}</span>

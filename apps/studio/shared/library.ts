@@ -62,16 +62,43 @@ export function displayTitle(item: ArticleSummary): string {
   return /^_?index(?:\.[A-Za-z0-9-]+)?\.md$/.test(parts.at(-1)!) ? parts.at(-2)! : parts.at(-1)!.replace(/\.md$/, '');
 }
 
-export function parentSection(item: ArticleSummary, items: ArticleSummary[]): string {
-  return items.filter(candidate => candidate.kind === 'collection' && isSection(candidate) && candidate.path !== item.path && (!item.lang || !candidate.lang || candidate.lang === item.lang) && (isSection(item) ? sectionDirectory(item.path) !== sectionDirectory(candidate.path) : true) && item.path.startsWith(sectionDirectory(candidate.path)))
-    .sort((a, b) => b.path.length - a.path.length)[0]?.path || items.find(candidate => candidate.kind === 'collection' && !isLibraryItem(candidate) && candidate.lang === item.lang)?.path || collectionRoot;
+// Build once per content snapshot. Look up only the directories on each item's path.
+export function collectionIndex(items: ArticleSummary[]) {
+  const directories = new Map<string, ArticleSummary[]>();
+  for (const item of items) {
+    if (item.kind !== 'collection' || !isSection(item)) continue;
+    const directory = sectionDirectory(item.path);
+    const sections = directories.get(directory);
+    if (sections) sections.push(item);
+    else directories.set(directory, [item]);
+  }
+
+  function ancestors(item: ArticleSummary) {
+    const sections: ArticleSummary[] = [];
+    for (let end = item.path.indexOf('/'); end >= 0; end = item.path.indexOf('/', end + 1)) {
+      const candidates = directories.get(item.path.slice(0, end + 1));
+      if (!candidates) continue;
+      for (const section of candidates) {
+        if (!item.lang || !section.lang || section.lang === item.lang) sections.push(section);
+      }
+    }
+    return sections;
+  }
+
+  return {
+    parentSection(item: ArticleSummary) {
+      const own = isSection(item) ? sectionDirectory(item.path) : undefined;
+      return ancestors(item)
+        .filter(section => sectionDirectory(section.path) !== own)
+        .sort((a, b) => b.path.length - a.path.length)[0]?.path ?? collectionRoot;
+    },
+    sectionTrail(item: ArticleSummary) {
+      return ancestors(item).filter(isLibraryItem).sort((a, b) => a.path.length - b.path.length);
+    },
+  };
 }
 
-export function sectionTrail(path: string, items: ArticleSummary[]): ArticleSummary[] {
-  const selected = items.find(item => item.path === path);
-  return items.filter(item => item.kind === 'collection' && isSection(item) && isLibraryItem(item) && (!selected?.lang || !item.lang || item.lang === selected.lang) && (item.path === path || path.startsWith(sectionDirectory(item.path))))
-    .sort((a, b) => a.path.length - b.path.length);
-}
+const libraryTitles = new Intl.Collator('zh-CN', { numeric: true });
 
 export function sortLibrary(items: ArticleSummary[], kind: ArticleSummary['kind']): ArticleSummary[] {
   return [...items].sort((a, b) => {
@@ -82,6 +109,6 @@ export function sortLibrary(items: ArticleSummary[], kind: ArticleSummary['kind'
       return leftFolder ? compareCollectionFolders(a, b) : compareCollectionEntries(a, b);
     }
     if ((kind === 'article' || kind === 'thread') && a.date !== b.date) return (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0);
-    return displayTitle(a).localeCompare(displayTitle(b), 'zh-CN', { numeric: true });
+    return libraryTitles.compare(displayTitle(a), displayTitle(b));
   });
 }

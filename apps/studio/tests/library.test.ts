@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ArticleSummary } from '../shared/types.js';
-import { collectionRoot, displayTitle, isLibraryItem, parentSection, sectionTrail, sortLibrary } from '../shared/library.js';
+import { collectionRoot, displayTitle, isLibraryItem, collectionIndex, sortLibrary } from '../shared/library.js';
 import { pageProfile } from '../shared/page-settings.js';
 
 const item = (path: string, title = '', extra: Partial<ArticleSummary> = {}): ArticleSummary => ({ path, title, kind: 'collection', date: '', tags: [], categories: [], draft: false, ...extra });
@@ -25,12 +25,29 @@ test('collection navigation attaches bundle chapters to their nearest real secti
   const chapter = item('content/collections/专栏/合集 1/第一章/index.md', '第一章');
   const sibling = item('content/collections/专栏/合集 10/_index.md', '其他合集');
   const all = [root, column, collection, chapter, sibling];
-  assert.equal(parentSection(column, all), root.path);
-  assert.equal(parentSection(collection, all), column.path);
-  assert.equal(parentSection(chapter, all), collection.path);
-  assert.deepEqual(sectionTrail(chapter.path, all).map(item => item.title), ['专栏', '合集一']);
+  const { parentSection, sectionTrail } = collectionIndex(all);
+  assert.equal(parentSection(column), root.path);
+  assert.equal(parentSection(collection), column.path);
+  assert.equal(parentSection(chapter), collection.path);
+  assert.deepEqual(sectionTrail(chapter).map(item => item.title), ['专栏', '合集一']);
   assert.deepEqual(sortLibrary([chapter, collection], 'collection').map(item => item.title), ['合集一', '第一章']);
   assert.equal(sortLibrary([item('a', 'old', { date: '2020-01-01' }), item('b', 'new', { date: '2026-01-01' })], 'article')[0].title, 'new');
+});
+
+test('collection lookup skips missing directories and unrelated translations without rescanning siblings', () => {
+  const english = item('content/collections/book/_index.en.md', 'Book 2', { lang: 'en' });
+  const chinese = item('content/collections/book/_index.md', '中文', { lang: 'zh' });
+  const nested = item('content/collections/book/part/_index.md', '下卷', { lang: 'zh' });
+  const chapter = item('content/collections/book/part/chapter/index.en.md', 'Notes', { lang: 'en' });
+  let reads = 0;
+  const sibling = { ...item(''), get path() { reads++; return 'content/collections/other/_index.en.md'; } };
+  const index = collectionIndex([english, chinese, nested, chapter, sibling]);
+  reads = 0;
+  assert.equal(index.parentSection(chapter), english.path);
+  assert.equal(index.parentSection(english), collectionRoot);
+  assert.deepEqual(index.sectionTrail(chapter), [english]);
+  assert.deepEqual(index.sectionTrail(nested), [chinese, nested]);
+  assert.equal(reads, 0);
 });
 
 test('page templates expose different settings and ordinary pages remain content-driven', () => {

@@ -17,7 +17,7 @@ import {
 import { locale, useTranslation, type Message } from '../i18n';
 import '../thread-detail.css';
 import { classes, type EditorHandle } from '../ui';
-import { useId, useState, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { useId, useMemo, useState, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import DeleteContentDialog from './DeleteContentDialog';
 import ThreadComposer from './ThreadComposer';
 type Props = {
@@ -47,7 +47,8 @@ export default function LocalizedContentLibrary(props: Props) {
   const { search, status, sort, folder } = view;
   const searchId = useId();
   const composer = useRef<Pick<EditorHandle, 'flush' | 'forget' | 'isBusy' | 'open' | 'hasBrowserBackup'>>(null);
-  const items = content.filter((item) => item.kind === props.kind && isLibraryItem(item));
+  const items = useMemo(() => content.filter(item => item.kind === props.kind && isLibraryItem(item)),
+    [content, props.kind]);
   const [pendingDelete, setPendingDelete] = useState<ArticleSummary>(),
     [deleting, setDeleting] = useState(false),
     [composerDirty, setComposerDirty] = useState(false);
@@ -74,14 +75,13 @@ export default function LocalizedContentLibrary(props: Props) {
     [deleting, props.kind],
   );
   const unclassified = unclassifiedContentErrors(items, props.kind);
-  const languageItems = items.filter(item => item.lang === language);
-  const rowTitle = (item: ArticleSummary) => item.title || item.description || t('无标题动态');
-  const duplicates = duplicateTitles(languageItems.map(rowTitle));
-  const filtered = (() => {
-    const query = librarySearchQuery(search);
-    const matches = languageItems.filter(item => matchesLibraryItem(item, query, status, [], languages?.timezone));
-    return orderLibrary(matches, props.kind, sort);
-  })();
+  const visible = useMemo(() => orderLibrary(items.filter(item => item.lang === language), props.kind, sort),
+    [items, language, props.kind, sort]);
+  const untitled = t('无标题动态');
+  const rowTitle = (item: ArticleSummary) => item.title || item.description || untitled;
+  const duplicates = useMemo(() => duplicateTitles(visible.map(rowTitle)), [visible, untitled]);
+  const query = librarySearchQuery(search);
+  const filtered = visible.filter(item => matchesLibraryItem(item, query, status, [], languages?.timezone));
   const rows = usePage(filtered, view, edit);
   const library = useRef<HTMLElement>(null);
   const [locating, setLocating] = useState<string>();
