@@ -39,9 +39,12 @@
   border-radius: inherit;
   transform-origin: top left;
 }
+/* All labels must paint above a moving selection, even when travelling down or right. */
+.studio-menu nav, .section-nav {
+  isolation: isolate;
+}
 .studio-menu nav button[data-view]:has(> .nav-selection), .section-nav button {
   position: relative;
-  isolation: isolate;
 }
 .studio-menu nav button[data-view][aria-current]:has(> .nav-selection) {
   background: transparent;
