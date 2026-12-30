@@ -12,7 +12,7 @@ import { buildPlan, desktopSigning, stableVersion, releaseContext, onlyThemeCana
 import { checkWithCleanup } from './check-with-cleanup.mjs';
 import { validateIOSSdk, validateIOSExportCompliance } from '../scripts/release/verify-ios-sdk.mjs';
 import { validateSigningConfiguration } from '../scripts/release/signing-preflight.mjs';
-import { checkTestFlight } from '../scripts/release/testflight-status.mjs';
+import { checkTestFlight, testFlightBuildStatus } from '../scripts/release/testflight-status.mjs';
 import { nextTestFlightBuildNumber } from '../scripts/release/testflight-build-number.mjs';
 
 const script = name => fileURLToPath(new URL(`../scripts/release/${name}.mjs`, import.meta.url));
@@ -464,6 +464,19 @@ test('TestFlight checks tool failures and removes API keys before processing ver
       await assert.rejects(readFile(join(root, 'studio-appstore/private_keys/AuthKey_FIXTUREKEY.p8')), { code: 'ENOENT' });
     }
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('TestFlight distinguishes absent builds from unmatched releases while waiting for an exact match', () => {
+  const inspect = (data, included) => testFlightBuildStatus({ data, included }, '65', '1.0.0', 'IOS');
+  const record = { attributes: { version: '65', processingState: 'VALID' }, relationships: { preReleaseVersion: { data: { id: 'ios' } } } };
+  const release = { type: 'preReleaseVersions', id: 'ios', attributes: { version: '1.0.0', platform: 'IOS' } };
+  assert.deepEqual(inspect([]), { status: 'waiting for build to appear (no results)' });
+  assert.deepEqual(inspect([{ attributes: { version: '64' } }]), { status: 'no matching build number' });
+  assert.deepEqual(inspect([record]), { status: 'missing pre-release version relationship' });
+  const mac = { ...record, relationships: { preReleaseVersion: { data: { id: 'mac' } } } };
+  const included = [release, { ...release, id: 'mac', attributes: { version: '1.0.0', platform: 'MAC_OS' } }];
+  assert.deepEqual(inspect([mac], included), { status: 'pre-release version or platform mismatch' });
+  assert.deepEqual(inspect([mac, record], included), { record, status: 'VALID' });
 });
 
 test('TestFlight requires Apple to validate the exact version and build', async () => {

@@ -6,6 +6,24 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import { appStoreConnectClient, testFlightArtifact } from './app-store-connect.mjs';
 
+export function testFlightBuildStatus({ data, included = [] }, build, version, platform) {
+  if (!data.length) return { status: 'waiting for build to appear (no results)' };
+  const candidates = data.filter(item => item.attributes.version === build);
+  if (!candidates.length) return { status: 'no matching build number' };
+  let status = 'missing pre-release version relationship';
+  for (const record of candidates) {
+    const releaseId = record.relationships?.preReleaseVersion?.data?.id;
+    if (!releaseId) continue;
+    const release = included?.find(item => item.type === 'preReleaseVersions' && item.id === releaseId);
+    if (!release) continue;
+    if (release.attributes.version === version && (!release.attributes.platform || release.attributes.platform === platform)) {
+      return { record, status: record.attributes.processingState ?? 'processing state unreported' };
+    }
+    status = 'pre-release version or platform mismatch';
+  }
+  return { status };
+}
+
 // Verify the exact uploaded build without changing tester groups.
 export async function checkTestFlight(metadata, get, platform = 'IOS') {
   const { CFBundleIdentifier: bundle, CFBundleShortVersionString: version, CFBundleVersion: build } = metadata;
@@ -32,10 +50,8 @@ export async function checkTestFlight(metadata, get, platform = 'IOS') {
         include: 'preReleaseVersion,buildBetaDetail',
       });
       related = result.included || [];
-      buildRecord = result.data.find(item => item.attributes.version === build && related.some(rel =>
-        rel.type === 'preReleaseVersions' && rel.id === item.relationships?.preReleaseVersion?.data?.id &&
-        rel.attributes.version === version && (!rel.attributes.platform || rel.attributes.platform === platform)));
-      const status = buildRecord?.attributes.processingState ?? 'waiting for build to appear';
+      const { record, status } = testFlightBuildStatus(result, build, version, platform);
+      buildRecord = record;
       if (status !== lastStatus) {
         lastStatus = status;
         console.log(`${label}: ${status} after ${Math.round((Date.now() - started) / 1000)}s.`);
