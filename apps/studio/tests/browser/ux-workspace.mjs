@@ -255,8 +255,8 @@ export async function captureWorkspace({ browser, base, studio, capture }) {
         await capture('save-branch-pending',{page});
       } finally { await unlink(mark); }
       await page.locator('.topbar .settings-save-actions .save-button-main').click();
-      await page.waitForSelector(form + ' .saved-branch');
-      const saved = await page.$eval(form + ' .saved-branch', n => n.textContent.trim());
+      await page.waitForSelector(form + ' .saved-branch code');
+      const saved = await page.$eval(form + ' .saved-branch code', n => n.textContent.trim());
       assert.match(saved,/^studio\/save-[0-9a-f]+$/);
       assert.match(git(checkout,'show',saved + ':config.toml'),/分支保存验收/);
       assert.equal(git(checkout,'rev-parse','HEAD'),merged);

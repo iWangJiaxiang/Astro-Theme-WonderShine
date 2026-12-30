@@ -787,8 +787,8 @@ try {
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement?.matches('.save-mode-default')), true);
   await page.keyboard.press('Enter');
-  await click('Git 分支保存'); await page.waitForSelector('.saved-branch');
-  const branch = await page.$eval('.saved-branch', e => e.textContent);
+  await click('Git 分支保存'); await page.waitForSelector('.saved-branch code');
+  const branch = await page.$eval('.saved-branch code', e => e.textContent);
   assert.match(branch, /^studio\/save-/);
   assert.match(git(['show', `${branch}:content/articles/example/index.md`]), /Native UI saved/);
   assert.equal(git(['rev-parse', 'HEAD']), originalHead);
