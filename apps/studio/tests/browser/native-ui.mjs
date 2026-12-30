@@ -769,6 +769,8 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForSelector('.save-mode-menu [role=radio]:focus');
   await page.keyboard.press('Tab');
+  assert.equal(await page.$eval('.save-mode-menu button:focus', button => button.textContent.trim()), '下载备份');
+  await page.keyboard.press('Tab');
   await page.waitForSelector('.save-mode-menu', { hidden: true });
   assert.ok(await nextAfterSave.evaluate(node => node === document.activeElement), 'forward exit follows the opener in document order');
   await nextAfterSave.dispose();

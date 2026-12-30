@@ -394,11 +394,22 @@ async function auditForms() {
  await click('选择或上传');await page.waitForSelector('dialog[open]');await capture('image-picker');await closeDialog();
  await page.locator('.editor-aside [data-section="more"]').click();
  await click('删除内容');
- await page.waitForSelector('.delete-content-dialog[open] .delete-content-confirm:not(:disabled)');
+ // The fixture removes the translation and retains two thread references.
+ // Neither scope may delete the last version until those references are removed.
+ const checkReferencedArticle = async scope => {
+   const dialog = '.delete-content-dialog[open]';
+   await page.waitForSelector(dialog + ' .delete-content-scope select:enabled');
+   await page.waitForSelector(dialog + ' .delete-content-usage');
+   assert.equal(await page.$eval(dialog + ' .delete-content-scope select', field => field.value), scope);
+   assert.equal(await page.$$eval(dialog + ' .delete-content-usage li', items => items.length), 2);
+   assert.equal(await page.$eval(dialog + ' .delete-content-confirm', button => button.disabled), true);
+   assert.equal(await page.$(dialog + ' .notice.error'), null);
+ };
+ await checkReferencedArticle('current');
  if (!await page.evaluate(() => document.activeElement === document.querySelector('.delete-content-dialog h2'))) throw new Error('Deletion must open with the heading focused');
  await capture('delete-content');
  await page.select('.delete-content-scope select', 'all');
- await page.waitForSelector('.delete-content-dialog[open] .delete-content-confirm:not(:disabled)');
+ await checkReferencedArticle('all');
  await capture('delete-all-languages');await click('取消');
  await click('合集管理');await page.waitForSelector('.section-edit');await page.click('.section-edit');await page.waitForSelector('.editor-page');await capture('collection-editor',{expand:true});
  await click('合集管理');

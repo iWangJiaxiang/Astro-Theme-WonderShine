@@ -11,7 +11,7 @@ import {
   localDate,
   newItem,
 } from '../../shared/form-fields';
-import { isImageField } from '../../shared/media';
+import { isImageField, isPublicImageValue } from '../../shared/media';
 import { fieldLabels } from '../../shared/settings';
 import { channelIssue, subscriptionChannelsPath } from '../../shared/page-settings';
 import type { Json } from '../../shared/types';
@@ -599,7 +599,7 @@ function EntryList({
       : '';
     const errors: Record<string, string> = {};
     if (addressError) errors[path + '.' + addressField] = addressError;
-    if (isFriendLink(path) && value.logo && value.logo !== original?.logo) {
+    if (isFriendLink(path) && value.logo && value.logo !== original?.logo && !isPublicImageValue(value.logo)) {
       const logoError = entryAddressError(value.logo, false);
       if (logoError) errors[path + '.logo'] = logoError;
     }

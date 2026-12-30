@@ -71,8 +71,8 @@ function installGeometry() {
   };
   const selector = surface => surface === 'login' ? '.account-login-buttons' : '.workspace-sync-actions';
   const expected = {
-    en: { login: ['Sign in with GitHub', 'Sign in with CNB'], workspace: ['Save locally', 'Sync Git', 'Save and sync'] },
-    'zh-CN': { login: ['使用 GitHub 登录', '使用 CNB 登录'], workspace: ['本地保存', '同步 Git', '保存并同步'] },
+    en: { login: ['Sign in with GitHub', 'Sign in with CNB'], workspace: ['Local commit', 'Sync Git', 'Save and sync'] },
+    'zh-CN': { login: ['使用 GitHub 登录', '使用 CNB 登录'], workspace: ['本地提交', '同步 Git', '保存并同步'] },
   };
   function inspect(surface, language, providers, width, platform) {
     const group = document.querySelector(selector(surface)); need(group, 'geometry');
@@ -320,7 +320,7 @@ function installGeometry() {
 
 // Fixture-only AST insertions: original statements/awaits/catches remain intact.
 // Each named async function gets a synchronous token and an outer finally. The
-// effect's ORIGINAL then/catch promise is observed without replacing its identity.
+// initial readStatus promise is observed without replacing its identity.
 function observeModule(text, target) {
   const file = ts.createSourceFile(target, text, ts.ScriptTarget.Latest, true, target.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   if (file.parseDiagnostics.length) throw new Error('bundle');
@@ -342,13 +342,10 @@ function observeModule(text, target) {
   visit(file);
   if ([...hits.values()].some(count => count !== 1)) throw new Error('bundle');
   if (!target.endsWith('api.ts')) {
-    const anchor = `api<WorkspaceStatus>('/workspace').then(value => {
-      if (active && sequence === requestSequence.current) setStatus(value);
-    }).catch(reason => { if (active && sequence === requestSequence.current) setError(errorMessage(reason)); })
-      .finally(() => { if (active && sequence === requestSequence.current) setStage(''); })`;
+    const anchor = 'void readStatus();';
     const start = text.indexOf(anchor);
     if (start < 0 || text.indexOf(anchor, start + 1) !== -1) throw new Error('bundle');
-    edits.push([start, start + anchor.length, `window.nativeActionCompletion.chain(window.nativeActionCompletion.begin('effect'), ${anchor})`]);
+    edits.push([start, start + anchor.length, `void window.nativeActionCompletion.chain(window.nativeActionCompletion.begin('effect'), readStatus());`]);
   }
   for (const [start, end, replacement] of edits.sort((a, b) => b[0] - a[0])) text = text.slice(0, start) + replacement + text.slice(end);
   return text;

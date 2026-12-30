@@ -111,6 +111,10 @@ export function storedMediaPath(value: string, mode: MediaMode, documentPath = '
   }
   return isMediaPath(path) ? path : null;
 }
+// Library selections keep the original filename, including spaces.
+export function isPublicImageValue(value: unknown): boolean {
+  return typeof value === 'string' && storedMediaPath(value, 'public') !== null;
+}
 let mediaResolver: ((path: string, version: number) => string) | undefined;
 export function setMediaResolver(resolver?: (path: string, version: number) => string): void { mediaResolver = resolver; }
 export const mediaURL = (path: string, version = 0) => mediaResolver ? mediaResolver(path, version) : `/api/media/file?path=${encodeURIComponent(path)}&v=${version}`;

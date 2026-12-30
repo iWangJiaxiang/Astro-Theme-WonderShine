@@ -23,7 +23,7 @@ import { StudioError } from './errors.js';
 import { articleBundle, isArticlePath } from '../shared/library.js';
 import { articleRoutes, preparePageAddresses, checkPromotionAddresses, generateArticlePath, preserveArticleAddresses } from './article-path.js';
 import { analyticsScriptError, analyticsScriptPath, dateParts, entryAddressError, settingsFieldErrors } from '../shared/form-fields.js';
-import { isEquipmentImage } from '../shared/media.js';
+import { isEquipmentImage, isPublicImageValue } from '../shared/media.js';
 import { fillFieldDefaults } from '../shared/form-defaults.js';
 import { prepareThreadTaxonomies, validateThreadTaxonomies, prepareLocalizedTaxonomies, validateLocalizedTaxonomies } from './thread-taxonomies.js';
 import { confirmedTopicWrites, publicationTopics } from './publication-topics.js';
@@ -57,7 +57,7 @@ function entryAddresses(groups: unknown, childKey: string, equipment: boolean) {
         : getValue(entry, 'url') ?? (menu ? getValue(entry, 'href') : undefined));
       if (!menu && !equipment) {
         const logo = getValue(entry, 'logo');
-        if (logo) addresses.push(logo);
+        if (logo && !isPublicImageValue(logo)) addresses.push(logo);
       }
     }
   }
