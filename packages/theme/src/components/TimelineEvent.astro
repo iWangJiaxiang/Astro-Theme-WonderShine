@@ -2,8 +2,8 @@
 import AiTranslationLabel from './AiTranslationLabel.astro';
 import { dateTitle, formatClock, formatDate } from '../lib/date-display';
 import { limitThreadText, threadSummaryLength } from '../lib/feed-config';
-import { excerptText } from '../lib/feeds';
-import { cover, plain } from '../lib/queries';
+import { previewText } from '../lib/feeds';
+import { cover } from '../lib/queries';
 import { languageName, localizeConfig, t } from '../lib/locale';
 import { commentsEnabled } from '../lib/comments';
 import type { Document, Site } from '../lib/types';
@@ -27,9 +27,9 @@ const discussion = thread && !citedArticle && commentsEnabled(localizeConfig(sit
 const tr = (key: string) => t(key, lang, site, 'activity');
 const timeZone = site.config.timezone;
 const clock = thread && formatClock(item.date, timeZone);
-const summary = citedArticle
-  ? limitThreadText(item.description || excerptText(item), threadSummaryLength, item.lang)
-  : item.description || plain(item.html);
+const body = citedArticle ? item.excerpt ?? item.html : item.html;
+const text = item.description || previewText(body);
+const summary = citedArticle ? limitThreadText(text, threadSummaryLength, item.lang) : text;
 const Heading = citedArticle ? 'h3' : 'h2';
 ---
 <article class="timeline-event" data-kind={kind} data-thread-id={thread ? item.extra.id : undefined}>

@@ -2,6 +2,7 @@ import type { BranchFile, BranchSave } from './save.js';
 import type { ThemeCommit } from './theme-update.js';
 export type MergeChoices = Record<string, 'local' | 'remote'>;
 export interface MergeFile { path: string; local: boolean; remote: boolean }
+export interface DocumentChange { path: string; line: number; before: string; after: string }
 /** Offline status reflects the last fetched remote state; it does not contact the network. */
 export interface WorkspaceStatus {
   branch: string;
@@ -22,9 +23,15 @@ export interface WorkspaceStatus {
   mergeFiles?: MergeFile[];
   discardPaths?: string[];
   managedChanges?: string[];
-  /** Present only on explicit createReview(), never status/commit/sync responses. */
+  /** Present only on explicit reviews, never status/commit/sync responses. */
   confirmation?: string;
   confirmationExpiresAt?: number;
+  /** On a merge review, before/after compare local with the last fetched version. */
+  documentChanges?: DocumentChange[];
+  latestCommit?: string;
+  pendingCommits?: { oid: string; subject: string }[];
+  /** Union of paths touched by local commits, including changes later reverted. */
+  pendingPaths?: string[];
 }
 
 export interface GitCompactionReview {

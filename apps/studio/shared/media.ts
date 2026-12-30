@@ -29,6 +29,13 @@ export function isSafeMediaPath(path: string): boolean {
   return path.length <= 1000 && !/[\\\x00-\x1f\x7f%?#]/.test(path)
     && path.split('/').every(part => part.length > 0 && !part.startsWith('.'));
 }
+export function mediaFilenameError(name: string): string | undefined {
+  if (typeof name !== 'string' || !name.trim()) return '请填写图片文件名。';
+  if (new TextEncoder().encode(name).byteLength > 200) return '图片文件名过长，请缩短到 200 字节以内。';
+  if (name.includes('/') || !isSafeMediaPath(name)) {
+    return '请重命名图片后再试。文件名不能以点开头，也不能包含斜杠、反斜杠、控制字符或 #、?、%。';
+  }
+}
 export function isEquipmentImage(path: string): boolean {
   return path.startsWith(equipmentImageDirectory + '/')
     && equipmentImageExtensions.includes(imageExtension(path)) && isSafeMediaPath(path);
@@ -67,6 +74,21 @@ export function isImageField(path: string): boolean {
 export function isBackupImageField(path: string): boolean {
   return /^(?:groups\.\d+\.links|friend\.groups\.\d+\.items)\.\d+\.logo$/.test(path);
 }
+// Match both literal filenames and the URL a writer copies from the editor.
+export function mediaSearchTerms(search: string): string[] {
+  const text = search.trim();
+  if (!text) return [];
+  const literal = text.toLocaleLowerCase();
+  try {
+    const path = /^https?:\/\//i.test(text) ? new URL(text).pathname : text.split(/[?#]/, 1)[0];
+    const decoded = decodeURIComponent(path).replace(/^(?:\.\/)+/, '').toLocaleLowerCase();
+    if (decoded && decoded !== '/' && decoded !== literal) return [literal, decoded];
+  } catch {
+    // A literal percent sign and an unfinished escape are both valid search input.
+  }
+  return [literal];
+}
+
 export function storedMediaPath(value: string, mode: MediaMode, documentPath = ''): string | null {
   if (typeof value !== 'string' || !value || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(value)) return null;
   // Query strings and fragments belong to the URL, not the repository filename.
@@ -89,6 +111,10 @@ export function storedMediaPath(value: string, mode: MediaMode, documentPath = '
   }
   return isMediaPath(path) ? path : null;
 }
+// Library selections keep the original filename, including spaces.
+export function isPublicImageValue(value: unknown): boolean {
+  return typeof value === 'string' && storedMediaPath(value, 'public') !== null;
+}
 let mediaResolver: ((path: string, version: number) => string) | undefined;
 export function setMediaResolver(resolver?: (path: string, version: number) => string): void { mediaResolver = resolver; }
 export const mediaURL = (path: string, version = 0) => mediaResolver ? mediaResolver(path, version) : `/api/media/file?path=${encodeURIComponent(path)}&v=${version}`;
@@ -98,4 +124,10 @@ export function markdownImagePath(path: string) {
     encodeURIComponent(part).replaceAll('(', '%28').replaceAll(')', '%29'),
   ).join('/');
 }
-export const markdownImage = (item: MediaItem, path: string) => `![${item.name.replace(/[\[\]\\\r\n]/g, '')}](${markdownImagePath(path)})`;
+export function markdownImage(item: MediaItem, path: string, altText?: string) {
+  const description = altText?.trim().replace(/[\r\n]+/g, ' ');
+  const label = description
+    ? description.replace(/[\\\[\]*_`<>~&]/g, '\\$&')
+    : item.name.replace(/[\[\]\\\r\n]/g, '');
+  return `![${label}](${markdownImagePath(path)})`;
+}

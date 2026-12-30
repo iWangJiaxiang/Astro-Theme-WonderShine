@@ -84,6 +84,11 @@
     border-color: var(--wjx-blue);
 }
 
+.article-copyright-block [data-copy-page][hidden],
+.copyright-link.mobile[hidden] {
+    display: none !important;
+}
+
 .copyright-link {
     margin-left: 0.5rem;
     display: flex;
@@ -155,11 +160,13 @@
 }
 
 .copyright-main {
-    position: absolute;
-    bottom: 40px;
-    z-index: 100;
-    display: none;
-    padding-bottom: 15px;
+    color: inherit;
+    background: transparent;
+    padding: 0;
+    border: none;
+    max-height: calc(100dvh - 80px);
+    margin: auto;
+    inset: 60px 0 0;
 }
 
 .copyright-main-all {
@@ -183,8 +190,38 @@
     border: var(--style-border-always);
 }
 
-.copyright-link:hover .copyright-main {
-    display: flex;
+/* Reserve room for the sticky header. On a short screen the centered
+   fallback also works when neither side of the button has enough space. */
+@supports (position-area: top) and (position-try-fallbacks: flip-block) {
+    .copyright-qrcode .copyright-button {
+        anchor-name: --phone-share;
+    }
+    .copyright-main {
+        position-anchor: --phone-share;
+        position-area: top;
+        position-try-fallbacks: flip-block, --center-phone-code;
+        margin: 64px 0 0;
+        inset: auto;
+    }
+    @position-try --center-phone-code {
+        position-area: none;
+        margin: auto;
+        inset: 60px 0 0;
+    }
+}
+
+@supports not selector(:popover-open) {
+    .copyright-main {
+        display: none;
+        position: fixed;
+        z-index: 100;
+        width: fit-content;
+        height: fit-content;
+        overflow: auto;
+    }
+    .copyright-link:is(:hover, :focus-within) .copyright-main {
+        display: block;
+    }
 }
 
 .copyright-qrcode {
@@ -519,108 +556,9 @@
     margin-top: 10px;
 }
 
-@media screen and (min-width: 1300px) {
-    #post #pagination {
-        position: fixed;
-        width: 300px;
-        bottom: -100px;
-        right: 20px;
-        z-index: 1000;
-        height: fit-content;
-        transition: cubic-bezier(.42, 0, .3, 1.11) .3s;
-        border: var(--style-border);
-        border-radius: 12px;
-        overflow: hidden;
-        cursor: pointer;
-        opacity: 0;
-        z-index: 999;
-        background: 0 0;
-    }
-
-
-    #post #pagination.show-window {
-        bottom: 20px;
-        opacity: 1
-    }
-
-    #post #pagination:hover {
-        border: 1px solid var(--wjx-main)
-    }
-
-    #pagination .next-post a, #pagination .prev-post a {
-        border: none;
-        height: fit-content;
-        padding: .5rem 0
-    }
-
-    #pagination.pagination-post {
-        border-radius: 0
-    }
-
-    #pagination .next_info, #post #pagination .prev_info {
-        font-size: 14px;
-        font-weight: 400;
-        margin-bottom: 0
-    }
-
-    #pagination .pagination-info {
-        padding: .5rem 1rem;
-        transform: none
-    }
-
-    #pagination .next_info, #post #pagination .prev_info {
-        color: var(--wjx-fontcolor);
-    }
-
-    #pagination .next-post, #pagination .prev-post, .next-post.pull-right, .prev-post.pull-left {
-        background: var(--wjx-maskbgdeep);
-        backdrop-filter: blur(5px);
-        transform: translateZ(0)
-    }
-
-    #pagination .next-post a:hover, #pagination .prev-post a:hover {
-        background: var(--wjx-main);
-    }
-
-    #pagination .next-post .label, #post #pagination .prev-post .label {
-        color: var(--wjx-fontcolor)
-    }
-
-    #pagination.pagination-post .next-post.pull-full img, #pagination.pagination-post .next-post.pull-right img, #pagination.pagination-post .prev-post.pull-full img, #pagination.pagination-post .prev-post.pull-left img {
-        display: none;
-        top: 0
-    }
-
-
-    #post #pagination .prev-post .label,
-    #pagination .next-post .label {
-        color: var(--wjx-fontcolor)
-    }
-
-
-    .prev-post.pull-left {
-        display: none
-    }
-
-    .next-post.pull-right {
-        width: 100% !important
-    }
-
-    #pagination .next-post .pagination-info {
-        text-align: left;
-        position: relative
-    }
-
-    #pagination .next-post .label, #post #pagination .prev-post .label {
-        color: var(--wjx-fontcolor);
-        font-weight: 700;
-        font-size: 12px;
-        margin-bottom: .5rem;
-        border-bottom: var(--style-border);
-        line-height: 1;
-        padding-bottom: .5rem
-    }
-
+#post #pagination.pagination-post a:focus-visible {
+    outline: 3px solid var(--wjx-main);
+    outline-offset: -4px;
 }
 
 @media screen and (max-width: 768px) {

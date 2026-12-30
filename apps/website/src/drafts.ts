@@ -23,11 +23,15 @@ function threadId() {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
 }
 
-export function draftFiles(drafts: Drafts) {
+export function draftFiles(drafts: Drafts, language: 'en' | 'zh-CN' = 'en') {
   const date = new Date().toISOString();
-  const articlePath = 'articles/after-the-hike/index.md';
   const id = threadId();
+  // Each export is a pair. Importing another pair must not replace the article
+  // referenced by a previously imported thread.
+  const articlePath = 'articles/post-' + id.slice(0, 8) + '/index.md';
   const threadPath = 'threads/' + id;
+  const chinese = language === 'zh-CN';
+  const filename = chinese ? 'index.zh-CN.md' : 'index.md';
   const article = markdown({
     title: drafts.title,
     layout: 'post',
@@ -38,7 +42,7 @@ export function draftFiles(drafts: Drafts) {
     title: '',
     layout: 'thread',
     date,
-    path: threadPath,
+    path: chinese ? 'zh-CN/' + threadPath : threadPath,
     draft: true,
     extra: {
       kind: 'thread',
@@ -48,8 +52,9 @@ export function draftFiles(drafts: Drafts) {
   }, drafts.thread);
 
   return {
-    ['content/' + articlePath]: article,
-    ['content/' + threadPath + '/index.md']: thread,
+    // The internal reference identifies the group, regardless of the file's language.
+    ['content/' + articlePath.replace(/index\.md$/, filename)]: article,
+    ['content/' + threadPath + '/' + filename]: thread,
   };
 }
 

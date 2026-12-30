@@ -1,5 +1,5 @@
 +++
-title = "Field notes"
+title = "观察手记"
 layout = "collection-detail"
 child_layout = "collection-content"
 
@@ -7,4 +7,4 @@ child_layout = "collection-content"
 cover = "/img/default-cover.svg"
 +++
 
-A fictional series.
+用一组虚构的观察笔记演示如何按章节阅读。

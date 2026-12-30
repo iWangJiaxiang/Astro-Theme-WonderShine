@@ -13,7 +13,7 @@ import Wave from './shell/Wave.astro';
 import CollectionTree from './collection/CollectionTree.astro';
 import CollectionBreadcrumb from './collection/CollectionBreadcrumb.astro';
 import CollectionListHeader from './collection/CollectionListHeader.astro';
-import {childSections,ownerCollection} from './collection/data';
+import { childSections, ownerCollection, sectionPages } from './collection/data';
 import categoryStyles from './collection/category.css?raw';
 const {site,route}=Astro.props,{document:doc,lang,type}=route;
 const config=localizeConfig(site,lang),tr=(key:string)=>t(key,lang,site);
@@ -21,13 +21,17 @@ const listing=['collection-list','collection-category'].includes(type),category=
 const children=childSections(site,doc,true),collection=ownerCollection(site,doc),comments=config.extra.comments;
 const counter = visitCounter(config, doc);
 const CollectionHeading = collection.render ? 'a' : 'div';
+const chapters = content ? sectionPages(site, collection) : [];
+const chapterIndex = chapters.findIndex(chapter => chapter.relativePath === doc.relativePath);
+const previousChapter = chapterIndex > 0 ? chapters[chapterIndex - 1] : undefined;
+const nextChapter = chapterIndex >= 0 ? chapters[chapterIndex + 1] : undefined;
 ---
 {listing ? <main class="layout hide-aside" id="content-inner"><div id="page">
   {category && <h1 class="visually-hidden">{doc.title}</h1>}
   {!category&&<CollectionListHeader title={doc.title} description={doc.description}/>}
   <div class="page-content">
     {doc.html&&<article class="post-content" id="article-container" set:html={doc.html}/>}
-    {!children.length&&<LocalizedEmpty site={site} lang={lang} document={doc}/>}
+    {!children.length&&<LocalizedEmpty site={site} lang={lang} document={doc} collection/>}
     <div class="collections-grid">{children.map(child=><a href={child.url} style={category?'padding:1rem':undefined}><div class="collection-card">
       {!category&&<div class="collection-header">{cover(child,site,false)?<ResponsiveImage site={site} class="collection-cover" src={cover(child,site,false)} alt={child.title} width={800} sizes="(min-width:1200px) 500px, 100vw"/>:<div class="collection-cover-placeholder"><i class="icon-book"/></div>}</div>}
       <div class="collection-body"><h3 class="collection-title">{child.title}</h3>{child.description&&<p class="collection-description">{child.description}</p>}{!category&&<><div class="collection-meta"><span class="collection-count"><i class="icon icon-book"/>{descendants(site,child).length}</span></div><div class="collection-tags">{child.extra.tags?.map((tag:string)=><span class="tag">{tag}</span>)}</div></>}</div>
@@ -42,16 +46,32 @@ const CollectionHeading = collection.render ? 'a' : 'div';
       {(doc.updated||doc.date)&&<span class="post-meta-date"><i class="icon-pencil post-meta-icon" title={tr('updated')}/><time datetime={doc.updated||doc.date} title={dateTitle(doc.updated||doc.date, site.config.timezone)}>{calendarDay((doc.updated||doc.date), site.config.timezone).replaceAll('-','/')}</time></span>}
       <span class="collection-meta-item"><i class="icon-file-word post-meta-icon" title={tr('word_count')}/><span class="word-count">{doc.wordCount}</span></span><span class="collection-meta-item"><i class="icon-clock post-meta-icon" title={tr('reading_time')}/><span>{doc.readingTime} {tr('minutes')}</span></span>
       {counter && <span class="post-meta-pv" title={tr('views')}><i class="icon-fire post-meta-icon"/><span id={counter.id}>{counter.value}</span></span>}
-      {commentsEnabled(config,doc)&&comments.twikoo?.env_id&&<a class="post-meta-commentcount" href="#post-comment" title={tr('comment_count')}><i class="icon-chat--fill post-meta-icon"/><span id="twikoo-count">—</span></a>}
+      {commentsEnabled(config,doc)&&comments.twikoo?.env_id&&<a class="post-meta-commentcount" href="#post-comment" title={tr('comment_count')}><i aria-hidden="true" class="icon-chat--fill post-meta-icon"/><span id="twikoo-count">—</span></a>}
     </span></div></>}
     <div class="page-content"><article class:list={['post-content',{'line-numbers':config.extra.code.enable_line}]} id="article-container" data-pagefind-body set:html={doc.html}/>
       {!content&&<><hr style="display:block"/><div class="collection-tree"><CollectionTree site={site} section={collection} current={doc}/></div></>}
+      {(previousChapter || nextChapter) && (
+        <nav class="chapter-links" aria-label={tr('chapter_navigation')}>
+          {previousChapter && (
+            <a rel="prev" href={previousChapter.url}>
+              <small>← {tr('previous_chapter')}</small>
+              {previousChapter.title}
+            </a>
+          )}
+          {nextChapter && (
+            <a rel="next" href={nextChapter.url}>
+              <small>{tr('next_chapter')} →</small>
+              {nextChapter.title}
+            </a>
+          )}
+        </nav>
+      )}
       <ArticleCopyright site={site} document={doc} lang={lang}/>
       {content && config.extra.activity?.enable && <CitingThreads site={site} document={doc} lang={lang}/>}
       <hr/><Comments site={site} document={doc} lang={lang}/>
     </div>
   </div>
-  <aside class="aside-content left-content" id="collection-aside" style="order:-1"><div class="sticky_layout"><div class="card-widget wjx-right-widget card-collection-tree" id="card-collection-tree"><div class="card-content"><CollectionHeading href={collection.render ? collection.url : undefined}><div class="item-headline"><i class="icon-book-open"/><span>{collection.title}</span></div></CollectionHeading><div class="collection-tree"><CollectionTree site={site} section={collection} current={doc}/></div></div></div></div></aside>
+  <aside class="aside-content left-content" id="collection-aside" style="order:-1"><div class="sticky_layout"><div class="card-widget wjx-right-widget card-collection-tree" id="card-collection-tree"><div class="card-content"><CollectionHeading href={collection.render ? collection.url : undefined}><div class="item-headline"><i class="icon-book-open" aria-hidden="true"/><span>{collection.title}</span></div></CollectionHeading><div class="collection-tree"><CollectionTree site={site} section={collection} current={doc}/></div></div></div></div></aside>
   <Sidebar site={site} document={doc} lang={lang} kind="collectionWidget"/>
 </main>}
 <script>
@@ -70,6 +90,25 @@ const CollectionHeading = collection.render ? 'a' : 'div';
   });
 </script>
 <style is:global>
+.collection-layout .chapter-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin: 1.5rem 0;
+}
+.collection-layout .chapter-links a {
+  display: grid;
+  gap: .25rem;
+  flex: 1 1 11rem;
+  min-width: 0;
+  padding: .75rem 1rem;
+  overflow-wrap: anywhere;
+  color: var(--wjx-fontcolor);
+  border: 1px solid currentColor;
+  border-radius: .75rem;
+}
+.collection-layout .chapter-links [rel="next"] { text-align: end; }
+.collection-layout .chapter-links a:is(:hover, :focus-visible) { color: var(--wjx-main); }
 .collection-layout #post{min-width:0}
 .collection-layout .collection-meta-items{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .75rem;line-height:1.8}
 .collection-layout .collection-meta-items>span,.collection-layout .collection-meta-items>a{display:inline-flex;align-items:center;gap:.3rem;white-space:nowrap}

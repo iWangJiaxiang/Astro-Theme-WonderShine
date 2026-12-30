@@ -1,4 +1,4 @@
-import { SectionNav } from './SectionNav';
+import { SectionNav, scrollInSection } from './SectionNav';
 import { usePageSection } from '../page-sections';
 import { Action } from './design/Controls';
 import { ContentGroupSummary, ContentGroupToggle } from './ContentGroup';
@@ -10,24 +10,12 @@ import LaunchChecklist from './LaunchChecklist';
 import BlogTools, { type BlogToolsProps } from './BlogTools';
 import WritingBackup from './WritingBackup';
 import { isPublicRoot } from '../../shared/site-address.mjs';
+import { hasLocalPreview } from './design/navigation';
 import { pendingSiteAddress } from '../../shared/site-setup';
 import deploymentGuide from '../../../../docs/ai-deployment.md?raw';
 
 // Keep the offline copy and the published guide on the same prompts.
 const prompts = [...deploymentGuide.matchAll(/```text\r?\n([\s\S]*?)```/g)].map(match => match[1].trim());
-
-function scrollInGuide(target: HTMLElement, block: 'start' | 'nearest') {
-  // The page already reserves the header. The guide tabs can wrap to two rows.
-  const navigation = target.closest('.guide-page')?.querySelector<HTMLElement>('.section-nav');
-  if (navigation && getComputedStyle(navigation).position === 'sticky') {
-    const previousMargin = target.style.scrollMarginTop;
-    target.style.scrollMarginTop = navigation.offsetHeight + 'px';
-    target.scrollIntoView({ block });
-    target.style.scrollMarginTop = previousMargin;
-  } else {
-    target.scrollIntoView({ block });
-  }
-}
 
 function DeploymentPrompt() {
   const t = useTranslation();
@@ -95,7 +83,7 @@ type Props = BlogToolsProps & {
   siteAddress?: string;
   onNewArticle?(): void;
   expanded?: boolean;
-  onNavigate?(view: string): void;
+  onNavigate?(view: string, field?: string): void;
 };
 
 export default function GettingStarted(props: Props) {
@@ -106,23 +94,25 @@ export default function GettingStarted(props: Props) {
 function Guide(props: Props & { owner: string }) {
   const t = useTranslation();
   const storageKey = 'studio-guide:v2:' + props.owner;
-  const [showingSteps, setShowingSteps] = useState(false);
-  const [showingMore, setShowingMore] = useState(false);
+  const [stepPanel, setStepPanel] = usePageSection('dashboard-guide', 'closed');
+  const showingSteps = stepPanel !== 'closed';
+  const showingMore = stepPanel === 'all';
   const deployment = useRef<HTMLDivElement>(null);
   const [section, select] = usePageSection('help', props.createdSite ? 'deploy' : 'start');
   const showSteps = !props.expanded || section === 'start';
   const showDeploy = !props.expanded || section === 'deploy';
-  const localPreview = !!props.blogFolder ||
-    (props.mode === 'local' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname));
+  const localPreview = hasLocalPreview(props.mode, props.blogFolder);
+  const [guideMessage, setGuideMessage] = useState('');
   const [dismissed, setDismissed] = useState(() => {
     try {
-      return localStorage.getItem(storageKey) === 'dismissed' ||
-        localStorage.getItem('studio-guide:v1:' + props.identityKey) === 'dismissed';
+      const preference = localStorage.getItem(storageKey) ?? localStorage.getItem('studio-guide:v1:' + props.identityKey);
+      return preference === 'dismissed';
     } catch {
       return false;
     }
   });
   function dismiss() {
+    setGuideMessage('已隐藏入门指引。');
     setDismissed(true);
     try {
       localStorage.setItem(storageKey, 'dismissed');
@@ -130,8 +120,20 @@ function Guide(props: Props & { owner: string }) {
       /* Session only. */
     }
   }
+  function restoreGuide() {
+    setDismissed(false);
+    if (!props.expanded) {
+      requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.guide-toggle')?.focus());
+    }
+    try {
+      localStorage.setItem(storageKey, 'visible');
+      setGuideMessage('已在工作台恢复入门指引。');
+    } catch {
+      setGuideMessage('无法保存显示偏好，请检查浏览器存储权限。');
+    }
+  }
   const needsAddress = !isPublicRoot(props.siteAddress);
-  let publishHelp = '新站先在博客目录运行 npm run theme:install。用 npm run dev 预览。本地 Web 版只保存文件，还需要提交并推送。';
+  let publishHelp = '已有锁文件运行 npm ci。首次安装时，Studio 新站用 npm run theme:install，官网建站包用 npm install。用 npm run dev 预览。本地 Web 版只保存文件，还需要提交并推送。';
   if (props.workspace) {
     publishHelp = props.canSync === false
       ? '当前工作区不能直接同步。首次部署后，重新打开已配置 HTTPS 远端的仓库，或使用外部 Git 工具推送。'
@@ -153,7 +155,7 @@ function Guide(props: Props & { owner: string }) {
     {
       view: 'article',
       title: '写下第一篇草稿',
-      description: '先保存草稿。准备公开时，在「发布设置」确认时间，关闭「保留为草稿」并再次保存。',
+      description: '先保存草稿。准备公开时，在「发布设置」确认时间，关闭「保留为草稿」并再次保存。手机上先点「属性与发布」。',
     },
     {
       view: 'about',
@@ -186,14 +188,23 @@ function Guide(props: Props & { owner: string }) {
       description: '写好话题介绍后，就能在文章或动态中选用这个话题。标签和分类仍可单独设置。',
     },
   ];
-  return props.expanded || !dismissed ? (
+  if (!props.expanded && dismissed) {
+    if (!guideMessage) return null;
+    return (
+      <div className="guide-heading" role="status">
+        <span>{t(guideMessage)}</span>
+        <Action autoFocus tone="quiet" onClick={restoreGuide}>{t('撤销隐藏')}</Action>
+      </div>
+    );
+  }
+  return (
     <section
       aria-labelledby="guide-title"
       className={props.expanded ? 'card getting-started guide-page' : 'card getting-started'}
       onFocus={event => {
         const target = event.target;
         if (!props.expanded || target.tabIndex < 0 || target.closest('.section-nav')) return;
-        if (target.matches(':focus-visible')) scrollInGuide(target, 'nearest');
+        if (target.matches(':focus-visible')) scrollInSection(target, 'nearest');
       }}
     >
       <div className="guide-heading">
@@ -204,9 +215,7 @@ function Guide(props: Props & { owner: string }) {
             <ContentGroupToggle
               className="guide-toggle"
               expanded={showingSteps}
-              onClick={() => {
-                setShowingSteps((value) => !value);
-              }}
+              onClick={() => setStepPanel(showingSteps ? 'closed' : 'start')}
             >
               {t('从这里开始')}
             </ContentGroupToggle>
@@ -236,10 +245,15 @@ function Guide(props: Props & { owner: string }) {
           onSelect={select}
         />
       )}
+      {props.expanded && showSteps && dismissed && (
+        <Action tone="quiet" onClick={restoreGuide}>{t('在工作台恢复入门指引')}</Action>
+      )}
+      {props.expanded && showSteps && guideMessage && <p role="status">{t(guideMessage)}</p>}
       {props.createdSite && (
-        <p role="status" className="notice success">
+        <div role="status" className="notice success">
           {t('博客已创建，首次提交保存在本地 main 分支。请先检查站点信息和导航，再按下方指引部署。')}
-        </p>
+          {props.onNewArticle && <Action icon="pen" onClick={props.onNewArticle}>{t('新建文章')}</Action>}
+        </div>
       )}
       {props.mode && (showSteps || showDeploy) ? (
         <p className="guide-connection">
@@ -282,14 +296,14 @@ function Guide(props: Props & { owner: string }) {
               const target = deployment.current?.querySelector<HTMLElement>('.guide-deploy');
               if (!target) return;
               target.focus({ preventScroll: true });
-              scrollInGuide(target, 'start');
+              scrollInSection(target, 'start');
             });
           }}>{t('用 AI 完成首次部署')}</Action>
           {!props.expanded && (
             <Action onClick={() => props.onNavigate?.('help')}>{t('首次上线检查')}</Action>
           )}
           {!props.expanded && (
-            <ContentGroupToggle expanded={showingMore} onClick={() => setShowingMore(!showingMore)}>
+            <ContentGroupToggle expanded={showingMore} onClick={() => setStepPanel(showingMore ? 'start' : 'all')}>
               {t('更多建站操作')}
             </ContentGroupToggle>
           )}
@@ -315,14 +329,37 @@ function Guide(props: Props & { owner: string }) {
       {props.expanded ? (
         <div className="guide-publish" data-section-panel="tools" hidden={section !== 'tools'}>
           <BlogTools {...props} localPreview={localPreview} />
+          <details>
+            <ContentGroupSummary>{t('如何继续编辑浏览器里的草稿？')}</ContentGroupSummary>
+            <p>{t('请用备份时的浏览器登录同一站点。新文章还没保存过，请在工作台点「查看新文章备份」。已保存过的文章，请在文章列表打开标有「有浏览器备份」的原稿。')}</p>
+            <p>{t('先核对备份时间和正文，再点「恢复草稿」。如果原稿已有新版，请对照备份合并，确认后保存到工作区。')}</p>
+          </details>
           <WritingBackup />
+          <details>
+            <ContentGroupSummary>{t('如何找回删除或压缩前的原图？')}</ContentGroupSummary>
+            <p>{t('文稿备份不含图片。先记下图片原路径和操作时间，恢复前请另存当前版本，避免覆盖新图。')}</p>
+            {props.mode === 'git' && <p>{t('已提交到远端的图片，可从 Git 历史中取回操作前的版本。')}</p>}
+            {(props.mode !== 'git' || props.workspace) && (
+              <p>{t(props.blogFolder
+                ? '应用内的原图保存在工作区的私有数据目录 deleted-media 下，文件名前带编号。请保留应用数据，按原文件名和时间查找。'
+                : props.workspace
+                  ? '请管理员在 Git 工作区目录旁查找同名加 .studio-deleted-media 的目录，按原路径和时间取回原图。'
+                  : '请管理员在 Studio 的状态目录（STUDIO_STATE_DIR，默认 .state）下打开 deleted-media，按原路径和时间取回原图。')}</p>
+            )}
+            <p>{t('恢复压缩前的原图时，请先核对压缩后是否又有人换图。确认后由管理员将原图放回原路径，再重新扫描。直接上传同名文件会自动编号，现有引用仍指向压缩图。')}</p>
+            <p>{t('恢复已删除文件时，用原文件名上传。公共图片在媒体库选择原目录，文稿图片在原文稿中上传，设备图片在装备清单中上传。同名文件会自动编号，请核对引用。')}</p>
+          </details>
         </div>
       ) : null}
       {!props.expanded && showingSteps ? (
-        <p className="muted small">{t('隐藏后，可从导航中的「使用指南」重新打开。')}</p>
+        <p className="muted small">{t('隐藏后，可在「使用指南 → 建站步骤」恢复入门指引。')}</p>
       ) : null}
       {props.expanded && section === 'faq' ? (
         <>
+          <details>
+            <ContentGroupSummary>{t('如何切换工作区？')}</ContentGroupSummary>
+            <p>{t('桌面和移动端请在「设置 → 高级设置」中切换工作区。网页版连接的是服务端配置的站点，切换博客请打开对应的 Studio 地址或联系管理员。')}</p>
+          </details>
           <details>
             <ContentGroupSummary>{t('话题、标签和系列有什么区别？')}</ContentGroupSummary>
             <p>
@@ -374,6 +411,7 @@ function Guide(props: Props & { owner: string }) {
                 '遇到保存冲突，先下载备份，再重新加载并合并修改。登录过期请重新登录；未保存的草稿不是已经提交到仓库的内容。',
               )}
             </p>
+            <p>{t('文稿有新版本时，可在离开前备份到此浏览器。若已有另一份备份，请先下载并核对当前编辑稿。重开文稿后对照合并。若双方都已提交到 Git，按文件选定版本，补回另一方的修改并保存，核对后再同步。')}</p>
           </details>
           <details>
             <ContentGroupSummary>{t('如何修改账号、仓库或启用 OIDC？')}</ContentGroupSummary>
@@ -391,8 +429,10 @@ function Guide(props: Props & { owner: string }) {
               )}
             </p>
           </details>
+          <p>{t('反馈问题时，请说明操作步骤和看到的结果。请先移除密钥、仓库私有地址和未公开内容。')}</p>
+          <StudioResources />
         </>
       ) : null}
     </section>
-  ) : null;
+  );
 }

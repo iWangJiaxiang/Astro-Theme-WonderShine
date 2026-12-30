@@ -4,8 +4,8 @@ import type { Message } from '../i18n';
 import { invalidateMediaImages, invalidateMediaListing, loadMedia } from '../media-store';
 import { Toast } from './Toast';
 import { ErrorNotice } from './ErrorNotice';
-import { formatBytes, mediaChanged, type MediaItem } from '../../shared/media';
-import { useTranslation } from '../i18n';
+import { formatBytes, isEquipmentImage, mediaChanged, type MediaItem } from '../../shared/media';
+import { locale, useTranslation } from '../i18n';
 import { media, useMediaState } from '../media-store';
 import { useState, useId, useEffect, useRef } from 'react';
 import Modal from './Modal';
@@ -13,6 +13,79 @@ import { Action } from './design/Controls';
 import Icon from './Icon';
 import MediaBrowser from './MediaBrowser';
 import MediaPreviewImage from './MediaPreviewImage';
+import PhotoManager from './PhotoManager';
+
+export type MediaChange = {
+  paths: string[];
+  time: Date;
+  localOnly: boolean;
+  quality?: number;
+  results?: Map<string, Message>;
+};
+
+export function MediaChangeHistory({ changes, optimize = false }: { changes: MediaChange[]; optimize?: boolean }) {
+  const t = useTranslation();
+  const [copyResult, setCopyResult] = useState<{ source: Date | MediaChange[]; success: boolean }>();
+  const copyAttempt = useRef(0);
+  if (!changes.length) return null;
+  function operation(quality?: number) {
+    if (!optimize) return t('删除');
+    return quality ? t('有损压缩，画质 {quality}/100', { quality }) : t('无损压缩');
+  }
+  function copyAll() {
+    const records = changes.map(change => {
+      const lines = [change.time.toISOString() + ' ' + operation(change.quality)];
+      if (change.results) {
+        for (const [path, status] of change.results) lines.push(path + ' — ' + t(status));
+      } else {
+        lines.push(...change.paths);
+      }
+      return lines.join('\n');
+    });
+    void copyRecord(changes, records.join('\n\n'));
+  }
+  async function copyRecord(source: Date | MediaChange[], text: string) {
+    const attempt = ++copyAttempt.current;
+    setCopyResult(undefined);
+    try {
+      await navigator.clipboard.writeText(text);
+      if (attempt === copyAttempt.current) setCopyResult({ source, success: true });
+    } catch {
+      if (attempt === copyAttempt.current) setCopyResult({ source, success: false });
+    }
+  }
+  return (
+    <details className="media-removals" open>
+      <summary>{t(optimize ? '本页压缩记录（离开后清空）' : '本页删除记录（离开后清空）')}</summary>
+      <div className="row">
+        <Action tone="quiet" onClick={copyAll}>{t('复制本页全部处理结果')}</Action>
+        {copyResult?.source === changes &&
+          <small role="status">{t(copyResult.success ? '已复制' : '请手动复制时间和路径。')}</small>}
+      </div>
+      {changes.map(({ paths, time, localOnly, results, quality }) => (
+        <section key={time.toISOString()}>
+          <div className="row">
+            <strong>{operation(quality)}</strong>
+            <time dateTime={time.toISOString()}>
+              {time.toLocaleString(locale.value)}{' '}
+              {new Intl.DateTimeFormat(locale.value, { timeZoneName: 'shortOffset' }).formatToParts(time)
+                .find(part => part.type === 'timeZoneName')?.value}
+            </time>
+            {paths.length > 0 && <Action tone="quiet" onClick={() => void copyRecord(time, [time.toISOString(), ...paths].join('\n'))}>
+              {t(optimize ? '复制压缩时间和路径' : '复制删除时间和路径')}
+            </Action>}
+            {copyResult?.source === time &&
+              <small role="status">{t(copyResult.success ? '已复制' : '请手动复制时间和路径。')}</small>}
+          </div>
+          {paths.length > 0 && <p>{t(localOnly ? '找回原图时，请将时间和文件位置交给管理员。' : '请通过远端提交历史找回文件。')}</p>}
+          <ul>{results
+            ? [...results].map(([path, status]) => <li key={path}>{path} — {t(status)}</li>)
+            : paths.map(path => <li key={path}>{path}</li>)}</ul>
+        </section>
+      ))}
+    </details>
+  );
+}
 
 type Props = { startUploading?: boolean; onStarted?(): void };
 export default function MediaLibrary(props: Props) {
@@ -21,19 +94,42 @@ export default function MediaLibrary(props: Props) {
   const [startUploading] = useState(!!props.startUploading);
   const [selectedPath, setPath] = useState('');
   const [selected, setSelected] = useState<MediaItem>();
+  const [organizing, setOrganizing] = useState<MediaItem>();
   const [failed, setFailed] = useState(false);
+  const [dimensions, setDimensions] = useState('');
+  const [originalSize, setOriginalSize] = useState(false);
+  const [changes, setChanges] = useState<MediaChange[]>([]);
   const [copied, setCopied] = useState<{ value: string; label: string }>();
   const [copyFailed, setCopyFailed] = useState(false);
   const title = useId();
   const browser = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const copiedField = useRef<HTMLInputElement>(null);
+  const imageViewport = useRef<HTMLDivElement>(null);
   const request = useRef(0);
   const copyRequest = useRef(0);
+  useEffect(() => {
+    const viewport = imageViewport.current;
+    if (!viewport || !originalSize) return;
+    viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
+    viewport.scrollTop = (viewport.scrollHeight - viewport.clientHeight) / 2;
+  }, [originalSize, dimensions]);
   useEffect(() => {
     if (startUploading) props.onStarted?.();
   }, [startUploading]);
   const [review, setReview] = useState<MediaReview>();
+  const reviewHeading = useRef<HTMLElement>(null);
+  const checkButton = useRef<HTMLButtonElement>(null);
+  const previousReview = useRef<MediaReview | undefined>(undefined);
+  useEffect(() => {
+    const wasReviewing = previousReview.current;
+    previousReview.current = review;
+    // The status replaces the trigger. Leave focus alone if the user has
+    // already moved to another control while the reference check was running.
+    if (document.activeElement !== document.body && document.activeElement !== checkButton.current) return;
+    if (review) reviewHeading.current?.focus();
+    else if (wasReviewing) checkButton.current?.focus();
+  }, [review]);
   const [checking, setChecking] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [notice, setNotice] = useState<Message>('');
@@ -76,11 +172,15 @@ export default function MediaLibrary(props: Props) {
       }
       const result = await api<{ refreshRequired?: boolean }>('/media/delete', 'POST', target);
       if (owner !== identityEpoch.value) return;
-      setNotice(target.localOnly ? '图片已从工作区删除，已保留备份' :
+      setChanges(previous => [
+        { paths: [target.path], time: new Date(), localOnly: target.localOnly },
+        ...previous,
+      ]);
+      setNotice(target.localOnly ? '图片已删除。找回原图请查看「使用指南」的备份页。' :
         result.refreshRequired ? '已发送，本机内容待刷新' : '已发送删除请求，网站更新后生效');
       close();
       setPath('');
-      invalidateMediaListing();
+      invalidateMediaListing(new Set([target.path]));
       invalidateMediaImages();
       void loadMedia(true);
     } catch (error) {
@@ -137,7 +237,8 @@ export default function MediaLibrary(props: Props) {
       <div className="page-heading">
         <h1>{t('媒体库')}</h1>
       </div>
-      {notice && <Toast inline>{t(notice)}</Toast>}
+      {notice && <Toast key={t(notice)} inline persistent>{t(notice)}</Toast>}
+      <MediaChangeHistory changes={changes} />
       <section className="media-library-browser" ref={browser} tabIndex={-1}>
         <MediaBrowser
           startUploading={startUploading}
@@ -150,6 +251,8 @@ export default function MediaLibrary(props: Props) {
             if (!button) return;
             trigger.current = button;
             setSelected(image);
+            setDimensions('');
+            setOriginalSize(false);
             setCopied(undefined);
             setCopyFailed(false);
             setFailed(false);
@@ -184,19 +287,32 @@ export default function MediaLibrary(props: Props) {
             {failed ? (
               <ErrorNotice source="MediaLibrary" message="暂时无法预览" />
             ) : (
-              <MediaPreviewImage
-                item={item}
-                version={media.version}
-                onError={() => {
-                  setFailed(true);
-                }}
-              />
+              <div
+                ref={imageViewport}
+                className={originalSize ? 'media-original-size' : undefined}
+                tabIndex={originalSize ? 0 : undefined}
+              >
+                <MediaPreviewImage
+                  item={item}
+                  version={media.version}
+                  onLoad={image => setDimensions(image.naturalWidth + ' × ' + image.naturalHeight)}
+                  onError={() => setFailed(true)}
+                />
+              </div>
             )}
             <div className="media-details-meta">
               <dl>
                 <dt>{t('类型与大小')}</dt>
                 <dd>
                   {item.mime} ({formatBytes(item.size)})
+                  {!failed && dimensions && item.mime !== 'image/svg+xml' && (
+                    <div className="row">
+                      <span>{dimensions} px</span>
+                      <Action tone="quiet" onClick={() => setOriginalSize(!originalSize)}>
+                        {t(originalSize ? '适应窗口' : '查看原尺寸')}
+                      </Action>
+                    </div>
+                  )}
                 </dd>
                 <dt>{t('文件位置')}</dt>
                 <dd>{item.path}</dd>
@@ -208,8 +324,15 @@ export default function MediaLibrary(props: Props) {
                 )}
               </dl>
               <div className="row" hidden={!!review}>
-                {!review && <Action className="danger" disabled={checking}
-                  onClick={() => void inspectPhoto(item)}>
+                {!review && (
+                  <Action disabled={checking} onClick={() => setOrganizing(item)}>
+                    {t('移动或复制图片')}
+                  </Action>
+                )}
+                {!review && <Action className="danger" ref={checkButton} aria-disabled={checking}
+                  onClick={() => {
+                    if (!checking) void inspectPhoto(item);
+                  }}>
                   {t(checking ? '正在检查引用…' : '检查引用与删除')}
                 </Action>}
                 {publicPath && (
@@ -230,14 +353,14 @@ export default function MediaLibrary(props: Props) {
               {review && review.path === item.path && <div aria-live="polite">
                 {review.references.length > 0 ? (
                   <>
-                    <strong>{t('这张照片仍在使用，请先移除引用')}</strong>
+                    <strong ref={reviewHeading} tabIndex={-1}>{t('这张照片仍在使用，请先移除引用')}</strong>
                     <ul>{review.references.map(path => <li key={path}>{path}</li>)}</ul>
                   </>
                 ) : (
                   <>
-                    <strong>{t('删除这张照片？')}</strong>
+                    <strong ref={reviewHeading} tabIndex={-1}>{t('删除这张照片？')}</strong>
                     <p>{t('未发现站内引用。外部链接及其他设备的草稿可能仍在使用这张照片。')}</p>
-                    <p>{t(review.localOnly ? '只删除工作区中的文件，保留备份。' :
+                    <p>{t(review.localOnly ? '只删除工作区中的文件。原图会单独备份，找回方法见「使用指南」的备份页。' :
                       '将单独发送删除操作，历史版本及缓存仍可能保留副本。')}</p>
                   </>
                 )}
@@ -266,6 +389,23 @@ export default function MediaLibrary(props: Props) {
             </div>
           </div>
         </Modal>
+      )}
+      {organizing && (
+        <PhotoManager
+          item={organizing}
+          mode={isEquipmentImage(organizing.path) ? 'equipment' : 'library'}
+          documentPath=""
+          current={false}
+          organizeOnly
+          onClose={() => setOrganizing(undefined)}
+          onComplete={result => {
+            setOrganizing(undefined);
+            if (!result) return;
+            close();
+            setPath(result.path);
+            setNotice({ key: '已保存到 {path}', params: { path: result.path } });
+          }}
+        />
       )}
     </section>
   );

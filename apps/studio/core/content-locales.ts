@@ -5,7 +5,7 @@ import { commentsEnabled } from '../../../packages/theme/src/lib/comments.js';
 import { localizedSettings } from '../../../packages/theme/src/lib/site-config.js';
 import { threadLanguages } from './threads.js';
 import { translationLocation } from '../shared/translation.js';
-import { removeTomlFields, splitDocument } from './content.js';
+import { patchToml, removeTomlFields, splitDocument } from './content.js';
 import { taxonomyNames } from './thread-taxonomies.js';
 import { StudioError } from './errors.js';
 
@@ -18,9 +18,19 @@ export function contentLanguages(config: Record<string, unknown>) {
       paths_keep_dates: slugify.paths_keep_dates === true,
     };
   }
-  const commentLanguages = languages.languages.filter(language =>
-    commentsEnabled(localizedSettings(config, language).data));
+  const commentLanguages: string[] = [];
+  const unconfigured: string[] = [];
+  const staticFriendLanguages: string[] = [];
+  for (const language of languages.languages) {
+    const settings = localizedSettings(config, language).data;
+    if (settings.extra?.friend?.dynamic_render === false) staticFriendLanguages.push(language);
+    if (!commentsEnabled(settings)) continue;
+    commentLanguages.push(language);
+    if (!settings.extra?.comments?.twikoo?.env_id) unconfigured.push(language);
+  }
+  if (staticFriendLanguages.length) languages.staticFriendLanguages = staticFriendLanguages;
   if (commentLanguages.length) languages.commentLanguages = commentLanguages;
+  if (unconfigured.length) languages.unconfiguredCommentLanguages = unconfigured;
   if (typeof config.timezone !== 'string') return languages;
   try {
     const timezone = new Intl.DateTimeFormat('en', { timeZone: config.timezone }).resolvedOptions().timeZone;
@@ -32,8 +42,8 @@ export function contentLanguages(config: Record<string, unknown>) {
   }
 }
 
-// Translated ancestor sections retain the same structural options in the content model.
-// These scaffolds intentionally have no body; their inherited titles can be edited later.
+// Keep routing indexes usable. Nested collections are editable publications in
+// their own right, so inheriting a public ancestor must not publish an empty copy.
 export async function localeSectionWrites(repository: Repository, path: string) {
   const configFile = await repository.read('config.toml');
   const config = configFile ? parse(configFile.text) : {};
@@ -56,7 +66,11 @@ export async function localeSectionWrites(repository: Repository, path: string) 
         const names = taxonomyNames(config, language);
         const unsupported = Object.keys(metadata.taxonomies || {}).filter(name => !names.has(name)).map(name => ['taxonomies', name]);
         const header = removeTomlFields(doc.header, ['path', 'aliases', 'extra.ai_translation', 'extra.translation_ready', 'extra.translation_reviewed', 'extra.translation_source', 'extra.translation_source_hash', ...unsupported]);
-        entries.push({ path: target, text: `+++\n${header.trim()}\n+++\n`, expectedRevision: null });
+        const editableCollection = directory.startsWith('content/collections/') && metadata.render !== false;
+        const sectionHeader = editableCollection
+          ? patchToml(header, { draft: true, 'extra.translation_source': candidate.path })
+          : header;
+        entries.push({ path: target, text: `+++\n${sectionHeader.trim()}\n+++\n`, expectedRevision: null });
         sources.push({ path: candidate.path, revision: candidate.revision, language: candidateLanguage, metadata });
         break;
       }

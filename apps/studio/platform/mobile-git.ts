@@ -1,4 +1,5 @@
 import { checkSelection } from './publish-selection';
+import { createCommitReview, mergeDocumentChanges, reviewDocuments, withPendingCommits } from './commit-review';
 import type { PreparePublication } from '../shared/publication';
 import type { Repository } from '../shared/repository';
 import { uncommitWorkspace } from '../shared/workspace-uncommit.js';
@@ -43,7 +44,7 @@ export function mobileGit(files: WorkspaceFiles, root: string, state: string, pr
     return { scope: 'native:' + root, branch: profile.branch, head: current.head, rows: current.rows.filter(([path]) => managed(path)) };
   }
   async function status(current: Inspection): Promise<WorkspaceStatus> {
-    return { ...await workspaceStatus(files, state, profile.branch, current, true), canResolveMerge: true };
+    return workspaceStatus(files, state, profile.branch, current, true);
   }
   // The connection owns a private checkout. Another lock holder, an error, an
   // explicit refresh or a reopened session invalidates the changed-path list.
@@ -69,8 +70,14 @@ export function mobileGit(files: WorkspaceFiles, root: string, state: string, pr
     });
   }
   function clearPending(token?: string) {
-    return run(null, async () => uncommitWorkspace(await status(await inspect(undefined, true)), 'native:' + root, reviews, token,
-      (head, remote) => command<void>('uncommit', { head, remote }), async () => status(await inspect())));
+    return run(null, async () => {
+      const current = await status(await inspect(undefined, true));
+      const scope = token === undefined
+        ? await withPendingCommits({ fs: { promises: files }, dir: root }, current)
+        : current;
+      return uncommitWorkspace(scope, 'native:' + root, reviews, token,
+        (head, remote) => command<void>('uncommit', { head, remote }), async () => status(await inspect()));
+    });
   }
   function discardChanges(token?: string) {
     return run(null, async () => {
@@ -79,8 +86,8 @@ export function mobileGit(files: WorkspaceFiles, root: string, state: string, pr
         await files.readFile(root + '/.git/index') as Uint8Array);
       const paths = current.rows.map(([path]) => path);
       if (token === undefined) {
-        const review = await reviews.store.createReview(state, reviews.source);
-        return { ...await status(current), discardPaths: paths, confirmation: review.confirmation };
+        const review = await reviewDocuments({ fs: { promises: files }, dir: root }, state, reviews);
+        return { ...await status(current), discardPaths: paths, ...review };
       }
       await reviews.store.validateReview(token, state, reviews.source);
       await command('discard', { head: current.head, paths });
@@ -96,8 +103,14 @@ export function mobileGit(files: WorkspaceFiles, root: string, state: string, pr
       const refs = { head: current.head, remote: current.remoteHead };
       if (!resolution) {
         const mergeFiles = await command<MergeFile[]>('reviewMerge', refs);
-        const { confirmation } = await reviews.store.createReview(snapshot, reviews.source);
-        return { ...await status(current), mergeFiles, confirmation };
+        const documentChanges = await mergeDocumentChanges(
+          { fs: { promises: files }, dir: root }, refs.head, refs.remote, mergeFiles.filter(file => managed(file.path)),
+        );
+        const review = await reviews.store.createReview(snapshot, reviews.source);
+        return {
+          ...await status(current), mergeFiles, documentChanges,
+          confirmation: review.confirmation, confirmationExpiresAt: review.expiresAt,
+        };
       }
       await reviews.store.validateReview(resolution.confirmation, snapshot, reviews.source);
       await command('resolveMerge', { ...refs, choices: resolution.choices });
@@ -165,10 +178,10 @@ export function mobileGit(files: WorkspaceFiles, root: string, state: string, pr
     status: () => run(null, async () => status(await inspect())),
     createReview: () => run('commit', async paths => {
       const current = await inspect(paths, true);
-      const result = await reviews.store.createReview(reviewState(current), reviews.source);
       const view = await status(current);
+      const result = await createCommitReview({ fs: { promises: files }, dir: root }, reviewState(current), view, reviews);
       handoff = { after: 'review', paths: current.rows.map(([path]) => path) };
-      return { ...view, canPublish: true, confirmation: result.confirmation, confirmationExpiresAt: result.expiresAt };
+      return { ...result, canPublish: true };
     }),
     commit: async (message: string, confirmation?: string) => (await commit(message, confirmation, false))!,
     commitTheme: (theme: ThemeCommit) => run(null, () => command<string>('commit', {

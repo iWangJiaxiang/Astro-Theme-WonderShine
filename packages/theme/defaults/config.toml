@@ -349,7 +349,6 @@ img = "/img/logo.svg"
 progress_bar = true
 
 [extra.other.error_404]
-subtitle = "请尝试站内搜索寻找文章"
 background = "/img/404.svg"
 
 [extra.other.greeting]

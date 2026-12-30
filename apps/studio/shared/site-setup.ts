@@ -6,6 +6,7 @@ export interface SiteSetup {
   description: string;
   address: string;
   language: Locale;
+  bilingual?: boolean;
   timezone: string;
   navigation: 'basic' | 'activity' | 'all';
 }

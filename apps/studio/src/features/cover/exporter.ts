@@ -4,10 +4,11 @@ import { layerNames, type CoverDesign } from './design';
 import { projectFile } from './projects';
 import { t } from '../../i18n';
 
-export function download(blob: Blob, extension: string) {
+export function download(blob: Blob, extension: string, projectName?: string) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = 'cover.' + extension;
+  const label = Array.from(projectName?.trim() || '').slice(0, 32).join('').replace(/[^\p{L}\p{N}_-]+/gu, '-');
+  link.download = label ? `cover-${label}.${extension}` : 'cover.' + extension;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1500);
 }

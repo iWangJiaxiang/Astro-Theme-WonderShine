@@ -1,12 +1,18 @@
 export { siteBanner } from '../../../packages/theme/src/lib/escape-html.js';
 import { StudioError } from './errors.js';
 
-export function validateSiteTimezone(timezone: string) {
+export function siteTimezoneIssue(timezone: string) {
   try {
     new Intl.DateTimeFormat('en', { timeZone: timezone });
   } catch {
-    throw new StudioError(400, '请输入有效的站点时区，例如 Asia/Shanghai');
+    return '请输入有效的站点时区，例如 Asia/Shanghai';
   }
+  return '';
+}
+
+export function validateSiteTimezone(timezone: string) {
+  const issue = siteTimezoneIssue(timezone);
+  if (issue) throw new StudioError(400, issue);
 }
 
 export function siteAddressIssue(address: string): string | undefined {

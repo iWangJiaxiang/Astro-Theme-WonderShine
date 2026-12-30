@@ -1,8 +1,9 @@
 import DOMPurify from 'dompurify';
-import { marked } from 'marked';
+import { assignMarkdownHeadings, createMarkdownParser } from '../../../packages/theme/src/lib/markdown-base';
 import { useCallback } from 'react';
 import { isMediaPath, mediaURL, storedMediaPath } from '../shared/media';
 import { hasGitDashboard } from './api';
+import { useTranslation } from './i18n';
 import { queueRepositoryImage } from './repository-images';
 import type { ArticleSummary } from '../shared/types';
 import { previewLink } from './thread-detail';
@@ -14,8 +15,13 @@ type PreviewContext = {
   timeZone?: string;
 };
 
+const parser = createMarkdownParser();
+
 export function markdownPreview(source: string, documentPath: string, context: PreviewContext): string {
-  const html = DOMPurify.sanitize(marked.parse(source, { async: false }));
+  const environment = {};
+  const tokens = parser.parse(source, environment);
+  assignMarkdownHeadings(tokens);
+  const html = DOMPurify.sanitize(parser.renderer.render(tokens, parser.options, environment));
   const document = new DOMParser().parseFromString(html, 'text/html');
   for (const link of document.querySelectorAll('a[href]')) {
     const href = link.getAttribute('href') || '';
@@ -43,6 +49,7 @@ export function markdownPreview(source: string, documentPath: string, context: P
         image.dataset.studioImage = path;
         image.decoding = 'async';
       } else if (path) {
+        image.dataset.studioImage = path;
         image.setAttribute('src', mediaURL(path));
       } else if (hasGitDashboard) {
         image.loading = 'lazy';
@@ -54,20 +61,82 @@ export function markdownPreview(source: string, documentPath: string, context: P
   return document.body.innerHTML;
 }
 
-// React replaces the preview's inner HTML when the rendered Markdown changes.
-// Reconnect the queue to the new nodes and release the previous ones.
-export function usePreviewImages(html: string) {
+// Keep in-document links out of Studio's Back/Forward history. Only this
+// preview's own IDs are valid targets, even if the editor has a matching ID.
+function connectPreviewLinks(container: HTMLElement, missingTarget: string) {
+  const targets = new Map<string, HTMLElement>();
+  for (const element of container.querySelectorAll<HTMLElement>('[id]')) {
+    if (!targets.has(element.id)) targets.set(element.id, element);
+  }
+  const warning = document.createElement('span');
+  warning.className = 'notice error';
+  warning.setAttribute('role', 'status');
+  function followLink(event: MouseEvent) {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+    if (!link || !container.contains(link)) return;
+    event.preventDefault();
+    warning.remove();
+    const fragment = link.getAttribute('href')!.slice(1);
+    let label = fragment;
+    let target = fragment ? targets.get(fragment) : container;
+    if (!target) {
+      try {
+        label = decodeURIComponent(fragment);
+        target = targets.get(label);
+      } catch {
+        // An incomplete percent escape is an unresolved fragment.
+      }
+    }
+    if (!target) {
+      warning.textContent = missingTarget + ' #' + label;
+      link.after(warning);
+      warning.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (target.tabIndex < 0) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+  container.addEventListener('click', followLink);
+  return () => {
+    container.removeEventListener('click', followLink);
+    warning.remove();
+  };
+}
+
+// React replaces the rendered Markdown whenever the source changes.
+export function useMarkdownPreview(html: string) {
+  const translate = useTranslation();
+  const loadError = translate('图片未能加载，请检查路径或补充图片文件。');
+  const missingTarget = translate('预览中找不到此位置，请检查标题或锚点。');
   return useCallback((container: HTMLElement | null) => {
-    if (!container || !html || !hasGitDashboard) return;
-    const cleanup: Array<() => void> = [];
+    if (!container || !html) return;
+    const cleanup = [connectPreviewLinks(container, missingTarget)];
     for (const image of container.querySelectorAll<HTMLImageElement>('img[data-studio-image]')) {
       const path = image.dataset.studioImage;
-      if (path && isMediaPath(path)) cleanup.push(queueRepositoryImage(image, mediaURL(path)));
+      if (!path || !isMediaPath(path)) continue;
+      const warning = document.createElement('span');
+      warning.className = 'notice error';
+      warning.setAttribute('role', 'status');
+      warning.dir = 'auto';
+      warning.textContent = loadError + ' ' + path;
+      const showError = () => image.after(warning);
+      const clearError = () => warning.remove();
+      image.addEventListener('error', showError);
+      image.addEventListener('load', clearError);
+      cleanup.push(() => {
+        image.removeEventListener('error', showError);
+        image.removeEventListener('load', clearError);
+        clearError();
+      });
+      if (hasGitDashboard) cleanup.push(queueRepositoryImage(image, mediaURL(path)));
+      else if (image.complete && !image.naturalWidth) showError();
     }
     return () => {
       for (const release of cleanup) release();
     };
-  }, [html]);
+  }, [html, loadError, missingTarget]);
 }
 
 // Vditor keeps the Markdown URL in text markers and replaces the rendered

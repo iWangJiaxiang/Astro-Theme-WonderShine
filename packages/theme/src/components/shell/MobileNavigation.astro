@@ -1,8 +1,7 @@
 ---
-import { t, localizeConfig, localizeData, localizeUrl } from '../../lib/locale';
-import type { NavigationMenu } from '../../lib/navigation';
+import { t, localizeConfig, localizeUrl } from '../../lib/locale';
 import { articles } from '../../lib/queries';
-import { siteNavigation } from '../../lib/site-navigation';
+import { phoneNavigation, siteNavigation } from '../../lib/site-navigation';
 import MenuTree from './MenuTree.astro';
 
 const { site, lang, home = false, tags = [] } = Astro.props;
@@ -16,58 +15,42 @@ const themeChoices = [
   ['system', zh ? '跟随系统' : 'System'],
 ];
 
-const menus = home && !nav.phone_menu ? [] : siteNavigation(site,lang);
-const leftGroups: NavigationMenu[] = nav.pc_left_menu && nav.phone_left_menu
-  ? localizeData(site, lang).menu?.nav_left_menu ?? []
-  : [];
-
-// Both desktop menus can contain the same shortcuts. Keep distinct destinations
-// (including target and rel) and prefer the main menu's grouping on mobile.
-const drawerMenus = [...menus];
-for (const group of leftGroups) {
-  if (!group.menus?.length) continue;
-  const index = drawerMenus.findIndex(menu => menu.name === group.name && menu.menus?.length);
-  if (index === -1) {
-    drawerMenus.push(group);
-    continue;
-  }
-
-  const mainGroup = drawerMenus[index];
-  const links = [...(mainGroup.menus ?? [])];
-  for (const shortcut of group.menus) {
-    const destination = localizeUrl(shortcut.href || '', lang, site);
-    const duplicate = links.some(link =>
-      link.name === shortcut.name && link.target === shortcut.target && link.rel === shortcut.rel &&
-      localizeUrl(link.href || '', lang, site) === destination
-    );
-    if (!duplicate) links.push(shortcut);
-  }
-  drawerMenus[index] = { ...mainGroup, menus: links };
-}
+const drawerMenus = phoneNavigation(site, lang, siteNavigation(site,lang));
 ---
 <dialog id="sidebar-menus" data-responsive-drawer data-home-drawer={home ? '' : undefined}
   aria-labelledby="mobile-navigation-title" data-default-theme={config.extra.style.color_scheme}>
   <header class="drawer-heading">
     <strong id="mobile-navigation-title">{tr('navigation')}</strong>
-    {home && <button type="button" class="drawer-display" onclick="navFn.switchDarkMode()" title={tr('display_toggle')}>
-      <i class="icon-circle-half-stroke" aria-hidden="true"/>{tr('display')}
-    </button>}
     <button type="button" data-drawer-close aria-label={tr('close')} autofocus>
       <i class="icon-xmark" aria-hidden="true"/>
     </button>
   </header>
-
-  {home ? <nav class="drawer-sections" aria-label={tr('navigation')}>
-    {drawerMenus.map(menu => <div class="drawer-section">
-      {menu.href
-        ? <a class="drawer-destination" href={localizeUrl(menu.href, lang, site)} target={menu.target} rel={menu.rel}>
-            <i class={menu.icon || 'icon-link'} aria-hidden="true"/>
-            {menu.name}
-            <i class="icon-angle-right" aria-hidden="true"/>
-          </a>
-        : <strong class="drawer-label">{menu.name}</strong>}
-      <MenuTree menu={menu} site={site} lang={lang}/>
-    </div>)}
+  <div class="drawer-tools" role="group" aria-label={tr('display')}>
+    <div class="theme-options">
+      {themeChoices.map(([value, label]) =>
+        <button type="button" data-theme-choice={value} aria-pressed="false">{label}</button>)}
+    </div>
+  </div>
+  <nav class="drawer-links drawer-sections" aria-label={tr('navigation')}>
+    {drawerMenus.map(menu => menu.menus?.length ?
+      <div class="drawer-section">
+        {menu.href&&<a href={localizeUrl(menu.href,lang,site)} class="drawer-destination" target={menu.target} rel={menu.rel}>
+          <i class={menu.icon || 'icon-link'} aria-hidden="true"/>
+          {menu.name}
+          <i class="icon-angle-right" aria-hidden="true"/>
+        </a>}
+        {menu.href ? <MenuTree menu={menu} site={site} lang={lang}/> :
+          <details class="drawer-group"><summary>
+            <i class={menu.icon || menu.menus[0].icon || 'icon-folder-open'} aria-hidden="true"/>
+            <span>{menu.name}</span><span class="drawer-chevron" aria-hidden="true">›</span>
+          </summary>
+            <MenuTree menu={menu} site={site} lang={lang}/>
+          </details>}
+      </div>
+      : <a class="drawer-link" href={localizeUrl(menu.href || '#', lang, site)} target={menu.target} rel={menu.rel}>
+          <i class={menu.icon || 'icon-link'} aria-hidden="true"/>
+          <span>{menu.name}</span><span class="drawer-chevron" aria-hidden="true">›</span>
+        </a>)}
     {!!tags.length && <div class="drawer-section">
       <strong class="drawer-label">{tr('tags')}</strong>
       <div class="drawer-tags">
@@ -75,33 +58,9 @@ for (const group of leftGroups) {
           <a href={url}>{name}<sup>{count}</sup></a>)}
       </div>
     </div>}
-  </nav> : <>
-    <nav class="drawer-links" aria-label={tr('navigation')}>
-      {drawerMenus.map(menu => menu.menus?.length ?
-        <details class="drawer-group"><summary>
-          <i class={menu.icon || menu.menus[0].icon || 'icon-folder-open'} aria-hidden="true"/>
-          <span>{menu.name}</span><span class="drawer-chevron" aria-hidden="true">›</span>
-        </summary>
-          <div class="drawer-children">
-            {menu.href&&<a href={localizeUrl(menu.href,lang,site)} target={menu.target} rel={menu.rel}>{menu.name} →</a>}
-            <MenuTree menu={menu} site={site} lang={lang}/>
-          </div>
-        </details>
-        : <a class="drawer-link" href={localizeUrl(menu.href || '#', lang, site)} target={menu.target} rel={menu.rel}>
-            <i class={menu.icon || 'icon-link'} aria-hidden="true"/>
-            <span>{menu.name}</span><span class="drawer-chevron" aria-hidden="true">›</span>
-          </a>)}
-    </nav>
-    <section class="drawer-tools" aria-label={zh ? '外观' : 'Appearance'}>
-      <p>{zh ? '外观' : 'Appearance'}</p>
-      <div class="theme-options">
-        {themeChoices.map(([value, label]) =>
-          <button type="button" data-theme-choice={value} aria-pressed="false">{label}</button>)}
-      </div>
-    </section>
-    {nav.right?.article && articles(site, lang).length > 0 && <button type="button" class="drawer-random" data-random-article>
-      <i class="icon-dice" aria-hidden="true"/>{tr('random_article')}<span aria-hidden="true">›</span>
-    </button>}
-  </>}
+  </nav>
+  {nav.right?.article && articles(site, lang).length > 0 && <button type="button" class="drawer-random" data-random-article>
+    <i class="icon-dice" aria-hidden="true"/>{tr('random_article')}<span aria-hidden="true">›</span>
+  </button>}
 </dialog>
 <script>import '../../scripts/responsive-navigation';</script>

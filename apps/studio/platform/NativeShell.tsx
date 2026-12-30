@@ -28,7 +28,7 @@ export default function NativeShell() {
   useEffect(() => () => dispose.current(), []);
   function disconnect() { resumeOnLaunch.current = false; dispose.current(); dispose.current = () => {}; session.value = null; reauthentication.value = false; setConnected(false); }
   async function reconnect(address?: string) {
-    if (!blogFolder || pendingMutations.value) throw new Error('正在保存或生成译文，请稍候。');
+    if (!blogFolder || pendingMutations.value) throw new Error('正在处理，请稍候…');
     const owner = session.value;
     const { tauriFiles } = await import('./tauri-filesystem');
     const { connectOrigin } = await import('./local-workspace');

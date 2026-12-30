@@ -6,7 +6,7 @@ import { threadLanguages } from './threads.js';
 import { socialLabelFields } from './social-settings.js';
 import type { Repository, WriteGuard } from '../shared/repository.js';
 import { StudioError } from './errors.js';
-import { friendFiles, localizedSettings, mergeData } from '../../../packages/theme/src/lib/site-config.js';
+import { friendFiles, localizedSettings, mergeData, wechatDefaults } from '../../../packages/theme/src/lib/site-config.js';
 
 const parseFile = (file: FileSnapshot | null): Record<string, unknown> => file ? file.path.endsWith('.json') ? JSON.parse(file.text) : parse(file.text) : {};
 
@@ -51,7 +51,26 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
   const friends = schema.id === 'friends' && language ? await friendSources(repository, language, languages.languages) : null;
   const base = friends ? friends.shared : schema.file === 'config.toml' ? config : await repository.read(schema.file);
   const baseData = schema.file === 'config.toml' ? siteConfig : parseFile(base);
-  const fields = schema.id === 'social' ? [...schema.fields, ...socialLabelFields(baseData)] : schema.fields;
+  let fields = schema.fields;
+  if (schema.id === 'social') fields = [...fields, ...socialLabelFields(baseData)];
+  if (schema.id === 'page-wechat') {
+    const defaults: Record<string, string> = wechatDefaults(language || languages.defaultLanguage);
+    fields = fields.map(field => ({
+      ...field, default: defaults[field.path.slice('extra.wechat.'.length)] ?? field.default,
+    }));
+  }
+  const localizedFields = schema.id === 'site'
+    ? fields.filter(field => [
+      'title', 'description', 'author', 'extra.site.author.alternate_name', 'extra.site.author.bio',
+      'extra.site.seo', 'extra.site.logo', 'extra.site.favicon', 'extra.site.default_cover',
+      'extra.site.author.avatar', 'extra.site.author.about_image',
+      'extra.post.copyrights.enable', 'extra.post.copyrights.content', 'extra.post.copyrights.reprintContent',
+    ].includes(field.path))
+    : fields.map(field => {
+      // The theme reads this override, but the publisher uses the global switch.
+      if (field.path !== 'extra.activity.enable') return field;
+      return { ...field, hint: '仅影响当前语言的首页动态和自动导航。能否发布动态由默认语言的全站设置决定。' };
+    });
   if (!language) return {
     fields, path: schema.file, file: base, data: baseData, siteConfig, revision: base?.revision ?? '',
     mapPath: (path: string) => path, revisionAfter: (revision: string) => revision,
@@ -64,8 +83,10 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
     const revision = identity(file?.revision ?? null);
     const otherLanguages = languages.languages.filter(code => code !== language);
     const inheritedBy = schema.file === 'config.toml' && otherLanguages.length
-      ? Object.fromEntries(fields.map(({ path }) => [
-          path, otherLanguages.filter(code => getValue(baseData, languageField(path, code)) === undefined),
+      ? Object.fromEntries(localizedFields.map(({ path }) => [
+          path, otherLanguages.filter(code =>
+            getValue(baseData, languageField(path, code)) === undefined &&
+            getValue(baseData, `languages.${code}.${path}`) === undefined),
         ]))
       : undefined;
     return {
@@ -80,18 +101,6 @@ export async function settingsSource(repository: Repository, schema: SettingsSch
   const inheritedPath = friends?.paths.localized ?? (schema.file === 'config.toml' ? schema.file : `data.${language}.toml`);
   const path = friends?.localized?.path ?? inheritedPath;
   const file = friends ? friends.localized : path === schema.file ? base : await repository.read(path);
-  const localizedFields = schema.id === 'site'
-    ? fields.filter(field => [
-      'title', 'description', 'author', 'extra.site.author.alternate_name', 'extra.site.author.bio',
-      'extra.site.seo', 'extra.site.logo', 'extra.site.favicon', 'extra.site.default_cover',
-      'extra.site.author.avatar', 'extra.site.author.about_image',
-      'extra.post.copyrights.enable', 'extra.post.copyrights.content', 'extra.post.copyrights.reprintContent',
-    ].includes(field.path))
-    : fields.map(field => {
-      // The theme reads this override, but the publisher uses the global switch.
-      if (field.path !== 'extra.activity.enable') return field;
-      return { ...field, hint: '仅影响当前语言的首页动态和自动导航。能否发布动态由默认语言的全站设置决定。' };
-    });
   const mapPath = (field: string) => {
     if (schema.file !== 'config.toml') return field;
     return languageField(field, language);

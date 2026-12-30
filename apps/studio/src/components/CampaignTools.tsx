@@ -71,11 +71,15 @@ export function CampaignFields({ campaign, onChange, path = 'shortlinks.paramete
 
 type Props = {
   settings: Promotion;
+  baseline?: Promotion;
+  language?: string;
   address: string;
   initialChannel?: string;
 } & ({ link: ShortLink; campaign?: never } | { campaign: Campaign; link?: never });
 
-export function CampaignLinks({ settings, address, link, campaign, initialChannel }: Props) {
+const unsavedDestination = '此短链的跳转设置还未保存。现在分发可能打开旧地址或找不到页面，请先保存并发布。';
+
+export function CampaignLinks({ settings, baseline, language, address, link, campaign, initialChannel }: Props) {
   const t = useTranslation();
   const preference = link && 'studio-shortlink-channel:' + saveContext.value.scope + ':' + link.code;
   const [selected, setSelected] = useState(() => {
@@ -90,7 +94,15 @@ export function CampaignLinks({ settings, address, link, campaign, initialChanne
   const [copyResult, setCopyResult] = useState<{ url: string; manual: boolean }>();
   const copyAttempt = useRef(0);
   const [feedback, setFeedback] = useState('');
-  const [qr, setQR] = useState<{ image: string; url: string }>();
+  const [qr, setQR] = useState<{
+    image: string;
+    url: string;
+    destination: string;
+    channelName: string;
+    filename: string;
+    previewOnly: boolean;
+    pending: boolean;
+  }>();
   const [loading, setLoading] = useState(false);
   const qrTrigger = useRef<HTMLButtonElement>(null);
   const channels = [genericChannel, ...settings.channels];
@@ -115,15 +127,25 @@ export function CampaignLinks({ settings, address, link, campaign, initialChanne
       const target = shortLinkTarget(settings, link, channel, entry);
       const url = publicContentUrl(target.path, address);
       if (!url) throw new Error('请先在站点信息中设置正式网址');
-      return { url, destination: target.destination };
+      const savedLink = baseline?.links.find(item => item.code === link.code && item.enabled);
+      const savedChannel = channel.code
+        ? baseline?.channels.find(item => item.code === channel.code)
+        : genericChannel;
+      const saved = baseline && savedLink && savedChannel
+        ? shortLinkTarget(baseline, savedLink, savedChannel, entry)
+        : undefined;
+      const pending = !!baseline && (!saved || saved.destination !== target.destination ||
+        JSON.stringify(saved.forward) !== JSON.stringify(target.forward));
+      return { url, destination: target.destination, pending };
     }
     const path = new URL(address).pathname.split('/').filter(Boolean);
     const code = decodeURIComponent(path.at(-1) || 'article');
     const result = campaignUrl(address, campaign, channel, entry, code, settings.aliases);
-    return { url: result.destination, destination: result.destination };
+    return { url: result.destination, destination: result.destination, pending: false };
   }
 
-  let textLink, qrLink;
+  let textLink: ReturnType<typeof preview>;
+  let qrLink: ReturnType<typeof preview>;
   try {
     if (!link) {
       validatePromotion(promotionSettings({ channels: settings.channels, aliases: settings.aliases }));
@@ -151,12 +173,25 @@ export function CampaignLinks({ settings, address, link, campaign, initialChanne
     }
   }
 
-  async function showQR(url: string) {
+  async function showQR(target: ReturnType<typeof preview>) {
     clearFeedback();
     setLoading(true);
     try {
-      const image = await promotionQR(url);
-      setQR({ image, url });
+      const previewOnly = !isPublicRoot(new URL(target.url).origin);
+      const slug = new URL(target.url).pathname.split('/').filter(Boolean).at(-1) || 'article';
+      const article = decodeURIComponent(slug).replace(/[^\p{L}\p{N}_-]+/gu, '-');
+      const code = link?.code || Array.from(article).slice(0, 48).join('');
+      const image = await promotionQR(target.url);
+      // Keep the name and destination with the encoded URL, even if the selection
+      // changes while the QR library is loading.
+      setQR({
+        ...target,
+        image,
+        channelName: channel.code ? channel.name : t(channel.name),
+        filename: [code, language, channel.code || 'generic', (previewOnly || target.pending) && 'preview']
+          .filter(Boolean).join('-') + '.png',
+        previewOnly,
+      });
     } catch {
       setFeedback('无法生成二维码，请缩短网址后重试');
     } finally {
@@ -167,8 +202,7 @@ export function CampaignLinks({ settings, address, link, campaign, initialChanne
   const display = textLink;
   const copied = copyResult?.manual ? undefined : copyResult?.url;
   const manual = copyResult?.manual && (copyResult.url === display.url || (!link && copyResult.url === address));
-  const qrAddress = qrLink.url;
-  const copyLabel = t(link ? '复制短链' : '复制推广链接');
+  const copyLabel = t(display.pending ? '复制预览短链' : link ? '复制短链' : '复制推广链接');
   return (
     <div className="promotion-stack">
       <SelectionField name="promotion-channel" label={t('投放渠道')} value={channel.code || 'generic'}
@@ -176,6 +210,7 @@ export function CampaignLinks({ settings, address, link, campaign, initialChanne
         options={channels.map(item => ({ value: item.code || 'generic', label: item.code ? item.name : t(item.name) }))}
         onChange={next => chooseChannel(String(next))} />
       <output className="promotion-preview">{display.url}</output>
+      {display.pending && <p className="notice" role="status">{t(unsavedDestination)}</p>}
       {!isPublicRoot(new URL(display.url).origin) && (
         <small className="muted">{t('当前为预览地址，请在对外分发前设置正式域名。')}</small>
       )}
@@ -185,7 +220,9 @@ export function CampaignLinks({ settings, address, link, campaign, initialChanne
             {copied === display.url ? t('已复制') : copyLabel}
           </span>
         </Action>
-        <Action ref={qrTrigger} busy={loading} onClick={() => void showQR(qrAddress)}>{t('生成二维码')}</Action>
+        <Action ref={qrTrigger} busy={loading} onClick={() => void showQR(qrLink)}>
+          {t(qrLink.pending ? '预览二维码' : '生成二维码')}
+        </Action>
         {!link && (
           <Action onClick={() => void copy(address)}>
             <span className="campaign-copy-label" data-label={t('复制原文链接')} aria-live="polite">
@@ -201,17 +238,27 @@ export function CampaignLinks({ settings, address, link, campaign, initialChanne
         </label>
       )}
       {feedback && <p role="alert">{t(feedback)}</p>}
-      {link && <small className="muted">{t('跳转目标')}<br/>{display.destination}</small>}
+      {link && <small className="muted">{t('保存并发布后的预期跳转目标')}<br/>{display.destination}</small>}
       {qr && (
         <Modal label={t('推广二维码')} className="creation-modal" returnFocus={qrTrigger.current}
           onCancel={() => setQR(undefined)}>
           <div className="modal promotion-stack">
-            <h3>{t('推广二维码')}</h3>
+            <h3>{t('推广二维码')} — {qr.channelName}</h3>
+            {qr.pending && <p className="notice">{t(unsavedDestination)}</p>}
+            {qr.previewOnly && (
+              <p className="notice">{t('当前为预览地址，请在对外分发前设置正式域名。')}</p>
+            )}
             <img className="promotion-qr" src={qr.image} alt={t('推广二维码')} />
-            <output className="promotion-preview">{qr.url}</output>
+            <label className="qr-address">
+              <small className="muted">{t('扫码地址')}</small>
+              <output className="promotion-preview">{qr.url}</output>
+            </label>
+            {qr.destination !== qr.url && (
+              <small className="qr-target">{t('保存并发布后的预期跳转目标')}<br/>{qr.destination}</small>
+            )}
             <div className="row">
-              <a href={qr.image} download={(link?.code || 'article') + '-' + (channel.code || 'generic') + '.png'}>
-                {t('下载 PNG')}
+              <a className="qr-download" href={qr.image} download={qr.filename}>
+                {t(qr.previewOnly || qr.pending ? '下载预览 PNG' : '下载 PNG')}
               </a>
               <Action onClick={() => setQR(undefined)}>{t('关闭')}</Action>
             </div>

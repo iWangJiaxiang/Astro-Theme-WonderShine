@@ -28,6 +28,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { studioMenuGroups } from '../src/components/design/navigation';
 import type { Json } from '../shared/types';
+import type { MergeChoices } from '../shared/workspace';
 import type { SaveMode } from '../shared/save';
 import { blogStyleFields, settingsSchemas } from '../shared/settings';
 import './studio.css';
@@ -82,6 +83,8 @@ function MenuExample() {
 export const Menu: Story = { name: '菜单、子菜单与搜索', render: () => <MenuExample /> };
 
 function DisclosureExample() {
+  const [choices, setChoices] = useState<MergeChoices>({});
+  const path = 'content/articles/first-post/index.zh-CN.md';
   const [labels, setLabels] = useState<Json>(['喜欢记录城市里的散步路线']);
   const [groups, setGroups] = useState<Json>([
     { display_name: '独立博客', links: [{ display_name: '潮汐笔记', url: 'https://tide.example.com' }] },
@@ -101,6 +104,13 @@ function DisclosureExample() {
           'content/collections/travel-notes/沿海骑行的第一天.md',
           'config.toml',
         ]} />
+      </details>
+      <details className="card spec-note">
+        <ContentGroupSummary>处理合并冲突</ContentGroupSummary>
+        <WorkspaceFiles
+          changes={[{ path, line: 5, before: '清晨出发，沿河骑行。', after: '午后出发，经过旧车站。' }]}
+          merge={{ files: [{ path, local: true, remote: true }], choices, onChange: setChoices }}
+        />
       </details>
       <details className="card spec-note">
         <ContentGroupSummary chevron>WonderShine Studio</ContentGroupSummary>

@@ -10,6 +10,12 @@ export function canonicalPath(value: string): string {
   return parts.length ? `/${parts.join('/')}/` : '/';
 }
 
+// Legacy file routes such as /archive.html do not end with a directory slash.
+export function aliasPath(value: string): string {
+  const path = canonicalPath(value);
+  return /\.[a-z0-9]+\/$/i.test(path) ? path.slice(0, -1) : path;
+}
+
 export function stripDatePrefix(stem: string): string {
   return stem.replace(/^\d{4}-\d{2}-\d{2}[-_]/, '');
 }

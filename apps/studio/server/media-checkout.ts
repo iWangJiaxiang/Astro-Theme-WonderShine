@@ -22,7 +22,12 @@ export class MediaCheckout<T> {
   ) {}
 
   // Only a live, validated checkout may supply a key for derived read results.
-  readKey(): Promise<object> {
+  readKey(revalidate = false): Promise<object> {
+    // Opening an editable document needs the current branch. Keep a pending clone
+    // or shared ref check, and retain the checkout if its head is unchanged.
+    if (revalidate && this.current && Number.isFinite(this.current.checkAfter)) {
+      this.current.checkAfter = 0;
+    }
     return this.use(async (_value, key) => key);
   }
 

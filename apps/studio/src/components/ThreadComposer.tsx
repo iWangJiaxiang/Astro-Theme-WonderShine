@@ -29,7 +29,7 @@ type Props = {
   initialLanguages?: ContentLanguages;
   listLanguage?: string;
   onShowLanguage?(language: string, path: string): void;
-  ref?: Ref<Pick<EditorHandle, 'flush' | 'forget' | 'isBusy' | 'open'>>;
+  ref?: Ref<Pick<EditorHandle, 'flush' | 'forget' | 'isBusy' | 'open' | 'hasBrowserBackup'>>;
 };
 export default function ThreadComposer(props: Props) {
   const t = useTranslation();
@@ -43,6 +43,7 @@ export default function ThreadComposer(props: Props) {
   const [photoCount, setPhotoCount] = useState(0);
 
   const [firstLanguage, setLanguage] = useState('');
+  const previousListLanguage = useRef(props.listLanguage);
   const [error, setError] = useState<Message>('');
   const editor = useRef<EditorHandle>(null);
   const dirty = useRef(false);
@@ -131,8 +132,11 @@ export default function ThreadComposer(props: Props) {
   function flush() {
     editor.current?.flush();
   }
+  function hasBrowserBackup() {
+    return editor.current?.hasBrowserBackup?.() ?? false;
+  }
   function leave(continueEditing: () => void) {
-    if (working) return;
+    if (editor.current?.isBusy()) return;
     flush();
     if (!dirty.current) {
       continueEditing();
@@ -140,7 +144,7 @@ export default function ThreadComposer(props: Props) {
     }
     confirmLeave(() => {
       if (activeDraft.current === document && !editor.current?.isBusy?.()) continueEditing();
-    });
+    }, undefined, hasBrowserBackup);
   }
   function open(path: string, initial?: Record<string, Json>, initialBody?: string) {
     leave(() => openDraft(path, initial, initialBody));
@@ -262,7 +266,11 @@ export default function ThreadComposer(props: Props) {
         if (saved && !activeDraft.current) remember({ path: stored.path });
         if (!saved && stored.initial) remember(stored);
       }
-      if (!activeDraft.current) remember(newThread(config.defaultLanguage, config.defaultLanguage));
+      if (!activeDraft.current) {
+        const language = previousListLanguage.current || config.defaultLanguage;
+        setLanguage(language);
+        remember(newThread(language, config.defaultLanguage));
+      }
     } catch (e) {
       if (alive.current && !activeDraft.current) setError(errorMessage(e));
     }
@@ -274,7 +282,20 @@ export default function ThreadComposer(props: Props) {
       alive.current = false;
     };
   }, []);
-  useImperativeHandle(props.ref, () => ({ flush, open, forget, isBusy: () => working }), [working, document, languages, firstLanguage]);
+  useEffect(() => {
+    const next = props.listLanguage;
+    if (!next || previousListLanguage.current === next) return;
+    previousListLanguage.current = next;
+    // A filter change can retarget the empty composer, never an existing draft.
+    if (firstLanguage === next || !document?.initial || document.initialBody || working || photoCount) return;
+    flush();
+    if (!dirty.current && !editor.current?.isBusy?.()) changeFirstLanguage(next);
+  }, [props.listLanguage]);
+  useImperativeHandle(props.ref, () => ({
+    flush, open, forget, hasBrowserBackup,
+    isBusy: () => editor.current?.isBusy() ?? false,
+  }), [working, document, languages, firstLanguage]);
+
   // Size the disabled picker from the current workspace while checking the draft.
   const headingLanguages = languages ?? props.initialLanguages;
   const currentDraft = document ?? stored;
@@ -324,6 +345,13 @@ export default function ThreadComposer(props: Props) {
           ) : null}
         </div>
       </div>
+      {document?.initial && firstLanguage && props.listLanguage && firstLanguage !== props.listLanguage && (
+        <p className="muted small" role="status">
+          {t('正在用{writing}写动态。下方列表显示{listing}内容。', {
+            writing: languageName(firstLanguage), listing: languageName(props.listLanguage),
+          })}
+        </p>
+      )}
       {publication && (
         <div className="thread-attachments composer-publication" role="status" data-live={publication.live || undefined}>
           <span>

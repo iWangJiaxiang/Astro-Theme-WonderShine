@@ -1,5 +1,12 @@
 // A classic script runs before the first paint, including the native connection screen.
 (() => {
+  // Keep the opening message readable while the application bundle loads.
+  let language = (navigator.languages || [navigator.language]).find(value => /^(zh|en)\b/i.test(value));
+  try {
+    const saved = localStorage.getItem('studio-language');
+    if (saved === 'en' || saved === 'zh-CN') language = saved;
+  } catch { /* Storage is optional. */ }
+  document.documentElement.lang = language?.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
   let scheme;
   try {
     const stored = localStorage.getItem('studio-appearance');

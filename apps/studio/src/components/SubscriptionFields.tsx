@@ -57,6 +57,7 @@ export default function SubscriptionFields({ path, value, subscription, onChange
       <FormField
         name={path + '.name'}
         label={feed ? '渠道名称（可选）' : '渠道名称'}
+        hint={feed ? '这个名称显示在订阅卡片上。订阅文件中的频道标题由站点名称和内容类型生成。' : undefined}
         placeholder={defaultTitle}
         value={value.name}
         required={!feed}

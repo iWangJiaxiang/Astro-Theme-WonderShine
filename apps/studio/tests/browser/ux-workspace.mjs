@@ -169,13 +169,13 @@ export async function captureWorkspace({ browser, base, studio, capture }) {
       await expectStatus(page,1,0,0);
       await page.locator('.workspace-file-list summary').click();
       await capture('workspace-dirty',{page});
-      await openReview(page,'本地保存');
+      await openReview(page,'本地提交');
       await capture('workspace-review',{page});
       await page.keyboard.press('Escape');
       await page.waitForSelector(dialog,{hidden:true});
       assert.equal(git(checkout,'rev-parse','HEAD'),initial);
       assert.equal(git(bare,'rev-parse','main'),initial);
-      await openReview(page,'本地保存');
+      await openReview(page,'本地提交');
       await confirm(page);
       await expectStatus(page,0,1,0);
       await capture('workspace-ahead',{page});
@@ -255,8 +255,8 @@ export async function captureWorkspace({ browser, base, studio, capture }) {
         await capture('save-branch-pending',{page});
       } finally { await unlink(mark); }
       await page.locator('.topbar .settings-save-actions .save-button-main').click();
-      await page.waitForSelector(form + ' .saved-branch');
-      const saved = await page.$eval(form + ' .saved-branch', n => n.textContent.trim());
+      await page.waitForSelector(form + ' .saved-branch code');
+      const saved = await page.$eval(form + ' .saved-branch code', n => n.textContent.trim());
       assert.match(saved,/^studio\/save-[0-9a-f]+$/);
       assert.match(git(checkout,'show',saved + ':config.toml'),/分支保存验收/);
       assert.equal(git(checkout,'rev-parse','HEAD'),merged);

@@ -1,0 +1,19 @@
+---
+import { docsRoot } from '../../../public-sites.mjs';
+import Layout from '../components/Layout.astro';
+---
+<Layout title="找不到页面 | WonderShine" description="请检查网址，或返回 WonderShine 官网首页。" noIndex>
+  <div class="frame missing-page">
+    <p class="status">404</p>
+    <h1>找不到这个页面</h1>
+    <p class="lede">请检查网址是否完整。如果你在找建站或迁移步骤，可以从作者指南开始。</p>
+    <div class="actions">
+      <a class="action" href={import.meta.env.BASE_URL}>返回首页</a>
+      <a class="text-button" href={docsRoot}>查看作者指南</a>
+    </div>
+  </div>
+</Layout>
+<style>
+  .missing-page { padding-block: clamp(4rem, 14vh, 10rem); }
+  .status { color: var(--link); font-weight: 650; margin-bottom: .5rem; }
+</style>

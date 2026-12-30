@@ -1,8 +1,9 @@
 import { useStudioPrompt } from './design/Prompt';
-import { StatusBadge } from './design/StatusBadge';
+import { isAccentColor } from '../../../../packages/theme/src/lib/accent';
+import { StatusBadge, type StatusLabel } from './design/StatusBadge';
 import { ContentGroupSummary } from './ContentGroup';
 import { Action, SettingsSection, SwitchField } from './design/Controls';
-import { SectionNav } from './SectionNav';
+import { SectionNav, scrollInSection } from './SectionNav';
 import { usePageSection } from '../page-sections';
 import { NavigationRefresh, PageActionHost, PageActions } from '../navigation-refresh';
 import type { ReactNode } from 'react';
@@ -13,7 +14,7 @@ import Modal from './Modal';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import SaveButton from './SaveButton';
 import PageBackButton, { type PageBackAction } from './PageBackButton';
-import { documentOwner, saveContext, saveModeLabel } from '../save-preferences';
+import { branchForRevision, documentOwner, rememberBranch, saveContext, saveModeLabel } from '../save-preferences';
 import type { SaveMode } from '../../shared/save';
 import type { Choice } from '../../shared/choices';
 import { localizedPostChoices } from '../recommendations';
@@ -23,10 +24,12 @@ import { subscriptionChannelsPath, subscriptionPromptPath } from '../../shared/p
 import {
   geoRecommendationsPath,
   homeThreadFields,
+  homeThreadLimitError,
   legacyAuthorProfiles,
   threadLengthPath,
   threadPrefixPath,
   threadTitleError,
+  affectedThreadTitles,
 } from '../../shared/settings';
 import {
   automaticThreadTitle,
@@ -44,13 +47,13 @@ import {
   identityEpoch,
   session,
 } from '../api';
-import { siteAddressIssue } from '../../core/site-settings';
+import { siteAddressIssue, siteTimezoneIssue } from '../../core/site-settings';
 import { isPublicRoot } from '../../shared/site-address.mjs';
-import { aboutWidgets, settingsFieldErrors } from '../../shared/form-fields';
+import { aboutWidgets, analyticsScriptError, analyticsScriptPath, fieldChoices, fieldControl, settingsFieldErrors } from '../../shared/form-fields';
 import { fieldValidation, formContext } from '../form-context';
 import { languageName, locale, t, type Message } from '../i18n';
 import { classes } from '../ui';
-import { useApiState, subscribeConnection } from '../api';
+import { isRevisionConflict, useApiState, subscribeConnection } from '../api';
 import { useTranslation, subscribeLocale } from '../i18n';
 import { useContext, useRef, useState, useLayoutEffect, Fragment } from 'react';
 import FormField from './FormField';
@@ -69,6 +72,7 @@ type Props = {
   focusField?: React.RefObject<string>;
   onBackAction?(action: PageBackAction | null): void;
   embedded?: boolean;
+  contentDirty?: boolean;
   singleGroup?: boolean;
   legacyShortcode?: boolean;
   groupLabel?: string;
@@ -103,6 +107,15 @@ const aboutWidgetFields: Record<string, { widget: string; label: string }> = {
   'extra.about.like': { widget: 'like-music', label: '显示关注和音乐偏好' },
   'extra.about.textarea_left': { widget: 'textarea', label: '显示文字卡片' },
 };
+
+function sitePathKey(path: string) {
+  const withoutSuffix = path.split(/[?#]/, 1)[0].replace(/^\/+|\/+$/g, '');
+  try {
+    return decodeURI(withoutSuffix);
+  } catch {
+    return withoutSuffix;
+  }
+}
 
 function aboutOrderWithHidden(visible: Json[], previous: Json[]) {
   const order = [...visible];
@@ -193,6 +206,7 @@ export default function SettingsView(props: Props) {
     postItems: [] as ArticleSummary[],
     onlineItems: [] as ArticleSummary[],
     links: [] as Choice[],
+    knownPaths: new Set<string>(),
     unavailablePaths: new Set<string>(),
     relationsLoading: false,
     relationsError: '' as Message,
@@ -201,7 +215,23 @@ export default function SettingsView(props: Props) {
     pendingLanguage: '',
   }));
   const live = useRef(snapshot);
+  const editPosition = useRef<{ field: HTMLElement; top: number } | null>(null);
+  // Inheritance notices, validation and the sharing preview can change height above an input.
+  useLayoutEffect(() => {
+    const position = editPosition.current;
+    editPosition.current = null;
+    if (!position || document.activeElement !== position.field) return;
+    const shift = position.field.getBoundingClientRect().top - position.top;
+    if (Math.abs(shift) >= 1) window.scrollBy({ top: shift, behavior: 'instant' });
+  }, [snapshot.values]);
   function update(patch: Partial<typeof snapshot>) {
+    if (patch.values && live.current.ready) {
+      const field = document.activeElement;
+      if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
+          field.closest('.settings-page') && !field.closest('dialog')) {
+        editPosition.current = { field, top: field.getBoundingClientRect().top };
+      }
+    }
     const next = {
       ...live.current,
       ...patch,
@@ -353,6 +383,17 @@ export default function SettingsView(props: Props) {
     if (runtime.alive) props.onExit?.();
   }
   const promotionForm = useRef<{ reportValidity(): boolean }>(null);
+  const settingsHeading = useRef<HTMLDivElement>(null);
+  const reviewHeading = useRef<HTMLElement>(null);
+  const focusAfterReload = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusAfterReload.current || !snapshot.ready) return;
+    focusAfterReload.current = false;
+    if (document.activeElement !== document.body) return;
+    const target = reviewHeading.current ?? settingsHeading.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [snapshot.ready]);
   const [selectedSection, selectSection] = usePageSection('settings:' + initialGroup);
   const isGeo = initialGroup === 'geo';
   const recommendationLanguage = initialGroup === 'recommendations' || isGeo
@@ -362,9 +403,13 @@ export default function SettingsView(props: Props) {
     const name = props.focusField?.current;
     if (!name || !snapshot.settings) return;
     showFieldSection(name);
+    setRevealField({ name });
     const frame = requestAnimationFrame(() => {
       if (props.focusField?.current !== name) return;
-      const input = document.getElementById('field-' + name);
+      const entry = name.replace(/\.(?:href|url)$/, '');
+      const input = document.getElementById('field-' + name)
+        ?? document.querySelector<HTMLElement>(`.settings-page [name="${CSS.escape(name)}"]`)
+        ?? document.querySelector<HTMLElement>(`.settings-page [data-edit-entry="${CSS.escape(entry)}"]`);
       if (!input) return;
       props.focusField.current = '';
       input.focus({ preventScroll: true });
@@ -414,6 +459,9 @@ export default function SettingsView(props: Props) {
       const ownsList = !derived.localization || derived.localization.overrides.includes(field.path);
       const hasSavedList = ownsList && Array.isArray(saved) && saved.length > 0;
       const reset = derived.resetFields.includes(field.path);
+      const pendingPicks = previousGeoPicks.current;
+      const canResumePicks = isGeoList && !reset && value === 'home' && Array.isArray(pendingPicks) &&
+        JSON.stringify(pendingPicks) !== JSON.stringify(saved);
       const blocked = config && (!config.allow || !config.enabled);
       return (
         <div className="full-width recommendation-settings">
@@ -426,7 +474,9 @@ export default function SettingsView(props: Props) {
           )}
           {isGeoList && (
             <SwitchField name={field.path} label={t('单独选择 AI 索引推荐')}
-              hint={Array.isArray(value) ? t('独立排序，不影响首页。留空只列最新内容。') : t('沿用首页手选列表。')}
+              hint={Array.isArray(value)
+                ? t('独立排序，不影响首页。留空只列最新内容。')
+                : canResumePicks ? t('沿用首页手选列表。保存前重新打开此开关可继续编辑刚才的排序。') : t('沿用首页手选列表。')}
               checked={Array.isArray(value)}
               onChange={enabled => {
                 if (Array.isArray(value)) previousGeoPicks.current = value;
@@ -439,7 +489,7 @@ export default function SettingsView(props: Props) {
               <Action tone="quiet" onClick={() => {
                 if (reset) toggleOverride(field.path);
                 change(structuredClone(saved));
-              }}>{t('恢复原名单')}</Action>
+              }}>{t('恢复上次保存的名单和顺序')}</Action>
             </div>
           )}
           {Array.isArray(value) && !snapshot.relationsError && !snapshot.relationsNeedsRetry && (
@@ -496,16 +546,23 @@ export default function SettingsView(props: Props) {
     get links() {
       return derived.siteLinks;
     },
-    linkUnavailable(value: string) {
+    linkWarning(value: string) {
       const address = value.trim();
-      if (!address.startsWith('/') && !/^https?:\/\//i.test(address)) return false;
+      if (!address.startsWith('/') && !/^https?:\/\//i.test(address)) return;
+      const state = live.current;
+      if (state.relationsLoading || state.relationsError || !state.knownPaths.size) return;
       try {
-        const site = new URL(saveContext.value.siteAddress);
+        const site = new URL(saveContext.value.siteAddress || 'https://local.invalid/');
         const target = new URL(address, site);
-        const path = target.pathname.replace(/\/+$/, '') + '/';
-        return target.origin === site.origin && live.current.unavailablePaths.has(path);
+        if (target.origin !== site.origin) return;
+        const path = sitePathKey(target.pathname);
+        if (state.knownPaths.has(path)) return;
+        if (state.unavailablePaths.has(path)) return '此地址对应的内容当前不公开。请在发布前核对链接。';
+        if (state.settings?.activityNavigation?.some(item => sitePathKey(item.href) === path)) return;
+        // Static assets, plugin routes and external redirects may be absent from the content list.
+        return '站内列表中没有这个地址。自定义路径可以保存，请在发布前确认读者能打开。';
       } catch {
-        return false;
+        return;
       }
     },
     get values() {
@@ -533,9 +590,10 @@ export default function SettingsView(props: Props) {
     });
     try {
       if (!current()) return;
-      const items = await api<ArticleSummary[]>(
-        '/content' + (runtime.relationsRefreshPending ? '?refresh=1' : ''),
-      );
+      const listPath = initialGroup === 'navigation'
+        ? '/content?scope=navigation'
+        : '/content' + (runtime.relationsRefreshPending ? '?refresh=1' : '');
+      const items = await api<ArticleSummary[]>(listPath);
       if (!current()) return;
       const nextUnresolved = items.filter((item) => item.linkWarning);
       const nextPosts = items.filter(
@@ -543,16 +601,18 @@ export default function SettingsView(props: Props) {
           && (!isGeo || item.kind === 'article' || item.kind === 'collection'),
       );
       const links = new Map<string, Choice>();
+      const knownPaths = new Set(['', ...(props.languages?.languages ?? [])]);
       const unavailablePaths = new Set<string>();
       const now = Date.now();
       for (const item of items) {
         const path = item.publicPath;
         if (!path || links.has(path)) continue;
         if (!isPublishedContent(item, now, props.languages?.timezone)) {
-          unavailablePaths.add(path);
+          unavailablePaths.add(sitePathKey(path));
           continue;
         }
-        unavailablePaths.delete(path);
+        knownPaths.add(sitePathKey(path));
+        for (const alias of item.aliases ?? []) knownPaths.add(sitePathKey(alias));
         links.set(path, {
           value: path,
           label: item.title ? item.title + ' (' + path + ')' : path,
@@ -565,6 +625,7 @@ export default function SettingsView(props: Props) {
         postItems: nextPosts,
         onlineItems: isGeo ? items : [],
         links: [...links.values()],
+        knownPaths,
         unavailablePaths,
       });
     } catch (e) {
@@ -600,7 +661,7 @@ export default function SettingsView(props: Props) {
   const byWord = usesEnglishWords(threadLanguage);
   const threadLengthHint = byWord
     ? '按单词计数，包含前缀中的单词。空格和标点不计。'
-    : '按字符计数，包含前缀、空格和标点。';
+    : '按字符计数，包含前缀、空格和标点，不含截断时追加的省略号。';
   function threadTitleControls() {
     const chinese = /^zh(?:-|$)/i.test(threadLanguage);
     const prefix = String(live.current.values[threadPrefixPath] ?? '');
@@ -684,8 +745,12 @@ export default function SettingsView(props: Props) {
               overflowWrap: 'anywhere',
             }}
           >
-            {problem ? t(problem) : automaticThreadTitle(example, prefix, length, threadLanguage)}
+            {problem && (changedPaths.has(threadLengthPath) || changedPaths.has(threadPrefixPath)) ? t(problem) :
+              automaticThreadTitle(example, prefix, Number.isSafeInteger(length) && length > 0 ? length : defaultThreadTitleLength, threadLanguage)}
           </output>
+          {problem && !changedPaths.has(threadPrefixPath) && !changedPaths.has(threadLengthPath) && (
+            <small>{t('现有设置未给正文留出空间。预览按订阅源的实际回退规则显示。')}</small>
+          )}
         </div>
         <details className="full-width summary-preview">
           <ContentGroupSummary>
@@ -1050,6 +1115,7 @@ export default function SettingsView(props: Props) {
       if (!current()) return;
       runtime.mainPending = false;
       update({
+        savedBranch: branchForRevision(storageKey, nextRevision),
         settings: {
           ...result,
           revision: nextRevision,
@@ -1095,7 +1161,10 @@ export default function SettingsView(props: Props) {
         message: t('重新加载会丢弃当前未保存修改，继续吗？'),
         action: t('放弃更改并重新加载'),
         destructive: true,
-        onConfirm: () => reloadSettings(authentication),
+        onConfirm: () => {
+          focusAfterReload.current = true;
+          reloadSettings(authentication);
+        },
       });
       return;
     }
@@ -1125,16 +1194,117 @@ export default function SettingsView(props: Props) {
   const [revealAddress, setRevealAddress] = useState(false);
   const [revealField, setRevealField] = useState<{ name: string }>();
   const fieldIssues: Record<string, string> = {};
-  for (const [path, value] of Object.entries(changes)) {
-    Object.assign(fieldIssues, settingsFieldErrors(path, value, snapshot.baseline[path]));
+  // Check nested and collapsed controls too. Keep existing custom expressions
+  // intact when the author only edits another field or reorders entries.
+  function checkColors(path: string, value: Json, previous: unknown) {
+    if (Array.isArray(value)) {
+      const original = Array.isArray(previous) ? previous : [];
+      const unchanged = new Set(original.map(item => JSON.stringify(item)));
+      value.forEach((item, index) => {
+        if (!unchanged.has(JSON.stringify(item))) checkColors(path + '.' + index, item, original[index]);
+      });
+    } else if (value && typeof value === 'object') {
+      const original = previous && typeof previous === 'object' ? previous as Record<string, unknown> : {};
+      for (const [key, item] of Object.entries(value)) checkColors(path + '.' + key, item, original[key]);
+    } else if (typeof value === 'string' && value !== previous && fieldControl(path) === 'color') {
+      if (path.endsWith('_skin') && !isAccentColor(value)) {
+        fieldIssues[path] = '主题色需要六位十六进制值，例如 #425AEF。';
+      } else if (value && !CSS.supports('color', value)) {
+        fieldIssues[path] = '请输入有效的颜色，例如 #425AEF。';
+      }
+    }
   }
-  const conflict = typeof snapshot.error === 'object' && snapshot.error.diagnostic?.status === 409 && derived.dirty;
-  const [reviewChanges, setReviewChanges] = useState<Record<string, Json>>();
+  for (const [path, value] of Object.entries(changes)) {
+    Object.assign(fieldIssues, settingsFieldErrors(path, value, snapshot.baseline[path], snapshot.values.timezone));
+    if (path === 'timezone') {
+      const issue = siteTimezoneIssue(String(value));
+      if (issue) fieldIssues[path] = issue;
+    }
+    const threadLimitError = homeThreadLimitError(path, value);
+    if (threadLimitError) fieldIssues[path] = threadLimitError;
+    checkColors(path, value, snapshot.baseline[path]);
+  }
+  const enableScript = 'extra.site.analytics.custom.enable';
+  if (changedPaths.has(analyticsScriptPath) || changes[enableScript] === true) {
+    const issue = analyticsScriptError(snapshot.values[analyticsScriptPath], snapshot.values[enableScript] === true);
+    if (issue) fieldIssues[analyticsScriptPath] = issue;
+  }
+  if (changedPaths.has(threadPrefixPath) || changedPaths.has(threadLengthPath)) {
+    const prefix = String(snapshot.values[threadPrefixPath] ?? '');
+    const length = Number(snapshot.values[threadLengthPath] ?? defaultThreadTitleLength);
+    const issue = threadTitleError(prefix, length, threadLanguage);
+    if (issue) fieldIssues[threadLengthPath] = issue;
+    else {
+      const affected = affectedThreadTitles(snapshot.settings?.threadTitleOverrides, changes, prefix, length);
+      if (affected.length) {
+        fieldIssues[threadLengthPath] = t('以下语言继承后将无法显示前缀。请缩短前缀、增加总长度或单独配置这些语言。{languages}', {
+          languages: affected.map(languageName).join(', '),
+        });
+      }
+    }
+  }
+  const conflict = derived.dirty && isRevisionConflict(snapshot.error);
+  const [reviewChanges, setReviewChanges] = useState<{
+    edits: Record<string, Json>;
+    resets: string[];
+    baseline: Record<string, Json>;
+    overrides: string[];
+  }>();
+  const updatedFields = reviewChanges && snapshot.settings
+    ? snapshot.settings.fields.filter(field => {
+        const { path } = field;
+        const inheritedBefore = !reviewChanges.overrides.includes(path);
+        const inheritedNow = !snapshot.settings?.localization?.overrides.includes(path);
+        return inheritedBefore !== inheritedNow ||
+          JSON.stringify(reviewChanges.baseline[path]) !== JSON.stringify(snapshot.baseline[path]);
+      })
+    : [];
   function keepChangesAndReload() {
     if (!canInteract() || live.current.busy || live.current.branchPending || live.current.unknownSaveObligation) return;
     const resets = derived.resetFields.map(path => [path, t('恢复继承')]);
-    setReviewChanges({ ...derived.changes, ...Object.fromEntries(resets) });
+    setReviewChanges({
+      edits: { ...derived.changes, ...Object.fromEntries(resets) },
+      resets: derived.resetFields,
+      baseline: live.current.baseline,
+      overrides: live.current.settings?.localization?.overrides ?? [],
+    });
+    focusAfterReload.current = true;
     reloadSettings(authenticationEpoch.value, true);
+  }
+
+  function reviewValue(path: string, value: Json) {
+    if (typeof value === 'boolean') return t(value ? '开启' : '关闭');
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value) && value.length && (path.startsWith('extra.sidebar.widgets.') || path === 'extra.about.widget_list')) {
+      const order = value.map((entry, index) => {
+        const widget = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry.widget : entry;
+        const key = typeof entry === 'string' ? path + '.' + index : path + '.' + index + '.widget';
+        const choice = fieldChoices(key)?.find(option => option.value === widget);
+        return choice && t(choice.label);
+      });
+      if (order.every(Boolean)) {
+        const summary = order.join(' → ');
+        return value.some(entry => typeof entry === 'object')
+          ? summary + '\n' + JSON.stringify(value, null, 2)
+          : summary;
+      }
+    }
+    return JSON.stringify(value, null, 2);
+  }
+
+  function reapplyEdit(path: string, value: Json) {
+    if (!canInteract() || !live.current.ready || live.current.busy || !reviewChanges) return;
+    if (updatedFields.some(field => field.path === path) || changedPaths.has(path)) return;
+    if (reviewChanges.resets.includes(path)) {
+      if (isOverridden(path)) toggleOverride(path);
+      return;
+    }
+    update({
+      values: { ...live.current.values, [path]: structuredClone(value) },
+      overrideModes: derived.localization
+        ? { ...live.current.overrideModes, [path]: true }
+        : live.current.overrideModes,
+    });
   }
   async function save(approvedImpact?: string) {
     if (
@@ -1162,7 +1332,8 @@ export default function SettingsView(props: Props) {
       setRevealField({ name: firstError });
       requestAnimationFrame(() => {
         if (!runtime.alive) return;
-        const field = document.getElementById('field-' + firstError);
+        const field = document.getElementById('field-' + firstError)
+          ?? document.querySelector<HTMLElement>(`.settings-page [name="${CSS.escape(firstError)}"]`);
         field?.focus({ preventScroll: true });
         field?.scrollIntoView({ block: 'center' });
       });
@@ -1283,6 +1454,7 @@ export default function SettingsView(props: Props) {
         update({ settings: { ...settings, social: { ...settings.social!, legacy: false } } });
       }
       runtime.themeBranchRevision = result.themeBranchRevision;
+      rememberBranch(storageKey, result);
       update({
         branchPending: result.branchPending === true,
         savedBranch: result.branch || '',
@@ -1747,12 +1919,24 @@ export default function SettingsView(props: Props) {
         >
           {action}
         </Action>
+        {!overridden && Object.hasOwn(snapshot.previousOverrides, field.path) && (
+          <span role="status">{t('重新设为独立配置可找回刚才的内容。')}</span>
+        )}
       </div>
     );
   }
   const exitControl = () =>
     !headerBack && <PageBackButton label={t('工作台')} className="settings-exit" onClick={exit} />;
   const Heading = props.singleGroup ? 'h2' : props.embedded ? 'h3' : 'h1';
+  const settingsPending = derived.dirty || snapshot.branchPending || snapshot.unknownSaveObligation;
+  let saveStatus: StatusLabel = props.embedded ? '设置已保存' : '已保存';
+  if (snapshot.busy && !snapshot.themeOperation) {
+    saveStatus = '正在保存…';
+  } else if (settingsPending) {
+    saveStatus = '有未保存的更改';
+  } else if (props.contentDirty) {
+    saveStatus = '正文与属性未保存';
+  }
   return (
     <formContext.Provider value={form}>
       {ownsInstance() && prompt}
@@ -1772,17 +1956,22 @@ export default function SettingsView(props: Props) {
       ) : snapshot.settings ? (
         <section
           data-settings-group={props.group}
+          onFocus={event => {
+            const target = event.target;
+            if (target.tabIndex < 0 || target.closest('dialog, .section-nav, .page-heading')) return;
+            if (target.matches(':focus-visible')) scrollInSection(target, 'nearest');
+          }}
           className={classes('settings-page', {
             'embedded-settings': props.embedded,
           })}
         >
-          <div className="page-heading">
+          <div className="page-heading" ref={settingsHeading} tabIndex={-1}>
             {initialGroup !== 'page-subscribe' && (
               <div>
                 {(!props.embedded || props.singleGroup) && <Heading>{t(props.groupLabel || snapshot.settings.title)}</Heading>}
                 {initialGroup === 'robots' && <p className="muted small">{t(snapshot.settings.description)}</p>}
                 {props.singleGroup && (
-                  <p className="muted small">{t('模板设置需单独保存，使用该模板及继承这些设置的其他语言页面也会受影响。只改本页请编辑正文。')}</p>
+                  <p className="muted small">{t('每组模板设置需单独保存。使用此模板的页面和继承设置的其他语言也会受影响。')}</p>
                 )}
                 {props.headingControl}
                 {languageControls()}
@@ -1794,18 +1983,10 @@ export default function SettingsView(props: Props) {
                 <span
                   role="status"
                   className={classes('settings-state', {
-                    pending: derived.dirty || snapshot.branchPending || snapshot.unknownSaveObligation,
+                    pending: props.contentDirty || settingsPending,
                   })}
                 >
-                  <StatusBadge
-                    status={
-                      snapshot.busy && !snapshot.themeOperation
-                        ? '正在保存…'
-                        : derived.dirty || snapshot.branchPending || snapshot.unknownSaveObligation
-                          ? '有未保存的更改'
-                          : '已保存'
-                    }
-                  />
+                  <StatusBadge status={saveStatus} />
                 </span>
                 <SaveButton
                   mode={snapshot.saveMode}
@@ -1854,7 +2035,9 @@ export default function SettingsView(props: Props) {
             </p>
           ) : null}
           {!props.embedded && exitControl()}
-          {snapshot.savedBranch ? <code className="saved-branch">{snapshot.savedBranch}</code> : null}
+          {snapshot.savedBranch && <div className="saved-branch">
+            {t('上次另存的分支')} <code dir="ltr">{snapshot.savedBranch}</code>
+          </div>}
           {snapshot.showThemeLog ? null : snapshot.error && snapshot.pendingThemeCommit ? (
             themeFailure()
           ) : snapshot.error ? (
@@ -1878,17 +2061,34 @@ export default function SettingsView(props: Props) {
           )}
           {reviewChanges && (
             <section className="settings-review">
-              <strong>{t('待合并的修改副本')}</strong>
+              <strong ref={reviewHeading} tabIndex={-1}>{t('待合并的修改副本')}</strong>
+              <p className="small">
+                {updatedFields.length
+                  ? t('新版中有变化的设置：{fields}', { fields: updatedFields.map(field => t(field.label)).join(t('、')) })
+                  : t('本页的设置值没有变化。共用同一文件的其他设置可能有更新。')}
+              </p>
               <p className="small">{t('下方表单是最新版本。请对照副本重新填写并保存，离开前请复制仍需保留的内容。')}</p>
-              {Object.entries(reviewChanges).map(([path, value]) => (
-                <label key={path} className="field">
-                  {t(snapshot.settings?.fields.find(field => field.path === path)?.label || path)}
-                  <textarea readOnly rows={typeof value === 'object' ? 5 : 1}
-                    value={typeof value === 'boolean' ? t(value ? '开启' : '关闭') :
-                      typeof value === 'string' ? value : JSON.stringify(value, null, 2)}
-                    onFocus={event => event.currentTarget.select()} />
-                </label>
-              ))}
+              {Object.entries(reviewChanges.edits).map(([path, value]) => {
+                const field = snapshot.settings?.fields.find(item => item.path === path);
+                const label = t(field?.label || path);
+                const changedByBoth = updatedFields.some(item => item.path === path);
+                const text = reviewValue(path, value);
+                return (
+                  <div key={path} className="field">
+                    <label>
+                      {label}
+                      {changedByBoth && <span className="small">{t('双方都改了此项，请先核对新版。')}</span>}
+                      <textarea readOnly rows={text.length > 80 || text.includes('\n') ? 6 : 1} value={text}
+                        onFocus={event => event.currentTarget.select()} />
+                    </label>
+                    {field && !changedByBoth && !changedPaths.has(path) && (
+                      <Action tone="quiet" disabled={!snapshot.ready || snapshot.busy}
+                        aria-label={t('填回「{label}」', { label })}
+                        onClick={() => reapplyEdit(path, value)}>{t('填回表单')}</Action>
+                    )}
+                  </div>
+                );
+              })}
               <Action tone="quiet" onClick={() => setReviewChanges(undefined)}>{t('关闭副本')}</Action>
             </section>
           )}
@@ -2045,6 +2245,12 @@ export default function SettingsView(props: Props) {
                         </Fragment>
                       );
                     })}
+                  {initialGroup === 'analytics' && snapshot.values['extra.site.analytics.custom.shortlinks'] === true &&
+                    snapshot.values[enableScript] !== true && (
+                      <p role="status" className="notice">
+                        {t('自定义统计已关闭。可以保留此设置，但短链跳转页不会加载统计脚本。')}
+                      </p>
+                  )}
                   {initialGroup === 'analytics' && props.onNavigate && (
                     <div className="row">
                       <Action tone="quiet" className="text-button" icon="arrow" onClick={() => props.onNavigate?.('promotion')}>
@@ -2073,6 +2279,13 @@ export default function SettingsView(props: Props) {
             </div>
           </div>
           {props.discardHint}
+          {snapshot.settings.inactiveFriendList && (
+            <p className="muted small" role="status">
+              {t(initialGroup === 'friends'
+                ? '当前语言使用静态友链清单。此处的更改会保存，切换到动态友链后才会展示。'
+                : '当前语言使用动态友链清单。此处的更改会保存，切换到静态友链后才会展示。')}
+            </p>
+          )}
           {obligation && (
             <Action tone="quiet" className="text-button settings-discard" onClick={reload}>
               {t('放弃更改并重新加载')}
@@ -2085,7 +2298,7 @@ export default function SettingsView(props: Props) {
             </p>
           )}
           {snapshot.settings.id === 'taxonomies' ? (
-            <p className="muted small">{t('删除名称不会移除已有内容中的标签或分类。')}</p>
+            <p className="muted small">{t('可以修改显示名称。移除或更改标识前，请先移除内容中对此标签或分类的引用。')}</p>
           ) : null}
         </section>
       ) : snapshot.mainNeedsReload ? (

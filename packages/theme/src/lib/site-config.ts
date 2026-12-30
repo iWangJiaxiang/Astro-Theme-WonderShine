@@ -37,6 +37,15 @@ export function imagePath(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+export function wechatDefaults(language: string) {
+  const chinese = language.toLowerCase().startsWith('zh');
+  return {
+    tips: chinese ? '扫描二维码关注公众号' : 'Scan to follow on WeChat',
+    help_text: chinese ? '不会扫码？' : 'Need help scanning?',
+    help_url: 'https://kf.qq.com/touch/wxappfaq/1208117b2mai141113jaqAnU.html?platform=14',
+  };
+}
+
 export function localeConfig(site: Pick<Site, 'config'>, lang: string): DataRecord {
   const config = localizedSettings(site.config, lang).data;
   // Apply image defaults only when rendering. Studio must retain explicit empty overrides.

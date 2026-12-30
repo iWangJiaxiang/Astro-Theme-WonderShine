@@ -2,20 +2,46 @@
   width: min(560px, calc(100vw - 40px));
   max-height: calc(100dvh - 48px);
   padding: 0;
-  overflow: auto;
+  overflow: hidden;
 }
 
-.delete-content-panel { padding: 26px; }
+.delete-content-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 52px);
+  --panel-inset: clamp(16px, 5vw, 26px);
+}
+.delete-content-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--panel-inset);
+}
 .delete-content-panel h2 { margin: 0 0 12px; font-size: var(--studio-dialog-title); }
 .delete-content-panel h2:focus { outline: none; }
 .delete-content-scope { margin-block: 12px; }
-.delete-content-panel > p { font-size: 13px; }
-.delete-content-panel > .delete-content-target { margin: 0 0 16px; font-size: 1rem; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.delete-content-body > p { font-size: 13px; }
+.delete-content-body > .delete-content-target { margin: 0 0 16px; font-size: 1rem; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
 .delete-content-details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 18px; padding: 16px 0; border-block: 1px solid var(--studio-line); font-size: 13px; }
 .delete-content-details dt { color: var(--studio-muted); }
 .delete-content-details dd { margin: 0; overflow-wrap: anywhere; }
 .delete-content-path { font: 12px/1.65 ui-monospace, monospace; }
-.delete-content-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+.delete-content-usage { margin-block: 12px; overflow-wrap: anywhere; }
+.delete-content-usage ul { padding-inline-start: 20px; }
+.delete-content-usage li + li { margin-top: 8px; }
+.delete-content-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex: none;
+  gap: 10px;
+  padding: 12px var(--panel-inset);
+  border-top: 1px solid var(--studio-line);
+}
+@media (max-height: 340px) {
+  .delete-content-panel { display: block; overflow: auto; }
+  .delete-content-body { overflow: visible; }
+}
 .delete-content-confirm { min-height: 42px; padding: 10px 18px; border-radius: 9px; font-size: 14px; font-weight: 600; }
 .delete-content-confirm:enabled {
   background: #b7283c;

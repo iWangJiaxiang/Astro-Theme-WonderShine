@@ -697,9 +697,25 @@ strong {
     border-bottom: 0;
     padding: 0;
     margin: auto;
-    display: contents;
+    display: inline-block;
+    max-width: 100%;
     width: fit-content;
     -webkit-user-select: none
+}
+
+#article-container p > a.fancybox:only-child {
+    display: block;
+    width: 100%;
+}
+
+#article-container a.fancybox:focus-visible {
+    outline: 3px solid var(--wjx-fontcolor);
+    outline-offset: 3px;
+}
+
+/* Leave room for the fixed header on both legs of a footnote link. */
+#article-container [id] {
+    scroll-margin-top: 5rem;
 }
 
 #article-container a.fancybox img,

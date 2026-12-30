@@ -8,10 +8,39 @@
     <style>
       html[data-theme=dark] { color-scheme: dark; background-color: var(--wjx-background, #111113); color: var(--wjx-fontcolor, #f7f7fa); }
       html[data-theme=light] { color-scheme: light; background-color: var(--wjx-background, #eff5fc); }
+      #studio-opening {
+        display: grid;
+        position: fixed;
+        inset: 0;
+        justify-items: center;
+        align-content: center;
+        gap: 14px;
+        font: 15px/1.5 system-ui, sans-serif;
+      }
+      #studio-opening progress { width: 160px; accent-color: #427bf5; }
+      #studio-opening a { color: inherit; visibility: hidden; animation: show-reload 0s 12s forwards; }
+      :lang(zh) > #studio-opening [lang=en], :lang(en) > #studio-opening [lang=zh-CN] { display: none; }
+      @keyframes show-reload { to { visibility: visible; } }
     </style>
     <script src="/appearance.js"></script>
     <link rel="icon" type="image/svg+xml" href="/src-tauri/app-icon.svg" />
     <title>WonderShine Studio</title>
   </head>
-  <body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>
+  <body>
+    <div id="app">
+      <div id="studio-opening">
+        <div role="status">
+          <span lang="zh-CN">正在打开奇光Studio…</span>
+          <span lang="en">Opening WonderShine Studio…</span>
+        </div>
+        <progress aria-hidden="true"></progress>
+        <a href="">
+          <span lang="zh-CN">重新加载</span>
+          <span lang="en">Reload</span>
+        </a>
+        <noscript>Enable JavaScript to open Studio.</noscript>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>

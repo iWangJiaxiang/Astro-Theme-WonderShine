@@ -13,7 +13,7 @@ import {
 } from 'isomorphic-git';
 import type { Repository } from '../shared/repository.js';
 import type { PreparePublication, Publication } from '../shared/publication.js';
-import { StudioError } from '../core/errors.js';
+import { checkGitAccess, StudioError } from '../core/errors.js';
 import { buildSnapshotTree } from './branch-save.js';
 
 interface Target {
@@ -97,8 +97,7 @@ export async function publishSelection(target: Target, repository: Repository, p
       });
       if (!pushed.ok) throw new Error('Push rejected');
     } catch (error) {
-      const code = (error as { data?: { statusCode?: number } }).data?.statusCode;
-      if (code === 401 || code === 403) throw new StudioError(403, '仓库授权失败，请重新登录或更新访问令牌');
+      checkGitAccess(error);
       throw new StudioError(409, '无法确认是否发出，请刷新检查后再重试。');
     }
     const receipt = { ...plan.receipt, commit: oid };

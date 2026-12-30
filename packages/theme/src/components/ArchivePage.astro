@@ -42,7 +42,7 @@ const terms = taxonomyList ? taxonomyTerms(site, lang, route.taxonomy || 'tags',
   <>
     <h1 class="article-sort-title" style="margin-block:0">{tr('articles')}<sup>{all.length}</sup></h1>
     {siteFeedFilenames(site.config, lang).includes('articles.xml') && (
-      <a href={localeHome(lang, site) + 'articles.xml'}>{tr('articles')} RSS ↗</a>
+      <a href={localeHome(lang, site) + 'articles.xml'}>{tr('articles')} RSS <i class="icon-circle-arrow-up-right-1" aria-hidden="true"></i></a>
     )}
     {[...years].map(([year, posts]) => <div class="article-sort">
       <div class="article-sort-item year" id={year}>{year}</div>

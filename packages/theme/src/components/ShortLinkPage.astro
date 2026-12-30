@@ -49,9 +49,18 @@ const english = site.defaultLanguage.startsWith('en');
         const data = JSON.parse(config.event);
         window.wondershineShortLink = data;
         const visit = () => {
-          setTimeout(leave, 200);
-          // The snippet below may read the payload immediately or listen during parsing.
-          const notify = () => window.dispatchEvent(new CustomEvent('wondershine:shortlink', { detail: data }));
+          // Slow scripts can postpone DOMContentLoaded past the redirect.
+          // Notify registered listeners once without extending the visit.
+          let notified = false;
+          const notify = () => {
+            if (notified) return;
+            notified = true;
+            window.dispatchEvent(new CustomEvent('wondershine:shortlink', { detail: data }));
+          };
+          setTimeout(() => {
+            notify();
+            leave();
+          }, 200);
           if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notify, { once: true });
           else notify();
         };

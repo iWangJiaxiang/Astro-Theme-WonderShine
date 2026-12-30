@@ -386,7 +386,7 @@ export async function checkUploads({ page, base, theme, articleFolder, screensho
     await revealField(page, folderTrigger);
     await disclosureState(filterDisclosure, true);
     const defaultDestination = await page.$eval(`${picker} .upload-destination`, el => el.textContent);
-    assert.match(defaultDestination, /Public images \(default\)$/, 'public picker keeps the default upload destination');
+    assert.match(defaultDestination, /Shared images \(default\)$/, 'public picker keeps the default upload destination');
     const pending = await page.$eval(`${picker} .media-pending`, el => el.textContent);
     const assertParentSelection = async () => {
       assert.equal(await page.$eval(picker, dialog => dialog.open && dialog.matches(':modal')), true, 'nested chooser leaves the parent media dialog open and modal');

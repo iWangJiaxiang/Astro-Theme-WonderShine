@@ -1,8 +1,9 @@
 ---
 import ResponsiveImage from './ResponsiveImage.astro';
 import {dateTitle, formatDate} from '../lib/date-display';
-import {activityIndex, activeMilliseconds, cover, plain} from '../lib/queries';
+import {activityIndex, activeMilliseconds, cover} from '../lib/queries';
 import {limitThreadText, threadSummaryLength} from '../lib/feed-config';
+import {previewText} from '../lib/feeds';
 import {t} from '../lib/locale';
 import type {Document, Site} from '../lib/types';
 
@@ -14,8 +15,9 @@ const id = topic.extra.id;
 const {count, active} = stats.get(id) ?? {count: 0, active: 0};
 const activeDate = active ? new Date(active * 1000).toISOString() : undefined;
 const latest = members.get(id)?.reduce((best, item) => activeMilliseconds(item) > activeMilliseconds(best) ? item : best);
-const preview = latest && (latest.title || latest.description || plain(latest.html) || tr(latest.kind));
-const summary = topic.description || plain(topic.html);
+const preview = latest && (latest.title || latest.description ||
+  previewText(latest.html) || tr(latest.kind));
+const summary = topic.description || previewText(topic.html);
 const image = cover(topic, site, false);
 const timeZone = site.config.timezone;
 ---

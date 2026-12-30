@@ -4,10 +4,15 @@ type Position = {
   y: number;
   focus: HTMLElement | null;
   menuView?: string;
+  returnPath?: string;
   row?: { path: string; index: number; action: string };
 };
 
 function restoredControl(main: HTMLElement, saved?: Position) {
+  if (saved?.returnPath) {
+    const link = main.querySelector<HTMLElement>(`[data-return-path="${CSS.escape(saved.returnPath)}"]`);
+    if (link?.getClientRects().length) return link;
+  }
   if (saved?.menuView) {
     const target = main.querySelector<HTMLElement>(`.more-groups button[data-view="${CSS.escape(saved.menuView)}"]`);
     if (target?.getClientRects().length) return target;
@@ -34,6 +39,10 @@ export function navigationPosition() {
       positions.delete(key);
       const focus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const position: Position = { x: window.scrollX, y: window.scrollY, focus };
+      if (focus?.dataset.returnPath) {
+        position.returnPath = focus.dataset.returnPath;
+        position.focus = null;
+      }
       if (focus?.matches('.more-groups button[data-view]')) {
         position.menuView = focus.dataset.view;
         position.focus = null;
@@ -78,14 +87,14 @@ export function navigationPosition() {
         // later still. Wait for the destination, not a loading skeleton.
         if (!main || !heading || main.querySelector('.loading-panel') || activeOverlay()) return;
         if (saved?.row && main.querySelector('.list-card[aria-busy="true"]')) return;
-        if (saved && !saved.row && !saved.menuView && document.documentElement.scrollHeight - innerHeight + 1 < saved.y) return;
+        if (saved && !saved.row && !saved.menuView && !saved.returnPath && document.documentElement.scrollHeight - innerHeight + 1 < saved.y) return;
         const target = restoredControl(main, saved) ?? heading;
         // Our own heading/saved-control focus must not count as new input intent.
         stop();
         if (!target.matches('button, a[href], input, select, textarea, [tabindex]')) target.tabIndex = -1;
         target.focus({ preventScroll: true });
         if (saved) window.scrollTo(saved.x, saved.y);
-        if ((saved?.row || saved?.menuView) && target !== heading) {
+        if ((saved?.row || saved?.menuView || saved?.returnPath) && target !== heading) {
           const rect = target.getBoundingClientRect();
           const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
           if (!target.contains(hit)) target.scrollIntoView({ block: 'center' });

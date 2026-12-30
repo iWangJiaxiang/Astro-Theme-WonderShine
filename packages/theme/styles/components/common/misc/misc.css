@@ -156,14 +156,39 @@ code:not([class]) {
 
 /* 页首卡片 */
 .author-content.author-content-item.essayPage {
-    height: 19rem;
-    /* background: url(https://im02.jpg) no-repeat center; */
+    min-height: 19rem;
+    padding: 0;
     background-color: #A9C9FF;
     background-image: linear-gradient(180deg, #A9C9FF 0%, #FFBBEC 100%);
     background-size: cover;
     color: var(--wjx-white);
     overflow: hidden;
     margin-top: 0;
+}
+
+.author-content-item.essayPage .card-content {
+    position: relative;
+    height: auto;
+    min-height: inherit;
+    overflow-wrap: anywhere;
+    background: linear-gradient(165deg, rgb(0 0 0 / 65%), rgb(0 0 0 / 55%));
+}
+
+.author-content-item.essayPage .author-content-item-tips {
+    opacity: 1;
+    font-size: .875rem;
+}
+
+.author-content-item.essayPage .author-content-item-title {
+    line-height: 1.2;
+}
+
+.author-content-item.essayPage .card-content .banner-button-group {
+    position: static;
+    margin-top: auto;
+    align-self: flex-end;
+    padding-top: .75rem;
+    max-width: 100%;
 }
 
 /* 一行内容，横向组件 */
@@ -251,11 +276,18 @@ code:not([class]) {
     position: absolute;
     bottom: 1.5rem;
     right: 2rem;
+    max-width: calc(100% - 4rem);
 }
 
 .author-content-item .card-content .banner-button-group .banner-button {
-    height: 40px;
-    width: 118px;
+    min-height: 40px;
+    min-width: min(118px, 100%);
+    width: fit-content;
+    max-width: 100%;
+    padding: 6px 16px;
+    box-sizing: border-box;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
     border-radius: 20px;
     justify-content: center;
     background: var(--wjx-black-op);
@@ -288,7 +320,8 @@ code:not([class]) {
         background: none;
         color: var(--wjx-white);
         padding: 0;
-        width: fit-content;
+        min-width: 44px;
+        min-height: 44px;
     }
 
     .author-content-item .card-content .banner-button-group .banner-button i {
@@ -297,6 +330,10 @@ code:not([class]) {
     }
 
     .author-content-item .card-content .banner-button-group .banner-button-text {
-        display: none;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
     }
 }

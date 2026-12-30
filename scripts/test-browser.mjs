@@ -768,7 +768,9 @@ export async function checkBrowser(options = demo) {
       };
       for (const route of ['/friends/', '/zh-CN/friends/']) {
         const html = await (await fetch(origin + route)).text();
-        assert.equal(html.includes('class="banner-button" href="#post-comment"'), html.includes('id="post-comment"'), route);
+        // A disabled comment service still renders an explanation, but cannot accept requests.
+        const canRequestLink = html.includes('id="post-comment"') && html.includes('id="twikoo-wrap"');
+        assert.equal(html.includes('class="banner-button" href="#post-comment"'), canRequestLink, route);
       }
       // Check emitted HTML before any scripts, then first loads and repeated ClientRouter swaps.
       for (const [route, expected] of commentRoutes) {

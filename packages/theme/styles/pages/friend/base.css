@@ -126,14 +126,16 @@
 }
 
 .flink#friend-container .flink-list > .flink-list-item a .flink-item-name {
-    display: block;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     padding: 0px 10px 0px 0px;
     font-weight: 700;
     font-size: 1.43em;
     max-width: calc(100% - 12px);
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .flink#friend-container .flink-list > .flink-list-item a .flink-item-desc {
@@ -235,10 +237,7 @@
 .flink#friend-container .site-card .info .title {
     font-weight: 600;
     color: rgb(68, 68, 68);
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    -webkit-line-clamp: 1;
+    overflow-wrap: anywhere;
     transition: all 0.3s ease 0s;
 }
 

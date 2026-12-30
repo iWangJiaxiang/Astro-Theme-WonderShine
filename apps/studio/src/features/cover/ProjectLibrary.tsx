@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Action, SwitchField } from '../../components/design/Controls';
 import { locale, useTranslation } from '../../i18n';
 import { saveContext } from '../../save-preferences';
@@ -7,8 +8,12 @@ import type { CoverDesign } from './design';
 
 interface Props {
   open: boolean;
+  resumeHost: HTMLElement | null;
+  disabled: boolean;
   draftKey: string;
   title: string;
+  onRename(name: string): void;
+  onFinishRename(): void;
   design: CoverDesign;
   edited: boolean;
   valid: boolean;
@@ -17,10 +22,13 @@ interface Props {
   onError(message: string): void;
 }
 
-export function Projects({ open, draftKey, title, design, edited, valid, onLoad, onImport, onError }: Props) {
+export function Projects({
+  open, resumeHost, disabled, draftKey, title, design, edited, valid,
+  onLoad, onImport, onRename, onFinishRename, onError,
+}: Props) {
   const t = useTranslation();
   const [library] = useState(() => coverLibrary(saveContext.value.scope));
-  const [name, setName] = useState(title);
+  const name = design.projectName ?? title;
   const [archived, setArchived] = useState(false);
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
   const [confirm, setConfirm] = useState('');
@@ -29,28 +37,27 @@ export function Projects({ open, draftKey, title, design, edited, valid, onLoad,
   const pending = useRef<(() => void) | undefined>(undefined);
 
   async function update(action?: () => Promise<void>) {
-    setBusy(true);
+    // A background draft refresh must not blur the active project control.
+    if (action) setBusy(true);
     try {
       await action?.();
       setProjects(await library.list());
-      setConfirm('');
+      if (action) setConfirm('');
     } catch {
       onError('无法访问本地项目，请检查浏览器存储空间。');
     } finally {
-      setBusy(false);
+      if (action) setBusy(false);
     }
   }
 
   useEffect(() => {
-    if (open) {
-      pending.current?.();
-      void update();
-    }
-  }, [open]);
+    if (open) pending.current?.();
+    if (open || !edited) void update();
+  }, [open, draftKey]);
 
   useEffect(() => {
     if (!edited || !valid) return;
-    const info = { id: 'draft-' + draftKey, name: title, archived: false, updated: Date.now() };
+    const info = { id: 'draft-' + draftKey, name: name.trim() || title, archived: false, updated: Date.now() };
     function save() {
       pending.current = undefined;
       void library
@@ -64,7 +71,7 @@ export function Projects({ open, draftKey, title, design, edited, valid, onLoad,
     pending.current = save;
     const timer = window.setTimeout(() => pending.current?.(), 500);
     return () => clearTimeout(timer);
-  }, [design, edited, valid, title, draftKey, library, onError]);
+  }, [design, edited, valid, title, name, draftKey, library, onError]);
 
   useEffect(() => {
     const flush = () => pending.current?.();
@@ -75,13 +82,27 @@ export function Projects({ open, draftKey, title, design, edited, valid, onLoad,
     };
   }, []);
 
-  if (!open) return null;
+  if (!open) {
+    const draft = projects.find(project => project.id === 'draft-' + draftKey && !project.archived);
+    if (!draft || edited || !resumeHost) return null;
+    return createPortal(
+      <div className="notice">
+        <span>{t('当前是新模板。修改后将替换本机草稿「{name}」。', { name: draft.name })}</span>
+        <Action disabled={busy || disabled} onClick={() => void update(async () => onLoad(await library.read(draft.id)))}>
+          {t('继续编辑上次封面')}
+        </Action>
+      </div>,
+      resumeHost,
+    );
+  }
   const filtered = projects.filter((project) => project.archived === archived);
+  const drafts = filtered.filter(project => project.id.startsWith('draft-'));
+  const templates = filtered.filter(project => !project.id.startsWith('draft-'));
   return (
     <fieldset className="cover-controls" disabled={busy}>
       <label className="field">
         {t('项目名称')}
-        <input value={name} maxLength={100} onChange={(event) => setName(event.currentTarget.value)} />
+        <input value={name} maxLength={100} onChange={event => onRename(event.currentTarget.value)} onBlur={onFinishRename} />
       </label>
       <div className="cover-pair">
         <Action
@@ -108,11 +129,11 @@ export function Projects({ open, draftKey, title, design, edited, valid, onLoad,
       </small>
       <SwitchField label={t('查看归档')} checked={archived} onChange={setArchived} />
       {!filtered.length && <small className="muted">{t('暂无本地项目')}</small>}
-      {filtered.map((project) => (
+      {[...drafts, ...templates].map((project) => (
         <div key={project.id} className="cover-project">
-          <strong>{project.name}</strong>
+          <strong>{t(project.id.startsWith('draft-') ? '自动草稿' : '自定义模板')} / {project.name}</strong>
           <small className="muted">
-            {t(project.id.startsWith('draft-') ? '自动草稿' : '自定义模板')}{' '}
+            {project.layerCount !== undefined && <>{t('{count} 个图层', { count: project.layerCount })} / </>}
             {new Date(project.updated).toLocaleString(locale.value)}
           </small>
           <div className="cover-row">
@@ -126,7 +147,7 @@ export function Projects({ open, draftKey, title, design, edited, valid, onLoad,
             ) : (
               <>
                 <Action onClick={() => void update(async () => onLoad(await library.read(project.id)))}>
-                  {t('打开')}
+                  {t(project.id.startsWith('draft-') ? '打开草稿' : '打开模板')}
                 </Action>
                 <Action onClick={() => void update(() => library.save({ ...project, archived: !archived }))}>
                   {t(archived ? '取消归档' : '归档')}

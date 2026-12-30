@@ -18,7 +18,7 @@ import { threadWriteGuard, threadRouteChanges } from './threads.js';
 import { taxonomyNames, validateThreadTaxonomies } from './thread-taxonomies.js';
 import { validateContentRelations } from './content-relations.js';
 import { StudioError } from './errors.js';
-import { prepareDocumentTerms } from './taxonomy-terms.js';
+import { prepareDocumentTerms, translationTerms } from './taxonomy-terms.js';
 import { translationDependencies } from './translation-dependencies.js';
 import { contentLanguages, localeSectionWrites } from './content-locales.js';
 
@@ -160,9 +160,17 @@ export class TranslationService {
     }
     const text = updateDocument(`+++\n${header}\n+++\n`, changes, translated.body);
     const documents = [{ path: target.path, text, expectedRevision: null }, ...sections.entries];
-    const terms = await prepareDocumentTerms(this.repository, documents);
+    // Manual drafts retain stable term IDs, as they retain the original text.
+    // Only missing labels are copied. Existing localized names take priority.
+    const copied = ai ? undefined : await translationTerms(this.repository, [
+      { path: input.path, metadata, language: target.sourceLanguage },
+      ...sections.sources,
+    ], input.language, names);
+    const terms = copied?.terms.length
+      ? { entries: [copied.translatedIndex(copied.terms.map(term => term.name))], guard: copied.guard }
+      : await prepareDocumentTerms(this.repository, documents);
     signal?.throwIfAborted();
-    const saved = await this.repository.writeBatch([...documents, ...(routes?.entries ?? [])], async repository => {
+    const saved = await this.repository.writeBatch([...documents, ...(routes?.entries ?? []), ...terms.entries], async repository => {
       signal?.throwIfAborted();
       await terms.guard?.(repository);
       await guard(repository);

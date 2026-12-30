@@ -25,9 +25,7 @@ export function topicOptions(items: ArticleSummary[], language: string): Article
   }
   return [...choices.values()];
 }
-export function contentLabel(body: string, title?: Json): string {
-  return String(title || body.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/[#*_>`~]/g, '').trim().split('\n')[0] || '').slice(0, 90);
-}
+export { documentLabel as contentLabel } from '../shared/library';
 
 // A dot directory is never a valid repository destination. Use it only as
 // the browser draft key until the first save establishes the title and year.

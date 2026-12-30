@@ -1,5 +1,6 @@
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 import { escapeHtml } from '../../lib/escape-html';
+import { hiddenFromReader, omitFromPreview, previewImageLabel } from '../../lib/feeds';
 
 const formatting = new Set(['strong', 'b', 'em', 'i', 'code', 's', 'del', 'mark', 'u']);
 const blocks = new Set(['p', 'div', 'li', 'blockquote', 'pre', 'tr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
@@ -16,9 +17,8 @@ function previewMarkup(node: DefaultTreeAdapterMap['childNode']): string {
   if (!('tagName' in node)) return '';
 
   const tag = node.tagName;
-  if (['script', 'style', 'template', 'svg', 'iframe'].includes(tag)) return '';
-  if (node.attrs.some(attr => attr.name === 'hidden' || (attr.name === 'aria-hidden' && attr.value === 'true'))) return '';
-  if (tag === 'img') return escapeHtml(node.attrs.find(attr => attr.name === 'alt')?.value ?? '');
+  if (hiddenFromReader(node) || omitFromPreview(node) || tag === 'svg' || tag === 'iframe') return '';
+  if (tag === 'img') return escapeHtml(previewImageLabel(node));
   if (tag === 'br') return '<br>';
 
   const content = node.childNodes.map(previewMarkup).join('');

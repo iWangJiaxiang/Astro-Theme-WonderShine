@@ -227,7 +227,8 @@ export default function SocialLinksField({ settings, values, onChange }: Props) 
         if (link.author_profile) targets.push(t('作者本人主页'));
         return (
           <div className="social-row" key={link.id}>
-            <Action tone="quiet" className="social-name" data-social-id={link.id} aria-haspopup="dialog" onClick={() => edit(link)}>
+            <Action tone="quiet" className="social-name" data-social-id={link.id}
+              data-edit-entry={'extra.social.links.' + link.id} aria-haspopup="dialog" onClick={() => edit(link)}>
               <span><strong>{link.name}</strong><small className="social-address" title={link.url}>{link.url}</small><small>{targets.join(' / ') || t('未选择展示位置')}</small></span>
             </Action>
             {filter !== 'all' && visible.length > 1 && (

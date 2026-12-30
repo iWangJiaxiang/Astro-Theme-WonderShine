@@ -7,9 +7,9 @@
     --hr-border: #d6dbdf;
     --hr-before-color: #b9c2c9;
     --highlight-bg: #f7f7f7;
-    --exit-btn-bg: #c0c0c0;
+    --exit-btn-bg: #545860;
     --exit-btn-color: #fff;
-    --exit-btn-hover: #8d8d8d;
+    --exit-btn-hover: #363940;
     --pseudo-hover: none
 }
 
@@ -28,7 +28,8 @@
 }
 
 .read-mode {
-    background: var(--readmode-light-color)
+    background: var(--readmode-light-color);
+    padding-bottom: var(--reading-space, 0)
 }
 
 .read-mode .exit-readmode {
@@ -64,19 +65,40 @@
     display: none
 }
 
+.read-mode .post .layout#content-inner,
 .read-mode #page-header.post-bg {
-    background-color: transparent;
-    background-image: none!important
+    background: var(--readmode-light-color) !important;
 }
 
-.read-mode #page-header.post-bg:before {
-    opacity: 0;
-    -ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=0)";
-    filter: alpha(opacity=0)
+.read-mode #page-header.post-bg {
+    height: auto !important;
+    margin: 0;
+    transition: none;
 }
 
-.read-mode #page-header.post-bg>#post-info {
-    text-align: center
+.read-mode #page-header.post-bg:before,
+.read-mode #page-header #post-info::before,
+.read-mode #page-header #post-info::after,
+.read-mode #coverdiv,
+.read-mode #post-firstinfo,
+.read-mode #post-info #post-meta,
+.read-mode #page-header .waves-area {
+    display: none !important;
+}
+
+.read-mode #page-header.post-bg > #post-info {
+    position: static;
+    height: auto;
+    padding: 2.5rem 1rem 1.5rem;
+    align-items: center;
+}
+
+.read-mode #post-info .post-title {
+    color: var(--wjx-fontcolor);
+    max-width: 100%;
+    text-align: center;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: unset;
 }
 
 .read-mode #post {
@@ -100,10 +122,13 @@
 }
 
 .read-mode #article-container a {
-    color: #99a9bf
+    color: var(--wjx-fontcolor);
+    text-decoration: underline;
 }
 
-.read-mode #article-container .highlight:not(.js-file-line-container),.read-mode #article-container pre {
+.read-mode #article-container .highlight:not(.js-file-line-container),
+.read-mode #article-container pre,
+.read-mode #article-container pre > code {
     background: var(--highlight-bg)!important
 }
 
@@ -126,7 +151,7 @@
 }
 
 .read-mode #article-container figure.highlight .hljs {
-    background: var(-highlight-bg)!important
+    background: var(--highlight-bg)!important
 }
 
 .read-mode #article-container h1,.read-mode #article-container h2,.read-mode #article-container h3,.read-mode #article-container h4,.read-mode #article-container h5,.read-mode #article-container h6 {

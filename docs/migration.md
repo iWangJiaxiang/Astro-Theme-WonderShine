@@ -13,6 +13,7 @@
 | `data.toml`、`data.<语言>.toml` | 复制到新站根目录。旧站缺少 `data.toml` 时生成空文件，供 Studio 打开 |
 | `static/` | 复制为 `public/` |
 | 手工维护的 `public/` | 合并到新站 `public/`，同名文件覆盖从 `static/` 复制的版本 |
+| `src/assets/equipments/` | 按原路径复制装备图片，支持 JPEG、PNG、WebP 和 AVIF。已迁移的站点可将缺失的图片从旧站补到同一目录 |
 | 文章同目录图片 | 随内容目录一起复制 |
 | `template = "page/post.html"` | 转为 `layout = "post"` |
 | `page_template` | 转为 `child_layout`，用于目录下的子内容 |
@@ -76,6 +77,8 @@ JSON 按文章路径分组。每个键是新标题 ID，值是对应的旧 ID。
 ```
 
 工具将映射写入 `compatibility/heading-aliases.json`。已迁移的站点可直接补充此文件后重建。
+
+文章改址时请保留原网址作为别名。若后来新增的小标题恰好使用了旧书签的 ID，从原网址打开书签时，浏览器会按迁移映射跳到原来的段落。从新网址分享的小标题链接则指向新增的段落。这一跳转需要启用 JavaScript。
 
 ## 3. 安装并预览新站
 

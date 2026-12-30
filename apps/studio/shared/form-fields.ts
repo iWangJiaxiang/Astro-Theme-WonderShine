@@ -1,14 +1,17 @@
 import { isChannelUrl } from '../../../packages/theme/src/lib/subscription-channels.js';
 import { trackingScript } from '../../../packages/theme/src/lib/tracking-script.js';
 import { dateParts, normalizedDate } from '../../../packages/theme/src/lib/date-parts.js';
-import { defaultTimeZone as defaultSiteTimeZone } from '../../../packages/theme/src/lib/date-display.js';
+import { calendarDay, defaultTimeZone as defaultSiteTimeZone } from '../../../packages/theme/src/lib/date-display.js';
 import type { Choice } from './choices.js';
 import type { Json } from './types.js';
 
 export { dateParts, defaultSiteTimeZone };
 
 const choices = (values: string[], labels = values): Choice[] => values.map((value, i) => ({ value, label: labels[i] }));
-export const aboutWidgets = choices(['about-reward', 'author-career', 'content-idea', 'hobby', 'hello-about', 'like-music', 'personalities-photo', 'statistics-map', 'textarea'], ['赞赏', '职业与技能', '创作方向', '兴趣爱好', '个人介绍', '音乐偏好', '性格与照片', '统计与地图', '文字卡片']);
+export const aboutWidgets = choices(
+  ['about-reward', 'author-career', 'content-idea', 'hobby', 'hello-about', 'like-music', 'personalities-photo', 'statistics-map', 'textarea'],
+  ['赞赏', '职业与技能', '个人介绍和创作方向', '兴趣爱好', '问候语', '音乐偏好', '性格与照片', '统计与地图', '文字卡片'],
+);
 export const sidebarWidgets = choices(['adbox', 'archives', 'categories', 'comments', 'custom_html', 'friend-link', 'music', 'power', 'profile', 'recent-posts', 'stat', 'steam', 'tags-stat', 'tags', 'toc', 'visit-posts', 'wechat'], ['广告', '归档', '分类', '最新评论', '自定义 HTML', '通讯录', '音乐', '赞助', '个人卡片', '最近文章', '统计', 'Steam', '标签与归档统计', '标签', '目录', '热门文章', '公众号']);
 export function fieldChoices(path: string): Choice[] | undefined {
   const key = path.split('.').at(-1);
@@ -45,20 +48,62 @@ export function entryAddressError(value: unknown, menu: boolean) {
   if (!/[\s\\]/.test(address)) {
     if (/^(?:[?#]|\.\.?\/)/.test(address)) return '';
     if (menu && /^(?:mailto:|tel:|sms:)[^:]+$/i.test(address)) return '';
-    if (menu && !/^https?\/\//i.test(address) && !address.includes(':') && !address.startsWith('//')) return '';
   }
   if (isChannelUrl(address)) return '';
-  return '请检查链接协议，网站地址应以 https:// 或 http:// 开头，站内路径可使用 /。';
+  return '请输入完整的网址（例如 https://example.com）或以 / 开头的站内路径。';
 }
 
-export function settingsFieldErrors(path: string, value: Json, previous: unknown): Record<string, string> {
+export const analyticsScriptPath = 'extra.site.analytics.custom.script';
+
+export function analyticsScriptError(value: unknown, enabled: boolean) {
+  try {
+    if (!trackingScript(String(value ?? '')) && enabled) return '启用访问统计前，请先填写统计脚本。';
+  } catch (error) {
+    return error instanceof Error ? error.message : '请仅粘贴完整的 script 标签';
+  }
+  return '';
+}
+
+export function settingsFieldErrors(path: string, value: Json, previous: unknown, timezone?: unknown): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (path === 'extra.site.analytics.custom.script') {
+  if (path === 'title' && !String(value || '').trim()) errors[path] = '请填写站点名称。';
+  if (path === 'extra.site.email' && value && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(value))) {
+    errors[path] = '请输入完整的邮箱地址，例如 editor@example.com。';
+  }
+  if (path === 'extra.site.start_year' && value && !/^[1-9]\d{3}$/.test(String(value))) {
+    errors[path] = '建站年份请填写四位数字，例如 2024。';
+  } else if (path === 'extra.site.start_year' && value) {
     try {
-      trackingScript(String(value));
-    } catch (error) {
-      errors[path] = error instanceof Error ? error.message : '请仅粘贴完整的 script 标签';
+      const currentYear = calendarDay(new Date(), typeof timezone === 'string' ? timezone : undefined).slice(0, 4);
+      if (Number(value) > Number(currentYear)) errors[path] = '建站年份不能晚于站点所在时区的当前年份。';
+    } catch {
+      // The timezone field reports its own error.
     }
+  }
+  if (path === 'extra.tool.nav_music.id' && value && !/^[a-z0-9_-]+$/i.test(String(value))) {
+    errors[path] = '请填写歌单 ID，使用字母、数字、短横线或下划线。';
+  }
+  if (['extra.tool.nav_music.all_playlist', 'extra.tool.nav_music.meting_api', 'extra.wechat.help_url',
+       'extra.site.compliance_security_link', 'post.today_recommend.url'].includes(path)
+    && value && !isChannelUrl(value)) {
+    errors[path] = '请输入完整的 HTTP(S) 链接或以 / 开头的站内路径。';
+  }
+  if (['recent_posts_count', 'category_quantity', 'tag_quantity', 'archives_quantity'].some(name => path === 'extra.sidebar.' + name)
+    && (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)) {
+    errors[path] = '侧栏显示数量必须是非负整数。';
+  }
+  if (path === 'skill.items' && Array.isArray(value)) {
+    const existing = Array.isArray(previous) ? previous.map(item => JSON.stringify(item)) : [];
+    value.forEach((skill, index) => {
+      const old = existing.indexOf(JSON.stringify(skill));
+      if (old >= 0) {
+        existing.splice(old, 1);
+        return;
+      }
+      const visible = skill && typeof skill === 'object' && !Array.isArray(skill) &&
+        [skill.name, skill.logo, skill.icon, skill.svg_symbol_id].some(value => typeof value === 'string' && value.trim());
+      if (!visible) errors[`${path}.${index}.name`] = '请填写技能名称，或为技能选择图标。';
+    });
   }
   if ((path === 'post.tags' || path === 'post.categories') && Array.isArray(value)) {
     const seen = new Set<string>();
@@ -67,7 +112,7 @@ export function settingsFieldErrors(path: string, value: Json, previous: unknown
       const id = record ? row.id : row;
       const key = path + '.' + index + (record ? '.id' : '');
       if (typeof id !== 'string' || !id.trim()) errors[key] = '请填写词条 ID。';
-      else if (seen.has(id)) errors[key] = '此 ID 已被列表中的其他词条使用。';
+      else if (seen.has(id)) errors[key] = '词条 ID 必须唯一，请换一个未使用的 ID。';
       else seen.add(id);
     });
   }
@@ -194,11 +239,16 @@ export function editorTimeZone(value: string) {
   const offset = dateParts(value)?.zone;
   if (offset && /^[+-]/.test(offset)) return 'UTC' + offset;
   const instant = new Date(normalizedDate(value) ?? Date.now());
-  const minutes = -instant.getTimezoneOffset();
-  if (!minutes) return 'UTC';
-  const hours = String(Math.floor(Math.abs(minutes) / 60)).padStart(2, '0');
-  const remainder = String(Math.abs(minutes) % 60).padStart(2, '0');
-  return `UTC${minutes < 0 ? '-' : '+'}${hours}:${remainder}`;
+  // Historical local offsets can include seconds, even while typing a year.
+  const offsetSeconds = Math.round(-instant.getTimezoneOffset() * 60);
+  if (!offsetSeconds) return 'UTC';
+  const totalSeconds = Math.abs(offsetSeconds);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor(totalSeconds / 60) % 60;
+  const seconds = totalSeconds % 60;
+  const fields = seconds ? [hours, minutes, seconds] : [hours, minutes];
+  const clock = fields.map(part => String(part).padStart(2, '0')).join(':');
+  return `UTC${offsetSeconds < 0 ? '-' : '+'}${clock}`;
 }
 
 export function editorDateValue(date: string, time: string, zone: string, separator = 'T') {

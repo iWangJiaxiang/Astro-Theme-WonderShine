@@ -23,11 +23,20 @@ export function NativeAiSettings({ nativeAi, app, onDirty }: Props) {
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [baseline, setBaseline] = useState<Configuration>();
+  const [deviceLoaded, setDeviceLoaded] = useState(false);
   const [error, setError] = useState<Message>('');
   const [notice, setNotice] = useState('');
   const [readFailed, setReadFailed] = useState(false);
   const local = settings?.source !== 'server';
+  const dirty = !!settings && (
+    key !== '' ||
+    settings.source !== baseline?.source ||
+    settings.baseUrl !== baseline?.baseUrl ||
+    settings.model !== baseline?.model ||
+    settings.imageModel !== baseline?.imageModel ||
+    settings.imageSize !== baseline?.imageSize
+  );
 
   useEffect(() => {
     let live = true;
@@ -37,7 +46,10 @@ export function NativeAiSettings({ nativeAi, app, onDirty }: Props) {
     setReadFailed(false);
     api<Configuration>('/native-ai')
       .then((value) => {
-        if (live) setSettings(value);
+        if (!live) return;
+        setSettings(value);
+        setBaseline(value);
+        setDeviceLoaded(value.source !== 'server');
       })
       .catch((reason) => {
         if (!live) return;
@@ -66,17 +78,20 @@ export function NativeAiSettings({ nativeAi, app, onDirty }: Props) {
   }, [dirty, busy, onDirty]);
 
   async function changeSource(value: string) {
-    setDirty(true);
     setNotice('');
     setError('');
     setReadFailed(false);
-    if (value === 'server' || settings?.baseUrl || key) {
+    if (value === 'server' || deviceLoaded || key) {
       setSettings((current) => current && { ...current, source: value === 'server' ? 'server' : 'device' });
       return;
     }
     setLoading(true);
     try {
-      setSettings(await api<Configuration>('/native-ai?device=1'));
+      const device = await api<Configuration>('/native-ai?device=1');
+      setSettings(device);
+      // Loading saved device fields does not change the selected source on disk.
+      setBaseline((current) => current && { ...device, source: current.source });
+      setDeviceLoaded(true);
     } catch (reason) {
       setReadFailed(true);
       setSettings({ ...emptyPreferences(), source: 'device', hasKey: false });
@@ -88,7 +103,6 @@ export function NativeAiSettings({ nativeAi, app, onDirty }: Props) {
 
   function update(field: keyof NativeAiPreferences, value: string) {
     setSettings((current) => current && { ...current, [field]: value });
-    setDirty(true);
     setNotice('');
     setError('');
   }
@@ -105,7 +119,8 @@ export function NativeAiSettings({ nativeAi, app, onDirty }: Props) {
       setReadFailed(false);
       setSettings(saved);
       setKey('');
-      setDirty(false);
+      setBaseline(saved);
+      setDeviceLoaded(saved.source !== 'server');
       setNotice(local ? '已保存本机配置。' : '已切换到服务端配置。');
     } catch (reason) {
       setError(errorMessage(reason));
@@ -181,7 +196,6 @@ export function NativeAiSettings({ nativeAi, app, onDirty }: Props) {
                       aria-describedby="native-key-lifetime"
                       onChange={(event) => {
                         setKey(event.target.value);
-                        setDirty(true);
                         setNotice('');
                       }}
                     />
@@ -191,9 +205,13 @@ export function NativeAiSettings({ nativeAi, app, onDirty }: Props) {
                       app ? '密钥保存在系统凭据库中。' : '密钥在此浏览器加密保存，直接连接支持跨域请求的接口。',
                     )}
                   </small>
+                  <small id="native-model-requirement" className="muted">
+                    {t('请至少填写一个文本模型或图片模型')}
+                  </small>
                   <label className="field">
                     <span>{t('文本模型')}</span>
                     <input
+                      aria-describedby="native-model-requirement"
                       value={settings.model}
                       maxLength={200}
                       placeholder={t('用于摘要和翻译')}
@@ -203,13 +221,14 @@ export function NativeAiSettings({ nativeAi, app, onDirty }: Props) {
                   <label className="field">
                     <span>{t('图片模型（可选）')}</span>
                     <input
+                      aria-describedby="native-model-requirement"
                       value={settings.imageModel}
                       placeholder={t('留空关闭图片生成')}
                       maxLength={200}
                       onChange={(event) => update('imageModel', event.target.value)}
                     />
                   </label>
-                  {settings.imageModel && (
+                  {settings.imageModel.trim() && (
                     <label className="field">
                       <span>{t('生成图片尺寸')}</span>
                       <select

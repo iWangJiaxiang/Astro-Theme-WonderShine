@@ -28,21 +28,31 @@ const formats = [
   ['link', '插入链接', '[', '](https://)'],
 ] as const;
 
-function revealFormattedLine(field: HTMLTextAreaElement, toolbar: HTMLDivElement | null) {
-  if (!toolbar?.offsetHeight || document.activeElement !== field) return;
-  const visibleBottom = toolbar.getBoundingClientRect().top - 10;
+function revealCaret(field: HTMLTextAreaElement, toolbar: HTMLDivElement | null) {
+  if (document.activeElement !== field) return;
   const bounds = field.getBoundingClientRect();
-  if (bounds.bottom <= visibleBottom) return;
 
   // Textareas do not expose a caret rectangle. Measure just the prefix with the
   // same wrapping and fonts, without touching the live value or its undo stack.
   const prefix = field.cloneNode(false) as HTMLTextAreaElement;
-  prefix.value = field.value.slice(0, field.selectionEnd);
+  const offset = field.selectionDirection === 'backward' ? field.selectionStart : field.selectionEnd;
+  prefix.value = field.value.slice(0, offset);
   prefix.style.cssText = 'position:fixed;visibility:hidden;height:0;min-height:0';
   prefix.style.width = bounds.width + 'px';
   field.after(prefix);
-  const lineBottom = prefix.scrollHeight - parseFloat(getComputedStyle(prefix).paddingBottom);
+  const style = getComputedStyle(prefix);
+  const lineBottom = prefix.scrollHeight - parseFloat(style.paddingBottom);
+  const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
   prefix.remove();
+  // Fullscreen and compact editors can have different heights and line wraps.
+  // Preserve the scroll position when the selected line is already visible.
+  if (lineBottom + 4 > field.scrollTop + field.clientHeight) {
+    field.scrollTop = lineBottom + 4 - field.clientHeight;
+  } else if (lineBottom - lineHeight < field.scrollTop) {
+    field.scrollTop = lineBottom - lineHeight - 4;
+  }
+  if (!toolbar?.offsetHeight || getComputedStyle(toolbar).position !== 'fixed') return;
+  const visibleBottom = toolbar.getBoundingClientRect().top - 10;
   const overlap = bounds.top + field.clientTop + lineBottom - field.scrollTop - visibleBottom;
   if (overlap > 0) window.scrollBy({ top: Math.ceil(overlap), behavior: 'instant' });
 }
@@ -58,7 +68,12 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
   }, [attach]);
 
   const [fullscreen, setFullscreen] = useState(false);
-  const selection = useRef<{ start: number; end: number; scrollTop: number } | null>(null);
+  const selection = useRef<{
+    start: number;
+    end: number;
+    direction: HTMLTextAreaElement['selectionDirection'];
+    scrollTop: number;
+  } | null>(null);
 
   function toggleFullscreen() {
     const field = source.current;
@@ -66,6 +81,7 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
     selection.current = {
       start: field.selectionStart,
       end: field.selectionEnd,
+      direction: field.selectionDirection,
       scrollTop: field.scrollTop,
     };
     setFullscreen(!fullscreen);
@@ -75,12 +91,42 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
 
   useLayoutEffect(() => {
     const field = source.current;
+    const tools = toolbar.current;
+    if (!field || !tools || fullscreen) return;
+    // A fixed format bar is inside the viewport, so the browser can consider
+    // the caret visible while the last line is still behind the bar.
+    let frame = 0;
+    const scheduleReveal = () => {
+      if (frame || document.activeElement !== field) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!tools.offsetHeight || field.getBoundingClientRect().bottom <= tools.getBoundingClientRect().top - 10) return;
+        revealCaret(field, tools);
+      });
+    };
+    field.addEventListener('focus', scheduleReveal);
+    field.addEventListener('input', scheduleReveal);
+    field.addEventListener('selectionchange', scheduleReveal);
+    window.visualViewport?.addEventListener('resize', scheduleReveal);
+    return () => {
+      cancelAnimationFrame(frame);
+      field.removeEventListener('focus', scheduleReveal);
+      field.removeEventListener('input', scheduleReveal);
+      field.removeEventListener('selectionchange', scheduleReveal);
+      window.visualViewport?.removeEventListener('resize', scheduleReveal);
+    };
+  }, [fullscreen]);
+
+  useLayoutEffect(() => {
+    const field = source.current;
     const saved = selection.current;
     if (!field || !saved) return;
     if (!fullscreen) field.focus({ preventScroll: true });
-    field.setSelectionRange(saved.start, saved.end);
+    field.setSelectionRange(saved.start, saved.end, saved.direction);
     field.scrollTop = saved.scrollTop;
     selection.current = null;
+    const frame = requestAnimationFrame(() => revealCaret(field, toolbar.current));
+    return () => cancelAnimationFrame(frame);
   }, [fullscreen]);
 
   function format(prefix: string, suffix: string) {
@@ -100,7 +146,7 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
     else field.setSelectionRange(start + prefix.length, end + prefix.length);
 
     // A toolbar edit can add a line without triggering native caret scrolling.
-    if (!fullscreen) requestAnimationFrame(() => revealFormattedLine(field, toolbar.current));
+    requestAnimationFrame(() => revealCaret(field, toolbar.current));
   }
 
   const writing = <div className={styles.writing}>

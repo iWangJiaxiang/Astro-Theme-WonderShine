@@ -8,8 +8,9 @@ type ImageLoader = (item: MediaItem, thumbnail: boolean, signal: AbortSignal, ve
 let loadNativeImage: ImageLoader | undefined;
 export function setMediaImageLoader(loader?: ImageLoader) { loadNativeImage = loader; }
 
-export default function MediaPreviewImage({ item, version, thumbnail = false, onError }: {
+export default function MediaPreviewImage({ item, version, thumbnail = false, onError, onLoad }: {
   item: MediaItem; version: number; thumbnail?: boolean; onError: () => void;
+  onLoad?(image: HTMLImageElement): void;
 }) {
   useApiState();
   const host = useRef<HTMLSpanElement>(null);
@@ -54,6 +55,6 @@ export default function MediaPreviewImage({ item, version, thumbnail = false, on
   return <span ref={host} className="media-image-slot">
     {src && (thumbnail
       ? <RepositoryImage key={key} src={src} alt="" decoding="async" onError={onError} />
-      : <img src={src} alt={item.name} decoding="async" onError={onError} />)}
+      : <img src={src} alt={item.name} decoding="async" onLoad={event => onLoad?.(event.currentTarget)} onError={onError} />)}
   </span>;
 }

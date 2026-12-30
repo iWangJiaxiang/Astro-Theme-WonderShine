@@ -1,4 +1,4 @@
-import { managePhoto, optimizePhoto, reviewOptimization } from '../core/photo-actions.js';
+import { managePhoto, optimizePhoto, previewOptimization, reviewOptimization, type Optimization } from '../core/photo-actions.js';
 import { importMedia, type ImageDownload } from './media-import.js';
 import { publishThread } from '../core/publication.js';
 import { reviewPhoto, deletePhoto, unusedMedia } from '../core/media-delete.js';
@@ -172,6 +172,7 @@ export function createContentTransport(repository: Repository, options: ContentT
         return json(await reviewLaunch(repository, await content.list('navigation')));
       }
       if (path === '/api/content' && method === 'GET') {
+        if (url.searchParams.get('scope') === 'navigation') return json(await content.list('navigation'));
         // Serialize for each caller: Response bodies are single-use streams.
         return json(await (url.searchParams.get('refresh') === '1' ? runtime.refresh() : runtime.list({ fresh: options.externallyEditable })));
       }
@@ -242,8 +243,10 @@ export function createContentTransport(repository: Repository, options: ContentT
         return json(await managePhoto(repository, await input(request), session.csrf));
       }
       if (method === 'POST' && path === '/api/media/optimize/review') {
-        const { path: photo } = await input<{ path: string }>(request);
-        return json(await reviewOptimization(repository, photo));
+        const review = await input<Optimization & { preview?: boolean }>(request);
+        return json(review.preview
+          ? await previewOptimization(repository, review)
+          : await reviewOptimization(repository, review.path));
       }
       if (method === 'POST' && path === '/api/media/optimize') {
         return json(await optimizePhoto(repository, await input(request)));

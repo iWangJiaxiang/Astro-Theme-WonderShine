@@ -14,8 +14,21 @@ import { t } from '../i18n';
 import { tabStops } from '../modal-layer';
 import { overlayPosition } from '../overlay-position';
 
-type Props = { mode: SaveMode; onModeChange(mode: SaveMode): void; onSave(): void; disabled?: boolean; busy?: boolean; label?: string; showModes?: boolean; dirty?: boolean; canInteract?(): boolean };
-export default function SaveButton({ mode, onModeChange, onSave, disabled, busy, dirty, label, showModes = true, canInteract }: Props) {
+type Props = {
+  mode: SaveMode;
+  onModeChange(mode: SaveMode): void;
+  onSave(): void;
+  onDownload?(): void;
+  disabled?: boolean;
+  busy?: boolean;
+  label?: string;
+  showModes?: boolean;
+  dirty?: boolean;
+  canInteract?(): boolean;
+};
+export default function SaveButton({
+  mode, onModeChange, onSave, onDownload, disabled, busy, dirty, label, showModes = true, canInteract,
+}: Props) {
   useTranslation();
   useSaving();
   const alive = useRef(true);
@@ -25,6 +38,7 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const trigger = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
+  const returnToSave = useRef(false);
   useEffect(() => {
     function saveShortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return;
@@ -73,7 +87,7 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
         { left: view?.offsetLeft ?? 0, top: view?.offsetTop ?? 0, width: view?.width ?? innerWidth, height: view?.height ?? innerHeight },
       ));
     };
-    const outside = (event: PointerEvent) => {
+    const outside = (event: PointerEvent | FocusEvent) => {
       if (allowed() && !panel.current?.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
@@ -87,10 +101,7 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
       const currentMode = panel.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]');
       currentMode?.focus({ preventScroll: true });
     }
-    const focusOutside = (event: FocusEvent) => {
-      if (allowed() && !panel.current?.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('focusin', focusOutside);
+    document.addEventListener('focusin', outside);
     document.addEventListener('pointerdown', outside); document.addEventListener('keydown', escape);
     window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
     window.visualViewport?.addEventListener('resize', place); window.visualViewport?.addEventListener('scroll', place);
@@ -98,13 +109,22 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
     if (panel.current) observer.observe(panel.current);
     return () => {
       observer.disconnect();
-      document.removeEventListener('focusin', focusOutside); document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
       window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true);
       window.visualViewport?.removeEventListener('resize', place); window.visualViewport?.removeEventListener('scroll', place);
     };
   }, [open]);
   useEffect(() => { if (busy || !showModes) setOpen(false); }, [busy, showModes]);
   const hideSave = disabled && !dirty && !busy;
+  useLayoutEffect(() => {
+    if (busy || !returnToSave.current) return;
+    returnToSave.current = false;
+    if (document.activeElement !== document.body || document.querySelector('dialog[open]')) return;
+    const target = hideSave || disabled ? trigger.current : saveButton.current;
+    target?.focus({ preventScroll: true });
+  });
   return <SaveBar active={!!(dirty || busy)} busy={busy}><div className="save-button">
     <Action
       tone="primary"
@@ -116,8 +136,12 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
       data-compact-label={label && !busy ? t(saveModeLabel[mode]) : undefined}
       hidden={hideSave}
       disabled={disabled || busy}
-      onClick={() => {
-        if (allowed()) onSave();
+      onClick={(event) => {
+        if (!allowed()) return;
+        // A shortcut should keep the caret in the editor. A focused save control
+        // loses focus when disabled and can disappear altogether after success.
+        returnToSave.current = document.activeElement === event.currentTarget;
+        onSave();
       }}
     >
       <span className="save-icon"><Icon name={busy ? 'sync' : 'save'} size={17} /></span>
@@ -216,6 +240,7 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
                   value={choice}
                   tabIndex={mode === choice ? 0 : -1}
                   aria-checked={mode === choice}
+                  aria-describedby={choice === 'branch' && context.modes.includes('branch') ? id + '-branch-help' : undefined}
                   disabled={!context.modes.includes(choice)}
                   title={!context.modes.includes(choice) ? t('当前连接不支持此保存方式') : undefined}
                   onClick={() => {
@@ -229,6 +254,10 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
                 </button>
               ))}
             </div>
+            {context.modes.includes('branch') &&
+              <p className="muted" id={id + '-branch-help'}>
+                {t('分支保存会写入工作区，并在本地分支另存一份。提交当前分支时也可能包含这些文件。')}
+              </p>}
             <button
               type="button"
               className="save-mode-default"
@@ -245,6 +274,19 @@ export default function SaveButton({ mode, onModeChange, onSave, disabled, busy,
             >
               {t('将当前方式设为默认')}
             </button>
+            {onDownload && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!allowed()) return;
+                  setOpen(false);
+                  trigger.current?.focus({ preventScroll: true });
+                  onDownload();
+                }}
+              >
+                {t('下载备份')}
+              </button>
+            )}
             {error && <ErrorNotice source="SaveButton" message="无法记住偏好，请检查本地存储权限" />}
           </Glass>
         </Theme>,

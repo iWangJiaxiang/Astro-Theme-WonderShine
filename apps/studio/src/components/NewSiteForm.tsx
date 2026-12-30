@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { SiteSetup } from '../../shared/site-setup';
 import { locale, useTranslation } from '../i18n';
-import { Action } from './design/Controls';
+import { Action, SwitchField } from './design/Controls';
 import { ContentGroupSummary } from './ContentGroup';
 import { newSiteAddress, validateSiteTimezone } from '../../core/site-settings';
 
@@ -15,6 +15,7 @@ type Props = {
 export default function NewSiteForm({ directory, busy, onChooseDirectory, onCreate }: Props) {
   const t = useTranslation();
   const [language, setLanguage] = useState(locale.value);
+  const [bilingual, setBilingual] = useState(false);
   const [navigation, setNavigation] = useState<SiteSetup['navigation']>('activity');
   const menuItems = {
     basic: t('文章、关于'),
@@ -47,6 +48,7 @@ export default function NewSiteForm({ directory, busy, onChooseDirectory, onCrea
       address,
       timezone,
       language,
+      ...(bilingual && { bilingual }),
       navigation,
     });
   }
@@ -96,6 +98,13 @@ export default function NewSiteForm({ directory, busy, onChooseDirectory, onCrea
           </select>
           <small className="muted">{t('主语言决定文章文件名和网址。以后切换 Studio 界面语言不会改变博客语言。')}</small>
         </label>
+        <SwitchField
+          label={t('同时开通简体中文和英语')}
+          hint={t('为两种语言分别创建导航和基础页面。文章和动态的译文由你添加。')}
+          checked={bilingual}
+          disabled={busy}
+          onChange={setBilingual}
+        />
         <label className="field">
           <span>{t('初始导航')}</span>
           <select value={navigation} onChange={event => setNavigation(event.target.value as SiteSetup['navigation'])}>
@@ -113,8 +122,8 @@ export default function NewSiteForm({ directory, busy, onChooseDirectory, onCrea
           <div className="connection-option-fields">
             <label className="field">
               <span>{t('站点地址')}</span>
-              <input name="address" type="url" maxLength={2048} placeholder="https://blog.example.com" />
-              <small className="muted">{t('还没有域名可以留空。上线前请在「站点信息」填入正式网址。')}</small>
+              <input name="address" inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={2048} placeholder="https://blog.example.com" />
+              <small className="muted">{t('还没有域名可以留空。示例域名仅用于预览，上线前请在「站点信息」填入正式网址。')}</small>
             </label>
             <label className="field">
               <span>{t('站点时区')}</span>

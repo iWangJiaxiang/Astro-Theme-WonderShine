@@ -1,5 +1,6 @@
 import type {Document,Site} from '../../lib/types';
 import {isPublic} from '../../lib/queries';
+import { compareCollectionEntries, compareCollectionFolders } from '../../lib/collection-order';
 
 // A section without its own HTML page can still organize public chapters.
 export function visibleFolder(section: Document, site: Site): boolean {
@@ -9,11 +10,12 @@ export function visibleFolder(section: Document, site: Site): boolean {
 export function childSections(site: Site, section: Document, renderedOnly = false): Document[] {
   return site.sections.filter(child => child.lang === section.lang && child.parent === section.relativePath
     && (renderedOnly ? isPublic(child, site) : visibleFolder(child, site)))
-    .sort((a, b) => a.weight - b.weight || a.relativePath.localeCompare(b.relativePath));
+    .sort(compareCollectionFolders);
 }
-export function sectionPages(site:Site,section:Document):Document[] {
-  return site.documents.filter(item=>item.lang===section.lang&&item.parent===section.relativePath&&isPublic(item,site))
-    .sort((a,b)=>a.title.localeCompare(b.title,section.lang));
+export function sectionPages(site: Site, section: Document): Document[] {
+  return site.documents
+    .filter(item => item.lang === section.lang && item.parent === section.relativePath && isPublic(item, site))
+    .sort(compareCollectionEntries);
 }
 export function collectionAncestors(site:Site,doc:Document):Document[] {
   return doc.ancestors.map(source=>site.sections.find(section=>section.relativePath===source&&section.lang===doc.lang))

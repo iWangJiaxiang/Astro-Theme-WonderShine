@@ -40,20 +40,13 @@
 }
 
 #aside-content .card-info .card-info-social-icons i {
-    background: var(--wjx-white-op);
-    color: var(--wjx-white);
+    background: var(--profile-control);
+    color: var(--profile-text);
     font-size: 1.2rem;
     width: 40px;
     height: 40px;
     display: flex;
     align-items: center;
-}
-
-#aside-content .card-info .card-info-social-icons i:hover {
-    background: var(--wjx-white-op);
-    transform: scale(1.1);
-    color: var(--wjx-white);
-    box-shadow: none;
 }
 
 #aside-content .card-info .banner-button {
@@ -63,15 +56,6 @@
     justify-content: center;
 }
 
-@media screen and (min-width: 1300px) {
-    #aside-content .card-info .card-info-social-icons i {
-        color: var(--wjx-white);
-    }
-
-    [data-theme=dark] #aside-content .card-info .card-info-social-icons i {
-        color: var(--wjx-white);
-    }
-}
 
 #aside-content .card-info .avatar-img {
     width: 28px;
@@ -84,7 +68,7 @@
 #aside-content .card-info .author-info__name {
     text-align: left;
     font-weight: bold;
-    color: var(--wjx-white);
+    color: var(--profile-text);
     font-size: 28px;
     line-height: 1.1;
     margin-top: 0.8rem;

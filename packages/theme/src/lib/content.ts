@@ -14,7 +14,7 @@ import { dateParts, normalizedDate } from './date-parts';
 import { readDocumentHeader } from './document-header';
 import { renderMarkdown, type MarkdownContext } from './markdown';
 import { slugify } from './slugify';
-import { canonicalPath, safePathSegment, stripDatePrefix } from './content-paths';
+import { aliasPath, canonicalPath, safePathSegment, stripDatePrefix } from './content-paths';
 import { localeConfig, mergeData, normalizeLayout, paginationSize } from './site-config';
 export { mergeData, localeConfig, normalizeLayout, paginationSize } from './site-config';
 import { collectionDirectorySegments, type CollectionSections } from './collection-paths';
@@ -243,11 +243,9 @@ export async function readSiteIndex(options: LoadSiteOptions = {}) {
       id: String(frontmatter.extra?.id || info.group), relativePath, publicationDigest, path: publicPath, url: publicPath,
       lang: info.lang, title: String(frontmatter.title || ''), description: String(frontmatter.description || '').trim(),
       date, updated: dateValue(frontmatter.updated, 'updated', relativePath), draft: Boolean(frontmatter.draft),
-      extra: frontmatter.extra || {}, taxonomies, body, html: '', toc: [], aliases: (frontmatter.aliases || []).map((alias: string) => {
-        // Aliases containing a file extension (e.g. legacy .html URLs) remain file routes.
-        const normalized = canonicalPath(String(alias));
-        return /\.[a-z0-9]+\/$/i.test(normalized) ? normalized.slice(0, -1) : normalized;
-      }), translations: [], kind, layout: normalizeLayout(frontmatter.layout || frontmatter.template), slug, weight: Number(frontmatter.weight) || 0,
+      extra: frontmatter.extra || {}, taxonomies, body, html: '', toc: [],
+      aliases: (frontmatter.aliases || []).map((alias: string) => aliasPath(String(alias))),
+      translations: [], kind, layout: normalizeLayout(frontmatter.layout || frontmatter.template), slug, weight: Number(frontmatter.weight) || 0,
       render: frontmatter.render !== false, transparent: Boolean(frontmatter.transparent), paginateBy: paginationSize(frontmatter.paginate_by, relativePath),
       childLayout: normalizeLayout(frontmatter.child_layout || frontmatter.page_template), parent: undefined, ancestors: [], frontmatter, assets: [], wordCount: 0, readingTime: 0,
     } satisfies Document;

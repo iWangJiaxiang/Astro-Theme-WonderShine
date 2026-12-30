@@ -29,11 +29,11 @@ test('pending Git sync blocks logout and logout blocks new writes', async () => 
   try {
     const sync = api('/workspace/sync', 'POST', {});
     assert.equal(pendingMutations.value, 1);
-    await assert.rejects(api('/auth/logout', 'POST'), /正在保存/);
+    await assert.rejects(api('/auth/logout', 'POST'), { status: 409, message: '正在处理，请稍候…' });
     release(); await sync;
     assert.equal(pendingMutations.value, 0);
     const logout = api('/auth/logout', 'POST');
-    await assert.rejects(api('/content', 'POST', {}), /正在保存/);
+    await assert.rejects(api('/content', 'POST', {}), { status: 409, message: '正在退出登录，请稍候。' });
     release(); await logout;
     assert.equal(pendingMutations.value, 0);
   } finally { setApiTransport(); }

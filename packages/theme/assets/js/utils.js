@@ -1,4 +1,12 @@
 var btf = {
+    // Labels created after the initial page translation follow the current script.
+    uiText(text) {
+        if (typeof text === 'string' && document.documentElement.lang === 'zh-TW' && btf.toTraditional) {
+            return btf.toTraditional(text);
+        }
+        return text;
+    },
+
     async copyText(text) {
         try {
             await navigator.clipboard.writeText(text);
@@ -143,10 +151,10 @@ var btf = {
         root.style.setProperty("--wjx-snackbar-time", duration + "ms");
 
         Snackbar.show({
-            text: text,
+            text: btf.uiText(text),
             backgroundColor: bg,
             onActionClick: showActionFunction,
-            actionText: actionText,
+            actionText: btf.uiText(actionText),
             showAction: actionText,
             duration: duration,
             pos: position,
@@ -530,6 +538,7 @@ var wjx = {
         const trigger = container?.closest('.copyright-link');
         if (!trigger || container.dataset.ready) return;
         container.dataset.ready = 'true';
+        const panel = container.closest('.copyright-main');
         let request;
         const load = () => {
             if (request) return;
@@ -541,7 +550,21 @@ var wjx = {
                         colorDark: '#000', colorLight: '#fff', correctLevel: QRCode.CorrectLevel.H});
                 }).catch(() => {request = undefined;});
         };
-        for (const event of ['pointerenter', 'focusin', 'touchstart']) trigger.addEventListener(event, load, {passive:true});
+        const showCode = () => {
+            load();
+            if (panel?.showPopover && !panel.matches(':popover-open')) panel.showPopover();
+        };
+        const hideCode = () => {
+            if (panel?.isConnected && !trigger.matches(':hover, :focus-within')) panel.hidePopover?.();
+        };
+        trigger.addEventListener('pointerenter', showCode);
+        trigger.addEventListener('focusin', showCode);
+        trigger.addEventListener('pointerleave', hideCode);
+        trigger.addEventListener('focusout', () => queueMicrotask(hideCode));
+        panel?.addEventListener('beforetoggle', event => {
+            if (event.newState === 'open') load();
+        });
+        trigger.hidden = false;
     },
 
     // 刷新即刻短文瀑布流
@@ -670,7 +693,7 @@ var wjx = {
         } catch (error) {
             console.warn('Navigation music could not be loaded', error);
             const tip = document.getElementById('nav-music-hoverTips');
-            if (tip) tip.textContent = document.documentElement.lang.startsWith('zh') ? '加载失败，点击重试' : 'Could not load music. Click to retry';
+            if (tip) tip.textContent = document.documentElement.lang.startsWith('zh') ? btf.uiText('加载失败，点击重试') : 'Could not load music. Click to retry';
         } finally {
             delete element.dataset.loading;
         }
@@ -861,6 +884,15 @@ var wjx = {
         const background = document.getElementById('an_music_bg');
         if (!element || !background) return;
 
+        const status = page.querySelector('.playlist-status');
+        let loadingTimeout;
+        function showUnavailable() {
+            clearTimeout(loadingTimeout);
+            if (!status || !page.isConnected || element.aplayer) return;
+            status.querySelector('[data-waiting]').hidden = true;
+            status.querySelector('[data-unavailable]').hidden = false;
+        }
+
         function updateCover() {
             const cover = page.querySelector('.aplayer-pic');
             if (cover && page.isConnected) background.style.backgroundImage = cover.style.backgroundImage;
@@ -868,6 +900,8 @@ var wjx = {
 
         function connectPlayer() {
             if (!page.isConnected || !element.aplayer) return;
+            clearTimeout(loadingTimeout);
+            if (status) status.hidden = true;
             updateCover();
             element.aplayer.on('loadeddata', updateCover);
 
@@ -890,7 +924,12 @@ var wjx = {
         if (refreshOnly || element.dataset.coverBound) return updateCover();
         element.dataset.coverBound = 'true';
         if (element.aplayer) connectPlayer();
-        else element.addEventListener('meting:ready', connectPlayer, { once: true });
+        else {
+            loadingTimeout = setTimeout(showUnavailable, 10000);
+            element.addEventListener('meting:error', showUnavailable, { once: true });
+            element.addEventListener('meting:removed', () => clearTimeout(loadingTimeout), { once: true });
+            element.addEventListener('meting:ready', connectPlayer, { once: true });
+        }
     },
 
 };

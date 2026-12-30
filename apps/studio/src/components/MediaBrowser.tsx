@@ -1,13 +1,14 @@
 import { Action, SearchField } from './design/Controls';
 import { ContentGroupSummary } from './ContentGroup';
 import { NavigationRefresh, PageActionHost, PageActions } from '../navigation-refresh';
-import { followPageChange } from '../choice-focus';
+import { followChoiceChange, followPageChange } from '../choice-focus';
 import { Toast } from './Toast';
 import { ErrorDetails, ErrorNotice } from './ErrorNotice';
 import {
   formatBytes,
   documentDirectory,
   imageExtension,
+  mediaSearchTerms,
   mediaValue,
   supportsColocatedMedia,
   type MediaItem,
@@ -37,7 +38,7 @@ type Props = {
   current?: string;
   svgOnly: boolean;
   onSelect?(item: MediaItem, value: string, trigger?: HTMLButtonElement): void;
-  onVisibleSelection?(path: string): void;
+  onVisibleSelection?(path: string, label: string): void;
 };
 export default function MediaBrowser(props: Props) {
   useMediaState();
@@ -159,20 +160,25 @@ export default function MediaBrowser(props: Props) {
       label: mediaFolderLabel(value),
     })),
   ];
-  const filtered = sourceItems.filter(
-    (item) =>
-      (props.mode === 'library' ? inMediaDirectory(item, folder) : !folder || item.directory === folder) &&
-      item.path.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
+  const terms = mediaSearchTerms(search);
+  const matches = terms.length ? sourceItems.filter(item => {
+    const path = item.path.toLocaleLowerCase();
+    return terms.some(term => path.includes(term));
+  }) : sourceItems;
+  const filtered = matches.filter(item =>
+    props.mode === 'library' ? inMediaDirectory(item, folder) : !folder || item.directory === folder,
   );
+  const canWidenSearch = props.mode === 'library' && folder && terms.length > 0 && matches.length > filtered.length;
+  const searchLabel = folder ? t('搜索当前文件夹') : t('搜索仓库图片');
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const items = filtered.slice((page - 1) * pageSize, page * pageSize);
-  const visible =
-    props.mode !== 'library' && items.some((item) => item.path === props.selected && !item.unavailable)
-      ? props.selected
-      : '';
+  const choice = props.mode === 'library' ? undefined :
+    items.find(item => item.path === props.selected && !item.unavailable);
+  const visible = choice?.path ?? '';
+  const choiceLabel = choice && !duplicateNames.has(choice.name) ? choice.name : visible;
   useLayoutEffect(() => {
-    props.onVisibleSelection?.(visible);
-  }, [visible]);
+    props.onVisibleSelection?.(visible, choiceLabel);
+  }, [visible, choiceLabel]);
   const locateCurrent = useRef(props.mode !== 'library' && !!props.current);
   const previous = useRef({
     listing: media.listing,
@@ -245,7 +251,7 @@ export default function MediaBrowser(props: Props) {
         {feedback?.validation && <p>{t(feedback.validation)}</p>}
         {feedback && feedback.total > 0 && (
           <p>
-            {feedback.validation && t('上次上传') + ' '}
+            {(feedback.validation || (!feedback.active && !feedback.paused)) && t('上次上传') + ' '}
             <strong>{t(stateLabel)}</strong>{' '}
             {t('已处理 {completed}/{total}，已上传 {uploaded}，失败 {failed}，未尝试 {skipped}', {
               completed: feedback.completed,
@@ -295,11 +301,13 @@ export default function MediaBrowser(props: Props) {
     if (props.mode === 'document' && !props.documentPath && !props.existingOnly) {
       return t('先填文稿标题即可复制其他文稿的配图，也可以上传公共图片。');
     }
+    if (props.mode === 'colocated' && !eligible.length) {
+      return t('此处只显示文稿目录中的图片。要复用已上传的公共图片，请返回并选择「公共封面」。');
+    }
     if (props.mode !== 'library' && !eligible.length && media.listing.items.length) {
       return t('此处只显示可用于当前字段的图片。其他文稿的配图不能直接引用。');
     }
     if (search || folder || source !== 'all') return t('试试其他关键词或文件夹。');
-    if (props.mode === 'colocated') return t('上传图片后即可在这里选择。');
     return t('上传第一张图片，或刷新仓库查看已有图片。');
   }
   function choose(item: MediaItem, trigger: HTMLButtonElement) {
@@ -390,8 +398,8 @@ export default function MediaBrowser(props: Props) {
                 <SearchField
                   expandable
                   className="search-box"
-                  label={t('搜索仓库图片')}
-                  placeholder={t('搜索文件名…')}
+                  label={searchLabel}
+                  placeholder={t('搜索文件名或路径…')}
                   value={search}
                   onChange={searchFiles}
                 />
@@ -402,8 +410,8 @@ export default function MediaBrowser(props: Props) {
                 <input
                   value={search}
                   type="search"
-                  aria-label={t('搜索仓库图片')}
-                  placeholder={t('搜索文件名…')}
+                  aria-label={searchLabel}
+                  placeholder={t('搜索文件名或路径…')}
                   onInput={event => searchFiles(event.currentTarget.value)}
                   onKeyDown={preventSearchSubmit}
                 />
@@ -503,8 +511,20 @@ export default function MediaBrowser(props: Props) {
               <Icon name="image" size={34} />
               <h3>{t('没有找到图片')}</h3>
               <p className="muted small">
-                {emptyMessage()}
+                {canWidenSearch ? t('当前文件夹中没有匹配的图片。') : emptyMessage()}
               </p>
+              {canWidenSearch && (
+                <Action className="secondary" onClick={event => {
+                  const workspace = event.currentTarget.closest('.media-workspace');
+                  followChoiceChange(event.currentTarget, () =>
+                    workspace?.querySelector<HTMLButtonElement>('.media-card:enabled') ??
+                    browseDisclosure.current?.querySelector('summary'),
+                  );
+                  chooseDirectory('');
+                }}>
+                  {t('查看全部文件夹中的 {count} 项结果', { count: matches.length })}
+                </Action>
+              )}
             </div>
           ) : (
             <div className="media-grid">

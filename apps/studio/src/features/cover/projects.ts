@@ -1,6 +1,6 @@
 // Coverly v1 maps two title runs and one material onto the Studio layer stack.
 // The extra Studio data preserves arbitrary layers, including fonts, on a round trip.
-import { get, getMany, setMany, delMany, keys, createStore } from 'idb-keyval';
+import { getMany, setMany, delMany, keys, createStore } from 'idb-keyval';
 import { z } from 'zod';
 import { designSchema, template, type CoverDesign } from './design';
 
@@ -13,7 +13,7 @@ export function projectFile(design: CoverDesign) {
     version: 1,
     width: 1600,
     height: 1000,
-    name: title,
+    name: design.projectName?.trim() || title,
     title,
     titleLeft: left?.text || '',
     titleRight: right?.text || '',
@@ -67,7 +67,12 @@ const coverlyProject = z
 
 export function readProject(source: string): CoverDesign {
   const data = JSON.parse(source);
-  if (data?.studio) return designSchema.parse(data.studio);
+  const name = (data?.project ?? data)?.name;
+  const projectName = typeof name === 'string' ? name.trim().slice(0, 100) : undefined;
+  if (data?.studio) {
+    const design = designSchema.parse(data.studio);
+    return { ...design, projectName: design.projectName?.trim() || projectName };
+  }
   const project = coverlyProject.parse(data?.project ?? data);
   const design = template('glass', project.title);
   const scaleX = 1600 / project.width;
@@ -101,6 +106,7 @@ export function readProject(source: string): CoverDesign {
   if (project.glassShape === 'circle') icon.radius = 100;
   return designSchema.parse({
     ...design,
+    projectName,
     color: project.backgroundStart ?? design.color,
     gradientEnd: project.backgroundEnd ?? design.gradientEnd,
     angle: project.gradientAngle ?? design.angle,
@@ -123,6 +129,7 @@ export interface ProjectInfo {
   name: string;
   archived: boolean;
   updated: number;
+  layerCount?: number;
 }
 
 // Keep large embedded images out of the project picker and out of localStorage.
@@ -137,10 +144,15 @@ export function coverLibrary(scope: string) {
       return items.filter((item) => !!item).sort((first, second) => second.updated - first.updated);
     },
     async read(id: string) {
-      return designSchema.parse(await get(prefix + 'data/' + id, store));
+      // Projects saved before names became part of the design keep them in the index.
+      const [stored, info] = await getMany([prefix + 'data/' + id, prefix + 'info/' + id], store);
+      const design = designSchema.parse(stored);
+      const name = typeof info?.name === 'string' ? info.name.slice(0, 100) : undefined;
+      return { ...design, projectName: name ?? design.projectName };
     },
     async save(info: ProjectInfo, design?: CoverDesign) {
-      const entries: [string, ProjectInfo | CoverDesign][] = [[prefix + 'info/' + info.id, info]];
+      const summary = design ? { ...info, layerCount: design.layers.length } : info;
+      const entries: [string, ProjectInfo | CoverDesign][] = [[prefix + 'info/' + info.id, summary]];
       if (design) entries.push([prefix + 'data/' + info.id, design]);
       await setMany(entries, store);
     },

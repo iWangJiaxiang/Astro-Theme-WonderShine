@@ -7,6 +7,7 @@ import { Action } from './Controls';
 type PromptOptions = {
   title: string;
   message?: string;
+  paths?: string[];
   input?: { label: string; value: string };
   action?: string;
   destructive?: boolean;
@@ -36,12 +37,26 @@ export function useStudioPrompt() {
     pending?.onConfirm?.(pending.input?.value.trim() ?? '');
   }
 
-  function confirmLeave(onConfirm: () => void, section?: string) {
+  function confirmLeave(onConfirm: () => void, section?: string, threadBackup?: () => boolean) {
+    if (threadBackup?.()) {
+      setPending({
+        title: t('有未保存的更改'),
+        message: t('这条动态已备份到此浏览器，尚未写入工作区。回到动态后可继续编辑。'),
+        action: t('保留备份并离开'),
+        onConfirm: () => {
+          if (threadBackup()) onConfirm();
+          else setPending({ title: t('备份状态已变化，请先核对当前编辑稿。') });
+        },
+      });
+      return;
+    }
     setPending({
       title: t('有未保存的更改'),
       message: section
-        ? t('「{section}」尚未保存。浏览器草稿可能仅在本机或当前标签页可用，确定离开吗？', { section: t(section) })
-        : t('还有未写入工作区的更改。浏览器草稿可能仅在本机或当前标签页可用，确定离开吗？'),
+        ? t('「{section}」尚未保存。离开可能丢失修改。文稿备份不包含页面设置。', { section: t(section) })
+        : threadBackup
+          ? t('此浏览器没有备份这条动态的全部修改。请先保存想保留的内容。')
+          : t('离开可能丢失尚未保存的修改。文稿备份不包含未保存的设置。'),
       action: t('仍然离开'),
       destructive: true,
       onConfirm,
@@ -68,6 +83,11 @@ export function useStudioPrompt() {
       >
         <h2 id={titleId}>{pending.title}</h2>
         {pending.message && <p id={titleId + '-message'}>{pending.message}</p>}
+        {pending.paths && (
+          <ul className="prompt-paths">
+            {pending.paths.map(path => <li key={path}>{path}</li>)}
+          </ul>
+        )}
         {input && (
           <label className="field">
             {input.label}
