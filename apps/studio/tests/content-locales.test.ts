@@ -8,7 +8,7 @@ import { ContentService } from '../core/content-service.js';
 import { TranslationService } from '../core/translation.js';
 import { contentLink } from '../shared/content-links.js';
 import { collectionChoices } from '../shared/choices.js';
-import { isLibraryItem, parentSection, sectionTrail } from '../shared/library.js';
+import { isLibraryItem, collectionIndex } from '../shared/library.js';
 
 async function fixture(t: { after(fn: () => Promise<void>): void }) {
   const root = await mkdtemp(join(tmpdir(), 'studio-content-locales-'));
@@ -62,8 +62,9 @@ test('all content kinds support English-first creation, translated sections and 
   assert.equal(isLibraryItem(items.find(item => item.path === 'content/collections/_index.en.md')!), false);
   assert.deepEqual(collectionChoices(items, false, 'en').map(item => item.value), ['book']);
   const book = items.find(item => item.path === 'content/collections/book/_index.en.md')!;
-  assert.equal(parentSection(book, items), 'content/collections/_index.en.md');
-  assert.deepEqual(sectionTrail(book.path, items).map(item => item.path), [book.path]);
+  const { parentSection, sectionTrail } = collectionIndex(items);
+  assert.equal(parentSection(book), 'content/collections/_index.en.md');
+  assert.deepEqual(sectionTrail(book).map(item => item.path), [book.path]);
   const config = { default_language: 'zh', languages: { en: {} }, slugify: { paths: 'safe' } };
   assert.equal(contentLink('content/pages/about.en.md', {}, config).publicPath, '/en/pages/about/');
   assert.equal(contentLink('content/pages/about.en.md', { path: 'about-custom' }, config).publicPath, '/about-custom/');

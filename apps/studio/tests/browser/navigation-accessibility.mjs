@@ -349,5 +349,19 @@ export async function checkNavigationAccessibility({ page, screenshots }) {
   await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
   await waitForDesktopNavigation(page);
   assert.equal(await page.$eval('.sidebar button[aria-current="page"]', node => node.textContent.trim()), '工作台');
+  // A mouse click suppresses outlines until the next keyboard navigation action.
+  await page.click('.sidebar [data-view="appearance"]');
+  const section = id => `.studio-settings .section-nav [data-section="${id}"]`;
+  await page.waitForSelector(section('advanced'), { visible: true });
+  for (const [from, key, to] of [['advanced', 'Home', 'interface'], ['interface', 'End', 'advanced']]) {
+    await page.click(section(from));
+    await page.keyboard.press(key);
+    await assertFocusedControl(page, section(to));
+    assert.ok(await page.$eval(section(to), node =>
+      node.getAttribute('aria-current') === 'true' && getComputedStyle(node).outlineStyle !== 'none'),
+    `${key} must expose focus on the newly selected section`);
+  }
+  await page.click('.sidebar [data-view="home"]');
+  await page.waitForSelector('.home-grid');
   console.log('PASS: More page navigation, keyboard focus and breakpoint focus migration.');
 }

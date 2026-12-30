@@ -10,13 +10,12 @@ import { ErrorNotice } from './ErrorNotice';
 import { newArticlePath } from '../content-model';
 import { collectionChoices } from '../../shared/choices';
 import {
+  collectionIndex,
   collectionRoot,
   displayTitle,
   isLibraryItem,
   isSection,
-  parentSection,
   sectionDirectory,
-  sectionTrail,
 } from '../../shared/library';
 import { childLayoutChoices, pageProfile } from '../../shared/page-settings';
 import { subscriptionPagePath, translationLocation } from '../../shared/translation';
@@ -26,7 +25,7 @@ import { publicationDateLabel } from '../../shared/form-fields';
 import { isScheduledContent, scheduledDateLabel } from '../thread-detail';
 import { languageName, locale, useTranslation, translateOptions, type Message } from '../i18n';
 import { classes } from '../ui';
-import { useId, useState, useImperativeHandle, useRef, Fragment } from 'react';
+import { useId, useMemo, useState, useImperativeHandle, useRef, Fragment } from 'react';
 import DeleteContentDialog from './DeleteContentDialog';
 import Icon from './Icon';
 import Modal from './Modal';
@@ -82,12 +81,20 @@ export default function ContentLibrary(props: Props) {
     [subtype, setSubtype] = useState('collection'),
     [childLayout, setChildLayout] = useState('empty');
   const [createLanguage, setCreateLanguage] = useState('');
-  const languageItems = items.filter((item) => !item.lang || item.lang === language);
+  const languageItems = useMemo(() => items.filter(item =>
+    item.kind === props.kind && (!item.lang || item.lang === language),
+  ), [items, props.kind, language]);
+  const collections = useMemo(() => collectionIndex(languageItems), [languageItems]);
+  const visible = useMemo(() => orderLibrary(languageItems.filter(isLibraryItem), props.kind, sort),
+    [languageItems, props.kind, sort]);
   const root = languages ? translationLocation(collectionRoot, language, languages).path : collectionRoot;
   const canonical = (path: string) =>
     languages ? translationLocation(path, languages.defaultLanguage, languages).path : path;
-  const atRoot = canonical(folder) === collectionRoot;
-  const parents = collectionChoices(items, subtype === 'chapter', createLanguage);
+  const currentFolder = canonical(folder);
+  const atRoot = currentFolder === collectionRoot;
+  const parents = useMemo(() => creating && props.kind === 'collection'
+    ? collectionChoices(items, subtype === 'chapter', createLanguage) : [],
+  [creating, props.kind, items, subtype, createLanguage]);
   const creatingAlbum = parent === 'album' || parent.startsWith('album/');
   const createLabel = props.kind === 'article' ? '新建文章' : props.kind === 'page' ? '新建页面' : '新建内容';
   function creationHeading() {
@@ -106,28 +113,24 @@ export default function ContentLibrary(props: Props) {
     page: '页面',
     collection: '合集管理',
   };
-  const currentSection = items.find((item) => item.path === folder);
-  const trail = sectionTrail(folder, languageItems);
+  const currentSection = props.kind === 'collection' ? languageItems.find(item => item.path === folder) : undefined;
+  const trail = currentSection ? collections.sectionTrail(currentSection) : [];
   const searchable = !!search.trim() || status !== 'all';
-  const visible = languageItems.filter((item) => item.kind === props.kind && isLibraryItem(item));
-  const filtered = (() => {
-    const query = librarySearchQuery(search);
-    const matches = visible.filter((item) => {
-      if (props.kind === 'collection' && !searchable)
-        return canonical(parentSection(item, languageItems)) === canonical(folder);
-      const labels: string[] = [];
-      if (query) {
-        labels.push(displayTitle(item));
-        if (props.kind === 'page') labels.push(t(pageProfile(item.layout || '').label));
-        for (const tag of item.tags) labels.push(tagLabels.get(tag) || tag);
-        for (const category of item.categories) labels.push(categoryLabels.get(category) || category);
-        if (props.kind === 'collection')
-          labels.push(...sectionTrail(item.path, languageItems).map(displayTitle));
-      }
-      return matchesLibraryItem(item, query, status, labels, languages?.timezone);
-    });
-    return orderLibrary(matches, props.kind, sort);
-  })();
+  const query = librarySearchQuery(search);
+  const filtered = visible.filter((item) => {
+    if (props.kind === 'collection' && !searchable)
+      return canonical(collections.parentSection(item)) === currentFolder;
+    const labels: string[] = [];
+    if (query) {
+      labels.push(displayTitle(item));
+      if (props.kind === 'page') labels.push(t(pageProfile(item.layout || '').label));
+      for (const tag of item.tags) labels.push(tagLabels.get(tag) || tag);
+      for (const category of item.categories) labels.push(categoryLabels.get(category) || category);
+      if (props.kind === 'collection')
+        labels.push(...collections.sectionTrail(item).map(displayTitle));
+    }
+    return matchesLibraryItem(item, query, status, labels, languages?.timezone);
+  });
   const rows = usePage(filtered, view, edit);
   useImperativeHandle(
     props.ref,
@@ -149,8 +152,9 @@ export default function ContentLibrary(props: Props) {
     else props.onOpen?.(item.path);
   }
   function sectionCount(item: ArticleSummary) {
+    const directory = sectionDirectory(item.path);
     const children = visible.filter(
-      (child) => child.path !== item.path && child.path.startsWith(sectionDirectory(item.path)),
+      (child) => child.path !== item.path && child.path.startsWith(directory),
     );
     const sections = children.filter(isSection).length;
     return [
@@ -172,7 +176,7 @@ export default function ContentLibrary(props: Props) {
     if (props.kind === 'page') return t(pageProfile(item.layout || '').label);
     const labels = item.categories.map((category) => categoryLabels.get(category) || category);
     const ancestors =
-      props.kind === 'collection' ? sectionTrail(item.path, languageItems).map(displayTitle) : [];
+      props.kind === 'collection' ? collections.sectionTrail(item).map(displayTitle) : [];
     const display = props.kind === 'article' ? 'compact' : 'date';
     const date = item.date && isScheduledContent(item, languages?.timezone)
       ? scheduledDateLabel(item.date, languages?.timezone)
