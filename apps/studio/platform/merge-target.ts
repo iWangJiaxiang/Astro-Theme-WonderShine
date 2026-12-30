@@ -76,7 +76,7 @@ async function planMerge(options: MergeOptions, local: string, remote: string, c
         tree.push(entry);
       }
     }
-    return writeTree({ ...options, cache, tree });
+    return writeTree({ fs: options.fs, dir: options.dir, tree });
   }
 
   async function save() {

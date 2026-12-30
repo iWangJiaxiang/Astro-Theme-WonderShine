@@ -87,7 +87,7 @@ export default function SaveButton({
         { left: view?.offsetLeft ?? 0, top: view?.offsetTop ?? 0, width: view?.width ?? innerWidth, height: view?.height ?? innerHeight },
       ));
     };
-    const outside = (event: PointerEvent) => {
+    const outside = (event: PointerEvent | FocusEvent) => {
       if (allowed() && !panel.current?.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
@@ -101,10 +101,7 @@ export default function SaveButton({
       const currentMode = panel.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]');
       currentMode?.focus({ preventScroll: true });
     }
-    const focusOutside = (event: FocusEvent) => {
-      if (allowed() && !panel.current?.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('focusin', focusOutside);
+    document.addEventListener('focusin', outside);
     document.addEventListener('pointerdown', outside); document.addEventListener('keydown', escape);
     window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
     window.visualViewport?.addEventListener('resize', place); window.visualViewport?.addEventListener('scroll', place);
@@ -112,7 +109,9 @@ export default function SaveButton({
     if (panel.current) observer.observe(panel.current);
     return () => {
       observer.disconnect();
-      document.removeEventListener('focusin', focusOutside); document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
       window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true);
       window.visualViewport?.removeEventListener('resize', place); window.visualViewport?.removeEventListener('scroll', place);
     };
