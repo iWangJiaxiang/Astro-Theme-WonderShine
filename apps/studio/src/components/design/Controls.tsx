@@ -49,6 +49,7 @@ export function Action({
 }
 
 interface SearchFieldProps {
+  onEnter?(): void;
   expandable?: boolean;
   id?: string;
   className?: string;
@@ -59,6 +60,7 @@ interface SearchFieldProps {
 }
 
 export function SearchField({
+  onEnter,
   id,
   className = 'ws-search',
   label,
@@ -107,6 +109,12 @@ export function SearchField({
         value={value}
         onInput={event => onChange(event.currentTarget.value)}
         onKeyDown={event => {
+          if (event.key === 'Enter' && onEnter && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            event.stopPropagation();
+            onEnter();
+            return;
+          }
           if (event.key !== 'Escape' || event.nativeEvent.isComposing || (!value && !expandable)) return;
           event.preventDefault();
           event.stopPropagation();

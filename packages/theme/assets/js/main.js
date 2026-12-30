@@ -85,7 +85,7 @@ function percent() {
     var a = window.scrollY + document.documentElement.clientHeight
         , i = document.getElementById("post-comment") || document.getElementById("footer");
     (i && i.offsetTop + i.offsetHeight / 2 < a) || o > 90 ? (document.querySelector("#nav-totop").classList.add("long"),
-        n.textContent = GLOBAL_CONFIG.i18n.back_top) : (document.querySelector("#nav-totop").classList.remove("long"),
+        n.textContent = window.btf?.uiText?.(GLOBAL_CONFIG.i18n.back_top) ?? GLOBAL_CONFIG.i18n.back_top) : (document.querySelector("#nav-totop").classList.remove("long"),
             o >= 0 && (n.innerHTML = o)),
         endresult = t - e,
         endresult < 100 ? $(".needEndHide").addClass("hide") : $(".needEndHide").removeClass("hide"),

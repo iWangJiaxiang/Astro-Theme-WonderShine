@@ -1,4 +1,5 @@
 import { isPublishedContent } from '../src/thread-detail.js';
+import { isAccentColor } from '../../../packages/theme/src/lib/accent.js';
 import { siteBanner, validateSiteAddress, validateSiteTimezone } from './site-settings.js';
 import { dependencyResolutionHint, checkPackageRevision, readThemePackage, themePackageWrites } from './theme-package.js';
 import { channelPath, pinPath, versionPath, themePin, themeChannel, resolveThemeVersion } from './theme-channel.js';
@@ -8,11 +9,10 @@ import { posix, revisionOf } from './portable.js';
 import { parse } from 'smol-toml';
 import type { Article, ArticleSummary, ContentLanguages, DocumentVersion, Json, Settings, Field } from '../shared/types.js';
 import {
-  settingsSchemas, legacyAppearance, documentFields, homeThreadFields, expandedThreadCountPath, geoRecommendationsPath,
-  threadPrefixPath, threadLengthPath, threadTitleError, legacyAuthorProfiles,
+  settingsSchemas, legacyAppearance, documentFields, homeThreadLimitError, geoRecommendationsPath,
+  threadPrefixPath, threadLengthPath, threadTitleError, affectedThreadTitles, legacyAuthorProfiles,
 } from '../shared/settings.js';
 import { validatePromotion, promotionSettings, type Promotion, type StoredPromotion } from '../../../packages/theme/src/lib/promotion.js';
-import { isHomeThreadLimit } from '../../../packages/theme/src/lib/home-thread-config.js';
 import { shortLinkScriptReady } from '../../../packages/theme/src/lib/analytics.js';
 import { localizedSettings, normalizeLayout, publicProfileUrl } from '../../../packages/theme/src/lib/site-config.js';
 import { defaultThreadTitleLength, feedFilenames } from '../../../packages/theme/src/lib/feed-config.js';
@@ -21,8 +21,8 @@ import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadat
 import { type Repository, type RepositoryWrite, validatePath } from '../shared/repository.js';
 import { StudioError } from './errors.js';
 import { articleBundle, isArticlePath } from '../shared/library.js';
-import { articleRoutes, checkPageAddresses, checkPromotionAddresses, generateArticlePath, preserveArticleAddresses } from './article-path.js';
-import { dateParts, entryAddressError, settingsFieldErrors } from '../shared/form-fields.js';
+import { articleRoutes, preparePageAddresses, checkPromotionAddresses, generateArticlePath, preserveArticleAddresses } from './article-path.js';
+import { analyticsScriptError, analyticsScriptPath, dateParts, entryAddressError, settingsFieldErrors } from '../shared/form-fields.js';
 import { isEquipmentImage } from '../shared/media.js';
 import { fillFieldDefaults } from '../shared/form-defaults.js';
 import { prepareThreadTaxonomies, validateThreadTaxonomies, prepareLocalizedTaxonomies, validateLocalizedTaxonomies } from './thread-taxonomies.js';
@@ -55,6 +55,10 @@ function entryAddresses(groups: unknown, childKey: string, equipment: boolean) {
     for (const entry of entries) {
       addresses.push(equipment ? getValue(entry, 'button_url')
         : getValue(entry, 'url') ?? (menu ? getValue(entry, 'href') : undefined));
+      if (!menu && !equipment) {
+        const logo = getValue(entry, 'logo');
+        if (logo) addresses.push(logo);
+      }
     }
   }
   return addresses;
@@ -81,12 +85,8 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
         if (issue) throw new StudioError(400, issue.message);
       }
     }
-    if (path === expandedThreadCountPath && !isHomeThreadLimit(value, 1)) {
-      throw new StudioError(400, '展开后的动态条数必须是正整数。');
-    }
-    if (field.kind === 'number' && homeThreadFields.includes(field) && !isHomeThreadLimit(value)) {
-      throw new StudioError(400, '首页动态数量和行数必须是非负整数。');
-    }
+    const threadLimitError = homeThreadLimitError(path, value);
+    if (threadLimitError) throw new StudioError(400, threadLimitError);
     if (path === 'equipment.groups') {
       for (const group of value) {
         const items = getValue(group, 'items');
@@ -102,11 +102,34 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
     }
     if (path === 'timezone') validateSiteTimezone(String(value));
     if (path === 'base_url') validateSiteAddress(String(value));
-    if (path.endsWith('_skin') && !/^#[\da-fA-F]{6}$/.test(String(value))) throw new StudioError(400, '主题色需要使用六位十六进制颜色');
+    if (path.endsWith('_skin') && !isAccentColor(String(value))) throw new StudioError(400, '主题色需要使用六位十六进制颜色');
     if (path.endsWith('color_scheme') && !['system', 'dark', 'light'].includes(String(value))) throw new StudioError(400, '颜色模式应为 system、light 或 dark');
     if ((path === 'date' || path === 'updated') && value !== '' && !dateParts(String(value))) throw new StudioError(400, '请选择有效的日期和时间');
   }
 }
+function threadTitleOverrides(config: Record<string, unknown>, language?: string) {
+  const { defaultLanguage, languages } = threadLanguages(config);
+  if (language && language !== defaultLanguage) return;
+  // Without the two defaults, the theme's normal resolver returns only explicit overrides,
+  // including the older languages.<lang>.extra layout.
+  const overrides: NonNullable<Settings['threadTitleOverrides']> = {};
+  const localizedOnly = {
+    languages: config.languages,
+    extra: { locale: getValue(config, 'extra.locale') },
+  };
+  for (const target of languages) {
+    if (target === defaultLanguage) continue;
+    const { data } = localizedSettings(localizedOnly, target);
+    const prefix = getValue(data, threadPrefixPath);
+    const length = getValue(data, threadLengthPath);
+    overrides[target] = {
+      prefix: typeof prefix === 'string' ? prefix : undefined,
+      length: typeof length === 'number' ? length : undefined,
+    };
+  }
+  return overrides;
+}
+
 function documentPath(path: string) { validatePath(path); if (!path.startsWith('content/')) throw new StudioError(400, '请选择文章或页面路径'); }
 
 async function hasCollectionParent(repository: Repository, path: string, languages: ContentLanguages) {
@@ -192,9 +215,18 @@ export class ContentService {
     const values = valuesFrom(source.data);
     const social = id === 'social' ? socialSettings(source.data, values) : undefined;
     if (social) social.oldVersion = await oldSocialTheme(this.repository, source.data);
+    let inactiveFriendList: boolean | undefined;
+    if (id === 'friends' || id === 'page-friends-static') {
+      const settings = localizedSettings(source.siteConfig, pageLanguage).data;
+      const usingStatic = settings.extra?.friend?.dynamic_render === false;
+      inactiveFriendList = usingStatic !== (id === 'page-friends-static');
+    }
     return {
       ...schema, fields: source.fields, file: source.path, values, social, revision: source.revision,
+      inactiveFriendList,
       inheritedBy: source.inheritedBy,
+      threadTitleOverrides: source.fields.some(field => field.path === threadLengthPath)
+        ? threadTitleOverrides(source.siteConfig, language) : undefined,
       activityNavigation,
       shortLinkTrackingReady: id === 'promotion'
         ? shortLinkScriptReady(getValue(source.siteConfig, 'extra.site.analytics.custom'))
@@ -237,21 +269,32 @@ export class ContentService {
       const field = source.fields.find(field => field.path === path)!;
       effectiveChanges[path] = asJson(getValue(source.localization!.baseData, path) ?? field.default);
     }
+    const enableScript = 'extra.site.analytics.custom.enable';
+    if (Object.hasOwn(effectiveChanges, analyticsScriptPath) || effectiveChanges[enableScript] === true) {
+      const enabled = effectiveChanges[enableScript] ?? getValue(source.data, enableScript);
+      const script = effectiveChanges[analyticsScriptPath] ?? getValue(source.data, analyticsScriptPath);
+      const issue = analyticsScriptError(script, enabled === true);
+      if (issue) throw new StudioError(400, issue);
+    }
     if (Object.hasOwn(effectiveChanges, threadPrefixPath) || Object.hasOwn(effectiveChanges, threadLengthPath)) {
       const prefix = effectiveChanges[threadPrefixPath] ?? getValue(source.data, threadPrefixPath) ?? '';
       const length = effectiveChanges[threadLengthPath] ?? getValue(source.data, threadLengthPath) ?? defaultThreadTitleLength;
       const titleLanguage = language || threadLanguages(source.data).defaultLanguage;
       const error = threadTitleError(String(prefix), Number(length), titleLanguage);
       if (error) throw new StudioError(400, error);
+      const affected = affectedThreadTitles(threadTitleOverrides(source.siteConfig, language),
+        effectiveChanges, String(prefix), Number(length));
+      if (affected.length) throw new StudioError(400,
+        '以下语言继承后将无法显示前缀。请缩短前缀、增加总长度或单独配置这些语言。{languages}',
+        { languages: affected.join(', ') });
     }
     for (const [path, value] of Object.entries(changes)) {
       const menu = id === 'navigation' && path.startsWith('menu.');
       const equipment = path === 'equipment.groups';
-      if (path.startsWith('extra.about.') || path === 'extra.equipment.btn_url' || path === 'extra.site.analytics.custom.script') {
-        const errors = settingsFieldErrors(path, value, getValue(source.data, path));
-        const first = Object.values(errors)[0];
-        if (first) throw new StudioError(400, first);
-      }
+      const errors = settingsFieldErrors(path, value, getValue(source.data, path),
+        effectiveChanges.timezone ?? source.siteConfig.timezone);
+      const first = Object.values(errors)[0];
+      if (first) throw new StudioError(400, first);
       if (!menu && !equipment && path !== 'groups' && path !== 'friend.groups') continue;
       const childKey = menu ? 'menus' : path === 'groups' ? 'links' : 'items';
       const previous = entryAddresses(getValue(source.data, path), childKey, equipment);
@@ -522,17 +565,18 @@ export class ContentService {
       : typeof effectiveChanges.path === 'string' && !!effectiveChanges.path.trim());
     const checkPageRoute = (isCollectionPage || path.startsWith('content/pages/'))
       && (!current || effectiveChanges.path !== undefined || effectiveChanges.slug !== undefined);
+    const pageRoutes = checkPageRoute ? await preparePageAddresses(this.repository, document) : undefined;
     const checkAddresses = changingAddress
       ? await preserveArticleAddresses(this.repository, [document, ...(routes?.entries ?? [])])
       : undefined;
     const documents = [document, ...sections.entries, ...topics.entries];
     const terms = await prepareDocumentTerms(this.repository, [...documents, ...topics.branchFiles], newTerms, saveMode === 'branch');
-    const saved = await persist(this.repository, [...documents, ...(routes?.entries ?? []), ...terms.entries], async repository => {
+    const saved = await persist(this.repository, [...documents, ...(routes?.entries ?? []), ...(pageRoutes?.entries ?? []), ...terms.entries], async repository => {
       await terms.guard?.(repository);
       await sections.guard(repository);
       await routes?.guard(repository);
       await checkAddresses?.(repository);
-      if (checkPageRoute) await checkPageAddresses(repository, document);
+      await pageRoutes?.guard(repository);
       const configFile = await repository.read('config.toml');
       const config = configFile ? parse(configFile.text) : {};
       // Recheck under the write lock in case the parent disappeared after preflight.
@@ -560,6 +604,9 @@ export class ContentService {
     return {
       ...saved,
       ...(Object.keys(pendingTopics).length && { pendingTopics }),
+      ...((changingAddress || checkPageRoute) && !saved.branchPending && {
+        aliases: readContentSummaryFacts(document).fields?.aliases ?? [],
+      }),
       ...(articleDate && { articleDate }),
       ...(articlePath && { articlePath }),
       ...(routes?.slug && { articleSlug: routes.slug }),

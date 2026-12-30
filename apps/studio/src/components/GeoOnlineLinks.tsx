@@ -112,11 +112,16 @@ export default function GeoOnlineLinks({ config, languages, language, items }: P
           {onlineLink('/sitemap.xml', t('站点地图'))}
           {onlineLink('/robots.txt', t('抓取规则'))}
           {onlineLink('/robot.txt', t('兼容路径'))}
-          {enabled && documents.length > 0 && (
+          {enabled && (
             <div className="full-width geo-document">
-              <SelectionField name="geo.document" label={t('单篇 Markdown')} value={selected}
-                options={documents.map(item => ({ value: item.path, label: item.title ? item.title + ' (' + item.publicPath + ')' : item.path }))}
-                onChange={path => { attempt.current++; setSelected(String(path)); setFeedback(undefined); }} />
+              {documents.length > 0 ? (
+                <SelectionField name="geo.document" label={t('单篇 Markdown')} value={selected}
+                  options={documents.map(item => ({ value: item.path, label: item.title ? item.title + ' (' + item.publicPath + ')' : item.path }))}
+                  onChange={path => { attempt.current++; setSelected(String(path)); setFeedback(undefined); }} />
+              ) : (
+                <p>{t('当前语言暂无可选的单篇 Markdown。')}</p>
+              )}
+              <p className="muted small">{t('只列出当前语言中可公开、允许抓取且支持 Markdown 的内容。除动态外还需填写正文，话题下的文章不能代替话题正文。')}</p>
               {selectedItem?.publicPath && onlineLink(selectedItem.publicPath + 'index.md', 'Markdown')}
             </div>
           )}

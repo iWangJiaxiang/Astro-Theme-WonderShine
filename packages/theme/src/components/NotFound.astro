@@ -7,7 +7,8 @@ import Navigation from './shell/Navigation.astro';
 import ResponsiveImage from './ResponsiveImage.astro';
 interface Props { site: Site }
 const { site } = Astro.props;
-const lang = site.defaultLanguage;
+const prefix = Astro.originPathname.split('/')[1];
+const lang = site.languages.includes(prefix) ? prefix : site.defaultLanguage;
 const config=localizeConfig(site,lang),error=config.extra.other.error_404;
 const posts=articles(site,lang).slice(0,6);
 const title=lang.startsWith('zh')?'404 未找到页面':'404 Page not found';
@@ -22,7 +23,7 @@ const title=lang.startsWith('zh')?'404 未找到页面':'404 Page not found';
         <div class="error-img" role="presentation" style={{backgroundImage:`url(${JSON.stringify(error.background)})`}}></div>
         <div class="error-info">
           <h1 class="error_title">404</h1>
-          <div class="error_subtitle">{error.subtitle}</div>
+          <div class="error_subtitle">{error.subtitle ?? t('ui_page_not_found', lang, site)}</div>
           <a class="button--animated" href={localeHome(lang,site)}><i class="icon-rocket" aria-hidden="true"></i>{t('ui_return_home',lang,site)}</a>
         </div>
       </div>

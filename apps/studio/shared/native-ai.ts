@@ -54,13 +54,10 @@ export function preferences(input: unknown): NativeAiPreferences {
   const model = String(value.model).trim(),
     imageModel = String(value.imageModel).trim(),
     imageSize = String(value.imageSize);
-  if (
-    (!model && !imageModel) ||
-    model.length > 200 ||
-    imageModel.length > 200 ||
-    !imageSizes.includes(imageSize)
-  )
-    throw new StudioError(400, '请填写模型并选择有效的图片尺寸');
+  if (!model && !imageModel) throw new StudioError(400, '请至少填写一个文本模型或图片模型');
+  if (model.length > 200) throw new StudioError(400, '文本模型名称不能超过 200 个字符');
+  if (imageModel.length > 200) throw new StudioError(400, '图片模型名称不能超过 200 个字符');
+  if (!imageSizes.includes(imageSize)) throw new StudioError(400, '请选择有效的生成图片尺寸');
   return { baseUrl: url.href.replace(/\/+$/, ''), model, imageModel, imageSize };
 }
 

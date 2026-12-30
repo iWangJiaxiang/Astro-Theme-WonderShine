@@ -72,7 +72,7 @@ function checkDrafts(entries) {
   const paths = Object.keys(entries).filter(path => !path.endsWith('/')).sort();
   assert.equal(paths.length, 2);
   const [articlePath, threadPath] = paths;
-  assert.equal(articlePath, 'content/articles/after-the-hike/index.md');
+  assert.equal(articlePath, 'content/articles/post-' + threadPath.split('/')[2].slice(0, 8) + '/index.md');
   assert.match(threadPath, /^content\/threads\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}\/index\.md$/i);
 
   const article = readDocumentHeader(strFromU8(entries[articlePath]));
@@ -92,7 +92,7 @@ function checkDrafts(entries) {
   const references = thread.metadata.extra.references;
   assert.equal(references.length, 1);
   assert.equal(references[0].kind, 'internal');
-  assert.equal(references[0].path, 'articles/after-the-hike/index.md');
+  assert.equal(references[0].path, articlePath.slice('content/'.length));
 }
 
 async function checkViewport(browser, width, height) {
@@ -222,7 +222,10 @@ async function checkViewport(browser, width, height) {
     const downloadedManifest = JSON.parse(strFromU8(starter['package.json']));
     assert.deepEqual(downloadedManifest.dependencies, sourceManifest.dependencies, 'Starter must pin the verified dependencies');
     assert.match(strFromU8(starter['config.toml']), /^title = "海边手记"$/m);
-    assert(starter['content/articles/after-the-hike/index.md']);
+    const draftEntries = Object.entries(starter).filter(([path, data]) =>
+      path.startsWith('content/') && path.endsWith('/index.md') &&
+      readDocumentHeader(strFromU8(data)).metadata?.draft === true);
+    checkDrafts(Object.fromEntries(draftEntries));
     await page.locator('#start .close').click();
     if (mobileWebsite) await page.locator('[data-view="writer"]').click();
     await page.locator('#writer [type="reset"]').click();

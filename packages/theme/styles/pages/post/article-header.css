@@ -56,6 +56,18 @@
     content: "";
 }
 
+/* Keep the white navigation and metadata legible over bright cover images. */
+@media screen and (min-width: 769px) {
+    #page-header.post-bg::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+        background: rgb(0 0 0 / 56%);
+    }
+}
+
 @media screen and (max-width: 768px) {
     #page-header.post-bg {
         height: 30rem !important;

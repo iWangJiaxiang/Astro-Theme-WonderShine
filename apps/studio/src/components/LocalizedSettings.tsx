@@ -30,7 +30,8 @@ export default function LocalizedSettings(props: Props) {
   const [initial] = useState(props.initialLanguages);
   const [languages, setLanguages] = useState<ContentLanguages>();
   const [selected, setSelected] = useState('');
-  const [group, setGroup] = usePageSection('template:' + props.group, props.group);
+  const [requestedLanguage, setRequestedLanguage] = usePageSection('settings-language');
+  const [requestedGroup, setGroup] = usePageSection('template:' + props.group);
   const [dirty, setDirty] = useState(false);
   const switchHintId = useId();
   const profile = props.group === 'about' || props.group === 'friends' ? pageProfile(props.group) : null;
@@ -66,6 +67,7 @@ export default function LocalizedSettings(props: Props) {
 
   function switchLanguage(language: string, saveMode: SaveMode) {
     if (!languages?.languages.includes(language)) return;
+    setRequestedLanguage('');
     setMode(saveMode);
     setSelected(language);
     try {
@@ -85,10 +87,13 @@ export default function LocalizedSettings(props: Props) {
       </>
     );
   if (!languages) return <LoadingState label="正在加载站点…" layout="settings" />;
+  const language = requestedLanguage === 'default' ? languages.defaultLanguage : selected;
+  const useStaticList = props.group === 'friends' && languages.staticFriendLanguages?.includes(language);
+  const group = requestedGroup || (useStaticList ? 'page-friends-static' : props.group);
 
   return (
     <SettingsView
-      key={selected + ':' + group}
+      key={language + ':' + group}
       group={group}
       groupLabel={profile ? (props.group === 'about' ? '关于页设置' : '友链管理') : undefined}
       headingControl={profile && (
@@ -108,7 +113,7 @@ export default function LocalizedSettings(props: Props) {
       onNavigate={props.onNavigate}
       focusField={props.focusField}
       languages={languages}
-      language={languages.languages.length > 1 || props.group === 'activity' ? selected : undefined}
+      language={languages.languages.length > 1 || props.group === 'activity' ? language : undefined}
       initialMode={mode}
       onChangeLanguage={switchLanguage}
       onDefaultLanguageChanged={() => loadLanguages()}
@@ -118,7 +123,10 @@ export default function LocalizedSettings(props: Props) {
         setDirty(value);
         props.onDirty?.(value);
       }}
-      onSaved={props.onSaved}
+      onSaved={() => {
+        if (group === 'page-friends-layout') void loadLanguages();
+        props.onSaved?.();
+      }}
     />
   );
 }

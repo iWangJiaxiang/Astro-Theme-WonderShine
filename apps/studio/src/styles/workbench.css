@@ -77,8 +77,17 @@ body:has(.home-grid)::before {
 }
 .sidebar-navigation .nav-label { margin-block: 6px 4px; }
 .sidebar .sidebar-bottom > div:not(.account-language) { min-width: 0; }
+@media (max-width: 1180px) {
+  .sidebar .sidebar-bottom { gap: 4px; }
+}
 .sidebar .sidebar-bottom :is(strong, small) {
   display: block;
+}
+.sidebar .sidebar-bottom small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sidebar .sidebar-bottom strong {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -240,7 +249,7 @@ body:has(.home-grid)::before {
   padding-inline: 18px;
 }
 @container writing (max-width: 575px) {
-  .editor-page .writing-card .editor-tabs { padding-inline: 10px; }
+  .editor-page .writing-card .editor-tabs { padding-inline: 4px; }
 }
 .editor-page .writing-card .editor-tabs button {
   border-radius: var(--glass-radius-button);

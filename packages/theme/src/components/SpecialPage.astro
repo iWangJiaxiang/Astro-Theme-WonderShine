@@ -1,5 +1,6 @@
 ---
-import { localizeConfig, localizeData, t } from '../lib/locale';
+import { localizeConfig, localizeData, subscriptionUrl, t } from '../lib/locale';
+import { wechatDefaults } from '../lib/site-config';
 import AboutPage from './special/AboutPage.astro';
 import FriendsPage from './special/FriendsPage.astro';
 import EquipmentPage from './special/EquipmentPage.astro';
@@ -11,10 +12,14 @@ const music = config.extra.tool.nav_music || {};
 const name = wechat.name || config.author || config.title;
 const avatar = wechat.avatar || config.extra.site.logo;
 const qr = wechat.qrcode?.trim();
+const alternateSubscription = type === 'wechat' && !qr && !wechat.name?.trim()
+  ? subscriptionUrl(site, lang)
+  : undefined;
 const chinese = lang.startsWith('zh');
-const scanTip = wechat.tips ?? (chinese ? '扫描二维码关注公众号' : 'Scan to follow on WeChat');
-const helpText = wechat.help_text ?? (chinese ? '不会扫码？' : 'Need help scanning?');
-const helpUrl = wechat.help_url ?? 'https://kf.qq.com/touch/wxappfaq/1208117b2mai141113jaqAnU.html?platform=14';
+const defaults = wechatDefaults(lang);
+const scanTip = wechat.tips ?? defaults.tips;
+const helpText = wechat.help_text ?? defaults.help_text;
+const helpUrl = wechat.help_url ?? defaults.help_url;
 ---
 {type === 'about' ? <AboutPage site={site} config={config} data={data} lang={lang} document={doc} /> :
 type === 'equipment' ? <EquipmentPage site={site} config={config} data={data} lang={lang} document={doc} /> :
@@ -24,9 +29,12 @@ type === 'wechat' ? <>
     <div class="wechat"><div class="wechat-card">
       {!qr && <div class="wechat-intro">
         <h1>{title}</h1>
-        <p>{wechat.name
+        <p>{wechat.name?.trim()
           ? (chinese ? '在微信中搜索下方公众号名称' : 'Search WeChat for the account below')
           : (chinese ? '暂未提供公众号二维码' : 'No WeChat QR code is available yet.')}</p>
+        {alternateSubscription && (
+          <a href={alternateSubscription}>{chinese ? '查看其他订阅方式' : 'Other ways to subscribe'}</a>
+        )}
       </div>}
       {qr && <picture class="qrcode progressive-picture"><img class="progressive-content loaded" src={qr} alt={chinese ? '公众号二维码' : 'WeChat QR code'} decoding="async" /></picture>}
       {qr && scanTip && <div class="tips">{scanTip}</div>}
@@ -36,7 +44,13 @@ type === 'wechat' ? <>
   </main>
 </> : type === 'music' ? <>
   <main class="layout hide-aside" id="content-inner"><div id="page">
-    {music.enable ? <><div class="music-mask"></div><h1 class="page-title">{title}</h1><div id="anMusic-page"><div id="anMusic-page-meting">
+    {music.enable ? <><div class="music-mask"></div><h1 class="page-title">{title}</h1><div id="anMusic-page">
+      <div class="playlist-status" role="status">
+        <p data-waiting>{t('music_wait', lang, site)}</p>
+        <p data-unavailable hidden>{t('music_unavailable', lang, site)}</p>
+        <a href={route.path} data-astro-reload>{t('music_retry', lang, site)}</a>
+      </div>
+      <div id="anMusic-page-meting">
       <meting-js id={music.id} server={music.server || 'tencent'} type="playlist" mutex="true" preload="auto" theme="var(--wjx-main)" order="list" list-max-height="calc(100vh - 169px)!important" />
     </div></div></> : <>
       <h1>{title}</h1>
@@ -48,6 +62,19 @@ type === 'wechat' ? <>
   <article class:list={['post-content', {'line-numbers': config.extra.code.enable_line}]} id="article-container" set:html={doc?.html || ''} />
 </main>}
 <style is:global>
+  #anMusic-page .playlist-status {
+    margin-block: 2rem;
+    padding: 1rem;
+    text-align: center;
+    background: var(--wjx-card-bg);
+    color: var(--wjx-fontcolor);
+    border-radius: 1rem;
+  }
+  #anMusic-page .playlist-status a {
+    display: inline-block;
+    padding: .75rem;
+    text-decoration: underline;
+  }
   @media (max-width: 768px) {
     #content-inner.standalone-page {
       padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
@@ -56,6 +83,7 @@ type === 'wechat' ? <>
   }
   .wechatOA .wechat-intro { text-align: center; color: var(--wjx-fontcolor); }
   .wechatOA .wechat-intro h1 { font-size: 1.1rem; margin: 0; }
+  .wechatOA .wechat-intro a { display: inline-block; padding: .65rem; text-decoration: underline; }
   .wechatOA .wechat-intro p { color: var(--wjx-secondtext); font-size: .8rem; margin: .4rem 0; }
   .wechatOA .progressive-content.loaded{opacity:1;position:static}
   .wechatOA .wechat {

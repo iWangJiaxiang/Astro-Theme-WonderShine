@@ -47,6 +47,7 @@ type Props = {
 export default function ValueEditor(props: Props) {
   const t = useTranslation();
   const listRoot = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<{ index: number; direction?: number } | null>(null);
   const [newKey, setNewKey] = useState('');
   const [expanded, setExpanded] = useState(new Set<number>());
   const id = useId();
@@ -110,11 +111,18 @@ export default function ValueEditor(props: Props) {
   const depth = props.depth || 0;
   const object =
     props.value && !Array.isArray(props.value) && typeof props.value === 'object' ? props.value : {};
+  // TOML key order can vary across imported rows. Match the new-row schema
+  // without writing absent optional fields or dropping extension fields.
+  const listItem = props.name.match(/^(.+)\.\d+$/);
+  const template = listItem && newItem(listItem[1], localDate());
+  const orderedFields = template && typeof template === 'object' && !Array.isArray(template)
+    ? Object.fromEntries(Object.keys(template).filter(key => Object.hasOwn(object, key)).map(key => [key, object[key]]))
+    : {};
   // Defaults are only for display. Keep optional keys absent until a field is edited.
   const friend = isFriendLink(props.name);
   const visibleFields: Entry = friend
     ? { display_name: '', url: '', description: '', local_logo: '', logo: '', ...object }
-    : { ...object };
+    : { ...orderedFields, ...object };
   if (friend || isFriendGroup(props.name)) {
     visibleFields.display_name = object.display_name ?? object.name ?? '';
     delete visibleFields.name;
@@ -152,26 +160,27 @@ export default function ValueEditor(props: Props) {
       ? compactObject(value, path)
       : !isImageField(path) && fieldControl(path) !== 'emoji';
   }
-  function focusItem(index: number, direction?: number) {
-    requestAnimationFrame(() => {
-      const root = listRoot.current;
-      if (!root) return;
-      const rows = root.querySelectorAll<HTMLElement>(':scope > .structured-item');
-      const row = rows[Math.min(index, rows.length - 1)];
-      const move = direction && row?.querySelector<HTMLElement>(`:scope > .item-actions [data-move="${direction}"]:enabled`);
-      const target = move || (direction && row?.querySelector<HTMLElement>(':scope > .structured-toggle'))
-        || row?.querySelector<HTMLElement>(`:scope > .structured-body ${editableControl}`)
-        || row?.querySelector<HTMLElement>(':scope > .structured-toggle')
-        || root.querySelector<HTMLElement>(':scope > .add-button');
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: 'center' });
-    });
-  }
+  // Focus the committed row before the next keystroke can reach the previous field.
+  useLayoutEffect(() => {
+    const root = listRoot.current;
+    if (!root || !pendingFocus.current) return;
+    const { index, direction } = pendingFocus.current;
+    pendingFocus.current = null;
+    const rows = root.querySelectorAll<HTMLElement>(':scope > .structured-item');
+    const row = rows[Math.min(index, rows.length - 1)];
+    const move = direction && row?.querySelector<HTMLElement>(`:scope > .item-actions [data-move="${direction}"]:enabled`);
+    const target = move || (direction && row?.querySelector<HTMLElement>(':scope > .structured-toggle'))
+      || row?.querySelector<HTMLElement>(`:scope > .structured-body ${editableControl}`)
+      || row?.querySelector<HTMLElement>(':scope > .structured-toggle')
+      || root.querySelector<HTMLElement>(':scope > .add-button');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center' });
+  }, [props.value]);
   function changeItem(index: number, value?: Json) {
     const items = [...(props.value as Json[])];
     if (value === undefined) {
       items.splice(index, 1);
-      focusItem(index);
+      pendingFocus.current = { index };
       setExpanded(new Set([...expanded].filter((i) => i !== index).map((i) => (i > index ? i - 1 : i))));
     } else items[index] = value;
     props.onChange(items);
@@ -182,13 +191,13 @@ export default function ValueEditor(props: Props) {
     setExpanded(
       new Set([...expanded].map((i) => (i === index ? i + direction : i === index + direction ? index : i))),
     );
+    pendingFocus.current = { index: index + direction, direction };
     props.onChange(items);
-    focusItem(index + direction, direction);
   }
   function addItem() {
     const index = (props.value as Json[]).length;
     setExpanded(new Set([...expanded, index]));
-    focusItem(index);
+    pendingFocus.current = { index };
     props.onChange([
       ...(props.value as Json[]),
       newItem(props.name, localDate(), (props.value as Json[])[0]),
@@ -466,6 +475,14 @@ function EntryList({
     return absoluteChannelUrl(channelAddress(channel), subscription?.baseUrl || '');
   }
 
+  function unavailableFeed(channel: Entry) {
+    return isSubscriptionFeed(channel.type) && (subscription?.generated === false || !channelAddress(channel));
+  }
+
+  function visibleChannel(channel: Entry) {
+    return channel.enabled !== false && !unavailableFeed(channel);
+  }
+
   const groups = [...savedGroups];
   if (channels && subscription) {
     // Offer the remaining feeds without enabling them or marking the page as changed.
@@ -538,10 +555,14 @@ function EntryList({
       onChange(updated);
     }
     close();
-    if (draft && !remove) {
-      const target = listPath(parent) + '.' + position;
+    if (draft) {
+      const path = listPath(parent);
+      const focusIndex = remove ? Math.min(index, entries.length - 1) : position;
+      const selector = focusIndex < 0
+        ? `[data-add-entry="${CSS.escape(path)}"]`
+        : `[data-edit-entry="${CSS.escape(path + '.' + focusIndex)}"]`;
       requestAnimationFrame(() => {
-        const button = listElement.current?.querySelector<HTMLButtonElement>(`[data-edit-entry="${CSS.escape(target)}"]`);
+        const button = listElement.current?.querySelector<HTMLButtonElement>(selector);
         button?.focus({ preventScroll: true });
         button?.scrollIntoView({ block: 'center' });
       });
@@ -578,6 +599,10 @@ function EntryList({
       : '';
     const errors: Record<string, string> = {};
     if (addressError) errors[path + '.' + addressField] = addressError;
+    if (isFriendLink(path) && value.logo && value.logo !== original?.logo) {
+      const logoError = entryAddressError(value.logo, false);
+      if (logoError) errors[path + '.logo'] = logoError;
+    }
     if (equipment && (addressChanged || original?.button_title !== value.button_title)
       && String(value.button_url || '').trim() && !String(value.button_title || '').trim()) {
       errors[path + '.button_title'] = '填写按钮链接后，请填写按钮文字。';
@@ -690,10 +715,11 @@ function EntryList({
       <div className="structured-heading">
         {channels ? <h2>{label}</h2> : <span>{label}</span>}
         <span className="count">
-          {channels ? groups.filter(channel => channel.enabled !== false).length + ' / ' : ''}
+          {channels ? t('显示 {count} 项', { count: groups.filter(visibleChannel).length }) + ' / ' : ''}
           {groups.length}
         </span>
-        <Action tone={channels ? 'primary' : 'secondary'} aria-haspopup="dialog" icon="plus" onClick={() => openEntry(groups.length)}>
+        <Action tone={channels ? 'primary' : 'secondary'} aria-haspopup="dialog" icon="plus"
+          data-add-entry={name} onClick={() => openEntry(groups.length)}>
           {addGroup}
         </Action>
       </div>
@@ -701,7 +727,7 @@ function EntryList({
         <p className="muted small">{t(channels ? '尚未添加自定义渠道。' : '暂未添加内容')}</p>
       )}
       {channels && subscription?.generated === false && (
-        <p className="muted small">{t('订阅源卡片暂时隐藏。请在下方「RSS 和 Atom 输出设置」中开启生成。')}</p>
+        <p className="muted small">{t('订阅源生成已关闭。卡片的显示偏好会保留，可在「RSS 和 Atom 输出设置」中恢复生成。')}</p>
       )}
       {groups.map((group, groupIndex) => {
         if (channels) {
@@ -710,7 +736,7 @@ function EntryList({
           const feed = isSubscriptionFeed(group.type);
           const filenameStart = feed ? address.lastIndexOf('/') + 1 : 0;
           return (
-            <div className="entry-line" data-hidden={group.enabled === false || undefined} key={groupIndex}>
+            <div className="entry-line" data-hidden={!visibleChannel(group) || undefined} key={groupIndex}>
               <Action
                 tone="quiet"
                 className="entry-row"
@@ -722,16 +748,16 @@ function EntryList({
                 <ChoicePreview kind="icon" value={channelIcon(group)} />
                 <span className="entry-info">
                   <strong>{title}</strong>
-                  <small title={address}>
+                  {unavailableFeed(group) ? <small>{t('尚未生成此订阅源')}</small> : <small title={address}>
                     {feed && <span className="feed-directory">{address.slice(0, filenameStart)}</span>}
                     {group.type === 'qrcode' ? t('二维码') : address.slice(filenameStart) || t('尚未生成此订阅源')}
-                  </small>
+                  </small>}
                 </span>
                 <Icon name="pen" size={16} />
               </Action>
               <SwitchField
                 name={name + '.' + groupIndex + '.enabled'}
-                label={t('在订阅页显示「{title}」', { title })}
+                label={t(unavailableFeed(group) ? '生成订阅源后显示「{title}」' : '在订阅页显示「{title}」', { title })}
                 className="channel-visibility"
                 checked={group.enabled !== false}
                 onChange={enabled => toggleChannel(groupIndex, enabled)}
@@ -761,6 +787,7 @@ function EntryList({
                 tone="quiet"
                 icon="plus"
                 className="add-entry"
+                data-add-entry={listPath(groupIndex)}
                 aria-label={t(list.add)}
                 onClick={() => openEntry(items.length, groupIndex)}
               >
@@ -768,6 +795,9 @@ function EntryList({
               </Action>
               {moveButtons(groups, groupIndex, groupTitle)}
             </div>
+            {menu && typeof group.href === 'string' && group.href.trim() && (
+              <p className="entry-destination muted small">{group.href}</p>
+            )}
             {items.map((item, index) => {
               const itemName = entryTitle(item) || t('未命名内容');
               const detail = String(item.url || item.href || item.model || item.description || '');

@@ -64,7 +64,7 @@ export function browserConfig(
     : undefined;
   return {
     htmlType:isPost?'post':'page',postTitle:title,language:lang,timeZone:site.config.timezone,isPost,isHome:pageType==='index',isMusic:pageType==='music',
-    i18n:Object.fromEntries(['back_top','today','old_browser','close','outdated','download_failed','paste_failed'].map(key=>[key,tr(key)])),
+    i18n:Object.fromEntries(['back_top','today','old_browser','close','ui_exit_reading_mode','outdated','download_failed','paste_failed'].map(key=>[key,tr(key)])),
     copy:{success:tr('copied'),failed:tr('copy_failed')},passageTip:e.post?.passage_tip||{enable:false,day:365},
     copyright:{enable:Boolean(e.post?.copyrights?.copy_info),limitCount:10,languages:{author:tr('copyright_author')+config.author,link:tr('copyright_link'),source:tr('copyright_source')+config.title,info:tr('copyright_info')}},
     lightbox:'fancybox',rightMenuEnable:Boolean(e.tool?.right_menu?.enable),
@@ -82,7 +82,16 @@ export function browserConfig(
     date_suffix:{just:tr('just'),min:tr('min_ago'),hour:tr('hour_ago'),day:tr('days_ago'),month:tr('month_ago')},
     Snackbar:{chs_to_cht:tr('traditional_enabled'),cht_to_chs:tr('simplified_enabled'),day_to_night:tr('dark_enabled'),night_to_day:tr('light_enabled'),bgLight:e.style?.theme_light_skin,bgDark:e.style?.theme_dark_skin,position:'top-center'},
     translate:{defaultEncoding:e.style?.translate?.default_encoding||2,translateDelay:0,msgToTraditionalChinese:'繁',msgToSimplifiedChinese:'简',rightMenuMsgToTraditionalChinese:'轉為繁體',rightMenuMsgToSimplifiedChinese:'转为简体'},
-    prism:{enable:Boolean(code.enable),enable_title:Boolean(code.enable_title),enable_hr:Boolean(code.enable_hr),enable_line:Boolean(code.enable_line),enable_copy:Boolean(code.enable_copy),enable_expander:Boolean(code.enable_expander),prism_limit:(code.height_limit||300)+30,enable_height_limit:Boolean(code.enable_height_limit)},
+    prism:{
+      enable: Boolean(code.enable),
+      enable_title: Boolean(code.enable_title),
+      enable_hr: Boolean(code.enable_hr),
+      enable_line: Boolean(code.enable_line),
+      enable_copy: Boolean(code.enable_copy),
+      enable_expander: Boolean(code.enable_expander),
+      prism_limit: Number(code.height_limit) || 300,
+      enable_height_limit: Boolean(code.enable_height_limit),
+    },
     search: {
       ...searchConfig(e),
       hits: { per_page: 6 },

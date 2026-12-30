@@ -11,7 +11,7 @@ import {
 } from '../../shared/translation';
 import type { ArticleSummary, Json } from '../../shared/types';
 import { api, errorMessage, authenticationEpoch, apiTransportGeneration, useApiState } from '../api';
-import { type ContentLanguages } from '../content-model';
+import { newArticleDirectory, type ContentLanguages } from '../content-model';
 import { languageName, locale, useTranslation, type Message } from '../i18n';
 import { classes } from '../ui';
 import { useState, useRef, useLayoutEffect } from 'react';
@@ -21,6 +21,7 @@ type Props = {
   kind: ArticleSummary['kind'];
   revision: string | null;
   currentLanguage?: string;
+  initialLanguages?: ContentLanguages;
   dirty: boolean;
   settingsDirty?: boolean;
   busy: boolean;
@@ -124,12 +125,22 @@ export default function LocalizedContentContext(props: Props) {
   function exists(language: string) {
     return items.some((item) => item.path === targetPath(language));
   }
-  const versions = languages?.languages.filter((target) => target === language || exists(target)) ?? [];
+  const choosingOriginal = !props.revision && props.path.startsWith(newArticleDirectory);
+  const versions = languages?.languages.filter(target => choosingOriginal || target === language || exists(target)) ?? [];
   const missingLanguages =
     languages?.languages.filter((target) => target !== language && !exists(target)) || [];
-  const hasMissingVersion = missingLanguages.length > 0;
+  const hasMissingVersion = !choosingOriginal && missingLanguages.length > 0;
   const blocked =
-    !contextActive || props.dirty || props.settingsDirty || props.busy || !props.revision || loading || !!progress || !!error;
+    !contextActive || props.dirty || props.settingsDirty || props.busy || (!props.revision && !choosingOriginal) ||
+    loading || !!progress || !!error;
+
+  function chooseLanguage(target: string) {
+    if (!languages || blocked || target === language) return;
+    // Empty originals use the same language-specific draft slots as the article list.
+    // Never move typed text or overwrite a backup in another language.
+    if (choosingOriginal) props.onOpen?.(targetPath(target), { draft: true });
+    else void translate(target);
+  }
   async function load(refresh = false) {
     if (!ownerState.alive || !sessionCurrent()) return;
     const owner = documentOwner();
@@ -148,6 +159,13 @@ export default function LocalizedContentContext(props: Props) {
     setLoading(true);
     setLoadError('');
     try {
+      // A new original only needs the site's languages. Waiting for the library
+      // or AI availability can hide that choice until the user has begun writing.
+      if (choosingOriginal) {
+        const config = props.initialLanguages ?? await api<ContentLanguages>('/content-languages');
+        if (isCurrent()) setLanguages(config);
+        return;
+      }
       const [content, config, ai] = await Promise.all([
         api<ArticleSummary[]>('/content' + (ownerState.pendingRefresh ? '?refresh=1' : '')),
         api<ContentLanguages>('/content-languages'),
@@ -316,15 +334,15 @@ export default function LocalizedContentContext(props: Props) {
         <LoadingState label="正在读取内容…" layout="language" />
       ) : (
         <div className="language-version-bar">
-          {props.manageVersions && <span>{t('内容语言')}</span>}
-          {props.switchMenu && language && versions.length > 1 ? (
+          {(props.manageVersions || choosingOriginal) && <span>{t('内容语言')}</span>}
+          {(props.switchMenu || choosingOriginal) && language && versions.length > 1 ? (
             <label className="language-select">
               <span className="sr-only">{t('切换语言')}</span>
               <select
                 value={language}
                 disabled={blocked}
                 onChange={(event) => {
-                  void translate(event.currentTarget.value);
+                  chooseLanguage(event.currentTarget.value);
                 }}
               >
                 {versions.map((code) => (
@@ -382,7 +400,7 @@ export default function LocalizedContentContext(props: Props) {
                       active: target === language,
                     })}
                     onClick={() => {
-                      target !== language && translate(target);
+                      chooseLanguage(target);
                     }}
                   >
                     {languageName(target)}
@@ -403,7 +421,11 @@ export default function LocalizedContentContext(props: Props) {
               {t('添加语言')}
             </Action>
           ) : null}
-          {(hasMissingVersion || versions.length > 1) && (props.dirty || props.settingsDirty || !props.revision) ? (
+          {choosingOriginal && versions.length > 1 ? (
+            <span className="muted small">{t(props.dirty
+              ? '已开始写作。保存后可添加译文。'
+              : '先选择原稿语言。切换界面语言不会改变原稿语言。')}</span>
+          ) : (hasMissingVersion || versions.length > 1) && (props.dirty || props.settingsDirty || !props.revision) ? (
             <span className="muted small">{props.kind === 'page' && props.revision
               ? t('请先保存{section}，再切换语言。', {
                   section: props.settingsDirty && props.dirty
@@ -430,6 +452,9 @@ export default function LocalizedContentContext(props: Props) {
           </Action>
         </ErrorNotice>
       ) : null}
+      {props.manageVersions && languages?.languages.length === 1 && (
+        <p className="muted small">{t('站点仅配置了一种语言。请在 config.toml 的 languages 中添加目标语言，再创建译文。')}</p>
+      )}
       {(props.manageVersions || adding) && hasMissingVersion ? (
         <div className="language-version-create">
           <div className="row">
@@ -474,6 +499,12 @@ export default function LocalizedContentContext(props: Props) {
               {t('AI 翻译')}
             </Action>
           </div>
+          {!progress && <p className="muted small">
+            {t('手动创建会复制原文并立即存为译文草稿。目标语言缺少的标签和分类会沿用原名，可在「标签与分类」中改名。')}
+            {props.path.startsWith('content/collections/') && (
+              <> {t('缺少上级专栏或合集译文时，系统也会为它们新建草稿，沿用标题和摘要，正文留空。')}</>
+            )}
+          </p>}
           {progress ? (
             <LoadingState
               layout="operation"

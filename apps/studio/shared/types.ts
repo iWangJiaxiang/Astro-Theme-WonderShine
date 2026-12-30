@@ -7,6 +7,7 @@ export interface ArticleSummary {
   tags: string[]; categories: string[]; displayTags?: string[]; layout?: string; error?: string;
   id?: string; topics?: string[]; updated?: string; lang?: string; availableLanguages?: string[];
   translationKey?: string; references?: ArticleReference[]; aliases?: string[];
+  threadExcerpt?: string;
   cover?: string; publicPath?: string; linkWarning?: string; description?: string; render?: boolean; weight?: number;
   excludeMarkdown?: boolean;
 }
@@ -15,8 +16,10 @@ export interface Article extends FileSnapshot { body: string; metadata: Record<s
 export interface Field { path: string; label: string; hint?: string; kind: 'text' | 'textarea' | 'boolean' | 'number' | 'structured'; default: Json }
 export interface SettingsSchema { id: string; title: string; description: string; file: string; fields: Field[] }
 export interface Settings extends SettingsSchema {
+  inactiveFriendList?: boolean;
   activityNavigation?: { name: string; href: string }[];
   inheritedBy?: Record<string, string[]>;
+  threadTitleOverrides?: Record<string, { prefix?: string; length?: number }>;
   shortLinkTrackingReady?: boolean;
   social?: { legacy: boolean; overrides: string[]; geoEnabled: boolean; oldVersion?: string };
   geo?: {
@@ -45,4 +48,6 @@ export interface ContentLanguages {
   slugify?: Record<string, Json>;
   timezone?: string;
   commentLanguages?: string[];
+  staticFriendLanguages?: string[];
+  unconfiguredCommentLanguages?: string[];
 }

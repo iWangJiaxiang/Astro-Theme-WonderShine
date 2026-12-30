@@ -5,12 +5,13 @@ import { WorkspacePanel } from '../../platform/WorkspacePanel';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import { api, subscribeWrites, workspaceWrite } from '../api';
 import { useTranslation } from '../i18n';
-import { subscribeWorkspaceChanged } from '../workspace-events';
+import { pendingChanges, subscribeWorkspaceChanged } from '../workspace-events';
 
 export default function HeaderPublish({ disabled, host }: { disabled: boolean; host: HTMLElement | null }) {
   const t = useTranslation();
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<{ commits: number; files: number }>();
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const checkStatus = useRef<() => void>(() => {});
   const hasHost = !!host;
   useEffect(() => {
@@ -23,9 +24,10 @@ export default function HeaderPublish({ disabled, host }: { disabled: boolean; h
       timer = setTimeout(async () => {
         try {
           const status = await api<WorkspaceStatus>('/workspace');
-          if (sequence === current) setPending(status.canSync !== false && (status.ahead > 0 || !!status.managedChanges?.length));
+          if (sequence !== current) return;
+          setPending(pendingChanges(status) ?? undefined);
         } catch {
-          if (sequence === current) setPending(false);
+          if (sequence === current) setPending(undefined);
         }
       }, 0);
     }
@@ -42,14 +44,21 @@ export default function HeaderPublish({ disabled, host }: { disabled: boolean; h
       if (write?.path === '/workspace/publish' || write?.path === '/workspace/sync') {
         ++sequence;
         clearTimeout(timer);
-        setPending(false);
+        setPending(undefined);
       } else if (write?.path.startsWith('/workspace/')) {
         refresh();
       } else {
         refreshOutsideReview();
       }
     });
-    const stopSync = subscribeWorkspaceChanged(refreshOutsideReview);
+    const stopSync = subscribeWorkspaceChanged(counts => {
+      if (counts === undefined) return refreshOutsideReview();
+      // A failed push may have committed locally. Supersede any earlier read
+      // even if the confirmation dialog has not finished closing.
+      ++sequence;
+      clearTimeout(timer);
+      setPending(counts ?? undefined);
+    });
     window.addEventListener('focus', refreshOutsideReview);
     refresh();
     return () => {
@@ -61,24 +70,34 @@ export default function HeaderPublish({ disabled, host }: { disabled: boolean; h
       window.removeEventListener('focus', refreshOutsideReview);
     };
   }, [hasHost]);
+  const description = pending && t('待推送 {commits} 个提交，本地修改 {files} 个文件', pending);
   // Move just the button between the sidebar and the mobile bar. The review
   // owns the confirmed Git snapshot and must survive a screen rotation.
   return <>
     {host && (pending || open) && createPortal(
       <Action
+        ref={trigger}
         tone="quiet"
         className="header-publish"
         icon="upload"
         disabled={disabled}
         aria-label={t('发布全部更改')}
-        title={t('发布全部更改')}
+        aria-description={description}
+        title={description ? t('发布全部更改') + '\n' + description : t('发布全部更改')}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
         <span>{t('发布全部更改')}</span>
+        {pending && pending.commits > 0 && (
+          <small className="pending-commits" aria-hidden="true">{pending.commits > 99 ? '99+' : pending.commits}</small>
+        )}
       </Action>,
       host,
     )}
-    {open && <WorkspacePanel publishWorkspace onClose={() => { setOpen(false); checkStatus.current(); }} />}
+    {open && <WorkspacePanel publishWorkspace onClose={pushed => {
+      setOpen(false);
+      checkStatus.current();
+      if (!pushed) requestAnimationFrame(() => trigger.current?.focus());
+    }} />}
   </>;
 }

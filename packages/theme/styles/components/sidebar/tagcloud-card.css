@@ -132,6 +132,7 @@
 
 span.tags-punctuation::before {
     content: "\e663";
+    content: "\e663" / "";
     font-family: "icon" !important;
     opacity: 0.4;
     margin-right: 2px;

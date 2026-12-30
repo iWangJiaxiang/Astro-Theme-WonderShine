@@ -1,11 +1,13 @@
 import { stageWorkspace } from '../platform/stage-workspace.js';
+import { createCommitReview, reviewDocuments, withPendingCommits } from '../platform/commit-review.js';
 import type { PreparePublication } from '../shared/publication.js';
 import { publishSelection } from '../platform/publish-selection.js';
 import { uncommitWorkspace } from '../shared/workspace-uncommit.js';
 import { uncommitBranch } from '../platform/uncommit-branch.js';
 import { discardState } from '../shared/workspace-discard.js';
 import { discardFiles, discardRows } from '../platform/discard-files.js';
-import { mergeTarget } from '../platform/merge-target.js';
+import { checkoutTarget, mergeTarget, mergeWorkspace, type MergeResolution } from '../platform/merge-target.js';
+import { managed } from '../platform/git-status.js';
 import { assertThemeCommit } from '../platform/theme-commit.js';
 import type { ThemeCommit } from '../shared/theme-update.js';
 import { commitBranchSnapshot, assertBranchSnapshot } from '../platform/branch-save.js';
@@ -17,19 +19,15 @@ import type { Repository, RepositoryWrite, WriteGuard } from '../shared/reposito
 import type { WorkspaceControl, WorkspaceStatus } from '../shared/workspace.js';
 import { LocalRepository, validateRepositoryPath } from './repository.js';
 import { DiskRevisionStore } from './revision-store.js';
-import { safeMediaPath, validateMediaPath } from './media-files.js';
+import { safeMediaPath } from './media-files.js';
 import { validateUpload } from './media-upload.js';
 import { gitHttp, validateGitOptions, type GitOptions } from './git-repository.js';
-import { StudioError } from '../core/errors.js';
+import { checkGitAccess, StudioError } from '../core/errors.js';
 import { requireWorkspaceConfirmation, type ReviewState } from '../shared/workspace-confirmation.js';
 import { nodeReviewSource, nodeWorkspaceReviews } from './review-store.js';
 import { fetchWorkspace } from '../platform/fetch-workspace.js';
 import { withWorkspaceLock } from '../platform/queue.js';
 
-function managed(path: string): boolean {
-  try { validateRepositoryPath(path); return true; } catch { /* Try media paths next. */ }
-  try { validateMediaPath(path); return true; } catch { return false; }
-}
 const internal = (path: string) => path === '.studio-history' || path.startsWith('.studio-history/') || path === '.studio-write-lock' || path.startsWith('.studio-write-lock/');
 
 /** Persistent checkout. Saving never contacts the remote; synchronization is explicit. */
@@ -78,6 +76,8 @@ export class GitWorkspaceRepository implements Repository {
       }),
       reviewUncommit: () => this.run(() => this.uncommit()),
       uncommit: token => this.run(() => this.uncommit(requireWorkspaceConfirmation(token))),
+      reviewMerge: () => this.run(() => this.mergeChanges()),
+      resolveMerge: (token, choices) => this.run(() => this.mergeChanges({ confirmation: requireWorkspaceConfirmation(token), choices })),
       reviewDiscard: () => this.run(() => this.discard()),
       discard: token => this.run(() => this.discard(requireWorkspaceConfirmation(token))),
       commitTheme: change => this.run(() => this.commitFiles(change.message, undefined, change)),
@@ -87,10 +87,17 @@ export class GitWorkspaceRepository implements Repository {
 
   get saveScope() { return this.root + ':' + this.options.branch; }
   private get gitOptions() { return { fs, dir: this.root }; }
+  private get mergeOptions() { return { ...this.gitOptions, author: { name: this.options.name, email: this.options.email } }; }
   private get remoteRef() { return `refs/remotes/origin/${this.options.branch}`; }
   private get journal() { return join(this.root, '.git', 'wondershine-sync.json'); }
 
-  private async run<T>(operation: () => Promise<T>): Promise<T> {
+  private run<T>(operation: () => Promise<T>): Promise<T> {
+    // The first dashboard opens settings, summaries and previews concurrently.
+    // Queue local requests behind the clone. Keep the disk lock for other processes.
+    return withWorkspaceLock(this.root, () => this.withDiskLock(operation));
+  }
+
+  private async withDiskLock<T>(operation: () => Promise<T>): Promise<T> {
     await mkdir(dirname(this.root), { recursive: true });
     const lock = `${this.root}.studio-lock`;
     let acquired = false;
@@ -135,7 +142,7 @@ export class GitWorkspaceRepository implements Repository {
         // The destination is empty, and it remains untouched until the complete clone is ready.
         await rename(staging, this.root);
       } catch (error) {
-        if (error instanceof StudioError) throw error;
+        checkGitAccess(error, 'server');
         throw new StudioError(502, '首次下载 Git 工作区失败，请检查连接；已有文件未被替换');
       } finally { await rm(staging, { recursive: true, force: true }); }
     }
@@ -166,8 +173,10 @@ export class GitWorkspaceRepository implements Repository {
     await this.mutable();
     await this.assertGitIdle();
     const { status, review } = await this.inspect();
-    const result = await nodeWorkspaceReviews(this.root).createReview(review, nodeReviewSource(this.root));
-    return { ...status, canPublish: true, confirmation: result.confirmation, confirmationExpiresAt: result.expiresAt };
+    return createCommitReview(this.gitOptions, review, { ...status, canPublish: true }, {
+      store: nodeWorkspaceReviews(this.root),
+      source: nodeReviewSource(this.root),
+    });
   }
   private async validateReview(confirmation: string, rows: StatusRow[]) {
     const head = await git.resolveRef({ ...this.gitOptions, ref: 'HEAD' });
@@ -200,7 +209,11 @@ export class GitWorkspaceRepository implements Repository {
     const managedChanges = rows.filter(([path]) => managed(path)).map(([path]) => path);
     const changes = rows.length;
     return {
-      status: { branch: this.options.branch, dirty: changes > 0, changes, head, remoteHead, ahead, behind, diverged: ahead > 0 && behind > 0, lastSync, canUncommit: true, canDiscard: true, canMerge: true, managedChanges },
+      status: {
+        branch: this.options.branch, dirty: changes > 0, changes, managedChanges, head, remoteHead,
+        ahead, behind, diverged: ahead > 0 && behind > 0, lastSync,
+        canUncommit: true, canDiscard: true, canMerge: true, canResolveMerge: true,
+      },
       review: { scope: 'server:' + this.root, branch: this.options.branch, head, rows: rows.filter(([path]) => managed(path)) },
     };
   }
@@ -209,7 +222,8 @@ export class GitWorkspaceRepository implements Repository {
     await this.mutable();
     await this.assertGitIdle();
     const status = await this.status();
-    return uncommitWorkspace(status, 'server:' + this.root, { store: nodeWorkspaceReviews(this.root), source: nodeReviewSource(this.root) }, token,
+    const scope = token === undefined ? await withPendingCommits(this.gitOptions, status) : status;
+    return uncommitWorkspace(scope, 'server:' + this.root, { store: nodeWorkspaceReviews(this.root), source: nodeReviewSource(this.root) }, token,
       (head, remote) => uncommitBranch(this.gitOptions, status.branch, head, remote, status.diverged), () => this.status());
   }
 
@@ -222,8 +236,8 @@ export class GitWorkspaceRepository implements Repository {
       await readFile(join(this.root, '.git', 'index')));
     const store = nodeWorkspaceReviews(this.root), source = nodeReviewSource(this.root);
     if (token === undefined) {
-      const review = await store.createReview(state, source);
-      return { ...status, discardPaths: rows.map(([path]) => path), confirmation: review.confirmation };
+      const review = await reviewDocuments(this.gitOptions, state, { store, source });
+      return { ...status, discardPaths: rows.map(([path]) => path), ...review };
     }
     await store.validateReview(token, state, source);
     for (const [path] of rows) await safeMediaPath(this.root, path);
@@ -260,9 +274,27 @@ export class GitWorkspaceRepository implements Repository {
       await fetchWorkspace(fs.promises, { dir: this.root, http: this.http, url: this.options.url,
         branch: this.options.branch, onAuth: this.auth });
     } catch (error) {
-      if (error instanceof StudioError) throw error;
+      checkGitAccess(error, 'server');
       throw new StudioError(502, '暂时无法连接 Git 远端，本地文件和提交已保留');
     }
+  }
+
+  private checkout(status: WorkspaceStatus, target: string) {
+    return checkoutTarget(this.gitOptions, this.options.branch, status, target, {
+      begin: record => writeFile(this.journal, record, { flag: 'wx', mode: 0o600 }),
+      clear: () => rm(this.journal),
+    });
+  }
+
+  private async mergeChanges(resolution?: MergeResolution) {
+    await this.mutable();
+    await this.assertGitIdle();
+    const status = await this.status();
+    const reviews = { store: nodeWorkspaceReviews(this.root), source: nodeReviewSource(this.root) };
+    return mergeWorkspace(this.mergeOptions, status, reviews, resolution, async target => {
+      await this.checkout(status, target);
+      return this.status();
+    });
   }
 
   private async sync(confirmation?: string): Promise<WorkspaceStatus> {
@@ -275,21 +307,19 @@ export class GitWorkspaceRepository implements Repository {
     let status = await this.status();
     if (status.behind && status.remoteHead) {
       const target = status.diverged && status.head
-        ? await mergeTarget(fs, this.root, status.head, status.remoteHead, { name: this.options.name, email: this.options.email })
+        ? await mergeTarget(this.mergeOptions, status.head, status.remoteHead)
         : status.remoteHead;
-      // Detect collisions before changing either the branch or working files.
-      await git.checkout({ ...this.gitOptions, ref: target, noUpdateHead: true, dryRun: true });
-      await writeFile(this.journal, JSON.stringify({ before: status.head, target }), { flag: 'wx', mode: 0o600 });
-      await git.checkout({ ...this.gitOptions, ref: target, noUpdateHead: true });
-      await git.writeRef({ ...this.gitOptions, ref: `refs/heads/${this.options.branch}`, value: target, force: true });
-      await rm(this.journal);
+      await this.checkout(status, target);
       status = await this.status();
     }
     if (status.ahead) {
       try {
         const result = await git.push({ ...this.gitOptions, http: this.http, url: this.options.url, remote: 'origin', ref: this.options.branch, onAuth: this.auth, force: false });
         if (!result.ok) throw new Error('Push rejected');
-      } catch { throw new StudioError(409, 'Git 推送未确认，请重试同步以核对远端；本地提交已保留'); }
+      } catch (error) {
+        checkGitAccess(error, 'server');
+        throw new StudioError(409, 'Git 推送未确认，请重试同步以核对远端；本地提交已保留');
+      }
     }
     await writeFile(join(this.root, '.git', 'wondershine-last-sync'), new Date().toISOString(), { mode: 0o600 });
     return this.status();
@@ -313,9 +343,7 @@ export class GitWorkspaceRepository implements Repository {
   listContentForValidation() { return this.run(() => this.local.listContentForValidation()); }
   listMedia() { return this.run(() => this.local.listMedia()); }
   readMedia(path: string) {
-    // A gallery requests several images at once. Queue this process's readers
-    // instead of making every image poll the same on-disk lock every 25 ms.
-    return withWorkspaceLock(this.root, () => this.run(() => this.local.readMedia(path)));
+    return this.run(() => this.local.readMedia(path));
   }
   changeLocalPhoto(path: string, guard: WriteGuard, replacement?: Uint8Array) {
     return this.run(async () => {

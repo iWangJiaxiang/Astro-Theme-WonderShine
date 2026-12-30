@@ -82,9 +82,28 @@
 .settings-page:has(.page-heading .section-nav) .settings-card .section-nav button[aria-current] {
   border-color: var(--studio-action-ink);
 }
-.settings-page [data-section-panel] :is(input, textarea, select, button) { scroll-margin-block: 72px 108px; }
+:is(.settings-page, .guide-page) [data-section-panel] :is(input, textarea, select, button, summary) {
+  scroll-margin-block: 72px 108px;
+}
 .settings-page > .settings-discard { margin-top: 16px; }
 .guide-page .section-nav { margin-bottom: 20px; }
+/* A sticky task switcher must cover both ends of the row passing underneath. */
+:is(.guide-page, .settings-card) > .section-nav {
+  width: 100%;
+}
+:is(.guide-page, .settings-card) > .section-nav::before {
+  content: "";
+  position: absolute;
+  inset: -4px -1px;
+  background: var(--studio-card);
+  z-index: -1;
+  pointer-events: none;
+}
+/* A non-sticky switcher has no overlapping rows to cover. */
+.settings-group-tabs ~ .embedded-settings .section-nav::before,
+.settings-page:has(.page-heading .section-nav) .settings-card .section-nav::before {
+  content: none;
+}
 .guide-page .section-nav + .guide-connection { margin-top: 0; }
 .studio-menu .menu-match {
   min-width: 0;
@@ -122,6 +141,7 @@
 }
 @media (max-height: 520px) {
   .section-nav { position: static; }
+  :is(.guide-page, .settings-card) > .section-nav::before { content: none; }
 }
 @media (forced-colors: active) {
   .section-nav button[aria-current=true] { border: 2px solid Highlight; }

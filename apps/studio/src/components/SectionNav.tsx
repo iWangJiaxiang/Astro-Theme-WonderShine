@@ -1,6 +1,20 @@
 import { useRef } from 'react';
 import { useTranslation } from '../i18n';
 
+export function scrollInSection(target: HTMLElement, block: 'start' | 'nearest') {
+  // The page already reserves the header. Section tabs can wrap to two rows.
+  const container = target.closest('.template-settings-layout') ?? target.closest('.guide-page, .settings-page');
+  const navigation = container?.querySelector<HTMLElement>('.section-nav');
+  if (navigation && getComputedStyle(navigation).position === 'sticky') {
+    const previousMargin = target.style.scrollMarginTop;
+    target.style.scrollMarginTop = navigation.offsetHeight + 'px';
+    target.scrollIntoView({ block });
+    target.style.scrollMarginTop = previousMargin;
+  } else {
+    target.scrollIntoView({ block });
+  }
+}
+
 type Section = {
   id: string;
   label: string;

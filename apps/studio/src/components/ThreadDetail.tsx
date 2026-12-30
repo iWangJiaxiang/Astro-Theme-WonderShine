@@ -4,14 +4,15 @@ import { Glass } from './glass/glass';
 import { ContentStatus, StatusBadge } from './design/StatusBadge';
 import { publicationDateLabel } from '../../shared/form-fields';
 import { ErrorNotice } from './ErrorNotice';
-import { markdownPreview, usePreviewImages } from '../markdown-preview';
+import { markdownPreview, useMarkdownPreview } from '../markdown-preview';
 import { stringValues, taxonomyChoices } from '../../shared/choices';
 import { translationLocation } from '../../shared/translation';
 import type { Article, ArticleSummary, ContentLanguages, Settings } from '../../shared/types';
-import { api, errorMessage } from '../api';
+import { api, authenticationEpoch, errorMessage } from '../api';
 import { topicOptions } from '../content-model';
 import { languageName, locale, useTranslation, type Message } from '../i18n';
 import {
+  commentNotice,
   isPublishedContent,
   metadataValue,
   threadReferences,
@@ -51,6 +52,7 @@ export default function ThreadDetail(props: Props) {
     setBusy(working);
   }
   const [tagLabels, setTagLabels] = useState(new Map<string, string>());
+  const [staleLinks, setStaleLinks] = useState(false);
   const summary = items.find((item) => item.path === props.path);
   const language =
     summary?.lang ||
@@ -68,7 +70,33 @@ export default function ThreadDetail(props: Props) {
     items,
     language,
     languages?.defaultLanguage || language,
+    languages?.timezone,
+    languages?.languages,
   );
+  // A translator can remove or publish a version while this read-only tab is hidden.
+  // Only refresh the linked records so the reader keeps their position.
+  const hasLinks = references.some(reference => reference.kind === 'internal') || stringValues(meta('extra.topics')).length > 0;
+  useEffect(() => {
+    if (!hasLinks || loading || error || busy || deleting || managingLanguages) return;
+    let sequence = 0;
+    async function refreshLinks() {
+      const request = ++sequence;
+      if (window.document.hidden) return;
+      try {
+        const content = await api<ArticleSummary[]>('/content?refresh=1');
+        if (request !== sequence) return;
+        setItems(content);
+        setStaleLinks(false);
+      } catch {
+        if (request === sequence) setStaleLinks(true);
+      }
+    }
+    window.document.addEventListener('visibilitychange', refreshLinks);
+    return () => {
+      sequence++;
+      window.document.removeEventListener('visibilitychange', refreshLinks);
+    };
+  }, [hasLinks, loading, error, busy, deleting, managingLanguages]);
   function referenceStatus(path?: string) {
     if (!path) return null;
     const item = items.find(candidate => candidate.path === path);
@@ -85,7 +113,7 @@ export default function ThreadDetail(props: Props) {
     siteUrl: props.siteUrl,
     timeZone: languages?.timezone,
   });
-  const previewImages = usePreviewImages(preview);
+  const previewRef = useMarkdownPreview(preview);
   function date(value: string | undefined) {
     return publicationDateLabel(value, locale.value, languages?.timezone);
   }
@@ -101,6 +129,7 @@ export default function ThreadDetail(props: Props) {
       if (!alive.current) return;
       setDocument(doc);
       setItems(content);
+      setStaleLinks(false);
       setLanguages(config);
       try {
         const settings = await api<Settings>(
@@ -232,7 +261,7 @@ export default function ThreadDetail(props: Props) {
                 ) : null}
                 {document.body.trim() ? (
                   <div
-                    ref={previewImages}
+                    ref={previewRef}
                     dangerouslySetInnerHTML={{
                       __html: preview,
                     }}
@@ -241,6 +270,9 @@ export default function ThreadDetail(props: Props) {
                 ) : (
                   <p className="muted thread-reading-body">{t('这条动态没有正文。')}</p>
                 )}
+                {staleLinks && <p role="status" className="notice">
+                  {t('未能更新引用和话题。下方显示的是上次读取的内容，请刷新后核对。')}
+                </p>}
                 {references.length ? (
                   <section aria-label={t('引用文章')} className="thread-detail-references">
                     <h3>
@@ -261,6 +293,7 @@ export default function ThreadDetail(props: Props) {
                           </small>
                           {reference.path ? (
                             <Action tone="quiet"
+                              data-return-path={reference.path}
                               disabled={busy}
                               className="text-button"
                               onClick={() => {
@@ -281,6 +314,7 @@ export default function ThreadDetail(props: Props) {
                           {reference.missing ? (
                             <small>{t('引用内容暂不可用，请在编辑器中检查。')}</small>
                           ) : null}
+                          {reference.publicationNote && <small>{t(reference.publicationNote)}</small>}
                         </div>
                       </div>
                     ))}
@@ -304,6 +338,7 @@ export default function ThreadDetail(props: Props) {
                         {topics.map((topic) => (
                           <Action tone="quiet"
                             key={topic.path}
+                            data-return-path={topic.path}
                             disabled={busy}
                             className="text-button"
                             onClick={() => {
@@ -342,7 +377,7 @@ export default function ThreadDetail(props: Props) {
                     <div>
                       <dt>{t('评论')}</dt>
                       <dd>{t(meta('extra.disable_comment') ? '已关闭'
-                        : languages?.commentLanguages?.includes(language) ? '已开启' : '当前语言未启用评论')}</dd>
+                        : commentNotice(languages, language) ?? '已开启')}</dd>
                     </div>
                     {meta('extra.ai_translation') ? (
                       <div>
@@ -395,6 +430,7 @@ export default function ThreadDetail(props: Props) {
             </button>
           </header>
           <LocalizedContentContext
+            key={authenticationEpoch.value}
             kind="thread"
             path={props.path}
             revision={document.revision}

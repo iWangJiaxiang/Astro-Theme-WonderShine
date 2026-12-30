@@ -5,7 +5,7 @@ import { getValue, splitDocument } from './content.js';
 import { threadLanguages } from './threads.js';
 import { topicPath, validateTopic } from './topics.js';
 import { StudioError } from './errors.js';
-import { listRepositoryText } from './repository-text.js';
+import { listRepositoryText, referenceSource } from './repository-text.js';
 import { validateArticleReferences } from './article-references.js';
 
 export const isTopic = (path: string) => /^content\/topics\/[^/]+\/index(?:\.[A-Za-z0-9-]+)?\.md$/.test(path);
@@ -32,7 +32,12 @@ export async function validateContentRelations(repository: Repository, path: str
     const sibling = remaining.find(file => isTopic(file.path) && file.path.startsWith(`content/topics/${removed.id}/`));
     if (sibling) { validateTopic(sibling, languages); return; }
     for (const file of remaining) {
-      if (topicIds(file.path, metadata(file)).includes(removed.id)) throw new StudioError(409, '话题 {id} 仍被内容关联，请先移除 {path} 中的关联', { id: removed.id, path: file.path });
+      if (topicIds(file.path, metadata(file)).includes(removed.id)) {
+        throw new StudioError(409, '话题 {id} 仍被内容关联，请先移除 {path} 中的关联', {
+          id: removed.id,
+          path: referenceSource(file),
+        });
+      }
     }
     return;
   }

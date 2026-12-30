@@ -59,7 +59,10 @@ export function automaticThreadTitle(text: string, prefix: string, limit: number
   const remaining = threadTitleBodyLimit(prefix, limit, language);
   // Ignore an oversized hand-written or inherited prefix so the body stays visible.
   if (!remaining) return limitThreadText(text, limit, language);
-  return prefix + limitThreadText(text, remaining, language);
+  const body = limitThreadText(text, remaining, language);
+  // Prefix and body were counted separately. Keep adjacent English words distinct.
+  const needsSpace = usesEnglishWords(language) && /[\p{L}\p{N}]$/u.test(prefix) && /^[\p{L}\p{N}]/u.test(body);
+  return prefix + (needsSpace ? ' ' : '') + body;
 }
 
 export function feedFilenames(config: DataRecord, lang: string): string[] {

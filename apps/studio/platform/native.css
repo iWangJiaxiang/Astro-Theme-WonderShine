@@ -305,8 +305,8 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
 .workspace-panel > .notice + .notice,
 .workspace-panel > .notice + .workspace-sync-card,
 .workspace-panel > .secondary + .notice { margin-block-start: 12px; }
-.merge-file { display: grid; gap: 6px; margin-block: 14px; }
-.merge-file code { overflow-wrap: anywhere; }
+.workspace-sync-card .workspace-files { padding-inline-start: 0; }
+.merge-file { margin-block-start: 8px; user-select: auto; }
 .merge-file select { width: 100%; min-height: var(--studio-touch-target, 44px); }
 
 .git-maintenance .git-branch { overflow-wrap: anywhere; }

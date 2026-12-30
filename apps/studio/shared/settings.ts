@@ -1,7 +1,7 @@
 import { promotionSettings } from '../../../packages/theme/src/lib/promotion.js';
-import type { Field, Json, SettingsSchema } from './types.js';
+import type { Field, Json, Settings, SettingsSchema } from './types.js';
 import { defaultThreadTitleLength, threadTitleBodyLimit, usesEnglishWords } from '../../../packages/theme/src/lib/feed-config.js';
-import { homeThreadDefaults } from '../../../packages/theme/src/lib/home-thread-config.js';
+import { homeThreadDefaults, isHomeThreadLimit } from '../../../packages/theme/src/lib/home-thread-config.js';
 
 const field = (path: string, label: string, value: Json = '', kind: Field['kind'] = 'text', hint?: string): Field => ({ path, label, default: value, kind, hint });
 
@@ -21,10 +21,20 @@ export const homeThreadFields = [
   field('extra.activity.home_other_lines', '其余正文行数', homeThreadDefaults.home_other_lines, 'number', '超出后下一行渐隐，设为 0 时不限行数。'),
 ];
 
+export function homeThreadLimitError(path: string, value: unknown) {
+  if (path === expandedThreadCountPath && !isHomeThreadLimit(value, 1)) {
+    return '展开后的动态条数必须是正整数。';
+  }
+  if (homeThreadFields.some(field => field.path === path && field.kind === 'number') && !isHomeThreadLimit(value)) {
+    return '首页动态数量和行数必须是非负整数。';
+  }
+  return '';
+}
+
 export const threadPrefixPath = 'extra.feed.thread_title_prefix';
 export const threadLengthPath = 'extra.feed.thread_title_length';
 export const threadFeedFields = [
-  field(threadPrefixPath, '标题前缀', '', 'text', '留空时直接以动态正文开头。'),
+  field(threadPrefixPath, '标题前缀', '', 'text', '留空时直接以动态正文开头。英文前缀与正文的单词之间会自动加空格，也可以自带分隔符。'),
   field(threadLengthPath, '标题总长度', defaultThreadTitleLength, 'number'),
 ];
 
@@ -36,6 +46,22 @@ export function threadTitleError(prefix: string, length: number, language: strin
       : '请缩短前缀或增加总长度，至少为正文留一个字符。';
   }
   return '';
+}
+
+export function affectedThreadTitles(
+  overrides: Settings['threadTitleOverrides'],
+  changes: Record<string, Json>,
+  prefix: string,
+  length: number,
+) {
+  const languages: string[] = [];
+  for (const [language, fields] of Object.entries(overrides ?? {})) {
+    const prefixChanged = fields.prefix === undefined && Object.hasOwn(changes, threadPrefixPath);
+    const lengthChanged = fields.length === undefined && Object.hasOwn(changes, threadLengthPath);
+    if (!prefixChanged && !lengthChanged) continue;
+    if (threadTitleError(fields.prefix ?? prefix, fields.length ?? length, language)) languages.push(language);
+  }
+  return languages;
 }
 
 export const blogStyleFields = [
@@ -58,17 +84,20 @@ export const legacyAppearance: SettingsSchema = {
 
 export const settingsSchemas: SettingsSchema[] = [
   { id: 'site', title: '站点信息', description: '让读者认识你的站点。修改会写入 config.toml 对应字段。', file: 'config.toml', fields: [
-    field('title', '站点名称'), field('description', '站点简介', '', 'textarea'), field('author', '作者'),
+    field('title', '站点名称'), field('description', '站点简介', '', 'textarea'),
+    field('author', '作者', '', 'text', '更换作者后，请在「页面」中检查各语言的关于页正文和个人信息，手写内容会保留原样。'),
     field('extra.site.author.alternate_name', '作者别名', '', 'text', '可填英文名或笔名，与站点作者一起用于 AI 索引和网页结构化数据。'),
     field('extra.site.author.bio', '个人简介', '', 'textarea', '用于关于页和两份 AI 索引。可按语言单独填写，明确留空时隐藏。'),
     field('base_url', '站点地址', '/', 'text', '正式站点完整地址，例如 https://blog.example.com'),
     field('timezone', '站点时区', 'Asia/Shanghai', 'text', '所有语言使用同一时区，例如 Asia/Shanghai 或 America/New_York。'),
-    field('default_language', '默认语言', 'zh'), field('extra.site.seo', 'SEO 描述', '', 'textarea'),
+    field('default_language', '默认语言', 'zh', 'text', '要添加语言，请在 config.toml 中配置 languages。更改默认语言会改变现有内容的语言归属。'),
+    field('extra.site.seo', 'SEO 描述', '', 'textarea'),
     field('extra.site.logo', '站点标志', '', 'text', '留空时使用主题标志。'),
     field('extra.site.favicon', '浏览器图标', '', 'text', '清空后使用站点标志。'),
     field('extra.site.default_cover', '默认封面', '', 'text', '留空时，无封面的文章使用主题封面。'),
     field('extra.site.email', '联系邮箱'), field('extra.site.start_year', '建站年份'), field('extra.site.compliance_icp', 'ICP备案号'),
-    field('extra.site.compliance_security', '公安备案号'), field('extra.site.compliance_security_link', '公安备案链接'),
+    field('extra.site.compliance_security', '公安备案号'),
+    field('extra.site.compliance_security_link', '公安备案链接', '', 'text', '不填写链接时，页脚仅显示备案号。'),
     field('extra.site.author.avatar', '作者头像', '', 'text', '留空时使用站点标志。'),
     field('extra.site.author.about_image', '个人照片', '', 'text', '用于关于页的「性格与照片」卡片。'),
     // Omitted fields inherit packages/theme/defaults/config.toml. The starter explicitly opts out.
@@ -76,7 +105,7 @@ export const settingsSchemas: SettingsSchema[] = [
     field('extra.post.copyrights.content', '原创文章声明', '', 'textarea', '显示在原创文章末尾。可按语言单独设置，留空不显示。支持 HTML，请只使用可信内容。'),
     field('extra.post.copyrights.reprintContent', '转载文章声明', '本文是转载文章，版权归原作者所有。建议访问原文，转载本文请联系原作者。\n', 'textarea', '文章填写了转载来源时使用这段文字。留空不显示。支持 HTML，请只使用可信内容。'),
   ] },
-  { id: 'promotion', title: '推广与短链', description: '管理外站短链、投放渠道和 UTM 参数。保存后随博客发布。', file: 'data.toml', fields: [
+  { id: 'promotion', title: '推广与短链', description: '管理短链、投放渠道和 UTM 参数。保存后随博客发布。', file: 'data.toml', fields: [
     field('shortlinks', '推广设置', promotionSettings(), 'structured'),
   ] },
   { id: 'analytics', title: '访问统计', description: '访问统计使用自定义 JS。关闭后仍可生成推广链接和使用短链。', file: 'config.toml', fields: [
@@ -159,7 +188,8 @@ export const documentFields: Field[] = [
   field('taxonomies.tags', '标签', [], 'structured'), field('taxonomies.categories', '分类', [], 'structured'),
   field('extra.tags', '合集展示标签', [], 'structured'),
   field('extra.cover', '文章封面'), field('extra.global_cover', '公共封面'),
-  field('weight', '排序权重', 0, 'number'), field('layout', '页面模板'),
+  field('weight', '排序权重', 0, 'number', '权重小的排在前面。同级同类内容权重相同时，按标题排序。'),
+  field('layout', '页面模板'),
   field('extra.wechat_url', '微信公众号链接'),
   field('generate_feeds', '生成合集订阅', null, 'boolean'),
   field('extra.in_feed', '加入 RSS 和 Atom 订阅', true, 'boolean'),

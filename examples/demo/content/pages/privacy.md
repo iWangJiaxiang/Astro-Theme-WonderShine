@@ -2,6 +2,7 @@
 title = "privacy"
 layout = "empty"
 path = "privacy"
+description = "Privacy notice for the WonderShine demo. This example covers reader choices when visiting other sites."
 +++
 
-Demo page. Configure this page in Creator Studio.
+Links on this demo may open other websites. Check their privacy notices before sharing personal information.

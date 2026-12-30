@@ -1,6 +1,7 @@
 ---
 import ResponsiveImage from '../ResponsiveImage.astro';
 import { webSocialLinks } from '../../lib/social';
+import { accentForeground } from '../../lib/accent';
 import { localizeConfig, sitePageUrl, t } from '../../lib/locale';
 import profileStyles from './profile-default.css?raw';
 import oneStyles from './profile-one.css?raw';
@@ -8,6 +9,8 @@ import oneStyles from './profile-one.css?raw';
 const { site, lang } = Astro.props;
 const config = localizeConfig(site, lang);
 const profile = config.extra.sidebar.profile;
+const lightText = accentForeground(config.extra.style.theme_light_skin);
+const darkText = accentForeground(config.extra.style.theme_dark_skin);
 const one = profile.profile_style === 'one';
 const background = !one && profile.background_img
   ? { backgroundImage: `url(${JSON.stringify(profile.background_img)})` }
@@ -20,7 +23,12 @@ const Author = about ? 'a' : 'div';
 const hasTags = config.extra.about.author_info_left_tags?.some(Boolean) || config.extra.about.author_info_right_tags?.some(Boolean);
 const Greeting = hasTags ? 'button' : 'div';
 ---
-<div class="card-widget card-info">
+<div class="card-widget card-info" style={{
+  '--profile-light-text': lightText,
+  '--profile-dark-text': darkText,
+  '--profile-light-shade': lightText === '#fff' ? '#000' : '#fff',
+  '--profile-dark-shade': darkText === '#fff' ? '#000' : '#fff',
+}}>
   <div class="card-content" style={background}>
     <div class="card-info-avatar is-center">
       <div class="author-info__top-group">
@@ -47,7 +55,7 @@ const Greeting = hasTags ? 'button' : 'div';
       </Author>}
       {social.length > 0 && <div class="card-info-social-icons is-center">
         {social.map((item: any) => (
-          <a class="social-icon" href={item.url} title={item.name} target="_blank" rel="external nofollow noopener">
+          <a class="social-icon" href={item.url} title={item.name} aria-label={item.name} target="_blank" rel="external nofollow noopener">
             <i class={item.icon}/>
           </a>
         ))}

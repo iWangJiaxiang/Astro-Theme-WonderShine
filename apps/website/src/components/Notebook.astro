@@ -21,33 +21,41 @@ const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
           <textarea
             id="thread-body"
             rows="3"
-            maxlength="1600"
+            data-limit="1600"
             required
             placeholder="写一条动态"
-            aria-describedby="privacy feedback"
+            aria-describedby="thread-error privacy"
           >{thread}</textarea>
+          <span id="thread-error" class="field-error" role="alert"></span>
           <details id="reference">
             <summary>
               <Icon name="link" />
-              <span>引用文章</span>
+              <span>编辑引用的文章</span>
               <strong id="quoted-title">{title}</strong>
               <Icon name="chevron" />
             </summary>
             <div class="fields">
               <label for="story-title">文章标题</label>
-              <input id="story-title" value={title} maxlength="100" required aria-describedby="feedback" />
+              <input id="story-title" value={title} data-limit="100" required aria-describedby="title-error" />
+              <span id="title-error" class="field-error" role="alert"></span>
               <label for="story-body">文章正文</label>
-              <textarea id="story-body" rows="4" maxlength="12000" required aria-describedby="feedback">{story}</textarea>
+              <textarea id="story-body" rows="4" data-limit="12000" required aria-describedby="article-error">{story}</textarea>
+              <span id="article-error" class="field-error" role="alert"></span>
             </div>
           </details>
         </div>
+        <button type="button" id="resume-starter" class="text-button" aria-haspopup="dialog" aria-controls="start" hidden>
+          返回建站包，继续下载 <Icon name="arrow" />
+        </button>
         <div class="row tools">
           <button type="submit" class="action" aria-controls="reader">预览文章 <Icon name="arrow" /></button>
-          <button data-export type="button" class="text-button"><Icon name="download" /> 下载草稿</button>
+          <button data-export type="button" class="text-button"><Icon name="download" /> 只下载草稿</button>
         </div>
       </form>
-      <p class="note">
-        <span id="privacy" hidden>试写内容不会上传，刷新页面后会清空。</span>
+      <p class="note draft-options">
+        <span id="privacy" hidden>可试写 Markdown。插图示例 <code>![山景](hills.jpg)</code>。预览只显示链接文字和图片说明。下载会保留图片路径，图片文件需另行添加。试写内容不会上传，刷新后会清空。</span>
+        <a href={docsRoot + 'getting-started/'} data-start="drafts" hidden>下载含草稿的建站包，选择草稿语言 <Icon name="arrow" /></a>
+        <noscript>试写和打包需要启用 JavaScript。也可以<a href={docsRoot + 'getting-started/#从源码建站'}>从源码建站</a>。</noscript>
         <a href={docsRoot + 'studio-first-thread/'} target="_blank" rel="noopener">如何引用文章 <Icon name="external" /></a>
       </p>
       <p class="note result">
@@ -88,14 +96,14 @@ const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
           </g>
         </svg>
         <h3 id="headline">{title}</h3>
-        <p id="excerpt" class="prose">{story}</p>
+        <div id="excerpt" class="prose">{story}</div>
         <button class="citation backlink" aria-controls="thread" disabled>
           <span class="reference-label"><Icon name="link" /> 引用本文的动态 <Icon name="arrow" /></span>
           <strong class="message" id="backlink">{thread}</strong>
         </button>
       </article>
       <article id="thread" hidden aria-label="动态">
-        <p id="message" class="prose">{thread}</p>
+        <div id="message" class="prose">{thread}</div>
         <button class="citation reference" aria-controls="reader" aria-labelledby="reference-label reference-name">
           <span class="reference-label" id="reference-label"><Icon name="book" /> 引用文章 <Icon name="arrow" /></span>
           <strong id="reference-name">{title}</strong>
@@ -104,7 +112,8 @@ const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
       </article>
       <div class="row paper-tools" hidden>
         <button type="button" class="text-button" data-view="writer" aria-controls="writer"><Icon name="edit" /> 继续编辑</button>
-        <button type="button" class="text-button" data-export><Icon name="download" /> 下载草稿</button>
+        <button type="button" class="text-button" data-export><Icon name="download" /> 只下载草稿</button>
+        <a class="text-button" href={docsRoot + 'getting-started/'} data-start="drafts">下载含草稿的建站包 <Icon name="arrow" /></a>
       </div>
       <p class="note result">
         <span id="reader-feedback" role="status"></span>
@@ -225,6 +234,14 @@ const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
     outline: none;
   }
 
+  .field-error:not(:empty) {
+    display: block;
+    margin: -8px 0 8px;
+    color: light-dark(#a03020, #ffb9a6);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
   summary {
     cursor: pointer;
     min-height: 50px;
@@ -282,6 +299,12 @@ const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
     margin-top: 24px;
     gap: 8px clamp(21px, 2.25vw, 39px);
     font-size: clamp(16px, 1.14vw, 18px);
+  }
+
+  .draft-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
   }
 
   .note a {
@@ -413,6 +436,19 @@ const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
     overflow: auto;
   }
 
+  .prose.formatted {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .prose :global(h4) { font-size: 1.18em; font-weight: 700; }
+  .prose :global(ul) { list-style: disc; padding-left: 1.5em; }
+  .prose :global(ol) { list-style: decimal; padding-left: 1.5em; }
+  .prose :global(blockquote) { border-left: 3px solid currentColor; padding-left: 1em; }
+  .prose :global(pre) { white-space: pre-wrap; }
+  .prose :global(.preview-link) { color: var(--muted); }
+  .prose :global(p + p) { margin-top: .75em; }
+
   #message {
     margin-top: 2rem;
     min-height: 7.7em;
@@ -466,7 +502,19 @@ const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
   }
 
   .paper-tools {
-    display: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+    font: 14px/1.5 var(--sans);
+    margin-top: 14px;
+    color: var(--link);
+  }
+
+  @media (width > 860px) {
+    /* Download and setup are already visible beside the desktop editor. */
+    .paper-tools > :not([data-view="writer"]) {
+      display: none;
+    }
   }
 
   .paper .result {
@@ -508,15 +556,6 @@ const importGuide = docsRoot + 'getting-started/#导入官网试写的草稿';
     .paper {
       padding-bottom: 16px;
       min-height: 0;
-    }
-
-    .paper-tools {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0 24px;
-      font: 14px/1.5 var(--sans);
-      margin-top: 14px;
-      color: var(--link);
     }
 
     #delivery {

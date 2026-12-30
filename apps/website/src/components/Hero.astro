@@ -14,8 +14,8 @@ import { docsRoot } from '../../../public-sites.mjs';
     <h1>搭建自己的<span class="ink">博客<svg viewBox="0 0 240 24" aria-hidden="true"></svg></span></h1>
     <p>WonderShine 是一套开源博客解决方案，包含 Astro 主题和 Studio 编辑器。<br />你可以把 Markdown 原稿保存在自己的 Git 仓库里，用独立域名发布文章。</p>
     <div class="actions">
-      <a class="action" href={docsRoot + 'getting-started/'} data-start>
-        <Icon name="download" /> 获取建站包
+      <a id="get-starter" class="action" href={docsRoot + 'getting-started/#使用官网建站包'} data-start>
+        <Icon name="download" /> <span data-download hidden>获取建站包</span><span data-fallback>建站指南</span>
       </a>
       <a class="guide" href={docsRoot}>作者指南 <Icon name="arrow" /></a>
     </div>

@@ -671,7 +671,7 @@ try {
   };
   await expectThreadStatus('草稿');
   await page.locator('.thread-composer .composer-more[aria-expanded=false]').click();
-  await click('设为可发布');
+  await click('保存并设为可发布');
   await expectThreadStatus('可发布');
   assert.match(await page.$eval('.thread-composer .notice.success', node => node.textContent), /已保存到本地工作区，站点构建并部署后可见/);
   assert.equal(await page.$eval('.thread-composer .save-button-main', button => button.textContent), '保存到工作区');

@@ -1,9 +1,9 @@
-import { managePhoto, optimizePhoto, reviewOptimization } from '../core/photo-actions.js';
+import { managePhoto, optimizePhoto, previewOptimization, reviewOptimization } from '../core/photo-actions.js';
 import { importMedia } from '../core/media-import.js';
 import { downloadImage } from './media-download.js';
 import { publishThread } from '../core/publication.js';
 import { reviewPhoto, deletePhoto, unusedMedia } from '../core/media-delete.js';
-import { workspaceCapabilities } from '../shared/workspace.js';
+import { workspaceCapabilities, type MergeChoices } from '../shared/workspace.js';
 import { revisionOf as scopeHash } from '../core/portable.js';
 import { requireWorkspaceConfirmation } from '../shared/workspace-confirmation.js';
 import { saveCapabilities } from '../core/save.js';
@@ -232,6 +232,17 @@ export function createApp(options: AppOptions) {
     return c.json(await control.checkRemote());
   });
   app.post('/api/workspace/review', async c => c.json(await workspace().createReview()));
+  app.post('/api/workspace/merge/review', async c => {
+    const control = workspace();
+    if (!control.reviewMerge) throw new StudioError(404, '未找到此接口');
+    return c.json(await control.reviewMerge());
+  });
+  app.post('/api/workspace/merge', async c => {
+    const control = workspace();
+    if (!control.resolveMerge) throw new StudioError(404, '未找到此接口');
+    const input = await c.req.json<{ confirmation?: string; choices: MergeChoices }>();
+    return c.json(await control.resolveMerge(requireWorkspaceConfirmation(input?.confirmation), input?.choices));
+  });
   app.post('/api/workspace/discard/review', async c => {
     const control = workspace();
     if (!control.reviewDiscard) throw new StudioError(404, '未找到此接口');
@@ -302,8 +313,10 @@ export function createApp(options: AppOptions) {
   app.post('/api/media/manage', async c =>
     c.json(await managePhoto(options.repository, await c.req.json(), c.get('session').csrf, mediaLimit)));
   app.post('/api/media/optimize/review', async c => {
-    const { path } = await c.req.json();
-    return c.json(await reviewOptimization(options.repository, path, mediaLimit));
+    const review = await c.req.json();
+    return c.json(review.preview
+      ? await previewOptimization(options.repository, review, mediaLimit)
+      : await reviewOptimization(options.repository, review.path, mediaLimit));
   });
   app.post('/api/media/optimize', async c =>
     c.json(await optimizePhoto(options.repository, await c.req.json(), mediaLimit)));
@@ -361,6 +374,7 @@ export function createApp(options: AppOptions) {
   app.get('/api/content-languages', async c => c.json(await content.languages()));
   app.get('/api/content-preview', async c => c.json(await runtime.preview()));
   app.get('/api/content', async c => {
+    if (c.req.query('scope') === 'navigation') return c.json(await content.list('navigation'));
     return c.json(await articles(c.req.query('refresh') === '1' ? runtime.refresh() : undefined));
   });
   app.get('/api/document/publication-topics', async c =>
@@ -370,7 +384,10 @@ export function createApp(options: AppOptions) {
     const input = await c.req.json<{ path: string; revisions: unknown }>();
     return c.json(await content.removeDocumentVersions(input.path, input.revisions));
   });
-  app.get('/api/document', async c => c.json(await content.document(c.req.query('path') || '')));
+  app.get('/api/document', async c => {
+    await onlineGit?.readKey(true);
+    return c.json(await content.document(c.req.query('path') || ''));
+  });
   app.put('/api/document', async c => {
     const input = await c.req.json<{ path: string; changes: unknown; body: string; revision: string | null; saveMode?: unknown; newTerms?: unknown; approvedTopics?: unknown; retryTopics?: Record<string, string> }>();
     return c.json(await content.saveDocument(input.path, input.changes, input.body, input.revision, input.saveMode, input.newTerms, input.approvedTopics, input.retryTopics));

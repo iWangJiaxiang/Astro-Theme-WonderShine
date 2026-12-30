@@ -53,6 +53,13 @@ const platforms = [
       </div>
     </header>
 
+    <p class="version-guide">
+      <strong>新建博客</strong>
+      请选择 <a href={repository + '/releases?q=studio-v1.0.0-beta'}>桌面 Beta 版</a>
+      或<a href={docsRoot + 'getting-started/#用-studio-创建博客'}>本地网页版</a>。
+      <br />
+      <strong>已有博客</strong> 请用下方正式版 {version} 连接，暂不支持新建。
+    </p>
     <div class="downloads">
       <div>
         {platforms.map(platform => (
@@ -83,7 +90,7 @@ const platforms = [
 
       <aside aria-label="安装说明">
         <h2>第一次建博客</h2>
-        <p>上面的正式版 {version} 暂不支持新建博客、将动态草稿「存到本机」和检查动态是否已上线。要新建博客，请从<a href={repository + '/releases?q=studio-v1.0.0-beta'}>GitHub 预发布列表</a>选择标有 Pre-release 的桌面 Beta 版，或使用本地网页版。</p>
+        <p>在 GitHub 预发布列表中，选择标有 Pre-release 的桌面 Beta 版。正式版 {version} 也暂不支持将动态草稿「存到本机」或检查动态是否已上线。</p>
         <p>桌面 Beta 版不用先注册账号或安装开发工具。打开后选「从零新建博客」，再选一个新的空文件夹。没有域名时，正式网址可以留空。</p>
         <p>先<a href={docsRoot + 'studio-first-article/'}>写第一篇文章</a>。准备公开时，在「发布设置」关闭「保留为草稿」并保存。然后按<a href={docsRoot + 'ai-deployment/'}>首次部署指南</a>让 AI 帮你上线。仅保存在电脑里的文章，读者还看不到。</p>
         <h2>安装前</h2>
@@ -128,6 +135,18 @@ const platforms = [
   .release a:hover, .web:hover {
     text-decoration: underline;
     text-underline-offset: .25rem;
+  }
+  .version-guide {
+    line-height: 1.8;
+    padding: .8rem 1rem;
+    background: var(--sheet);
+    border-inline-start: 3px solid var(--sea);
+    margin-bottom: 1.4rem;
+  }
+  .version-guide a {
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: .2em;
   }
   .downloads {
     display: grid;

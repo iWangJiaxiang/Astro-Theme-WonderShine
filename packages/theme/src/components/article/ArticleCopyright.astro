@@ -28,7 +28,21 @@ const authorName = config.author?.trim() || config.title;
       <div class="post-tools" id="post-tools">
         <ArticleTools site={site} document={doc} lang={lang} style={style}/>
       </div>
-    </> : <><div class="post-copyright__author">{license.enable && licenseUrl && <a class="post-copyright__original" href={licenseUrl} title={tr(original?'original_license':'reprint_license')}>{tr(original?'original':'reprint')}</a>}<a class="post-copyright-title" href="#"><span>{doc.title}</span></a></div><div class="post-copyright__type"><button class="post-copyright-copybtn" onclick="btf.copyPageUrl()" aria-label={tr('ui_copy_link')}><i class="icon-paste"></i></button></div></>}
+    </> : <>
+      <div class="post-copyright__author">
+        {license.enable && licenseUrl && (
+          <a class="post-copyright__original" href={licenseUrl} title={tr(original ? 'original_license' : 'reprint_license')}>
+            {tr(original ? 'original' : 'reprint')}
+          </a>
+        )}
+        <a class="post-copyright-title" href={doc.url}><span>{doc.title}</span></a>
+      </div>
+      <div class="post-copyright__type" data-copy-page hidden>
+        <button type="button" class="post-copyright-copybtn" aria-label={tr('ui_copy_link')}>
+          <i class="icon-paste" aria-hidden="true"></i>
+        </button>
+      </div>
+    </>}
     {license.enable && notice && <div class="post-copyright__notice"><span class="post-copyright-info" set:html={notice}/></div>}
   </div>
   {style==='one'&&<ArticleTags site={site} document={doc} lang={lang}/>}

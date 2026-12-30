@@ -3,7 +3,7 @@ import { BrandMark } from './design/BrandMark';
 import DebugSettings from './DebugSettings';
 import { ContentGroupSummary } from './ContentGroup';
 import { ErrorNotice } from './ErrorNotice';
-import { api, errorMessage, reauthentication, session } from '../api';
+import { api, ApiError, errorMessage, reauthentication, session } from '../api';
 import { useTranslation, type Message } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Glass } from './glass/glass';
@@ -21,6 +21,15 @@ export default function LoginView({ expired = false }: { expired?: boolean }) {
   const [methods, setMethods] = useState<Methods>();
   const [attempt, setAttempt] = useState(0);
   const active = useRef(false);
+  const account = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    // The prompt opens before the server reports which login methods are available.
+    const field = account.current;
+    if (expired && field && field.closest('dialog') === document.activeElement) {
+      field.focus({ preventScroll: true });
+    }
+  }, [expired, methods]);
 
   useEffect(() => {
     active.current = true;
@@ -54,6 +63,7 @@ export default function LoginView({ expired = false }: { expired?: boolean }) {
     event.preventDefault();
     if (busy) return;
     const form = new FormData(event.currentTarget);
+    const password = event.currentTarget.elements.namedItem('password');
     setBusy(true);
     setError('');
     try {
@@ -65,7 +75,16 @@ export default function LoginView({ expired = false }: { expired?: boolean }) {
       session.value = result;
       reauthentication.value = false;
     } catch (cause) {
-      if (active.current) setError(errorMessage(cause));
+      if (!active.current) return;
+      if (cause instanceof ApiError && cause.status === 401 && password instanceof HTMLInputElement) {
+        // The user may have corrected either field while the request was in flight.
+        if (account.current?.value !== form.get('username') || password.value !== form.get('password')) return;
+        if (document.activeElement === password || document.activeElement === document.body) {
+          password.focus();
+          password.select();
+        }
+      }
+      setError(errorMessage(cause));
     } finally {
       if (active.current) setBusy(false);
     }
@@ -101,10 +120,11 @@ export default function LoginView({ expired = false }: { expired?: boolean }) {
             </ErrorNotice>
           ) : null}
           {methods?.password ? (
-            <form onSubmit={login}>
+            <form onSubmit={login} onInput={() => setError('')}>
               <label className="field field-stacked">
                 <span>{t('账号')}</span>
                 <TextField.Root
+                  ref={account}
                   size="3"
                   name="username"
                   autoComplete="username"

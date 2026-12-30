@@ -53,7 +53,7 @@ function showcopy(event) {
     } else {
         const prevEle = event.currentTarget.previousElementSibling
         if (!prevEle) return
-        prevEle.innerText = GLOBAL_CONFIG.copy.success
+        prevEle.innerText = btf.uiText(GLOBAL_CONFIG.copy.success)
         prevEle.style.opacity = 1
         setTimeout(() => {
             prevEle.style.opacity = 0
@@ -62,6 +62,12 @@ function showcopy(event) {
 }
 
 function initializeCopyButtons() {
+    for (const container of document.querySelectorAll('[data-copy-page][hidden]')) {
+        const button = container.querySelector('button');
+        if (!button) continue;
+        button.addEventListener('click', () => btf.copyPageUrl());
+        container.hidden = false;
+    }
     for (const button of document.querySelectorAll(".copybtn")) {
         button.addEventListener("click", showcopy);
     }
@@ -374,19 +380,19 @@ function togglePostReward(preview = false) {
     delete trigger.dataset.preview;
 }
 
-// 评论弹幕初始化
+// 阅读评论时收起悬浮弹幕。
 function initObserver() {
     const comment = document.getElementById('post-comment');
-    const pagination = document.getElementById('pagination');
     const barrage = document.querySelector('.comment-barrage');
-    if (!comment || !barrage) return;
+    if (!barrage) return;
+    const target = comment || document.getElementById('post-tools') || document.getElementById('footer');
+    if (!target) return;
     const observer = new IntersectionObserver(entries => {
         for (const entry of entries) {
-            pagination?.classList.toggle('show-window', entry.isIntersecting);
             barrage.style.bottom = entry.isIntersecting ? '-200px' : '0px';
         }
     });
-    observer.observe(comment);
+    observer.observe(target);
     document.addEventListener('pjax:send', () => observer.disconnect(), {once:true});
 }
 
@@ -416,6 +422,21 @@ window.getArrayItems = function(arr, num) {
     return return_array;
 }
 
+// Back and Forward restore the old scroll offset, but keyboard focus can stay
+// on the heading we left. A migrated fragment can point to a hidden alias.
+window.addEventListener('hashchange', () => {
+    const article = document.getElementById('article-container')
+    const active = document.activeElement
+    if (!article || !location.hash || !article.contains(active)) return
+    if (!active.matches('h1,h2,h3,h4,h5,h6')) return
+    let id
+    try { id = decodeURIComponent(location.hash.slice(1)) } catch { return }
+    const heading = document.getElementById(id)?.closest('h1,h2,h3,h4,h5,h6')
+    if (!heading || !article.contains(heading) || heading === active) return
+    if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1
+    heading.focus({ preventScroll: true })
+})
+
 // TOC
 var tocFn = function () {
     const postContent = document.querySelector('.post-content');
@@ -423,15 +444,12 @@ var tocFn = function () {
     const tocCard = document.getElementById('card-toc');
     if (typeof tocbot === 'undefined' || !tocCard?.querySelector('.toc-content')) return;
     const titles = postContent.querySelectorAll('h1,h2,h3,h4,h5,h6');
-    // 没有 toc 目录，则直接移除
-    if (titles.length === 0 || !titles) {
-        const cardToc = document.getElementById("card-toc");
-        cardToc?.remove();
-        const $mobileTocButton = document.getElementById("mobile-toc-button")
-        if ($mobileTocButton) {
-            $('#mobile-toc-button').attr('style', 'display: none');
-        }
+    if (!titles.length) {
+        tocCard.remove();
     } else {
+        // Compare headings and scroll position in document coordinates. Cover
+        // height and nested article offsets change with the viewport.
+        const headingInset = parseFloat(getComputedStyle(titles[0]).scrollMarginTop) || 70;
         tocbot.init({
             tocSelector: '.toc-content',
             contentSelector: '.post-content',
@@ -439,22 +457,42 @@ var tocFn = function () {
             listItemClass: 'toc-item',
             activeLinkClass: 'active',
             activeListItemClass: 'active',
-            headingsOffset: -400,
+            hasInnerContainers: true,
+            headingsOffset: headingInset,
             scrollSmooth: true,
-            scrollSmoothOffset: -70,
+            scrollSmoothOffset: -headingInset,
             tocScrollOffset: 50,
         });
 
-        const $cardTocLayout = document.getElementById('card-toc')
-        const $cardToc = $cardTocLayout.getElementsByClassName('toc-content')[0]
-
-        // toc元素點擊
-        $cardToc.addEventListener('click', (ele) => {
-            if (window.innerWidth < 900) {
-                $cardTocLayout.classList.remove("open");
+        const button = document.getElementById('mobile-toc-button');
+        if (!button || !tocCard.querySelector('a')) return;
+        button.setAttribute('aria-controls', tocCard.id);
+        button.setAttribute('aria-expanded', 'false');
+        function setOpen(open) {
+            tocCard.classList.toggle('open', open);
+            button.setAttribute('aria-expanded', String(open));
+            if (open) {
+                const link = tocCard.querySelector('a.active') || tocCard.querySelector('a');
+                link?.focus({ preventScroll: true });
+                link?.scrollIntoView({ block: 'nearest' });
             }
-        })
-
+        }
+        button.addEventListener('click', () => setOpen(!tocCard.classList.contains('open')));
+        // These handlers belong to the current article and leave with its body.
+        document.body.addEventListener('click', event => {
+            if (!tocCard.classList.contains('open') || button.contains(event.target)) return;
+            if (!tocCard.contains(event.target) || event.target.closest('a')) setOpen(false);
+        });
+        document.body.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && tocCard.classList.contains('open')) {
+                setOpen(false);
+                button.focus({ preventScroll: true });
+            }
+        });
+        const narrow = matchMedia('(max-width: 1200px)');
+        const close = () => setOpen(false);
+        narrow.addEventListener('change', close);
+        document.addEventListener('pjax:send', () => narrow.removeEventListener('change', close), { once: true });
     }
 }
 
@@ -481,20 +519,70 @@ var toggleCardCategory = function () {
 // 右下角悬浮操作按钮
 var rightSideFn = {
     switchReadMode: () => { // read-mode
-        const $body = document.body
+        const body = document.body
         const stylesheet = document.getElementById('read-mode-styles')
-        if (stylesheet) stylesheet.media = 'all'
-        $body.classList.add('read-mode')
-        const newEle = document.createElement('button')
-        newEle.type = 'button'
-        newEle.className = 'icon-sign-out-alt exit-readmode'
-        $body.appendChild(newEle)
-        function clickFn() {
-            $body.classList.remove('read-mode')
-            newEle.remove()
-            newEle.removeEventListener('click', clickFn)
+        const start = document.getElementById('readmode')
+        const article = document.getElementById('article-container')
+        // Reflow changes the height of everything above the sentence being read.
+        // Preserve a visible reference or paragraph, not a distance from the article top.
+        function readingPosition() {
+            const visible = element => {
+                const bounds = element.getBoundingClientRect()
+                return bounds.height > 0 && bounds.bottom > 0 && bounds.top < innerHeight
+            }
+            const target = article?.querySelector(':target') || document.getElementById(location.hash.slice(1))
+            const paragraph = target && article?.contains(target) && visible(target)
+                ? target
+                : Array.from(article?.children || []).find(visible)
+            return { paragraph, top: paragraph?.getBoundingClientRect().top, scroll: window.scrollY }
         }
-        newEle.addEventListener('click', clickFn)
+        function restorePosition(position) {
+            if (position.paragraph) {
+                const delta = position.paragraph.getBoundingClientRect().top - position.top
+                window.scrollBy({ top: delta, behavior: 'instant' })
+            } else {
+                window.scrollTo({ top: position.scroll, behavior: 'instant' })
+            }
+        }
+        function setReadingLayout(enabled) {
+            body.classList.add('changing-read-mode')
+            if (stylesheet) stylesheet.media = enabled ? 'all' : 'not all'
+            body.classList.toggle('read-mode', enabled)
+            if (!enabled) body.style.removeProperty('--reading-space')
+            // Settle the new column width before restoring transitions and measuring the line.
+            void body.offsetHeight
+            body.classList.remove('changing-read-mode')
+        }
+        const original = readingPosition()
+        setReadingLayout(true)
+        const exit = document.createElement('button')
+        exit.type = 'button'
+        exit.className = 'icon-sign-out-alt exit-readmode'
+        exit.title = btf.uiText(GLOBAL_CONFIG.i18n.ui_exit_reading_mode || GLOBAL_CONFIG.i18n.close)
+        body.appendChild(exit)
+        exit.focus({ preventScroll: true })
+        if (original.paragraph && original.scroll > 0) {
+            // Removing the footer can leave too little room to align a footnote.
+            const paragraphTop = original.paragraph.getBoundingClientRect().top + window.scrollY
+            const missing = paragraphTop - original.top + innerHeight - document.documentElement.scrollHeight
+            if (missing > 0) body.style.setProperty('--reading-space', Math.ceil(missing) + 'px')
+            restorePosition(original)
+        }
+        const readingScroll = window.scrollY
+        function leave() {
+            const current = Math.abs(window.scrollY - readingScroll) > 1 ? readingPosition() : null
+            setReadingLayout(false)
+            exit.remove()
+            body.removeEventListener('keydown', onKey)
+            if (current) restorePosition(current)
+            else window.scrollTo({ top: original.scroll, behavior: 'instant' })
+            start?.focus({ preventScroll: true })
+        }
+        function onKey(event) {
+            if (event.key === 'Escape' && !event.defaultPrevented) leave()
+        }
+        body.addEventListener('keydown', onKey)
+        exit.addEventListener('click', leave)
     },
     showOrHideBtn: () => { // rightside 點擊設置 按鈕 展開
         document.getElementById('rightside-config-hide').classList.toggle('show')
@@ -508,20 +596,6 @@ var rightSideFn = {
             ? saveToLocal.set('aside-status', 'show', 2)
             : saveToLocal.set('aside-status', 'hide', 2)
         $htmlDom.toggle('hide-aside')
-    },
-    runMobileToc: item => {
-        const tocEle = document.getElementById("card-toc");
-        tocEle.style.transformOrigin = `right ${item.getBoundingClientRect().top + 17}px`;
-        tocEle.style.transition = "transform 0.3s ease-in-out";
-        tocEle.classList.toggle("open");
-        tocEle.addEventListener(
-            "transitionend",
-            () => {
-                tocEle.style.transition = "";
-                tocEle.style.transformOrigin = "";
-            },
-            { once: true }
-        );
     },
 }
 
@@ -545,16 +619,38 @@ var runJustifiedGallery = function (ele) {
 var addFancybox = function (ele) {
     const runFancybox = (ele) => {
         ele.each(function (i, o) {
-            if (!o.isConnected || o.closest('a')) return;
+            if (!o.isConnected || o.closest('a, button, .no-lightbox, .thread-card--listing')) return;
             const $this = $(o)
-            const lazyloadSrc = $this.attr('data-original') || $this.attr('src')
+            const lazyloadSrc = $this.attr('data-original') || $this.attr('src') || $this.find('img').attr('src')
+            if (!lazyloadSrc) return;
+            const thread = o.closest('[data-thread-id]')
+            const gallery = thread ? 'thread-' + thread.dataset.threadId : 'images'
             const dataCaption = ($this.attr('data-caption') || $this.attr('alt') || $this.find('img').attr('alt') || '') || ''
-            $this.wrap($('<a>').attr({href:lazyloadSrc, 'data-fancybox':'images', 'data-caption':dataCaption, class:'fancybox', 'data-srcset':lazyloadSrc}))
+            $this.wrap($('<a>').attr({href:lazyloadSrc, 'data-fancybox':gallery, 'data-caption':dataCaption, class:'fancybox', 'data-srcset':lazyloadSrc}))
 
         })
 
         $().fancybox({
             selector: '[data-fancybox]',
+            lang: GLOBAL_CONFIG.language.startsWith('zh') ? 'zh' : 'en',
+            i18n: {
+                zh: {
+                    CLOSE: '关闭', NEXT: '下一张', PREV: '上一张',
+                    ERROR: '图片加载失败，请稍后重试。',
+                    PLAY_START: '播放幻灯片', PLAY_STOP: '暂停幻灯片',
+                    FULL_SCREEN: '全屏', THUMBS: '缩略图', DOWNLOAD: '下载', SHARE: '分享', ZOOM: '缩放'
+                }
+            },
+            onInit(instance) {
+                // The reader can change Chinese script after the gallery was bound.
+                if (document.documentElement.lang !== 'zh-TW') return;
+                instance.$refs.container.find('button[title]').each(function () {
+                    this.title = btf.uiText(this.title);
+                });
+            },
+            caption() {
+                return btf.uiText($(this).attr('data-caption') || '');
+            },
             loop: true,
             transitionEffect: 'slide',
             protect: true,
@@ -574,7 +670,7 @@ var addFancybox = function (ele) {
 // 图片加载
 var jqLoadAndRun = () => {
     const $fancyboxEle = GLOBAL_CONFIG.lightbox === 'fancybox'
-        ? document.querySelectorAll('#article-container img:not(.no-lightbox), #article-container picture')
+        ? document.querySelectorAll(':is(#article-container, .thread-body, .post-content) :is(img:not(.no-lightbox), picture)')
         : []
     const fbLengthNoZero = $fancyboxEle.length > 0
     const $jgEle = document.querySelectorAll('#article-container .gallery')
@@ -650,13 +746,11 @@ var clickFnOfSubMenu = function () {
         })
     })
 
-// 表格溢出
+// Embedded widgets can add tables outside the rendered document.
 var addTableWrap = function () {
-    const $table = document.querySelectorAll('#article-container :not(.highlight) > table, #article-container > table')
-    if ($table.length) {
-        $table.forEach(item => {
-            btf.wrap(item, 'div', '', 'table-wrap')
-        })
+    for (const table of document.querySelectorAll('#article-container table')) {
+        if (table.closest('.highlight, .table-wrap')) continue
+        btf.wrap(table, 'div', '', 'table-wrap')
     }
 }
 
@@ -863,7 +957,7 @@ window.initBlogLazy = runOnce('initBlogLazy')(() => {
         setPostDateList()
     }
 
-    document.getElementById('rightside').addEventListener('click', function (e) {
+    document.getElementById('rightside')?.addEventListener('click', function (e) {
         const $target = e.target.id || e.target.parentNode.id
         switch ($target) {
             case 'go-up':
@@ -872,9 +966,6 @@ window.initBlogLazy = runOnce('initBlogLazy')(() => {
             case 'rightside-config':
                 rightSideFn.showOrHideBtn()
                 break
-            case "mobile-toc-button":
-                rightSideFn.runMobileToc(this);
-                break;
             case 'readmode':
                 rightSideFn.switchReadMode()
                 break

@@ -1,7 +1,7 @@
 import { Action } from './design/Controls';
 import { ErrorNotice } from './ErrorNotice';
 import { translationLocation } from '../../shared/translation';
-import type { Article, ContentLanguages, DocumentVersion } from '../../shared/types';
+import type { Article, ArticleSummary, ContentLanguages, DocumentVersion } from '../../shared/types';
 import { api, ApiError, errorMessage, session } from '../api';
 import { contentLabel } from '../content-model';
 import { documentOwner, saveContext } from '../save-preferences';
@@ -32,6 +32,8 @@ export default function DeleteContentDialog(props: Props) {
     [revision, setRevision] = useState<string | null>(null);
   const [allLanguages, setAllLanguages] = useState(false),
     [versions, setVersions] = useState<DocumentVersion[]>([]);
+  const [sources, setSources] = useState<ArticleSummary[]>([]);
+  const [hasAnotherLanguage, setHasAnotherLanguage] = useState(false);
   const path = props.path,
     expectedRevision = props.revision;
   const [threadOwner] = useState(() => saveContext.value.threadOwner);
@@ -39,18 +41,32 @@ export default function DeleteContentDialog(props: Props) {
   const [draftOwner] = useState(() => deletionIdentity && documentOwner(deletionIdentity));
   const title = props.title?.trim() || loadedTitle || t('未命名内容');
   const busy = loading || deleting;
+  const removesReferencedContent = sources.length > 0 && (allLanguages || !hasAnotherLanguage);
+  const cannotDelete = busy || blocked || !revision || removesReferencedContent || (allLanguages && !versions.length);
   async function load() {
     setLoading(true);
     setError('');
     setBlocked(false);
     props.onWorking?.(true);
     try {
-      const [document, languages] = await Promise.all([
+      const canHaveReferences = /^content\/(articles|collections|topics)\//.test(path);
+      const [document, languages, items] = await Promise.all([
         api<Article>(`/document?path=${encodeURIComponent(path)}`),
         api<ContentLanguages>('/content-languages'),
+        canHaveReferences ? api<ArticleSummary[]>('/content?refresh=1') : [],
       ]);
       if (!alive.current) return;
-      setLanguage(translationLocation(path, languages.defaultLanguage, languages).sourceLanguage);
+      const location = translationLocation(path, languages.defaultLanguage, languages);
+      setLanguage(location.sourceLanguage);
+      // The repository rechecks these associations under the write lock on deletion.
+      const target = items.find(item => item.path === path);
+      setHasAnotherLanguage(items.some(item => item.path !== path && item.translationKey === location.translationKey));
+      setSources(items.filter(item => {
+        if (item.translationKey === location.translationKey) return false;
+        if (target?.kind === 'topic' && target.id) return item.topics?.includes(target.id);
+        return item.references?.some(reference =>
+          reference.kind === 'internal' && `content/${reference.path}` === location.translationKey);
+      }));
       setLoadedTitle(contentLabel(document.body, document.metadata.title));
       // A caller's revision represents what the user edited. Never silently advance it.
       const initialRevision = expectedRevision === undefined ? document.revision : expectedRevision;
@@ -101,7 +117,7 @@ export default function DeleteContentDialog(props: Props) {
     props.onClose?.();
   }
   async function remove() {
-    if (busy || blocked || !revision || (allLanguages && !versions.length)) return;
+    if (cannotDelete || !revision) return;
     setDeleting(true);
     setError('');
     props.onWorking?.(true);
@@ -164,58 +180,77 @@ export default function DeleteContentDialog(props: Props) {
           remove();
         }}
       >
-        <h2 id={`${id}-title`} tabIndex={-1}>
-          {t('删除内容')}
-        </h2>
-        <p id={`${id}-target`} className="delete-content-target">
-          {title}
-        </p>
-        <label className="field delete-content-scope">
-          <span>{t('删除范围')}</span>
-          <select
-            value={allLanguages ? 'all' : 'current'}
-            disabled={busy || blocked}
-            onChange={(event) => void selectScope(event.currentTarget.value === 'all')}
-          >
-            <option value="current">{t('当前语言版本')}</option>
-            <option value="all">{t('全部语言版本')}</option>
-          </select>
-        </label>
-        <p id={`${id}-scope`}>
-          {t(
-            allLanguages
-              ? '删除以下所有语言的内容文件，图片等资源会保留。网站将在下次构建与部署后更新。'
-              : '只删除当前语言的内容文件，其他语言版本和图片等资源会保留。网站将在下次构建与部署后更新。',
-          )}
-        </p>
-        <dl className="delete-content-details">
-          {(allLanguages
-            ? versions
-            : [
-                {
-                  language: language,
-                  path,
-                },
-              ]
-          ).map((version) => (
-            <Fragment key={version.path}>
-              <dt>{languageName(version.language) || t('正在读取…')}</dt>
-              <dd className="delete-content-path">{version.path}</dd>
-            </Fragment>
-          ))}
-        </dl>
-        {props.unsaved ? (
-          <p className="notice">{t('当前编辑器有未保存的更改，删除后这些更改和本地草稿备份也会丢弃。')}</p>
-        ) : null}
-        {loading ? (
-          <p role="status" className="muted">
-            {t('正在检查内容版本…')}
+        <div className="delete-content-body">
+          <h2 id={`${id}-title`} tabIndex={-1}>
+            {t('删除内容')}
+          </h2>
+          <p id={`${id}-target`} className="delete-content-target">
+            {title}
           </p>
-        ) : null}
-        {error ? <ErrorNotice source="DeleteContentDialog" message={error} /> : null}
-        {blocked && revision ? (
-          <p className="muted small">{t('请关闭此窗口，检查内容或解除引用后再试。')}</p>
-        ) : null}
+          <label className="field delete-content-scope">
+            <span>{t('删除范围')}</span>
+            <select
+              value={allLanguages ? 'all' : 'current'}
+              disabled={busy || blocked}
+              onChange={(event) => void selectScope(event.currentTarget.value === 'all')}
+            >
+              <option value="current">{t('当前语言版本')}</option>
+              <option value="all">{t('全部语言版本')}</option>
+            </select>
+          </label>
+          {sources.length > 0 && (
+            <div className="delete-content-usage" role="status">
+              <strong>{t('有 {count} 条内容引用或关联了它', { count: sources.length })}</strong>
+              <p>{t(removesReferencedContent
+                ? '删除最后一个语言版本前，请先解除以下关联。'
+                : '只删除当前语言后，读者可能看到其他语言版本，或看不到对应的引用或话题。')}</p>
+              <ul>
+                {sources.map(source => (
+                  <li key={source.path}>
+                    {source.title} {source.lang && languageName(source.lang)}
+                    <div className="delete-content-path">{source.path}</div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p id={`${id}-scope`}>
+            {t(
+              allLanguages
+                ? '删除以下所有语言的内容文件，图片等资源会保留。网站将在下次构建与部署后更新。'
+                : '只删除当前语言的内容文件，其他语言版本和图片等资源会保留。网站将在下次构建与部署后更新。',
+            )}
+            {' '}{t('删除后无法在这里撤销。如需副本，请先取消并在「使用指南 → 预览与备份」导出文稿。恢复时可在那里试读备份，复制正文并按原属性重建草稿。')}
+          </p>
+          <dl className="delete-content-details">
+            {(allLanguages
+              ? versions
+              : [
+                  {
+                    language: language,
+                    path,
+                  },
+                ]
+            ).map((version) => (
+              <Fragment key={version.path}>
+                <dt>{languageName(version.language) || t('正在读取…')}</dt>
+                <dd className="delete-content-path">{version.path}</dd>
+              </Fragment>
+            ))}
+          </dl>
+          {props.unsaved ? (
+            <p className="notice">{t('当前编辑器有未保存的更改，删除后这些更改和本地草稿备份也会丢弃。')}</p>
+          ) : null}
+          {loading ? (
+            <p role="status" className="muted">
+              {t('正在检查内容版本…')}
+            </p>
+          ) : null}
+          {error ? <ErrorNotice source="DeleteContentDialog" message={error} /> : null}
+          {blocked && revision ? (
+            <p className="muted small">{t('请关闭此窗口，检查内容或解除引用后再试。')}</p>
+          ) : null}
+        </div>
         <div className="delete-content-actions">
           <Action
             type="button"
@@ -229,7 +264,7 @@ export default function DeleteContentDialog(props: Props) {
           </Action>
           <Action tone="danger"
             type="submit"
-            disabled={busy || blocked || !revision || (allLanguages && !versions.length)}
+            disabled={cannotDelete}
             className="delete-content-confirm"
           >
             {t(deleting ? '正在删除…' : allLanguages ? '确认删除全部语言' : '确认删除当前语言')}

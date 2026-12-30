@@ -12,7 +12,7 @@
       menu.querySelector('summary')?.focus();
     });
   });
-  let shellLanguage = document.documentElement.lang;
+  let shellLanguage = document.getElementById('body-wrap')?.dataset.language || document.documentElement.lang;
   document.addEventListener('pjax:complete', () => {
     const nextLanguage = document.getElementById('body-wrap')?.dataset.language;
     if (!nextLanguage) return;
@@ -20,7 +20,7 @@
       window.location.reload();
       return;
     }
-    document.documentElement.lang = nextLanguage;
+    document.documentElement.lang = document.body.dataset.displayLanguage || nextLanguage;
     shellLanguage = nextLanguage;
   });
 })();

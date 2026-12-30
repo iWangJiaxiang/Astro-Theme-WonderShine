@@ -1,12 +1,12 @@
 import { useEffect, useId, useState } from 'react';
-import { equipmentImageDirectory, mediaChanged, isSafeMediaPath, type MediaItem, type MediaMode } from '../../shared/media';
+import { equipmentImageDirectory, mediaChanged, type MediaItem, type MediaMode } from '../../shared/media';
 import type { MediaReview } from '../../shared/publication';
 import { api, apiTransportGeneration, errorMessage, identityEpoch } from '../api';
 import { useTranslation, type Message } from '../i18n';
 import { invalidateMediaListing, loadMedia } from '../media-store';
 import { Action } from './design/Controls';
 import { ErrorNotice } from './ErrorNotice';
-import { uploadDestinations } from './MediaUpload';
+import { mediaFolderError, uploadDestinations } from './MediaUpload';
 import Modal from './Modal';
 import SelectionField from './SelectionField';
 
@@ -16,6 +16,7 @@ type Props = {
   documentPath: string;
   current: boolean;
   copyDirectory?: string;
+  organizeOnly?: boolean;
   onClose(): void;
   onComplete(item?: MediaItem): void;
 };
@@ -40,8 +41,8 @@ export default function PhotoManager(props: Props) {
   const deleting = action === 'delete';
   const inUse = action !== 'copy' && (props.current || !!review?.references.length);
   const customRoot = equipment ? equipmentImageDirectory : 'public';
-  const invalidCustom = folder === 'custom' && (!isSafeMediaPath(target) || !target.startsWith(customRoot + '/'));
-  const invalid = !deleting && (invalidCustom || (action === 'move' && target === directory));
+  const folderError = folder === 'custom' ? mediaFolderError(target, customRoot, t) : '';
+  const invalid = !deleting && (Boolean(folderError) || (action === 'move' && target === directory));
   function current() {
     return owner === identityEpoch.value && transport === apiTransportGeneration.value;
   }
@@ -85,7 +86,7 @@ export default function PhotoManager(props: Props) {
         action, directory: target, review,
       });
       if (!current()) return;
-      invalidateMediaListing();
+      invalidateMediaListing(action === 'copy' ? undefined : new Set([path]));
       await loadMedia(true);
       if (!current()) return;
       if (result.refreshRequired) {
@@ -113,7 +114,7 @@ export default function PhotoManager(props: Props) {
             options={[
               { value: 'move', label: t('移动') },
               { value: 'copy', label: t('复制') },
-              { value: 'delete', label: t('删除') },
+              ...(props.organizeOnly ? [] : [{ value: 'delete', label: t('删除') }]),
             ]}
             onChange={value => { setAction(String(value)); setProblem(''); }} />}
           {inUse ? <p>{t('图片正在使用，可以复制到其他位置。')}</p> : deleting ? (
@@ -127,17 +128,28 @@ export default function PhotoManager(props: Props) {
                 options={folders} disabled={busy} onChange={value => setFolder(String(value))} />
             </div>}
             {folder === 'custom' && <label className="field">
-              {t('目录路径')} {customRoot}/
-              <input aria-invalid={invalidCustom} value={custom} disabled={busy} spellCheck={false} autoCapitalize="none"
+              {t('目录路径')}
+              <input aria-invalid={Boolean(folderError)} value={custom} disabled={busy} spellCheck={false} autoCapitalize="none"
+                placeholder={customRoot + '/photos'}
                 onChange={event => setCustom(event.currentTarget.value)} />
+              <small className="muted" role="status">{folderError || t('保存图片时会自动创建目录。')}</small>
             </label>}
             <p className="muted">{t(action === 'move'
               ? '请选择其他目录。移动后旧链接将失效，同名文件会自动编号。'
               : '保留原图，同名文件会自动编号。')}</p>
           </>}
-          <p className="muted">{t(review.localOnly
+          {props.organizeOnly && !inUse && review.references.length > 0 && (
+            <p>{t('图片正在使用，可以复制到其他位置。')}</p>
+          )}
+          {props.organizeOnly ? (
+            <p className="muted">
+              {t(review.localOnly ? '确认后立即写入工作区。' : '确认后直接提交到远端。')}
+            </p>
+          ) : <p className="muted">{t(review.localOnly && deleting
+            ? '只删除工作区中的文件。原图会单独备份，找回方法见「使用指南」的备份页。'
+            : review.localOnly
             ? '更改会立即写入工作区，取消选图不会撤销。'
-            : '更改会直接提交到远端，取消选图不会撤销。')}</p>
+            : '更改会直接提交到远端，取消选图不会撤销。')}</p>}
         </>}
         {problem && <ErrorNotice source="PhotoManager" message={problem} />}
         <div className="row prompt-actions">

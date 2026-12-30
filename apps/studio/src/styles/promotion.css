@@ -19,12 +19,7 @@
   content: attr(data-label);
 }
 .promotion-stack .shortlink-back { width: fit-content; }
-.promotion-stack .shortlink-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
+.promotion-stack .shortlink-title { overflow-wrap: anywhere; }
 .promotion-stack > section.promotion-options { padding-top: 0; border-top: 0; }
 .promotion-item h4 { margin: 4px 0 0; font-size: 15px; }
 .promotion-stack .channel-shortcut { justify-self: start; }
@@ -71,6 +66,15 @@
   overflow: hidden;
 }
 .promotion-qr { display: block; width: min(100%, 300px); margin: auto; }
+.promotion-stack .qr-download {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font-weight: 600;
+}
+.promotion-stack .qr-address { display: grid; gap: 6px; min-width: 0; }
+.promotion-stack .qr-target { overflow-wrap: anywhere; user-select: text; }
 .shared-modal .modal.promotion-stack { padding: 22px; display: grid; }
 .promotion-item .ws-row :is(strong, small) { overflow-wrap: anywhere; white-space: normal; }
 .promotion-item .ws-row strong {

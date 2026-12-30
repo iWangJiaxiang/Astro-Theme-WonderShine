@@ -192,6 +192,20 @@
   .thread-composer .composer-recovery > .text-button { flex: 0 0 auto; }
 }
 
+.composer-selected-terms { display: none; }
+
+/* Keep names visible when the toolbar switches to icons and counts. */
+@media (max-width: 600px) {
+  .thread-composer .composer-selected-terms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 6px 14px 0;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* Reserve one touch target per tool and keep the main action at the trailing edge. */
 @media (max-width: 600px) {
   .thread-composer .composer-tools {
@@ -272,6 +286,18 @@
 }
 @media (max-width: 600px) {
   .thread-composer .composer-tools:not(:has(.composer-send)) {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) var(--studio-touch-target, 44px);
+    grid-template-columns: repeat(3, minmax(var(--studio-touch-target, 44px), 1fr)) minmax(0, 100px);
+  }
+  .thread-composer .composer-tools:not(:has(.composer-send)) .composer-more .tool-label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    overflow: visible;
+    white-space: normal;
+    line-height: 1.35;
+  }
+  .thread-composer .composer-tools:not(:has(.composer-send)) .composer-more svg {
+    display: none;
   }
 }

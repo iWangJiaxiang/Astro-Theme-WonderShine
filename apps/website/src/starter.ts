@@ -50,7 +50,13 @@ const template = import.meta.glob<string>([
   exhaustive: true, // Include .gitignore.
 });
 
-export function downloadStarter(name: string, repository: string, drafts?: Drafts) {
+export function downloadStarter(
+  name: string,
+  repository: string,
+  drafts?: Drafts,
+  language: 'en' | 'zh-CN' = 'en',
+  imagePaths: string[] = [],
+) {
   const files: Record<string, string> = {};
   for (const [path, contents] of Object.entries(template)) {
     files[path.slice(2)] = contents;
@@ -83,18 +89,31 @@ export function downloadStarter(name: string, repository: string, drafts?: Draft
     '',
   ];
   if (drafts) {
-    const additions = draftFiles(drafts);
+    const additions = draftFiles(drafts, language);
     Object.assign(files, additions);
     guide.push(
       '## 试写草稿',
       '',
       ...Object.keys(additions).map(path => '- ' + path),
       '',
-      '试写的文章和动态使用博客的默认语言。预览页只显示公开内容，准备发布时请核对两份文件的 `date`，再将 `draft` 改为 `false`。',
+      language === 'zh-CN' ? '在 Studio 选择「简体中文」查看试写草稿。动态引用中的 `index.md` 表示文章的所有语言版本，请保留这个文件名。' :
+        '在 Studio 选择「英语」查看试写草稿。',
+      '每次下载都会生成新编号。同一篇稿件要加译文，请在 Studio 打开原稿，点「添加语言」，再点「创建译文」。文章和动态分别操作。',
+      '预览页只显示公开内容，准备发布时请核对两份文件的 `date`，再将 `draft` 改为 `false`。',
       '',
       '如果更改了文章目录，请同步修改动态中的 `extra.references[].path`，以免引用失效。',
       '',
     );
+    if (imagePaths.length) {
+      guide.push(
+        '### 待补的本地图片',
+        '',
+        '试写只保存图片路径。发布前请在 Studio 的文章或动态中重新插入图片，或将图片放到对应路径。相对路径从各自的草稿目录算起。',
+        '',
+        ...imagePaths.map(path => '    ' + path.replace(/[\r\n]/g, ' ')),
+        '',
+      );
+    }
   }
   guide.push(
     '## 发布博客',
@@ -110,5 +129,8 @@ export function downloadStarter(name: string, repository: string, drafts?: Draft
     '',
   );
   files['README.md'] = guide.join('\n');
-  downloadArchive('my-blog.zip', files);
+  let filename = 'my-blog-template.zip';
+  if (drafts) filename = language === 'zh-CN' ? 'my-blog-zh-CN.zip' : 'my-blog.zip';
+  downloadArchive(filename, files);
+  return filename;
 }

@@ -1,14 +1,22 @@
 import {createProvider, searchMatches, SearchSession, type SearchConfig, type SearchPage} from '../components/search/provider';
 
 type SearchWindow = Window & {
-  GLOBAL_CONFIG?: {search?: SearchConfig};
+  btf?: {
+    uiText(text: string): string;
+    toSimplified?(text: string): string;
+    toTraditional?(text: string): string;
+  };
+  GLOBAL_CONFIG?: {search?: SearchConfig; translate?: {defaultEncoding?: number}};
   wjx?: {shiftShortcut?: (event: KeyboardEvent) => string | undefined};
   selectTextNow?: string;
   rm?: {hideRightMenu?: () => void};
 };
 const host = window as SearchWindow;
+const displayText = (text: string) => host.btf?.uiText?.(text) ?? text;
 let dispose: (() => void) | undefined;
 let initializedDialog: HTMLDialogElement | null = null;
+// Keep just the last results the reader left, in memory for this tab.
+let lastResults: {from: string; query: string; page: number; scrollTop: number} | undefined;
 document.addEventListener('astro:before-swap', () => {dispose?.(); dispose = undefined; initializedDialog = null;});
 document.addEventListener('astro:page-load', () => {
   const dialog = document.querySelector<HTMLDialogElement>('#site-search');
@@ -24,11 +32,13 @@ function initSearch(dialog: HTMLDialogElement) {
   const input = get<HTMLInputElement>('#search-query');
   const form = get<HTMLFormElement>('.search-form');
   const feedback = get('.search-feedback'), results = get<HTMLOListElement>('#search-results');
+  const resultPanel = get('.search-body');
   const title = get('.search-state-title'), detail = get('.search-state-detail'), status = get('.search-status');
   const retry = get<HTMLButtonElement>('.search-retry'), clear = get<HTMLButtonElement>('.search-clear'), browse = get<HTMLAnchorElement>('.search-browse');
   const pager = get('.search-pager'), previous = get<HTMLButtonElement>('.search-prev'), next = get<HTMLButtonElement>('.search-next');
   const labels = JSON.parse(dialog.dataset.labels || '{}') as Record<string, string>;
-  const label = (key: string, values: Record<string, string | number> = {}) => (labels[key] || key).replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match));
+  const label = (key: string, values: Record<string, string | number> = {}) =>
+    displayText(labels[key] || key).replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match));
   const session = new SearchSession(createProvider(host.GLOBAL_CONFIG?.search || {engine:''}, dialog.dataset.siteUrl || location.origin));
   let timer: ReturnType<typeof setTimeout> | undefined, query = '', page = 0, opener: HTMLElement | null = null, oldOverflow = '';
   let composing = false;
@@ -39,7 +49,7 @@ function initSearch(dialog: HTMLDialogElement) {
     feedback.hidden = value === 'initial' || value === 'results';
     retry.hidden = browse.hidden = value !== 'error'; pager.hidden = true;
     results.replaceChildren();
-    dialog.querySelector('.search-body')!.scrollTop = 0;
+    resultPanel.scrollTop = 0;
     clear.hidden = !input.value;
     get('.search-key-hint').hidden = value !== 'results';
     const key = {initial:'search_ready',loading:'loading',results:'search_matches',empty:'search_no_results',error:'search_error'}[value];
@@ -48,9 +58,9 @@ function initSearch(dialog: HTMLDialogElement) {
     get('.search-state-icon').textContent = value === 'error' ? '!' : '⌕';
   }
   // Never interpret search index strings as HTML, including highlighted fragments.
-  function highlighted(element: HTMLElement, content: string) {
+  function highlighted(element: HTMLElement, content: string, phrase: string) {
     let offset = 0;
-    for (const match of searchMatches(content, query)) {
+    for (const match of searchMatches(content, phrase)) {
       element.append(document.createTextNode(content.slice(offset, match.index)));
       const mark = document.createElement('mark');
       mark.textContent = match[0];
@@ -59,14 +69,32 @@ function initSearch(dialog: HTMLDialogElement) {
     }
     element.append(document.createTextNode(content.slice(offset)));
   }
-  function render(response: SearchPage) {
+  // Markdown indexes can include literal paths and code. Keep them identical
+  // to the article, including when the rest of the page changes script.
+  function renderExcerpt(element: HTMLElement, text: string, matchedQuery: string) {
+    let offset = 0;
+    for (const match of text.matchAll(/`([^`]+)`/g)) {
+      highlighted(element, displayText(text.slice(offset, match.index)), displayText(matchedQuery));
+      const code = document.createElement('code');
+      highlighted(code, match[1], matchedQuery);
+      element.append(code);
+      offset = match.index + match[0].length;
+    }
+    highlighted(element, displayText(text.slice(offset)), displayText(matchedQuery));
+  }
+  function render(response: SearchPage, matchedQuery: string) {
     state(response.items.length ? 'results' : 'empty');
+    const phrase = displayText(matchedQuery);
     for (const item of response.items) {
       const li = document.createElement('li'), link = document.createElement('a');
       link.className = 'search-result'; link.href = item.url;
       for (const [kind, content] of [['title',item.title], ['section',item.section], ['excerpt',item.excerpt]]) {
         if (!content) continue;
-        const span = document.createElement('span'); span.className = `search-result-${kind}`; highlighted(span, content); link.append(span);
+        const span = document.createElement('span');
+        span.className = `search-result-${kind}`;
+        if (kind === 'excerpt') renderExcerpt(span, content, matchedQuery);
+        else highlighted(span, displayText(content), phrase);
+        link.append(span);
       }
       li.append(link); results.append(li);
     }
@@ -74,15 +102,31 @@ function initSearch(dialog: HTMLDialogElement) {
     pager.hidden = response.pages <= 1;
     previous.disabled = page === 0; next.disabled = page + 1 >= response.pages;
     get('.search-page').textContent = label('search_page', {current:page + 1,total:response.pages});
+    if (lastResults?.from === location.href && lastResults.query === input.value && lastResults.page === page) {
+      resultPanel.scrollTop = lastResults.scrollTop;
+      lastResults = undefined;
+    }
   }
   async function search(targetPage = 0) {
     cancel(); query = input.value.trim(); page = targetPage;
     if (!query) { state('initial'); return; }
     state('loading');
     try {
-      const response = await session.run(query, page);
+      // Keep literal matches first. Pasted titles may use a different script
+      // from the original text in the index, regardless of the display setting.
+      let matchedQuery = query;
+      let response = await session.run(matchedQuery, page);
+      if (response && !response.total && dialog.open && document.documentElement.lang.startsWith('zh')) {
+        const originalScript = host.GLOBAL_CONFIG?.translate?.defaultEncoding === 1
+          ? host.btf?.toTraditional?.(matchedQuery)
+          : host.btf?.toSimplified?.(matchedQuery);
+        if (originalScript && originalScript !== matchedQuery) {
+          matchedQuery = originalScript;
+          response = await session.run(matchedQuery, page);
+        }
+      }
       if (response && dialog.open) {
-        render(response);
+        render(response, matchedQuery);
         return response;
       }
     } catch {
@@ -90,6 +134,7 @@ function initSearch(dialog: HTMLDialogElement) {
     }
   }
   function changed() {
+    lastResults = undefined;
     cancel(); query = input.value.trim(); page = 0;
     if (!query) { state('initial'); return; }
     state('loading');
@@ -106,9 +151,18 @@ function initSearch(dialog: HTMLDialogElement) {
     if (dialog.open) return;
     showDialog();
     if (selected) { input.value = selected.slice(0,512); void search(); }
-    else if (input.value.trim()) { void search(); }
+    else if (input.value.trim()) { void search(page); }
+    else if (lastResults?.from === location.href) {
+      input.value = lastResults.query;
+      void search(lastResults.page);
+    }
     else state('initial');
   }
+  results.addEventListener('click', event => {
+    if (event.target instanceof Element && event.target.closest('.search-result')) {
+      lastResults = {from: location.href, query: input.value, page, scrollTop: resultPanel.scrollTop};
+    }
+  });
   document.querySelector('#search-button > .search')?.addEventListener('click', () => open());
   document.querySelector('#menu-search')?.addEventListener('click', () => { const selection = host.selectTextNow || window.getSelection()?.toString() || ''; host.rm?.hideRightMenu?.(); open(selection); });
   get('.search-dismiss').addEventListener('click', () => dialog.close());

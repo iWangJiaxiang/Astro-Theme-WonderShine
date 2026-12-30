@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ChangeEvent } from 'react';
+import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { DropdownMenu } from 'radix-ui';
 import { IconButton } from '@radix-ui/themes';
 import { Glass } from '../glass/glass';
@@ -19,6 +19,7 @@ type ImageProps = {
 };
 
 type ToolbarProps = ImageProps & {
+  siteLink?: ReactNode;
   mode: WritingMode;
   onModeChange(mode: WritingMode): void;
   count: number;
@@ -41,7 +42,7 @@ export function ImageAction({ mode, compact, keyboard, busy, attachPhotos, onIma
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const canCapture = navigator.maxTouchPoints > 0 || window.matchMedia('(any-pointer: coarse)').matches;
   // Thread attachments are independent of the Markdown insertion cursor.
-  const canInsert = mode === 'source';
+  const canInsert = mode !== 'preview';
   const disabled = busy || (!canInsert && !attachPhotos);
 
   function selectFiles(event: ChangeEvent<HTMLInputElement>) {
@@ -158,7 +159,10 @@ export function WritingToolbar(props: ToolbarProps) {
       {!compact && (
         <ImageAction mode={mode} busy={props.busy} attachPhotos={props.attachPhotos} onImage={props.onImage} />
       )}
-      <span className="muted small">{t('{count} 字符', { count: props.count })}</span>
+      {props.siteLink}
+      <span className="muted small" title={t('按 Markdown 源文统计，不含空白字符。')}>
+        {t('{count} 字符', { count: props.count })}
+      </span>
     </div>
   );
 }
@@ -286,7 +290,7 @@ type PublishFieldsProps = {
   date: Json | undefined;
   disabled: boolean;
   comments: boolean;
-  commentsDisabled?: boolean;
+  commentHint?: string;
   translated: boolean;
   onTitle(value: string): void;
   onDate(value: Json): void;
@@ -318,7 +322,7 @@ export function ThreadPublishFields(props: PublishFieldsProps) {
           className="thread-property-toggle"
           label={t('允许评论')}
           checked={props.comments}
-          hint={props.commentsDisabled ? t('当前语言未启用评论') : undefined}
+          hint={props.commentHint}
           onChange={props.onComments}
         />
         <SwitchField

@@ -30,7 +30,10 @@ export function* searchMatches(content: string, query: string) {
 }
 
 export function excerpt(value: string, query: string, limit = 180): string {
-  const content = value.replace(/\s+/g, ' ').trim();
+  const content = value
+    .replace(/^ {0,3}#{1,6}[ \t]+/gm, '')
+    .replace(/^ {0,3}```[^\n]*\n([\s\S]*?)^ {0,3}```[ \t]*$/gm, '`$1`')
+    .replace(/\s+/g, ' ').trim();
   const match = searchMatches(content, query).next().value?.index ?? -1;
   const start = match > 60 ? match - 50 : 0;
   return `${start ? '…' : ''}${content.slice(start, start + limit)}${content.length > start + limit ? '…' : ''}`;
@@ -48,7 +51,12 @@ export function normalizePage(payload: unknown, engine: string, query: string, p
     const title = text(hit.title) || level(2) || level(1) || level(0) || excerpt(text(hit.content), '', 80);
     if (!title) continue;
     seen.add(url);
-    items.push({url, title, section: [level(3),level(4),level(5)].filter(Boolean).join(' › '), excerpt: excerpt(text(hit.content) || text(hit.description), query)});
+    const summary = excerpt(text(hit.content) || text(hit.description), query);
+    items.push({
+      url, title,
+      section: [level(3), level(4), level(5)].filter(Boolean).join(' › '),
+      excerpt: summary === title ? '' : summary,
+    });
   }
   return { items, page, pages: count(engine === 'algolia' ? data.nbPages : data.totalPages), total: count(engine === 'algolia' ? data.nbHits : data.totalHits) };
 }

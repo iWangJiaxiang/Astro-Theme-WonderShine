@@ -64,11 +64,6 @@
   font-size: 20px;
   color: inherit;
 }
-#sidebar-menus .drawer-heading .drawer-display {
-  padding: 0 8px;
-  font-size: 13px;
-  color: var(--wjx-theme);
-}
 @media (hover: hover) {
   #sidebar-menus .drawer-heading button:hover { background: var(--wjx-theme-op); }
 }
@@ -80,19 +75,11 @@
   border-radius: 6px;
   object-fit: cover;
 }
-#sidebar-menus .drawer-links {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  padding: 12px 14px;
-  flex: none;
-}
 #sidebar-menus .drawer-links :is(.drawer-group, .drawer-link) {
   background: var(--wjx-card-bg);
   border-radius: 10px;
 }
-#sidebar-menus .drawer-group > summary,
-#sidebar-menus .drawer-link {
+#sidebar-menus .drawer-group > summary {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -106,35 +93,14 @@
   list-style: none;
 }
 #sidebar-menus summary::before,#sidebar-menus summary::after,#sidebar-menus summary::-webkit-details-marker { display:none; }
-#sidebar-menus .drawer-links i {
-  flex: 0 0 20px;
-  text-align: center;
-  font-size: 16px;
-  color: var(--wjx-theme);
-}
 #sidebar-menus .drawer-chevron { margin-left:auto; font-size:23px; color:var(--wjx-secondtext); transition:transform .15s; }
 #sidebar-menus details[open] > summary .drawer-chevron { transform:rotate(90deg); }
-#sidebar-menus .drawer-children { padding: 0 8px 4px 36px; }
-#sidebar-menus .drawer-children a {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px;
-  border-radius: 8px;
-  color: var(--wjx-secondtext);
-  font-size: 14px;
-  line-height: 22px;
-}
-#sidebar-menus .drawer-link:hover,#sidebar-menus .drawer-group > summary:hover,#sidebar-menus .drawer-children a:hover { background:var(--wjx-theme-op); color:var(--wjx-theme); border-radius:8px; }
 #sidebar-menus .drawer-tools {
-  margin: 0 16px;
-  padding: 12px 0;
-  border-block: var(--style-border-always);
+  margin: 0 14px;
+  padding: 12px 0 0;
 }
-#sidebar-menus .drawer-tools p { margin:0 0 12px; font-size:14px; }
 #sidebar-menus .theme-options { display:flex; border:var(--style-border-always); border-radius:9px; overflow:hidden; }
-#sidebar-menus .theme-options button { flex:1; min-height:40px; padding:6px 3px; background:none; border:0; color:inherit; font-size:12px; cursor:pointer; }
+#sidebar-menus .theme-options button { flex:1; min-height:44px; padding:6px 3px; background:none; border:0; color:inherit; font-size:12px; cursor:pointer; }
 #sidebar-menus .theme-options button[aria-pressed=true] { background:var(--wjx-theme); color:var(--wjx-card-bg); }
 #sidebar-menus .drawer-random { display:flex; align-items:center; gap:14px; padding:18px 24px; background:none; color:inherit; border:0; font-size:15px; cursor:pointer; }
 #sidebar-menus .drawer-random span { margin-left:auto; }
@@ -159,6 +125,7 @@
   #nav:where(:not([data-home-nav])) #nav-right { position:static; display:flex; justify-self:end; gap:2px; margin:0; padding:0; }
   #nav:where(:not([data-home-nav])) #randomPost_button,#nav:where(:not([data-home-nav])) #darkmode_button,#nav:where(:not([data-home-nav])) #travellings_button,#nav:where(:not([data-home-nav])) #page-name-mask,#nav:where(:not([data-home-nav])) #nav-totop,#nav:where(:not([data-home-nav])) #toggle-menu { display:none!important; }
 }
+#nav #site-name span { font-family: var(--site-font-family, system-ui, "Hiragino Sans GB", "Microsoft YaHei", sans-serif); }
 @media (max-width:1023px) {
   #page-header #nav:where(:not([data-home-nav])) { height:60px; background:var(--wjx-card-bg)!important; }
   #nav:where(:not([data-home-nav])) #nav-group { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; }
@@ -270,6 +237,7 @@
 }
 
 #sidebar-menus .drawer-sections {
+  flex: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -298,7 +266,7 @@
   flex-basis: 100%;
 }
 #sidebar-menus .drawer-sections .menus_item_child:not(:first-child) { margin-top: 6px; }
-#sidebar-menus .drawer-sections :is(.drawer-destination, .site-page) {
+#sidebar-menus .drawer-sections :is(.drawer-destination, .drawer-link, .site-page) {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -328,7 +296,7 @@
   font-size: 13px;
 }
 #sidebar-menus .drawer-tags sup { margin-left: 4px; color: var(--wjx-secondtext); }
-#sidebar-menus .drawer-sections a:is(:hover, :focus-visible, :active) {
+#sidebar-menus .drawer-sections :is(a, summary):is(:hover, :focus-visible, :active) {
   color: var(--wjx-theme);
   background: var(--wjx-theme-op);
 }
@@ -357,7 +325,8 @@
   #nav[data-home-nav] #site-name {
     display: block;
     min-width: 0;
-    padding-left: 0;
+    font-size: clamp(16px, 5vw, 20px);
+    padding-inline: 0;
     overflow: hidden;
     line-height: 35px;
     text-overflow: ellipsis;

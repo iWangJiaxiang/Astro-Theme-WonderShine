@@ -116,23 +116,31 @@ function compressPng(bytes: Uint8Array, quality?: number) {
 }
 
 // Reject progressive, multi-picture and oversized JPEGs before allocating component planes.
-function checkBaseline(bytes: Uint8Array) {
+export function checkBaseline(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes.at(-2) !== 255 || bytes.at(-1) !== 217) throw unsupported();
+  if (bytes.at(-2) !== 255 || bytes.at(-1) !== 217) {
+    throw new StudioError(400, 'JPEG 文件结尾异常，可能有附加数据。原图已保留，请重新导出为单张基线 JPEG。');
+  }
   let frame = false;
   for (let offset = 2; offset + 4 < bytes.length;) {
     if (bytes[offset] !== 255) throw unsupported();
     const marker = bytes[offset + 1];
     const size = view.getUint16(offset + 2);
     if (size < 2 || offset + 2 + size > bytes.length) throw unsupported();
-    if (marker === 0xe2 && view.getUint32(offset + 4) === 0x4d504600) throw unsupported(); // MPF
+    if (marker === 0xe2 && size >= 6 && view.getUint32(offset + 4) === 0x4d504600) throw unsupported(); // MPF
+    if (marker === 0xc2) throw new StudioError(400, '不支持渐进式 JPEG。原图已保留，请导出为基线 JPEG。');
     if (marker === 0xda && frame) return;
     if (marker === 0xc0) {
+      if (size < 8) throw unsupported();
       const pixels = view.getUint16(offset + 5) * view.getUint16(offset + 7);
+      if (pixels > 16_000_000) throw new StudioError(400, 'JPEG 超过 1600 万像素。原图已保留，请缩小尺寸后重试。');
       const channels = bytes[offset + 9];
-      if (frame || !pixels || pixels > 16_000_000 || ![1, 3].includes(channels) ||
+      if (frame || !pixels || ![1, 3].includes(channels) ||
           size !== 8 + 3 * channels || bytes[offset + 4] !== 8) throw unsupported();
       frame = true;
+    } else if (marker === 0xdd) {
+      // A restart interval is valid in a baseline scan. The codec handles its markers.
+      if (size !== 4) throw unsupported();
     } else if (marker !== 0xdb && marker !== 0xc4 && marker !== 0xfe && (marker < 0xe0 || marker > 0xef)) {
       throw unsupported();
     }
@@ -141,31 +149,44 @@ function checkBaseline(bytes: Uint8Array) {
   throw unsupported();
 }
 
+async function compressJpeg(bytes: Uint8Array, quality?: number) {
+  const { optimize, decodeComponents } = await import('@threenative/jspeg');
+  // Trellis trades detail for fewer bits as lambda increases.
+  const result = quality === undefined
+    ? optimize(bytes, { strip: false })
+    : optimize(bytes, { strip: false, trellis: true, lambda: 2 ** (1 + (100 - quality) / 10) });
+  if (result.length >= bytes.length) return bytes;
+  const before = decodeComponents(bytes);
+  const after = decodeComponents(result);
+  if (before.width !== after.width || before.height !== after.height ||
+      before.orientation !== after.orientation || before.components.length !== after.components.length) throw unsupported();
+  if (quality === undefined) {
+    for (const [index, plane] of before.components.entries()) {
+      const output = after.components[index];
+      if (output.length !== plane.length || plane.some((sample, position) => sample !== output[position])) throw unsupported();
+    }
+  }
+  return result;
+}
+
 export async function compressPhoto(bytes: Uint8Array, mime: string, quality?: number) {
   if (quality !== undefined && (!Number.isInteger(quality) || quality < 1 || quality > 100)) {
     throw new StudioError(400, '画质必须是 1 到 100 之间的整数');
   }
   try {
-    if (mime === 'image/png') return compressPng(bytes, quality);
+    if (mime === 'image/png') return { data: compressPng(bytes, quality), losslessFallback: false };
     if (mime !== 'image/jpeg') throw unsupported();
     checkBaseline(bytes);
-    const { optimize, decodeComponents } = await import('@threenative/jspeg');
-    // Trellis trades detail for fewer bits as lambda increases.
-    const result = quality === undefined
-      ? optimize(bytes, { strip: false })
-      : optimize(bytes, { strip: false, trellis: true, lambda: 2 ** (1 + (100 - quality) / 10) });
-    if (result.length >= bytes.length) return bytes;
-    const before = decodeComponents(bytes);
-    const after = decodeComponents(result);
-    if (before.width !== after.width || before.height !== after.height ||
-        before.orientation !== after.orientation || before.components.length !== after.components.length) throw unsupported();
-    if (quality !== undefined) return result;
-    for (const [index, plane] of before.components.entries()) {
-      const output = after.components[index];
-      if (output.length !== plane.length || plane.some((sample, position) => sample !== output[position])) throw unsupported();
+    try {
+      return { data: await compressJpeg(bytes, quality), losslessFallback: false };
+    } catch (error) {
+      if (quality === undefined) throw error;
+      // A valid source can produce an unreadable trellis output. Retry from the
+      // original and require identical decoded samples before replacing it.
+      return { data: await compressJpeg(bytes), losslessFallback: true };
     }
-    return result;
-  } catch {
+  } catch (error) {
+    if (error instanceof StudioError) throw error;
     throw unsupported();
   }
 }

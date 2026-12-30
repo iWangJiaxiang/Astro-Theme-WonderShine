@@ -1,8 +1,11 @@
 import { Toaster } from '../components/glass/toaster';
+import { Toast } from '../components/Toast';
+import { useTranslation } from '../i18n';
 import { BrandMark } from '../components/design/BrandMark';
 import { GlassEffects } from '../components/glass/glass-effects';
 import { Theme } from '@radix-ui/themes';
-import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { localizeValidation } from '../ui';
+import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore, type ClipboardEvent, type ReactNode } from 'react';
 import { accentForeground, appearanceDefaults, backdropPath, readAppearance, schemePath } from './appearance';
 
 type Preferences = Record<string, string>;
@@ -39,6 +42,8 @@ export function StudioTheme({ children, preview }: { children: ReactNode; previe
 }
 
 function DeviceTheme({ children, preview }: { children: ReactNode; preview?: 'light' | 'dark' }) {
+  const t = useTranslation();
+  const [pasteWarning, setPasteWarning] = useState<{ limit: number; time: number }>();
   const [preferences, setPreferences] = useState<Preferences>(() => preview ? {} : devicePreferences());
   const [failed, setFailed] = useState(false);
   const systemDark = useSyncExternalStore(subscribe, () => matchMedia('(prefers-color-scheme: dark)').matches);
@@ -89,6 +94,21 @@ function DeviceTheme({ children, preview }: { children: ReactNode; preview?: 'li
     } catch { setFailed(true); }
   }
 
+  function preventPartialPaste(event: ClipboardEvent) {
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+    if (field.readOnly || field.disabled || field.maxLength < 0) return;
+    const clipboard = event.clipboardData.getData('text/plain');
+    const text = clipboard.replace(/\r\n?|\n/g, field instanceof HTMLTextAreaElement ? '\n' : '');
+    const replaced = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);
+    if (field.value.length - replaced + text.length <= field.maxLength) {
+      setPasteWarning(undefined);
+      return;
+    }
+    event.preventDefault();
+    setPasteWarning({ limit: field.maxLength, time: event.timeStamp });
+  }
+
   return (
     <AppearanceContext.Provider value={{
       values, dark, failed, customized: Object.keys(preferences).length > 0,
@@ -96,9 +116,18 @@ function DeviceTheme({ children, preview }: { children: ReactNode; preview?: 'li
       reset: () => save({}),
     }}>
       <Theme appearance={dark ? 'dark' : 'light'} accentColor="blue" grayColor="slate"
+        onInvalidCapture={localizeValidation}
+        onPasteCapture={preventPartialPaste}
         radius="medium" panelBackground="solid" hasBackground={false}>
         <GlassEffects />
-        <Toaster>{children}</Toaster>
+        <Toaster>
+          {children}
+          {pasteWarning && (
+            <Toast key={pasteWarning.time} severity="error" persistent={false}>
+              {t('粘贴会超过 {limit} 个字符，已取消粘贴。原内容保持不变，请缩短后重试。', { limit: pasteWarning.limit })}
+            </Toast>
+          )}
+        </Toaster>
         {/* One continuous animation across lazy import, workspace restore and session check. */}
         <div className="studio-launch" aria-hidden="true">
           <div className="launch-brand">

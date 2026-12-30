@@ -219,7 +219,7 @@ export default function PromotionSettings({ ref, settings, baseline, onBackActio
         <SectionNav
           label="推广与短链"
           items={[
-            { id: 'links', label: '外站短链', changed: changed('links') },
+            { id: 'links', label: '短链列表', changed: changed('links') },
             { id: 'channels', label: '投放渠道', changed: changed('channels') },
             { id: 'utm', label: 'UTM 参数映射', changed: changed('aliases', 'restore_url') },
             { id: 'redirect', label: '跳转与统计', changed: changed('track_opens', 'forward') },
@@ -234,18 +234,21 @@ export default function PromotionSettings({ ref, settings, baseline, onBackActio
           {!activeLink && (
             <>
               <div className="row">
-                <h3>{t('外站短链')} ({query || status !== 'all' ? visible.length + '/' : ''}{settings.links.length})</h3>
+                <h3>{t('短链列表')} ({query || status !== 'all' ? visible.length + '/' : ''}{settings.links.length})</h3>
                 <Action tone="primary" icon="link" onClick={addLink}>{t('新建短链')}</Action>
               </div>
               <p className="muted small">{t('保存并发布博客后，新增和修改的短链才会生效。')}</p>
               {!settings.links.length && (
                 <p className="muted small">
-                  {t('粘贴完整的外站 HTTPS 网址可生成短链和二维码。要推广本站文章，请编辑已发布的文章，在「发布设置」中点「分享与推广」。手机上先点「属性」。')}
+                  {t('为本站文章或外站生成短链和二维码，请点「新建短链」。如需直接分享原文网址，请在文章的「发布设置」中点「分享与推广」。手机上先点「属性」。')}
                 </p>
               )}
               {settings.links.length > 0 && (
                 <>
-                  <SearchField label={t('搜索名称、短码、短链或目标网址')} value={search}
+                  <SearchField label={t('搜索名称、短码、短链或目标网址')} placeholder={t('名称、短码或网址')} value={search}
+                    onEnter={() => {
+                      if (query && visible.length === 1) toggleLink(visible[0].index);
+                    }}
                     onChange={value => { select(-1); setSearch(value); }} />
                   {(status !== 'all' || settings.links.some(link => !link.enabled)) && (
                     <SelectionField name="promotion-status" label={t('短链状态')} value={status}
@@ -268,7 +271,8 @@ export default function PromotionSettings({ ref, settings, baseline, onBackActio
             const saved = index < savedLinks;
             const domain = URL.canParse(link.url) ? new URL(link.url).hostname : '';
             const preview = link.enabled && !blockingField && (
-              <CampaignLinks settings={settings} address={address} link={link} initialChannel={distributed?.channel ?? destinations.get(link)} />
+              <CampaignLinks settings={settings} baseline={baseline} address={address} link={link}
+                initialChannel={distributed?.channel ?? destinations.get(link)} />
             );
             return (
               <div key={index} className="promotion-item">
@@ -294,6 +298,7 @@ export default function PromotionSettings({ ref, settings, baseline, onBackActio
                     </div>
                     <FormField name={path + '.url'} label={t('目标网址')} value={link.url}
                       placeholder="https://app.example.com/download"
+                      hint={t('请填写完整的 HTTPS 网址，可指向本站文章或外站。不能指向本站的另一条短链。')}
                       onChange={value => editLink({ url: String(value).trim() })} />
                     <FormField name={path + '.mode'} label={t('参数模式')} value={link.mode}
                       onChange={value => editLink({ mode: value as ShortLink['mode'] })} />
@@ -359,7 +364,10 @@ export default function PromotionSettings({ ref, settings, baseline, onBackActio
           {(trackingReady === false || onAnalytics) && (
             <div className="row">
               {trackingReady === false && (
-                <span className="small" role="status">{t('请在「访问统计」中启用自定义统计脚本，填写脚本并允许在短链跳转页加载。')}</span>
+                <span className="small" role="status">
+                  {settings.track_opens && <strong>{t('短链打开事件尚未生效。')} </strong>}
+                  {t('请在「访问统计」中启用自定义统计脚本，填写脚本并允许在短链跳转页加载。')}
+                </span>
               )}
               {onAnalytics && <Action tone="quiet" className="text-button" icon="arrow" onClick={onAnalytics}>{t('访问统计')}</Action>}
             </div>

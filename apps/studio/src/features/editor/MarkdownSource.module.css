@@ -2,7 +2,7 @@
 .writing { min-width: 0; }
 @media (max-width: 760px), (any-pointer: coarse) {
   .writing.writing textarea { font-size: max(16px, 1rem); scroll-margin-bottom: 64px; }
-  .writing:is(:focus-within, :has([aria-haspopup='menu'][aria-expanded='true'])) .tools {
+  .writing:where(:focus-within, :has([aria-haspopup='menu'][aria-expanded='true'])) .tools {
     position: fixed;
     inset-inline: 0;
     bottom: max(var(--tabbar-height, 0px), calc(100dvh - var(--native-visible-height, 100dvh) - var(--native-visible-top, 0px)));
@@ -75,4 +75,8 @@ dialog.fullscreen[open][data-slot='dialog-content'] {
   overscroll-behavior: contain;
   scroll-padding-block: 12px;
 }
-.fullscreen .writing .tools { position: static; }
+.fullscreen .writing .tools {
+  position: static;
+  flex: none;
+  padding-bottom: 2px;
+}

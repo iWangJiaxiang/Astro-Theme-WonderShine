@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isSection } from '../../../shared/library';
-import { MAX_UPLOAD_SIZE } from '../../../shared/media';
+import { MAX_UPLOAD_SIZE, mediaFilenameError } from '../../../shared/media';
 import { apiTransportGeneration, errorMessage, identityEpoch } from '../../api';
 import { Action } from '../../components/design/Controls';
 import { ErrorNotice } from '../../components/ErrorNotice';
@@ -68,7 +68,10 @@ export default function CoverPanel({
   useMediaState();
   const name = title?.trim() || t('封面作品');
   const [assets] = useState(() => new CoverAssets());
-  const [design, setDesign] = useState(() => template('keyboard', Array.from(name).slice(0, 12).join('')));
+  const [design, setDesign] = useState<CoverDesign>(() => ({
+    ...template('keyboard', Array.from(name).slice(0, 12).join('')),
+    projectName: name.slice(0, 100),
+  }));
   const [tab, setTab] = useState<(typeof tabs)[number]>('模板');
   const [selectedId, setSelected] = useState('');
   const [format, setFormat] = useState('webp');
@@ -76,12 +79,23 @@ export default function CoverPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Message>('');
   const [saved, setSaved] = useState('');
+  const [publicName, setPublicName] = useState('');
+  const publicStem = onApply ? '' : publicName.trim().replace(/\.(webp|png|jpe?g)$/i, '');
+  const imageExtension = documentFormats.includes(format) ? 'webp' : format === 'jpeg' ? 'jpg' : format;
+  const nameError = !onApply && publicName.trim()
+    ? mediaFilenameError(publicStem ? publicStem + '.' + imageExtension : '')
+    : undefined;
   const [previewError, setPreviewError] = useState('');
   const [storageError, setStorageError] = useState('');
   const [edited, setEdited] = useState(false);
+  const [resumeHost, setResumeHost] = useState<HTMLDivElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const lastControl = useRef<HTMLElement | null>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const redoButton = useRef<HTMLButtonElement>(null);
   const target = useRef<InputKind>('image');
   const history = useRef({ past: [] as CoverDesign[], future: [] as CoverDesign[], group: '' });
+  const savedSelection = useRef(new WeakMap<CoverDesign, string>());
   const valid =
     validColor.test(design.color) &&
     validColor.test(design.gradientEnd) &&
@@ -91,6 +105,21 @@ export default function CoverPanel({
   const active = design.layers.findIndex((layer) => layer.id === selectedId);
   const selected = design.layers[active];
   const section = !!path && isSection({ path });
+
+  useLayoutEffect(() => {
+    if (busy || loading || !lastControl.current) return;
+    // The browser blurs controls when their fieldset becomes disabled. Keep
+    // subsequent undo and redo commands inside the active cover editor.
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      const previous = lastControl.current;
+      const target = [previous, undoButton.current, redoButton.current].find(control =>
+        control?.isConnected && !control.matches(':disabled') && control.getClientRects().length,
+      );
+      target?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [busy, loading, design]);
 
   useEffect(
     () => () => {
@@ -110,6 +139,7 @@ export default function CoverPanel({
   function change(patch: Partial<CoverDesign>, group = '') {
     const state = history.current;
     if (!group || state.group !== group) {
+      savedSelection.current.set(design, selectedId);
       state.past.push(design);
       if (state.past.length > 45) state.past.shift();
     }
@@ -125,8 +155,10 @@ export default function CoverPanel({
     const next = (redo ? future : past).pop();
     if (!next) return;
     finish();
+    savedSelection.current.set(design, selectedId);
     (redo ? past : future).push(design);
     show(next);
+    setSelected(savedSelection.current.get(next) ?? '');
   }
   function select(id: string) {
     finish();
@@ -141,6 +173,22 @@ export default function CoverPanel({
     if (full) return;
     change({ layers: [...design.layers, layer] });
     select(layer.id);
+  }
+  function duplicateLayer() {
+    if (!selected || full) return;
+    add({
+      ...selected,
+      id: crypto.randomUUID(),
+      locked: false,
+      hidden: false,
+      x: Math.min(1600, selected.x + 40),
+      y: Math.min(1000, selected.y + 40),
+    });
+  }
+  function deleteLayer() {
+    if (!selected || selected.locked) return;
+    change({ layers: design.layers.filter(layer => layer.id !== selectedId) });
+    setSelected('');
   }
   function reorder(direction: number) {
     const layers = [...design.layers];
@@ -228,7 +276,7 @@ export default function CoverPanel({
   }
 
   async function exportCover(save: boolean) {
-    if (disabled || media.uploading) return;
+    if (disabled || media.uploading || (save && nameError)) return;
     const owner = identityEpoch.value;
     const connection = apiTransportGeneration.value;
     setError('');
@@ -248,9 +296,10 @@ export default function CoverPanel({
         setError('连接已更换，请重试');
         return;
       }
-      if (!save) return download(blob, extension);
+      if (!save) return download(blob, extension, design.projectName);
       const destination = publicCover || section ? '' : path || '';
-      const cover = await uploadCover(destination, 'cover-' + crypto.randomUUID() + '.' + extension, blob);
+      const filename = (publicStem || 'cover-' + crypto.randomUUID()) + '.' + extension;
+      const cover = await uploadCover(destination, filename, blob);
       if (!input.current) return;
       if (onApply) {
         onApply(section && !publicCover ? 'extra.cover' : cover.field, cover.value);
@@ -272,6 +321,9 @@ export default function CoverPanel({
   return (
     <div
       className="cover-panel"
+      onFocusCapture={event => {
+        if (event.target instanceof HTMLElement) lastControl.current = event.target;
+      }}
       onKeyDown={(event) => {
         if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z' || busy || loading) return;
         if ((event.target as HTMLElement).matches('input,textarea')) return;
@@ -294,6 +346,7 @@ export default function CoverPanel({
       <div className="cover-preview">
         <div className="cover-row cover-tools">
           <Action
+            ref={undoButton}
             icon="reset"
             tone="quiet"
             disabled={busy || loading || !history.current.past.length}
@@ -302,6 +355,7 @@ export default function CoverPanel({
             {t('撤销')}
           </Action>
           <Action
+            ref={redoButton}
             icon="redo"
             tone="quiet"
             disabled={busy || loading || !history.current.future.length}
@@ -320,15 +374,36 @@ export default function CoverPanel({
           disabled={busy || loading}
           onSelect={select}
           onEdit={(layer, group) => edit(layer, layer, group)}
+          onDuplicate={duplicateLayer}
+          onDelete={deleteLayer}
           onFinish={finish}
           onError={setPreviewError}
         />
         {previewError && <ErrorNotice source="CoverGenerator" message={previewError} />}
         {storageError && <ErrorNotice source="CoverGenerator" message={storageError} />}
+        <div className="cover-resume" ref={setResumeHost} />
         <div className="cover-export">
           {error && <ErrorNotice source="CoverGenerator" message={error} />}
           {saved && <Toast inline>{t('已保存到媒体库：{path}', { path: saved })}</Toast>}
           {!valid && <small role="alert">{t('请检查图层或背景的颜色值。')}</small>}
+          {!onApply && (
+            <label className="field">
+              {t('媒体库文件名（可选）')}
+              <input
+                value={publicName}
+                disabled={busy}
+                placeholder={t('留空自动命名')}
+                aria-invalid={Boolean(nameError)}
+                onChange={event => {
+                  setPublicName(event.currentTarget.value);
+                  setSaved('');
+                }}
+              />
+              <small className="muted" role="status">
+                {nameError ? t(nameError) : t('保存到 public/uploads，文件名会公开。自动添加图片后缀，同名时自动编号。')}
+              </small>
+            </label>
+          )}
           <div className="cover-actions">
             <label className="field">
               <select
@@ -365,7 +440,7 @@ export default function CoverPanel({
             <Action
               tone="primary"
               busy={busy}
-              disabled={disabled || media.uploading}
+              disabled={disabled || media.uploading || !!nameError}
               onClick={() => void exportCover(true)}
             >
               {t(onApply ? (publicCover ? '设为公共封面' : applyLabel || '应用到文章') : '保存到媒体库')}
@@ -390,6 +465,21 @@ export default function CoverPanel({
             </Action>
           ))}
         </div>
+        <Projects
+          open={tab === '封面项目'}
+          resumeHost={resumeHost}
+          disabled={busy || loading}
+          design={design}
+          draftKey={JSON.stringify([path || (onApply ? name : 'tool'), !!publicCover])}
+          title={name}
+          onRename={projectName => change({ projectName }, 'projectName')}
+          onFinishRename={finish}
+          edited={edited}
+          valid={valid}
+          onLoad={load}
+          onImport={() => browse('project')}
+          onError={setStorageError}
+        />
         {tab === '模板' && (
           <>
             <div className={quickText.length > 1 ? 'cover-pair' : 'cover-controls'}>
@@ -497,16 +587,7 @@ export default function CoverPanel({
                   <Action
                     icon="copy"
                     disabled={full}
-                    onClick={() =>
-                      add({
-                        ...selected,
-                        id: crypto.randomUUID(),
-                        locked: false,
-                        hidden: false,
-                        x: Math.min(1600, selected.x + 40),
-                        y: Math.min(1000, selected.y + 40),
-                      })
-                    }
+                    onClick={duplicateLayer}
                   >
                     {t('复制')}
                   </Action>
@@ -515,10 +596,7 @@ export default function CoverPanel({
                     tone="quiet"
                     aria-label={t('删除图层')}
                     disabled={selected.locked}
-                    onClick={() => {
-                      change({ layers: design.layers.filter((layer) => layer.id !== selectedId) });
-                      setSelected('');
-                    }}
+                    onClick={deleteLayer}
                   />
                 </div>
                 {!selected.locked && (
@@ -541,17 +619,6 @@ export default function CoverPanel({
             {!selected && <small className="muted">{t('选择一个图层以编辑属性。')}</small>}
           </>
         )}
-        <Projects
-          open={tab === '封面项目'}
-          design={design}
-          draftKey={JSON.stringify([path || (onApply ? name : 'tool'), !!publicCover])}
-          title={name}
-          edited={edited}
-          valid={valid}
-          onLoad={load}
-          onImport={() => browse('project')}
-          onError={setStorageError}
-        />
       </fieldset>
     </div>
   );

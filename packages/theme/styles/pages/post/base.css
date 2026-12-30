@@ -3,6 +3,13 @@
     overflow-wrap: break-word;
 }
 
+/* Entering or leaving reading mode changes heading padding and column width.
+   Measure the final layout before scrolling to the saved line. */
+body.changing-read-mode #post,
+body.changing-read-mode #article-container :is(h1, h2, h3, h4, h5, h6) {
+    transition: none !important;
+}
+
 #article-container a:hover {
     text-decoration: none;
     background: var(--wjx-main);

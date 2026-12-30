@@ -1,12 +1,12 @@
 import { dateTitle } from './date-display';
 import { limitThreadText } from './feed-config';
 import { excerptText } from './feeds';
-import { languageDestinations, localeHome, t, taxonomyUrl } from './locale';
+import { languageDestinations, localeHome, t } from './locale';
 import { pageAt, pageRoutes } from './route-index';
 import { articleReferences, cover, documentAuthors, taxonomyName } from './queries';
 import { canIndex } from './robots';
 import { hasLocalProfiles, socialDirectory, socialProfileUrl } from './social';
-import { pagePath, type Route } from './routes';
+import type { Route } from './routes';
 import type { DataRecord, Site } from './types';
 
 function indexablePath(site: Site, path: string) {
@@ -29,17 +29,10 @@ export function indexableLink(site: Site, url: URL): boolean {
 
 export function searchAlternates(site: Site, route: Route) {
   const links: { code: string; href: string }[] = [];
-  const { lang, document, taxonomy, term, page = 1 } = route;
+  const { lang, document } = route;
   for (const destination of languageDestinations(site, lang, document, route.path)) {
     const { code } = destination;
-    let path = destination.alternate ? destination.url : undefined;
-    // Taxonomy pages have no source document. Match the term ID and the target's pagination.
-    if (taxonomy) {
-      const base = taxonomyUrl(site, code, taxonomy, term);
-      const listing = base && pageAt(site, base);
-      if (!listing || listing.lang !== code || listing.term !== term || page > (listing.pages ?? 1)) continue;
-      path = pagePath(listing.path, page, listing.paginatePath ?? 'page');
-    }
+    const path = destination.alternate ? destination.url : undefined;
     if (path && indexablePath(site, path)) {
       links.push({ code, href: new URL(path, site.config.base_url).href });
     }

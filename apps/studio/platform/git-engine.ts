@@ -3,32 +3,27 @@ import { uncommitWorkspace } from '../shared/workspace-uncommit.js';
 import { uncommitBranch } from './uncommit-branch.js';
 import { discardState } from '../shared/workspace-discard.js';
 import { discardFiles, discardRows } from './discard-files.js';
-import { mergeTarget } from './merge-target.js';
+import { checkoutTarget, mergeTarget, mergeWorkspace, type MergeResolution } from './merge-target.js';
 import { assertThemeCommit } from './theme-commit.js';
 import type { ThemeCommit } from '../shared/theme-update.js';
 import { commitBranchSnapshot, assertBranchSnapshot } from './branch-save.js';
 import type { BranchFile, BranchSave } from '../shared/save.js';
 import './buffer.js';
-import { checkout, clone, commit, currentBranch, getConfig, listFiles, log, push, readCommit, resolveRef, statusMatrix, writeRef, type HttpClient, type ProgressCallback, type StatusRow } from 'isomorphic-git';
-import { StudioError } from '../core/errors.js';
+import { clone, commit, currentBranch, getConfig, listFiles, log, push, readCommit, resolveRef, statusMatrix, type HttpClient, type ProgressCallback, type StatusRow } from 'isomorphic-git';
+import { checkGitAccess, StudioError } from '../core/errors.js';
 import { managed, workspaceStatus, type Inspection } from './git-status.js';
-import type { WorkspaceControl, WorkspaceStatus } from '../shared/workspace.js';
+import type { MergeChoices, WorkspaceControl, WorkspaceStatus } from '../shared/workspace.js';
 import { requireWorkspaceConfirmation, workspaceReviewUnavailable, type ReviewState, type WorkspaceReviewAdapter } from '../shared/workspace-confirmation.js';
 import { ensureDirectory, missingFile, parentPath, type WorkspaceFiles } from './filesystem.js';
 import { validateBranch, validateProfile, validateRemote, type WorkspaceProfile } from './hosting.js';
 import { withWorkspaceLock } from './queue.js';
 import { createGitMaintenance } from './git-maintenance.js';
+import { createCommitReview, reviewDocuments, withPendingCommits } from './commit-review.js';
 import { fetchWorkspace } from './fetch-workspace.js';
 import { downloadSubmodules } from './git-submodules.js';
-const git = { checkout, clone, commit, currentBranch, getConfig, listFiles, log, push, readCommit, resolveRef, statusMatrix, writeRef };
+const git = { clone, commit, currentBranch, getConfig, listFiles, log, push, readCommit, resolveRef, statusMatrix };
 
 const internal = (path: string) => path === '.studio-history' || path.startsWith('.studio-history/') || path === '.studio-write-lock' || path.startsWith('.studio-write-lock/');
-
-function checkAuthError(error: unknown) {
-  if (error instanceof StudioError) throw error;
-  const status = (error as { data?: { statusCode?: number } })?.data?.statusCode;
-  if (status === 401 || status === 403) throw new StudioError(403, '仓库授权失败，请重新登录或更新访问令牌');
-}
 
 /** Persistent Git operations with injected filesystem/network; no embedded Node runtime. */
 export class NativeGitEngine implements WorkspaceControl {
@@ -42,6 +37,7 @@ export class NativeGitEngine implements WorkspaceControl {
       || stateRoot === root || stateRoot.startsWith(root + '/')) throw new Error('Git 工作区与状态目录必须分开存储');
   }
   private get options() { return { fs: { promises: this.files }, dir: this.root }; }
+  private get mergeOptions() { return { ...this.options, author: { name: this.profile.authorName, email: this.profile.authorEmail } }; }
   private get remoteRef() { return `refs/remotes/origin/${this.profile.branch}`; }
   private get journal() { return this.stateRoot + '/sync.json'; }
 
@@ -109,7 +105,7 @@ export class NativeGitEngine implements WorkspaceControl {
         await this.files.rename(staging, this.root);
         this.profile.branch = detectedBranch!;
       } catch (error) {
-        checkAuthError(error);
+        checkGitAccess(error);
         throw new StudioError(502, '首次下载 Git 工作区失败，请检查连接；已有文件未被替换');
       } finally { await this.removeTree(staging); }
     }
@@ -161,9 +157,7 @@ export class NativeGitEngine implements WorkspaceControl {
     return withWorkspaceLock(this.root, async () => {
       await this.openUnlocked(); await this.assertWritable();
       const { status, review } = await this.inspectUnlocked();
-      const adapter = this.reviewAdapter();
-      const result = await adapter.store.createReview(review, adapter.source);
-      return { ...status, canPublish: status.canSync, confirmation: result.confirmation, confirmationExpiresAt: result.expiresAt };
+      return createCommitReview(this.options, review, { ...status, canPublish: status.canSync }, this.reviewAdapter());
     });
   }
   private reviewAdapter(): WorkspaceReviewAdapter {
@@ -246,7 +240,8 @@ export class NativeGitEngine implements WorkspaceControl {
     return withWorkspaceLock(this.root, async () => {
       await this.openUnlocked(); await this.assertWritable();
       const status = await this.statusUnlocked();
-      return uncommitWorkspace(status, 'native:' + this.root, this.reviewAdapter(), token,
+      const scope = token === undefined ? await withPendingCommits(this.options, status) : status;
+      return uncommitWorkspace(scope, 'native:' + this.root, this.reviewAdapter(), token,
         (head, remote) => uncommitBranch(this.options, status.branch, head, remote, status.diverged), () => this.statusUnlocked());
     });
   }
@@ -261,8 +256,8 @@ export class NativeGitEngine implements WorkspaceControl {
         await this.files.readFile(this.root + '/.git/index') as Uint8Array);
       const { store, source } = this.reviewAdapter();
       if (token === undefined) {
-        const review = await store.createReview(state, source);
-        return { ...status, discardPaths: rows.map(([path]) => path), confirmation: review.confirmation };
+        const review = await reviewDocuments(this.options, state, { store, source });
+        return { ...status, discardPaths: rows.map(([path]) => path), ...review };
       }
       await store.validateReview(token, state, source);
       for (const [path] of rows) await this.safeFile(path);
@@ -295,7 +290,10 @@ export class NativeGitEngine implements WorkspaceControl {
     try {
       await fetchWorkspace(this.files, { dir: this.root, http: this.http, url: this.profile.url,
         branch: this.profile.branch, onAuth: this.credentials });
-    } catch (error) { checkAuthError(error); throw new StudioError(502, '暂时无法连接 Git 远端，本地文件和提交已保留'); }
+    } catch (error) {
+      checkGitAccess(error);
+      throw new StudioError(502, '暂时无法连接 Git 远端，本地文件和提交已保留');
+    }
   }
   get canSync() {
     try { validateRemote(this.profile.url); return true; } catch { return false; }
@@ -335,6 +333,33 @@ export class NativeGitEngine implements WorkspaceControl {
     return withWorkspaceLock(this.root, () => this.syncUnlocked(confirmation));
   }
 
+  private checkout(status: Pick<WorkspaceStatus, 'head' | 'remoteHead'>, target: string) {
+    const options = { ...this.options, nonBlocking: true, batchSize: 8 };
+    return checkoutTarget(options, this.profile.branch, status, target, {
+      begin: async record => {
+        await this.files.writeFile(this.journal + '.tmp', record);
+        await this.files.rename(this.journal + '.tmp', this.journal);
+      },
+      clear: () => this.files.unlink(this.journal),
+    });
+  }
+
+  reviewMerge() { return this.mergeChanges(); }
+  resolveMerge(token: string, choices: MergeChoices) {
+    return this.mergeChanges({ confirmation: requireWorkspaceConfirmation(token), choices });
+  }
+  private mergeChanges(resolution?: MergeResolution) {
+    return withWorkspaceLock(this.root, async () => {
+      await this.openUnlocked();
+      await this.assertWritable();
+      const status = await this.statusUnlocked();
+      return mergeWorkspace(this.mergeOptions, status, this.reviewAdapter(), resolution, async target => {
+        await this.checkout(status, target);
+        return this.statusUnlocked();
+      });
+    });
+  }
+
   private async syncUnlocked(confirmation?: string): Promise<WorkspaceStatus> {
     await this.openUnlocked(); await this.assertWritable();
     try { validateRemote(this.profile.url); } catch { throw new StudioError(400, 'App 同步需要 HTTPS 远端；本地保存和提交仍可使用'); }
@@ -344,21 +369,19 @@ export class NativeGitEngine implements WorkspaceControl {
     const status = await this.branchStatus({});
     if (status.behind && status.remoteHead) {
       const target = status.diverged && status.head
-        ? await mergeTarget(this.options.fs, this.root, status.head, status.remoteHead, { name: this.profile.authorName, email: this.profile.authorEmail })
+        ? await mergeTarget(this.mergeOptions, status.head, status.remoteHead)
         : status.remoteHead;
-      await git.checkout({ ...this.options, ref: target, noUpdateHead: true, nonBlocking: true, batchSize: 8, dryRun: true });
-      await this.files.writeFile(this.journal + '.tmp', JSON.stringify({ before: status.head, target }));
-      await this.files.rename(this.journal + '.tmp', this.journal);
-      await git.checkout({ ...this.options, ref: target, noUpdateHead: true, nonBlocking: true, batchSize: 8 });
-      await git.writeRef({ ...this.options, ref: `refs/heads/${this.profile.branch}`, value: target, force: true });
-      await this.files.unlink(this.journal);
+      await this.checkout(status, target);
     }
     if (status.ahead) {
       try {
         const pushed = await git.push({ ...this.options, http: this.http, url: this.profile.url, remote: 'origin', ref: this.profile.branch,
           force: false, onAuth: this.credentials });
         if (!pushed.ok) throw new Error('Push rejected');
-      } catch (error) { checkAuthError(error); throw new StudioError(409, 'Git 推送未确认，请重试同步以核对远端；本地提交已保留'); }
+      } catch (error) {
+        checkGitAccess(error);
+        throw new StudioError(409, 'Git 推送未确认，请重试同步以核对远端；本地提交已保留');
+      }
     }
     await this.files.writeFile(this.stateRoot + '/last-sync', new Date().toISOString());
     // Fetch/push change refs only. Reinspect files after a checkout or in an externally editable folder.

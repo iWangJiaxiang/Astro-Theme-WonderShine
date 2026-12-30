@@ -76,7 +76,7 @@ npm run dev -w @wondershine/docs -- --port 4322 --host 127.0.0.1
 - 试写内容留在页面内存中。下载时浏览器将动态和文章写入 `wondershine-drafts.zip`，两份 Markdown 都标记为草稿。变更格式时同步[导入指南](../../docs/getting-started.md#导入官网试写的草稿)。
 - 两站共用 `apps/public-sites.css` 中的配色和字体。浅蓝 `#B5DAFF` 取自 Logo 中 W 的下半部。
 - 官网和指南首页共用内联 SVG `apps/Coastline.astro`。官网的纸飞机和海潮共用 SVG 时间轴，`src/coast.ts` 负责构图、暂停和重播。文档首页只渲染静态海岸。官网分享卡片沿用 `assets/readme/theme-home.png`，页面不加载这张截图。
-- 建站包 `my-blog.zip` 来自 `examples/starter/`。`src/starter.ts` 只读取列出的公开文件，用户点击下载后才加载。增删模板文件时，用 `git ls-files examples/starter` 核对清单和数量，同步更新 `site.yml` 中的触发路径。不要用目录通配符打包本地草稿或环境配置。
+- 建站包来自 `examples/starter/`。含英语试写草稿的文件名为 `my-blog.zip`，含简体中文草稿的为 `my-blog-zh-CN.zip`，纯模板为 `my-blog-template.zip`。`src/starter.ts` 只读取列出的公开文件，用户点击下载后才加载。增删模板文件时，用 `git ls-files examples/starter` 核对清单和数量，同步更新 `site.yml` 中的触发路径。不要用目录通配符打包本地草稿或环境配置。
 - Studio 工作台截图来自同一工作流的 `apps/studio/test-results/dashboard-desktop.png`。选界面已稳定的帧，更新 `studio-dashboard.png` 后核对 `src/pages/studio.astro` 的三处控件标记。安装包单独发版。更新下载页时同时核实发行标签、附件名、签名及公证状态。
 - 指南复用仓库的 `docs/`。增删章节时同步更新 `apps/docs/guides.mjs` 和 `site.yml` 的文档清单，CI 会比对两者。`prepare-guides.mjs` 生成标题和摘要。改动 Markdown 后重启文档开发服务。站内 Markdown 链接指向对应指南，其他仓库文件在 GitHub 打开。
 

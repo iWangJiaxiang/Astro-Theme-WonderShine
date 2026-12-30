@@ -1,10 +1,21 @@
 ---
-import {t} from '../lib/locale';
-import {isPublic} from '../lib/queries';
-const {site,lang,document,articles}=Astro.props;
-const original=document?.translations?.find((version:any)=>version.lang===site.defaultLanguage&&isPublic(version,site));
+import { t } from '../lib/locale';
+import { articles as publishedArticles, isPublic } from '../lib/queries';
+import { childSections } from './collection/data';
+
+const { site, lang, document, articles, collection } = Astro.props;
+const original = lang !== site.defaultLanguage && document?.translations?.find(
+  (version: import('../lib/types').Document) => version.lang === site.defaultLanguage && isPublic(version, site),
+);
+const hasOriginalContent = original && (collection
+  ? childSections(site, original, true).length > 0
+  : publishedArticles(site, site.defaultLanguage).length > 0);
 ---
 <div class="localized-empty" role="status">
   <p>{t(articles ? 'empty_language_articles' : 'empty_language_content',lang,site)}</p>
-  {lang!==site.defaultLanguage&&original&&<a href={original.url} lang={original.lang}>{t('view_original_content',lang,site)} ↗</a>}
+  {hasOriginalContent && (
+    <a href={original.url} hreflang={original.lang}>
+      {t('view_original_content', lang, site)} <i class="icon-circle-arrow-up-right-1" aria-hidden="true"></i>
+    </a>
+  )}
 </div>

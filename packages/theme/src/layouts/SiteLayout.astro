@@ -174,7 +174,29 @@ if(doc?.html.trim()&&!styles.includes('post'))styles.push('post');
 </head>
 <body>
   <div id="loading-box" hidden={!e.other.loading_box?.enable} transition:persist="navigation-loading" transition:animate="none" role="status" aria-label={lang.startsWith('zh')?'页面加载中':'Loading page'}><div class="loading-bg"><ResponsiveImage site={site} class="loading-img" src={e.other.loading_box?.img||e.site.logo} alt="" loading={e.other.loading_box?.enable ? 'eager' : 'lazy'} fetchpriority={e.other.loading_box?.enable ? 'high' : undefined} sizes="100px"/><div class="loading-image-dot"/></div></div>
-  <noscript><style is:inline>#loading-box{display:none!important}</style></noscript>
+  <noscript>
+    <style is:inline>
+      #loading-box, #rightside, #abstract-container:has(#abstract-content:empty),
+      #abstract-container button, #recommendations-toggle, [data-random-friend],
+      #TA-con, .post-reward, [data-copy-equipment], [data-collection-folder] {
+        display: none !important;
+      }
+      .collection-tree .tree-folder-content { max-height: none !important; }
+      /* Without the floating button, keep the existing links in the page flow. */
+      @media (max-width: 1200px) {
+        .post #aside-content #card-toc {
+          position: static;
+          width: calc(100% - 2rem);
+          margin: 1rem auto;
+          overflow-wrap: anywhere;
+          max-width: none;
+          max-height: none;
+          visibility: visible;
+          transform: none;
+        }
+      }
+    </style>
+  </noscript>
   {e.top.global_background?.enable&&<div id="web_bg"><div>{e.top.global_background.enable_above_video?<video class="index-video" id="index-video" src={e.top.global_background.video} autoplay loop muted playsinline/>:<ResponsiveImage site={site} class="img" src={e.top.global_background.img} alt="" loading="eager" sizes="100vw"/>}</div></div>}
   <div id="an_music_bg"/>
   <div id="body-wrap" class:list={[htmlType,bodyClass]} data-type={htmlType} data-language={lang}>

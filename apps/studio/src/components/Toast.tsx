@@ -29,8 +29,20 @@ export function Toast({
   const floating = canFloat && !inline && announce;
 
   useLayoutEffect(() => {
-    if (floating || dismissed || severity !== 'error') return;
-    const frame = requestAnimationFrame(() => message.current?.scrollIntoView({ block: 'nearest' }));
+    if (floating || dismissed) return;
+    const frame = requestAnimationFrame(() => {
+      const notice = message.current;
+      if (!notice) return;
+      if (severity !== 'error') {
+        // Reveal a clipped receipt without moving an editor far from the cursor.
+        const dock = document.querySelector('.mobile-tabbar:not([hidden])');
+        if (!dock?.getClientRects().length || notice.closest('dialog')) return;
+        const bounds = notice.getBoundingClientRect();
+        const dockTop = dock.getBoundingClientRect().top;
+        if (bounds.top >= window.innerHeight || bounds.bottom <= dockTop) return;
+      }
+      notice.scrollIntoView({ block: 'nearest' });
+    });
     return () => cancelAnimationFrame(frame);
   }, [dismissed, severity, floating]);
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ArticleSummary } from '../../../shared/types';
-import { useTranslation } from '../../i18n';
+import { languageName, useTranslation } from '../../i18n';
 import { NavigationRefresh, PageActions } from '../../navigation-refresh';
 import { ErrorDetails } from '../ErrorNotice';
 import Icon from '../Icon';
@@ -76,6 +76,11 @@ function LibrarySearch({ kind, searchId, search, onSearch }: LibrarySearchProps)
 }
 
 interface ListProps extends FilterProps, LibrarySearchProps {
+  allFolders?: boolean;
+  hiddenSave?: ArticleSummary;
+  onReopen?(path: string): void;
+  otherSearchLanguages?(): string[];
+  onSearchLanguage?(language: string): void;
   onClear(): void;
   loading: boolean;
   failed: boolean;
@@ -89,14 +94,28 @@ interface ListProps extends FilterProps, LibrarySearchProps {
 
 export function LibraryList(props: ListProps) {
   const t = useTranslation();
-  const { kind, total, loading, failed, searchId, onClear } = props;
+  const { kind, total, loading, failed, searchId, onClear, hiddenSave, onReopen } = props;
   const filtered = !!props.search.trim() || props.status !== 'all';
-  const scope = kind === 'collection' ? t(filtered ? '全部层级' : '当前层级') : '';
+  const matchingLanguages = !total && filtered && !loading && !failed ? props.otherSearchLanguages?.() ?? [] : [];
+  function selectLanguage(language: string) {
+    if (matchingLanguages.includes(language) && props.onSearchLanguage) {
+      props.onSearchLanguage(language);
+    } else {
+      props.onLanguage(language);
+    }
+  }
+  const scope = kind === 'collection' ? t(props.allFolders ? '全部层级' : '当前层级') : '';
   const emptyText = kind === 'topic' ? '暂无话题' : kind === 'thread' ? '暂无动态' : '这里还没有内容';
   return (
     <Glass intensity="strong" className="card list-card" aria-busy={loading}>
       <div className="library-toolbar">
-        <LibraryFilters {...props} />
+        <LibraryFilters {...props} onLanguage={selectLanguage} />
+        {!loading && !failed && hiddenSave && onReopen && (
+          <div className="result-summary">
+            <span role="status">{t('刚保存的「{title}」不在当前列表页。', { title: hiddenSave.title || hiddenSave.path })}</span>
+            <Action tone="quiet" onClick={() => onReopen(hiddenSave.path)}>{t('打开')}</Action>
+          </div>
+        )}
         {!loading && !failed && (filtered || scope) && (
           <div className="result-summary">
             <span role="status">
@@ -119,6 +138,14 @@ export function LibraryList(props: ListProps) {
                   ? '不搜索正文。试试标题、摘要、标签、分类、日期或曾经分享的网址。'
                   : '试试其他关键词或筛选条件。')}
               </p>
+              {matchingLanguages.map(code => (
+                <Action key={code} onClick={() => {
+                  selectLanguage(code);
+                  requestAnimationFrame(() => document.getElementById(searchId)?.focus());
+                }}>
+                  {t('查看{language}中的匹配结果', { language: languageName(code) })}
+                </Action>
+              ))}
               <ClearLibraryFilters searchId={searchId} onClear={onClear} />
             </>
           ) : (
@@ -135,6 +162,7 @@ export function LibraryList(props: ListProps) {
 interface RowProps {
   timeZone?: string;
   item: ArticleSummary;
+  showPath?: boolean;
   title: string;
   metadata: ReactNode;
   cover?: ReactNode;
@@ -154,7 +182,10 @@ export function LibraryRow(props: RowProps) {
   const action = onSettings ? '打开' : thread ? '详情' : '编辑';
   const icon = onSettings ? 'folder' : thread ? 'thread' : item.kind === 'topic' ? 'hash' : 'file';
   const source = thread || item.kind === 'topic' ? 'LocalizedContentLibrary' : 'ContentLibrary';
-  const removeLabel = t('删除{title}', { title });
+  const location = props.showPath ? item.path.replace(/^content\//, '') : '';
+  const description = thread && props.showPath && item.threadExcerpt ? item.threadExcerpt : item.description;
+  const actionTitle = location ? title + ' (' + location + ')' : title;
+  const removeLabel = t('删除{title}', { title: actionTitle });
   return (
     <div className="library-row">
       <button type="button" className="content-row" data-path={item.path} onClick={onOpen}>
@@ -167,10 +198,11 @@ export function LibraryRow(props: RowProps) {
             <strong>{title}</strong>
             {props.category && <span className="content-kind">{props.category}</span>}
           </span>
-          {item.description && item.description !== title && (
-            <span className="content-description">{item.description}</span>
+          {description && description !== title && (
+            <span className="content-description">{description}</span>
           )}
           <span className="list-metadata">
+            {location && <small>{location}</small>}
             <small>{props.metadata}</small>
             {!!tags.length && (
               <span className="tags" title={tags.join('、')}>
@@ -191,7 +223,7 @@ export function LibraryRow(props: RowProps) {
           tone="quiet"
           className="list-open"
           icon={onSettings ? 'folder' : thread ? 'eye' : 'pen'}
-          aria-label={t(action) + ' ' + title}
+          aria-label={t(action) + ' ' + actionTitle}
           onClick={onOpen}
         >
           <span>{t(action)}</span>
@@ -201,7 +233,7 @@ export function LibraryRow(props: RowProps) {
             tone="quiet"
             className="section-edit"
             icon="sliders"
-            aria-label={t('编辑{p0}设置', { p0: title })}
+            aria-label={t('编辑{p0}设置', { p0: actionTitle })}
             onClick={onSettings}
           >
             <span>{t('设置')}</span>

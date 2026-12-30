@@ -6,7 +6,8 @@ import { isScheduledContent, scheduledDateLabel } from '../../thread-detail';
 import { Action, Glass, Icon, ContentStatus, ErrorDetails, LoadingState } from '../../components';
 import type { ArticleSummary } from '../../../shared/types';
 import { displayTitle } from '../../../shared/library';
-import { locale, useTranslation } from '../../i18n';
+import { languageName, locale, useTranslation } from '../../i18n';
+import { contentLanguageSuffix } from '../../../shared/translation';
 import { useTaxonomyLabels } from '../../library-session';
 import styles from './Dashboard.module.css';
 
@@ -27,6 +28,8 @@ type Props = {
   identity: string;
   deferComposer?: boolean;
   recent: ArticleSummary[];
+  otherDrafts?: ArticleSummary[];
+  newArticleBackups?: ReactNode;
   draftPaths?: ReadonlySet<string>;
   timeZone?: string;
   counts: Record<string, number>;
@@ -60,6 +63,8 @@ export function Dashboard({
   identity,
   deferComposer,
   recent,
+  otherDrafts = [],
+  newArticleBackups,
   draftPaths,
   timeZone,
   counts,
@@ -79,16 +84,40 @@ export function Dashboard({
   // Recent articles belong to one content language, independent of the Studio interface.
   const hasTags = !cached && recent.some((item) => item.tags.length > 0);
   const { tagLabels } = useTaxonomyLabels(hasTags ? recent[0]?.lang ?? '' : undefined, loading);
-  function metadata(item: ArticleSummary) {
+  function metadata(item: ArticleSummary, otherLanguage: boolean) {
+    const language = item.lang || contentLanguageSuffix(item.path);
     const date = item.date && (isScheduledContent(item, timeZone)
       ? scheduledDateLabel(item.date, timeZone)
       : publicationDateLabel(item.date, locale.value, timeZone, 'compact'));
     return (
       <>
         {draftPaths?.has(item.path) && <strong>{t('有浏览器备份')}</strong>}
+        {multilingual && language && <span>{languageName(language)}</span>}
         {date && <time>{date}</time>}
-        {!!item.tags.length && <span>{item.tags.map((tag) => tagLabels.get(tag) || tag).join(t('、'))}</span>}
+        {!otherLanguage && !!item.tags.length && (
+          <span>{item.tags.map(tag => tagLabels.get(tag) || tag).join(t('、'))}</span>
+        )}
       </>
+    );
+  }
+
+  function articleRow(item: ArticleSummary, otherLanguage: boolean) {
+    return (
+      <div key={item.path} className={styles.entry}>
+        <button className="content-row" type="button" onClick={() => onOpen(item.path)}>
+          <span className={styles.document}>
+            <Icon name="file" size={19} />
+          </span>
+          <span className="content-info">
+            <strong>{displayTitle(item)}</strong>
+            {(multilingual || item.date || item.tags.length > 0 || draftPaths?.has(item.path)) && (
+              <small>{metadata(item, otherLanguage)}</small>
+            )}
+          </span>
+          <ContentStatus item={item} timeZone={timeZone} cached={cached} />
+        </button>
+        {item.error && !cached && <ErrorDetails message={item.error} source="App" />}
+      </div>
     );
   }
 
@@ -256,6 +285,7 @@ export function Dashboard({
               {t('全部文章')}
             </Action>
           </div>
+          {newArticleBackups}
           {cached && (
             <p role="status" className="notice" data-dashboard-preview>
               {t(
@@ -267,21 +297,13 @@ export function Dashboard({
           )}
           {loading && !ready && !cached && <LoadingState label="正在读取内容…" layout="recent" />}
           {ready && !recent.length && <p className="empty-state muted">{t('创建第一篇文章，开始记录。')}</p>}
-          {recent.map((item) => (
-            <div key={item.path} className={styles.entry}>
-              <button className="content-row" type="button" onClick={() => onOpen(item.path)}>
-                <span className={styles.document}>
-                  <Icon name="file" size={19} />
-                </span>
-                <span className="content-info">
-                  <strong>{displayTitle(item)}</strong>
-                  {(item.date || item.tags.length > 0 || draftPaths?.has(item.path)) && <small>{metadata(item)}</small>}
-                </span>
-                <ContentStatus item={item} timeZone={timeZone} cached={cached} />
-              </button>
-              {item.error && !cached && <ErrorDetails message={item.error} source="App" />}
-            </div>
-          ))}
+          {recent.map(item => articleRow(item, false))}
+          {otherDrafts.length > 0 && (
+            <>
+              <h3>{t('其他语言的草稿和浏览器备份')}</h3>
+              {otherDrafts.map(item => articleRow(item, true))}
+            </>
+          )}
         </section>
       </Glass>
       <Glass asChild>

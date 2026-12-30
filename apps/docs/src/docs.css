@@ -342,3 +342,15 @@ main :is(h1, h2) {
     outline: 2px solid var(--link);
   }
 }
+
+@media (scripting: none) {
+  site-search,
+  starlight-theme-select {
+    display: none;
+  }
+
+  /* Native details stays open after a jump. Let it scroll away with the page. */
+  mobile-starlight-toc nav {
+    position: static;
+  }
+}

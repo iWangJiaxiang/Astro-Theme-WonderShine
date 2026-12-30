@@ -215,9 +215,7 @@ figure.gallery-group p {
     }
 }
 
-/* -------------------- max-width: 900px -------------------- */
-
-@media screen and (max-width: 900px) {
+@media screen and (max-width: 1200px) {
     #aside-content #card-toc .toc-content {
         max-height: calc(100vh - 140px);
     }
@@ -226,6 +224,9 @@ figure.gallery-group p {
         display: block !important;
     }
 
+}
+
+@media screen and (max-width: 900px) {
     #aside-content .card-announcement {
         display: none;
     }

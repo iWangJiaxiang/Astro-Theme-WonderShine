@@ -131,9 +131,14 @@ export function ClearLibraryFilters({ searchId, onClear }: { searchId: string; o
     <Action
       tone="quiet"
       className="secondary clear-filters"
-      onClick={() => {
+      onClick={(event) => {
+        const search = document.getElementById(searchId);
+        const status = event.currentTarget.closest('.list-card')
+          ?.querySelector<HTMLElement>('[data-field="status"], [data-field="thread-status"]');
+        const usedSearch = search instanceof HTMLInputElement && search.value.trim() !== '';
         onClear();
-        document.getElementById(searchId)?.focus();
+        if (usedSearch || !status) search?.focus();
+        else status.focus();
       }}
     >
       {t('清除筛选')}

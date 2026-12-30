@@ -76,10 +76,12 @@ export default function wondershine(options = {}) {
       // Development always previews the local working tree, without credentials.
       const server = mode === 'server' && command !== 'dev';
       const plugins = [equipmentImageImports(root), stylesheetModule];
+      // A workspace can resolve Astro outside both the site and theme directories.
+      const transitionsCss = fileURLToPath(new URL('./viewtransitions.css', import.meta.resolve('astro/components')));
       if (server) plugins.push(serverSource(root, options));
       updateConfig({ site: process.env.ASTRO_SITE_URL || user.base_url, output: server ? 'server' : 'static', trailingSlash: 'ignore',
         publicDir: pathToFileURL(publicDir + path.sep), outDir: pathToFileURL(output + path.sep),
-        devToolbar: { enabled: false }, vite: { plugins, server: { fs: { allow: [root, fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(config.root)] },
+        devToolbar: { enabled: false }, vite: { plugins, server: { fs: { allow: [root, fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(config.root), transitionsCss] },
           watch: { ignored: ['**/.astro-assets/**'] } } } });
       for (const file of files) addWatchFile(file);
       // Group changes outside the module graph into one Astro site refresh.

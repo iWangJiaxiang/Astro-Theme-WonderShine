@@ -6,7 +6,29 @@ export function useSaving() {
   useSyncExternalStore(changes.subscribe, changes.version);
 }
 import type { SaveCapabilities, SaveMode } from '../shared/save';
-import type { Identity } from '../shared/types';
+import type { Identity, SaveResult } from '../shared/types';
+
+// Use the existing account and workspace scoped draft key. A previous branch
+// must never be mistaken for a copy of a different revision of the same file.
+export function branchForRevision(draftKey: string, revision: string) {
+  try {
+    const receipt = JSON.parse(sessionStorage.getItem('studio-branch:' + draftKey) || 'null');
+    if (receipt?.revision === revision && typeof receipt.branch === 'string') return receipt.branch;
+  } catch {
+    // The current document remains usable without tab storage.
+  }
+  return '';
+}
+
+export function rememberBranch(draftKey: string, result: SaveResult) {
+  if (!result.branch || result.branchPending) return;
+  try {
+    const receipt = { revision: result.revision, branch: result.branch };
+    sessionStorage.setItem('studio-branch:' + draftKey, JSON.stringify(receipt));
+  } catch {
+    // Storage availability cannot change the outcome of a completed save.
+  }
+}
 
 // Native workspaces already have distinct identity IDs. A Web login may be
 // reused after an administrator changes the checkout behind the same origin.

@@ -3,6 +3,7 @@ import { resolve, join, dirname, relative, basename, sep, isAbsolute } from 'nod
 import { fileURLToPath } from 'node:url';
 import { parse } from 'smol-toml';
 import { patchToml, removeTomlFields, splitDocument } from '../apps/studio/core/content.js';
+import { equipmentImageDirectory, isEquipmentImage } from '../apps/studio/shared/media.js';
 
 export async function migrateSite(sourcePath: string, destinationPath: string, themeArchive: string, headingAliases?: string) {
   const source = await realpath(sourcePath);
@@ -18,24 +19,55 @@ export async function migrateSite(sourcePath: string, destinationPath: string, t
   const sourceConfig = await readFile(configPath, 'utf8');
   const archive = await realpath(themeArchive);
   if (!(await lstat(archive)).isFile()) throw new Error('Expected a theme package file.');
-  await mkdir(destination); // Exclusive creation: an existing site is never overwritten.
+  const aliases = headingAliases ? await readFile(headingAliases, 'utf8') : undefined;
+  if (aliases !== undefined) {
+    try {
+      JSON.parse(aliases);
+    } catch {
+      throw new Error('Invalid heading aliases JSON. Correct the file passed to --heading-aliases and retry.');
+    }
+  }
+  try {
+    await mkdir(destination);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+      throw new Error('Destination already exists. Choose a new directory with --destination. Existing files have not been changed.');
+    }
+    throw error;
+  }
   const copy = (from: string, to: string) => cp(from, to, {
     recursive: true,
     filter: async file => {
       const parts = relative(source, file).split(sep);
       if (parts.some(part => part.startsWith('.') || part === 'node_modules')) return false;
       if (['static', 'public'].includes(parts[0]) && ['admin', 'admin-sveltia'].includes(parts[1])) return false;
-      return !(await lstat(file)).isSymbolicLink();
+      const entry = await lstat(file);
+      if (entry.isSymbolicLink()) return false;
+      if (parts[0] === 'src' && !entry.isDirectory()) return entry.isFile() && isEquipmentImage(parts.join('/'));
+      return true;
     },
   });
   await copy(join(source, 'content'), join(destination, 'content'));
   // Studio also opens migrated sites whose old theme had no data file.
   await writeFile(join(destination, 'data.toml'), '');
   for (const file of await readdir(source)) if (/^data(?:\.[\w-]+)?\.toml$/.test(file)) await copy(join(source, file), join(destination, file));
-  for (const dir of ['static', 'public']) {
-    try { const stat = await lstat(join(source, dir)); if (stat.isDirectory()) await copy(join(source, dir), join(destination, 'public')); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+  async function copyOptionalDirectory(directory: string, target: string) {
+    let current = source;
+    // An otherwise valid equipment directory may have a symlinked parent.
+    for (const segment of directory.split('/')) {
+      current = join(current, segment);
+      try {
+        if (!(await lstat(current)).isDirectory()) return;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+        throw error;
+      }
+    }
+    await copy(current, join(destination, target));
   }
+  await copyOptionalDirectory('static', 'public');
+  await copyOptionalDirectory('public', 'public');
+  await copyOptionalDirectory(equipmentImageDirectory, equipmentImageDirectory);
   const config = removeTomlFields(sourceConfig, ['theme', 'compile_sass', 'build_search_index', 'minify_html']);
   await writeFile(join(destination, 'config.toml'), config);
   let documents = 0;
@@ -58,10 +90,9 @@ export async function migrateSite(sourcePath: string, destinationPath: string, t
     }
   }
   await convert(join(destination, 'content'));
-  if (headingAliases) {
-    const text = await readFile(headingAliases, 'utf8'); JSON.parse(text);
+  if (aliases !== undefined) {
     await mkdir(join(destination, 'compatibility'), { recursive: true });
-    await writeFile(join(destination, 'compatibility/heading-aliases.json'), text);
+    await writeFile(join(destination, 'compatibility/heading-aliases.json'), aliases);
   }
   const archiveName = basename(archive);
   await mkdir(join(destination, 'vendor'));
@@ -86,6 +117,14 @@ export async function migrateSite(sourcePath: string, destinationPath: string, t
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const values = Object.fromEntries(process.argv.slice(2).reduce<string[][]>((items, value, index, args) => index % 2 ? items : [...items, [value, args[index + 1]]], []));
-  if (!values['--source'] || !values['--destination'] || !values['--theme']) throw new Error('Usage: npm run migrate:site -- --source OLD_SITE --destination NEW_SITE --theme THEME.tgz [--heading-aliases FILE.json]');
-  console.log(JSON.stringify(await migrateSite(values['--source'], values['--destination'], values['--theme'], values['--heading-aliases']), null, 2));
+  try {
+    if (!values['--source'] || !values['--destination'] || !values['--theme']) {
+      throw new Error('Usage: npm run migrate:site -- --source OLD_SITE --destination NEW_SITE --theme THEME.tgz [--heading-aliases FILE.json]');
+    }
+    const result = await migrateSite(values['--source'], values['--destination'], values['--theme'], values['--heading-aliases']);
+    console.log(JSON.stringify(result, null, 2));
+  } catch (error) {
+    console.error('Migration failed:', error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  }
 }

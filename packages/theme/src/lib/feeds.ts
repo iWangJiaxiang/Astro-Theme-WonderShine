@@ -129,20 +129,53 @@ export function hiddenFromReader(element: DefaultTreeAdapterMap['element']): boo
     element.attrs.some(attr => attr.name === 'hidden' || (attr.name === 'aria-hidden' && attr.value === 'true'));
 }
 
-export function readerText(node: DefaultTreeAdapterMap['node']): string {
+// Studio uses the file name as a placeholder in Markdown. Keep genuine image
+// descriptions in text previews, but don't present a storage name as prose.
+export function imageDescription(image: DefaultTreeAdapterMap['element']): string {
+  const alt = image.attrs.find(attr => attr.name === 'alt')?.value ?? '';
+  const source = image.attrs.find(attr => attr.name === 'data-original')?.value
+    || image.attrs.find(attr => attr.name === 'src')?.value;
+  if (!alt || !source) return alt;
+  const filename = source.split(/[?#]/, 1)[0].split('/').pop();
+  if (!filename || !filename.includes('.')) return alt;
+  try {
+    return alt.trim() === decodeURIComponent(filename) ? '' : alt;
+  } catch {
+    return alt;
+  }
+}
+
+export function previewImageLabel(image: DefaultTreeAdapterMap['element']): string {
+  const description = imageDescription(image).trim();
+  return description ? `[${description}]` : '';
+}
+
+export function omitFromPreview(node: DefaultTreeAdapterMap['element']): boolean {
+  return node.tagName === 'pre' || node.attrs.some(attr =>
+    attr.name === 'class' && /(?:^|\s)(?:footnotes|footnote-ref|footnote-backref|highlight-tools)(?:\s|$)/.test(attr.value)
+  );
+}
+
+export function readerText(node: DefaultTreeAdapterMap['node'], compact = false): string {
   if ('value' in node) return node.value;
   if ('tagName' in node) {
     if (hiddenFromReader(node)) return '';
-    if (node.tagName === 'img') return node.attrs.find(attr => attr.name === 'alt')?.value || '';
+    if (compact && omitFromPreview(node)) return ' ';
+    if (node.tagName === 'img') return compact ? previewImageLabel(node) : imageDescription(node);
     if (node.tagName === 'br') return ' ';
   }
   if (!('childNodes' in node)) return '';
-  const text = node.childNodes.map(readerText).join('');
+  const text = node.childNodes.map(child => readerText(child, compact)).join('');
   return 'tagName' in node && /^(?:p|div|h[1-6]|li|blockquote|pre|td|th|tr)$/.test(node.tagName) ? ` ${text} ` : text;
 }
 
 export function visibleText(html: string): string {
   return readerText(parseFragment(html)).replace(/\s+/g, ' ').trim();
+}
+
+// Keep code and notes in feeds, but omit them from compact navigation cards.
+export function previewText(html: string): string {
+  return readerText(parseFragment(html), true).replace(/\s+/g, ' ').trim();
 }
 
 // The same text can appear in SEO metadata and several kinds of feeds.
