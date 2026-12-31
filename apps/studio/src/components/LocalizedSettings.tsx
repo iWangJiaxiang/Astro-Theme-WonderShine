@@ -3,7 +3,7 @@ import { Action } from './design/Controls';
 import type { SaveMode } from '../../shared/save';
 import type { ContentLanguages } from '../../shared/types';
 import { api, errorMessage } from '../api';
-import { useTranslation, type Message } from '../i18n';
+import { languageName, useTranslation, type Message } from '../i18n';
 import { saveContext } from '../save-preferences';
 import { ErrorNotice } from './ErrorNotice';
 import LoadingState from './LoadingState';
@@ -11,6 +11,7 @@ import SettingsView from './SettingsView';
 import type { PageBackAction } from './PageBackButton';
 import { pageProfile } from '../../shared/page-settings';
 import { SectionNav } from './SectionNav';
+import { Toast } from './Toast';
 import { usePageSection } from '../page-sections';
 
 type Props = {
@@ -35,6 +36,7 @@ export default function LocalizedSettings(props: Props) {
   // The keyed settings form is replaced on either switch, including its controls.
   const focusAfterSwitch = useRef<'language' | 'group' | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [switchReceipt, setSwitchReceipt] = useState<{ language: string; message: Message }>();
   const switchHintId = useId();
   const profile = props.group === 'about' || props.group === 'friends' ? pageProfile(props.group) : null;
   const [mode, setMode] = useState<SaveMode>(() => saveContext.value.defaultMode);
@@ -67,14 +69,15 @@ export default function LocalizedSettings(props: Props) {
     };
   }, [initial]);
 
-  function switchLanguage(language: string, saveMode: SaveMode) {
-    if (!languages?.languages.includes(language)) return;
+  function switchLanguage(target: string, saveMode: SaveMode, receipt?: Message) {
+    if (!languages?.languages.includes(target)) return;
+    setSwitchReceipt(receipt ? { language, message: receipt } : undefined);
     focusAfterSwitch.current = 'language';
     setRequestedLanguage('');
     setMode(saveMode);
-    setSelected(language);
+    setSelected(target);
     try {
-      sessionStorage.setItem(preference, language);
+      sessionStorage.setItem(preference, target);
     } catch {
       /* Session only. */
     }
@@ -94,7 +97,7 @@ export default function LocalizedSettings(props: Props) {
   const useStaticList = props.group === 'friends' && languages.staticFriendLanguages?.includes(language);
   const group = requestedGroup || (useStaticList ? 'page-friends-static' : props.group);
 
-  return (
+  const settings = (
     <SettingsView
       key={language + ':' + group}
       group={group}
@@ -106,7 +109,10 @@ export default function LocalizedSettings(props: Props) {
           items={profile.groups.map(item => ({ ...item, disabled: dirty && group !== item.id }))}
           current={group}
           onSelect={nextGroup => {
-            if (nextGroup !== group) focusAfterSwitch.current = 'group';
+            if (nextGroup !== group) {
+              focusAfterSwitch.current = 'group';
+              setSwitchReceipt(undefined);
+            }
             setGroup(nextGroup);
           }}
         />
@@ -127,13 +133,26 @@ export default function LocalizedSettings(props: Props) {
       onExit={props.onExit}
       onBackAction={props.onBackAction}
       onDirty={value => {
+        if (value) setSwitchReceipt(undefined);
         setDirty(value);
         props.onDirty?.(value);
       }}
       onSaved={() => {
+        setSwitchReceipt(undefined);
         if (group === 'page-friends-layout') void loadLanguages();
         props.onSaved?.();
       }}
     />
+  );
+  return (
+    <>
+      {settings}
+      {switchReceipt && (
+        <Toast>
+          <strong>{languageName(switchReceipt.language)}</strong>{' '}
+          <div>{t(switchReceipt.message)}</div>
+        </Toast>
+      )}
+    </>
   );
 }

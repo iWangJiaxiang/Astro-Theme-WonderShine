@@ -85,7 +85,7 @@ type Props = {
   onDirty?(value: boolean): void;
   onExit?(): void;
   onSaved?(): void;
-  onChangeLanguage?(language: string, mode: SaveMode): void;
+  onChangeLanguage?(language: string, mode: SaveMode, receipt?: Message): void;
   onDefaultLanguageChanged?(): void;
 };
 const themeFields = ['extra.theme.channel', 'extra.theme.pinned', 'extra.theme.version'];
@@ -190,6 +190,7 @@ export default function SettingsView(props: Props) {
     busy: false,
     error: '' as Message,
     message: '' as Message,
+    saved: false,
     themeCheck: null as ThemeUpdateCheck | null,
     themeOperation: null as 'check' | 'apply' | null,
     dependencyHint: '',
@@ -242,6 +243,7 @@ export default function SettingsView(props: Props) {
       ...patch,
     };
     if (patch.values && !patch.message && !next.busy && !next.branchPending) next.message = '';
+    if (patch.values || patch.busy || !next.message) next.saved = false;
     live.current = next;
     setSnapshot(next);
   }
@@ -1478,6 +1480,7 @@ export default function SettingsView(props: Props) {
       update({
         branchPending: result.branchPending === true,
         savedBranch: result.branch || '',
+        saved: !result.branchPending && !derived.dirty,
         message: result.branchPending ? '' : derived.dirty ? '上次修改已写入，当前更改仍待保存。' : result.message,
       });
       if (result.branchPending) update({ error: result.message });
@@ -1862,7 +1865,8 @@ export default function SettingsView(props: Props) {
     } catch {
       // A disabled storage backend has no restorable draft.
     }
-    if (canInteract()) props.onChangeLanguage?.(target, live.current.saveMode);
+    const receipt = saveFirst ? live.current.message : undefined;
+    if (canInteract()) props.onChangeLanguage?.(target, live.current.saveMode, receipt);
   }
   function switchDialog() {
     if (!live.current.pendingLanguage) return null;
@@ -1949,6 +1953,7 @@ export default function SettingsView(props: Props) {
     !headerBack && <PageBackButton label={t('工作台')} className="settings-exit" onClick={exit} />;
   const Heading = props.singleGroup ? 'h2' : props.embedded ? 'h3' : 'h1';
   const settingsPending = derived.dirty || snapshot.branchPending || snapshot.unknownSaveObligation;
+  const showInTitle = !props.embedded && !snapshot.busy && (settingsPending || snapshot.saved);
   let saveStatus: StatusLabel = props.embedded ? '设置已保存' : '已保存';
   if (snapshot.busy && !snapshot.themeOperation) {
     saveStatus = '正在保存…';
@@ -2002,6 +2007,7 @@ export default function SettingsView(props: Props) {
               <div className="row settings-save-actions">
                 <span
                   role="status"
+                  data-show-in-title={showInTitle || undefined}
                   className={classes('settings-state', {
                     pending: props.contentDirty || settingsPending,
                   })}

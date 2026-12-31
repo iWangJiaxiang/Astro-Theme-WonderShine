@@ -1182,6 +1182,7 @@ function App(props: Props) {
     && typeof error === 'object' && error.diagnostic?.status === 408 ? error : '';
   const mobileHome = mobileNavigation && view === 'home' && !document;
   const mobilePublish = mobileHome && data?.workspace && data.workspaceCanSync !== false;
+  const standaloneSettings = !document && data?.groups.some(group => group.id === view);
   function refreshAction() {
     return (
       <span className="nav-refresh-slot" ref={setRefreshHost}>
@@ -1345,7 +1346,12 @@ function App(props: Props) {
                         doc: document,
                         folderTitle: !document && view === 'collection' ? libraryView?.folderTitle?.() : undefined,
                       })}
-                      {document?.mode === 'edit' && <span className="topbar-unsaved" aria-hidden="true">{t('未保存')}</span>}
+                      {(document?.mode === 'edit' || standaloneSettings) && (
+                        <span className="topbar-unsaved" aria-hidden="true">{t('未保存')}</span>
+                      )}
+                      {standaloneSettings && (
+                        <span className="topbar-saved" aria-hidden="true">{t('已保存')}</span>
+                      )}
                     </>
                   }
                   leading={
