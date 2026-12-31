@@ -9,6 +9,7 @@ import { useTranslation, type Message } from '../../i18n';
 import { media, setUploading, uploadCover, useMediaState } from '../../media-store';
 import { CoverAssets } from './coverly';
 import {
+  coverTitle,
   layerNames,
   makeLayer,
   maxLayers,
@@ -198,10 +199,9 @@ export default function CoverPanel({
   }
   function choose(layout: Layout) {
     if (layout === design.layout) return;
-    const titleLayers = ['title', 'left', 'right']
-      .map((id) => design.layers.find((layer) => layer.id === id)?.text ?? '')
-      .join('');
-    const next = template(layout, Array.from(titleLayers || name).slice(0, 512).join(''));
+    const { left, right, title } = coverTitle(design);
+    const text = left || right ? title : name;
+    const next = template(layout, Array.from(text).slice(0, 512).join(''));
     const mark = design.layers.find((layer) => layer.id === 'mark');
     const replacement = next.layers.find((layer) => layer.id === 'mark');
     if (mark && replacement && (mark.image || mark.glyph || !['✦', '✴', '✳', '♫'].includes(mark.text))) {

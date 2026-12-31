@@ -13,7 +13,7 @@ import {
   updateDate,
 } from '../../shared/form-fields';
 import { isSection } from '../../shared/library';
-import { isBackupImageField, isImageField } from '../../shared/media';
+import { isBackupImageField, isEquipmentImageField, isImageField } from '../../shared/media';
 import type { Json } from '../../shared/types';
 import { fieldValidation, formContext } from '../form-context';
 import { languageName, useTranslation } from '../i18n';
@@ -49,7 +49,7 @@ export default function FormField(props: Props) {
   const hint = backupImage ? t('可填写图片链接或站内路径。启用「优先使用本地图标」时，仅在本地图标为空时使用此地址。') : t(props.hint);
   const control = fieldControl(props.name);
   const imageMode = (() => {
-    if (/^equipment\.groups\.\d+\.items\.\d+\.img$/.test(props.name)) return 'equipment';
+    if (isEquipmentImageField(props.name)) return 'equipment';
     if (props.name === 'extra.cover' && props.documentPath && !isSection({ path: props.documentPath }))
       return 'colocated';
     return 'public';

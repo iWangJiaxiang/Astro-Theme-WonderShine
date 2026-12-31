@@ -16,6 +16,25 @@ type WorkspaceFilesProps = {
   };
 };
 
+// All Studio transports sync the current branch with the same name on origin.
+export function WorkspaceBranches({ status, direction }: {
+  status: WorkspaceStatus;
+  direction?: 'sync' | 'publish';
+}) {
+  const t = useTranslation();
+  const sending = direction === 'publish' || status.ahead > 0;
+  const arrow = sending ? (status.behind ? '↔' : '→') : '←';
+  return (
+    <p className="workspace-branches" data-direction={direction}>
+      <span>{t('本地分支')} <strong dir="ltr">{status.branch}</strong></span>
+      {status.canSync !== false && <>
+        {direction && <span aria-hidden="true">{arrow}</span>}
+        <span>{t('远端分支')} <strong dir="ltr">origin/{status.branch}</strong></span>
+      </>}
+    </p>
+  );
+}
+
 export function PendingCommitFiles({ review }: { review: WorkspaceStatus }) {
   const t = useTranslation();
   if (!review.ahead) return null;
@@ -38,6 +57,11 @@ export function PendingCommitFiles({ review }: { review: WorkspaceStatus }) {
       </details>
     </>
   );
+}
+
+function revealMergedFile(element: HTMLElement | null) {
+  // Include the open button while keeping the start of long comparisons in view.
+  element?.closest('li')?.scrollIntoView({ block: 'nearest' });
 }
 
 export function DocumentComparison({ change, file, expanded, merged, discard }: {
@@ -66,7 +90,9 @@ export function DocumentComparison({ change, file, expanded, merged, discard }: 
     }
   }
   return (
-    <details className="workspace-change" open={expanded}>
+    <details className="workspace-change" open={expanded} onToggle={event => {
+      if (merged && event.currentTarget.open) revealMergedFile(event.currentTarget);
+    }}>
       <ContentGroupSummary>
         {t('查看改动，从第 {line} 行开始', { line: change.line })}
       </ContentGroupSummary>
@@ -84,7 +110,7 @@ export function DocumentComparison({ change, file, expanded, merged, discard }: 
           {t('复制远端片段')}
         </Action>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status" ref={merged ? revealMergedFile : undefined}>{notice}</p>}
     </details>
   );
 }

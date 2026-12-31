@@ -51,7 +51,6 @@
   font-size: 13px;
 }
 .save-mode-menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 9px 10px; border: 0; border-radius: var(--control-radius); text-align: left; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.save-mode-menu button:not([aria-checked="true"]):hover:not(:disabled) { background: var(--form-surface); }
 .save-mode-menu button:focus-visible { outline: 2px solid var(--wjx-theme); outline-offset: -2px; }
 .save-mode-menu [role="radio"] { width: auto; min-height: 32px; padding: 5px 9px; overflow-wrap: anywhere; }
 .save-mode-menu button:disabled { opacity: .45; cursor: default; }
@@ -270,12 +269,6 @@
   place-items: center;
 }
 
-.media-directory-row:hover,
-.media-directory-tree .directory-all:hover,
-.media-browser .content-group-summary:hover {
-  background: var(--studio-soft);
-}
-
 .media-directory-row.active,
 .media-directory-tree .directory-all.active {
   font-weight: 600;
@@ -489,6 +482,7 @@
 .draft-field-difference dd {
   margin: 4px 0;
   white-space: pre-wrap;
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -932,22 +926,30 @@
 }
 
 .media-thumbnail .media-image-slot,
-.media-thumbnail img {
+.media-thumbnail .thumbnail-frame {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
 
+.thumbnail-frame {
+  position: relative;
+  overflow: hidden;
+}
+
+.thumbnail-frame > :is(img, canvas):not([hidden]) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: inherit;
+}
+
 .media-thumbnail > .muted {
   padding: 8px;
   text-align: center;
   background: var(--studio-card);
-}
-
-.media-card:enabled:hover:not(.selected) .media-thumbnail {
-  outline: 1px solid var(--studio-muted);
-  outline-offset: -1px;
 }
 
 .media-card.selected .media-thumbnail {
@@ -1182,4 +1184,111 @@ dialog.media-details {
   .media-details-meta .row > button {
     flex: 1 1 auto;
   }
+}
+
+.thread-editor > .thread-attachments:empty {
+  display: none;
+}
+
+.editor-page .notice.draft-recovery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: var(--studio-caption);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.editor-page .draft-recovery:not(.composer-recovery) {
+  margin-bottom: 12px;
+}
+
+.draft-identity {
+  margin-bottom: 4px;
+  color: var(--wjx-fontcolor);
+  overflow-wrap: anywhere;
+}
+
+.draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.draft-recovery .draft-actions .ws-action {
+  min-height: var(--studio-touch-target, 36px);
+  padding-inline: 10px;
+  font-size: var(--studio-control);
+}
+
+html[data-native-mobile] .draft-actions .draft-download {
+  display: none;
+}
+
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
+  .draft-actions .draft-download {
+    display: none;
+  }
+}
+
+.shared-modal.draft-comparison {
+  width: min(600px, calc(100vw - 28px));
+}
+
+.draft-comparison .card-heading,
+.draft-comparison h2 {
+  margin: 0;
+  font-size: var(--studio-dialog-title);
+}
+
+.draft-comparison .draft-close {
+  width: var(--studio-touch-target, 36px);
+  height: var(--studio-touch-target, 36px);
+  padding: 0;
+}
+
+.draft-comparison .section-nav {
+  position: static;
+  width: 100%;
+}
+
+.draft-comparison textarea,
+.draft-comparison .draft-properties {
+  height: clamp(8rem, 42dvh, 26rem);
+  padding: 12px;
+  border: 1px solid var(--studio-line);
+  border-radius: 10px;
+  background: var(--form-surface);
+  color: var(--wjx-fontcolor);
+  font-size: var(--studio-control);
+  line-height: 1.6;
+  resize: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.draft-comparison .draft-field-difference:first-child {
+  margin-top: 0;
+}
+
+.draft-comparison .draft-field-difference {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--studio-line);
+}
+
+.draft-comparison .draft-field-difference:last-child {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.draft-comparison .card-heading {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.draft-identity time {
+  display: inline-block;
 }

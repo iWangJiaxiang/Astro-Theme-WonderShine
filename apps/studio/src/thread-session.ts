@@ -25,8 +25,24 @@ export function scopeThreadDrafts(owner: string, scope: string) {
 }
 
 
-export interface ThreadDraft { path: string; initial?: Record<string, Json>; initialBody?: string }
-export interface EditorDraft { initial: Record<string, Json>; initialBody: string }
+export interface ThreadDraft {
+  path: string;
+  initial?: Record<string, Json>;
+  initialBody?: string;
+  backupMetadata?: Record<string, unknown>;
+}
+export interface ThreadTransfer {
+  threadAdvanced: boolean;
+  backup?: { key: string; stored: string };
+  selection?: Pick<HTMLTextAreaElement, 'selectionStart' | 'selectionEnd' | 'selectionDirection' | 'scrollTop'>;
+  newTerms: Record<string, string[]>;
+  dateEdits: number;
+}
+export interface EditorDraft {
+  initial: Record<string, Json>;
+  initialBody: string;
+  transfer?: ThreadTransfer;
+}
 
 // This is a layout hint only. The editor rechecks the backup after loading the document.
 export function composerLoadingLayout(owner: string, path?: string) {

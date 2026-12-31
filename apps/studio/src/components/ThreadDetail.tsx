@@ -10,6 +10,8 @@ import { translationLocation } from '../../shared/translation';
 import type { Article, ArticleSummary, ContentLanguages, Settings } from '../../shared/types';
 import { api, authenticationEpoch, errorMessage } from '../api';
 import { topicOptions } from '../content-model';
+import { choiceLabels } from '../library-query';
+import { matchingTopics, topicIdentifier } from '../topic-selection';
 import { languageName, locale, useTranslation, type Message } from '../i18n';
 import {
   commentNotice,
@@ -29,6 +31,7 @@ import LoadingState from './LoadingState';
 type Props = {
   path: string;
   siteUrl?: string;
+  hasBrowserBackup?: boolean;
   onEdit?(path: string): void;
   onOpen?(path: string): void;
   onDeleted?(paths: string[]): void;
@@ -135,10 +138,7 @@ export default function ThreadDetail(props: Props) {
         const settings = await api<Settings>(
           `/settings/taxonomies?language=${encodeURIComponent(content.find((item) => item.path === props.path)?.lang || translationLocation(props.path, config.defaultLanguage, config).sourceLanguage)}`,
         );
-        if (alive.current)
-          setTagLabels(
-            new Map(taxonomyChoices(settings.values['post.tags'], []).map((tag) => [tag.value, tag.label])),
-          );
+        if (alive.current) setTagLabels(choiceLabels(taxonomyChoices(settings.values['post.tags'], [])));
       } catch {
         /* Stored IDs remain useful when the label dictionary is unavailable. */
       }
@@ -251,6 +251,7 @@ export default function ThreadDetail(props: Props) {
                   </span>
                   <div>
                     <time>{date(summary?.date)}</time>
+                    {props.hasBrowserBackup && <strong className="small">{t('有浏览器备份')}</strong>}
                   </div>
                   {summary && <ContentStatus item={summary} timeZone={languages?.timezone} />}
                 </header>
@@ -346,6 +347,8 @@ export default function ThreadDetail(props: Props) {
                             }}
                           >
                             {topic.title}
+                            {topic.id && matchingTopics(items, topic.title, topic.lang).length > 1
+                              ? ' (' + topicIdentifier(topic.id, items) + ')' : null}
                             {topic.lang !== language ? <span> {languageName(topic.lang)}</span> : null}
                           </Action>
                         ))}

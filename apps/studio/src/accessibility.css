@@ -84,14 +84,17 @@ button:is(:disabled, [aria-disabled='true']) {
 }
 
 :root {
+  /* The system keyboard and home indicator occupy the same bottom edge. */
+  --studio-input-bottom: max(env(safe-area-inset-bottom), var(--native-viewport-inset, 0px));
+  --studio-visible-safe-bottom: calc(var(--studio-input-bottom) - var(--native-viewport-inset, 0px));
   --studio-overlay-gap: 12px;
-  --studio-overlay-height: calc(var(--native-visible-height, 100dvh) - max(var(--studio-overlay-gap), env(safe-area-inset-top)) - max(var(--studio-overlay-gap), env(safe-area-inset-bottom)));
+  --studio-overlay-height: calc(var(--native-visible-height, 100dvh) - max(var(--studio-overlay-gap), env(safe-area-inset-top)) - max(var(--studio-overlay-gap), var(--studio-visible-safe-bottom)));
 }
 body:has(dialog[open]) { overflow: hidden; }
 dialog[open] {
   position: fixed;
   top: calc(var(--native-visible-top, 0px) + max(var(--studio-overlay-gap), env(safe-area-inset-top)));
-  bottom: calc(100% - var(--native-visible-top, 0px) - var(--native-visible-height, 100dvh) + max(var(--studio-overlay-gap), env(safe-area-inset-bottom)));
+  bottom: calc(100% - var(--native-visible-top, 0px) - var(--native-visible-height, 100dvh) + max(var(--studio-overlay-gap), var(--studio-visible-safe-bottom)));
   height: fit-content;
   left: var(--studio-visible-left, 0px);
   right: calc(100% - var(--studio-visible-left, 0px) - var(--studio-visible-width, 100vw));
@@ -123,9 +126,6 @@ dialog[open] {
   .selection-dialog .selection-panel > :is(.card-heading, .selection-search, .selection-footer) {
     padding: 4px 16px;
   }
-  .selection-dialog .selection-panel > .selection-search {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
   .reference-dialog .selection-panel > .editor-tabs {
     padding: 1px 10px;
   }
@@ -138,6 +138,11 @@ dialog[open] {
   .selection-field-panel > .selection-footer {
     position: sticky;
     bottom: 0;
+  }
+}
+@media (max-height: 480px) and (min-width: 500px) {
+  .selection-dialog .selection-panel > .selection-search {
+    grid-template-columns: auto minmax(0, 1fr);
   }
 }
 :is(.selection-results, .media-dialog-body, .oauth-repositories, .ai-assistant-body) { overscroll-behavior: contain; }
@@ -210,7 +215,11 @@ html[data-compact-viewport] .ai-assistant-body { overflow: visible; }
 @media (max-width: 1024px) and (pointer: coarse) {
   .main-shell { margin-left: 0; }
 }
-/* Leave space for the focused field on short phones and resizing WebViews. */
+/* Overlay keyboards can leave the layout viewport at its full height. */
+html[data-occluded-viewport] .main-shell:has(:is(input:not([type=checkbox], [type=radio]), textarea, [contenteditable=true]):focus) .mobile-tabbar {
+  visibility: hidden;
+}
+
 @media (max-height: 600px) and (pointer: coarse) {
   .main-shell:has(:is(.main-content, .page-actions) :is(input:not([type=checkbox], [type=radio]), textarea, [contenteditable=true]):focus) .mobile-tabbar {
     visibility: hidden;

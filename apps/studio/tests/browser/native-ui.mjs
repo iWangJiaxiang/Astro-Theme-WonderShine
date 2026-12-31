@@ -666,8 +666,9 @@ try {
   await page.type(threadInput, localThread);
   await page.click('.thread-composer .studio-save-bar[data-active] .save-button-main');
   const expectThreadStatus = async status => {
-    await page.waitForFunction((text, expected) => [...document.querySelectorAll('.content-row')].some(row =>
-      row.textContent.includes(text) && row.querySelector('.badge')?.textContent === expected), {}, localThread, status);
+    await page.waitForFunction((text, expected) => [...document.querySelectorAll('.thread-library .library-row')].some(row =>
+      row.querySelector('.content-row')?.textContent.includes(text) &&
+      row.querySelector('.library-item-actions .badge')?.textContent === expected), {}, localThread, status);
   };
   await expectThreadStatus('草稿');
   await page.locator('.thread-composer .composer-more[aria-expanded=false]').click();
@@ -1332,12 +1333,10 @@ try {
   await heading('今天，写点什么？');
   await click('工作区同步');
   await click('同步 Git');
-  await click('确认执行');
-  await page.waitForSelector('.workspace-panel [role=alert]');
-  await screenshot('workspace-merge-conflict-mobile', false);
-  await click('处理合并冲突');
+  await click('确认同步');
   const resolver = '.workspace-confirm[open]';
   await page.waitForSelector(resolver + ' .merge-file select');
+  await screenshot('workspace-merge-conflict-mobile', false);
   assert.equal(await page.$eval(resolver + ' .publish-actions .primary', button => button.disabled), true);
   await page.select(resolver + ' .merge-file select', 'remote');
   await screenshot('workspace-merge-review-mobile', false);
@@ -1449,12 +1448,12 @@ try {
     commitOffline('CNB workspace sync after reauthorization');
     await click('工作区同步'); await page.waitForSelector('.workspace-status-grid');
     await page.click('.workspace-sync-actions button:nth-child(2)');
-    await click('确认执行');
+    await click('确认同步');
     await startReauthorization();
     await finishReauthorization();
     await page.waitForSelector('.workspace-panel .workspace-confirm:modal .publish-actions .primary:not(:disabled)');
     assert.notEqual(remoteHead(), 'CNB workspace sync after reauthorization');
-    await click('确认执行');
+    await click('确认同步');
     await waitForToast('已与 Git 远端同步');
     assert.equal(remoteHead(), 'CNB workspace sync after reauthorization');
     await reopenWithExpiredGrant();

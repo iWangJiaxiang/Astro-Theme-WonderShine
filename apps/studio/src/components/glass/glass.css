@@ -92,10 +92,7 @@
 }
 .glass-button:active:enabled { scale: .97; }
 .glass-button[data-variant='ghost'] { padding-inline: 9px; }
-.glass-button[data-variant='ghost']:hover:enabled { background-color: var(--studio-soft); }
 .glass-button:where([data-variant='destructive']) { color: var(--studio-danger-text); }
-.glass-button.glass-liquid:hover:enabled { --glass-liquid-opacity: 90%; }
-.glass-button.glass-prominent:hover:enabled { filter: brightness(1.06); }
 .glass-button:is(.glass-liquid, .glass-prominent):active:enabled::after {
   content: '';
   pointer-events: none;

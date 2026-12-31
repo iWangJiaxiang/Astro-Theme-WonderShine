@@ -41,6 +41,7 @@ const layerSchema = z.object({
   locked: z.boolean(),
   color,
   text: z.string().max(512),
+  titleSeparator: z.string().max(512).regex(/^\s*$/u).optional(),
   glyph: z.string().max(100),
   image,
   cropZoom: z.number().min(100).max(400).default(100),
@@ -134,6 +135,16 @@ export function keyColors(layout: Layout, color: string) {
     : { label: contrast, mark: mix(color, '#111527', 0.22) };
 }
 
+export function coverTitle(design: CoverDesign) {
+  const left = design.layers.find((layer) => layer.id === 'left' || layer.id === 'title');
+  const right = design.layers.find((layer) => layer.id === 'right');
+  const first = left?.text ?? '';
+  const second = right?.text ?? '';
+  const needsSeparator = first && second && !/\s$/u.test(first) && !/^\s/u.test(second);
+  const separator = needsSeparator ? left?.titleSeparator ?? '' : '';
+  return { left, right, title: first + separator + second };
+}
+
 function keyLabels(title: string) {
   // Split a new CJK title between words, keeping saved projects' layer text intact.
   if (/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+$/u.test(title)) {
@@ -147,7 +158,8 @@ function keyLabels(title: string) {
     }
     if (boundary) return [title.slice(0, boundary), title.slice(boundary)];
   }
-  const letters = Array.from(title.slice(0, 512));
+  const text = title.slice(0, 512);
+  const letters = Array.from(text);
   const half = Math.ceil(letters.length / 2);
   let split = half;
   let closest = Infinity;
@@ -160,7 +172,10 @@ function keyLabels(title: string) {
       closest = Math.abs(index - half);
     }
   }
-  return [letters.slice(0, split).join('').trimEnd(), letters.slice(split).join('').trimStart()];
+  const left = letters.slice(0, split).join('').trimEnd();
+  const right = letters.slice(split).join('').trimStart();
+  // Keep the original gap for rejoining without shifting either centered key label.
+  return [left, right, text.slice(left.length, text.length - right.length)];
 }
 
 function templateLayers(layout: Layout, title: string, color: string) {
@@ -209,7 +224,7 @@ function templateLayers(layout: Layout, title: string, color: string) {
       const gap = glass ? 458 : keyboard ? 409 : 324;
       const rise = glass ? 0 : keyboard ? 46 : 34;
       const middle = glass ? 500 : keyboard ? 475 : 485;
-      const [left, right] = keyLabels(title);
+      const [left, right, titleSeparator] = keyLabels(title);
       const options = (label: string) => ({
         rotation,
         color: glass ? '#ffffff' : ink.label,
@@ -220,7 +235,10 @@ function templateLayers(layout: Layout, title: string, color: string) {
       const width = glass ? 530 : keyboard ? 276 : 218;
       const fontSize = glass ? 222 : keyboard ? 118 : 94;
       return [
-        text('left', left, 800 - gap, middle + rise, width, fontSize, options(left)),
+        text('left', left, 800 - gap, middle + rise, width, fontSize, {
+          ...options(left),
+          titleSeparator,
+        }),
         text('right', right, 800 + gap, middle - rise, width, fontSize, options(right)),
         icon(800, glass ? 500 : keyboard ? 468 : 476, glass ? 332 : keyboard ? 222 : 169, {
           rotation,

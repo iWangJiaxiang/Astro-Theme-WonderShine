@@ -36,7 +36,13 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
 }
 
 .connection-url small { line-height: 1.5; }
-.workspace-panel .workspace-sync-card { padding: 28px; }
+.workspace-panel .workspace-sync-card {
+  --workspace-card-padding: 28px;
+  padding: var(--workspace-card-padding);
+}
+.workspace-panel .workspace-sync-card > .row {
+  margin-inline-end: max(0px, var(--dock-clearance, 0px) - var(--workspace-card-padding));
+}
 /* Keep the heading from covering fields during reverse keyboard navigation. */
 .settings-page.workspace-panel > .page-heading { position: static; }
 .workspace-file-list > summary, .workspace-sync-actions > button { scroll-margin-block: 8px; }
@@ -75,7 +81,7 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
   overflow-wrap: anywhere;
 }
 @media (max-width: 600px) {
-  .workspace-panel .workspace-sync-card { padding: 20px; }
+  .workspace-panel .workspace-sync-card { --workspace-card-padding: 20px; }
   .workspace-sync-card .workspace-status-grid { gap: 8px; padding: 12px 8px; }
   .workspace-status-grid > div + div { padding-inline-start: 8px; }
   .workspace-status-grid dt { font-size: 12px; }
@@ -192,6 +198,7 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
   border-radius: var(--control-radius);
   background: var(--studio-soft);
   overflow-wrap: anywhere;
+  -webkit-user-select: text;
   user-select: text;
 }
 .connection-repository strong { font-size: 1rem; }
@@ -285,12 +292,12 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
 .oauth-dialog .notice { margin: 16px; }
 .oauth-device { display: grid; gap: 20px; justify-items: center; padding: 24px; }
 .oauth-device p { margin: 0; }
-.oauth-code { font: 700 26px ui-monospace, monospace; letter-spacing: 3px; user-select: all; }
+.oauth-code { font: 700 26px ui-monospace, monospace; letter-spacing: 3px; -webkit-user-select: all; user-select: all; }
 .oauth-device [role=status], .oauth-status { color: var(--studio-muted); font-size: 13px; }
 .oauth-status { padding: 20px; }
 .oauth-repositories { overflow-y: auto; min-height: 0; max-height: 360px; padding: 8px 12px; }
 .oauth-repository { display: flex; gap: 12px; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 12px; text-align: left; border-radius: 8px; }
-.oauth-repository:hover, .oauth-repository:focus-visible { background: var(--form-surface); }
+.oauth-repository:focus-visible { background: var(--form-surface); }
 .oauth-repository span { overflow-wrap: anywhere; min-width: 0; }
 .oauth-repository small { color: var(--studio-muted); flex-shrink: 0; }
 .oauth-dialog .selection-search input { width: 100%; min-width: 0; min-height: 42px; padding: 10px 12px; border: 1px solid var(--studio-line); border-radius: 8px; background: var(--form-surface); color: inherit; outline: none; }

@@ -4,6 +4,29 @@ import { newTopic, topicOptions } from './content-model';
 export const topicName = (value: string): string => value.trim().replace(/\s+/gu, ' ');
 export const topicNameKey = (value: string): string => topicName(value).normalize('NFKC').toLowerCase();
 
+export function matchingTopics(items: ArticleSummary[], title: string, language?: string) {
+  const key = topicNameKey(title);
+  if (!key) return [];
+  return items.filter(item => item.kind === 'topic' && item.id && !item.error &&
+    (!language || item.lang === language) && topicNameKey(item.title) === key);
+}
+
+export function topicIdentifier(id: string, items: ArticleSummary[]) {
+  const prefix = id.slice(0, 10);
+  const shorten = /^t_[a-f0-9]{32}$/.test(id) &&
+    !items.some(item => item.kind === 'topic' && item.id !== id && item.id?.startsWith(prefix));
+  return shorten ? prefix + '…' : id;
+}
+
+export function topicUsage(topic: ArticleSummary, items: ArticleSummary[]) {
+  const id = topic.id!;
+  const count = items.filter(item => item.lang === topic.lang && item.topics?.includes(id)).length;
+  return {
+    key: '{id}，同语言关联 {count} 项',
+    params: { id: topicIdentifier(id, items), count },
+  };
+}
+
 interface TopicGateway {
   list(): Promise<ArticleSummary[]>;
   languages(): Promise<ContentLanguages>;
@@ -17,7 +40,7 @@ export async function createOrFindTopic(title: string, language: string, gateway
   if (title.length > 100) throw new Error('话题名称不能超过 100 个字符');
   const [items, languages] = await Promise.all([gateway.list(), gateway.languages()]);
   if (!languages.languages.includes(language)) throw new Error('话题语言未配置，请刷新后重试');
-  const matches = items.filter(item => item.kind === 'topic' && item.id && !item.error && topicNameKey(item.title) === topicNameKey(title));
+  const matches = matchingTopics(items, title);
   const match = matches.find(item => item.lang === language) || matches[0];
   if (match) return { item: topicOptions(items.filter(item => item.id === match.id), language)[0], items, created: false };
 

@@ -1,5 +1,6 @@
 import { Select } from 'radix-ui';
 import { languageName, t, useTranslation } from '../i18n';
+import { menuItemFocus } from '../ui';
 import { nonDraftStatusLabel, useSaving } from '../save-preferences';
 import type { LibraryKind, LibrarySort } from '../library-state';
 import { Glass } from './glass/glass';
@@ -33,7 +34,7 @@ function FilterSelect({ name, label, icon, value, tone, options, onSelect }: Sel
     <Select.Root value={value} onValueChange={onSelect}>
       <Select.Trigger data-field={name} data-tone={tone} aria-label={label} disabled={!options.length}>
         <Icon name={icon} size={16} />
-        <Select.Value>{selected?.label || label}</Select.Value>
+        <Select.Value placeholder={label}>{selected?.label || label}</Select.Value>
         <Icon name="chevron-down" size={14} />
       </Select.Trigger>
       <Select.Portal>
@@ -41,7 +42,7 @@ function FilterSelect({ name, label, icon, value, tone, options, onSelect }: Sel
           <Select.Content position="popper" align="start" sideOffset={6} collisionPadding={8}>
             <Select.Viewport>
               {options.map((option) => (
-                <Select.Item key={option.value} value={option.value} data-value={option.value}>
+                <Select.Item key={option.value} value={option.value} data-value={option.value} {...menuItemFocus}>
                   <Select.ItemText>{option.label}</Select.ItemText>
                   <Select.ItemIndicator>
                     <Icon name="check" size={16} />

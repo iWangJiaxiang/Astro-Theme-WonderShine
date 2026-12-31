@@ -14,7 +14,7 @@ import { api, errorMessage, authenticationEpoch, apiTransportGeneration, useApiS
 import { newArticleDirectory, type ContentLanguages } from '../content-model';
 import { languageName, locale, useTranslation, type Message } from '../i18n';
 import { classes } from '../ui';
-import { useState, useRef, useLayoutEffect } from 'react';
+import { useId, useState, useRef, useLayoutEffect } from 'react';
 import LoadingState from './LoadingState';
 type Props = {
   path: string;
@@ -130,9 +130,23 @@ export default function LocalizedContentContext(props: Props) {
   const missingLanguages =
     languages?.languages.filter((target) => target !== language && !exists(target)) || [];
   const hasMissingVersion = !choosingOriginal && missingLanguages.length > 0;
-  const blocked =
-    !contextActive || props.dirty || props.settingsDirty || props.busy || (!props.revision && !choosingOriginal) ||
-    loading || !!progress || !!error;
+  const needsSave = props.dirty || props.settingsDirty || (!props.revision && !choosingOriginal);
+  const blocked = !contextActive || needsSave || props.busy || loading || !!progress || !!error;
+  const hintId = useId();
+  let languageHint: string | undefined;
+  if (choosingOriginal && versions.length > 1) {
+    languageHint = t('写作前请选择原稿语言，保存后可添加译文。');
+  } else if (needsSave && (hasMissingVersion || versions.length > 1)) {
+    if (props.kind === 'page' && props.revision) {
+      const section = props.settingsDirty && props.dirty
+        ? t('正文与属性、页面设置')
+        : t(props.settingsDirty ? '页面设置' : '正文与属性');
+      languageHint = t('请先保存{section}，再切换语言。', { section });
+    } else {
+      languageHint = t('保存后可添加或切换语言。');
+    }
+  }
+  const describedBy = languageHint ? hintId : undefined;
 
   function chooseLanguage(target: string) {
     if (!languages || blocked || target === language) return;
@@ -333,13 +347,14 @@ export default function LocalizedContentContext(props: Props) {
       {loading && !languages && !props.currentLanguage ? (
         <LoadingState label="正在读取内容…" layout="language" />
       ) : (
-        <div className="language-version-bar">
+        <div className="language-version-bar" title={choosingOriginal ? undefined : languageHint}>
           {(props.manageVersions || choosingOriginal) && <span>{t('内容语言')}</span>}
           {(props.switchMenu || choosingOriginal) && language && versions.length > 1 ? (
             <label className="language-select">
               <span className="sr-only">{t('切换语言')}</span>
               <select
                 value={language}
+                aria-describedby={describedBy}
                 disabled={blocked}
                 onChange={(event) => {
                   chooseLanguage(event.currentTarget.value);
@@ -395,6 +410,7 @@ export default function LocalizedContentContext(props: Props) {
                       setFocusedLanguage(target);
                     }}
                     aria-selected={target === language}
+                    aria-describedby={describedBy}
                     disabled={target !== language && blocked}
                     className={classes({
                       active: target === language,
@@ -413,7 +429,8 @@ export default function LocalizedContentContext(props: Props) {
             <Action
               className="language-add-toggle"
               tone="quiet"
-              icon={adding ? 'minus' : 'plus'}
+              icon={languageHint ? 'lock' : adding ? 'minus' : 'plus'}
+              aria-describedby={describedBy}
               disabled={blocked}
               aria-expanded={adding}
               onClick={() => setAdding(!adding)}
@@ -421,19 +438,9 @@ export default function LocalizedContentContext(props: Props) {
               {t('添加语言')}
             </Action>
           ) : null}
-          {choosingOriginal && versions.length > 1 ? (
-            <span className="muted small">{t(props.dirty
-              ? '已开始写作。保存后可添加译文。'
-              : '先选择原稿语言。切换界面语言不会改变原稿语言。')}</span>
-          ) : (hasMissingVersion || versions.length > 1) && (props.dirty || props.settingsDirty || !props.revision) ? (
-            <span className="muted small">{props.kind === 'page' && props.revision
-              ? t('请先保存{section}，再切换语言。', {
-                  section: props.settingsDirty && props.dirty
-                    ? t('正文与属性、页面设置')
-                    : t(props.settingsDirty ? '页面设置' : '正文与属性'),
-                })
-              : t('保存后可添加或切换语言。')}</span>
-          ) : null}
+          {languageHint && (
+            <span id={hintId} className={choosingOriginal ? 'muted small' : 'sr-only'}>{languageHint}</span>
+          )}
         </div>
       )}
       {error ? (

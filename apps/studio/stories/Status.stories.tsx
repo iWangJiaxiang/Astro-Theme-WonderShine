@@ -38,7 +38,13 @@ function BadgeGallery() {
           </section>
         ))}
       </div>
-      <p>每种状态都同时显示图标和短标签。标签本身不响应点击，操作由所在行或明确的按钮承担。</p>
+      <div className="row">
+        <StatusBadge compact status="未保存" />
+        <StatusBadge compact status="未保存，已在浏览器备份" />
+        <StatusBadge compact status="正在保存…" />
+        <StatusBadge compact status="已保存到本地" />
+      </div>
+      <p>点按保存图标，或用 Tab 选中后按回车查看说明。按 Esc 关闭。时钟和文件都表示未保存，文件表示浏览器已有备份。</p>
     </main>
   );
 }

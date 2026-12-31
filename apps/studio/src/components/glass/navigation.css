@@ -143,9 +143,6 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
 .topbar [data-slot='glass-group'] .glass-button:active:enabled::after {
   content: none;
 }
-.topbar [data-slot='glass-group'] :is(button:enabled, a):hover {
-  background: var(--studio-soft);
-}
 .topbar [data-slot='glass-group'] :is(button:enabled, a):active,
 .topbar [data-slot='glass-group'] button.save-button-toggle[aria-expanded='true'] {
   background: var(--studio-tint);
@@ -276,7 +273,6 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   border: none;
   border-radius: var(--glass-radius-button);
 }
-.workspace-actions .visit-site:hover { background: var(--studio-soft); }
 .workspace-actions :is(.visit-site, .nav-refresh-slot, .nav-publish-slot) { flex: none; }
 .workspace-actions .connection {
   display: flex;
@@ -467,12 +463,40 @@ html:has(.mobile-tabbar:not([hidden])) {
   --dock-target: max(50px, 3rem);
   --dock-padding: 5px;
   --dock-bottom: max(10px, env(safe-area-inset-bottom));
+  --dock-right: max(12px, env(safe-area-inset-right));
+  --more-width: var(--dock-target);
+  --dock-menu-width: calc(var(--more-width) + 2 * var(--dock-padding) + 2px);
   --dock-inset: calc(var(--dock-target) + 2 * var(--dock-padding) + 2px + var(--dock-bottom));
   --tabbar-height: calc(var(--dock-inset) + 8px);
-  scroll-padding-bottom: var(--tabbar-height);
+  scroll-padding-bottom: var(--writing-inset, var(--tabbar-height));
 }
-body:has(.mobile-tabbar:not([hidden])) { padding-bottom: var(--tabbar-height); }
-.studio-shell:has(.mobile-tabbar:not([hidden])) { min-height: calc(100dvh - var(--tabbar-height)); }
+body:has(.mobile-tabbar:not([hidden])) {
+  /* A docked keyboard can cover the last lines without resizing the document. */
+  padding-bottom: max(var(--tabbar-height), var(--writing-inset, 0px));
+}
+.studio-shell:has(.mobile-tabbar:not([hidden])) {
+  min-height: calc(100dvh - var(--tabbar-height));
+  --dock-clearance: calc(var(--dock-right) + var(--dock-menu-width) + 4px - var(--shell-gutter));
+}
+/* Leave the menu's corner free even before collapse. Scrolling must not move
+   a trailing action out from under a finger or change the height of its row. */
+.mobile-tabbar:not([hidden]) + .main-content :is(
+  .more-page .sidebar-bottom > button,
+  .list-card .library-item-actions,
+  .thread-composer .composer-tools,
+  .thread-composer .thread-properties-panel,
+  .thread-composer .composer-footer .composer-publish
+) {
+  margin-inline-end: var(--dock-clearance);
+}
+/* These panels already have a gutter. Count it toward the space for the
+   menu so the controls can use the rest of the row, even in split view. */
+.mobile-tabbar:not([hidden]) + .main-content :is(
+  .thread-editor:not(.embedded-editor) .editor-aside .metadata-card,
+  .settings-form-group:has(.grouped-list)
+) {
+  padding-inline-end: var(--dock-clearance);
+}
 .mobile-tabbar:not([hidden]) {
   position: fixed;
   inset: auto 0 0;
@@ -481,7 +505,7 @@ body:has(.mobile-tabbar:not([hidden])) { padding-bottom: var(--tabbar-height); }
   grid-template-columns: minmax(0, 510px);
   justify-content: center;
   height: var(--tabbar-height);
-  padding: 8px max(12px, env(safe-area-inset-right)) var(--dock-bottom) max(12px, env(safe-area-inset-left));
+  padding: 8px var(--dock-right) var(--dock-bottom) max(12px, env(safe-area-inset-left));
   pointer-events: none;
 }
 .mobile-tabbar::before {
@@ -496,13 +520,15 @@ body:has(.mobile-tabbar:not([hidden])) { padding-bottom: var(--tabbar-height); }
 .mobile-tabbar:not([hidden]):not([data-collapsed]) {
   pointer-events: auto;
 }
+.mobile-tabbar[data-collapsed] {
+  justify-content: end;
+}
 .mobile-tabbar[data-collapsed]::before {
   top: calc(100% - var(--dock-bottom) - 22px);
   background: linear-gradient(transparent, var(--wjx-background) 28px);
 }
 [data-slot='dock-bar'] {
   --glass-liquid-opacity: 78%;
-  --more-width: var(--dock-target);
   position: relative;
   display: grid;
   grid-template-columns: repeat(calc(var(--dock-count) - 1), minmax(0, 1fr)) minmax(var(--more-width), 1fr);
@@ -515,30 +541,7 @@ body:has(.mobile-tabbar:not([hidden])) { padding-bottom: var(--tabbar-height); }
   user-select: none;
 }
 .mobile-tabbar[data-collapsed] [data-slot='dock-bar'] {
-  width: calc(var(--more-width) + 2 * var(--dock-padding) + 2px);
-}
-/* On a root list the empty back slot can hold the collapsed menu. Keep the
-   row actions reachable at every scroll position, including after Back. */
-.main-shell:has(.library-toolbar) .topbar:has(.topbar-back:empty):has(+ .mobile-tabbar[data-collapsed]) .topbar-back {
-  /* The search view normally removes this slot. Keep its column while the
-     menu occupies it so the start of a query remains readable and tappable. */
-  display: flex;
-  min-width: 54px;
-}
-.main-shell:has(.library-toolbar) .topbar:has(.topbar-back:empty) + .mobile-tabbar[data-collapsed] {
-  --dock-target: 46px;
-  --dock-padding: 3px;
-  top: calc(var(--bar-inset) - 2px);
-  bottom: auto;
-  height: auto;
-  padding: 0 var(--shell-gutter);
-  grid-template-columns: minmax(0, var(--studio-page-width));
-}
-.main-shell:has(.library-toolbar) .topbar:has(.topbar-back:empty) + .mobile-tabbar[data-collapsed]::before {
-  display: none;
-}
-.main-shell:has(.library-toolbar) .topbar:has(.topbar-back:empty) + .mobile-tabbar[data-collapsed] [data-slot='dock-bar'] {
-  justify-self: start;
+  width: var(--dock-menu-width);
 }
 .mobile-tabbar[data-collapsed] .mobile-menu::after {
   content: '';
@@ -601,7 +604,10 @@ body:has(.mobile-tabbar:not([hidden])) { padding-bottom: var(--tabbar-height); }
     --dock-padding: 3px;
     --dock-bottom: max(4px, env(safe-area-inset-bottom));
   }
-  [data-slot='dock-bar'] { --more-width: 76px; }
-  .mobile-tabbar button { flex-direction: row; gap: 4px; }
   .mobile-tabbar svg { width: 18px; height: 18px; }
+  /* Dashboard needs room for both the label and the icon inside its own target. */
+  @media (min-width: 480px) {
+    html:has(.mobile-tabbar:not([hidden])) { --more-width: 76px; }
+    .mobile-tabbar button { flex-direction: row; gap: 4px; }
+  }
 }

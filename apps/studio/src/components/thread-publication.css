@@ -42,14 +42,20 @@
 .composer-publication:lang(en) > span { flex-basis: 16em; }
 .composer-publication small { display: block; }
 .composer-publication-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
   align-items: center;
-  gap: .6rem;
+  gap: 2px;
   min-inline-size: min(100%, 10em);
 }
-.composer-publication-actions:lang(en) { min-inline-size: min(100%, 14em); }
-.composer-publication-actions a {
+.composer-publication-actions:lang(en) { min-inline-size: min(100%, 15em); }
+.composer-publication-actions > :is(a, .ws-action) {
   display: inline-flex;
   align-items: center;
-  min-height: var(--studio-touch-target);
+  justify-content: center;
+  min-height: var(--studio-touch-target, 44px);
+  padding: 5px 9px;
+  font: inherit;
+  font-weight: var(--studio-semibold);
+  line-height: 1.5;
 }

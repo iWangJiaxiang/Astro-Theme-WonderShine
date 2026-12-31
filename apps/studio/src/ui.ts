@@ -1,5 +1,17 @@
 import type React from 'react';
+import type { EditorDraft } from './thread-session';
 import { t } from './i18n';
+
+// Radix moves DOM focus on mouse movement, even after keyboard navigation.
+// Keep the keyboard selection in place without intercepting presses or drags.
+function preserveMenuFocus(event: React.PointerEvent) {
+  if (event.pointerType === 'mouse' && !event.buttons) event.preventDefault();
+}
+
+export const menuItemFocus = {
+  onPointerMove: preserveMenuFocus,
+  onPointerLeave: preserveMenuFocus,
+};
 
 // Keep native focus and validation bubbles, but use the selected Studio language.
 export function localizeValidation(event: React.SyntheticEvent) {
@@ -53,9 +65,7 @@ export interface EditorHandle {
   hasBrowserBackup?(): boolean;
   forget(path?: string): void;
   isBusy(): boolean;
-  draft(): {
-    initial: Record<string, import('../shared/types').Json>;
-    initialBody: string;
-  };
+  draft(): EditorDraft | undefined;
+  correctDate?(): boolean;
   open(path: string, initial?: Record<string, import('../shared/types').Json>, initialBody?: string): void;
 }

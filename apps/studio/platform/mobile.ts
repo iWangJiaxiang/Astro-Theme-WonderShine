@@ -1,10 +1,59 @@
 import { appPlatform } from './app-platform';
 
+function installNativeInteractions() {
+  const root = document.documentElement;
+  root.dataset.nativeApp = 'true';
+
+  // Dialog portals, dynamically mounted forms and editor controls can all live
+  // outside the initial React tree. Leave Web login and password managers alone.
+  const fields = ':is(form, input, select, textarea):not([autocomplete="off"])';
+  function disableAutofill(element: Element) {
+    if (element.matches(fields)) element.setAttribute('autocomplete', 'off');
+    for (const field of element.querySelectorAll(fields)) {
+      field.setAttribute('autocomplete', 'off');
+    }
+  }
+  disableAutofill(document.body);
+  const observer = new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node instanceof Element) disableAutofill(node);
+      }
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+
+  function onContextMenu(event: MouseEvent) {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea'))) return;
+    const style = getComputedStyle(target);
+    const selection = style.userSelect || style.getPropertyValue('-webkit-user-select');
+    if (target.closest('a[href], img') || selection === 'none') {
+      event.preventDefault();
+    }
+  }
+  function onDragStart(event: DragEvent) {
+    if (event.target instanceof Element && event.target.closest('a[href], img')) {
+      event.preventDefault();
+    }
+  }
+  document.addEventListener('contextmenu', onContextMenu);
+  document.addEventListener('dragstart', onDragStart);
+  return () => {
+    delete root.dataset.nativeApp;
+    observer.disconnect();
+    document.removeEventListener('contextmenu', onContextMenu);
+    document.removeEventListener('dragstart', onDragStart);
+  };
+}
+
 /** Track the visible viewport for overlays and keyboard-aware layouts. */
 export function installMobileShell(native = true): () => void {
   const platform = appPlatform();
   const mobile = platform !== 'desktop';
   const root = document.documentElement;
+  const disposeNativeInteractions = native ? installNativeInteractions() : undefined;
   if (native && mobile) {
     root.dataset.nativeMobile = 'true';
     root.dataset.nativePlatform = platform;
@@ -59,20 +108,29 @@ export function installMobileShell(native = true): () => void {
   }
   const update = () => {
     const view = window.visualViewport;
+    const layoutHeight = root.clientHeight;
+    const visibleHeight = view?.height ?? innerHeight;
+    const visibleTop = view?.offsetTop ?? 0;
+    // A system accessory row can shorten the visual viewport even with a
+    // hardware keyboard. Leave the system's pan separate from its height.
+    const viewportInset = Math.max(0, layoutHeight - visibleHeight);
     if (root.dataset.nativePlatform === 'ios') {
-      root.style.setProperty('--native-layout-height', document.documentElement.clientHeight + 'px');
+      root.style.setProperty('--native-layout-height', `${layoutHeight}px`);
     }
-    root.style.setProperty('--native-visible-height', `${view?.height ?? innerHeight}px`);
-    root.style.setProperty('--native-visible-top', `${view?.offsetTop ?? 0}px`);
+    root.style.setProperty('--native-visible-height', `${visibleHeight}px`);
+    root.style.setProperty('--native-visible-top', `${visibleTop}px`);
+    root.style.setProperty('--native-viewport-inset', `${viewportInset}px`);
     root.style.setProperty('--studio-visible-width', `${view?.width ?? innerWidth}px`);
     root.style.setProperty('--studio-visible-left', `${view?.offsetLeft ?? 0}px`);
-    root.toggleAttribute('data-compact-viewport', (view?.height ?? innerHeight) < 360);
+    root.toggleAttribute('data-compact-viewport', visibleHeight < 360);
+    root.toggleAttribute('data-occluded-viewport', viewportInset > 1);
   };
   window.visualViewport?.addEventListener('resize', update);
   window.visualViewport?.addEventListener('scroll', update);
   window.addEventListener('resize', update);
   update();
   return () => {
+    disposeNativeInteractions?.();
     clearRing();
     fontObserver?.disconnect();
     systemFont?.remove();
@@ -83,6 +141,7 @@ export function installMobileShell(native = true): () => void {
     delete root.dataset.nativeMobile;
     delete root.dataset.nativePlatform;
     root.removeAttribute('data-compact-viewport');
+    root.removeAttribute('data-occluded-viewport');
     if (viewport && previous !== undefined) viewport.content = previous;
     document.removeEventListener('gesturestart', preventGestureZoom, true);
     window.visualViewport?.removeEventListener('resize', update);
@@ -91,6 +150,7 @@ export function installMobileShell(native = true): () => void {
     root.style.removeProperty('--native-layout-height');
     root.style.removeProperty('--native-visible-height');
     root.style.removeProperty('--native-visible-top');
+    root.style.removeProperty('--native-viewport-inset');
     root.style.removeProperty('--studio-visible-width');
     root.style.removeProperty('--studio-visible-left');
   };

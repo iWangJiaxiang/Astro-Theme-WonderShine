@@ -6,9 +6,10 @@ import { duplicateTitles, librarySearchQuery, matchesLibraryItem, orderLibrary }
 import { useLibrary, usePage } from '../library-session';
 import { usePageSection } from '../page-sections';
 import { mediaURL, storedMediaPath } from '../../shared/media';
-import { media, useMediaState } from '../media-store';
+import { invalidateMediaImages, media, useMediaState } from '../media-store';
 import { ErrorNotice } from './ErrorNotice';
 import { newArticlePath } from '../content-model';
+import { collectionDraftHint, collectionDraftParents } from '../document-choices';
 import { collectionChoices } from '../../shared/choices';
 import {
   collectionIndex,
@@ -72,6 +73,10 @@ export default function ContentLibrary(props: Props) {
   }, [templateLabel, props.kind]);
   const matchingTemplate = props.kind === 'page' && childLayoutChoices.find(choice => t(choice.label) === search);
   const [deleteTarget, setDeleteTarget] = useState<ArticleSummary>();
+  function refresh() {
+    if (props.kind === 'article') invalidateMediaImages();
+    void load(true);
+  }
   function deleted(paths: string[]) {
     setItems(items.filter((item) => !paths.includes(item.path)));
     setDeleteTarget(undefined);
@@ -126,6 +131,9 @@ export default function ContentLibrary(props: Props) {
     ?? (subtype === 'album' ? parents.find(option => option.value === 'album') : undefined)
     ?? (parents.length === 1 ? parents[0] : undefined);
   const parent = selectedParent || defaultParent?.value || '';
+  const draftParents = useMemo(() => creating && props.kind === 'collection' && !topLevel
+    ? collectionDraftParents(parent, items, createLanguage, languages)
+    : [], [creating, props.kind, topLevel, parent, items, createLanguage, languages]);
   const hasAlbums = items.some(item => /^content\/collections\/album\/_index(?:\.[^.]+)?\.md$/.test(item.path));
   const createLabel = props.kind === 'article' ? '新建文章' : props.kind === 'page' ? '新建页面' : '新建内容';
   function creationHeading() {
@@ -166,7 +174,7 @@ export default function ContentLibrary(props: Props) {
     }
     return matchesLibraryItem(item, query, status, labels, languages?.timezone);
   });
-  const rows = usePage(filtered, view, edit);
+  const rows = usePage(filtered, view, edit, controls.pendingLabels);
   useImperativeHandle(
     props.ref,
     () => ({
@@ -317,14 +325,12 @@ export default function ContentLibrary(props: Props) {
       <RepositoryImage
         key={url}
         className="article-cover"
+        thumbnail={path || url}
         src={url}
         alt=""
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
-        onError={(event) => {
-          event.currentTarget.hidden = true;
-        }}
       />
     );
   }
@@ -376,7 +382,7 @@ export default function ContentLibrary(props: Props) {
         }
         loading={loading}
         failed={!!error}
-        onRefresh={() => load(true)}
+        onRefresh={refresh}
         createLabel={t(createLabel)}
         onCreate={startCreate}
       />
@@ -387,9 +393,7 @@ export default function ContentLibrary(props: Props) {
           <Action tone="quiet"
             disabled={loading}
             className="text-button"
-            onClick={() => {
-              load(true);
-            }}
+            onClick={refresh}
           >
             {t('重试')}
           </Action>
@@ -449,6 +453,7 @@ export default function ContentLibrary(props: Props) {
             category={props.kind === 'collection' ? t(contentLabel(item)) : undefined}
             tags={item.tags.map((tag) => tagLabels.get(tag) || tag)}
             onOpen={() => openItem(item)}
+            deleteDisabled={deleteTarget?.path === item.path}
             onSettings={
               props.kind === 'collection' && isSection(item) ? () => props.onOpen?.(item.path) : undefined
             }
@@ -603,7 +608,8 @@ export default function ContentLibrary(props: Props) {
                 disabled={loading || !parents.length}
                 hint={!parents.length
                   ? t('先创建对应分组、系列或专辑，再添加子内容。')
-                  : !validLocation ? t('请选择上级目录。') : undefined}
+                  : !validLocation ? t('请选择上级目录。')
+                  : collectionDraftHint(draftParents, createLanguage)}
                 onChange={($event) => {
                   setParent(String($event));
                 }}

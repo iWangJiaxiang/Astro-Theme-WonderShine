@@ -97,9 +97,11 @@ Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { wri
     const retry = '.workspace-panel > button.secondary';
     await page.waitForSelector(retry);
     await page.click(retry);
-    await page.waitForSelector('dialog.workspace-confirm:modal details[open] input');
+    await page.waitForSelector('dialog.workspace-credentials:modal input');
+    await page.type('dialog.workspace-credentials:modal input', 'replacement-fixture');
+    await page.click('dialog.workspace-credentials:modal .primary');
+    await page.waitForSelector('dialog.workspace-confirm:modal .publish-actions');
     assert.equal(await page.evaluate(() => window.syncCalls), 1);
-    await page.type('dialog.workspace-confirm:modal details input', 'replacement-fixture');
     await page.click('dialog.workspace-confirm:modal .primary');
     await page.waitForFunction(() => document.querySelector('[role=status]')?.textContent.includes('已与 Git 远端同步'));
     await page.evaluate(() => window.openPublish());

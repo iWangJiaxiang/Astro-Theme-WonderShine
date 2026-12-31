@@ -35,13 +35,7 @@
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-@media (hover: hover) and (pointer: fine) {
-  .section-nav button:hover:enabled {
-    background: color-mix(in srgb, var(--studio-soft) 50%, transparent);
-  }
-}
-.section-nav button[aria-current=true],
-.section-nav button[aria-current=true]:hover {
+.section-nav button[aria-current=true] {
   background: transparent;
   color: var(--studio-choice-ink);
 }

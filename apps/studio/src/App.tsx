@@ -3,7 +3,7 @@ import { activeOverlay, listenForMobileBack, mobileBackEvent } from './mobile-ba
 import { MediaCleanup } from './features/MediaCleanup';
 import { Dashboard } from './features/home/Dashboard';
 import { dashboardArticlesForLanguage } from './library-query';
-import { listMemory } from './library-session';
+import { listMemory, rememberLibraryContent } from './library-session';
 import { StudioTheme } from './app/StudioTheme';
 import { AppearanceSettings } from './app/AppearanceSettings';
 import {
@@ -50,6 +50,7 @@ import {
 } from './components/design/navigation';
 import { NavigationGitSync, NavigationRefresh, PageActionHost, RefreshHost, type GitSyncAction } from './navigation-refresh';
 import { LegacyRecovery } from '../platform/LegacyRecovery';
+import { useBrowserDraftPaths } from './draft-backup';
 import { scopeThreadDrafts } from './thread-session';
 import { configureSaving, documentOwner, saveContext } from './save-preferences';
 import { pendingSiteAddress, type SiteSetup } from '../shared/site-setup';
@@ -266,6 +267,14 @@ function App(props: Props) {
     rows: PreviewRow[];
   };
   const [dashboardPreview, setDashboardPreview] = useState<DashboardPreview | null>(null);
+  const freshArticles = useRef<ArticleSummary[] | null>(null);
+  useLayoutEffect(() => {
+    // Only live dashboard reads contain all fields and language versions needed by the lists.
+    if (articles === freshArticles.current && savingReady && data?.contentLanguages) {
+      freshArticles.current = null;
+      rememberLibraryContent(articles, data.contentLanguages);
+    }
+  }, [articles, savingReady, data?.contentLanguages]);
   const showingPreview = !articlesReady && dashboardPreview !== null;
   const dashboardRows = articlesReady ? articles : dashboardPreview?.rows || [];
   const requests = useRef({
@@ -275,23 +284,14 @@ function App(props: Props) {
     workspaceRequest: 0,
     workspaceRefreshPending: false,
   }).current;
-  function browserDraftPaths() {
-    const identity = session.value?.identity;
-    const backups = new Set<string>();
-    if (identity && !showingPreview) {
-      const prefix = 'studio-draft:' + documentOwner(identity) + ':';
-      try {
-        for (const key of Object.keys(localStorage)) {
-          if (key.startsWith(prefix)) backups.add(key.slice(prefix.length));
-        }
-      } catch {
-        /* Show the server list when storage is unavailable. */
-      }
-    }
-    return backups;
+  const showThreadBackups = document ? document.mode === 'detail' : view === 'thread';
+  let draftOwner = '';
+  if (showThreadBackups) {
+    draftOwner = threadOwner;
+  } else if (!document && !showingPreview && session.value && ['home', 'article', 'page', 'collection'].includes(view)) {
+    draftOwner = documentOwner(session.value.identity);
   }
-  const draftPaths = !document && ['home', 'article', 'page', 'collection'].includes(view)
-    ? browserDraftPaths() : undefined;
+  const draftPaths = useBrowserDraftPaths(draftOwner, showThreadBackups);
   // Unwritten articles have no row on the server. Offer their original
   // language-specific editor so the user can inspect the backup before restoring it.
   function newArticleBackups() {
@@ -424,6 +424,7 @@ function App(props: Props) {
     try {
       const result = await (combined ?? api<ArticleSummary[]>('/content' + (refresh ? '?refresh=1' : '')));
       if (isCurrent()) {
+        freshArticles.current = result;
         setArticles(result);
         setArticlesReady(true);
         setDashboardPreview(null);
@@ -536,6 +537,7 @@ function App(props: Props) {
     requests.workspaceRefreshPending = false;
     setChecking(false);
     setDashboardPreview(null);
+    freshArticles.current = null;
     setArticles([]);
     setArticlesReady(false);
     setData(null);
@@ -1076,6 +1078,16 @@ function App(props: Props) {
           doc: null,
         },
       );
+    } else if (!document) {
+      // The dialog still has focus. Remember the row being removed so the
+      // refreshed list can focus its nearest neighbour, just like Back.
+      const rows = window.document.querySelectorAll<HTMLElement>('.main-content .library-row .content-row[data-path]');
+      const removedRow = Array.from(rows).find(row => row.dataset.path && paths.includes(row.dataset.path));
+      if (removedRow) {
+        const key = positionKey();
+        viewportPosition.remember(key, removedRow);
+        viewportPosition.enter(key, true);
+      }
     }
     void loadArticles();
   }
@@ -1122,8 +1134,13 @@ function App(props: Props) {
     const activeEditor = editorRef.current;
     if (session.value !== currentSession || !activeEditor) return;
     if (editor !== activeEditor && (!editor.editorId || activeEditor.editorId !== editor.editorId)) return;
-    activeEditor.flush();
-    if (action !== 'backup' && !editor.finishLocalDraft && dirty.current) return;
+    if (action === 'backup' || (action === 'save' && editor.finishLocalDraft)) {
+      // The final flush can discover a newer backup from another tab.
+      if (!activeEditor.hasBrowserBackup?.()) return;
+    } else {
+      activeEditor.flush();
+      if (dirty.current) return;
+    }
     if (!canLeaveNow()) return;
     if (parent.enterView) parent.enterView();
     else restoreParent(parent);
@@ -1417,6 +1434,7 @@ function App(props: Props) {
                           <ThreadDetail
                             ref={attachEditor}
                             key={`detail:${document.path}`}
+                            hasBrowserBackup={draftPaths.has(document.path)}
                             path={document.path}
                             siteUrl={siteUrl || undefined}
                             onEdit={edit}
@@ -1501,6 +1519,7 @@ function App(props: Props) {
                           </Dashboard>
                         ) : view === 'thread' || view === 'topic' ? (
                           <LocalizedContentLibrary
+                            draftPaths={draftPaths}
                             ref={attachEditor}
                             key={view}
                             kind={view}

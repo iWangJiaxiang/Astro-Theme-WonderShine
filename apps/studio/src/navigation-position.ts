@@ -23,7 +23,9 @@ function restoredControl(main: HTMLElement, saved?: Position) {
   const { path, index, action } = saved.row;
   const rows = Array.from(main.querySelectorAll<HTMLElement>('.library-row .content-row[data-path]'));
   const item = rows.find(button => button.dataset.path === path);
-  if (!item) return rows[Math.min(index, rows.length - 1)];
+  if (!item) {
+    return rows[Math.min(index, rows.length - 1)] ?? main.querySelector<HTMLElement>('.library-filters button:enabled');
+  }
   const control = item.closest('.library-row')?.querySelector<HTMLElement>(action);
   return control?.getClientRects().length ? control : item;
 }
@@ -33,11 +35,11 @@ export function navigationPosition() {
   const positions = new Map<string, Position>();
   let cancelPending = () => {};
   return {
-    remember(key: string) {
+    remember(key: string, origin = document.activeElement) {
       // Viewport memory is small and bounded even in long editing sessions. The
       // page being left always becomes the newest entry before opening another.
       positions.delete(key);
-      const focus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const focus = origin instanceof HTMLElement ? origin : null;
       const position: Position = { x: window.scrollX, y: window.scrollY, focus };
       if (focus?.dataset.returnPath) {
         position.returnPath = focus.dataset.returnPath;
@@ -94,6 +96,8 @@ export function navigationPosition() {
         if (!target.matches('button, a[href], input, select, textarea, [tabindex]')) target.tabIndex = -1;
         target.focus({ preventScroll: true });
         if (saved) window.scrollTo(saved.x, saved.y);
+        // A collapsed comparison can move the file name above the restored button.
+        if (saved?.returnPath) target.closest('[data-return-context]')?.scrollIntoView({ block: 'nearest' });
         if ((saved?.row || saved?.menuView || saved?.returnPath) && target !== heading) {
           const rect = target.getBoundingClientRect();
           const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);

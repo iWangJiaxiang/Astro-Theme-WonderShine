@@ -713,7 +713,7 @@ export function NativeConnection({ onConnected, onDisconnect, resumeOnLaunch, up
                               <label className="field">
                                 <span>{t('Git 用户名')}</span>
                                 <input
-                                  autoComplete="username"
+                                  autoComplete="off"
                                   value={profile.username}
                                   onChange={(event) => field('username', event.target.value)}
                                 />

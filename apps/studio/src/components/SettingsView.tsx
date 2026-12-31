@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import { Toast } from './Toast';
 import { ErrorNotice } from './ErrorNotice';
 import { GitFailure } from '../../platform/GitFailure';
+import { isMergeConflict, WorkspaceMerge } from '../../platform/WorkspaceMerge';
 import Modal from './Modal';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import SaveButton from './SaveButton';
@@ -52,6 +53,7 @@ import { isPublicRoot } from '../../shared/site-address.mjs';
 import { aboutWidgets, analyticsScriptError, analyticsScriptPath, fieldChoices, fieldControl, settingsFieldErrors } from '../../shared/form-fields';
 import { fieldValidation, formContext } from '../form-context';
 import { languageName, locale, t, type Message } from '../i18n';
+import { invalidateMediaImages, invalidateMediaListing } from '../media-store';
 import { classes } from '../ui';
 import { isRevisionConflict, useApiState, subscribeConnection } from '../api';
 import { useTranslation, subscribeLocale } from '../i18n';
@@ -246,6 +248,7 @@ export default function SettingsView(props: Props) {
       ...patch,
     };
     if (patch.values && !patch.message && !next.busy && !next.branchPending) next.message = '';
+    if (patch.values && typeof next.error === 'object' && next.error.params?.imageField) next.error = '';
     if (patch.values || patch.busy || !next.message) next.saved = false;
     live.current = next;
     setSnapshot(next);
@@ -441,24 +444,29 @@ export default function SettingsView(props: Props) {
   const recommendationLanguage = initialGroup === 'recommendations' || isGeo
     ? initialLanguage || props.languages?.defaultLanguage
     : undefined;
+  const imageField = typeof snapshot.error === 'object' ? snapshot.error.params?.imageField : undefined;
   useLayoutEffect(() => {
-    const name = props.focusField?.current;
+    const name = typeof imageField === 'string' ? imageField : props.focusField?.current;
     if (!name || !snapshot.settings) return;
+    if (imageField) {
+      invalidateMediaListing();
+      invalidateMediaImages();
+    }
     showFieldSection(name);
     setRevealField({ name });
     const frame = requestAnimationFrame(() => {
-      if (props.focusField?.current !== name) return;
-      const entry = name.replace(/\.(?:href|url)$/, '');
+      if (!imageField && props.focusField?.current !== name) return;
+      const entry = imageField ? name.slice(0, name.lastIndexOf('.')) : name.replace(/\.(?:href|url)$/, '');
       const input = document.getElementById('field-' + name)
         ?? document.querySelector<HTMLElement>(`.settings-page [name="${CSS.escape(name)}"]`)
         ?? document.querySelector<HTMLElement>(`.settings-page [data-edit-entry="${CSS.escape(entry)}"]`);
       if (!input) return;
-      props.focusField.current = '';
+      if (props.focusField?.current === name) props.focusField.current = '';
       input.focus({ preventScroll: true });
       input.scrollIntoView({ block: 'center' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [snapshot.settings, props.focusField]);
+  }, [snapshot.settings, props.focusField, imageField]);
   const previousGeoPicks = useRef<Json[] | undefined>(undefined);
   const widgetOrder = useRef<Json[]>([]);
   function navigationPreview() {
@@ -1286,6 +1294,10 @@ export default function SettingsView(props: Props) {
       }
     }
   }
+  // A missing file can be restored in another tab. Allow retrying the same values.
+  const displayIssues = typeof imageField === 'string'
+    ? { ...fieldIssues, [imageField]: t(snapshot.error) }
+    : fieldIssues;
   const conflict = derived.dirty && isRevisionConflict(snapshot.error);
   const [reviewChanges, setReviewChanges] = useState<{
     edits: Record<string, Json>;
@@ -1657,8 +1669,10 @@ export default function SettingsView(props: Props) {
     } catch (reason) {
       if (current()) {
         operation.initiated = false;
-        update({ error: errorMessage(reason) });
+        const failure = errorMessage(reason);
         update({
+          error: failure,
+          showThemeLog: live.current.showThemeLog || isMergeConflict(failure),
           themeLog: live.current.pendingThemeCommit ? ['已提交到工作区，尚未推送到远端。'] : [],
           themeCheck: null,
         });
@@ -1790,7 +1804,11 @@ export default function SettingsView(props: Props) {
             </Action>
           )}
         </div>
-        {live.current.showThemeLog && (
+        {live.current.showThemeLog && isMergeConflict(live.current.error) ? (
+          <WorkspaceMerge onCancel={closeThemeLog} onMerged={() => {
+            update({ error: '', themeLog: ['冲突已合并到本地，等待同步。'] });
+          }} />
+        ) : live.current.showThemeLog && (
           <Modal
             className="quick-sync-progress theme-progress"
             label={t('主题维护')}
@@ -2093,7 +2111,7 @@ export default function SettingsView(props: Props) {
           </div>}
           {snapshot.showThemeLog ? null : snapshot.error && snapshot.pendingThemeCommit ? (
             themeFailure()
-          ) : snapshot.error ? (
+          ) : snapshot.error && !imageField ? (
             <ErrorNotice source="SettingsView" message={snapshot.error}>
               {' '}
               {conflict && !snapshot.branchPending && !snapshot.unknownSaveObligation ? (
@@ -2297,7 +2315,7 @@ export default function SettingsView(props: Props) {
                               )}
                             </fieldValidation.Provider>
                           ) : (
-                            <fieldValidation.Provider value={{ errors: fieldIssues, reveal: revealField }}>
+                            <fieldValidation.Provider value={{ errors: displayIssues, reveal: revealField }}>
                               {fieldControl}
                             </fieldValidation.Provider>
                           )}

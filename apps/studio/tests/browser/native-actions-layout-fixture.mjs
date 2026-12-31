@@ -285,7 +285,7 @@ function installGeometry() {
       need(refresh.getAttribute('aria-disabled') === 'false' && !input.disabled && !actions[0].disabled && actions[1].disabled && !actions[2].disabled, 'focus-disabled', diagnostic);
       const files = panel.querySelector('.workspace-file-list > summary');
       need(files && !files.parentElement.open, 'focus-identity', diagnostic);
-      const checkRemote = panel.querySelector('.workspace-status-grid + button');
+      const checkRemote = panel.querySelector('.workspace-tools > button');
       need(checkRemote && !checkRemote.disabled, 'focus-disabled', diagnostic);
       route = [refresh, checkRemote, input, files, actions[0], actions[2]];
     } else {

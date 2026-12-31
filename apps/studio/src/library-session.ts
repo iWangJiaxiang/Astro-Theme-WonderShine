@@ -1,37 +1,61 @@
-import { useRef, useLayoutEffect, useMemo, useState } from 'react';
-import { api, errorMessage } from './api';
+import { useRef, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  api, apiTransportGeneration, errorMessage, identityEpoch, session,
+  subscribeConnection, subscribeWrites, useApiState, workspaceWrite,
+} from './api';
+import { subscribeWorkspaceChanged } from './workspace-events';
+import { Notifications } from './notifications';
 import { t, type Message } from './i18n';
 import { pageProfile } from '../shared/page-settings';
-import type { Settings, ContentLanguages } from '../shared/types';
+import type { ArticleSummary, Settings, ContentLanguages } from '../shared/types';
 import { taxonomyChoices } from '../shared/choices';
 import { collectionRoot, isLibraryItem, isSection } from '../shared/library';
-import { librarySearchQuery, matchesLibraryItem } from './library-query';
+import { choiceLabels, librarySearchQuery, matchesLibraryItem } from './library-query';
 import { translationLocation } from '../shared/translation';
-import type { LibraryKind } from './library-state';
-import type { ArticleSummary } from '../shared/types';
-import { session } from './api';
 import {
   libraryStateMemory,
   initialLibraryState,
+  type LibraryKind,
   type LibraryListState,
   type LibrarySort,
 } from './library-state';
-import { useApiState, subscribeSession } from './api';
-import { useSaving, subscribeSaving } from './save-preferences';
-import { saveContext } from './save-preferences';
+import { saveContext, useSaving, subscribeSaving } from './save-preferences';
 
 // Module-lifetime memory only. Logout/account/workspace transitions erase all lists,
 // including while no ContentLibrary is mounted. Token renewal for one identity does not.
 export const listMemory = libraryStateMemory();
+let latest: { content: ArticleSummary[]; config: ContentLanguages } | undefined;
+const labelChanges = new Notifications();
+let dictionaries = new Map<string, typeof emptyLabels>();
+
+export function rememberLibraryContent(content: ArticleSummary[], config: ContentLanguages) {
+  if (listContext()) latest = { content, config };
+}
+
+function invalidateLibrary() {
+  latest = undefined;
+  dictionaries = new Map();
+  labelChanges.publish();
+}
+subscribeWorkspaceChanged(invalidateLibrary);
+subscribeWrites(() => {
+  if (workspaceWrite?.path.startsWith('/settings') || workspaceWrite?.path.startsWith('/workspace/')) {
+    invalidateLibrary();
+  } else {
+    latest = undefined;
+  }
+});
 function listContext() {
   const identity = session.value?.identity;
   const scope = saveContext.value.scope;
-  return identity && scope ? JSON.stringify([identity.method, identity.id, scope]) : null;
+  return identity && scope
+    ? JSON.stringify([identityEpoch.value, apiTransportGeneration.value, identity.method, identity.id, scope])
+    : null;
 }
 const activate = () => {
-  listMemory.activate(listContext());
+  if (listMemory.activate(listContext())) invalidateLibrary();
 };
-subscribeSession(activate);
+subscribeConnection(activate);
 subscribeSaving(activate);
 activate();
 
@@ -58,32 +82,27 @@ const emptyLabels = {
 
 export function useTaxonomyLabels(language: string | undefined, loading: boolean) {
   const context = listContext();
-  const [dictionary, setDictionary] = useState<{
-    language: string;
-    context: string | null;
-    labels: typeof emptyLabels;
-  }>();
+  useSyncExternalStore(labelChanges.subscribe, labelChanges.version);
+  const cache = dictionaries;
+  const [failed, setFailed] = useState<string>();
   useLayoutEffect(() => {
-    if (loading || language === undefined) return;
+    if (!context || loading || language === undefined) return;
+    setFailed(undefined);
     let active = true;
     const query = language ? '?language=' + encodeURIComponent(language) : '';
-    void api<Settings>('/settings/taxonomies' + query).then((settings) => {
-      if (!active || context !== listContext()) return;
-      const names = (path: string) =>
-        new Map(taxonomyChoices(settings.values[path], []).map((option) => [option.value, option.label]));
-      setDictionary({
-        context,
-        language,
-        labels: { tagLabels: names('post.tags'), categoryLabels: names('post.categories') },
-      });
+    void api<Settings>('/settings/taxonomies' + query).then(settings => {
+      const names = (path: string) => choiceLabels(taxonomyChoices(settings.values[path], []));
+      if (!active || cache !== dictionaries || context !== listContext()) return;
+      cache.set(language, { tagLabels: names('post.tags'), categoryLabels: names('post.categories') });
+      labelChanges.publish();
     }).catch(() => {
-      // The stored IDs still identify content if the dictionary cannot be read.
-      if (active) setDictionary(undefined);
+      // A failed read can fall back to IDs, but must not seed the next visit with them.
+      if (active && cache === dictionaries && context === listContext()) setFailed(language);
     });
     return () => { active = false; };
-  }, [context, language, loading]);
-  if (dictionary && dictionary.language === language && dictionary.context === context) return dictionary.labels;
-  return emptyLabels;
+  }, [cache, context, language, loading]);
+  const labels = language === undefined ? emptyLabels : cache.get(language);
+  return { ...(labels ?? emptyLabels), pending: !labels && language !== failed };
 }
 
 export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => void) {
@@ -99,9 +118,13 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
   const [items, setItems] = useState<ArticleSummary[]>([]);
   const [recentPath, setRecentPath] = useState('');
   const [loading, setLoading] = useState(true);
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState<Message>('');
   const localized = kind === 'thread' || kind === 'topic';
-  const { tagLabels, categoryLabels } = useTaxonomyLabels(localized || !language ? undefined : language, loading);
+  const needsLabels = items.some(item =>
+    item.kind === kind && (!item.lang || item.lang === language) && (item.tags.length || item.categories.length),
+  );
+  const { tagLabels, categoryLabels, pending: pendingLabels } = useTaxonomyLabels(needsLabels ? language : undefined, loading);
   function edit(changes: Partial<LibraryListState>) {
     setRecentPath('');
     if (!language) earlyEdits.current = { ...earlyEdits.current, ...changes };
@@ -123,10 +146,26 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
     edit({ folder, search: '', status: 'all', page: 1 });
     onBrowse?.(folder);
   }
+  function show(content: ArticleSummary[], config: ContentLanguages, reset: boolean) {
+    setItems(content);
+    setLanguages(config);
+    // Return to the saved language without overwriting filters for either language.
+    const savedPath = reset ? lease.takeSavedPath() : '';
+    const recent = content.find(item => item.path === savedPath && item.kind === kind && isLibraryItem(item));
+    if (reset) setRecentPath(recent?.path ?? '');
+    const preferred = recent?.lang || lease.language();
+    const next = preferred && config.languages.includes(preferred) ? preferred : config.defaultLanguage;
+    restore(next, config, content, reset ? collectionRoot : view.folder);
+  }
   async function load(refresh = false, reset = false) {
     const owner = ++request.current;
     const current = () => owner === request.current && context === listContext();
-    setLoading(true);
+    // Restore at layout time. Keep the ordinary live read for external edits and
+    // let the active lease supply any filters changed while that read was pending.
+    const cached = reset && latest;
+    if (cached) show(cached.content, cached.config, true);
+    setChecking(!!cached);
+    setLoading(!cached);
     setError('');
     try {
       const [content, config] = await Promise.all([
@@ -134,19 +173,15 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
         api<ContentLanguages>('/content-languages'),
       ]);
       if (!current()) return;
-      setItems(content);
-      setLanguages(config);
-      // Return to the saved language without overwriting filters for either language.
-      const savedPath = reset ? lease.takeSavedPath() : '';
-      const recent = content.find(item => item.path === savedPath && item.kind === kind && isLibraryItem(item));
-      setRecentPath(recent?.path ?? '');
-      const preferred = recent?.lang || lease.language();
-      const next = preferred && config.languages.includes(preferred) ? preferred : config.defaultLanguage;
-      restore(next, config, content, reset ? collectionRoot : view.folder);
+      rememberLibraryContent(content, config);
+      show(content, config, reset && !cached);
     } catch (cause) {
       if (current()) setError(errorMessage(cause));
     } finally {
-      if (current()) setLoading(false);
+      if (current()) {
+        setChecking(false);
+        setLoading(false);
+      }
     }
   }
   useLayoutEffect(() => {
@@ -176,6 +211,8 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
   }
   const controls = {
     ...view,
+    checking,
+    pendingLabels,
     otherSearchLanguages,
     onSearchLanguage: (next: string) => {
       // Move a failed search to the language with results. Keeping a second copy
@@ -203,7 +240,7 @@ export function useLibrary(kind: LibraryKind, onBrowse?: (folder: string) => voi
     languages,
     items,
     setItems,
-    loading,
+    loading: loading || pendingLabels,
     error,
     tagLabels,
     categoryLabels,
@@ -214,10 +251,11 @@ export function usePage(
   items: ArticleSummary[],
   view: typeof defaults,
   edit: (changes: Partial<LibraryListState>) => void,
+  pending = false,
 ) {
   const page = Math.min(view.page, Math.max(1, Math.ceil(items.length / view.pageSize)));
   useLayoutEffect(() => {
-    if (page !== view.page) edit({ page });
-  }, [page, view.page]);
+    if (!pending && page !== view.page) edit({ page });
+  }, [page, view.page, pending]);
   return items.slice((page - 1) * view.pageSize, page * view.pageSize);
 }

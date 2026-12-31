@@ -3,6 +3,7 @@ import { LibraryHeader, LibraryList, LibraryRow } from './design/LibraryControls
 import { duplicateTitles, librarySearchQuery, matchesLibraryItem, orderLibrary } from '../library-query';
 import { useLibrary, usePage } from '../library-session';
 import { threadReferences } from '../thread-detail';
+import { topicNameKey, topicUsage } from '../topic-selection';
 import { publicationDateLabel } from '../../shared/form-fields';
 import { ErrorNotice } from './ErrorNotice';
 import { isLibraryItem } from '../../shared/library';
@@ -22,6 +23,7 @@ import DeleteContentDialog from './DeleteContentDialog';
 import ThreadComposer from './ThreadComposer';
 type Props = {
   kind: LocalizedKind;
+  draftPaths?: ReadonlySet<string>;
   initialLanguages?: ContentLanguages;
   ref?: React.Ref<unknown>;
   onOpen?(path: string): void;
@@ -41,6 +43,8 @@ export default function LocalizedContentLibrary(props: Props) {
     language,
     languages,
     items: content,
+    setItems,
+    tagLabels,
     loading,
     error,
   } = useLibrary(props.kind);
@@ -59,11 +63,12 @@ export default function LocalizedContentLibrary(props: Props) {
     setComposerDirty(value);
     props.onDirty?.(value);
   }
-  async function deleted(paths: string[]) {
+  function deleted(paths: string[]) {
+    setItems(items => items.filter(item => !paths.includes(item.path)));
     setPendingDelete(undefined);
-    for (const path of paths) await composer.current?.forget(path);
+    for (const path of paths) composer.current?.forget(path);
     props.onDeleted?.(paths);
-    await load();
+    void load();
   }
   useImperativeHandle(
     props.ref,
@@ -79,10 +84,12 @@ export default function LocalizedContentLibrary(props: Props) {
     [items, language, props.kind, sort]);
   const untitled = t('无标题动态');
   const rowTitle = (item: ArticleSummary) => item.title || item.description || untitled;
-  const duplicates = useMemo(() => duplicateTitles(visible.map(rowTitle)), [visible, untitled]);
+  const titleKey = (item: ArticleSummary) => item.kind === 'topic' ? topicNameKey(rowTitle(item)) : rowTitle(item);
+  const duplicates = useMemo(() => duplicateTitles(visible.map(titleKey)), [visible, untitled]);
   const query = librarySearchQuery(search);
-  const filtered = visible.filter(item => matchesLibraryItem(item, query, status, [], languages?.timezone));
-  const rows = usePage(filtered, view, edit);
+  const tags = (item: ArticleSummary) => item.tags.map(tag => tagLabels.get(tag) || tag);
+  const filtered = visible.filter(item => matchesLibraryItem(item, query, status, query ? tags(item) : [], languages?.timezone));
+  const rows = usePage(filtered, view, edit, controls.pendingLabels);
   const library = useRef<HTMLElement>(null);
   const [locating, setLocating] = useState<string>();
   const [excluded, setExcluded] = useState<string>();
@@ -117,7 +124,12 @@ export default function LocalizedContentLibrary(props: Props) {
       );
       if (references.some(reference => reference.publicationNote)) parts.push(t('请核对引用的公开状态'));
     }
-    return parts.filter(Boolean).join(' ');
+    return (
+      <>
+        {props.draftPaths?.has(item.path) && <strong>{t('有浏览器备份')}</strong>}
+        {parts.filter(Boolean).join(' ')}
+      </>
+    );
   }
   function displayDate(value: string) {
     return publicationDateLabel(value, locale.value, languages?.timezone);
@@ -220,10 +232,12 @@ export default function LocalizedContentLibrary(props: Props) {
             key={item.path}
             item={item}
             title={rowTitle(item)}
-            showPath={duplicates.has(rowTitle(item))}
+            showPath={duplicates.has(titleKey(item))}
+            category={item.kind === 'topic' && item.id && duplicates.has(titleKey(item))
+              ? t(topicUsage(item, content)) : undefined}
             metadata={metadata(item)}
             timeZone={languages?.timezone}
-            tags={item.tags}
+            tags={tags(item)}
             onOpen={() => openItem(item.path)}
             onDelete={
               props.kind === 'thread'

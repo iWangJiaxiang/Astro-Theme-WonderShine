@@ -129,6 +129,7 @@ export default function ImageField(props: Props) {
           disabled={props.disabled}
           {...(props.allowAddress ? {} : field)}
           ref={pickerTrigger}
+          aria-describedby={descriptionIds || undefined}
           aria-haspopup="dialog"
           aria-expanded={opened}
           aria-label={t('选择或上传{p0}', {
@@ -167,7 +168,7 @@ export default function ImageField(props: Props) {
           {t('媒体库中未找到此图片。可以保留地址，请在上线前核对路径或补传文件。')}
         </small>
       )}
-      {props.preview && props.value && failed && (
+      {props.preview && props.value && failed && !props.error && (
         <ErrorNotice source="ImageField" message="暂时无法预览，已保留原地址" className="muted small full-width" />
       )}
       {props.hint ? <small id={field.id + '-hint'} className="muted">{props.hint}</small> : null}

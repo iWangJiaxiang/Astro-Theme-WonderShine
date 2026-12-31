@@ -106,10 +106,22 @@ export function patchToml(source: string, changes: Record<string, unknown>): str
     }
     const parent = tables.filter(t => t.kind === 'standard' && !t.resolvedKey.some(part => typeof part === 'number') && path.startsWith(`${keyPath(t.key)}.`))
       .sort((a, b) => keyPath(b.key).length - keyPath(a.key).length)[0];
-    const lineEnd = parent ? result.indexOf('\n', parent.range[1]) : -1;
-    const position = parent ? (lineEnd === -1 ? result.length : lineEnd + 1) : (tables[0]?.range[0] ?? result.length);
+    let position = result.length;
+    if (parent) {
+      const lineEnd = result.indexOf('\n', parent.range[1]);
+      if (lineEnd !== -1) position = lineEnd + 1;
+    } else if (tables.length) {
+      // Insert before the table's indentation, leaving its line intact.
+      position = tables[0].range[0] - tables[0].loc.start.column;
+    }
     const relative = parent ? path.slice(keyPath(parent.key).length + 1) : path;
-    result = result.slice(0, position) + '\n' + `${relative} = ${inline(value)}` + '\n' + result.slice(position);
+    const assignment = `${relative} = ${inline(value)}`;
+    const newline = result.includes('\r\n') ? '\r\n' : '\n';
+    if (position === result.length && result && !result.endsWith('\n')) {
+      result += newline + assignment;
+    } else {
+      result = result.slice(0, position) + assignment + newline + result.slice(position);
+    }
   }
   parse(result);
   return result;
@@ -134,7 +146,17 @@ export function removeTomlFields(source: string, paths: (string | string[])[]): 
     const removals = [...tables, ...fields.map(entry => entry.node)];
     if (removals.length) {
       for (const node of removals.sort((left, right) => right.range[0] - left.range[0])) {
-        result = result.slice(0, node.range[0]) + result.slice(node.range[1]);
+        let [start, end] = node.range;
+        // Undo one assignment and its separator, never surrounding blank lines or comments.
+        if (node.type === 'TOMLKeyValue' && node.loc.start.column === 0) {
+          if (result.startsWith('\r\n', end)) end += 2;
+          else if (result.startsWith('\n', end)) end++;
+          else if (end === result.length && result[start - 1] === '\n') {
+            const separator = start - (result[start - 2] === '\r' ? 2 : 1);
+            if (separator > 0 && result[separator - 1] !== '\n') start = separator;
+          }
+        }
+        result = result.slice(0, start) + result.slice(end);
       }
       continue;
     }

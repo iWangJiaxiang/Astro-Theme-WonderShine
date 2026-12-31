@@ -3,6 +3,7 @@ import { normalizedDate } from '../../../packages/theme/src/lib/date-parts';
 import { dateTitle } from '../../../packages/theme/src/lib/date-display';
 import { displayTitle, isLibraryItem, sortLibrary } from '../shared/library';
 import { contentLanguageSuffix } from '../shared/translation';
+import type { Choice } from '../shared/choices';
 import type { ArticleSummary, ContentLanguages } from '../shared/types';
 import type { LibraryKind, LibrarySort } from './library-state';
 
@@ -36,6 +37,24 @@ export function duplicateTitles(titles: string[]) {
     seen.add(title);
   }
   return duplicates;
+}
+
+// Keep the original name searchable when a label needs an ID to distinguish it.
+export function disambiguateChoices(choices: Choice[]): Choice[] {
+  const duplicates = duplicateTitles(choices.map(choice => choice.label));
+  if (!duplicates.size) return choices;
+  return choices.map(choice => {
+    if (!duplicates.has(choice.label)) return choice;
+    return {
+      ...choice,
+      label: `${choice.label} (${choice.value})`,
+      searchTerms: [...(choice.searchTerms ?? []), choice.label],
+    };
+  });
+}
+
+export function choiceLabels(choices: Choice[]) {
+  return new Map(disambiguateChoices(choices).map(choice => [choice.value, choice.label]));
 }
 
 export function librarySearchQuery(search: string) {

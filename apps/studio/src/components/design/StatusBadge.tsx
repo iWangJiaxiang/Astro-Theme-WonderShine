@@ -1,9 +1,8 @@
-import {useTranslation} from '../../i18n';
-import {useSaving} from '../../save-preferences';
-import { Badge } from '@radix-ui/themes';
-import { t } from '../../i18n';
+import { Badge, IconButton, Popover } from '@radix-ui/themes';
+import { useEffect, useState, type ReactNode } from 'react';
+import { t, useTranslation } from '../../i18n';
 import { isScheduledContent } from '../../thread-detail';
-import { nonDraftStatusLabel } from '../../save-preferences';
+import { nonDraftStatusLabel, useSaving } from '../../save-preferences';
 import Icon from '../Icon';
 import './status.css';
 
@@ -45,18 +44,63 @@ const statuses = {
 
 export type StatusLabel = keyof typeof statuses;
 
-export function StatusBadge({ status, className = '' }: { status: StatusLabel; className?: string }) {
+type StatusBadgeProps = {
+  status: StatusLabel;
+  className?: string;
+  compact?: boolean | 'static';
+  detail?: string;
+};
+
+export function StatusBadge({ status, className = '', compact, detail }: StatusBadgeProps) {
   useTranslation();
   useSaving();
   const { tone, icon } = statuses[status];
+  const label = detail ? t(status) + '\n' + detail : t(status);
   // Keep the selectors used by the library layout and translation review flow.
   const state =
     status === '需要检查' ? 'invalid' : status === '草稿' || status === '未校对' ? 'draft' : '';
-  return (
-    <Badge color={colors[tone]} variant="soft" className={['badge', 'status-badge', state, className].filter(Boolean).join(' ')} data-tone={tone}>
-      <Icon name={icon} size={14} />
-      <span>{t(status)}</span>
+  const badge = (
+    <Badge
+      color={colors[tone]}
+      variant="soft"
+      className={['badge', 'status-badge', state, className].filter(Boolean).join(' ')}
+      data-tone={tone}
+      data-compact={compact ? true : undefined}
+      title={compact === 'static' ? label : undefined}
+    >
+      <Icon name={icon} size={compact ? 16 : 14} />
+      <span className={compact ? 'sr-only' : undefined}>{label}</span>
     </Badge>
+  );
+  return compact === true ? <StatusHint label={label}>{badge}</StatusHint> : badge;
+}
+
+function StatusHint({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  // A tap keeps the caret in the editor. Resume writing without a changing popup.
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    document.addEventListener('input', close);
+    return () => document.removeEventListener('input', close);
+  }, [open]);
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger>
+        <IconButton type="button" variant="ghost" className="status-trigger" title={open ? undefined : label}
+          onPointerDown={event => event.preventDefault()}>
+          {children}
+        </IconButton>
+      </Popover.Trigger>
+      <Popover.Content size="1" side="top" align="center" aria-label={label}
+        style={{ whiteSpace: 'pre-line' }}
+        maxWidth="min(480px, var(--radix-popover-content-available-width, calc(100vw - 20px)))"
+        onOpenAutoFocus={event => event.preventDefault()}
+        onCloseAutoFocus={event => event.preventDefault()}>
+        {label}
+      </Popover.Content>
+    </Popover.Root>
   );
 }
 

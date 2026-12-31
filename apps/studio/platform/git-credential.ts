@@ -15,9 +15,11 @@ export const nativeGitCredential: { current?: {
 } } = {};
 
 export function isGitAuthFailure(message: Message) {
-  if (typeof message === 'string') return message === '授权已过期，请重新登录';
-  return message.params?.gitAuth === 1
-    || /\/Auth$/.test(String(message.params?.gitDetail))
-    || message.key === '仓库授权失败，请重新登录或更新访问令牌'
-    || message.key === '授权已过期，请重新登录';
+  const key = typeof message === 'string' ? message : message.key;
+  const params = typeof message === 'object' ? message.params : undefined;
+  return params?.gitAuth === 1
+    || /\/Auth$/.test(String(params?.gitDetail))
+    || key === 'Git 远端认证失败，请检查当前会话的访问令牌和仓库权限'
+    || key === '仓库授权失败，请重新登录或更新访问令牌'
+    || key === '授权已过期，请重新登录';
 }

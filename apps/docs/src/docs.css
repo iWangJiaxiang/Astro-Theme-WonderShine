@@ -150,6 +150,24 @@ main :is(h1, h2) {
   text-wrap: balance;
 }
 
+/* Let the last TOC heading reach Starlight's scroll padding even on short sections.
+   Extend the scroll range without moving the footer or covering its links. */
+@media screen {
+  [data-has-toc] .sl-markdown-content > :nth-last-child(1 of .level-h2, .level-h3) {
+    position: relative;
+  }
+
+  [data-has-toc] .sl-markdown-content > :nth-last-child(1 of .level-h2, .level-h3)::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: calc(100dvh - var(--sl-nav-height) - var(--sl-mobile-toc-height) - 1.5rem);
+    pointer-events: none;
+  }
+}
+
 .sl-markdown-content .sl-anchor-link {
   opacity: 0;
 }

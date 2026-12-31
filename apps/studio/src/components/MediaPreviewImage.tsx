@@ -53,8 +53,8 @@ export default function MediaPreviewImage({ item, version, thumbnail = false, on
     ? (resolved?.key === key ? resolved.url : undefined)
     : mediaURL(item.path, version);
   return <span ref={host} className="media-image-slot">
-    {src && (thumbnail
-      ? <RepositoryImage key={key} src={src} alt="" decoding="async" onError={onError} />
-      : <img src={src} alt={item.name} decoding="async" onLoad={event => onLoad?.(event.currentTarget)} onError={onError} />)}
+    {thumbnail
+      ? <RepositoryImage key={key} thumbnail={item.path} src={src} alt="" decoding="async" onError={onError} />
+      : src && <img src={src} alt={item.name} decoding="async" onLoad={event => onLoad?.(event.currentTarget)} onError={onError} />}
   </span>;
 }

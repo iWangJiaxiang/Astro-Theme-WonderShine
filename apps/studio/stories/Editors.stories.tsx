@@ -1,4 +1,6 @@
-import { configureSaving } from '../src/save-preferences';
+import { configureSaving, saveContext } from '../src/save-preferences';
+import { useBrowserDraftPaths } from '../src/draft-backup';
+import { scopeThreadDrafts } from '../src/thread-session';
 import { PageActionHost } from '../src/navigation-refresh';
 import { MediaCleanup } from '../src/features/MediaCleanup';
 import {
@@ -10,13 +12,14 @@ import {
   NavigationBar,
   FormField,
   RepositoryImage,
+  SettingsView,
   ThreadComposer,
   ThreadDetail,
   WritingToolbar,
   type WritingMode,
 } from '../src/components';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { landscape, paths, prepareStudio } from './studio-fixture';
 import './studio.css';
 
@@ -31,6 +34,10 @@ const meta = {
     });
     if (context.parameters.publishThread) {
       configureSaving('storybook', { modes: ['local'] }, true, 'https://studio.example', 'storybook');
+    }
+    if (context.parameters.imageDraft || context.parameters.threadBackup) {
+      const owner = scopeThreadDrafts('password:storybook', context.id);
+      configureSaving('storybook:' + context.id, { modes: ['local'] }, false, '', owner);
     }
     return cleanup;
   },
@@ -145,6 +152,18 @@ export const ImagePicker: Story = {
   render: () => <ImagePickerExample />,
 };
 
+export const PendingImages: Story = {
+  name: '图片选择 / 未保存的设置引用',
+  parameters: { showMedia: true, imageDraft: true },
+  render: function PendingImagesExample() {
+    const focusField = useRef('extra.site.author.avatar');
+    return <>
+      <p>给作者头像选图，暂时不保存。再从站点标志选择同一张图片，查看「管理图片」中的可用操作。</p>
+      <SettingsView group="site" focusField={focusField} />
+    </>;
+  },
+};
+
 export const PhotoOptimization: Story = {
   name: '照片优化 / 多选与压缩',
   parameters: { showMedia: true, photos: true },
@@ -179,8 +198,9 @@ function LazyImagesExample() {
             key={index}
             defer
             src={landscape + '#' + index}
+            thumbnail={'landscape-' + index}
+            className="spec-thumbnail"
             alt={'示例图片 ' + (index + 1)}
-            style={{ display: 'block', width: '100%', height: 150, objectFit: 'cover' }}
             onLoad={() => setLoaded(count => count + 1)}
           />
         ))}
@@ -271,7 +291,11 @@ export const ThreadPropertiesError: Story = {
   name: '动态 / 译文属性保存失败',
   parameters: { publishThread: true, failSave: true },
 };
-export const Detail: Story = { name: '动态 / 阅读与编辑', render: () => <ThreadPreview /> };
+export const Detail: Story = {
+  name: '动态 / 阅读、编辑与重开备份',
+  parameters: { threadBackup: true },
+  render: () => <ThreadPreview />,
+};
 export const TranslationDependencies: Story = {
   name: '动态 / 先翻译标签、分类和话题',
   parameters: { translate: true },
@@ -318,11 +342,12 @@ export const SaveError: Story = {
 };
 
 function ThreadPreview() {
+  const draftPaths = useBrowserDraftPaths(saveContext.value.threadOwner, true);
   const [editing, setEditing] = useState<string>();
   return editing ? (
     <DocumentEditor path={editing} />
   ) : (
-    <ThreadDetail path={paths.thread} onEdit={setEditing} />
+    <ThreadDetail path={paths.thread} hasBrowserBackup={draftPaths.has(paths.thread)} onEdit={setEditing} />
   );
 }
 

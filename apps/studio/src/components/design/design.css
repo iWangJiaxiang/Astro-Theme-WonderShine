@@ -61,11 +61,11 @@
   font-size: 13px;
 }
 .ws-menu nav { display: grid; }
-.ws-menu [aria-current=page], .ws-menu nav button:hover, .ws-row:enabled:hover {
+.ws-menu [aria-current=page] {
   background: var(--studio-tint);
   color: var(--studio-choice-ink);
+  font-weight: 700;
 }
-.ws-menu [aria-current=page] { font-weight: 700; }
 .studio-menu .menu-lists {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -92,7 +92,6 @@
   line-height: 1.45;
 }
 .studio-menu button[data-submenu] svg { color: var(--studio-muted); }
-.studio-menu button[data-submenu]:hover, .studio-menu .menu-back:hover { background: var(--studio-soft); }
 .studio-menu button[data-submenu][aria-current],
 .studio-menu .menu-back {
   color: var(--studio-action-ink);

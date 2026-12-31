@@ -39,7 +39,7 @@ import './thread-publication.css';
 import { commentNotice, threadReferences } from '../thread-detail';
 import SaveButton from './SaveButton';
 import { articleBundle, hasDraftParent, isArticlePath, isSection as isSectionFile, validArticleSlug } from '../../shared/library';
-import { createDraftBackup } from '../draft-backup';
+import { createDraftBackup, isDraftRecord, notifyDraftPathsChanged, readDraftBackup, removeDraftBackup } from '../draft-backup';
 import { createRichEditorSync } from '../rich-editor-sync';
 import { branchForRevision, documentOwner, nonDraftStatusLabel, rememberBranch, saveContext } from '../save-preferences';
 import type { SaveMode } from '../../shared/save';
@@ -49,14 +49,14 @@ import {
   prepareEditorLanguage,
   prepareEditorLute,
 } from '../editor-assets';
-import { documentChoices } from '../document-choices';
+import { collectionDraftHint, collectionDraftParents, documentChoices } from '../document-choices';
 import { connectRichImages, markdownPreview, useMarkdownPreview } from '../markdown-preview';
 import type Vditor from 'vditor';
 import { collectionChoices, stringValues, taxonomyChoices, type Choice } from '../../shared/choices';
 import { isSafeMediaPath, markdownImage, markdownImagePath, mediaValue, storedMediaPath, type MediaItem } from '../../shared/media';
 import { childLayoutChoices, pageDisplaysBody, pageProfile } from '../../shared/page-settings';
 import { pageLink, publicRoute } from '../../shared/content-links';
-import { librarySearchQuery } from '../library-query';
+import { choiceLabels, duplicateTitles, librarySearchQuery } from '../library-query';
 import { revisionOf } from '../../core/portable';
 import { documentFields } from '../../shared/settings';
 import { translationLocation } from '../../shared/translation';
@@ -66,11 +66,11 @@ import { fieldValidation } from '../form-context';
 import { canAutosave, readAutosavePreference, writeAutosavePreference } from '../autosave';
 import { articleFilePath, contentLabel, newArticleDirectory, topicOptions, type ContentLanguages } from '../content-model';
 import { languageName, locale, t, translateOptions, type Message } from '../i18n';
-import { composerLoadingLayout, richEditorBody, unsavedThreadChanged } from '../thread-session';
+import { composerLoadingLayout, richEditorBody, unsavedThreadChanged, type ThreadTransfer } from '../thread-session';
 import DraftRecovery from './DraftRecovery';
 import { classes } from '../ui';
 import { useCallback, useContext, useId, useLayoutEffect, useEffect, useMemo, useState, useRef, useImperativeHandle, Fragment } from 'react';
-import { createOrFindTopic } from '../topic-selection';
+import { createOrFindTopic, matchingTopics, topicNameKey, topicUsage } from '../topic-selection';
 import AiAssistant from './AiAssistant';
 import CoverGenerator from './CoverGenerator';
 import ArticleReferences from './ArticleReferences';
@@ -129,6 +129,7 @@ const richEditorError = '可视化编辑器加载失败，请重试。';
 const invalidPublicPath = '公开路径无效，请检查内容的路径设置';
 const invalidSlug = '请输入单个有效的网址标识，例如 first-song';
 const saveBlockedBySettings = '这次正文修改会改变页面配置入口，请先保存或放弃页面设置，再保存正文';
+const restoredDraftMessage = '已恢复本地草稿；保存时仍会检查仓库版本。';
 const restoreBlockedBySettings = '页面设置还有未保存的更改，请先保存或放弃这些设置，再恢复正文草稿';
 
 function pathSuffixWarning(value: Json): Message | undefined {
@@ -138,15 +139,16 @@ function pathSuffixWarning(value: Json): Message | undefined {
   return { key: '请只填写路径，删除「{symbol}」及其后的内容。', params: { symbol } };
 }
 
-function isDraftRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 type Props = {
   path: string;
   initialLanguages?: ContentLanguages;
   initial?: Record<string, Json>;
   initialBody?: string;
+  threadTransfer?: ThreadTransfer;
+  selectedThreadBackup?: string;
+  onThreadBackedUp?(): void;
   embedded?: boolean;
+  focusOnLoad?: boolean;
   ref?: React.Ref<unknown>;
   onDirty?(value: boolean): void;
   onWorking?(value: boolean): void;
@@ -171,10 +173,15 @@ export default function DocumentEditor(props: Props) {
     autosaveTimer: undefined as ReturnType<typeof setInterval> | undefined,
     forgotten: false,
     lastDraft: '',
+    previousBackup: props.threadTransfer?.backup,
+    pendingThreadSnapshot: props.embedded && props.initialBody !== undefined,
     recoverySource: null as string | null,
     restoredVersion: 0,
     lastImageDocument: '',
+    pendingImageMarkdown: '',
     path: props.path,
+    focusOnLoad: props.focusOnLoad,
+    startedNew: !!props.initial,
     imageCursor: {
       start: 0,
       end: 0,
@@ -190,9 +197,7 @@ export default function DocumentEditor(props: Props) {
           serialized: string;
         }
       | undefined,
-    previewSelection: undefined as
-      | Pick<HTMLTextAreaElement, 'selectionStart' | 'selectionEnd' | 'selectionDirection' | 'scrollTop'>
-      | undefined,
+    previewSelection: props.threadTransfer?.selection,
   }).current;
   const [snapshot, setSnapshot] = useState(() => ({
     body: '',
@@ -205,6 +210,7 @@ export default function DocumentEditor(props: Props) {
     busy: false,
     error: '' as Message,
     message: '' as Message,
+    downloadRequest: '',
     saveReceipt: '' as Message,
     savedLocally: false,
     titleInvalid: false,
@@ -247,7 +253,7 @@ export default function DocumentEditor(props: Props) {
     dateEdits: 0,
     propertiesOpen: true,
     threadTab: 'body' as EditorPanel,
-    threadAdvanced: !props.embedded && props.path.startsWith('content/threads/'),
+    threadAdvanced: props.threadTransfer?.threadAdvanced ?? (!props.embedded && props.path.startsWith('content/threads/')),
     translating: false,
     creatingTopic: false,
     articleTab: (sections?.get('editor') === 'properties' ? 'properties' : 'body') as EditorPanel,
@@ -262,7 +268,7 @@ export default function DocumentEditor(props: Props) {
     pageTab: (restoreSettings ? 'settings' : 'content') as 'content' | 'settings',
     settingsOpened: restoreSettings,
     settingsDirty: false,
-    newTerms: {} as Record<string, string[]>,
+    newTerms: props.threadTransfer?.newTerms ?? ({} as Record<string, string[]>),
     pristineValues: '{}',
     backupCurrent: false,
     incompleteDate: false,
@@ -328,6 +334,7 @@ export default function DocumentEditor(props: Props) {
       }
       next.backupCurrent = false;
       next.saveReceipt = '';
+      if (next.message === restoredDraftMessage) next.message = '';
     }
     live.current = next;
     setSnapshot(next);
@@ -350,7 +357,9 @@ export default function DocumentEditor(props: Props) {
       );
     },
     get topicChoices() {
-      return topicOptions(live.current.topicItems, live.current.documentLanguage).map(topicChoice);
+      const topics = topicOptions(live.current.topicItems, live.current.documentLanguage);
+      const duplicates = duplicateTitles(topics.map(item => topicNameKey(item.title)));
+      return topics.map(item => topicChoice(item, duplicates.has(topicNameKey(item.title))));
     },
     get topicSelection() {
       return {
@@ -360,7 +369,7 @@ export default function DocumentEditor(props: Props) {
           language: languageName(live.current.documentLanguage),
         }),
         createdHint: t('话题已选中，请确认关联。已保存的话题草稿不会因取消而删除。'),
-        searchPlaceholder: t('搜索话题，或输入新话题名称…'),
+        searchPlaceholder: t('查找或新建话题'),
       };
     },
     get savedTemplate() {
@@ -654,8 +663,8 @@ export default function DocumentEditor(props: Props) {
     return body.includes('](' + markdownImagePath(name)) || body.includes('](' + name) ||
       body.includes('](<' + name + '>') || body.includes('src="' + name + '"');
   }
-  async function insertImage(item: MediaItem, value: string, altText?: string) {
-    const image = markdownImage(item, value, altText);
+  function insertImage(item: MediaItem, value: string, altText?: string) {
+    runtime.pendingImageMarkdown = markdownImage(item, value, altText);
     if (newArticle && item.path.startsWith('content/')) runtime.lastImageDocument = destination();
     update({
       ...(newArticle && item.path.startsWith('content/') && {
@@ -663,11 +672,19 @@ export default function DocumentEditor(props: Props) {
       }),
       imagePicker: null,
     });
-    await afterEditorPaint();
-    const field = sourceElement.current;
-    field?.setSelectionRange(runtime.imageCursor.start, runtime.imageCursor.end);
-    insertMarkdown(field ? '\n' + image + '\n' : image);
   }
+  useLayoutEffect(() => {
+    if (snapshot.imagePicker || !runtime.pendingImageMarkdown) return;
+    const image = runtime.pendingImageMarkdown;
+    runtime.pendingImageMarkdown = '';
+    // A native edit during React's commit can reset the controlled textarea.
+    // Finish closing the modal, then insert before the next save event.
+    queueMicrotask(() => {
+      const field = sourceElement.current;
+      field?.setSelectionRange(runtime.imageCursor.start, runtime.imageCursor.end);
+      insertMarkdown(field ? '\n' + image + '\n' : image);
+    });
+  }, [snapshot.imagePicker]);
   const article = isArticlePath(props.path);
   const newArticle = props.path.startsWith(newArticleDirectory);
   const yearlyArticle = newArticle || !!articleBundle(props.path, snapshot.baseline.path);
@@ -768,6 +785,12 @@ export default function DocumentEditor(props: Props) {
   const previousHash = snapshot.values['extra.translation_source_hash'];
   const sourceChanged = !!(reference && previousHash && reference.hash !== previousHash);
   const isCollection = props.path.startsWith('content/collections/');
+  // New series and chapters both have a directory of their own below the selected parent.
+  const collectionParent = isCollection ? props.path.split('/').slice(2, -2).join('/') : snapshot.articleCollection;
+  const draftParents = useMemo(() => snapshot.revision ? [] : collectionDraftParents(
+    collectionParent, snapshot.topicItems, snapshot.documentLanguage, snapshot.contentLanguages,
+  ), [snapshot.revision, collectionParent, snapshot.topicItems, snapshot.documentLanguage, snapshot.contentLanguages]);
+  const parentDraftHint = collectionDraftHint(draftParents, snapshot.documentLanguage);
   const isSection = /\/_index(?:\.[^.]+)?\.md$/.test(props.path);
   const articleTabs = !props.embedded && (article || isTopic || isCollection);
   const [property, selectProperty] = usePageSection('properties', 'publish');
@@ -776,12 +799,13 @@ export default function DocumentEditor(props: Props) {
   }, [sections, articleTabs, snapshot.articleTab]);
   const supportsTopics =
     isThread || props.path.startsWith('content/articles/') || (isCollection && !isSection);
-  function topicChoice(item: ArticleSummary): Choice {
+  function topicChoice(item: ArticleSummary, duplicate = false): Choice {
     return {
       value: item.id!,
       label: [
         item.title || item.id,
         languageName(item.lang),
+        duplicate ? t(topicUsage(item, live.current.topicItems)) : '',
         item.lang !== live.current.documentLanguage
           ? t('缺少 {language} 译文', {
               language: languageName(live.current.documentLanguage),
@@ -809,6 +833,45 @@ export default function DocumentEditor(props: Props) {
     } finally {
       update({ creatingTopic: false });
     }
+  }
+  // Keep the original save pending so "Save and return" can finish navigation.
+  const topicDecision = useRef<((confirmed: boolean) => void) | null>(null);
+  useLayoutEffect(() => {
+    if (!prompt && topicDecision.current) {
+      topicDecision.current(false);
+      topicDecision.current = null;
+    }
+  }, [prompt]);
+  async function reviewTopicName(title: string, reviewed: string[] = []): Promise<boolean> {
+    // Another editor may have created the same topic since this form opened.
+    const [items, languages] = await Promise.all([
+      api<ArticleSummary[]>('/content?refresh=1'),
+      live.current.contentLanguages ?? props.initialLanguages ?? api<ContentLanguages>('/content-languages'),
+    ]);
+    if (!runtime.alive || scope !== saveContext.value.scope || owner !== session.value?.identity.id) return false;
+    const language = translationLocation(runtime.path, languages.defaultLanguage, languages).sourceLanguage;
+    const matches = matchingTopics(items, title, language).filter(item => item.path !== runtime.path);
+    if (matches.every(item => reviewed.includes(item.path))) return true;
+    update({ topicItems: items, documentLanguage: language });
+    if (live.current.autosaving) return false;
+    // Confirmation is part of the same save. Unlocking here would consume
+    // the button or caret focus restoration while the modal still owns focus.
+    const confirmed = await new Promise<boolean>(resolve => {
+      topicDecision.current = resolve;
+      showPrompt({
+        title: t('仍要新建同名话题吗？'),
+        message: t('已有{language}话题「{title}」。新话题会单独保存，原有内容仍关联到原话题。', {
+          language: languageName(language), title: matches[0].title,
+        }),
+        action: t('新建独立话题'),
+        onConfirm: () => {
+          topicDecision.current = null;
+          resolve(true);
+        },
+      });
+    });
+    if (!confirmed) return false;
+    return reviewTopicName(title, matches.map(item => item.path));
   }
   const isPage = props.path.startsWith('content/pages/') && !isSection;
   const pageTemplate = isPage ? pageProfile(String(snapshot.values.layout || ''), snapshot.body) : undefined;
@@ -989,8 +1052,7 @@ export default function DocumentEditor(props: Props) {
     // A newer backup in another tab belongs to that tab.
     if (!runtime.lastDraft) return;
     try {
-      const key = storageKey();
-      if (localStorage.getItem(key) === runtime.lastDraft) localStorage.removeItem(key);
+      removeDraftBackup(storageKey(), runtime.lastDraft);
       runtime.lastDraft = '';
     } catch {
       /* Storage can be disabled. */
@@ -1011,7 +1073,15 @@ export default function DocumentEditor(props: Props) {
         const draft = serializeDraft();
         localStorage.setItem(storageKey(), draft);
         runtime.lastDraft = draft;
-        update({ backupCurrent: true });
+        if (!stored) notifyDraftPathsChanged();
+        // Retire the exact source only after the destination has accepted the draft.
+        const previous = runtime.previousBackup;
+        if (previous && previous.key !== storageKey()) removeDraftBackup(previous.key, previous.stored);
+        runtime.previousBackup = undefined;
+        update({
+          backupCurrent: true,
+          message: live.current.message === '浏览器草稿备份不可用，请及时保存或下载。' ? '' : live.current.message,
+        });
       } catch {
         update({
           backupCurrent: false,
@@ -1057,6 +1127,16 @@ export default function DocumentEditor(props: Props) {
       window.removeEventListener('pagehide', flush);
     };
   }, []);
+  async function loadDraftPhotos() {
+    try {
+      const photos = await draftPhotos(photoKey);
+      if (runtime.alive && (photos.length || live.current.photos.length)) update({ photos });
+    } catch {
+      if (runtime.alive) update({ message: '未能读取本机照片，请检查浏览器存储权限' });
+    } finally {
+      if (runtime.alive && live.current.readingPhotos) update({ readingPhotos: false });
+    }
+  }
   async function loadDocument(refresh = false) {
     update({
       loading: true,
@@ -1067,7 +1147,7 @@ export default function DocumentEditor(props: Props) {
     else void loadChoices();
     if (!runtime.alive) return;
     try {
-      update({ dateEdits: 0 });
+      update({ dateEdits: props.threadTransfer?.dateEdits ?? 0 });
       if (props.initial) {
         update({
           body: props.initialBody || '',
@@ -1133,11 +1213,13 @@ export default function DocumentEditor(props: Props) {
       // Record the form baseline first so an untouched composer stays clean.
       update({ pristineValues: JSON.stringify(live.current.values) });
       if (isThread && typeof indexedDB !== 'undefined') {
-        try {
-          const photos = await draftPhotos(photoKey);
-          if (runtime.alive) update({ photos });
-        } catch {
-          update({ message: '未能读取本机照片，请检查浏览器存储权限' });
+        if (props.embedded && runtime.focusOnLoad) {
+          // A keyboard draft switch must mount and focus the text field in this
+          // event. Keep photo changes and saving locked until IndexedDB returns.
+          update({ readingPhotos: true });
+          void loadDraftPhotos();
+        } else {
+          await loadDraftPhotos();
         }
       }
       try {
@@ -1152,7 +1234,17 @@ export default function DocumentEditor(props: Props) {
             localStorage.removeItem(legacyKey);
           }
         }
-        showBackup(localStorage.getItem(storageKey()));
+        const stored = localStorage.getItem(storageKey());
+        const previous = runtime.previousBackup;
+        if (stored && stored === props.selectedThreadBackup) {
+          // Recheck after the leave prompt. A different copy needs confirmation.
+          applyBackup(stored);
+        } else if (previous && previous.key === storageKey() && previous.stored === stored) {
+          // Returning from a blocked destination. The carried text may have changed.
+          runtime.lastDraft = stored;
+        } else {
+          showBackup(stored);
+        }
       } catch {
         /* Storage can be disabled. */
       }
@@ -1161,6 +1253,7 @@ export default function DocumentEditor(props: Props) {
     } finally {
       // Publish the result together so a successful read never renders the error branch.
       update({ loading: false, ready: !live.current.error });
+      if (runtime.alive && props.threadTransfer) backup.flush();
     }
   }
   // Confirmation must apply to the exact backup the user saw when opening it.
@@ -1172,7 +1265,8 @@ export default function DocumentEditor(props: Props) {
       return;
     }
     const state = live.current;
-    const changed = state.body !== (props.initial ? props.initialBody ?? '' : state.originalBody)
+    const changed = (props.threadTransfer && derived.dirty)
+      || state.body !== (props.initial ? props.initialBody ?? '' : state.originalBody)
       || JSON.stringify(state.values) !== state.pristineValues
       || state.incompleteDate || (!state.revision && state.dateEdits > 0) || state.articleCollection;
     if (!confirmed && changed) {
@@ -1188,30 +1282,28 @@ export default function DocumentEditor(props: Props) {
     try {
       const stored = localStorage.getItem(storageKey());
       if (stored !== displayedBackup || !stored) throw new Error('备份已在其他标签页变更，请重新打开文稿。');
-      const draft = JSON.parse(stored || 'null');
-      const terms = draft?.newTerms ?? {};
-      if (
-        typeof draft?.body !== 'string' ||
-        typeof draft.originalBody !== 'string' ||
-        !isDraftRecord(draft.values) ||
-        !isDraftRecord(draft.baseline) ||
-        (draft.revision !== null && (typeof draft.revision !== 'string' || !draft.revision)) ||
-        !isDraftRecord(terms) ||
-        !Object.values(terms).every((ids) => Array.isArray(ids) && ids.every((id) => typeof id === 'string'))
-      ) {
-        throw new Error('本地草稿格式不正确');
-      }
-      // Older drafts stored a blank layout for pages that only had a template.
-      if (draft.revision && draft.revision === live.current.revision) {
-        for (const field of ['layout', 'child_layout']) {
-          if (draft.values[field] === draft.baseline[field]) {
-            draft.values[field] = live.current.baseline[field];
-          }
-          draft.baseline[field] = live.current.baseline[field];
+      applyBackup(stored);
+      update({ ready: true, message: restoredDraftMessage });
+      requestAnimationFrame(focusEndOfDraft);
+    } catch (e) {
+      update({ ready: true, error: errorMessage(e) });
+    }
+  }
+  function applyBackup(stored: string) {
+    const draft = readDraftBackup(stored);
+    // Older drafts stored a blank layout for pages that only had a template.
+    if (draft.revision && draft.revision === live.current.revision) {
+      for (const field of ['layout', 'child_layout']) {
+        if (draft.values[field] === draft.baseline[field]) {
+          draft.values[field] = live.current.baseline[field];
         }
+        draft.baseline[field] = live.current.baseline[field];
       }
-      runtime.lastDraft = stored || '';
-      runtime.recoverySource = null;
+    }
+    runtime.lastDraft = stored;
+    runtime.previousBackup = undefined;
+    runtime.recoverySource = null;
+    if (live.current.ready) {
       // Start a fresh undo history. Earlier offsets belong to a different body.
       runtime.restoredVersion++;
       runtime.previewSelection = undefined;
@@ -1220,46 +1312,46 @@ export default function DocumentEditor(props: Props) {
         mode: 'source',
         ready: false,
       });
-      // Restore the whole snapshot before edit watchers resume. Loading a translation is not an edit.
-
-      try {
-        const collection = typeof draft.articleCollection === 'string' ? draft.articleCollection : '';
-        const savedPath = typeof draft.documentPath === 'string' ? draft.documentPath : '';
-        const filename = runtime.path.split('/').at(-1)!;
-        const matchesDraft = collection
-          ? validArticleSlug(draft.values.slug) && savedPath === `content/collections/${collection}/${draft.values.slug}/${filename}`
-          : !!articleBundle(savedPath) && savedPath.endsWith('/' + filename);
-        update({
-          body: draft.body,
-          values: draft.values,
-          articleCollection: collection,
-          imageDocument: newArticle && matchesDraft && isSafeMediaPath(savedPath) ? savedPath : '',
-          inlineImages: Array.isArray(draft.inlineImages)
-            ? draft.inlineImages.filter((name: unknown) => typeof name === 'string') : [],
-          newTerms: draft.newTerms ?? {},
-          revision: draft.revision,
-          baseline: draft.baseline,
-          incompleteDate: false,
-          dateEdits: draft.dateEdited ? 1 : 0,
-          originalBody: draft.originalBody,
-          recovery: false,
-          threadTab: 'body',
-          articleTab: 'body',
-        });
-      } finally {
-        update({ ready: true });
-      }
-      // Restore reads the exact browser copy. It remains current until the next edit.
-      update({ backupCurrent: true, message: '已恢复本地草稿；保存时仍会检查仓库版本。' });
-      requestAnimationFrame(() => {
-        const field = sourceElement.current;
-        if (!field || !runtime.alive || document.activeElement !== document.body) return;
-        field.focus();
-        field.setSelectionRange(field.value.length, field.value.length);
-      });
-    } catch (e) {
-      update({ error: errorMessage(e) });
     }
+    // Restore the whole snapshot before edit watchers resume. Loading a translation is not an edit.
+    const collection = typeof draft.articleCollection === 'string' ? draft.articleCollection : '';
+    const savedPath = typeof draft.documentPath === 'string' ? draft.documentPath : '';
+    const filename = runtime.path.split('/').at(-1)!;
+    const matchesDraft = collection
+      ? validArticleSlug(draft.values.slug) && savedPath === `content/collections/${collection}/${draft.values.slug}/${filename}`
+      : !!articleBundle(savedPath) && savedPath.endsWith('/' + filename);
+    update({
+      body: draft.body,
+      values: draft.values,
+      articleCollection: collection,
+      imageDocument: newArticle && matchesDraft && isSafeMediaPath(savedPath) ? savedPath : '',
+      inlineImages: Array.isArray(draft.inlineImages)
+        ? draft.inlineImages.filter((name: unknown) => typeof name === 'string') : [],
+      newTerms: draft.newTerms ?? {},
+      revision: draft.revision,
+      baseline: draft.baseline,
+      incompleteDate: false,
+      dateEdits: draft.dateEdited ? 1 : 0,
+      originalBody: draft.originalBody,
+      recovery: false,
+      threadTab: 'body',
+      articleTab: 'body',
+    });
+    update({ backupCurrent: true });
+  }
+  function focusEndOfDraft() {
+    const field = sourceElement.current;
+    if (!field || !runtime.alive || document.activeElement !== document.body) return;
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+    // Threads scroll inside the field. Long articles grow with their content.
+    field.scrollTop = field.scrollHeight;
+    // Let MarkdownSource account for the mobile toolbar before scrolling the page.
+    requestAnimationFrame(() => {
+      if (document.activeElement === field && field.getBoundingClientRect().bottom > window.innerHeight) {
+        field.scrollIntoView({ block: 'end', behavior: 'instant' });
+      }
+    });
   }
   function discardBackup(expected = runtime.lastDraft) {
     runtime.lastDraft = '';
@@ -1267,12 +1359,38 @@ export default function DocumentEditor(props: Props) {
     update({ backupCurrent: false });
     backup.cancel();
     try {
-      if (expected && localStorage.getItem(storageKey()) === expected) localStorage.removeItem(storageKey());
+      if (expected) removeDraftBackup(storageKey(), expected);
     } catch {
       /* Optional local storage. */
     }
     update({ recovery: false, backupPreview: null });
   }
+  function focusWritingControl() {
+    const page = editorPage.current;
+    if (!page || document.activeElement !== document.body) return;
+    // Narrow screens may hide either the body or the title on the active tab.
+    const candidates = [
+      sourceElement.current,
+      runtime.editor?.vditor.ir?.element,
+      page.querySelector<HTMLElement>('.title-field textarea'),
+      page.querySelector<HTMLElement>(':is(.thread-tabs, .article-editor-tabs) button[aria-pressed="true"]'),
+      page.querySelector<HTMLElement>('.editor-heading h1'),
+    ];
+    const target = candidates.find(control => control?.getClientRects().length && !control.closest('[inert]'));
+    target?.focus();
+  }
+  useLayoutEffect(() => {
+    if (!snapshot.ready || !runtime.focusOnLoad) return;
+    runtime.focusOnLoad = false;
+    if (props.selectedThreadBackup && !snapshot.recovery) {
+      focusEndOfDraft();
+      return;
+    }
+    if (snapshot.recovery && document.activeElement === document.body) {
+      editorPage.current?.querySelector<HTMLButtonElement>('.draft-actions button:enabled')?.focus();
+    }
+    focusWritingControl();
+  }, [snapshot.ready]);
   const [richSync] = useState(() =>
     createRichEditorSync(
       () =>
@@ -1323,16 +1441,26 @@ export default function DocumentEditor(props: Props) {
       return;
     }
     const editor = runtime.editor;
-    if (!editor || !runtime.richReady) return;
+    const rich = editor?.vditor.ir;
+    const selection = window.getSelection();
+    if (!editor || !runtime.richReady || !rich || !selection) return;
     // Vditor saves the range on blur. Its replacement uses the browser selection,
     // which the picker has moved into its own search or description field.
-    const rich = editor.vditor.ir;
-    const range = rich?.range?.cloneRange();
+    const range = rich.range?.cloneRange();
     editor.focus();
-    if (range && rich?.element.contains(range.commonAncestorContainer)) {
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
+    if (range && rich.element.contains(range.commonAncestorContainer)) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    } else {
+      // Before the first edit, focus can land inside a heading marker that
+      // Vditor drops on serialization. Give inline Markdown its own final block.
+      const paragraph = document.createElement('p');
+      paragraph.dataset.block = '0';
+      rich.element.append(paragraph);
+      selection.collapse(paragraph, 0);
+      requestAnimationFrame(() => {
+        if (document.activeElement === rich.element) paragraph.scrollIntoView({ block: 'nearest' });
+      });
     }
     editor.insertMD(markdown);
     richSync.accept(editor.getValue());
@@ -1392,7 +1520,7 @@ export default function DocumentEditor(props: Props) {
     flush();
     if (isBusy()) return false;
     if (!discard) {
-      if (live.current.backupCurrent) return true;
+      if (live.current.backupCurrent && !live.current.recovery && !live.current.branchPending) return true;
       update({ error: live.current.recovery ? '发现本地草稿备份。' : '浏览器草稿备份不可用，请及时保存或下载。' });
       return false;
     }
@@ -1416,6 +1544,12 @@ export default function DocumentEditor(props: Props) {
     discardBackup();
     props.onDirty?.(false);
   }
+  // Quick threads manage their own drafts. Direct publishing already uses the
+  // backup as its primary return action, including separately stored photos.
+  const canKeepThreadDraft = !props.embedded && !derived.canPublishThread &&
+    !!snapshot.revision && !snapshot.photos.length && snapshot.backupCurrent;
+  const canKeepBrowserDraft = !snapshot.branchPending && !snapshot.recovery &&
+    (isThread ? canKeepThreadDraft : newArticle || !!snapshot.revision);
   useImperativeHandle(
     props.ref,
     () => ({
@@ -1449,21 +1583,33 @@ export default function DocumentEditor(props: Props) {
       isBusy,
       finishLocalDraft: isThread && derived.canPublishThread ? finishLocalDraft : undefined,
       downloadCurrentDraft: snapshot.recovery ? download : undefined,
-      keepBrowserDraft: !isThread && (newArticle || snapshot.revision) && !snapshot.branchPending && !snapshot.recovery
-        ? () => finishLocalDraft(false)
-        : undefined,
+      keepBrowserDraft: canKeepBrowserDraft ? () => finishLocalDraft(false) : undefined,
       correctDate: snapshot.incompleteDate ? checkDateInputs : undefined,
       draft: () => {
+        if (!live.current.ready) return;
         flush();
         return {
           initial: JSON.parse(JSON.stringify(live.current.values)) as Record<string, Json>,
           initialBody: live.current.body,
+          transfer: {
+            threadAdvanced: live.current.threadAdvanced,
+            backup: runtime.lastDraft ? { key: storageKey(), stored: runtime.lastDraft } : runtime.previousBackup,
+            selection: sourceSelection(),
+            newTerms: live.current.newTerms,
+            dateEdits: live.current.dateEdits,
+          },
         };
       },
     }),
     [editorId, snapshot.choicesLoading, snapshot.loading, snapshot.incompleteDate, working, props.initial,
-      derived.canPublishThread, newArticle, snapshot.revision, snapshot.branchPending, snapshot.recovery],
+      derived.canPublishThread, canKeepBrowserDraft, newArticle, snapshot.revision, snapshot.branchPending, snapshot.recovery],
   );
+  function sourceSelection() {
+    const field = sourceElement.current;
+    if (!field) return runtime.previewSelection;
+    const { selectionStart, selectionEnd, selectionDirection, scrollTop } = field;
+    return { selectionStart, selectionEnd, selectionDirection, scrollTop };
+  }
   function attachSource(field: HTMLTextAreaElement | null) {
     sourceElement.current = field;
     if (field && runtime.previewSelection) {
@@ -1475,13 +1621,7 @@ export default function DocumentEditor(props: Props) {
   }
   async function changeMode(next: WritingMode) {
     if (next === 'preview' && live.current.mode === 'source' && sourceElement.current) {
-      const { selectionStart, selectionEnd, selectionDirection, scrollTop } = sourceElement.current;
-      runtime.previewSelection = {
-        selectionStart,
-        selectionEnd,
-        selectionDirection,
-        scrollTop,
-      };
+      runtime.previewSelection = sourceSelection();
     }
     if (next === 'rich') runtime.previewSelection = undefined;
     destroyEditor();
@@ -1588,6 +1728,7 @@ export default function DocumentEditor(props: Props) {
   }
   async function save(options: SaveOptions = {}): Promise<boolean> {
     if (
+      topicDecision.current ||
       !runtime.alive ||
       !live.current.ready ||
       runtime.forgotten ||
@@ -1690,7 +1831,9 @@ export default function DocumentEditor(props: Props) {
       changes.draft === undefined && changes['extra.topics'] === undefined &&
       changes.slug === undefined && changes.path === undefined;
     const active = document.activeElement;
-    if (!editingDuringSave && !live.current.autosaving && active instanceof HTMLElement && editorPage.current?.contains(active)) {
+    // The quick save control can disappear even when the editor stays editable.
+    const mayLoseFocus = !editingDuringSave || active?.closest('.composer-publish');
+    if (mayLoseFocus && !live.current.autosaving && active instanceof HTMLElement && editorPage.current?.contains(active)) {
       focusBeforeSave.current = {
         control: active,
         top: active.getBoundingClientRect().top,
@@ -1699,6 +1842,9 @@ export default function DocumentEditor(props: Props) {
     }
     update({ busy: true, editingDuringSave });
     try {
+      if (isTopic && !isSection && creatingDocument && !await reviewTopicName(submittedValues.title)) {
+        return false;
+      }
       if (newArticle && defaultArticle && !addingChapter && live.current.imageDocument && !submittedValues.slug) {
         const titledPath = articleFilePath(submittedValues.title, 'index.md', live.current.siteTimeZone);
         if (titledPath && titledPath !== savePath) {
@@ -1814,7 +1960,7 @@ export default function DocumentEditor(props: Props) {
         for (const item of topicItems) {
           if (!item.error && isSectionFile(item)) drafts.set(item.path, item.draft);
         }
-        parentDraft = hasDraftParent(savePath, suffix, drafts);
+        parentDraft = draftParents.length > 0 || hasDraftParent(savePath, suffix, drafts);
       }
       update({
         autosavePaused: false,
@@ -2016,7 +2162,10 @@ export default function DocumentEditor(props: Props) {
     link.click();
     // Give the browser the same time to start reading the file as a workspace backup.
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    update({ message: '已请求下载。请在下载记录中核对文件，可在使用指南的文稿备份中试读 JSON 并复制正文。' });
+    update({
+      downloadRequest: timestamp,
+      message: '已请求下载。请在下载记录中核对文件，可在使用指南的文稿备份中试读 JSON 并复制正文。',
+    });
   }
   useEffect(() => {
     if (live.current.mode === 'rich') void changeMode('rich');
@@ -2105,16 +2254,45 @@ export default function DocumentEditor(props: Props) {
       />
     );
   }
+  // Keep writing backups on their existing cadence. Only show the file icon
+  // once the latest backup has stayed current through a pause in typing.
+  const [backupSettled, setBackupSettled] = useState(false);
+  useEffect(() => {
+    if (!snapshot.backupCurrent) {
+      setBackupSettled(false);
+      return;
+    }
+    const timer = setTimeout(() => setBackupSettled(true), 1200);
+    return () => clearTimeout(timer);
+  }, [snapshot.backupCurrent]);
+
+  // Announce recovery and keep its detail on the save status. A floating
+  // receipt would cover the last line where the writer resumes editing.
+  const restoredDraft = snapshot.message === restoredDraftMessage;
   function saveState() {
-    // The sticky save bar owns pending writes. Show local backups separately.
-    if (live.current.busy || live.current.branchPending) return null;
-    if (live.current.incompleteDate) return <StatusBadge status="日期或时间未填完" />;
+    if (snapshot.branchPending) return null;
+    if (snapshot.busy) {
+      return snapshot.autosaving || snapshot.operation === '正在保存…'
+        ? <StatusBadge compact status="正在保存…" />
+        : null;
+    }
+    if (snapshot.incompleteDate) return <StatusBadge status="日期或时间未填完" />;
     if (derived.dirty) {
-      return <StatusBadge status={live.current.backupCurrent ? '未保存，已在浏览器备份' : '未保存'} />;
+      const backedUp = snapshot.backupCurrent && backupSettled;
+      return (
+        <StatusBadge
+          compact
+          status={backedUp ? '未保存，已在浏览器备份' : '未保存'}
+          detail={restoredDraft ? t(restoredDraftMessage) : undefined}
+        />
+      );
     }
     if (isPage && snapshot.settingsDirty) return <StatusBadge status="页面设置未保存" />;
-    if (snapshot.saveReceipt && snapshot.savedLocally) return <StatusBadge status="已保存到本地" />;
-    return <StatusBadge status={live.current.revision ? '已保存' : '尚未保存'} />;
+    const lastSave = snapshot.autosaveLast ? t('自动保存于 {time}', { time: snapshot.autosaveLast }) : undefined;
+    if (snapshot.saveReceipt && snapshot.savedLocally) {
+      return <StatusBadge compact status="已保存到本地" detail={lastSave} />;
+    }
+    return <StatusBadge compact status={snapshot.revision ? '已保存' : '尚未保存'} detail={lastSave} />;
   }
   function fileActions() {
     return (
@@ -2499,8 +2677,7 @@ export default function DocumentEditor(props: Props) {
   }
 
   function comparisonValue(path: string, value: Json | undefined) {
-    // Show the time the author can enter in the editor. The property panel
-    // below still contains the exact stored value, including its original zone.
+    // Compare dates as shown in the editor. JSON retains the exact stored value.
     if (typeof value === 'string' && fieldControl(path) === 'date') {
       const parts = editorDateParts(value);
       if (parts?.time) return `${parts.date} ${parts.time} ${editorTimeZone(value)}`;
@@ -2512,10 +2689,21 @@ export default function DocumentEditor(props: Props) {
 
   const { backupPreview } = snapshot;
   const previousValues = backupPreview?.values;
-  const changedFields = previousValues ? documentFields.filter(field =>
-    Object.hasOwn(previousValues, field.path) &&
-    JSON.stringify(previousValues[field.path]) !== JSON.stringify(snapshot.baseline[field.path]),
-  ) : [];
+  const backupProperties = previousValues ? documentFields.filter(field => {
+    if (!Object.hasOwn(previousValues, field.path)) return false;
+    const value = previousValues[field.path];
+    if (!snapshot.revision) {
+      // New entries have no saved version to compare. Keep generated IDs in JSON.
+      if (field.path === 'extra.kind' || field.path === 'extra.id') return false;
+      return field.path === 'draft' || JSON.stringify(value) !== JSON.stringify(field.default);
+    }
+    return JSON.stringify(value) !== JSON.stringify(snapshot.baseline[field.path]);
+  }).map(field => ({
+    path: field.path,
+    label: t(field.label),
+    backup: comparisonValue(field.path, previousValues[field.path]),
+    original: snapshot.revision ? comparisonValue(field.path, snapshot.baseline[field.path]) : undefined,
+  })) : [];
 
   let editorHint: string | undefined;
   if (pageTemplate && snapshot.pageTab === 'content') {
@@ -2542,7 +2730,8 @@ export default function DocumentEditor(props: Props) {
   const selectedTopics = stringValues(snapshot.values['extra.topics']);
   const selectedTags = props.embedded ? stringValues(snapshot.values['taxonomies.tags']) : [];
   function selectedNames(values: string[], options: Choice[]) {
-    return values.map(value => options.find(option => option.value === value)?.label || value).join(t('、'));
+    const names = choiceLabels(options);
+    return values.map(value => names.get(value) || value).join(t('、'));
   }
   const pendingTopic = supportsTopics && derived.topicChoices.some(topic =>
     topic.draft && selectedTopics.includes(topic.value));
@@ -2582,6 +2771,9 @@ export default function DocumentEditor(props: Props) {
   }
   const siteLabel = siteAddress?.replace(/^https?:\/\//, '').replace(/\/$/, '') || t('当前站点');
   const title = String(snapshot.values.title || '').trim();
+  const existingTopics = isTopic && !isSection && !snapshot.revision && snapshot.documentLanguage
+    ? matchingTopics(snapshot.topicItems, title, snapshot.documentLanguage).filter(item => item.path !== runtime.path)
+    : [];
   const bookmarks = useHeadingBookmarks(
     snapshot.body, snapshot.mode === 'preview', savedSitePath, currentItem?.aliases, snapshot.headingAliases,
   );
@@ -2598,7 +2790,10 @@ export default function DocumentEditor(props: Props) {
     <article ref={previewRef} className="markdown-preview" dangerouslySetInnerHTML={{ __html: preview }} />
   );
   const separateProgress = snapshot.operation && (props.embedded || snapshot.operation !== '正在保存…');
-  const receipt = !editingPageSettings && snapshot.saveReceipt && !snapshot.message && !snapshot.publishing && (
+  const automaticReceipt = (snapshot.autosaving || snapshot.autosaveLast) &&
+    !parentIsDraft && !currentItem?.activityDisabled;
+  const receipt = !editingPageSettings && !automaticReceipt &&
+    snapshot.saveReceipt && !snapshot.message && !snapshot.publishing && (
     <Toast inline persistent severity={derived.dirty ? 'info' : 'success'}>{t(snapshot.saveReceipt)}</Toast>
   );
   const richEditorHeight = props.embedded ? 180 : 'auto';
@@ -2616,9 +2811,13 @@ export default function DocumentEditor(props: Props) {
     }
     // The inert editor loses its active control while a status change is saved.
     // Leave focus alone if the writer has moved to another control or dialog.
-    if (!previous?.control.isConnected) return;
+    if (!previous) return;
     const { control, top, scrollLeft } = previous;
-    if (document.activeElement === document.body) control.focus({ preventScroll: true });
+    if (document.activeElement === document.body) {
+      if (control.isConnected) control.focus({ preventScroll: true });
+      // Compact threads hide the entire save row once the draft is clean.
+      if (props.embedded && document.activeElement === document.body) focusWritingControl();
+    }
     if (document.activeElement !== control || !(control instanceof HTMLInputElement)) return;
     // Inert resets a long input's horizontal scroll. The saved URL above it
     // can also gain or lose several lines while the editor is locked.
@@ -2639,10 +2838,17 @@ export default function DocumentEditor(props: Props) {
       props.onDirty?.(false);
     };
   }, []);
+  useLayoutEffect(() => {
+    if (!snapshot.backupCurrent || !runtime.pendingThreadSnapshot) return;
+    runtime.pendingThreadSnapshot = false;
+    props.onThreadBackedUp?.();
+  }, [snapshot.backupCurrent]);
   return live.current.loading ? (
     <LoadingState
       label="正在载入文稿…"
-      layout={props.embedded ? composerLoadingLayout(threadOwner, props.path) : 'editor'}
+      layout={props.embedded
+        ? composerLoadingLayout(threadOwner, props.selectedThreadBackup ? undefined : props.path)
+        : 'editor'}
     />
   ) : !live.current.ready ? (
     <ErrorNotice source="DocumentEditor" message={snapshot.error}>
@@ -2664,7 +2870,9 @@ export default function DocumentEditor(props: Props) {
       className={classes('editor-page', {
         'thread-editor': isThread,
         'article-editor': articleTabs,
-        'new-article': newArticle || (articleTabs && !snapshot.revision),
+        // Keep the title in the writing tab through the first mobile save,
+        // especially when the writer uses Ctrl+S with the caret in the title.
+        'new-article': newArticle || (articleTabs && (runtime.startedNew || !snapshot.revision)),
         'editing-page-settings': editingPageSettings,
         'embedded-editor': props.embedded,
       })}
@@ -2672,7 +2880,7 @@ export default function DocumentEditor(props: Props) {
       {!props.embedded ? (
         <div className="page-heading">
           <div className="editor-heading">
-            <h1 data-default-thread-title={isThread && snapshot.revision && !title ? '' : undefined}>
+            <h1 tabIndex={-1} data-default-thread-title={isThread && snapshot.revision && !title ? '' : undefined}>
               {isThread
                 ? title || t(snapshot.revision ? '编辑动态' : '新动态')
                 : isTopic
@@ -2697,10 +2905,8 @@ export default function DocumentEditor(props: Props) {
           )}
         </div>
       ) : null}
-      {!isThread && snapshot.autosaveSeconds &&
-      (snapshot.pageTab === 'content' || snapshot.autosavePaused) &&
-      (!isThread || snapshot.threadAdvanced || snapshot.autosavePaused) ? (
-        <p role="status" className="autosave-status">
+      {!isThread && snapshot.autosaveSeconds && (snapshot.pageTab === 'content' || snapshot.autosavePaused) ? (
+        <p role="status" className={classes('autosave-status', { 'sr-only': snapshot.revision && !snapshot.autosavePaused })}>
           {snapshot.autosavePaused
             ? t('自动保存已暂停，请检查错误后手动保存或重新选择间隔。')
             : snapshot.autosaveLast && derived.dirty
@@ -2719,9 +2925,6 @@ export default function DocumentEditor(props: Props) {
               {!derived.dirty && saveState()}
             </div>
           )}
-          <small className="muted thread-destination">{derived.canPublishThread
-            ? t('公开到 {site}', { site: siteAddress || t('当前站点') })
-            : t('当前模式不会直接发布')}</small>
           {snapshot.photos.length > 0 && (
             <>
               <div className="thread-photo-strip">
@@ -2775,14 +2978,16 @@ export default function DocumentEditor(props: Props) {
           </Action>
         </GitFailure>
       ) : null}
-      {props.embedded && receipt}
-      {snapshot.message && !snapshot.publishing ? (
+      <span className="sr-only" role="status">
+        {restoredDraft && t(restoredDraftMessage)}
+      </span>
+      {snapshot.message && !snapshot.publishing && !restoredDraft ? (
         snapshot.message === '未能读取本机照片，请检查浏览器存储权限' ||
         snapshot.message === '浏览器草稿备份不可用，请及时保存或下载。' ||
         snapshot.message === '内容已保存，但时间信息刷新失败。重新打开可查看。' ? (
           <ErrorNotice source="DocumentEditor" message={snapshot.message} />
         ) : (
-          <Toast key={t(snapshot.message)} inline>{t(snapshot.message)}</Toast>
+          <Toast key={snapshot.downloadRequest + t(snapshot.message)} inline>{t(snapshot.message)}</Toast>
         )
       ) : null}
       {snapshot.recovery && (
@@ -2796,7 +3001,9 @@ export default function DocumentEditor(props: Props) {
               {publicationDateLabel(snapshot.recoveryTime, locale.value, snapshot.siteTimeZone)}
             </time>}{' '}
           </>}
-          outdated={backupPreview?.outdated}
+          preview={backupPreview}
+          onDownloadBackup={backupPreview ? () => downloadDraft(backupPreview, true) : undefined}
+          properties={backupProperties}
           onRestore={() => restore()}
           onDownloadCurrent={derived.dirty && !snapshot.error ? download : undefined}
           onDiscard={() => showPrompt({
@@ -2817,42 +3024,11 @@ export default function DocumentEditor(props: Props) {
               if (isThread && snapshot.photos.length) void editPhotos(async () => []);
               discardBackup(displayedBackup);
               scheduleBackup();
+              // The discard button disappears with its recovery panel.
+              requestAnimationFrame(focusWritingControl);
             },
           })}
-        >
-          {backupPreview && (
-            <>
-              <Action tone="quiet" onClick={() => downloadDraft(backupPreview, true)}>
-                {t(backupPreview.outdated ? '下载旧备份' : '下载浏览器备份')}
-              </Action>
-              <details className="draft-comparison">
-                <summary>{t(backupPreview.outdated ? '对照旧备份' : '查看备份正文和属性')}</summary>
-                {previousValues && changedFields.map(field => (
-                  <div className="draft-field-difference" key={field.path}>
-                    <strong>{t(field.label)}</strong>
-                    <dl>
-                      <div>
-                        <dt>{t(backupPreview.outdated ? '旧备份中的值' : '备份中的值')}</dt>
-                        <dd dir="auto">{comparisonValue(field.path, previousValues[field.path])}</dd>
-                      </div>
-                      <div>
-                        <dt>{t('打开时的版本')}</dt>
-                        <dd dir="auto">{comparisonValue(field.path, snapshot.baseline[field.path])}</dd>
-                      </div>
-                    </dl>
-                  </div>
-                ))}
-                <label>{t('备份正文')}
-                  <textarea readOnly rows={6} value={backupPreview.body} />
-                </label>
-                <details>
-                  <summary>{t('备份中的内容属性')}</summary>
-                  <pre>{JSON.stringify(backupPreview.values, null, 2)}</pre>
-                </details>
-              </details>
-            </>
-          )}
-        </DraftRecovery>
+        />
       )}
       {!articleTabs && documentControls()}
       {isPage && hasPageSettings ? (
@@ -2922,6 +3098,7 @@ export default function DocumentEditor(props: Props) {
           )}
         </div>
       ) : null}
+      {parentDraftHint && (isCollection || snapshot.imageDocument) && <p className="notice">{parentDraftHint}</p>}
       {isCollection && parentIsDraft && (
         <p className="notice">{t('上级内容仍是草稿。请在「合集管理」中检查同一语言的专栏和合集，逐级设为可发布后，读者才能看到这里的内容。')}</p>
       )}
@@ -3024,6 +3201,22 @@ export default function DocumentEditor(props: Props) {
               }}
               onSummarize={() => openAi('summary')}
             />
+          )}
+          {existingTopics.length > 0 && (
+            <section className="editor-hint topic-matches" aria-label={t('此语言已有同名话题')}>
+              <strong role="status">{t('此语言已有同名话题')}</strong>
+              {existingTopics.map(item => (
+                <div className="row" key={item.path}>
+                  <ContentStatus item={item} timeZone={snapshot.siteTimeZone} />
+                  <span title={item.path}>{t(topicUsage(item, snapshot.topicItems))}</span>
+                  <Action tone="quiet" icon="pen" disabled={working}
+                    aria-label={t('打开已有话题') + ' ' + item.title + ' (' + item.id + ')'}
+                    onClick={() => props.onOpen?.(item.path)}>
+                    {t('打开已有话题')}
+                  </Action>
+                </div>
+              ))}
+            </section>
           )}
           <WritingToolbar
             mode={snapshot.mode}
@@ -3197,13 +3390,7 @@ export default function DocumentEditor(props: Props) {
         {props.embedded && !snapshot.threadAdvanced && referenceWarning}
         {props.embedded && !derived.canPublishThread && (
           <div className="composer-footer" hidden={!snapshot.threadAdvanced && !derived.dirty && !snapshot.busy && !snapshot.branchPending}>
-            {derived.dirty && snapshot.backupCurrent && !snapshot.busy ? (
-              <span className="small muted composer-backup" role="status">
-                {snapshot.saveMode === 'local'
-                  ? t('已备份到此浏览器，尚未写入本地工作区。')
-                  : t('已备份到此浏览器，尚未写入博客。')}
-              </span>
-            ) : saveState()}
+            {saveState()}
             <div className="composer-publish">{saveAction()}</div>
           </div>
         )}
@@ -3376,9 +3563,9 @@ export default function DocumentEditor(props: Props) {
                   label={t('所属系列')}
                   options={[{ value: '', label: t('独立文章（不加入系列）') }, ...series]}
                   disabled={snapshot.busy || !!snapshot.imageDocument}
-                  hint={t(snapshot.imageDocument
-                    ? '文稿目录中还有配图。更改系列或章节标识前，请先移除这些图片的引用。'
-                    : '仅首次保存前可选。加入系列后会作为章节显示。新系列请在「合集管理」中创建。')}
+                  hint={snapshot.imageDocument
+                    ? t('文稿目录中还有配图。更改系列或章节标识前，请先移除这些图片的引用。')
+                    : parentDraftHint ?? t('仅首次保存前可选。加入系列后会作为章节显示。新系列请在「合集管理」中创建。')}
                   onChange={(value) => update({ articleCollection: String(value) })}
                 />
               </div>
@@ -3451,6 +3638,8 @@ export default function DocumentEditor(props: Props) {
           </div>
         </aside>
       </div>
+      {/* Keep the receipt below the writing area so it never shifts the current line. */}
+      {props.embedded && receipt}
       {props.embedded && (derived.canPublishThread || (props.onDiscard && derived.dirty)) ? (
         <div
           className="composer-footer"
@@ -3620,7 +3809,7 @@ export default function DocumentEditor(props: Props) {
               selectedFile={snapshot.imagePicker}
               onUploaded={(item, altText) => {
                 const value = mediaValue(item, 'document', destination());
-                if (value) void insertImage(item, value, altText);
+                if (value) insertImage(item, value, altText);
               }}
               onFeedback={feedback => update({ busy: feedback.active })}
               onCancel={() => update({ imagePicker: null })}

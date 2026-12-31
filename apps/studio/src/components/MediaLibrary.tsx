@@ -359,7 +359,7 @@ export default function MediaLibrary(props: Props) {
                 ) : (
                   <>
                     <strong ref={reviewHeading} tabIndex={-1}>{t('删除这张照片？')}</strong>
-                    <p>{t('未发现站内引用。外部链接及其他设备的草稿可能仍在使用这张照片。')}</p>
+                    <p>{t('未发现站内引用。外部链接、其他标签页或设备的草稿可能仍在使用这张照片。')}</p>
                     <p>{t(review.localOnly ? '只删除工作区中的文件。原图会单独备份，找回方法见「使用指南」的备份页。' :
                       '将单独发送删除操作，历史版本及缓存仍可能保留副本。')}</p>
                   </>

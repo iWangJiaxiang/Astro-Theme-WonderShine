@@ -4,8 +4,28 @@
   body:has(#app:empty)::before { visibility: hidden; }
 }
 
+/* In the app, only writing surfaces and copyable results should start a selection.
+   Keep component-level user-select rules for paths, diffs and recovery values. */
+html[data-native-app] body {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html[data-native-app] :where(input, textarea, [contenteditable]:not([contenteditable=false]),
+    pre, code, .markdown-preview, .media-removals section) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+html[data-native-app] :is(a[href], img, button, summary) {
+  -webkit-touch-callout: none;
+}
+html[data-native-app] :is(a[href], img) {
+  -webkit-user-drag: none;
+}
+
 /* Scoped to the installed mobile app; browser accessibility remains unchanged. */
 html[data-native-mobile] { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
+html[data-native-mobile] textarea { resize: none; }
 html[data-native-platform=ios] { -webkit-text-size-adjust: var(--native-text-scale, 100%); }
 /* Keep the system-size measurement independent of the text scaling it controls. */
 .native-system-font { -webkit-text-size-adjust: none; position: fixed; visibility: hidden; pointer-events: none; width: 1em; font: -apple-system-body; }
