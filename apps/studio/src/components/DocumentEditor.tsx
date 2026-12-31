@@ -1126,6 +1126,16 @@ export default function DocumentEditor(props: Props) {
       window.removeEventListener('pagehide', flush);
     };
   }, []);
+  async function loadDraftPhotos() {
+    try {
+      const photos = await draftPhotos(photoKey);
+      if (runtime.alive && (photos.length || live.current.photos.length)) update({ photos });
+    } catch {
+      if (runtime.alive) update({ message: '未能读取本机照片，请检查浏览器存储权限' });
+    } finally {
+      if (runtime.alive && live.current.readingPhotos) update({ readingPhotos: false });
+    }
+  }
   async function loadDocument(refresh = false) {
     update({
       loading: true,
@@ -1202,11 +1212,13 @@ export default function DocumentEditor(props: Props) {
       // Record the form baseline first so an untouched composer stays clean.
       update({ pristineValues: JSON.stringify(live.current.values) });
       if (isThread && typeof indexedDB !== 'undefined') {
-        try {
-          const photos = await draftPhotos(photoKey);
-          if (runtime.alive) update({ photos });
-        } catch {
-          update({ message: '未能读取本机照片，请检查浏览器存储权限' });
+        if (props.embedded && runtime.focusOnLoad) {
+          // A keyboard draft switch must mount and focus the text field in this
+          // event. Keep photo changes and saving locked until IndexedDB returns.
+          update({ readingPhotos: true });
+          void loadDraftPhotos();
+        } else {
+          await loadDraftPhotos();
         }
       }
       try {
@@ -1224,7 +1236,7 @@ export default function DocumentEditor(props: Props) {
         const stored = localStorage.getItem(storageKey());
         const previous = runtime.previousBackup;
         if (stored && stored === props.selectedThreadBackup) {
-          // Recheck after the leave prompt and photo load. A different copy needs confirmation.
+          // Recheck after the leave prompt. A different copy needs confirmation.
           applyBackup(stored);
         } else if (previous && previous.key === storageKey() && previous.stored === stored) {
           // Returning from a blocked destination. The carried text may have changed.
