@@ -222,16 +222,19 @@ export default function SettingsView(props: Props) {
     if (props.embedded && pageActionHost === null && snapshot.message) update({ message: '' });
   }, [props.embedded, pageActionHost, snapshot.message]);
   const editPosition = useRef<{ field: HTMLElement; top: number } | null>(null);
-  // Inheritance notices, validation and the sharing preview can change height above an input.
   useLayoutEffect(() => {
     const position = editPosition.current;
+    if (!position) return;
     editPosition.current = null;
-    if (!position || document.activeElement !== position.field) return;
-    const shift = position.field.getBoundingClientRect().top - position.top;
-    if (Math.abs(shift) >= 1) window.scrollBy({ top: shift, behavior: 'instant' });
-  }, [snapshot.values]);
+    // Measure after onDirty also updates the parent editor's language hint.
+    queueMicrotask(() => {
+      if (document.activeElement !== position.field) return;
+      const shift = position.field.getBoundingClientRect().top - position.top;
+      if (Math.abs(shift) >= 1) window.scrollBy({ top: shift, behavior: 'instant' });
+    });
+  }, [snapshot.values, snapshot.busy]);
   function update(patch: Partial<typeof snapshot>) {
-    if (patch.values && live.current.ready) {
+    if (live.current.ready && (patch.values || patch.busy !== undefined)) {
       const field = document.activeElement;
       if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
           field.closest('.settings-page') && !field.closest('dialog')) {
@@ -392,6 +395,15 @@ export default function SettingsView(props: Props) {
   const promotionForm = useRef<{ reportValidity(): boolean }>(null);
   const settingsHeading = useRef<HTMLDivElement>(null);
   const settingsCard = useRef<HTMLDivElement>(null);
+  const buttonBeforeSave = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (snapshot.busy) return;
+    const button = buttonBeforeSave.current;
+    buttonBeforeSave.current = null;
+    if (button?.isConnected && !button.disabled && document.activeElement === document.body) {
+      button.focus({ preventScroll: true });
+    }
+  }, [snapshot.busy]);
   const retryButton = useRef<HTMLButtonElement>(null);
   const reviewHeading = useRef<HTMLElement>(null);
   const focusAfterReload = useRef(false);
@@ -504,6 +516,7 @@ export default function SettingsView(props: Props) {
           )}
           {isGeoList && (
             <SwitchField name={field.path} label={t('单独选择 AI 索引推荐')}
+              disabled={!!derived.localization && snapshot.busy}
               hint={Array.isArray(value)
                 ? t('独立排序，不影响首页。留空只列最新内容。')
                 : canResumePicks ? t('沿用首页手选列表。保存前重新打开此开关可继续编辑刚才的排序。') : t('沿用首页手选列表。')}
@@ -516,7 +529,7 @@ export default function SettingsView(props: Props) {
           {hasSavedList && (reset || value === 'home') && (
             <div role="status" className="small notice row">
               {t('保存后会替换原来的 {count} 项独立推荐及顺序。', { count: saved.length })}
-              <Action tone="quiet" onClick={() => {
+              <Action tone="quiet" disabled={!!derived.localization && snapshot.busy} onClick={() => {
                 if (reset) toggleOverride(field.path);
                 change(structuredClone(saved));
               }}>{t('恢复上次保存的名单和顺序')}</Action>
@@ -1414,6 +1427,11 @@ export default function SettingsView(props: Props) {
       operation.authentication === authenticationEpoch.value &&
       runtime.activeSave === operation;
     runtime.activeSave = operation;
+    // Inheritance controls and switches can lose focus when temporarily disabled.
+    const active = document.activeElement;
+    if (active instanceof HTMLButtonElement && settingsCard.current?.contains(active)) {
+      buttonBeforeSave.current = active;
+    }
     update({
       busy: true,
       error: '',
@@ -1947,6 +1965,7 @@ export default function SettingsView(props: Props) {
           type="button"
           className="text-button"
           aria-label={t(field.label) + ' ' + action}
+          disabled={snapshot.busy}
           onClick={() => toggleOverride(field.path)}
         >
           {action}
@@ -2132,7 +2151,6 @@ export default function SettingsView(props: Props) {
             tabIndex={-1}
             role="group"
             aria-label={t(props.groupLabel || snapshot.settings.title)}
-            inert={!!derived.localization && snapshot.busy}
           >
             {initialGroup === 'site' && derived.localization && (
               <p className="settings-language-hint muted small">
