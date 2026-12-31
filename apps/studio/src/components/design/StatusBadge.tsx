@@ -55,7 +55,7 @@ export function StatusBadge({ status, className = '', compact, detail }: StatusB
   useTranslation();
   useSaving();
   const { tone, icon } = statuses[status];
-  const label = detail ? t(status) + ' ' + detail : t(status);
+  const label = detail ? t(status) + '\n' + detail : t(status);
   // Keep the selectors used by the library layout and translation review flow.
   const state =
     status === '需要检查' ? 'invalid' : status === '草稿' || status === '未校对' ? 'draft' : '';
@@ -94,6 +94,7 @@ function StatusHint({ label, children }: { label: string; children: ReactNode })
         </IconButton>
       </Popover.Trigger>
       <Popover.Content size="1" side="top" align="center" aria-label={label}
+        style={{ whiteSpace: 'pre-line' }}
         maxWidth="min(480px, var(--radix-popover-content-available-width, calc(100vw - 20px)))"
         onOpenAutoFocus={event => event.preventDefault()}
         onCloseAutoFocus={event => event.preventDefault()}>

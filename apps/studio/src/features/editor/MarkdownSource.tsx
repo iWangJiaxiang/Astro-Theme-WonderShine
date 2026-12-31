@@ -139,6 +139,30 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
     return () => cancelAnimationFrame(frame);
   }, [fullscreen]);
 
+  function dismissKeyboard() {
+    // Closing the image menu can return focus to its trigger.
+    const focused = document.activeElement;
+    if (!(focused instanceof HTMLElement) || (focused !== source.current && !toolbar.current?.contains(focused))) return;
+    focused.blur();
+    if (fullscreen) return;
+    // The restored dock can cover the first action below the last line.
+    // Only reveal an action that is already on screen, without jumping down a long draft.
+    requestAnimationFrame(() => {
+      const editor = source.current?.closest('.editor-page');
+      const dock = document.querySelector('.mobile-tabbar:not([hidden])');
+      if (!editor || !dock || document.activeElement !== document.body) return;
+      const dockTop = dock.getBoundingClientRect().top;
+      const actions = editor.querySelectorAll<HTMLElement>('.list-footer .status-trigger, .composer-tools, .composer-footer');
+      for (const action of actions) {
+        const bounds = action.getBoundingClientRect();
+        if (bounds.height && bounds.top < window.innerHeight && bounds.bottom > dockTop) {
+          action.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+          break;
+        }
+      }
+    });
+  }
+
   function format(prefix: string, suffix: string) {
     const field = source.current;
     if (!field || composing.current) return;
@@ -186,13 +210,7 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
         </IconButton>)}
       <ImageAction mode="source" keyboard busy={busy} attachPhotos={attachPhotos} onImage={onImage} />
       <IconButton data-dismiss-keyboard type="button" variant="ghost" aria-label={t('收起键盘')}
-        onClick={() => {
-          // Closing the image menu can return focus to its trigger.
-          const focused = document.activeElement;
-          if (focused instanceof HTMLElement && (focused === source.current || toolbar.current?.contains(focused))) {
-            focused.blur();
-          }
-        }}>
+        onClick={dismissKeyboard}>
         <Icon name="keyboardHide" size={19} />
       </IconButton>
     </Glass>

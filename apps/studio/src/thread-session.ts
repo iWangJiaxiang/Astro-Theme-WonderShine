@@ -32,6 +32,7 @@ export interface ThreadDraft {
   backupMetadata?: Record<string, unknown>;
 }
 export interface ThreadTransfer {
+  threadAdvanced: boolean;
   backup?: { key: string; stored: string };
   selection?: Pick<HTMLTextAreaElement, 'selectionStart' | 'selectionEnd' | 'selectionDirection' | 'scrollTop'>;
   newTerms: Record<string, string[]>;

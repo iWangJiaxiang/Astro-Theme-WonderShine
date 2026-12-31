@@ -252,7 +252,7 @@ export default function DocumentEditor(props: Props) {
     dateEdits: 0,
     propertiesOpen: true,
     threadTab: 'body' as EditorPanel,
-    threadAdvanced: !props.embedded && props.path.startsWith('content/threads/'),
+    threadAdvanced: props.threadTransfer?.threadAdvanced ?? (!props.embedded && props.path.startsWith('content/threads/')),
     translating: false,
     creatingTopic: false,
     articleTab: (sections?.get('editor') === 'properties' ? 'properties' : 'body') as EditorPanel,
@@ -1591,6 +1591,7 @@ export default function DocumentEditor(props: Props) {
           initial: JSON.parse(JSON.stringify(live.current.values)) as Record<string, Json>,
           initialBody: live.current.body,
           transfer: {
+            threadAdvanced: live.current.threadAdvanced,
             backup: runtime.lastDraft ? { key: storageKey(), stored: runtime.lastDraft } : runtime.previousBackup,
             selection: sourceSelection(),
             newTerms: live.current.newTerms,

@@ -373,7 +373,10 @@ export default function ThreadComposer(props: Props) {
                 <select
                   value={firstLanguage || headingLanguages.defaultLanguage}
                   disabled={!document || working || !!photoCount}
-                  onChange={(event) => changeFirstLanguage(event.currentTarget.value)}
+                  onChange={(event) => {
+                    event.currentTarget.focus({ preventScroll: true });
+                    changeFirstLanguage(event.currentTarget.value);
+                  }}
                 >
                   {headingLanguages.languages.map((language) => (
                     <option key={language} value={language}>
