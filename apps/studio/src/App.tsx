@@ -50,6 +50,7 @@ import {
 } from './components/design/navigation';
 import { NavigationGitSync, NavigationRefresh, PageActionHost, RefreshHost, type GitSyncAction } from './navigation-refresh';
 import { LegacyRecovery } from '../platform/LegacyRecovery';
+import { useBrowserDraftPaths } from './draft-backup';
 import { scopeThreadDrafts } from './thread-session';
 import { configureSaving, documentOwner, saveContext } from './save-preferences';
 import { pendingSiteAddress, type SiteSetup } from '../shared/site-setup';
@@ -283,23 +284,14 @@ function App(props: Props) {
     workspaceRequest: 0,
     workspaceRefreshPending: false,
   }).current;
-  function browserDraftPaths() {
-    const identity = session.value?.identity;
-    const backups = new Set<string>();
-    if (identity && !showingPreview) {
-      const prefix = 'studio-draft:' + documentOwner(identity) + ':';
-      try {
-        for (const key of Object.keys(localStorage)) {
-          if (key.startsWith(prefix)) backups.add(key.slice(prefix.length));
-        }
-      } catch {
-        /* Show the server list when storage is unavailable. */
-      }
-    }
-    return backups;
+  const showThreadBackups = document ? document.mode === 'detail' : view === 'thread';
+  let draftOwner = '';
+  if (showThreadBackups) {
+    draftOwner = threadOwner;
+  } else if (!document && !showingPreview && session.value && ['home', 'article', 'page', 'collection'].includes(view)) {
+    draftOwner = documentOwner(session.value.identity);
   }
-  const draftPaths = !document && ['home', 'article', 'page', 'collection'].includes(view)
-    ? browserDraftPaths() : undefined;
+  const draftPaths = useBrowserDraftPaths(draftOwner, showThreadBackups);
   // Unwritten articles have no row on the server. Offer their original
   // language-specific editor so the user can inspect the backup before restoring it.
   function newArticleBackups() {
@@ -1427,6 +1419,7 @@ function App(props: Props) {
                           <ThreadDetail
                             ref={attachEditor}
                             key={`detail:${document.path}`}
+                            hasBrowserBackup={draftPaths.has(document.path)}
                             path={document.path}
                             siteUrl={siteUrl || undefined}
                             onEdit={edit}
@@ -1511,6 +1504,7 @@ function App(props: Props) {
                           </Dashboard>
                         ) : view === 'thread' || view === 'topic' ? (
                           <LocalizedContentLibrary
+                            draftPaths={draftPaths}
                             ref={attachEditor}
                             key={view}
                             kind={view}

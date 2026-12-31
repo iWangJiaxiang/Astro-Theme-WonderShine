@@ -124,6 +124,9 @@
 .thread-composer .composer-heading {
   padding: 14px var(--composer-inset) 10px;
 }
+.thread-composer .composer-language-note {
+  margin: 0 var(--composer-inset) 10px;
+}
 .thread-composer .composer-mark {
   border-radius: 10px;
   background: var(--studio-tint);

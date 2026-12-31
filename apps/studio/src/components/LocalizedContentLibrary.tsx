@@ -23,6 +23,7 @@ import DeleteContentDialog from './DeleteContentDialog';
 import ThreadComposer from './ThreadComposer';
 type Props = {
   kind: LocalizedKind;
+  draftPaths?: ReadonlySet<string>;
   initialLanguages?: ContentLanguages;
   ref?: React.Ref<unknown>;
   onOpen?(path: string): void;
@@ -121,7 +122,12 @@ export default function LocalizedContentLibrary(props: Props) {
       );
       if (references.some(reference => reference.publicationNote)) parts.push(t('请核对引用的公开状态'));
     }
-    return parts.filter(Boolean).join(' ');
+    return (
+      <>
+        {props.draftPaths?.has(item.path) && <strong>{t('有浏览器备份')}</strong>}
+        {parts.filter(Boolean).join(' ')}
+      </>
+    );
   }
   function displayDate(value: string) {
     return publicationDateLabel(value, locale.value, languages?.timezone);

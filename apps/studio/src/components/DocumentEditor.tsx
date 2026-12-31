@@ -39,7 +39,7 @@ import './thread-publication.css';
 import { commentNotice, threadReferences } from '../thread-detail';
 import SaveButton from './SaveButton';
 import { articleBundle, hasDraftParent, isArticlePath, isSection as isSectionFile, validArticleSlug } from '../../shared/library';
-import { createDraftBackup } from '../draft-backup';
+import { createDraftBackup, isDraftRecord, notifyDraftPathsChanged, readDraftBackup, removeDraftBackup } from '../draft-backup';
 import { createRichEditorSync } from '../rich-editor-sync';
 import { branchForRevision, documentOwner, nonDraftStatusLabel, rememberBranch, saveContext } from '../save-preferences';
 import type { SaveMode } from '../../shared/save';
@@ -129,6 +129,7 @@ const richEditorError = '可视化编辑器加载失败，请重试。';
 const invalidPublicPath = '公开路径无效，请检查内容的路径设置';
 const invalidSlug = '请输入单个有效的网址标识，例如 first-song';
 const saveBlockedBySettings = '这次正文修改会改变页面配置入口，请先保存或放弃页面设置，再保存正文';
+const restoredDraftMessage = '已恢复本地草稿；保存时仍会检查仓库版本。';
 const restoreBlockedBySettings = '页面设置还有未保存的更改，请先保存或放弃这些设置，再恢复正文草稿';
 
 function pathSuffixWarning(value: Json): Message | undefined {
@@ -138,9 +139,6 @@ function pathSuffixWarning(value: Json): Message | undefined {
   return { key: '请只填写路径，删除「{symbol}」及其后的内容。', params: { symbol } };
 }
 
-function isDraftRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 type Props = {
   path: string;
   initialLanguages?: ContentLanguages;
@@ -328,6 +326,7 @@ export default function DocumentEditor(props: Props) {
       }
       next.backupCurrent = false;
       next.saveReceipt = '';
+      if (isThread && next.message === restoredDraftMessage) next.message = '';
     }
     live.current = next;
     setSnapshot(next);
@@ -1037,8 +1036,7 @@ export default function DocumentEditor(props: Props) {
     // A newer backup in another tab belongs to that tab.
     if (!runtime.lastDraft) return;
     try {
-      const key = storageKey();
-      if (localStorage.getItem(key) === runtime.lastDraft) localStorage.removeItem(key);
+      removeDraftBackup(storageKey(), runtime.lastDraft);
       runtime.lastDraft = '';
     } catch {
       /* Storage can be disabled. */
@@ -1059,6 +1057,7 @@ export default function DocumentEditor(props: Props) {
         const draft = serializeDraft();
         localStorage.setItem(storageKey(), draft);
         runtime.lastDraft = draft;
+        if (!stored) notifyDraftPathsChanged();
         update({
           backupCurrent: true,
           message: live.current.message === '浏览器草稿备份不可用，请及时保存或下载。' ? '' : live.current.message,
@@ -1239,19 +1238,7 @@ export default function DocumentEditor(props: Props) {
     try {
       const stored = localStorage.getItem(storageKey());
       if (stored !== displayedBackup || !stored) throw new Error('备份已在其他标签页变更，请重新打开文稿。');
-      const draft = JSON.parse(stored || 'null');
-      const terms = draft?.newTerms ?? {};
-      if (
-        typeof draft?.body !== 'string' ||
-        typeof draft.originalBody !== 'string' ||
-        !isDraftRecord(draft.values) ||
-        !isDraftRecord(draft.baseline) ||
-        (draft.revision !== null && (typeof draft.revision !== 'string' || !draft.revision)) ||
-        !isDraftRecord(terms) ||
-        !Object.values(terms).every((ids) => Array.isArray(ids) && ids.every((id) => typeof id === 'string'))
-      ) {
-        throw new Error('本地草稿格式不正确');
-      }
+      const draft = readDraftBackup(stored);
       // Older drafts stored a blank layout for pages that only had a template.
       if (draft.revision && draft.revision === live.current.revision) {
         for (const field of ['layout', 'child_layout']) {
@@ -1301,7 +1288,7 @@ export default function DocumentEditor(props: Props) {
         update({ ready: true });
       }
       // Restore reads the exact browser copy. It remains current until the next edit.
-      update({ backupCurrent: true, message: '已恢复本地草稿；保存时仍会检查仓库版本。' });
+      update({ backupCurrent: true, message: restoredDraftMessage });
       requestAnimationFrame(() => {
         const field = sourceElement.current;
         if (!field || !runtime.alive || document.activeElement !== document.body) return;
@@ -1326,7 +1313,7 @@ export default function DocumentEditor(props: Props) {
     update({ backupCurrent: false });
     backup.cancel();
     try {
-      if (expected && localStorage.getItem(storageKey()) === expected) localStorage.removeItem(storageKey());
+      if (expected) removeDraftBackup(storageKey(), expected);
     } catch {
       /* Optional local storage. */
     }
@@ -2704,6 +2691,8 @@ export default function DocumentEditor(props: Props) {
   const previewBody = (
     <article ref={previewRef} className="markdown-preview" dangerouslySetInnerHTML={{ __html: preview }} />
   );
+  // Keep the restore announcement accessible without covering the focused last line.
+  const restoredThread = isThread && snapshot.message === restoredDraftMessage;
   const separateProgress = snapshot.operation && (props.embedded || snapshot.operation !== '正在保存…');
   const automaticReceipt = (snapshot.autosaving || snapshot.autosaveLast) &&
     !parentIsDraft && !currentItem?.activityDisabled;
@@ -2881,7 +2870,12 @@ export default function DocumentEditor(props: Props) {
         </GitFailure>
       ) : null}
       {props.embedded && receipt}
-      {snapshot.message && !snapshot.publishing ? (
+      {isThread && (
+        <span className="sr-only" role="status">
+          {restoredThread && t(restoredDraftMessage)}
+        </span>
+      )}
+      {snapshot.message && !snapshot.publishing && !restoredThread ? (
         snapshot.message === '未能读取本机照片，请检查浏览器存储权限' ||
         snapshot.message === '浏览器草稿备份不可用，请及时保存或下载。' ||
         snapshot.message === '内容已保存，但时间信息刷新失败。重新打开可查看。' ? (
@@ -2924,6 +2918,12 @@ export default function DocumentEditor(props: Props) {
               if (isThread && snapshot.photos.length) void editPhotos(async () => []);
               discardBackup(displayedBackup);
               scheduleBackup();
+              // The discard button disappears with its recovery panel.
+              if (isThread) {
+                requestAnimationFrame(() => {
+                  if (runtime.alive && document.activeElement === document.body) sourceElement.current?.focus();
+                });
+              }
             },
           })}
         />

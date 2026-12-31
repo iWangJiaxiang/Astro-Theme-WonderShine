@@ -1,3 +1,13 @@
+.thread-library .list-metadata small:has(strong) {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+.thread-library .list-metadata strong {
+  font-size: inherit;
+  line-height: inherit;
+}
+
 /* Reading has its own rhythm; editing keeps the compact form layout. */
 .thread-detail-page { max-width: var(--studio-page-width); margin-inline: auto; }
 .thread-detail-page .detail-back { margin: 0 0 20px; padding-left: 0; color: var(--studio-muted); }

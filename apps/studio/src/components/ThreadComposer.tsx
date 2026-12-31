@@ -2,6 +2,7 @@ import { Skeleton } from '@radix-ui/themes';
 import { useStudioPrompt } from './design/Prompt';
 import { Action } from './design/Controls';
 import { usePublication } from '../publication';
+import { removeDraftBackup } from '../draft-backup';
 import { draftPhotos } from '../thread-photos';
 import { saveContext } from '../save-preferences';
 import { Toast } from './Toast';
@@ -200,7 +201,7 @@ export default function ThreadComposer(props: Props) {
   function forget(path: string) {
     rememberDrafts(recoverable.current.filter((item) => item.path !== path));
     try {
-      localStorage.removeItem(`studio-draft:${threadOwner}:${path}`);
+      removeDraftBackup(`studio-draft:${threadOwner}:${path}`);
     } catch {
       /* Optional storage. */
     }
@@ -346,7 +347,7 @@ export default function ThreadComposer(props: Props) {
         </div>
       </div>
       {document?.initial && firstLanguage && props.listLanguage && firstLanguage !== props.listLanguage && (
-        <p className="muted small" role="status">
+        <p className="composer-language-note muted small" role="status">
           {t('正在用{writing}写动态。下方列表显示{listing}内容。', {
             writing: languageName(firstLanguage), listing: languageName(props.listLanguage),
           })}

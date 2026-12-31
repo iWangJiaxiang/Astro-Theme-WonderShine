@@ -31,6 +31,7 @@ import LoadingState from './LoadingState';
 type Props = {
   path: string;
   siteUrl?: string;
+  hasBrowserBackup?: boolean;
   onEdit?(path: string): void;
   onOpen?(path: string): void;
   onDeleted?(paths: string[]): void;
@@ -250,6 +251,7 @@ export default function ThreadDetail(props: Props) {
                   </span>
                   <div>
                     <time>{date(summary?.date)}</time>
+                    {props.hasBrowserBackup && <strong className="small">{t('有浏览器备份')}</strong>}
                   </div>
                   {summary && <ContentStatus item={summary} timeZone={languages?.timezone} />}
                 </header>

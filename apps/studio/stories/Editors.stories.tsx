@@ -1,4 +1,5 @@
-import { configureSaving } from '../src/save-preferences';
+import { configureSaving, saveContext } from '../src/save-preferences';
+import { useBrowserDraftPaths } from '../src/draft-backup';
 import { scopeThreadDrafts } from '../src/thread-session';
 import { PageActionHost } from '../src/navigation-refresh';
 import { MediaCleanup } from '../src/features/MediaCleanup';
@@ -34,7 +35,7 @@ const meta = {
     if (context.parameters.publishThread) {
       configureSaving('storybook', { modes: ['local'] }, true, 'https://studio.example', 'storybook');
     }
-    if (context.parameters.imageDraft) {
+    if (context.parameters.imageDraft || context.parameters.threadBackup) {
       const owner = scopeThreadDrafts('password:storybook', context.id);
       configureSaving('storybook:' + context.id, { modes: ['local'] }, false, '', owner);
     }
@@ -290,7 +291,11 @@ export const ThreadPropertiesError: Story = {
   name: '动态 / 译文属性保存失败',
   parameters: { publishThread: true, failSave: true },
 };
-export const Detail: Story = { name: '动态 / 阅读与编辑', render: () => <ThreadPreview /> };
+export const Detail: Story = {
+  name: '动态 / 阅读、编辑与重开备份',
+  parameters: { threadBackup: true },
+  render: () => <ThreadPreview />,
+};
 export const TranslationDependencies: Story = {
   name: '动态 / 先翻译标签、分类和话题',
   parameters: { translate: true },
@@ -337,11 +342,12 @@ export const SaveError: Story = {
 };
 
 function ThreadPreview() {
+  const draftPaths = useBrowserDraftPaths(saveContext.value.threadOwner, true);
   const [editing, setEditing] = useState<string>();
   return editing ? (
     <DocumentEditor path={editing} />
   ) : (
-    <ThreadDetail path={paths.thread} onEdit={setEditing} />
+    <ThreadDetail path={paths.thread} hasBrowserBackup={draftPaths.has(paths.thread)} onEdit={setEditing} />
   );
 }
 

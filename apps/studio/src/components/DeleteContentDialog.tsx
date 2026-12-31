@@ -25,6 +25,7 @@ type Props = {
 export default function DeleteContentDialog(props: Props) {
   const t = useTranslation();
   const alive = useRef(true);
+  const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
   const [loading, setLoading] = useState(true),
     [deleting, setDeleting] = useState(false),
@@ -49,12 +50,13 @@ export default function DeleteContentDialog(props: Props) {
   const [draftOwner] = useState(() => deletionIdentity && documentOwner(deletionIdentity));
   const title = props.title?.trim() || loadedTitle || t('未命名内容');
   const busy = loading || deleting;
+  const scopeLocked = busy || blocked;
   const removesReferencedContent = sources.length > 0 && (allLanguages || !hasAnotherLanguage);
   const inScope = (pick: RecommendationUsage) => allLanguages || pick.source === path || pick.translation === path;
   const affectedPicks = review?.recommendations.filter(inScope) ?? [];
   const removesSource = allLanguages || affectedPicks.some(pick => pick.source === path);
   const removesTranslation = !allLanguages && affectedPicks.some(pick => pick.source !== path);
-  const cannotDelete = busy || blocked || !revision || removesReferencedContent || (allLanguages && !versions.length);
+  const cannotDelete = scopeLocked || !revision || removesReferencedContent || (allLanguages && !versions.length);
   async function load() {
     setLoading(true);
     setError('');
@@ -106,9 +108,10 @@ export default function DeleteContentDialog(props: Props) {
     }
   }
   async function selectScope(all: boolean) {
+    if (scopeLocked || all === allLanguages) return;
     setAllLanguages(all);
     setError('');
-    if (!all || busy || blocked) return;
+    if (!all) return;
     setVersions([]);
     setLoading(true);
     props.onWorking?.(true);
@@ -136,6 +139,8 @@ export default function DeleteContentDialog(props: Props) {
   }
   async function remove() {
     if (cannotDelete || !revision) return;
+    // During deletion every action is disabled, including the focused submit button.
+    heading.current?.focus({ preventScroll: true });
     setDeleting(true);
     setError('');
     props.onWorking?.(true);
@@ -208,7 +213,7 @@ export default function DeleteContentDialog(props: Props) {
         }}
       >
         <div className="delete-content-body">
-          <h2 id={`${id}-title`} tabIndex={-1}>
+          <h2 ref={heading} id={`${id}-title`} tabIndex={-1}>
             {t('删除内容')}
           </h2>
           <p id={`${id}-target`} className="delete-content-target">
@@ -216,13 +221,15 @@ export default function DeleteContentDialog(props: Props) {
           </p>
           <label className="field delete-content-scope">
             <span>{t('删除范围')}</span>
+            {/* Lock the options while checking versions so the native select keeps keyboard focus. */}
             <select
               value={allLanguages ? 'all' : 'current'}
-              disabled={busy || blocked}
+              disabled={!revision || deleting}
+              aria-disabled={scopeLocked}
               onChange={(event) => void selectScope(event.currentTarget.value === 'all')}
             >
-              <option value="current">{t('当前语言版本')}</option>
-              <option value="all">{t('全部语言版本')}</option>
+              <option value="current" disabled={scopeLocked}>{t('当前语言版本')}</option>
+              <option value="all" disabled={scopeLocked}>{t('全部语言版本')}</option>
             </select>
           </label>
           {affectedPicks.length > 0 && (

@@ -160,7 +160,12 @@ export function LibraryExample({ kind }: { kind: LibraryKind }) {
   return (
     <main className="spec-page">
       {kind === 'thread' || kind === 'topic' ? (
-        <LocalizedContentLibrary kind={kind} onOpen={setPath} onCreate={setPath} />
+        <LocalizedContentLibrary
+          kind={kind}
+          draftPaths={kind === 'thread' ? new Set(['content/threads/note-1/index.md']) : undefined}
+          onOpen={setPath}
+          onCreate={setPath}
+        />
       ) : (
         <ContentLibrary kind={kind} onOpen={setPath} onCreate={setPath} />
       )}

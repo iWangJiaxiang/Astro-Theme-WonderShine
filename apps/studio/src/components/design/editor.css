@@ -792,6 +792,11 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
       calc(100dvh - var(--tabbar-height, 0px) - 16px - var(--editor-column-height, 100dvh))
     );
   }
+  /* Both sticky columns form stacking contexts. The fixed Markdown toolbar
+     needs to extend over the publication panel. */
+  .editor-layout:not([data-properties-closed]) > .writing-card {
+    z-index: 1;
+  }
   .editor-page .editor-aside .metadata-card {
     display: flex;
     flex-direction: column;

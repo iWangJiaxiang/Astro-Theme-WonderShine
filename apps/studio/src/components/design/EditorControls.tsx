@@ -40,6 +40,7 @@ export function ImageAction({ mode, compact, keyboard, busy, attachPhotos, onIma
   const trigger = useRef<HTMLButtonElement>(null);
   const deviceInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const canCapture = navigator.maxTouchPoints > 0 || window.matchMedia('(any-pointer: coarse)').matches;
   // Thread attachments are independent of the Markdown insertion cursor.
@@ -52,17 +53,25 @@ export function ImageAction({ mode, compact, keyboard, busy, attachPhotos, onIma
     if (files.length && !disabled) onImage(files);
   }
 
+  function changeOpen(nextOpen: boolean) {
+    if (nextOpen) setDialog(trigger.current?.closest('dialog') ?? null);
+    setOpen(nextOpen);
+  }
+
   return (
-    <DropdownMenu.Root
-      modal={false}
-      onOpenChange={open => {
-        if (open) setDialog(trigger.current?.closest('dialog') ?? null);
-      }}
-    >
+    <DropdownMenu.Root modal={false} open={open} onOpenChange={changeOpen}>
       <DropdownMenu.Trigger
         asChild
         disabled={disabled}
         ref={trigger}
+        // Radix opens on pointer down, before a swipe can cancel the click.
+        onPointerDown={event => event.preventDefault()}
+        onClick={event => {
+          if (event.ctrlKey) return;
+          // Keep the focus-dependent toolbar visible as the menu unmounts.
+          if (open) event.currentTarget.focus({ preventScroll: true });
+          changeOpen(!open);
+        }}
         title={t(canInsert || attachPhotos ? '图片来源' : '切换到 Markdown 源码后插入图片')}
       >
         {keyboard ? (
@@ -94,6 +103,10 @@ export function ImageAction({ mode, compact, keyboard, busy, attachPhotos, onIma
             align={keyboard ? 'end' : 'start'}
             sideOffset={compact ? 14 : 8}
             collisionPadding={14}
+            onInteractOutside={event => {
+              // Let a second click on the trigger close the menu only once.
+              if (event.target instanceof Node && trigger.current?.contains(event.target)) event.preventDefault();
+            }}
             onEscapeKeyDown={() => trigger.current?.focus({ preventScroll: true })}
             loop
           >
