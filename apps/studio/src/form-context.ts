@@ -18,5 +18,6 @@ export const formContext = createContext<FormContext | undefined>(undefined);
 // Nested list editors and their inputs share the same field paths.
 export const fieldValidation = createContext<{
   errors: Record<string, string>;
+  editingEntry?: Json;
   reveal?: { name: string };
 } | undefined>(undefined);

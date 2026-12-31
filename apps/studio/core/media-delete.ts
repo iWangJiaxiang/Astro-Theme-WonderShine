@@ -4,7 +4,7 @@ import { MediaReferences } from './media-references.js';
 import { validateMediaPath } from './media-validation.js';
 import { revisionOf } from './portable.js';
 import { threadLanguages } from './threads.js';
-import { MAX_UPLOAD_SIZE, type UnusedMedia } from '../shared/media.js';
+import { implicitImages, MAX_UPLOAD_SIZE, type UnusedMedia } from '../shared/media.js';
 import type { MediaReview } from '../shared/publication.js';
 import type { Repository } from '../shared/repository.js';
 
@@ -27,9 +27,6 @@ async function repositoryReferences(repository: Repository) {
   for (const source of sources) references.add(source.path, source.text);
   return references;
 }
-
-// These paths can be selected by the theme or browser without a content reference.
-const implicitImages = /^public\/(?:favicon\.ico$|img\/(?:mbti\/|(?:404|avatar|default-cover|lazyload|logo|mail|rss|wechat)\.svg$))/i;
 
 export async function unusedMedia(repository: Repository, limit = MAX_UPLOAD_SIZE): Promise<UnusedMedia> {
   const listing = await repository.listMedia(true);

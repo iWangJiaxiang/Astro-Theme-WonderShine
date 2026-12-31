@@ -433,6 +433,11 @@ details[open] > .content-group-summary > .content-group-title,
   color: var(--studio-muted);
   font-weight: 400;
 }
+.entry-info small.danger {
+  color: var(--studio-danger-text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .creation-modal.entry-dialog[open] {
   display: flex;
   flex-direction: column;

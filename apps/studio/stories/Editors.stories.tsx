@@ -1,4 +1,5 @@
 import { configureSaving } from '../src/save-preferences';
+import { scopeThreadDrafts } from '../src/thread-session';
 import { PageActionHost } from '../src/navigation-refresh';
 import { MediaCleanup } from '../src/features/MediaCleanup';
 import {
@@ -10,13 +11,14 @@ import {
   NavigationBar,
   FormField,
   RepositoryImage,
+  SettingsView,
   ThreadComposer,
   ThreadDetail,
   WritingToolbar,
   type WritingMode,
 } from '../src/components';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { landscape, paths, prepareStudio } from './studio-fixture';
 import './studio.css';
 
@@ -31,6 +33,10 @@ const meta = {
     });
     if (context.parameters.publishThread) {
       configureSaving('storybook', { modes: ['local'] }, true, 'https://studio.example', 'storybook');
+    }
+    if (context.parameters.imageDraft) {
+      const owner = scopeThreadDrafts('password:storybook', context.id);
+      configureSaving('storybook:' + context.id, { modes: ['local'] }, false, '', owner);
     }
     return cleanup;
   },
@@ -143,6 +149,18 @@ export const ImagePicker: Story = {
   name: '图片选择 / 本地上传与链接导入',
   parameters: { showMedia: true },
   render: () => <ImagePickerExample />,
+};
+
+export const PendingImages: Story = {
+  name: '图片选择 / 未保存的设置引用',
+  parameters: { showMedia: true, imageDraft: true },
+  render: function PendingImagesExample() {
+    const focusField = useRef('extra.site.author.avatar');
+    return <>
+      <p>给作者头像选图，暂时不保存。再从站点标志选择同一张图片，查看「管理图片」中的可用操作。</p>
+      <SettingsView group="site" focusField={focusField} />
+    </>;
+  },
 };
 
 export const PhotoOptimization: Story = {

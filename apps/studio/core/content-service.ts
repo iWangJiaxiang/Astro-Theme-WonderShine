@@ -23,7 +23,8 @@ import { StudioError } from './errors.js';
 import { articleBundle, isArticlePath } from '../shared/library.js';
 import { articleRoutes, preparePageAddresses, checkPromotionAddresses, generateArticlePath, preserveArticleAddresses } from './article-path.js';
 import { analyticsScriptError, analyticsScriptPath, dateParts, entryAddressError, settingsFieldErrors } from '../shared/form-fields.js';
-import { isEquipmentImage, isPublicImageValue } from '../shared/media.js';
+import { isPublicImageValue } from '../shared/media.js';
+import { addedSettingsImages } from './settings-media.js';
 import { fillFieldDefaults } from '../shared/form-defaults.js';
 import { prepareThreadTaxonomies, validateThreadTaxonomies, prepareLocalizedTaxonomies, validateLocalizedTaxonomies } from './thread-taxonomies.js';
 import { confirmedTopicWrites, publicationTopics } from './publication-topics.js';
@@ -90,19 +91,6 @@ function validateChanges(changes: unknown, fields: Field[]): asserts changes is 
     }
     const threadLimitError = homeThreadLimitError(path, value);
     if (threadLimitError) throw new StudioError(400, threadLimitError);
-    if (path === 'equipment.groups') {
-      for (const group of value) {
-        const items = getValue(group, 'items');
-        if (!Array.isArray(items)) continue;
-        for (const item of items) {
-          const image = getValue(item, 'img');
-          if (image === undefined || image === '') continue;
-          if (typeof image !== 'string' || !isEquipmentImage(image)) {
-            throw new StudioError(400, '装备图片“{path}”必须是 src/assets/equipments/ 下的 JPEG、PNG、WebP 或 AVIF', { path: String(image) });
-          }
-        }
-      }
-    }
     if (path === 'timezone') validateSiteTimezone(String(value));
     if (path === 'base_url') validateSiteAddress(String(value));
     if (path.endsWith('_skin') && !isAccentColor(String(value))) throw new StudioError(400, '主题色需要使用六位十六进制颜色');
@@ -309,6 +297,7 @@ export class ContentService {
         previous.splice(existing, 1);
       }
     }
+    const images = addedSettingsImages(changes, source.data);
     const mapped = Object.fromEntries(Object.entries(changes).map(([path, value]) => [source.mapPath(path), value]));
     // Only update generated banner text. Respect custom HTML and language overrides.
     if (id === 'site' && !source.localization && getValue(source.data, 'extra.top.banner_left.follow_site_info') === true) {
@@ -401,6 +390,12 @@ export class ContentService {
     }
     const saved = await saveBatch(this.repository, [{ path: source.path, text, expectedRevision: source.file?.revision ?? null }, ...packages], async current => {
       await source.guard?.(current);
+      // A different tab can remove a selected image before the settings are saved.
+      for (const [path, imageField] of images) {
+        if (!await current.readMedia(path)) {
+          throw new StudioError(409, '找不到图片“{path}”。请重新选择或上传图片后再保存。', { path, imageField });
+        }
+      }
       if (promotionToCheck) {
         const previous = promotionSettings(source.data.shortlinks as StoredPromotion);
         await checkPromotionAddresses(current, promotionToCheck, previous);

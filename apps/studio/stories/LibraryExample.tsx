@@ -78,6 +78,7 @@ function examples(kind: LibraryKind, longTitle: boolean) {
       entries.push(item);
     }
   }
+  for (const entry of entries) entry.translationKey = entry.path.replace(/\.en\.md$/, '.md');
   return entries;
 }
 
@@ -119,6 +120,14 @@ export function prepareLibrary(kind: LibraryKind, mode = 'normal') {
           languages: ['zh-CN', 'en'],
           timezone: 'Asia/Shanghai',
         });
+      case '/settings/recommendations': {
+        const firstPick = kind === 'collection' ? 'collections/series-1/one.md' : kind + 's/note-1/index.md';
+        return Response.json({
+          values: { 'post.recommend_posts': [firstPick] },
+          localization: url.searchParams.get('language') === 'en' ? { defaultLanguage: 'zh-CN', overrides: [] } : undefined,
+        });
+      }
+      case '/settings/geo':
       case '/settings/taxonomies':
         return Response.json({ values: {} });
       case '/translation/config':

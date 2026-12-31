@@ -25,6 +25,8 @@ export type MediaMode = 'library' | 'public' | 'colocated' | 'document' | 'equip
 export const equipmentImageDirectory = 'src/assets/equipments';
 export const equipmentImageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'avif'];
 export const mediaDirectories = ['public', 'content', equipmentImageDirectory];
+// These paths can be selected by the theme or browser without a content reference.
+export const implicitImages = /^public\/(?:favicon\.ico$|img\/(?:mbti\/|(?:404|avatar|default-cover|lazyload|logo|mail|rss|wechat)\.svg$))/i;
 export function isSafeMediaPath(path: string): boolean {
   return path.length <= 1000 && !/[\\\x00-\x1f\x7f%?#]/.test(path)
     && path.split('/').every(part => part.length > 0 && !part.startsWith('.'));
@@ -73,6 +75,9 @@ export function isImageField(path: string): boolean {
 }
 export function isBackupImageField(path: string): boolean {
   return /^(?:groups\.\d+\.links|friend\.groups\.\d+\.items)\.\d+\.logo$/.test(path);
+}
+export function isEquipmentImageField(path: string): boolean {
+  return /^equipment\.groups\.\d+\.items\.\d+\.img$/.test(path);
 }
 // Match both literal filenames and the URL a writer copies from the editor.
 export function mediaSearchTerms(search: string): string[] {

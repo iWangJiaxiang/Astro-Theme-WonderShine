@@ -1,7 +1,10 @@
 import { documentOwner, saveContext } from './save-preferences';
 import { articleFilePath, newArticleDirectory } from './content-model';
 import { session } from './api';
+import { languageName, t } from './i18n';
 import { MediaReferences } from '../core/media-references';
+import { pageSettingsSchemas } from '../shared/page-settings';
+import { settingsSchemas } from '../shared/settings';
 
 // Server-side validation cannot see drafts that never left this browser.
 export function draftMediaReferences() {
@@ -36,9 +39,26 @@ export function draftMediaReferences() {
     localStorage.getItem('studio-thread-session:' + threadOwner + ':unsaved') || '[]',
   );
   for (const draft of pending) references.add(draft.path, draft.initialBody || '', draft.initial);
+  // Settings use tab storage. A temporarily hidden override can still be restored.
+  const settingsPrefixes = [owner, legacyOwner].map(key => 'studio-settings:' + key + ':');
+  for (const key of Object.keys(sessionStorage)) {
+    const prefix = settingsPrefixes.find(prefix => key.startsWith(prefix));
+    if (!prefix) continue;
+    const draft = JSON.parse(sessionStorage.getItem(key) || 'null');
+    if (!draft?.values) continue;
+    const [group, language] = key.slice(prefix.length).split(':');
+    const schema = settingsSchemas.find(item => item.id === group) ?? pageSettingsSchemas.find(item => item.id === group);
+    const title = schema ? t(schema.title) : group;
+    const source = t('当前标签页的设置草稿（{group}）', {
+      group: language && language !== 'default' ? title + ' / ' + languageName(language) : title,
+    });
+    references.add(source, '', [draft.values, draft.previousOverrides]);
+  }
   return references;
 }
 
-export function privateReferences(target: string): string[] {
-  return [...new Set(draftMediaReferences().referencesTo(target))];
+export function privateReferences(target: string, editing?: unknown): string[] {
+  const references = draftMediaReferences();
+  if (editing) references.add(t('当前表单'), '', editing);
+  return [...new Set(references.referencesTo(target))];
 }

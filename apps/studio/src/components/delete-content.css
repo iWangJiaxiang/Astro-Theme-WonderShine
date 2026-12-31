@@ -26,9 +26,9 @@
 .delete-content-details dt { color: var(--studio-muted); }
 .delete-content-details dd { margin: 0; overflow-wrap: anywhere; }
 .delete-content-path { font: 12px/1.65 ui-monospace, monospace; }
-.delete-content-usage { margin-block: 12px; overflow-wrap: anywhere; }
-.delete-content-usage ul { padding-inline-start: 20px; }
-.delete-content-usage li + li { margin-top: 8px; }
+.delete-content-usage, .delete-content-recommendations { margin-block: 12px; overflow-wrap: anywhere; }
+.delete-content-body ul { padding-inline-start: 20px; }
+.delete-content-body li + li { margin-top: 8px; }
 .delete-content-actions {
   display: flex;
   flex-wrap: wrap;

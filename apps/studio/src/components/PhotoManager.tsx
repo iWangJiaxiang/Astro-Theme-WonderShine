@@ -1,8 +1,9 @@
-import { useEffect, useId, useState } from 'react';
+import { useContext, useEffect, useId, useState } from 'react';
 import { equipmentImageDirectory, mediaChanged, type MediaItem, type MediaMode } from '../../shared/media';
 import type { MediaReview } from '../../shared/publication';
 import { api, apiTransportGeneration, errorMessage, identityEpoch } from '../api';
 import { useTranslation, type Message } from '../i18n';
+import { fieldValidation, formContext } from '../form-context';
 import { invalidateMediaListing, loadMedia } from '../media-store';
 import { Action } from './design/Controls';
 import { ErrorNotice } from './ErrorNotice';
@@ -25,6 +26,8 @@ export default function PhotoManager(props: Props) {
   const t = useTranslation();
   const title = useId();
   const { path, directory } = props.item;
+  const form = useContext(formContext);
+  const editingEntry = useContext(fieldValidation)?.editingEntry;
   const [action, setAction] = useState(props.copyDirectory ? 'copy' : 'move');
   const [folder, setFolder] = useState(props.copyDirectory || directory);
   const [custom, setCustom] = useState(props.mode === 'equipment' ? equipmentImageDirectory + '/' : 'public/');
@@ -39,7 +42,8 @@ export default function PhotoManager(props: Props) {
   folders.push({ value: 'custom', label: t('指定目录…') });
   const target = folder === 'custom' ? custom.trim().replace(/\/+$/, '') : folder;
   const deleting = action === 'delete';
-  const inUse = action !== 'copy' && (props.current || !!review?.references.length);
+  const inUse = props.current || !!review?.references.length;
+  const blocked = action !== 'copy' && inUse;
   const customRoot = equipment ? equipmentImageDirectory : 'public';
   const folderError = folder === 'custom' ? mediaFolderError(target, customRoot, t) : '';
   const invalid = !deleting && (Boolean(folderError) || (action === 'move' && target === directory));
@@ -60,7 +64,9 @@ export default function PhotoManager(props: Props) {
           setProblem('照片已变化，请刷新媒体库后重试。');
           return;
         }
-        const references = [...new Set([...result.references, ...privateReferences(path)])];
+        // A nested entry isn't in the form until Apply, and tab storage can be full.
+        const drafts = privateReferences(path, [form?.values, editingEntry]);
+        const references = [...new Set([...result.references, ...drafts])];
         setReview({ ...result, references });
         if (props.current || references.length) setAction('copy');
       } catch (error) {
@@ -72,13 +78,13 @@ export default function PhotoManager(props: Props) {
   }, [path, props.item.sourceVersion, owner, transport]);
 
   async function apply() {
-    if (!review || inUse || invalid || busy) return;
+    if (!review || blocked || invalid || busy) return;
     setBusy(true);
     setProblem('');
     try {
       const { privateReferences } = await import('../media-references');
       if (!current()) return;
-      if (action !== 'copy' && privateReferences(path).length) {
+      if (action !== 'copy' && privateReferences(path, [form?.values, editingEntry]).length) {
         setProblem('这张照片仍在使用，请先移除引用');
         return;
       }
@@ -117,8 +123,9 @@ export default function PhotoManager(props: Props) {
               ...(props.organizeOnly ? [] : [{ value: 'delete', label: t('删除') }]),
             ]}
             onChange={value => { setAction(String(value)); setProblem(''); }} />}
-          {inUse ? <p>{t('图片正在使用，可以复制到其他位置。')}</p> : deleting ? (
-            <p>{t('未发现站内引用。外部链接及其他设备的草稿可能仍在使用这张照片。')}</p>
+          {inUse && <p>{t('图片正在使用，可以复制到其他位置。')}</p>}
+          {blocked ? null : deleting ? (
+            <p>{t('未发现站内引用。外部链接、其他标签页或设备的草稿可能仍在使用这张照片。')}</p>
           ) : <>
             {props.copyDirectory ? (
               <p>{t('副本将写入 {path}。取消插入不会删除副本。', { path: target })}</p>
@@ -138,10 +145,7 @@ export default function PhotoManager(props: Props) {
               ? '请选择其他目录。移动后旧链接将失效，同名文件会自动编号。'
               : '保留原图，同名文件会自动编号。')}</p>
           </>}
-          {props.organizeOnly && !inUse && review.references.length > 0 && (
-            <p>{t('图片正在使用，可以复制到其他位置。')}</p>
-          )}
-          {props.organizeOnly ? (
+          {blocked ? null : props.organizeOnly ? (
             <p className="muted">
               {t(review.localOnly ? '确认后立即写入工作区。' : '确认后直接提交到远端。')}
             </p>
@@ -155,7 +159,7 @@ export default function PhotoManager(props: Props) {
         <div className="row prompt-actions">
           <Action disabled={busy} onClick={props.onClose}>{t('取消')}</Action>
           <Action tone={deleting ? 'danger' : 'primary'} busy={busy}
-            disabled={!review || busy || inUse || invalid} onClick={apply}>
+            disabled={!review || busy || blocked || invalid} onClick={apply}>
             {t(deleting ? '确认删除' : action === 'move' ? '确认移动' : '确认复制')}
           </Action>
         </div>

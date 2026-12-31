@@ -112,7 +112,10 @@ test('layout settings update the intended TOML file, preserve neighbors and reje
       'equipment.groups': [{ name: 'Devices', items: [{ name: 'Laptop', img }] }],
     }, data.revision), /src\/assets\/equipments/);
   }
-  await content.saveSettings(data.id, { 'equipment.groups': [{ name: 'Devices', description: '', items: [{ name: 'Laptop', img: 'src/assets/equipments/laptop.png', model: 'M', description: 'Daily' }] }] }, data.revision);
+  const img = 'src/assets/equipments/keyboard.webp';
+  await mkdir(join(root, 'src/assets/equipments'), { recursive: true });
+  await cp(new URL('../../../examples/demo/' + img, import.meta.url), join(root, img));
+  await content.saveSettings(data.id, { 'equipment.groups': [{ name: 'Devices', description: '', items: [{ name: 'Laptop', img, model: 'M', description: 'Daily' }] }] }, data.revision);
   const savedData = await readFile(join(root, 'data.toml'), 'utf8');
   assert.ok(savedData.startsWith('# keep data')); assert.ok(savedData.includes('Laptop'));
   assert.equal(await readFile(join(root, 'config.toml'), 'utf8'), raw);

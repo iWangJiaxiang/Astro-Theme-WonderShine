@@ -452,6 +452,11 @@ function EntryList({
   const { prompt, showPrompt } = useStudioPrompt();
   const listElement = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<ListDraft | null>(null);
+  const validation = useContext(fieldValidation);
+  const field = validation?.reveal?.name;
+  const entryError = field && validation?.errors[field];
+  const errorEntry = entryError && field?.slice(0, field.lastIndexOf('.'));
+  const errorId = useId();
   const menu = list.key === 'menus';
   const friends = name === 'groups' || name === 'friend.groups';
   const channels = name === subscriptionChannelsPath;
@@ -660,7 +665,11 @@ function EntryList({
             {t('取消')}
           </Action>
         </header>
-        <fieldValidation.Provider value={{ errors, reveal: equipment && value.button_url ? { name: path + '.button_title' } : undefined }}>
+        <fieldValidation.Provider value={{
+          errors,
+          editingEntry: value,
+          reveal: equipment && value.button_url ? { name: path + '.button_title' } : undefined,
+        }}>
           <div className="entry-fields">
             {channels ? (
               <SubscriptionFields
@@ -732,6 +741,7 @@ function EntryList({
       {groups.map((group, groupIndex) => {
         if (channels) {
           const title = channelTitle(group);
+          const entry = name + '.' + groupIndex;
           const address = channelAddress(group);
           const feed = isSubscriptionFeed(group.type);
           const filenameStart = feed ? address.lastIndexOf('/') + 1 : 0;
@@ -740,7 +750,8 @@ function EntryList({
               <Action
                 tone="quiet"
                 className="entry-row"
-                data-edit-entry={name + '.' + groupIndex}
+                data-edit-entry={entry}
+                aria-describedby={entry === errorEntry ? errorId : undefined}
                 aria-haspopup="dialog"
                 aria-label={editGroup + ' ' + title}
                 onClick={() => openEntry(groupIndex)}
@@ -752,6 +763,7 @@ function EntryList({
                     {feed && <span className="feed-directory">{address.slice(0, filenameStart)}</span>}
                     {group.type === 'qrcode' ? t('二维码') : address.slice(filenameStart) || t('尚未生成此订阅源')}
                   </small>}
+                  {entry === errorEntry && <small className="danger" role="alert" id={errorId}>{entryError}</small>}
                 </span>
                 <Icon name="pen" size={16} />
               </Action>
@@ -799,6 +811,7 @@ function EntryList({
               <p className="entry-destination muted small">{group.href}</p>
             )}
             {items.map((item, index) => {
+              const entry = listPath(groupIndex) + '.' + index;
               const itemName = entryTitle(item) || t('未命名内容');
               const detail = String(item.url || item.href || item.model || item.description || '');
               return (
@@ -806,7 +819,8 @@ function EntryList({
                   <Action
                     tone="quiet"
                     className="entry-row"
-                    data-edit-entry={listPath(groupIndex) + '.' + index}
+                    data-edit-entry={entry}
+                    aria-describedby={entry === errorEntry ? errorId : undefined}
                     aria-haspopup="dialog"
                     aria-label={t(list.edit) + ' ' + itemName}
                     onClick={() => openEntry(index, groupIndex)}
@@ -814,6 +828,7 @@ function EntryList({
                     <span className="entry-info">
                       <strong>{itemName}</strong>
                       {detail && detail !== itemName && <small>{detail}</small>}
+                      {entry === errorEntry && <small className="danger" role="alert" id={errorId}>{entryError}</small>}
                     </span>
                     <Icon name="pen" size={16} />
                     <span className="entry-edit-label">{t('编辑')}</span>

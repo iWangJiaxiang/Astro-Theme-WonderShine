@@ -1,6 +1,9 @@
 import { Action } from './design/Controls';
 import { ErrorNotice } from './ErrorNotice';
 import { translationLocation } from '../../shared/translation';
+import { isSection } from '../../shared/library';
+import { isDeepStrictEqual } from '../../core/portable';
+import { recommendationUsage, type RecommendationUsage } from '../recommendations';
 import type { Article, ArticleSummary, ContentLanguages, DocumentVersion } from '../../shared/types';
 import { api, ApiError, errorMessage, session } from '../api';
 import { contentLabel } from '../content-model';
@@ -33,6 +36,11 @@ export default function DeleteContentDialog(props: Props) {
   const [allLanguages, setAllLanguages] = useState(false),
     [versions, setVersions] = useState<DocumentVersion[]>([]);
   const [sources, setSources] = useState<ArticleSummary[]>([]);
+  const [review, setReview] = useState<{
+    translations: ArticleSummary[];
+    languages: ContentLanguages;
+    recommendations: RecommendationUsage[];
+  } | null>(null);
   const [hasAnotherLanguage, setHasAnotherLanguage] = useState(false);
   const path = props.path,
     expectedRevision = props.revision;
@@ -42,6 +50,10 @@ export default function DeleteContentDialog(props: Props) {
   const title = props.title?.trim() || loadedTitle || t('未命名内容');
   const busy = loading || deleting;
   const removesReferencedContent = sources.length > 0 && (allLanguages || !hasAnotherLanguage);
+  const inScope = (pick: RecommendationUsage) => allLanguages || pick.source === path || pick.translation === path;
+  const affectedPicks = review?.recommendations.filter(inScope) ?? [];
+  const removesSource = allLanguages || affectedPicks.some(pick => pick.source === path);
+  const removesTranslation = !allLanguages && affectedPicks.some(pick => pick.source !== path);
   const cannotDelete = busy || blocked || !revision || removesReferencedContent || (allLanguages && !versions.length);
   async function load() {
     setLoading(true);
@@ -49,7 +61,7 @@ export default function DeleteContentDialog(props: Props) {
     setBlocked(false);
     props.onWorking?.(true);
     try {
-      const canHaveReferences = /^content\/(articles|collections|topics)\//.test(path);
+      const canHaveReferences = /^content\/(articles|collections|topics|threads)\//.test(path);
       const [document, languages, items] = await Promise.all([
         api<Article>(`/document?path=${encodeURIComponent(path)}`),
         api<ContentLanguages>('/content-languages'),
@@ -58,9 +70,15 @@ export default function DeleteContentDialog(props: Props) {
       if (!alive.current) return;
       const location = translationLocation(path, languages.defaultLanguage, languages);
       setLanguage(location.sourceLanguage);
+      const translations = items.filter(item => item.path === path || item.translationKey === location.translationKey);
+      if (translations.length && !isSection({ path })) {
+        const recommendations = await recommendationUsage(translations, languages);
+        if (!alive.current) return;
+        setReview({ translations, languages, recommendations });
+      }
       // The repository rechecks these associations under the write lock on deletion.
       const target = items.find(item => item.path === path);
-      setHasAnotherLanguage(items.some(item => item.path !== path && item.translationKey === location.translationKey));
+      setHasAnotherLanguage(translations.some(item => item.path !== path));
       setSources(items.filter(item => {
         if (item.translationKey === location.translationKey) return false;
         if (target?.kind === 'topic' && target.id) return item.topics?.includes(target.id);
@@ -122,6 +140,15 @@ export default function DeleteContentDialog(props: Props) {
     setError('');
     props.onWorking?.(true);
     try {
+      if (review) {
+        const latest = await recommendationUsage(review.translations, review.languages);
+        if (!alive.current) return;
+        if (!isDeepStrictEqual(latest.filter(inScope), affectedPicks)) {
+          setBlocked(true);
+          setError('推荐设置已变化，请重新打开删除窗口核对。');
+          return;
+        }
+      }
       const paths = allLanguages ? versions.map((version) => version.path) : [path];
       if (allLanguages) {
         const revisions = Object.fromEntries(versions.map((version) => [version.path, version.revision]));
@@ -166,7 +193,7 @@ export default function DeleteContentDialog(props: Props) {
   return (
     <Modal
       labelledBy={`${id}-title`}
-      describedBy={`${id}-target ${id}-scope`}
+      describedBy={`${id}-target ${id}-scope` + (affectedPicks.length ? ` ${id}-recommendations` : '')}
       busy={busy}
       initialFocus="h2"
       className="delete-content-dialog"
@@ -198,6 +225,22 @@ export default function DeleteContentDialog(props: Props) {
               <option value="all">{t('全部语言版本')}</option>
             </select>
           </label>
+          {affectedPicks.length > 0 && (
+            <div className="delete-content-recommendations" id={`${id}-recommendations`} role="status">
+              <strong>{t(removesSource && removesTranslation
+                ? '删除后，以下推荐将缺少原文件或译文'
+                : removesSource ? '删除后，以下推荐将找不到原文件' : '删除后，以下推荐将缺少译文')}</strong>
+              <ul>
+                {affectedPicks.map(pick => (
+                  <li key={`${pick.section}-${pick.language}-${pick.position}`}>
+                    {t(pick.section)} {pick.position && t('第 {count} 篇', { count: pick.position })} / {languageName(pick.language)}
+                    {pick.inheritedFrom && <> ({t('继承自 {language}', { language: languageName(pick.inheritedFrom) })})</>}
+                  </li>
+                ))}
+              </ul>
+              <p>{t('推荐设置会保留。可先取消，到对应设置移除或更换推荐。')}</p>
+            </div>
+          )}
           {sources.length > 0 && (
             <div className="delete-content-usage" role="status">
               <strong>{t('有 {count} 条内容引用或关联了它', { count: sources.length })}</strong>

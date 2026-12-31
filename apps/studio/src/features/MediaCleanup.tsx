@@ -469,7 +469,7 @@ export function MediaCleanup({ optimize = false, onBusyChange }: CleanupProps) {
             </p>
           </div>
         </div>
-      ) : <p>{t('检查站点内容、配置、友链和本机草稿。请确认外部链接、自定义代码和其他设备的草稿未使用所选图片。')}</p>}
+      ) : <p>{t('检查站点内容、配置、友链和本机草稿。请确认外部链接、自定义代码、其他标签页或设备的草稿未使用所选图片。')}</p>}
       {problem && <ErrorNotice source="MediaCleanup" message={problem} />}
       <MediaChangeHistory changes={changes} optimize={optimize} />
       {!!rejected.size && <details className="media-rejected" open={rejected.size === 1}>
