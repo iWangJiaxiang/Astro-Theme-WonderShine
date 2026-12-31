@@ -16,7 +16,6 @@
     transition: opacity 180ms ease-out;
   }
   .native-connect :is(.connection-form-fields, .workspace-chooser),
-  [data-mobile-section] .composer-publication[data-live],
   [data-mobile-section] .thread-composer > .embedded-editor,
   [data-mobile-section] .media-library .media-grid {
     animation: studio-reveal 180ms ease-out;
@@ -51,13 +50,4 @@
 }
 button[aria-current] > .nav-selection {
   background: var(--selection-color, var(--studio-tint));
-}
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .studio-menu nav button[data-view] > svg {
-    transition: transform var(--glass-duration) var(--glass-ease), color 120ms ease-out;
-  }
-  .studio-menu nav button[data-view]:hover:not([aria-current]) > svg {
-    color: var(--studio-action-ink);
-    transform: translateY(-1px) scale(1.06);
-  }
 }

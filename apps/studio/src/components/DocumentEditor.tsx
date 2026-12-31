@@ -1011,7 +1011,10 @@ export default function DocumentEditor(props: Props) {
         const draft = serializeDraft();
         localStorage.setItem(storageKey(), draft);
         runtime.lastDraft = draft;
-        update({ backupCurrent: true });
+        update({
+          backupCurrent: true,
+          message: live.current.message === '浏览器草稿备份不可用，请及时保存或下载。' ? '' : live.current.message,
+        });
       } catch {
         update({
           backupCurrent: false,
@@ -2105,16 +2108,36 @@ export default function DocumentEditor(props: Props) {
       />
     );
   }
+  // Keep writing backups on their existing cadence. Only show the file icon
+  // once the latest backup has stayed current through a pause in typing.
+  const [backupSettled, setBackupSettled] = useState(false);
+  useEffect(() => {
+    if (!snapshot.backupCurrent) {
+      setBackupSettled(false);
+      return;
+    }
+    const timer = setTimeout(() => setBackupSettled(true), 1200);
+    return () => clearTimeout(timer);
+  }, [snapshot.backupCurrent]);
+
   function saveState() {
-    // The sticky save bar owns pending writes. Show local backups separately.
-    if (live.current.busy || live.current.branchPending) return null;
-    if (live.current.incompleteDate) return <StatusBadge status="日期或时间未填完" />;
+    if (snapshot.branchPending) return null;
+    if (snapshot.busy) {
+      return snapshot.autosaving || snapshot.operation === '正在保存…'
+        ? <StatusBadge compact status="正在保存…" />
+        : null;
+    }
+    if (snapshot.incompleteDate) return <StatusBadge status="日期或时间未填完" />;
     if (derived.dirty) {
-      return <StatusBadge status={live.current.backupCurrent ? '未保存，已在浏览器备份' : '未保存'} />;
+      const backedUp = snapshot.backupCurrent && backupSettled;
+      return <StatusBadge compact status={backedUp ? '未保存，已在浏览器备份' : '未保存'} />;
     }
     if (isPage && snapshot.settingsDirty) return <StatusBadge status="页面设置未保存" />;
-    if (snapshot.saveReceipt && snapshot.savedLocally) return <StatusBadge status="已保存到本地" />;
-    return <StatusBadge status={live.current.revision ? '已保存' : '尚未保存'} />;
+    const lastSave = snapshot.autosaveLast ? t('自动保存于 {time}', { time: snapshot.autosaveLast }) : undefined;
+    if (snapshot.saveReceipt && snapshot.savedLocally) {
+      return <StatusBadge compact status="已保存到本地" detail={lastSave} />;
+    }
+    return <StatusBadge compact status={snapshot.revision ? '已保存' : '尚未保存'} detail={lastSave} />;
   }
   function fileActions() {
     return (
@@ -2499,8 +2522,7 @@ export default function DocumentEditor(props: Props) {
   }
 
   function comparisonValue(path: string, value: Json | undefined) {
-    // Show the time the author can enter in the editor. The property panel
-    // below still contains the exact stored value, including its original zone.
+    // Compare dates as shown in the editor. JSON retains the exact stored value.
     if (typeof value === 'string' && fieldControl(path) === 'date') {
       const parts = editorDateParts(value);
       if (parts?.time) return `${parts.date} ${parts.time} ${editorTimeZone(value)}`;
@@ -2512,10 +2534,21 @@ export default function DocumentEditor(props: Props) {
 
   const { backupPreview } = snapshot;
   const previousValues = backupPreview?.values;
-  const changedFields = previousValues ? documentFields.filter(field =>
-    Object.hasOwn(previousValues, field.path) &&
-    JSON.stringify(previousValues[field.path]) !== JSON.stringify(snapshot.baseline[field.path]),
-  ) : [];
+  const backupProperties = previousValues ? documentFields.filter(field => {
+    if (!Object.hasOwn(previousValues, field.path)) return false;
+    const value = previousValues[field.path];
+    if (!snapshot.revision) {
+      // New entries have no saved version to compare. Keep generated IDs in JSON.
+      if (field.path === 'extra.kind' || field.path === 'extra.id') return false;
+      return field.path === 'draft' || JSON.stringify(value) !== JSON.stringify(field.default);
+    }
+    return JSON.stringify(value) !== JSON.stringify(snapshot.baseline[field.path]);
+  }).map(field => ({
+    path: field.path,
+    label: t(field.label),
+    backup: comparisonValue(field.path, previousValues[field.path]),
+    original: snapshot.revision ? comparisonValue(field.path, snapshot.baseline[field.path]) : undefined,
+  })) : [];
 
   let editorHint: string | undefined;
   if (pageTemplate && snapshot.pageTab === 'content') {
@@ -2598,7 +2631,10 @@ export default function DocumentEditor(props: Props) {
     <article ref={previewRef} className="markdown-preview" dangerouslySetInnerHTML={{ __html: preview }} />
   );
   const separateProgress = snapshot.operation && (props.embedded || snapshot.operation !== '正在保存…');
-  const receipt = !editingPageSettings && snapshot.saveReceipt && !snapshot.message && !snapshot.publishing && (
+  const automaticReceipt = (snapshot.autosaving || snapshot.autosaveLast) &&
+    !parentIsDraft && !currentItem?.activityDisabled;
+  const receipt = !editingPageSettings && !automaticReceipt &&
+    snapshot.saveReceipt && !snapshot.message && !snapshot.publishing && (
     <Toast inline persistent severity={derived.dirty ? 'info' : 'success'}>{t(snapshot.saveReceipt)}</Toast>
   );
   const richEditorHeight = props.embedded ? 180 : 'auto';
@@ -2697,10 +2733,8 @@ export default function DocumentEditor(props: Props) {
           )}
         </div>
       ) : null}
-      {!isThread && snapshot.autosaveSeconds &&
-      (snapshot.pageTab === 'content' || snapshot.autosavePaused) &&
-      (!isThread || snapshot.threadAdvanced || snapshot.autosavePaused) ? (
-        <p role="status" className="autosave-status">
+      {!isThread && snapshot.autosaveSeconds && (snapshot.pageTab === 'content' || snapshot.autosavePaused) ? (
+        <p role="status" className={classes('autosave-status', { 'sr-only': snapshot.revision && !snapshot.autosavePaused })}>
           {snapshot.autosavePaused
             ? t('自动保存已暂停，请检查错误后手动保存或重新选择间隔。')
             : snapshot.autosaveLast && derived.dirty
@@ -2719,9 +2753,6 @@ export default function DocumentEditor(props: Props) {
               {!derived.dirty && saveState()}
             </div>
           )}
-          <small className="muted thread-destination">{derived.canPublishThread
-            ? t('公开到 {site}', { site: siteAddress || t('当前站点') })
-            : t('当前模式不会直接发布')}</small>
           {snapshot.photos.length > 0 && (
             <>
               <div className="thread-photo-strip">
@@ -2796,7 +2827,9 @@ export default function DocumentEditor(props: Props) {
               {publicationDateLabel(snapshot.recoveryTime, locale.value, snapshot.siteTimeZone)}
             </time>}{' '}
           </>}
-          outdated={backupPreview?.outdated}
+          preview={backupPreview}
+          onDownloadBackup={backupPreview ? () => downloadDraft(backupPreview, true) : undefined}
+          properties={backupProperties}
           onRestore={() => restore()}
           onDownloadCurrent={derived.dirty && !snapshot.error ? download : undefined}
           onDiscard={() => showPrompt({
@@ -2819,40 +2852,7 @@ export default function DocumentEditor(props: Props) {
               scheduleBackup();
             },
           })}
-        >
-          {backupPreview && (
-            <>
-              <Action tone="quiet" onClick={() => downloadDraft(backupPreview, true)}>
-                {t(backupPreview.outdated ? '下载旧备份' : '下载浏览器备份')}
-              </Action>
-              <details className="draft-comparison">
-                <summary>{t(backupPreview.outdated ? '对照旧备份' : '查看备份正文和属性')}</summary>
-                {previousValues && changedFields.map(field => (
-                  <div className="draft-field-difference" key={field.path}>
-                    <strong>{t(field.label)}</strong>
-                    <dl>
-                      <div>
-                        <dt>{t(backupPreview.outdated ? '旧备份中的值' : '备份中的值')}</dt>
-                        <dd dir="auto">{comparisonValue(field.path, previousValues[field.path])}</dd>
-                      </div>
-                      <div>
-                        <dt>{t('打开时的版本')}</dt>
-                        <dd dir="auto">{comparisonValue(field.path, snapshot.baseline[field.path])}</dd>
-                      </div>
-                    </dl>
-                  </div>
-                ))}
-                <label>{t('备份正文')}
-                  <textarea readOnly rows={6} value={backupPreview.body} />
-                </label>
-                <details>
-                  <summary>{t('备份中的内容属性')}</summary>
-                  <pre>{JSON.stringify(backupPreview.values, null, 2)}</pre>
-                </details>
-              </details>
-            </>
-          )}
-        </DraftRecovery>
+        />
       )}
       {!articleTabs && documentControls()}
       {isPage && hasPageSettings ? (
@@ -3197,13 +3197,7 @@ export default function DocumentEditor(props: Props) {
         {props.embedded && !snapshot.threadAdvanced && referenceWarning}
         {props.embedded && !derived.canPublishThread && (
           <div className="composer-footer" hidden={!snapshot.threadAdvanced && !derived.dirty && !snapshot.busy && !snapshot.branchPending}>
-            {derived.dirty && snapshot.backupCurrent && !snapshot.busy ? (
-              <span className="small muted composer-backup" role="status">
-                {snapshot.saveMode === 'local'
-                  ? t('已备份到此浏览器，尚未写入本地工作区。')
-                  : t('已备份到此浏览器，尚未写入博客。')}
-              </span>
-            ) : saveState()}
+            {saveState()}
             <div className="composer-publish">{saveAction()}</div>
           </div>
         )}

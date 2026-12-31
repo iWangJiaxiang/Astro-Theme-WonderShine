@@ -82,9 +82,6 @@ function Placeholder({ layout }: { layout: Exclude<Layout, 'launch'> }) {
     case 'composer-recovery':
       return (
         <>
-          <div className="thread-attachments">
-            <small><Skeleton width="10em" height="0.8em" /></small>
-          </div>
           {layout === 'composer-recovery' && <DraftRecovery loading />}
           <div className="writing-card">
             <div className="skeleton-writing">

@@ -24,7 +24,6 @@
 .thread-composer .composer-mode-tabs { padding: 5px 24px 0; gap: 3px; border: 0; background: transparent; }
 .thread-composer .composer-mode-tabs button { padding: 5px 8px; font-size: 11px; font-weight: 450; color: var(--studio-muted); border-radius: 5px; }
 .thread-composer .composer-mode-tabs button.active { color: var(--wjx-fontcolor); background: var(--form-surface); box-shadow: none; }
-.thread-composer .composer-mode-tabs button:hover:not(:disabled) { color: var(--wjx-theme); }
 .thread-composer .composer-mode-tabs > .muted { font-size: 10px; font-variant-numeric: tabular-nums; }
 .thread-composer .writing-card :is(.markdown-source, .skeleton-writing) {
   min-height: calc(4lh + 28px);
@@ -76,9 +75,6 @@
   background: transparent; color: var(--studio-muted); font-size: 12px; font-weight: 450;
   box-shadow: none; white-space: nowrap;
 }
-.thread-composer .composer-tool:hover:not(:disabled),
-.thread-composer .choice-compact .choice-trigger:hover:not(:disabled),
-.thread-composer .reference-compact .reference-heading > button:hover:not(:disabled),
 .thread-composer .composer-tool[aria-expanded=true] { color: var(--wjx-theme); background: color-mix(in srgb,var(--wjx-theme) 6%,var(--studio-card)); }
 .thread-composer .choice-compact { display: block; margin: 0; max-width: 220px; }
 .thread-composer .reference-compact { display: flex; padding: 0; gap: 4px; max-width: 100%; }
@@ -131,10 +127,8 @@
 .thread-property-toggle > span { display: flex; align-items: center; gap: 12px; }
 .thread-property-toggle em { font-size: 11px; font-style: normal; font-weight: 400; color: var(--studio-muted); }
 .thread-property-toggle em.enabled { color: var(--wjx-theme); }
-.thread-property-toggle:hover { background: var(--form-surface); }
 .thread-date-field { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; font-size: 12px; }
 .thread-date-trigger { display: flex; align-items: center; justify-content: space-between; min-width: 0; gap: 12px; padding: 8px 11px; font-size: 12px; color: var(--wjx-fontcolor); text-align: left; }
-.thread-date-trigger:hover:not(:disabled) { border-color: var(--wjx-theme); }
 .thread-date-trigger:focus-visible { outline: 2px solid var(--wjx-theme); outline-offset: 2px; }
 .thread-date-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 10px; font-variant-numeric: tabular-nums; }
 .thread-date-value small { font-size: 11px; color: var(--studio-muted); }

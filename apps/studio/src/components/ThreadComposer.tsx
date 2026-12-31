@@ -39,7 +39,7 @@ export default function ThreadComposer(props: Props) {
   const [working, setWorking] = useState(false);
   const [published, setPublished] = useState(false);
   const publication = usePublication();
-  const [copied, setCopied] = useState('');
+  const [copiedReceipt, setCopiedReceipt] = useState('');
   const [photoCount, setPhotoCount] = useState(0);
 
   const [firstLanguage, setLanguage] = useState('');
@@ -364,10 +364,10 @@ export default function ThreadComposer(props: Props) {
               <Action tone="quiet" onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(publication.url);
-                  setCopied(publication.url);
+                  setCopiedReceipt(publication.receiptKey);
                 } catch { setError('请在浏览器中复制链接'); }
               }}>
-                {t(copied === publication.url ? '已复制' : '复制链接')}
+                {t(copiedReceipt === publication.receiptKey ? '已复制' : '复制链接')}
               </Action>
             ) : <Action tone="quiet" onClick={publication.check}>{t('重新检查')}</Action>}
           </div>}

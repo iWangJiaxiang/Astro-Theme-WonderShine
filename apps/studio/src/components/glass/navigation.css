@@ -143,9 +143,6 @@ html[data-native-mobile] .studio-shell:has(.topbar) { padding-top: 0; }
 .topbar [data-slot='glass-group'] .glass-button:active:enabled::after {
   content: none;
 }
-.topbar [data-slot='glass-group'] :is(button:enabled, a):hover {
-  background: var(--studio-soft);
-}
 .topbar [data-slot='glass-group'] :is(button:enabled, a):active,
 .topbar [data-slot='glass-group'] button.save-button-toggle[aria-expanded='true'] {
   background: var(--studio-tint);
@@ -276,7 +273,6 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   border: none;
   border-radius: var(--glass-radius-button);
 }
-.workspace-actions .visit-site:hover { background: var(--studio-soft); }
 .workspace-actions :is(.visit-site, .nav-refresh-slot, .nav-publish-slot) { flex: none; }
 .workspace-actions .connection {
   display: flex;

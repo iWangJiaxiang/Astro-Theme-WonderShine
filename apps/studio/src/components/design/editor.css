@@ -82,6 +82,7 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
 .bookmark-entry code {
   display: inline-block;
   max-inline-size: 100%;
+  -webkit-user-select: all;
   user-select: all;
   white-space: normal;
 }
@@ -248,11 +249,6 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.4;
-}
-.writing-card .editor-tabs button:hover:enabled,
-.editor-page :is(.thread-tabs, .article-editor-tabs) button:hover:enabled {
-  background: var(--studio-tint);
-  color: var(--studio-choice-ink);
 }
 .writing-card .editor-tabs button[aria-pressed='true'],
 .editor-page :is(.thread-tabs, .article-editor-tabs) button[aria-pressed='true'] {
@@ -667,6 +663,7 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
 }
 .editor-page .saved-site-path {
   overflow-wrap: anywhere;
+  -webkit-user-select: text;
   user-select: text;
 }
 .editor-tabs .tool-label {
@@ -1016,7 +1013,7 @@ body > svg:has(#vditor-icon-bold) {
   --textarea-text-color: var(--wjx-fontcolor);
   --toolbar-background-color: var(--studio-soft);
   --toolbar-icon-color: var(--studio-muted);
-  --toolbar-icon-hover-color: var(--wjx-fontcolor);
+  --toolbar-icon-hover-color: var(--toolbar-icon-color);
   --border-color: var(--studio-line);
   --heading-border-color: var(--studio-line);
   --blockquote-text-color: var(--studio-muted);
@@ -1038,6 +1035,26 @@ body > svg:has(#vditor-icon-bold) {
 }
 .writing-card .vditor-reset a {
   color: var(--wjx-theme);
+}
+/* Keep the editor controls steady until activated, opened or focused by keyboard. */
+.rt-IconButton.rt-variant-ghost:not(:active, [data-state='open']) {
+  background-color: transparent;
+}
+.writing-card .vditor :is(.vditor-menu--current, .vditor-hint--current, .vditor-icon--current) {
+  --toolbar-icon-hover-color: var(--wjx-fontcolor);
+}
+.writing-card .vditor-hint button:not(.vditor-hint--current) {
+  background-color: transparent !important;
+}
+.writing-card .vditor-tooltipped:not(:focus-visible)::before,
+.writing-card .vditor-tooltipped:not(:focus-visible)::after {
+  content: none;
+}
+.writing-card .vditor-reset .vditor-copy {
+  display: block;
+}
+.writing-card .vditor-reset .vditor-copy + code {
+  padding-inline-end: 2.5rem;
 }
 .writing-card .vditor :is(.vditor-panel, .vditor-hint) {
   max-height: min(35dvh, 280px);
@@ -1081,12 +1098,6 @@ body > svg:has(#vditor-icon-bold) {
     min-height: var(--studio-touch-target, 44px);
   }
 }
-@media (hover: none) and (pointer: coarse) {
-  .writing-card .vditor-tooltipped::before,
-  .writing-card .vditor-tooltipped::after {
-    content: none;
-  }
-}
 
 .image-source-menu.glass {
   --glass-liquid-opacity: 96%;
@@ -1118,7 +1129,7 @@ body > svg:has(#vditor-icon-bold) {
 .image-source-menu svg {
   color: var(--studio-choice-ink);
 }
-.image-source-menu [data-highlighted],
+.image-source-menu :focus-visible,
 .writing-card .editor-tabs .editor-image[aria-expanded='true'] {
   background: var(--studio-tint);
   color: var(--studio-choice-ink);

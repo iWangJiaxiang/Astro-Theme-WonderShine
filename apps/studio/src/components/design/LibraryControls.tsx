@@ -184,6 +184,7 @@ export function LibraryRow(props: RowProps) {
   const t = useTranslation();
   const { item, title, onOpen, onSettings, onDelete, tags = [] } = props;
   const thread = item.kind === 'thread';
+  const statusWithActions = item.kind === 'article' || thread;
   const action = onSettings ? '打开' : thread ? '详情' : '编辑';
   const icon = onSettings ? 'folder' : thread ? 'thread' : item.kind === 'topic' ? 'hash' : 'file';
   const source = thread || item.kind === 'topic' ? 'LocalizedContentLibrary' : 'ContentLibrary';
@@ -219,10 +220,10 @@ export function LibraryRow(props: RowProps) {
             )}
           </span>
         </span>
-        {item.kind !== 'article' && <ContentStatus timeZone={props.timeZone} item={item} />}
+        {!statusWithActions && <ContentStatus timeZone={props.timeZone} item={item} />}
       </button>
       <div className="library-item-actions">
-        {item.kind === 'article' && <ContentStatus timeZone={props.timeZone} item={item} />}
+        {statusWithActions && <ContentStatus timeZone={props.timeZone} item={item} />}
         {item.error && <ErrorDetails message={item.error} source={source} />}
         <Action
           tone="quiet"

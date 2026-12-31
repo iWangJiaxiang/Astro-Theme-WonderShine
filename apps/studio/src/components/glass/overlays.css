@@ -125,6 +125,5 @@ dialog[data-slot='dialog-content'].anchored-choice-menu { border-radius: var(--c
   border-radius: var(--glass-radius-button);
 }
 .studio-inline-notice .toast-dismiss { position: absolute; inset: 0 0 auto auto; }
-:is(.studio-toast, .studio-inline-notice) .toast-dismiss:hover { background: var(--studio-soft); }
 .studio-inline-notice.error > .error-summary { display: block; }
 .studio-inline-notice.error > .text-button { margin: 8px 8px 0 0; }

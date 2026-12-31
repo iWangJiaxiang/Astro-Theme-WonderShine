@@ -265,7 +265,6 @@ export function Dashboard({
 
       <Glass asChild>
         <nav className={styles.counts} aria-label={t('内容概览')}>
-          {multilingual && <small className={styles.countScope}>{t('包含所有语言版本，进入列表后按当前语言显示。')}</small>}
           {sections.map(([kind, label, icon]) => (
             <button key={kind} className="stat-card" type="button" data-kind={kind} onClick={() => onNavigate(kind)}>
               <span className={styles.symbol}>

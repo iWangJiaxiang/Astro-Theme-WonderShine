@@ -57,6 +57,7 @@
   font-size: 13px;
   line-height: 1.6;
   overflow-wrap: anywhere;
+  -webkit-user-select: text;
   user-select: text;
 }
 .promotion-stack .structured-summary strong {
@@ -74,7 +75,7 @@
   font-weight: 600;
 }
 .promotion-stack .qr-address { display: grid; gap: 6px; min-width: 0; }
-.promotion-stack .qr-target { overflow-wrap: anywhere; user-select: text; }
+.promotion-stack .qr-target { overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .shared-modal .modal.promotion-stack { padding: 22px; display: grid; }
 .promotion-item .ws-row :is(strong, small) { overflow-wrap: anywhere; white-space: normal; }
 .promotion-item .ws-row strong {

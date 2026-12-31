@@ -1,10 +1,59 @@
 import { appPlatform } from './app-platform';
 
+function installNativeInteractions() {
+  const root = document.documentElement;
+  root.dataset.nativeApp = 'true';
+
+  // Dialog portals, dynamically mounted forms and editor controls can all live
+  // outside the initial React tree. Leave Web login and password managers alone.
+  const fields = ':is(form, input, select, textarea):not([autocomplete="off"])';
+  function disableAutofill(element: Element) {
+    if (element.matches(fields)) element.setAttribute('autocomplete', 'off');
+    for (const field of element.querySelectorAll(fields)) {
+      field.setAttribute('autocomplete', 'off');
+    }
+  }
+  disableAutofill(document.body);
+  const observer = new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node instanceof Element) disableAutofill(node);
+      }
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+
+  function onContextMenu(event: MouseEvent) {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea'))) return;
+    const style = getComputedStyle(target);
+    const selection = style.userSelect || style.getPropertyValue('-webkit-user-select');
+    if (target.closest('a[href], img') || selection === 'none') {
+      event.preventDefault();
+    }
+  }
+  function onDragStart(event: DragEvent) {
+    if (event.target instanceof Element && event.target.closest('a[href], img')) {
+      event.preventDefault();
+    }
+  }
+  document.addEventListener('contextmenu', onContextMenu);
+  document.addEventListener('dragstart', onDragStart);
+  return () => {
+    delete root.dataset.nativeApp;
+    observer.disconnect();
+    document.removeEventListener('contextmenu', onContextMenu);
+    document.removeEventListener('dragstart', onDragStart);
+  };
+}
+
 /** Track the visible viewport for overlays and keyboard-aware layouts. */
 export function installMobileShell(native = true): () => void {
   const platform = appPlatform();
   const mobile = platform !== 'desktop';
   const root = document.documentElement;
+  const disposeNativeInteractions = native ? installNativeInteractions() : undefined;
   if (native && mobile) {
     root.dataset.nativeMobile = 'true';
     root.dataset.nativePlatform = platform;
@@ -81,6 +130,7 @@ export function installMobileShell(native = true): () => void {
   window.addEventListener('resize', update);
   update();
   return () => {
+    disposeNativeInteractions?.();
     clearRing();
     fontObserver?.disconnect();
     systemFont?.remove();

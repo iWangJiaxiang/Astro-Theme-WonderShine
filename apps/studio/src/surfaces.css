@@ -82,10 +82,6 @@
 .more-groups nav button svg {
   color: var(--studio-muted);
 }
-.sidebar nav button:hover,
-.more-groups nav button:hover {
-  background: var(--studio-soft);
-}
 .sidebar nav button.active {
   background: var(--studio-tint);
   color: var(--studio-choice-ink);
@@ -156,9 +152,6 @@
 .composer-tools .choice-trigger {
   font-size: 14px;
   color: var(--studio-muted);
-}
-.content-row:hover {
-  background: var(--studio-soft);
 }
 .getting-started.card {
   background: transparent;
@@ -277,11 +270,6 @@
   color: var(--wjx-fontcolor);
   background: var(--accent-5);
   box-shadow: inset 0 0 0 1px var(--accent-8);
-}
-.field > .radio-options > .choice-tile:hover,
-.language-version-tabs button:hover,
-.settings-languages button:hover {
-  color: var(--wjx-fontcolor);
 }
 .save-button { border-radius: var(--glass-radius-button); }
 .studio-save-bar:not([data-active]) .save-button .save-button-toggle {

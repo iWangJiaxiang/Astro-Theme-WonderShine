@@ -45,17 +45,32 @@ const statuses = {
 
 export type StatusLabel = keyof typeof statuses;
 
-export function StatusBadge({ status, className = '' }: { status: StatusLabel; className?: string }) {
+type StatusBadgeProps = {
+  status: StatusLabel;
+  className?: string;
+  compact?: boolean;
+  detail?: string;
+};
+
+export function StatusBadge({ status, className = '', compact, detail }: StatusBadgeProps) {
   useTranslation();
   useSaving();
   const { tone, icon } = statuses[status];
+  const label = detail ? t(status) + ' ' + detail : t(status);
   // Keep the selectors used by the library layout and translation review flow.
   const state =
     status === '需要检查' ? 'invalid' : status === '草稿' || status === '未校对' ? 'draft' : '';
   return (
-    <Badge color={colors[tone]} variant="soft" className={['badge', 'status-badge', state, className].filter(Boolean).join(' ')} data-tone={tone}>
-      <Icon name={icon} size={14} />
-      <span>{t(status)}</span>
+    <Badge
+      color={colors[tone]}
+      variant="soft"
+      className={['badge', 'status-badge', state, className].filter(Boolean).join(' ')}
+      data-tone={tone}
+      data-compact={compact || undefined}
+      title={compact ? label : undefined}
+    >
+      <Icon name={icon} size={compact ? 16 : 14} />
+      <span className={compact ? 'sr-only' : undefined}>{label}</span>
     </Badge>
   );
 }

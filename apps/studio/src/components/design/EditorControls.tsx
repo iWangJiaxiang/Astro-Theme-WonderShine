@@ -3,6 +3,7 @@ import { DropdownMenu } from 'radix-ui';
 import { IconButton } from '@radix-ui/themes';
 import { Glass } from '../glass/glass';
 import { useTranslation } from '../../i18n';
+import { menuItemFocus } from '../../ui';
 import { useContentHeight } from '../../features/editor/useContentHeight';
 import Icon from '../Icon';
 import PublicationDateField from '../PublicationDateField';
@@ -97,6 +98,7 @@ export function ImageAction({ mode, compact, keyboard, busy, attachPhotos, onIma
             loop
           >
             <DropdownMenu.Item
+              {...menuItemFocus}
               disabled={!canInsert}
               title={canInsert ? undefined : t('切换到 Markdown 源码后插入图片')}
               onSelect={() => {
@@ -107,12 +109,12 @@ export function ImageAction({ mode, compact, keyboard, busy, attachPhotos, onIma
               <Icon name="image" size={18} />
               {t('从媒体库选择')}
             </DropdownMenu.Item>
-            <DropdownMenu.Item onSelect={() => deviceInput.current?.click()}>
+            <DropdownMenu.Item {...menuItemFocus} onSelect={() => deviceInput.current?.click()}>
               <Icon name="folder" size={18} />
               {t('从设备选择')}
             </DropdownMenu.Item>
             {canCapture && (
-              <DropdownMenu.Item onSelect={() => cameraInput.current?.click()}>
+              <DropdownMenu.Item {...menuItemFocus} onSelect={() => cameraInput.current?.click()}>
                 <Icon name="camera" size={18} />
                 {t('拍照')}
               </DropdownMenu.Item>
