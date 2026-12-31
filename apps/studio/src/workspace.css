@@ -210,8 +210,13 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
   .object-fields .image-field-preview { order: 1; }
 }
 
+.publish-dialog,
+.quick-sync-progress.workspace-confirm {
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
 .publish-dialog {
-  width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
   padding: 16px; border: 1px solid var(--studio-line); border-radius: 12px;
   background: var(--studio-card); color: var(--wjx-fontcolor);
 }

@@ -1333,7 +1333,7 @@ try {
   await heading('今天，写点什么？');
   await click('工作区同步');
   await click('同步 Git');
-  await click('确认执行');
+  await click('确认同步');
   const resolver = '.workspace-confirm[open]';
   await page.waitForSelector(resolver + ' .merge-file select');
   await screenshot('workspace-merge-conflict-mobile', false);
@@ -1448,12 +1448,12 @@ try {
     commitOffline('CNB workspace sync after reauthorization');
     await click('工作区同步'); await page.waitForSelector('.workspace-status-grid');
     await page.click('.workspace-sync-actions button:nth-child(2)');
-    await click('确认执行');
+    await click('确认同步');
     await startReauthorization();
     await finishReauthorization();
     await page.waitForSelector('.workspace-panel .workspace-confirm:modal .publish-actions .primary:not(:disabled)');
     assert.notEqual(remoteHead(), 'CNB workspace sync after reauthorization');
-    await click('确认执行');
+    await click('确认同步');
     await waitForToast('已与 Git 远端同步');
     assert.equal(remoteHead(), 'CNB workspace sync after reauthorization');
     await reopenWithExpiredGrant();

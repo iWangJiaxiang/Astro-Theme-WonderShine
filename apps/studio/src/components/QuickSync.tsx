@@ -27,6 +27,7 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
   const [visible, setVisible] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [nextAction, setNextAction] = useState<'同步 Git' | '重试同步'>();
+  const [canReviewDocuments, setCanReviewDocuments] = useState(false);
   const [summary, setSummary] = useState<Message>('');
   const [firstPush, setFirstPush] = useState<WorkspaceStatus>();
   const [stage, setStage] = useState<Message>('');
@@ -63,6 +64,7 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
     setStage('正在检查工作区…');
     setError('');
     setNextAction(undefined);
+    setCanReviewDocuments(false);
     setHint('同步 Git 并刷新当前内容');
     let attemptedSync = false;
     let synchronized = false;
@@ -126,10 +128,15 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
       }
     }
   }
-  async function merged() {
+  function openWorkspace() {
+    setVisible(false);
+    onManage();
+  }
+  async function merged(_status: WorkspaceStatus, hasDocuments: boolean) {
     setResolving(false);
     setError('');
-    setSummary('冲突已合并到本地。请点「同步 Git」推送。');
+    setSummary(hasDocuments ? '冲突已合并到本地。请核对文稿后再同步。' : '冲突已合并到本地。请点「同步 Git」推送。');
+    setCanReviewDocuments(hasDocuments);
     setNextAction('同步 Git');
     setVisible(true);
     try {
@@ -141,7 +148,7 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
   return <>
     {completed && <Toast>{t('分支已同步')}</Toast>}
     {resolving && <WorkspaceMerge onCancel={() => setResolving(false)} onMerged={merged} />}
-    {!resolving && visible && (summary || error) && <Modal className="quick-sync-progress" label={t('同步 Git')} onCancel={() => setVisible(false)}>
+    {!resolving && visible && (summary || error) && <Modal className="quick-sync-progress workspace-confirm" label={t('同步 Git')} onCancel={() => setVisible(false)}>
       <h2>{t('同步 Git')}</h2>
       {summary && <p className="muted small">{t(summary)}</p>}
       {firstPush && (
@@ -150,10 +157,10 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
           <PendingCommitFiles review={firstPush} />
           <p>{t('请确认仓库可见性。推送会发送历史提交、草稿和图片，公开仓库的读者也能查看。')}</p>
           <WorkspaceSettings missingOnly disabled={busy} />
-          <div className="row">
+          <div className="publish-actions">
             <Action onClick={() => setVisible(false)}>{t('稍后')}</Action>
-            <Action onClick={() => { setVisible(false); onManage(); }}>{t('工作区同步')}</Action>
-            <Action tone="primary" disabled={busy} onClick={() => sync(retryRefresh.current, firstPush)}>{t('确认同步')}</Action>
+            <Action onClick={openWorkspace}>{t('工作区同步')}</Action>
+            <Action tone="primary" className="primary" disabled={busy} onClick={() => sync(retryRefresh.current, firstPush)}>{t('确认同步')}</Action>
           </div>
         </>
       )}
@@ -170,11 +177,12 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
         setHint('同步 Git');
       }} />}
       {error && <div className="error-actions">
-        <Action className="secondary" onClick={() => { setVisible(false); onManage(); }}>{t('工作区同步')}</Action>
+        <Action className="secondary" onClick={openWorkspace}>{t('工作区同步')}</Action>
         <Action className="secondary" onClick={() => setVisible(false)}>{t('关闭')}</Action>
       </div>}
-      {nextAction && <div className="row">
+      {nextAction && <div className="publish-actions">
         <Action onClick={() => setVisible(false)}>{t('稍后')}</Action>
+        {canReviewDocuments && !error && <Action onClick={openWorkspace}>{t('工作区同步')}</Action>}
         <Action tone="primary" className="primary" type="button" disabled={busy} onClick={() => void sync()}>
           {t(nextAction)}
         </Action>

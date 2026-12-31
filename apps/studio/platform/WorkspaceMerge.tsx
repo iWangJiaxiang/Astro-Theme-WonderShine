@@ -8,6 +8,7 @@ import { ErrorNotice } from '../src/components/ErrorNotice';
 import LoadingState from '../src/components/LoadingState';
 import Modal from '../src/components/Modal';
 import { WorkspaceBranches, WorkspaceFiles } from '../src/components/WorkspaceFiles';
+import { mergeOwner, rememberMerge } from './merge-review';
 
 export function isMergeConflict(failure: Message) {
   const key = typeof failure === 'string' ? failure : failure.key;
@@ -17,7 +18,7 @@ export function isMergeConflict(failure: Message) {
 
 interface MergeProps {
   onCancel(): void;
-  onMerged(status: WorkspaceStatus, review: WorkspaceStatus, choices: MergeChoices): void;
+  onMerged(status: WorkspaceStatus, hasDocuments: boolean): void;
 }
 
 export function WorkspaceMerge({ onCancel, onMerged }: MergeProps) {
@@ -28,6 +29,7 @@ export function WorkspaceMerge({ onCancel, onMerged }: MergeProps) {
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<Message>('');
   const heading = useRef<HTMLHeadingElement>(null);
+  const owner = useRef(mergeOwner());
   const files = review?.mergeFiles ?? [];
   const selected = Object.keys(choices).length;
 
@@ -61,7 +63,8 @@ export function WorkspaceMerge({ onCancel, onMerged }: MergeProps) {
       const status = await api<WorkspaceStatus>('/workspace/merge', 'POST', {
         confirmation: review.confirmation, choices,
       });
-      if (heading.current) onMerged(status, review, choices);
+      const hasDocuments = rememberMerge(owner.current, status, review, choices);
+      if (heading.current) onMerged(status, hasDocuments);
       void notifyWorkspaceChanged(status);
     } catch (reason) {
       // A stale or consumed confirmation must never be replayed.

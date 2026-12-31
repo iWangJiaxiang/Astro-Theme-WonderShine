@@ -328,7 +328,10 @@ async function reviewCase(page, row, record) {
   const confirmation = 'dialog.workspace-confirm:modal';
   await page.$eval(confirmation, group => {
     const buttons = [...group.querySelectorAll('button')];
-    if (buttons.length !== 2 || buttons.some(b => b.disabled) || buttons[0].textContent.trim() !== 'Confirm and proceed' || buttons[1].textContent.trim() !== 'Cancel') throw new Error('pending');
+    if (buttons.length !== 2 || buttons.some(button => button.disabled) ||
+        buttons[0].textContent.trim() !== 'Cancel' || buttons[1].textContent.trim() !== 'Save and sync') {
+      throw new Error('pending');
+    }
     const a = buttons[0].getBoundingClientRect(), b = buttons[1].getBoundingClientRect();
     if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) throw new Error('geometry');
   });
@@ -354,6 +357,13 @@ async function reviewCase(page, row, record) {
   need(JSON.stringify(seen) === '[0,1]', 'focus-order'); record.focus.push({ surface: 'confirmation', ids: seen });
   await capture(page, record, 'pending', confirmation);
   need(await page.$eval(confirmation, group => document.activeElement === group.querySelectorAll('button')[1]), 'focus-identity');
+  await page.keyboard.down('Shift');
+  try {
+    await page.keyboard.press('Tab');
+  } finally {
+    await page.keyboard.up('Shift');
+  }
+  need(await page.$eval(confirmation, group => document.activeElement === group.querySelectorAll('button')[0]), 'focus-identity');
   live(page); await page.keyboard.press('Enter'); // Real focused Cancel only; never confirm.
   await wait(page, () => !document.querySelector('dialog.workspace-confirm:modal') && !document.querySelector('.workspace-panel .field input').disabled);
   need(await page.evaluate(() => window.nativeActions.messagePreserved()), 'draft');

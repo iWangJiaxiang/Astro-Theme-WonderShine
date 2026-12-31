@@ -10,7 +10,8 @@ import { ErrorNotice } from "../src/components/ErrorNotice";
 import LoadingState from '../src/components/LoadingState';
 import { useEffect, useRef, useState } from 'react';
 import { workspaceCommitNotice } from './workspace-notice';
-import type { DocumentChange, MergeFile, WorkspaceStatus } from '../shared/workspace';
+import type { WorkspaceStatus } from '../shared/workspace';
+import { useMergedDocuments } from './merge-review';
 import { GitFailure, WorkspaceSettings } from './GitFailure';
 import { isMergeConflict, WorkspaceMerge } from './WorkspaceMerge';
 import { isGitAuthFailure } from './git-credential';
@@ -54,12 +55,7 @@ export function WorkspacePanel({
   const commitMessage = useRef<HTMLInputElement>(null);
   const workspaceHeading = useRef<HTMLHeadingElement>(null);
   const retryOperation = useRef<'publish' | 'sync'>('sync');
-  const [mergedDocuments, setMergedDocuments] = useState<{
-    file: MergeFile;
-    kept: 'local' | 'remote';
-    change?: DocumentChange;
-    head: string | null;
-  }[]>([]);
+  const mergedDocuments = useMergedDocuments(status);
   const [pushed, setPushed] = useState(false);
   const requestSequence = useRef(0);
   const operationInProgress = useRef(false);
@@ -239,7 +235,6 @@ export function WorkspacePanel({
             }
           } else current = await api<WorkspaceStatus>('/workspace/sync', 'POST', { confirmation: current.confirmation });
           setPushed(true);
-          setMergedDocuments([]);
         }
       }
       missingStatus.current = false;
@@ -301,6 +296,9 @@ export function WorkspacePanel({
   const progress = busy && <LoadingState layout="operation" label={stage} />;
   const destructive = pending === 'discard' || pending === 'uncommit';
   const syncConfirmation = pending === 'sync' || pending === 'publish';
+  const confirmationLabel = pending === 'sync' ? '确认同步'
+    : pending === 'publish' ? '保存并同步'
+    : '确认执行';
   const mergeDialog = resolving && (
     <WorkspaceMerge
       onCancel={() => {
@@ -310,21 +308,12 @@ export function WorkspacePanel({
           setResolving(false);
         }
       }}
-      onMerged={(current, reviewed, choices) => {
-        const documents = (reviewed.mergeFiles ?? []).filter(file =>
-          file.path.startsWith('content/') && file.path.endsWith('.md') && file[choices[file.path]],
-        );
-        setMergedDocuments(documents.map(file => ({
-          file,
-          kept: choices[file.path],
-          change: reviewed.documentChanges?.find(change => change.path === file.path),
-          head: current.head,
-        })));
+      onMerged={(current, hasDocuments) => {
         setStatus(current);
         setResolving(false);
         if (!publishing) {
           setFocusMerged(true);
-          setNotice(documents.length ? '冲突已合并到本地。请核对文稿后再同步。' : '冲突已合并到本地。请点「同步 Git」推送。');
+          setNotice(hasDocuments ? '冲突已合并到本地。请核对文稿后再同步。' : '冲突已合并到本地。请点「同步 Git」推送。');
         }
       }}
     />
@@ -391,7 +380,7 @@ export function WorkspacePanel({
               <Action ref={resolveButton} disabled={busy || !!pending} onClick={() => setResolving(true)}>{t('处理合并冲突')}</Action>}
           </div>
         )}
-        {status.ahead > 0 && onEditDocument && mergedDocuments[0]?.head === status.head && (
+        {onEditDocument && mergedDocuments.length > 0 && (
           <div className="workspace-file-list">
             {status.diverged && <p className="notice">
               {t('远端已有新提交。下方是上次合并时的两份内容，不含之后的修改。')}
@@ -403,7 +392,7 @@ export function WorkspacePanel({
                   <strong dir="ltr">{file.path}</strong>
                   <small>{t(kept === 'local' ? '合并时保留了本地版本' : '合并时保留了远端版本')}</small>
                   {change && <DocumentComparison change={change} file={file} merged />}
-                  <Action ref={index === 0 ? firstMergedDocument : undefined}
+                  <Action ref={index === 0 ? firstMergedDocument : undefined} data-return-path={file.path}
                     aria-label={t('打开文稿 {path}', { path: file.path })} disabled={busy || !!pending}
                     onClick={() => onEditDocument(file.path)}>{t('打开文稿')}</Action>
                 </li>
@@ -453,6 +442,9 @@ export function WorkspacePanel({
         {pending && <Dialog ref={dialog} className="publish-dialog workspace-confirm" aria-labelledby="workspace-confirm-heading"
           onCancel={event => { if (event.target === event.currentTarget) { event.preventDefault(); if (!busy) setPending(null); } }}>
           <h2 id="workspace-confirm-heading" tabIndex={-1}>{t(pending === 'uncommit' ? '清空待推送记录' : pending === 'discard' ? '还原工作区' : pending === 'commit' ? '本地提交' : pending === 'sync' ? '同步 Git' : '保存并同步')}</h2>
+          {pending === 'sync' && <p>{status.ahead || status.behind
+            ? t('待拉取 {behind} 个提交，待推送 {ahead} 个提交', { ahead: status.ahead, behind: status.behind })
+            : t('将检查并接收远端更新。当前没有待推送的提交。')}</p>}
           {pending === 'sync' || pending === 'publish'
             ? <WorkspaceBranches status={status} direction={pending} />
             : <p>{t('本地分支')} <strong dir="ltr">{status.branch}</strong></p>}
@@ -460,9 +452,6 @@ export function WorkspacePanel({
           {pending === 'publish' && <p>{status.ahead
             ? t('将新建一个提交并推送，此前还有 {count} 个提交待推送。', { count: status.ahead })
             : t('将新建一个提交并推送。')}</p>}
-          {pending === 'sync' && <p>{status.ahead || status.behind
-            ? t('待拉取 {behind} 个提交，待推送 {ahead} 个提交', { ahead: status.ahead, behind: status.behind })
-            : t('将检查并接收远端更新。当前没有待推送的提交。')}</p>}
           {(pending === 'sync' || pending === 'publish' || pending === 'uncommit') && latestCommit}
           {(pending === 'sync' || pending === 'publish' || pending === 'uncommit') && <PendingCommitFiles review={status} />}
           {(pending === 'commit' || pending === 'publish') && <p>{t('提交说明')} {message}</p>}
@@ -476,21 +465,23 @@ export function WorkspacePanel({
               changes={pending === 'commit' || pending === 'publish' || pending === 'discard' ? status.documentChanges : undefined} />
           </details>}
           {(pending === 'publish' || (pending === 'sync' && status.ahead > 0)) &&
-            <p className="muted">{t('公开仓库的访问者也能查看历史版本、草稿和图片。')}</p>}
+            <p className="muted">{t('请确认仓库可见性。推送会发送历史提交、草稿和图片，公开仓库的读者也能查看。')}</p>}
           {syncConfirmation && blocked && <ErrorNotice source="WorkspacePanel" message={blocked} />}
           {operationNotice}
           {syncConfirmation && credentialShortcut}
           {progress}
           <div className="publish-actions">
+            <Action disabled={busy} onClick={() => setPending(null)}>
+              {t(pending === 'sync' ? '稍后' : '取消')}
+            </Action>
             <Action
               tone={destructive ? 'danger' : 'primary'}
               className={destructive ? 'primary destructive' : 'primary'}
               disabled={busy || (syncConfirmation && !!blocked)}
               onClick={() => void action(pending)}
             >
-              {t(busy ? '处理中…' : '确认执行')}
+              {t(busy ? '处理中…' : confirmationLabel)}
             </Action>
-            <Action disabled={busy} onClick={() => setPending(null)}>{t('取消')}</Action>
           </div>
         </Dialog>}
     </div>}
