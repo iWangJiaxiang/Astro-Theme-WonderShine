@@ -131,6 +131,13 @@ const invalidSlug = '请输入单个有效的网址标识，例如 first-song';
 const saveBlockedBySettings = '这次正文修改会改变页面配置入口，请先保存或放弃页面设置，再保存正文';
 const restoreBlockedBySettings = '页面设置还有未保存的更改，请先保存或放弃这些设置，再恢复正文草稿';
 
+function pathSuffixWarning(value: Json): Message | undefined {
+  if (typeof value !== 'string') return;
+  const symbol = value.match(/[?#]/)?.[0];
+  if (!symbol || !publicRoute(value).linkWarning) return;
+  return { key: '请只填写路径，删除「{symbol}」及其后的内容。', params: { symbol } };
+}
+
 function isDraftRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -1954,11 +1961,13 @@ export default function DocumentEditor(props: Props) {
           ['还有其他修改需要先处理。本次没有发送，草稿已保留。', '站点有其他更新，请先同步。当前内容尚未发送。'].includes(e.message)) {
         update({ workspaceReview: true, syncBeforePublish: true });
       } else {
-        const message = errorMessage(e);
+        let message = errorMessage(e);
         const key = typeof message === 'string' ? message : message.key;
         let field: 'path' | 'slug' | undefined;
-        if (key === invalidPublicPath) field = 'path';
-        else if (key === invalidSlug || key === '该年份已有文章使用此网址标识，请修改后保存') field = 'slug';
+        if (key === invalidPublicPath) {
+          field = 'path';
+          message = pathSuffixWarning(changes.path) ?? message;
+        } else if (key === invalidSlug || key === '该年份已有文章使用此网址标识，请修改后保存') field = 'slug';
         else if (typeof message !== 'string' && message.params?.url) {
           field = changes.path !== undefined ? 'path' : 'slug';
         }
@@ -2305,6 +2314,13 @@ export default function DocumentEditor(props: Props) {
       }
     } else if (article && path === 'path') {
       hint = t('留空时沿用文件所在路径。');
+    }
+
+    const suffixWarning = previewAddress && path === 'path' && pathSuffixWarning(value);
+    if (suffixWarning) {
+      hint = t(suffixWarning);
+    } else if (article && savedSitePath && previewAddress) {
+      hint = articleAddressHint(path, String(value || ''), savedSitePath) ?? hint;
     } else if (isPage && path === 'path' && contentLanguages && previewAddress) {
       const link = pageLink(runtime.path, snapshot.values, contentLanguages);
       if (link.linkWarning) {
@@ -2317,9 +2333,6 @@ export default function DocumentEditor(props: Props) {
       }
     }
 
-    if (article && savedSitePath && previewAddress) {
-      hint = articleAddressHint(path, String(value || ''), savedSitePath) ?? hint;
-    }
     const collection = runtime.path.startsWith('content/collections/');
     if (collection && currentItem?.publicPath && previewAddress) {
       const explanation = t('改址会同时检查下级内容。手动保存后，受影响的原网址将跳转到新地址。');

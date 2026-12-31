@@ -391,6 +391,7 @@ export default function SettingsView(props: Props) {
   }
   const promotionForm = useRef<{ reportValidity(): boolean }>(null);
   const settingsHeading = useRef<HTMLDivElement>(null);
+  const settingsCard = useRef<HTMLDivElement>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
   const reviewHeading = useRef<HTMLElement>(null);
   const focusAfterReload = useRef(false);
@@ -398,23 +399,30 @@ export default function SettingsView(props: Props) {
     const switched = props.focusAfterSwitch?.current;
     if (!switched && !focusAfterReload.current) return;
     if (!snapshot.ready) {
-      if (switched && document.activeElement === document.body) retryButton.current?.focus();
+      if (document.activeElement === document.body) retryButton.current?.focus();
       return;
     }
     if (props.focusAfterSwitch) props.focusAfterSwitch.current = null;
     focusAfterReload.current = false;
     if (document.activeElement !== document.body) return;
     const heading = settingsHeading.current;
+    const currentSection = '.section-nav button[aria-current="true"]';
     let target: HTMLElement | null = reviewHeading.current ?? heading;
     if (switched === 'language') {
       target = heading?.querySelector<HTMLElement>(
         '.settings-languages button[aria-pressed="true"], .settings-languages select',
       ) ?? heading;
     } else if (switched === 'group') {
-      target = heading?.querySelector<HTMLElement>('.section-nav button[aria-current="true"]') ?? heading;
+      target = heading?.querySelector<HTMLElement>(currentSection) ?? heading;
+    } else if (!reviewHeading.current) {
+      // Embedded settings can have a hidden heading and group tabs outside the form.
+      const group = heading?.closest('.template-settings-layout') ?? heading;
+      target = settingsCard.current?.querySelector<HTMLElement>(currentSection)
+        ?? group?.querySelector<HTMLElement>(currentSection)
+        ?? settingsCard.current;
     }
     target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: 'nearest' });
+    target?.scrollIntoView({ block: switched || reviewHeading.current ? 'nearest' : 'center' });
   }, [snapshot.ready, snapshot.error, props.focusAfterSwitch]);
   const [selectedSection, selectSection] = usePageSection('settings:' + initialGroup);
   const isGeo = initialGroup === 'geo';
@@ -2118,7 +2126,14 @@ export default function SettingsView(props: Props) {
               <Action tone="quiet" onClick={() => setReviewChanges(undefined)}>{t('关闭副本')}</Action>
             </section>
           )}
-          <div className="card settings-card" inert={!!derived.localization && snapshot.busy}>
+          <div
+            className="card settings-card"
+            ref={settingsCard}
+            tabIndex={-1}
+            role="group"
+            aria-label={t(props.groupLabel || snapshot.settings.title)}
+            inert={!!derived.localization && snapshot.busy}
+          >
             {initialGroup === 'site' && derived.localization && (
               <p className="settings-language-hint muted small">
                 {t('站点地址、时区等全站设置请在默认语言中编辑。')}
