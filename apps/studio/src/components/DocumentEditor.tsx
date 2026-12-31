@@ -172,6 +172,7 @@ export default function DocumentEditor(props: Props) {
     recoverySource: null as string | null,
     restoredVersion: 0,
     lastImageDocument: '',
+    pendingImageMarkdown: '',
     path: props.path,
     imageCursor: {
       start: 0,
@@ -655,8 +656,8 @@ export default function DocumentEditor(props: Props) {
     return body.includes('](' + markdownImagePath(name)) || body.includes('](' + name) ||
       body.includes('](<' + name + '>') || body.includes('src="' + name + '"');
   }
-  async function insertImage(item: MediaItem, value: string, altText?: string) {
-    const image = markdownImage(item, value, altText);
+  function insertImage(item: MediaItem, value: string, altText?: string) {
+    runtime.pendingImageMarkdown = markdownImage(item, value, altText);
     if (newArticle && item.path.startsWith('content/')) runtime.lastImageDocument = destination();
     update({
       ...(newArticle && item.path.startsWith('content/') && {
@@ -664,11 +665,19 @@ export default function DocumentEditor(props: Props) {
       }),
       imagePicker: null,
     });
-    await afterEditorPaint();
-    const field = sourceElement.current;
-    field?.setSelectionRange(runtime.imageCursor.start, runtime.imageCursor.end);
-    insertMarkdown(field ? '\n' + image + '\n' : image);
   }
+  useLayoutEffect(() => {
+    if (snapshot.imagePicker || !runtime.pendingImageMarkdown) return;
+    const image = runtime.pendingImageMarkdown;
+    runtime.pendingImageMarkdown = '';
+    // A native edit during React's commit can reset the controlled textarea.
+    // Finish closing the modal, then insert before the next save event.
+    queueMicrotask(() => {
+      const field = sourceElement.current;
+      field?.setSelectionRange(runtime.imageCursor.start, runtime.imageCursor.end);
+      insertMarkdown(field ? '\n' + image + '\n' : image);
+    });
+  }, [snapshot.imagePicker]);
   const article = isArticlePath(props.path);
   const newArticle = props.path.startsWith(newArticleDirectory);
   const yearlyArticle = newArticle || !!articleBundle(props.path, snapshot.baseline.path);
@@ -1319,6 +1328,20 @@ export default function DocumentEditor(props: Props) {
     }
     update({ recovery: false, backupPreview: null });
   }
+  function focusAfterDiscard() {
+    const page = editorPage.current;
+    if (!page || document.activeElement !== document.body) return;
+    // Narrow screens may hide either the body or the title on the active tab.
+    const candidates = [
+      sourceElement.current,
+      runtime.editor?.vditor.ir?.element,
+      page.querySelector<HTMLElement>('.title-field textarea'),
+      page.querySelector<HTMLElement>(':is(.thread-tabs, .article-editor-tabs) button[aria-pressed="true"]'),
+      page.querySelector<HTMLElement>('.editor-heading h1'),
+    ];
+    const target = candidates.find(control => control?.getClientRects().length && !control.closest('[inert]'));
+    target?.focus();
+  }
   const [richSync] = useState(() =>
     createRichEditorSync(
       () =>
@@ -1448,7 +1471,7 @@ export default function DocumentEditor(props: Props) {
     flush();
     if (isBusy()) return false;
     if (!discard) {
-      if (live.current.backupCurrent) return true;
+      if (live.current.backupCurrent && !live.current.recovery && !live.current.branchPending) return true;
       update({ error: live.current.recovery ? '发现本地草稿备份。' : '浏览器草稿备份不可用，请及时保存或下载。' });
       return false;
     }
@@ -1472,6 +1495,12 @@ export default function DocumentEditor(props: Props) {
     discardBackup();
     props.onDirty?.(false);
   }
+  // Quick threads manage their own drafts. Direct publishing already uses the
+  // backup as its primary return action, including separately stored photos.
+  const canKeepThreadDraft = !props.embedded && !derived.canPublishThread &&
+    !!snapshot.revision && !snapshot.photos.length && snapshot.backupCurrent;
+  const canKeepBrowserDraft = !snapshot.branchPending && !snapshot.recovery &&
+    (isThread ? canKeepThreadDraft : newArticle || !!snapshot.revision);
   useImperativeHandle(
     props.ref,
     () => ({
@@ -1505,9 +1534,7 @@ export default function DocumentEditor(props: Props) {
       isBusy,
       finishLocalDraft: isThread && derived.canPublishThread ? finishLocalDraft : undefined,
       downloadCurrentDraft: snapshot.recovery ? download : undefined,
-      keepBrowserDraft: !isThread && (newArticle || snapshot.revision) && !snapshot.branchPending && !snapshot.recovery
-        ? () => finishLocalDraft(false)
-        : undefined,
+      keepBrowserDraft: canKeepBrowserDraft ? () => finishLocalDraft(false) : undefined,
       correctDate: snapshot.incompleteDate ? checkDateInputs : undefined,
       draft: () => {
         flush();
@@ -1518,7 +1545,7 @@ export default function DocumentEditor(props: Props) {
       },
     }),
     [editorId, snapshot.choicesLoading, snapshot.loading, snapshot.incompleteDate, working, props.initial,
-      derived.canPublishThread, newArticle, snapshot.revision, snapshot.branchPending, snapshot.recovery],
+      derived.canPublishThread, canKeepBrowserDraft, newArticle, snapshot.revision, snapshot.branchPending, snapshot.recovery],
   );
   function attachSource(field: HTMLTextAreaElement | null) {
     sourceElement.current = field;
@@ -2771,7 +2798,7 @@ export default function DocumentEditor(props: Props) {
       {!props.embedded ? (
         <div className="page-heading">
           <div className="editor-heading">
-            <h1 data-default-thread-title={isThread && snapshot.revision && !title ? '' : undefined}>
+            <h1 tabIndex={-1} data-default-thread-title={isThread && snapshot.revision && !title ? '' : undefined}>
               {isThread
                 ? title || t(snapshot.revision ? '编辑动态' : '新动态')
                 : isTopic
@@ -2919,11 +2946,7 @@ export default function DocumentEditor(props: Props) {
               discardBackup(displayedBackup);
               scheduleBackup();
               // The discard button disappears with its recovery panel.
-              if (isThread) {
-                requestAnimationFrame(() => {
-                  if (runtime.alive && document.activeElement === document.body) sourceElement.current?.focus();
-                });
-              }
+              requestAnimationFrame(focusAfterDiscard);
             },
           })}
         />
@@ -3705,7 +3728,7 @@ export default function DocumentEditor(props: Props) {
               selectedFile={snapshot.imagePicker}
               onUploaded={(item, altText) => {
                 const value = mediaValue(item, 'document', destination());
-                if (value) void insertImage(item, value, altText);
+                if (value) insertImage(item, value, altText);
               }}
               onFeedback={feedback => update({ busy: feedback.active })}
               onCancel={() => update({ imagePicker: null })}

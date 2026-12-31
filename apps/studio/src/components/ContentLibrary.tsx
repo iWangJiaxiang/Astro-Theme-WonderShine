@@ -453,6 +453,7 @@ export default function ContentLibrary(props: Props) {
             category={props.kind === 'collection' ? t(contentLabel(item)) : undefined}
             tags={item.tags.map((tag) => tagLabels.get(tag) || tag)}
             onOpen={() => openItem(item)}
+            deleteDisabled={deleteTarget?.path === item.path}
             onSettings={
               props.kind === 'collection' && isSection(item) ? () => props.onOpen?.(item.path) : undefined
             }

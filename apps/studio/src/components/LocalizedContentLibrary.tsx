@@ -43,6 +43,7 @@ export default function LocalizedContentLibrary(props: Props) {
     language,
     languages,
     items: content,
+    setItems,
     tagLabels,
     loading,
     error,
@@ -62,11 +63,12 @@ export default function LocalizedContentLibrary(props: Props) {
     setComposerDirty(value);
     props.onDirty?.(value);
   }
-  async function deleted(paths: string[]) {
+  function deleted(paths: string[]) {
+    setItems(items => items.filter(item => !paths.includes(item.path)));
     setPendingDelete(undefined);
-    for (const path of paths) await composer.current?.forget(path);
+    for (const path of paths) composer.current?.forget(path);
     props.onDeleted?.(paths);
-    await load();
+    void load();
   }
   useImperativeHandle(
     props.ref,

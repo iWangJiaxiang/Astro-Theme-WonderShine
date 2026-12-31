@@ -1078,6 +1078,16 @@ function App(props: Props) {
           doc: null,
         },
       );
+    } else if (!document) {
+      // The dialog still has focus. Remember the row being removed so the
+      // refreshed list can focus its nearest neighbour, just like Back.
+      const rows = window.document.querySelectorAll<HTMLElement>('.main-content .library-row .content-row[data-path]');
+      const removedRow = Array.from(rows).find(row => row.dataset.path && paths.includes(row.dataset.path));
+      if (removedRow) {
+        const key = positionKey();
+        viewportPosition.remember(key, removedRow);
+        viewportPosition.enter(key, true);
+      }
     }
     void loadArticles();
   }
@@ -1124,8 +1134,13 @@ function App(props: Props) {
     const activeEditor = editorRef.current;
     if (session.value !== currentSession || !activeEditor) return;
     if (editor !== activeEditor && (!editor.editorId || activeEditor.editorId !== editor.editorId)) return;
-    activeEditor.flush();
-    if (action !== 'backup' && !editor.finishLocalDraft && dirty.current) return;
+    if (action === 'backup' || (action === 'save' && editor.finishLocalDraft)) {
+      // The final flush can discover a newer backup from another tab.
+      if (!activeEditor.hasBrowserBackup?.()) return;
+    } else {
+      activeEditor.flush();
+      if (dirty.current) return;
+    }
     if (!canLeaveNow()) return;
     if (parent.enterView) parent.enterView();
     else restoreParent(parent);
