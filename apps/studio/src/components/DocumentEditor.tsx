@@ -210,6 +210,7 @@ export default function DocumentEditor(props: Props) {
     busy: false,
     error: '' as Message,
     message: '' as Message,
+    downloadRequest: '',
     saveReceipt: '' as Message,
     savedLocally: false,
     titleInvalid: false,
@@ -368,7 +369,7 @@ export default function DocumentEditor(props: Props) {
           language: languageName(live.current.documentLanguage),
         }),
         createdHint: t('话题已选中，请确认关联。已保存的话题草稿不会因取消而删除。'),
-        searchPlaceholder: t('搜索话题，或输入新话题名称…'),
+        searchPlaceholder: t('查找或新建话题'),
       };
     },
     get savedTemplate() {
@@ -2161,7 +2162,10 @@ export default function DocumentEditor(props: Props) {
     link.click();
     // Give the browser the same time to start reading the file as a workspace backup.
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    update({ message: '已请求下载。请在下载记录中核对文件，可在使用指南的文稿备份中试读 JSON 并复制正文。' });
+    update({
+      downloadRequest: timestamp,
+      message: '已请求下载。请在下载记录中核对文件，可在使用指南的文稿备份中试读 JSON 并复制正文。',
+    });
   }
   useEffect(() => {
     if (live.current.mode === 'rich') void changeMode('rich');
@@ -2983,7 +2987,7 @@ export default function DocumentEditor(props: Props) {
         snapshot.message === '内容已保存，但时间信息刷新失败。重新打开可查看。' ? (
           <ErrorNotice source="DocumentEditor" message={snapshot.message} />
         ) : (
-          <Toast key={t(snapshot.message)} inline>{t(snapshot.message)}</Toast>
+          <Toast key={snapshot.downloadRequest + t(snapshot.message)} inline>{t(snapshot.message)}</Toast>
         )
       ) : null}
       {snapshot.recovery && (

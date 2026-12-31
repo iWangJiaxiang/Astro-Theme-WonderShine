@@ -1360,7 +1360,7 @@ export const english: Record<string, string> = {
   "创建「{title}」": "Create “{title}”",
   "创建并选中「{title}」": "Create and select “{title}”",
   "正在创建…": "Creating…",
-  "搜索话题，或输入新话题名称…": "Search topics or enter a new topic name…",
+  "查找或新建话题": "Find or create a topic",
   "新话题以 {language} 保存为草稿，确认选择后关联到当前内容。": "New topics are saved as {language} drafts. Confirm your selection to link them to this content.",
   "话题已选中，请确认关联。已保存的话题草稿不会因取消而删除。": "Topic selected. Confirm to link it. Canceling does not delete saved topic drafts.",
   "没有匹配的选项，可以直接创建。": "No matching options. You can create one here.",

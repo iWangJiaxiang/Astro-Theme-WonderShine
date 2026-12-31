@@ -126,9 +126,6 @@ dialog[open] {
   .selection-dialog .selection-panel > :is(.card-heading, .selection-search, .selection-footer) {
     padding: 4px 16px;
   }
-  .selection-dialog .selection-panel > .selection-search {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
   .reference-dialog .selection-panel > .editor-tabs {
     padding: 1px 10px;
   }
@@ -141,6 +138,11 @@ dialog[open] {
   .selection-field-panel > .selection-footer {
     position: sticky;
     bottom: 0;
+  }
+}
+@media (max-height: 480px) and (min-width: 500px) {
+  .selection-dialog .selection-panel > .selection-search {
+    grid-template-columns: auto minmax(0, 1fr);
   }
 }
 :is(.selection-results, .media-dialog-body, .oauth-repositories, .ai-assistant-body) { overscroll-behavior: contain; }
