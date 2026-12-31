@@ -1,5 +1,6 @@
 // Application copy only. Site content and stored configuration values are never translated.
 export const singularEnglish: Record<string, string> = {
+  "保存时会为「{parents}」新建{language}草稿，沿用原标题和摘要，正文留空。上级公开后，读者才能看到此内容。": "Saving also creates a draft in {language} for “{parents}” with the original title and summary and an empty body. Readers can see this content once all parents are public.",
   "保存后会替换原来的 {count} 项独立推荐及顺序。": "Saving will replace the one saved pick.",
   "有损压缩选中的 {count} 张照片？": "Apply lossy compression to {count} selected photo?",
   "无损压缩选中的 {count} 张照片？": "Losslessly compress {count} selected photo?",
@@ -63,6 +64,7 @@ export const english: Record<string, string> = {
   "查看{language}动态列表": "Show threads in {language}",
   "请输入完整的网址（例如 https://example.com）或以 / 开头的站内路径。": "Use a full URL or a site path such as /icon.png.",
   "上级为草稿": "Parent is a draft",
+  "保存时会为「{parents}」新建{language}草稿，沿用原标题和摘要，正文留空。上级公开后，读者才能看到此内容。": "Saving will create drafts in {language} for “{parents}”, keeping the original titles and summaries but leaving the bodies empty. Readers can see this content once all parents are public.",
   "上级内容仍是草稿。请在「合集管理」中检查同一语言的专栏和合集，逐级设为可发布后，读者才能看到这里的内容。": "A parent is still a draft. In Collections, check each group and series in this language. Readers can see this content once all parents are published.",
   "缺少上级专栏或合集译文时，系统也会为它们新建草稿，沿用标题和摘要，正文留空。": "Missing parent groups and series in this language will also be saved as drafts, with the original title and summary and an empty body.",
   "上级公开后才会显示": "Visible once the parent is public",

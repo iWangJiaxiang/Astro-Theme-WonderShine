@@ -7,6 +7,7 @@ import type { Json } from '../../shared/types';
 import { errorMessage } from '../api';
 import { useTranslation, type Message } from '../i18n';
 import { followChoiceChange } from '../choice-focus';
+import { disambiguateChoices } from '../library-query';
 import { overlayPosition } from '../overlay-position';
 import { createBusinessModal } from '../modal-layer';
 import { classes, preventSearchSubmit } from '../ui';
@@ -106,22 +107,7 @@ export default function SelectionField(props: Props) {
           });
       }
     }
-    // Two labels can refer to different terms, documents or destinations.
-    const labels = new Set<string>();
-    const duplicates = new Set<string>();
-    for (const choice of choices) {
-      if (labels.has(choice.label)) duplicates.add(choice.label);
-      labels.add(choice.label);
-    }
-    if (!duplicates.size) return choices;
-    return choices.map(choice => {
-      if (!duplicates.has(choice.label)) return choice;
-      return {
-        ...choice,
-        label: `${choice.label} (${choice.value})`,
-        searchTerms: [...(choice.searchTerms ?? []), choice.label],
-      };
-    });
+    return disambiguateChoices(choices);
   })();
   const searchText = normalized(props.searchQuery?.(search) ?? search);
   const filtered = options.filter((option) =>

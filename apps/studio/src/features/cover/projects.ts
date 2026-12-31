@@ -2,13 +2,11 @@
 // The extra Studio data preserves arbitrary layers, including fonts, on a round trip.
 import { getMany, setMany, delMany, keys, createStore } from 'idb-keyval';
 import { z } from 'zod';
-import { designSchema, template, type CoverDesign } from './design';
+import { coverTitle, designSchema, template, type CoverDesign } from './design';
 
 export function projectFile(design: CoverDesign) {
-  const left = design.layers.find((layer) => layer.id === 'left' || layer.id === 'title');
-  const right = design.layers.find((layer) => layer.id === 'right');
+  const { left, right, title } = coverTitle(design);
   const icon = design.layers.find((layer) => layer.id === 'mark');
-  const title = (left?.text ?? '') + (right?.text ?? '');
   const project = {
     version: 1,
     width: 1600,
@@ -93,6 +91,7 @@ export function readProject(source: string): CoverDesign {
     layer.glass = project.titleGlassEnabled !== false;
     layer.color = String(project.textColor ?? '#ffffff');
   }
+  if (coverTitle(design).title !== project.title) delete left.titleSeparator;
   icon.image = embedded(project.iconData);
   icon.x = Math.round(Number(project.iconX ?? project.width / 2) * scaleX);
   icon.y = Math.round(Number(project.iconY ?? project.height / 2) * scaleY);

@@ -10,7 +10,7 @@ import { pageProfile } from '../shared/page-settings';
 import type { ArticleSummary, Settings, ContentLanguages } from '../shared/types';
 import { taxonomyChoices } from '../shared/choices';
 import { collectionRoot, isLibraryItem, isSection } from '../shared/library';
-import { librarySearchQuery, matchesLibraryItem } from './library-query';
+import { choiceLabels, librarySearchQuery, matchesLibraryItem } from './library-query';
 import { translationLocation } from '../shared/translation';
 import {
   libraryStateMemory,
@@ -91,8 +91,7 @@ export function useTaxonomyLabels(language: string | undefined, loading: boolean
     let active = true;
     const query = language ? '?language=' + encodeURIComponent(language) : '';
     void api<Settings>('/settings/taxonomies' + query).then(settings => {
-      const names = (path: string) =>
-        new Map(taxonomyChoices(settings.values[path], []).map(option => [option.value, option.label]));
+      const names = (path: string) => choiceLabels(taxonomyChoices(settings.values[path], []));
       if (!active || cache !== dictionaries || context !== listContext()) return;
       cache.set(language, { tagLabels: names('post.tags'), categoryLabels: names('post.categories') });
       labelChanges.publish();

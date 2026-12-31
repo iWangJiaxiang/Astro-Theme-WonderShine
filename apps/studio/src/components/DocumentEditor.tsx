@@ -49,14 +49,14 @@ import {
   prepareEditorLanguage,
   prepareEditorLute,
 } from '../editor-assets';
-import { documentChoices } from '../document-choices';
+import { collectionDraftHint, collectionDraftParents, documentChoices } from '../document-choices';
 import { connectRichImages, markdownPreview, useMarkdownPreview } from '../markdown-preview';
 import type Vditor from 'vditor';
 import { collectionChoices, stringValues, taxonomyChoices, type Choice } from '../../shared/choices';
 import { isSafeMediaPath, markdownImage, markdownImagePath, mediaValue, storedMediaPath, type MediaItem } from '../../shared/media';
 import { childLayoutChoices, pageDisplaysBody, pageProfile } from '../../shared/page-settings';
 import { pageLink, publicRoute } from '../../shared/content-links';
-import { duplicateTitles, librarySearchQuery } from '../library-query';
+import { choiceLabels, duplicateTitles, librarySearchQuery } from '../library-query';
 import { revisionOf } from '../../core/portable';
 import { documentFields } from '../../shared/settings';
 import { translationLocation } from '../../shared/translation';
@@ -770,6 +770,12 @@ export default function DocumentEditor(props: Props) {
   const previousHash = snapshot.values['extra.translation_source_hash'];
   const sourceChanged = !!(reference && previousHash && reference.hash !== previousHash);
   const isCollection = props.path.startsWith('content/collections/');
+  // New series and chapters both have a directory of their own below the selected parent.
+  const collectionParent = isCollection ? props.path.split('/').slice(2, -2).join('/') : snapshot.articleCollection;
+  const draftParents = useMemo(() => snapshot.revision ? [] : collectionDraftParents(
+    collectionParent, snapshot.topicItems, snapshot.documentLanguage, snapshot.contentLanguages,
+  ), [snapshot.revision, collectionParent, snapshot.topicItems, snapshot.documentLanguage, snapshot.contentLanguages]);
+  const parentDraftHint = collectionDraftHint(draftParents, snapshot.documentLanguage);
   const isSection = /\/_index(?:\.[^.]+)?\.md$/.test(props.path);
   const articleTabs = !props.embedded && (article || isTopic || isCollection);
   const [property, selectProperty] = usePageSection('properties', 'publish');
@@ -1881,7 +1887,7 @@ export default function DocumentEditor(props: Props) {
         for (const item of topicItems) {
           if (!item.error && isSectionFile(item)) drafts.set(item.path, item.draft);
         }
-        parentDraft = hasDraftParent(savePath, suffix, drafts);
+        parentDraft = draftParents.length > 0 || hasDraftParent(savePath, suffix, drafts);
       }
       update({
         autosavePaused: false,
@@ -2639,7 +2645,8 @@ export default function DocumentEditor(props: Props) {
   const selectedTopics = stringValues(snapshot.values['extra.topics']);
   const selectedTags = props.embedded ? stringValues(snapshot.values['taxonomies.tags']) : [];
   function selectedNames(values: string[], options: Choice[]) {
-    return values.map(value => options.find(option => option.value === value)?.label || value).join(t('、'));
+    const names = choiceLabels(options);
+    return values.map(value => names.get(value) || value).join(t('、'));
   }
   const pendingTopic = supportsTopics && derived.topicChoices.some(topic =>
     topic.draft && selectedTopics.includes(topic.value));
@@ -2989,6 +2996,7 @@ export default function DocumentEditor(props: Props) {
           )}
         </div>
       ) : null}
+      {parentDraftHint && (isCollection || snapshot.imageDocument) && <p className="notice">{parentDraftHint}</p>}
       {isCollection && parentIsDraft && (
         <p className="notice">{t('上级内容仍是草稿。请在「合集管理」中检查同一语言的专栏和合集，逐级设为可发布后，读者才能看到这里的内容。')}</p>
       )}
@@ -3453,9 +3461,9 @@ export default function DocumentEditor(props: Props) {
                   label={t('所属系列')}
                   options={[{ value: '', label: t('独立文章（不加入系列）') }, ...series]}
                   disabled={snapshot.busy || !!snapshot.imageDocument}
-                  hint={t(snapshot.imageDocument
-                    ? '文稿目录中还有配图。更改系列或章节标识前，请先移除这些图片的引用。'
-                    : '仅首次保存前可选。加入系列后会作为章节显示。新系列请在「合集管理」中创建。')}
+                  hint={snapshot.imageDocument
+                    ? t('文稿目录中还有配图。更改系列或章节标识前，请先移除这些图片的引用。')
+                    : parentDraftHint ?? t('仅首次保存前可选。加入系列后会作为章节显示。新系列请在「合集管理」中创建。')}
                   onChange={(value) => update({ articleCollection: String(value) })}
                 />
               </div>

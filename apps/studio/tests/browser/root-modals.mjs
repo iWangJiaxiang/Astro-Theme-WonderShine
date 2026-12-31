@@ -355,12 +355,16 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     await clickText(page, '.editor-file-actions button', '删除内容');
     await page.waitForSelector('.delete-content-dialog[open] .delete-content-confirm:not(:disabled)');
     await expireSession(page);
+    // Confirmation rechecks saved recommendations before it can issue DELETE.
+    const rejectedReview = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/settings/recommendations' && response.status() === 401);
     await page.click('.delete-content-confirm');
+    await rejectedReview;
     await assertBlockingReauth(page, '.delete-content-dialog[open]', screenshots, 'root-modal-reauth-delete');
     await loginAgain(page, password, `${outcome}/delete`);
     await containsFocus(page, '.delete-content-dialog[open]');
     await tabContained(page, '.delete-content-dialog[open]');
-    assert.equal(deleteWrites, 1, 'Login must not replay deletion');
+    assert.equal(deleteWrites, 0, 'A rejected review and login must never issue DELETE');
     assert.equal(await page.$eval('.editor-page .markdown-source', (node, draft) => node === window.modalEditorNode && node.value === draft, draft), true);
     assert.equal(await page.evaluate(async () => (await fetch('/api/document?path=content%2Farticles%2Fexample%2Findex.md')).status), 200, '401 deletion must retain the stored article');
     await page.keyboard.press('Escape');
@@ -405,7 +409,7 @@ export async function checkRootModals({ page, origin, password, screenshots, out
     }
     assert.equal(await page.$eval('.editor-page .markdown-source', (node, draft) => node === window.modalEditorNode && node.value === draft, draft), true);
     assert.equal(aiWrites, 1, 'Deferred activation must not replay AI generation');
-    assert.equal(deleteWrites, 1, 'Deferred activation must not replay deletion');
+    assert.equal(deleteWrites, 0, 'Deferred activation must not trigger deletion');
     console.log(`PASS [${outcome}]: visible keyboard focus and bidirectional boundary wrapping in native creation/reauth/nested dialogs; Escape/backdrop/resume and owner cleanup; blocking AI/delete 401 and delayed business-open race preserve mounted state and never replay mutations.`);
   } finally {
     await releaseOpenTimers(page);

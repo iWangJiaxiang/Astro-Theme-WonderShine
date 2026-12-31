@@ -10,6 +10,7 @@ import { translationLocation } from '../../shared/translation';
 import type { Article, ArticleSummary, ContentLanguages, Settings } from '../../shared/types';
 import { api, authenticationEpoch, errorMessage } from '../api';
 import { topicOptions } from '../content-model';
+import { choiceLabels } from '../library-query';
 import { matchingTopics, topicIdentifier } from '../topic-selection';
 import { languageName, locale, useTranslation, type Message } from '../i18n';
 import {
@@ -136,10 +137,7 @@ export default function ThreadDetail(props: Props) {
         const settings = await api<Settings>(
           `/settings/taxonomies?language=${encodeURIComponent(content.find((item) => item.path === props.path)?.lang || translationLocation(props.path, config.defaultLanguage, config).sourceLanguage)}`,
         );
-        if (alive.current)
-          setTagLabels(
-            new Map(taxonomyChoices(settings.values['post.tags'], []).map((tag) => [tag.value, tag.label])),
-          );
+        if (alive.current) setTagLabels(choiceLabels(taxonomyChoices(settings.values['post.tags'], [])));
       } catch {
         /* Stored IDs remain useful when the label dictionary is unavailable. */
       }
