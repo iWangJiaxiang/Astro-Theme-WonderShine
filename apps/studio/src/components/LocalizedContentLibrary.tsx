@@ -3,6 +3,7 @@ import { LibraryHeader, LibraryList, LibraryRow } from './design/LibraryControls
 import { duplicateTitles, librarySearchQuery, matchesLibraryItem, orderLibrary } from '../library-query';
 import { useLibrary, usePage } from '../library-session';
 import { threadReferences } from '../thread-detail';
+import { topicNameKey, topicUsage } from '../topic-selection';
 import { publicationDateLabel } from '../../shared/form-fields';
 import { ErrorNotice } from './ErrorNotice';
 import { isLibraryItem } from '../../shared/library';
@@ -80,7 +81,8 @@ export default function LocalizedContentLibrary(props: Props) {
     [items, language, props.kind, sort]);
   const untitled = t('无标题动态');
   const rowTitle = (item: ArticleSummary) => item.title || item.description || untitled;
-  const duplicates = useMemo(() => duplicateTitles(visible.map(rowTitle)), [visible, untitled]);
+  const titleKey = (item: ArticleSummary) => item.kind === 'topic' ? topicNameKey(rowTitle(item)) : rowTitle(item);
+  const duplicates = useMemo(() => duplicateTitles(visible.map(titleKey)), [visible, untitled]);
   const query = librarySearchQuery(search);
   const tags = (item: ArticleSummary) => item.tags.map(tag => tagLabels.get(tag) || tag);
   const filtered = visible.filter(item => matchesLibraryItem(item, query, status, query ? tags(item) : [], languages?.timezone));
@@ -222,7 +224,9 @@ export default function LocalizedContentLibrary(props: Props) {
             key={item.path}
             item={item}
             title={rowTitle(item)}
-            showPath={duplicates.has(rowTitle(item))}
+            showPath={duplicates.has(titleKey(item))}
+            category={item.kind === 'topic' && item.id && duplicates.has(titleKey(item))
+              ? t(topicUsage(item, content)) : undefined}
             metadata={metadata(item)}
             timeZone={languages?.timezone}
             tags={tags(item)}

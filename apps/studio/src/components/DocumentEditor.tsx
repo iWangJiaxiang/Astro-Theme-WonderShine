@@ -56,7 +56,7 @@ import { collectionChoices, stringValues, taxonomyChoices, type Choice } from '.
 import { isSafeMediaPath, markdownImage, markdownImagePath, mediaValue, storedMediaPath, type MediaItem } from '../../shared/media';
 import { childLayoutChoices, pageDisplaysBody, pageProfile } from '../../shared/page-settings';
 import { pageLink, publicRoute } from '../../shared/content-links';
-import { librarySearchQuery } from '../library-query';
+import { duplicateTitles, librarySearchQuery } from '../library-query';
 import { revisionOf } from '../../core/portable';
 import { documentFields } from '../../shared/settings';
 import { translationLocation } from '../../shared/translation';
@@ -70,7 +70,7 @@ import { composerLoadingLayout, richEditorBody, unsavedThreadChanged } from '../
 import DraftRecovery from './DraftRecovery';
 import { classes } from '../ui';
 import { useCallback, useContext, useId, useLayoutEffect, useEffect, useMemo, useState, useRef, useImperativeHandle, Fragment } from 'react';
-import { createOrFindTopic } from '../topic-selection';
+import { createOrFindTopic, matchingTopics, topicNameKey, topicUsage } from '../topic-selection';
 import AiAssistant from './AiAssistant';
 import CoverGenerator from './CoverGenerator';
 import ArticleReferences from './ArticleReferences';
@@ -350,7 +350,9 @@ export default function DocumentEditor(props: Props) {
       );
     },
     get topicChoices() {
-      return topicOptions(live.current.topicItems, live.current.documentLanguage).map(topicChoice);
+      const topics = topicOptions(live.current.topicItems, live.current.documentLanguage);
+      const duplicates = duplicateTitles(topics.map(item => topicNameKey(item.title)));
+      return topics.map(item => topicChoice(item, duplicates.has(topicNameKey(item.title))));
     },
     get topicSelection() {
       return {
@@ -776,12 +778,13 @@ export default function DocumentEditor(props: Props) {
   }, [sections, articleTabs, snapshot.articleTab]);
   const supportsTopics =
     isThread || props.path.startsWith('content/articles/') || (isCollection && !isSection);
-  function topicChoice(item: ArticleSummary): Choice {
+  function topicChoice(item: ArticleSummary, duplicate = false): Choice {
     return {
       value: item.id!,
       label: [
         item.title || item.id,
         languageName(item.lang),
+        duplicate ? t(topicUsage(item, live.current.topicItems)) : '',
         item.lang !== live.current.documentLanguage
           ? t('缺少 {language} 译文', {
               language: languageName(live.current.documentLanguage),
@@ -809,6 +812,45 @@ export default function DocumentEditor(props: Props) {
     } finally {
       update({ creatingTopic: false });
     }
+  }
+  // Keep the original save pending so "Save and return" can finish navigation.
+  const topicDecision = useRef<((confirmed: boolean) => void) | null>(null);
+  useLayoutEffect(() => {
+    if (!prompt && topicDecision.current) {
+      topicDecision.current(false);
+      topicDecision.current = null;
+    }
+  }, [prompt]);
+  async function reviewTopicName(title: string, reviewed: string[] = []): Promise<boolean> {
+    // Another editor may have created the same topic since this form opened.
+    const [items, languages] = await Promise.all([
+      api<ArticleSummary[]>('/content?refresh=1'),
+      live.current.contentLanguages ?? props.initialLanguages ?? api<ContentLanguages>('/content-languages'),
+    ]);
+    if (!runtime.alive || scope !== saveContext.value.scope || owner !== session.value?.identity.id) return false;
+    const language = translationLocation(runtime.path, languages.defaultLanguage, languages).sourceLanguage;
+    const matches = matchingTopics(items, title, language).filter(item => item.path !== runtime.path);
+    if (matches.every(item => reviewed.includes(item.path))) return true;
+    update({ topicItems: items, documentLanguage: language });
+    if (live.current.autosaving) return false;
+    update({ busy: false });
+    const confirmed = await new Promise<boolean>(resolve => {
+      topicDecision.current = resolve;
+      showPrompt({
+        title: t('仍要新建同名话题吗？'),
+        message: t('已有{language}话题「{title}」。新话题会单独保存，原有内容仍关联到原话题。', {
+          language: languageName(language), title: matches[0].title,
+        }),
+        action: t('新建独立话题'),
+        onConfirm: () => {
+          topicDecision.current = null;
+          resolve(true);
+        },
+      });
+    });
+    if (!confirmed) return false;
+    update({ busy: true });
+    return reviewTopicName(title, matches.map(item => item.path));
   }
   const isPage = props.path.startsWith('content/pages/') && !isSection;
   const pageTemplate = isPage ? pageProfile(String(snapshot.values.layout || ''), snapshot.body) : undefined;
@@ -1259,6 +1301,14 @@ export default function DocumentEditor(props: Props) {
         if (!field || !runtime.alive || document.activeElement !== document.body) return;
         field.focus();
         field.setSelectionRange(field.value.length, field.value.length);
+        // Threads scroll inside the field. Long articles grow with their content.
+        field.scrollTop = field.scrollHeight;
+        // Let MarkdownSource account for the mobile toolbar before scrolling the page.
+        requestAnimationFrame(() => {
+          if (document.activeElement === field && field.getBoundingClientRect().bottom > window.innerHeight) {
+            field.scrollIntoView({ block: 'end', behavior: 'instant' });
+          }
+        });
       });
     } catch (e) {
       update({ error: errorMessage(e) });
@@ -1326,16 +1376,26 @@ export default function DocumentEditor(props: Props) {
       return;
     }
     const editor = runtime.editor;
-    if (!editor || !runtime.richReady) return;
+    const rich = editor?.vditor.ir;
+    const selection = window.getSelection();
+    if (!editor || !runtime.richReady || !rich || !selection) return;
     // Vditor saves the range on blur. Its replacement uses the browser selection,
     // which the picker has moved into its own search or description field.
-    const rich = editor.vditor.ir;
-    const range = rich?.range?.cloneRange();
+    const range = rich.range?.cloneRange();
     editor.focus();
-    if (range && rich?.element.contains(range.commonAncestorContainer)) {
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
+    if (range && rich.element.contains(range.commonAncestorContainer)) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    } else {
+      // Before the first edit, focus can land inside a heading marker that
+      // Vditor drops on serialization. Give inline Markdown its own final block.
+      const paragraph = document.createElement('p');
+      paragraph.dataset.block = '0';
+      rich.element.append(paragraph);
+      selection.collapse(paragraph, 0);
+      requestAnimationFrame(() => {
+        if (document.activeElement === rich.element) paragraph.scrollIntoView({ block: 'nearest' });
+      });
     }
     editor.insertMD(markdown);
     richSync.accept(editor.getValue());
@@ -1591,6 +1651,7 @@ export default function DocumentEditor(props: Props) {
   }
   async function save(options: SaveOptions = {}): Promise<boolean> {
     if (
+      topicDecision.current ||
       !runtime.alive ||
       !live.current.ready ||
       runtime.forgotten ||
@@ -1702,6 +1763,9 @@ export default function DocumentEditor(props: Props) {
     }
     update({ busy: true, editingDuringSave });
     try {
+      if (isTopic && !isSection && creatingDocument && !await reviewTopicName(submittedValues.title)) {
+        return false;
+      }
       if (newArticle && defaultArticle && !addingChapter && live.current.imageDocument && !submittedValues.slug) {
         const titledPath = articleFilePath(submittedValues.title, 'index.md', live.current.siteTimeZone);
         if (titledPath && titledPath !== savePath) {
@@ -2615,6 +2679,9 @@ export default function DocumentEditor(props: Props) {
   }
   const siteLabel = siteAddress?.replace(/^https?:\/\//, '').replace(/\/$/, '') || t('当前站点');
   const title = String(snapshot.values.title || '').trim();
+  const existingTopics = isTopic && !isSection && !snapshot.revision && snapshot.documentLanguage
+    ? matchingTopics(snapshot.topicItems, title, snapshot.documentLanguage).filter(item => item.path !== runtime.path)
+    : [];
   const bookmarks = useHeadingBookmarks(
     snapshot.body, snapshot.mode === 'preview', savedSitePath, currentItem?.aliases, snapshot.headingAliases,
   );
@@ -3024,6 +3091,22 @@ export default function DocumentEditor(props: Props) {
               }}
               onSummarize={() => openAi('summary')}
             />
+          )}
+          {existingTopics.length > 0 && (
+            <section className="editor-hint topic-matches" aria-label={t('此语言已有同名话题')}>
+              <strong role="status">{t('此语言已有同名话题')}</strong>
+              {existingTopics.map(item => (
+                <div className="row" key={item.path}>
+                  <ContentStatus item={item} timeZone={snapshot.siteTimeZone} />
+                  <span title={item.path}>{t(topicUsage(item, snapshot.topicItems))}</span>
+                  <Action tone="quiet" icon="pen" disabled={working}
+                    aria-label={t('打开已有话题') + ' ' + item.title + ' (' + item.id + ')'}
+                    onClick={() => props.onOpen?.(item.path)}>
+                    {t('打开已有话题')}
+                  </Action>
+                </div>
+              ))}
+            </section>
           )}
           <WritingToolbar
             mode={snapshot.mode}

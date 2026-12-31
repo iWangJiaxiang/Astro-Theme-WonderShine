@@ -131,6 +131,14 @@
   display: none;
 }
 
+.rt-IconButton.status-trigger {
+  flex: none;
+  width: var(--studio-touch-target, 28px);
+  height: var(--studio-touch-target, 28px);
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+}
 .badge.status-badge[data-compact] {
   flex: none;
   width: 28px;

@@ -44,7 +44,7 @@ function BadgeGallery() {
         <StatusBadge compact status="正在保存…" />
         <StatusBadge compact status="已保存到本地" />
       </div>
-      <p>编辑器用固定大小的图标表示保存进度。时钟和文件都表示未保存，文件表示浏览器已有备份。</p>
+      <p>点按保存图标，或用 Tab 选中后按回车查看说明。按 Esc 关闭。时钟和文件都表示未保存，文件表示浏览器已有备份。</p>
     </main>
   );
 }

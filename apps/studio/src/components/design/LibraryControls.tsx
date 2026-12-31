@@ -189,6 +189,7 @@ export function LibraryRow(props: RowProps) {
   const icon = onSettings ? 'folder' : thread ? 'thread' : item.kind === 'topic' ? 'hash' : 'file';
   const source = thread || item.kind === 'topic' ? 'LocalizedContentLibrary' : 'ContentLibrary';
   const location = props.showPath ? item.path.replace(/^content\//, '') : '';
+  const topicLocation = item.kind === 'topic' && props.category ? location : '';
   const description = thread && props.showPath && item.threadExcerpt ? item.threadExcerpt : item.description;
   const actionTitle = location ? title + ' (' + location + ')' : title;
   const removeLabel = t('删除{title}', { title: actionTitle });
@@ -202,13 +203,13 @@ export function LibraryRow(props: RowProps) {
         <span className="content-info">
           <span className="content-title">
             <strong>{title}</strong>
-            {props.category && <span className="content-kind">{props.category}</span>}
+            {props.category && <span className="content-kind" title={topicLocation || undefined}>{props.category}</span>}
           </span>
           {description && description !== title && (
             <span className="content-description">{description}</span>
           )}
           <span className="list-metadata">
-            {location && <small>{location}</small>}
+            {location && !topicLocation && <small>{location}</small>}
             <small>{props.metadata}</small>
             {!!tags.length && (
               <span className="tags" title={tags.join('、')}>

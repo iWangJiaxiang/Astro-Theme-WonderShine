@@ -275,7 +275,7 @@
   }
 }
 
-.composer-footer > :is(.composer-backup, .status-badge) + .composer-publish .save-bar-status {
+.composer-footer > :is(.composer-backup, .status-badge, .status-trigger) + .composer-publish .save-bar-status {
   display: none;
 }
 @media (max-width: 600px) {

@@ -10,6 +10,7 @@ import { translationLocation } from '../../shared/translation';
 import type { Article, ArticleSummary, ContentLanguages, Settings } from '../../shared/types';
 import { api, authenticationEpoch, errorMessage } from '../api';
 import { topicOptions } from '../content-model';
+import { matchingTopics, topicIdentifier } from '../topic-selection';
 import { languageName, locale, useTranslation, type Message } from '../i18n';
 import {
   commentNotice,
@@ -346,6 +347,8 @@ export default function ThreadDetail(props: Props) {
                             }}
                           >
                             {topic.title}
+                            {topic.id && matchingTopics(items, topic.title, topic.lang).length > 1
+                              ? ' (' + topicIdentifier(topic.id, items) + ')' : null}
                             {topic.lang !== language ? <span> {languageName(topic.lang)}</span> : null}
                           </Action>
                         ))}

@@ -580,7 +580,10 @@ body:has(.mobile-tabbar:not([hidden])) {
     --dock-padding: 3px;
     --dock-bottom: max(4px, env(safe-area-inset-bottom));
   }
-  [data-slot='dock-bar'] { --more-width: 76px; }
-  .mobile-tabbar button { flex-direction: row; gap: 4px; }
   .mobile-tabbar svg { width: 18px; height: 18px; }
+  /* Dashboard needs room for both the label and the icon inside its own target. */
+  @media (min-width: 480px) {
+    [data-slot='dock-bar'] { --more-width: 76px; }
+    .mobile-tabbar button { flex-direction: row; gap: 4px; }
+  }
 }
