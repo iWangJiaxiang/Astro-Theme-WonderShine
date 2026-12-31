@@ -15,6 +15,16 @@ type Props = {
 
 const icons = { success: 'check', error: 'alert', info: 'info' };
 
+function keepFieldVisible(receipt: HTMLLIElement | null) {
+  const field = document.activeElement;
+  if (!receipt || !field?.matches('.editor-page input, .editor-page .field textarea')) return;
+  const bounds = field.getBoundingClientRect();
+  const top = receipt.getBoundingClientRect().top;
+  if (bounds.bottom > top && bounds.height < top) {
+    window.scrollBy({ top: bounds.bottom - top + 8, behavior: 'instant' });
+  }
+}
+
 export function Toast({
   children,
   severity = 'success',
@@ -33,34 +43,25 @@ export function Toast({
     if (floating || dismissed) return;
     const frame = requestAnimationFrame(() => {
       const notice = message.current;
-      if (!notice) return;
+      if (!notice?.getClientRects().length) return;
       if (severity !== 'error') {
-        // Reveal a clipped receipt without moving an editor far from the cursor.
         const dock = document.querySelector('.mobile-tabbar:not([hidden])');
         if (!dock?.getClientRects().length || notice.closest('dialog')) return;
         const bounds = notice.getBoundingClientRect();
         const dockTop = dock.getBoundingClientRect().top;
-        if (bounds.top >= window.innerHeight || bounds.bottom <= dockTop) return;
-        // A save receipt must not push a visible field under the sticky section tabs.
-        const properties = notice.parentElement?.querySelector(':scope.editor-page .editor-aside');
-        const tabs = properties?.querySelector(':scope > .section-nav');
-        if (properties && tabs?.getClientRects().length && getComputedStyle(tabs).position === 'sticky') {
-          const edge = tabs.getBoundingClientRect().bottom;
-          const shift = bounds.bottom - dockTop;
-          const focused = properties.querySelector('.field:focus-within');
-          for (const field of focused ? [focused] : properties.querySelectorAll('.field')) {
-            const top = field.getBoundingClientRect().top;
-            if (top >= edge && top < edge + shift) {
-              setFloatReceipt(true);
-              return;
-            }
-          }
+        // Content receipts follow the form, page settings receipts precede it.
+        // Float clipped receipts instead of scrolling away from the active field.
+        if (canFloat && announce && notice.parentElement?.matches('.editor-page:not(.embedded-editor), .embedded-settings')) {
+          const topHit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + 1);
+          if (bounds.bottom > dockTop || !notice.contains(topHit)) setFloatReceipt(true);
+          return;
         }
+        if (bounds.top >= window.innerHeight || bounds.bottom <= dockTop) return;
       }
       notice.scrollIntoView({ block: 'nearest' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [dismissed, severity, floating]);
+  }, [dismissed, severity, floating, canFloat, announce]);
 
   useEffect(() => {
     if (floating || persistent || dismissed) return;
@@ -99,6 +100,7 @@ export function Toast({
 
   return (
     <ToastPrimitive.Root
+      ref={floatReceipt ? keepFieldVisible : undefined}
       data-slot="toast"
       className={`studio-toast glass-liquid ${severity}`}
       duration={persistent ? Infinity : undefined}

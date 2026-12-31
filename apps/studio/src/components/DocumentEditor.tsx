@@ -76,7 +76,7 @@ import CoverGenerator from './CoverGenerator';
 import ArticleReferences from './ArticleReferences';
 import ArticlePromotion from './ArticlePromotion';
 import { PageSections, usePageSection } from '../page-sections';
-import { SectionNav } from './SectionNav';
+import { SectionNav, scrollInSection } from './SectionNav';
 import { isScheduledContent, publicContentUrl, scheduledDateLabel } from '../thread-detail';
 import ChoiceSelect from './ChoiceSelect';
 import DeleteContentDialog from './DeleteContentDialog';
@@ -126,6 +126,8 @@ function observeEditorLayout(layout: HTMLDivElement | null) {
 }
 
 const richEditorError = '可视化编辑器加载失败，请重试。';
+const invalidPublicPath = '公开路径无效，请检查内容的路径设置';
+const invalidSlug = '请输入单个有效的网址标识，例如 first-song';
 const saveBlockedBySettings = '这次正文修改会改变页面配置入口，请先保存或放弃页面设置，再保存正文';
 const restoreBlockedBySettings = '页面设置还有未保存的更改，请先保存或放弃这些设置，再恢复正文草稿';
 
@@ -437,7 +439,7 @@ export default function DocumentEditor(props: Props) {
     },
   };
   const editorPage = useRef<HTMLElement>(null);
-  const focusBeforeSave = useRef<HTMLElement | null>(null);
+  const focusBeforeSave = useRef<{ control: HTMLElement; top: number; scrollLeft: number } | null>(null);
   const editorElement = useRef<HTMLDivElement>(null);
   const sourceElement = useRef<HTMLTextAreaElement | null>(null);
   const [owner] = useState(() => session.value?.identity.id);
@@ -1636,7 +1638,7 @@ export default function DocumentEditor(props: Props) {
     if (missingChapterSlug || (defaultArticle && changes.slug && !validArticleSlug(changes.slug))) {
       selectProperty('publish');
       update({
-        addressError: { name: 'slug', message: '请输入单个有效的网址标识，例如 first-song' },
+        addressError: { name: 'slug', message: invalidSlug },
         articleTab: 'properties',
       });
       return false;
@@ -1682,7 +1684,11 @@ export default function DocumentEditor(props: Props) {
       changes.slug === undefined && changes.path === undefined;
     const active = document.activeElement;
     if (!editingDuringSave && !live.current.autosaving && active instanceof HTMLElement && editorPage.current?.contains(active)) {
-      focusBeforeSave.current = active;
+      focusBeforeSave.current = {
+        control: active,
+        top: active.getBoundingClientRect().top,
+        scrollLeft: active.scrollLeft,
+      };
     }
     update({ busy: true, editingDuringSave });
     try {
@@ -1949,8 +1955,14 @@ export default function DocumentEditor(props: Props) {
         update({ workspaceReview: true, syncBeforePublish: true });
       } else {
         const message = errorMessage(e);
-        const field = changes.path !== undefined ? 'path' : 'slug';
-        if (groupProperties && changes[field] !== undefined && typeof message !== 'string' && message.params?.url) {
+        const key = typeof message === 'string' ? message : message.key;
+        let field: 'path' | 'slug' | undefined;
+        if (key === invalidPublicPath) field = 'path';
+        else if (key === invalidSlug || key === '该年份已有文章使用此网址标识，请修改后保存') field = 'slug';
+        else if (typeof message !== 'string' && message.params?.url) {
+          field = changes.path !== undefined ? 'path' : 'slug';
+        }
+        if (field && groupProperties && changes[field] !== undefined && publicationFields.some(item => item.path === field)) {
           selectProperty('publish');
           update({ addressError: { name: field, message }, articleTab: 'properties' });
         } else {
@@ -2183,13 +2195,13 @@ export default function DocumentEditor(props: Props) {
     let after = t('按文件位置生成');
     if (value && field === 'slug') {
       const bundle = articleBundle(runtime.path, snapshot.baseline.path);
-      if (!bundle || !validArticleSlug(value)) return t('请输入单个有效的网址标识，例如 first-song');
+      if (!bundle || !validArticleSlug(value)) return t(invalidSlug);
       // Only the default-language article owns the editable slug.
       const language = snapshot.documentLanguage;
       after = canonicalPath(localizedArticlePath(bundle.year, value, language, language));
     } else if (value) {
       const { publicPath } = publicRoute(value);
-      if (!publicPath || publicPath === '/') return t('公开路径无效，请检查内容的路径设置');
+      if (!publicPath || publicPath === '/') return t(invalidPublicPath);
       after = publicPath;
     }
     if (after === before) return;
@@ -2263,7 +2275,8 @@ export default function DocumentEditor(props: Props) {
     let hint = t(field.hint);
     if (path === 'extra.disable_comment' && commentHint) hint = t(commentHint);
     const { documentLanguage, contentLanguages } = snapshot;
-    const addressChanged = (path === 'path' || path === 'slug') && value !== snapshot.baseline[path];
+    const previewAddress = (path === 'path' || path === 'slug') && snapshot.addressError?.name !== path &&
+      (value !== snapshot.baseline[path] || (isPage && !savedSitePath));
     const fixedChapter = newArticle && path === 'slug' && !!snapshot.articleCollection && !!snapshot.imageDocument;
     if (fixedChapter) {
       hint = t('文稿目录中还有配图。更改系列或章节标识前，请先移除这些图片的引用。');
@@ -2292,7 +2305,7 @@ export default function DocumentEditor(props: Props) {
       }
     } else if (article && path === 'path') {
       hint = t('留空时沿用文件所在路径。');
-    } else if (isPage && path === 'path' && contentLanguages && (!savedSitePath || addressChanged)) {
+    } else if (isPage && path === 'path' && contentLanguages && previewAddress) {
       const link = pageLink(runtime.path, snapshot.values, contentLanguages);
       if (link.linkWarning) {
         hint = t(link.linkWarning);
@@ -2304,11 +2317,11 @@ export default function DocumentEditor(props: Props) {
       }
     }
 
-    if (article && savedSitePath && addressChanged) {
+    if (article && savedSitePath && previewAddress) {
       hint = articleAddressHint(path, String(value || ''), savedSitePath) ?? hint;
     }
     const collection = runtime.path.startsWith('content/collections/');
-    if (collection && currentItem?.publicPath && addressChanged) {
+    if (collection && currentItem?.publicPath && previewAddress) {
       const explanation = t('改址会同时检查下级内容。手动保存后，受影响的原网址将跳转到新地址。');
       hint = [hint, explanation].filter(Boolean).join(' ');
     }
@@ -2572,7 +2585,7 @@ export default function DocumentEditor(props: Props) {
     <article ref={previewRef} className="markdown-preview" dangerouslySetInnerHTML={{ __html: preview }} />
   );
   const separateProgress = snapshot.operation && (props.embedded || snapshot.operation !== '正在保存…');
-  const receipt = snapshot.saveReceipt && !snapshot.message && !snapshot.publishing && (
+  const receipt = !editingPageSettings && snapshot.saveReceipt && !snapshot.message && !snapshot.publishing && (
     <Toast inline persistent severity={derived.dirty ? 'info' : 'success'}>{t(snapshot.saveReceipt)}</Toast>
   );
   const richEditorHeight = props.embedded ? 180 : 'auto';
@@ -2580,18 +2593,28 @@ export default function DocumentEditor(props: Props) {
     if (snapshot.busy) return;
     const previous = focusBeforeSave.current;
     focusBeforeSave.current = null;
+    if (snapshot.addressError) {
+      const field = editorPage.current?.querySelector<HTMLInputElement>(`input[name="${snapshot.addressError.name}"]`);
+      if (!field) return;
+      field.focus({ preventScroll: true });
+      if (previous?.control === field) field.scrollLeft = previous.scrollLeft;
+      field.scrollIntoView({ block: 'center' });
+      return;
+    }
     // The inert editor loses its active control while a status change is saved.
     // Leave focus alone if the writer has moved to another control or dialog.
-    if (previous?.isConnected && document.activeElement === document.body && !snapshot.addressError) {
-      previous.focus({ preventScroll: true });
+    if (!previous?.control.isConnected) return;
+    const { control, top, scrollLeft } = previous;
+    if (document.activeElement === document.body) control.focus({ preventScroll: true });
+    if (document.activeElement !== control || !(control instanceof HTMLInputElement)) return;
+    // Inert resets a long input's horizontal scroll. The saved URL above it
+    // can also gain or lose several lines while the editor is locked.
+    control.scrollLeft = scrollLeft;
+    if (snapshot.saveReceipt && document.querySelector('.mobile-tabbar:not([hidden])')) {
+      window.scrollBy({ top: control.getBoundingClientRect().top - top, behavior: 'instant' });
+      scrollInSection(control, 'nearest');
     }
-  }, [snapshot.busy, snapshot.addressError]);
-  useLayoutEffect(() => {
-    if (!snapshot.addressError || snapshot.busy) return;
-    const field = editorPage.current?.querySelector<HTMLInputElement>(`input[name="${snapshot.addressError.name}"]`);
-    field?.focus({ preventScroll: true });
-    field?.scrollIntoView({ block: 'center' });
-  }, [snapshot.addressError, snapshot.busy]);
+  }, [snapshot.busy, snapshot.addressError, snapshot.saveReceipt]);
   useLayoutEffect(() => {
     runtime.alive = true;
     void loadDocument();

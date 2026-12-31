@@ -216,6 +216,10 @@ export default function SettingsView(props: Props) {
     pendingLanguage: '',
   }));
   const live = useRef(snapshot);
+  // A floating receipt outlives the hidden settings pane unless we clear it on tab changes.
+  useLayoutEffect(() => {
+    if (props.embedded && pageActionHost === null && snapshot.message) update({ message: '' });
+  }, [props.embedded, pageActionHost, snapshot.message]);
   const editPosition = useRef<{ field: HTMLElement; top: number } | null>(null);
   // Inheritance notices, validation and the sharing preview can change height above an input.
   useLayoutEffect(() => {
