@@ -15,6 +15,16 @@ type Props = {
 
 const icons = { success: 'check', error: 'alert', info: 'info' };
 
+function keepFieldVisible(receipt: HTMLLIElement | null) {
+  const field = document.activeElement;
+  if (!receipt || !field?.matches('.editor-page input, .editor-page .field textarea')) return;
+  const bounds = field.getBoundingClientRect();
+  const top = receipt.getBoundingClientRect().top;
+  if (bounds.bottom > top && bounds.height < top) {
+    window.scrollBy({ top: bounds.bottom - top + 8, behavior: 'instant' });
+  }
+}
+
 export function Toast({
   children,
   severity = 'success',
@@ -25,26 +35,33 @@ export function Toast({
   const t = useTranslation();
   const canFloat = useContext(FloatingNotifications);
   const [dismissed, setDismissed] = useState(false);
+  const [floatReceipt, setFloatReceipt] = useState(false);
   const message = useRef<HTMLDivElement>(null);
-  const floating = canFloat && !inline && announce;
+  const floating = canFloat && (!inline || floatReceipt) && announce;
 
   useLayoutEffect(() => {
     if (floating || dismissed) return;
     const frame = requestAnimationFrame(() => {
       const notice = message.current;
-      if (!notice) return;
+      if (!notice?.getClientRects().length) return;
       if (severity !== 'error') {
-        // Reveal a clipped receipt without moving an editor far from the cursor.
         const dock = document.querySelector('.mobile-tabbar:not([hidden])');
         if (!dock?.getClientRects().length || notice.closest('dialog')) return;
         const bounds = notice.getBoundingClientRect();
         const dockTop = dock.getBoundingClientRect().top;
+        // Content receipts follow the form, page settings receipts precede it.
+        // Float clipped receipts instead of scrolling away from the active field.
+        if (canFloat && announce && notice.parentElement?.matches('.editor-page:not(.embedded-editor), .embedded-settings')) {
+          const topHit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + 1);
+          if (bounds.bottom > dockTop || !notice.contains(topHit)) setFloatReceipt(true);
+          return;
+        }
         if (bounds.top >= window.innerHeight || bounds.bottom <= dockTop) return;
       }
       notice.scrollIntoView({ block: 'nearest' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [dismissed, severity, floating]);
+  }, [dismissed, severity, floating, canFloat, announce]);
 
   useEffect(() => {
     if (floating || persistent || dismissed) return;
@@ -83,6 +100,7 @@ export function Toast({
 
   return (
     <ToastPrimitive.Root
+      ref={floatReceipt ? keepFieldVisible : undefined}
       data-slot="toast"
       className={`studio-toast glass-liquid ${severity}`}
       duration={persistent ? Infinity : undefined}

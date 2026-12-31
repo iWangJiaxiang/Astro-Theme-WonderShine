@@ -1,6 +1,7 @@
 import type { PreparePublication } from '../shared/publication.js';
 import { publishSelection } from '../platform/publish-selection.js';
 import type { WriteGuard, RepositoryWrite } from './repository.js';
+import { headingAliasesPath } from '../shared/repository.js';
 import fs from 'node:fs';
 import { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { readGitBody } from '../shared/git-response.js';
@@ -189,6 +190,9 @@ export class GitRepository implements Repository {
   async read(path: string): Promise<FileSnapshot | null> {
     validateRepositoryPath(path);
     return this.readCheckout.use(snapshot => snapshot.read(path));
+  }
+  readHeadingAliases() {
+    return this.readCheckout.use(snapshot => snapshot.read(headingAliasesPath));
   }
   async list(): Promise<FileSnapshot[]> {
     return this.readCheckout.use(snapshot => snapshot.listMarkdown('documents'));

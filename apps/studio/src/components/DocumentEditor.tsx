@@ -3,6 +3,7 @@ import { useTranslation } from '../i18n';
 import { useSaving } from '../save-preferences';
 import { subscribeWrites, useApiState, workspaceWrite } from '../api';
 import { MarkdownSource } from '../features/editor/MarkdownSource';
+import HeadingBookmarks, { useHeadingBookmarks } from '../features/editor/HeadingBookmarks';
 import { ContentStatus, StatusBadge } from './design/StatusBadge';
 import { Action, SwitchField } from './design/Controls';
 import { useStudioPrompt } from './design/Prompt';
@@ -54,7 +55,7 @@ import type Vditor from 'vditor';
 import { collectionChoices, stringValues, taxonomyChoices, type Choice } from '../../shared/choices';
 import { isSafeMediaPath, markdownImage, markdownImagePath, mediaValue, storedMediaPath, type MediaItem } from '../../shared/media';
 import { childLayoutChoices, pageDisplaysBody, pageProfile } from '../../shared/page-settings';
-import { pageLink } from '../../shared/content-links';
+import { pageLink, publicRoute } from '../../shared/content-links';
 import { librarySearchQuery } from '../library-query';
 import { revisionOf } from '../../core/portable';
 import { documentFields } from '../../shared/settings';
@@ -75,7 +76,7 @@ import CoverGenerator from './CoverGenerator';
 import ArticleReferences from './ArticleReferences';
 import ArticlePromotion from './ArticlePromotion';
 import { PageSections, usePageSection } from '../page-sections';
-import { SectionNav } from './SectionNav';
+import { SectionNav, scrollInSection } from './SectionNav';
 import { isScheduledContent, publicContentUrl, scheduledDateLabel } from '../thread-detail';
 import ChoiceSelect from './ChoiceSelect';
 import DeleteContentDialog from './DeleteContentDialog';
@@ -125,8 +126,17 @@ function observeEditorLayout(layout: HTMLDivElement | null) {
 }
 
 const richEditorError = '可视化编辑器加载失败，请重试。';
+const invalidPublicPath = '公开路径无效，请检查内容的路径设置';
+const invalidSlug = '请输入单个有效的网址标识，例如 first-song';
 const saveBlockedBySettings = '这次正文修改会改变页面配置入口，请先保存或放弃页面设置，再保存正文';
 const restoreBlockedBySettings = '页面设置还有未保存的更改，请先保存或放弃这些设置，再恢复正文草稿';
+
+function pathSuffixWarning(value: Json): Message | undefined {
+  if (typeof value !== 'string') return;
+  const symbol = value.match(/[?#]/)?.[0];
+  if (!symbol || !publicRoute(value).linkWarning) return;
+  return { key: '请只填写路径，删除「{symbol}」及其后的内容。', params: { symbol } };
+}
 
 function isDraftRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -189,6 +199,7 @@ export default function DocumentEditor(props: Props) {
     values: {} as Record<string, Json>,
     baseline: {} as Record<string, Json>,
     originalBody: '',
+    headingAliases: undefined as Article['headingAliases'],
     revision: null as string | null,
     loading: true,
     busy: false,
@@ -435,7 +446,7 @@ export default function DocumentEditor(props: Props) {
     },
   };
   const editorPage = useRef<HTMLElement>(null);
-  const focusBeforeSave = useRef<HTMLElement | null>(null);
+  const focusBeforeSave = useRef<{ control: HTMLElement; top: number; scrollLeft: number } | null>(null);
   const editorElement = useRef<HTMLDivElement>(null);
   const sourceElement = useRef<HTMLTextAreaElement | null>(null);
   const [owner] = useState(() => session.value?.identity.id);
@@ -1099,6 +1110,7 @@ export default function DocumentEditor(props: Props) {
         update({
           body: doc.body,
           originalBody: doc.body,
+          headingAliases: doc.headingAliases,
           revision: doc.revision,
           savedBranch: branchForRevision(storageKey(), doc.revision),
           values,
@@ -1633,7 +1645,7 @@ export default function DocumentEditor(props: Props) {
     if (missingChapterSlug || (defaultArticle && changes.slug && !validArticleSlug(changes.slug))) {
       selectProperty('publish');
       update({
-        addressError: { name: 'slug', message: '请输入单个有效的网址标识，例如 first-song' },
+        addressError: { name: 'slug', message: invalidSlug },
         articleTab: 'properties',
       });
       return false;
@@ -1679,7 +1691,11 @@ export default function DocumentEditor(props: Props) {
       changes.slug === undefined && changes.path === undefined;
     const active = document.activeElement;
     if (!editingDuringSave && !live.current.autosaving && active instanceof HTMLElement && editorPage.current?.contains(active)) {
-      focusBeforeSave.current = active;
+      focusBeforeSave.current = {
+        control: active,
+        top: active.getBoundingClientRect().top,
+        scrollLeft: active.scrollLeft,
+      };
     }
     update({ busy: true, editingDuringSave });
     try {
@@ -1945,9 +1961,17 @@ export default function DocumentEditor(props: Props) {
           ['还有其他修改需要先处理。本次没有发送，草稿已保留。', '站点有其他更新，请先同步。当前内容尚未发送。'].includes(e.message)) {
         update({ workspaceReview: true, syncBeforePublish: true });
       } else {
-        const message = errorMessage(e);
-        const field = changes.path !== undefined ? 'path' : 'slug';
-        if (groupProperties && changes[field] !== undefined && typeof message !== 'string' && message.params?.url) {
+        let message = errorMessage(e);
+        const key = typeof message === 'string' ? message : message.key;
+        let field: 'path' | 'slug' | undefined;
+        if (key === invalidPublicPath) {
+          field = 'path';
+          message = pathSuffixWarning(changes.path) ?? message;
+        } else if (key === invalidSlug || key === '该年份已有文章使用此网址标识，请修改后保存') field = 'slug';
+        else if (typeof message !== 'string' && message.params?.url) {
+          field = changes.path !== undefined ? 'path' : 'slug';
+        }
+        if (field && groupProperties && changes[field] !== undefined && publicationFields.some(item => item.path === field)) {
           selectProperty('publish');
           update({ addressError: { name: field, message }, articleTab: 'properties' });
         } else {
@@ -2180,17 +2204,14 @@ export default function DocumentEditor(props: Props) {
     let after = t('按文件位置生成');
     if (value && field === 'slug') {
       const bundle = articleBundle(runtime.path, snapshot.baseline.path);
-      if (!bundle || !validArticleSlug(value)) return t('请输入单个有效的网址标识，例如 first-song');
+      if (!bundle || !validArticleSlug(value)) return t(invalidSlug);
       // Only the default-language article owns the editable slug.
       const language = snapshot.documentLanguage;
       after = canonicalPath(localizedArticlePath(bundle.year, value, language, language));
     } else if (value) {
-      try {
-        after = canonicalPath(value);
-      } catch {
-        return t('公开路径无效，请检查内容的路径设置');
-      }
-      if (after === '/') return t('公开路径无效，请检查内容的路径设置');
+      const { publicPath } = publicRoute(value);
+      if (!publicPath || publicPath === '/') return t(invalidPublicPath);
+      after = publicPath;
     }
     if (after === before) return;
     return t('改址前 {before}，改址后 {after}。请手动保存，确认没有冲突后保留旧址跳转。', { before, after });
@@ -2262,6 +2283,9 @@ export default function DocumentEditor(props: Props) {
     }
     let hint = t(field.hint);
     if (path === 'extra.disable_comment' && commentHint) hint = t(commentHint);
+    const { documentLanguage, contentLanguages } = snapshot;
+    const previewAddress = (path === 'path' || path === 'slug') && snapshot.addressError?.name !== path &&
+      (value !== snapshot.baseline[path] || (isPage && !savedSitePath));
     const fixedChapter = newArticle && path === 'slug' && !!snapshot.articleCollection && !!snapshot.imageDocument;
     if (fixedChapter) {
       hint = t('文稿目录中还有配图。更改系列或章节标识前，请先移除这些图片的引用。');
@@ -2290,21 +2314,34 @@ export default function DocumentEditor(props: Props) {
       }
     } else if (article && path === 'path') {
       hint = t('留空时沿用文件所在路径。');
-    } else if (isPage && path === 'path' && snapshot.contentLanguages) {
-      const link = pageLink(runtime.path, snapshot.values, snapshot.contentLanguages);
-      if (link.publicPath) hint = t(value ? '预计公开路径 {path}' : '留空时的公开路径 {path}', { path: link.publicPath });
-      if (link.linkWarning) hint = t(link.linkWarning);
     }
 
-    if (savedArticlePath && (path === 'path' || path === 'slug') && value !== snapshot.baseline[path]) {
-      hint = articleAddressHint(path, String(value || ''), savedArticlePath) ?? hint;
+    const suffixWarning = previewAddress && path === 'path' && pathSuffixWarning(value);
+    if (suffixWarning) {
+      hint = t(suffixWarning);
+    } else if (article && savedSitePath && previewAddress) {
+      hint = articleAddressHint(path, String(value || ''), savedSitePath) ?? hint;
+    } else if (isPage && path === 'path' && contentLanguages && previewAddress) {
+      const link = pageLink(runtime.path, snapshot.values, contentLanguages);
+      if (link.linkWarning) {
+        hint = t(link.linkWarning);
+      } else if (link.publicPath && link.publicPath !== savedSitePath) {
+        hint = t(value ? '预计公开路径 {path}' : '留空时的公开路径 {path}', { path: link.publicPath });
+        if (savedSitePath && savedSitePath !== '/' && link.publicPath !== '/') {
+          hint += ' ' + t('手动保存后，原网址将跳转到新地址。');
+        }
+      }
     }
+
     const collection = runtime.path.startsWith('content/collections/');
-    if ((isPage || collection) && currentItem?.publicPath && (path === 'path' || path === 'slug') && value !== snapshot.baseline[path]) {
-      const explanation = t(collection
-        ? '改址会同时检查下级内容。手动保存后，受影响的原网址将跳转到新地址。'
-        : '手动保存后，原网址将跳转到新地址。');
+    if (collection && currentItem?.publicPath && previewAddress) {
+      const explanation = t('改址会同时检查下级内容。手动保存后，受影响的原网址将跳转到新地址。');
       hint = [hint, explanation].filter(Boolean).join(' ');
+    }
+    if (path === 'path' && documentLanguage && documentLanguage !== contentLanguages?.defaultLanguage) {
+      const prefix = '/' + documentLanguage + '/';
+      const reminder = t('自定义路径不会自动加上 {prefix}，如需保留请一并填写。', { prefix });
+      hint = [reminder, hint].filter(Boolean).join(' ');
     }
     if (currentItem?.aliases?.length && (path === 'path' || ((yearlyArticle || collection) && path === 'slug'))) {
       const redirects = t('已保留的旧址 {paths}', { paths: currentItem.aliases.map(aliasPath).join(t('、')) });
@@ -2525,33 +2562,43 @@ export default function DocumentEditor(props: Props) {
   const revisionConflict = isRevisionConflict(snapshot.error);
   let articleAddress: string | undefined;
   const saved = snapshot.baseline;
-  const savedArticlePath = article && snapshot.revision
-    ? typeof saved.path === 'string' && saved.path
-      ? '/' + saved.path.replace(/^\/+|\/+$/g, '') + '/'
-      : currentItem?.publicPath
-    : undefined;
+  // The library may still show the previous URL after a save. Derive the page
+  // address from the written revision, even when an override was just cleared.
+  let savedSitePath: string | undefined;
+  if (snapshot.revision && (article || isPage)) {
+    if (typeof saved.path === 'string' && saved.path) {
+      savedSitePath = publicRoute(saved.path).publicPath;
+    } else if (isPage && snapshot.contentLanguages) {
+      savedSitePath = pageLink(runtime.path, saved, snapshot.contentLanguages).publicPath;
+    } else {
+      savedSitePath = currentItem?.publicPath;
+    }
+  }
   if (article && snapshot.revision && currentItem && !currentItem.parentDraft && !saved.draft && saved.render !== false) {
     const date = normalizedDate(String(saved.date || ''));
     if (!date || publicationDue(date, Date.now(), snapshot.siteTimeZone)) {
-      articleAddress = publicContentUrl(savedArticlePath, siteAddress);
+      articleAddress = publicContentUrl(savedSitePath, siteAddress);
     }
   }
   const siteLabel = siteAddress?.replace(/^https?:\/\//, '').replace(/\/$/, '') || t('当前站点');
   const title = String(snapshot.values.title || '').trim();
+  const bookmarks = useHeadingBookmarks(
+    snapshot.body, snapshot.mode === 'preview', savedSitePath, currentItem?.aliases, snapshot.headingAliases,
+  );
   const preview = snapshot.mode === 'preview'
-    ? markdownPreview(snapshot.body, destination() || props.path, {
+    ? markdownPreview(bookmarks?.markdown ?? snapshot.body, destination() || props.path, {
         items: snapshot.topicItems,
-        publicPath: savedArticlePath || currentItem?.publicPath,
+        publicPath: savedSitePath || currentItem?.publicPath,
         siteUrl: siteAddress,
         timeZone: snapshot.siteTimeZone,
       })
     : '';
-  const previewRef = useMarkdownPreview(preview);
+  const previewRef = useMarkdownPreview(preview, bookmarks?.markdown.hiddenAnchors);
   const previewBody = (
     <article ref={previewRef} className="markdown-preview" dangerouslySetInnerHTML={{ __html: preview }} />
   );
   const separateProgress = snapshot.operation && (props.embedded || snapshot.operation !== '正在保存…');
-  const receipt = snapshot.saveReceipt && !snapshot.message && !snapshot.publishing && (
+  const receipt = !editingPageSettings && snapshot.saveReceipt && !snapshot.message && !snapshot.publishing && (
     <Toast inline persistent severity={derived.dirty ? 'info' : 'success'}>{t(snapshot.saveReceipt)}</Toast>
   );
   const richEditorHeight = props.embedded ? 180 : 'auto';
@@ -2559,18 +2606,28 @@ export default function DocumentEditor(props: Props) {
     if (snapshot.busy) return;
     const previous = focusBeforeSave.current;
     focusBeforeSave.current = null;
+    if (snapshot.addressError) {
+      const field = editorPage.current?.querySelector<HTMLInputElement>(`input[name="${snapshot.addressError.name}"]`);
+      if (!field) return;
+      field.focus({ preventScroll: true });
+      if (previous?.control === field) field.scrollLeft = previous.scrollLeft;
+      field.scrollIntoView({ block: 'center' });
+      return;
+    }
     // The inert editor loses its active control while a status change is saved.
     // Leave focus alone if the writer has moved to another control or dialog.
-    if (previous?.isConnected && document.activeElement === document.body && !snapshot.addressError) {
-      previous.focus({ preventScroll: true });
+    if (!previous?.control.isConnected) return;
+    const { control, top, scrollLeft } = previous;
+    if (document.activeElement === document.body) control.focus({ preventScroll: true });
+    if (document.activeElement !== control || !(control instanceof HTMLInputElement)) return;
+    // Inert resets a long input's horizontal scroll. The saved URL above it
+    // can also gain or lose several lines while the editor is locked.
+    control.scrollLeft = scrollLeft;
+    if (snapshot.saveReceipt && document.querySelector('.mobile-tabbar:not([hidden])')) {
+      window.scrollBy({ top: control.getBoundingClientRect().top - top, behavior: 'instant' });
+      scrollInSection(control, 'nearest');
     }
-  }, [snapshot.busy, snapshot.addressError]);
-  useLayoutEffect(() => {
-    if (!snapshot.addressError || snapshot.busy) return;
-    const field = editorPage.current?.querySelector<HTMLInputElement>(`input[name="${snapshot.addressError.name}"]`);
-    field?.focus({ preventScroll: true });
-    field?.scrollIntoView({ block: 'center' });
-  }, [snapshot.addressError, snapshot.busy]);
+  }, [snapshot.busy, snapshot.addressError, snapshot.saveReceipt]);
   useLayoutEffect(() => {
     runtime.alive = true;
     void loadDocument();
@@ -2894,6 +2951,9 @@ export default function DocumentEditor(props: Props) {
           </div>
         </details>
       )}
+      {!editingPageSettings && (!isPage || pageDisplaysBody(String(snapshot.values.layout || ''))) && (
+        <HeadingBookmarks bookmarks={bookmarks} />
+      )}
       {editorHint ? (
         <p className="editor-hint">
           <Icon name="info" size={16} />
@@ -3170,9 +3230,9 @@ export default function DocumentEditor(props: Props) {
               <span className="publication-state">{publicationState()}</span>
               {pendingTopic && <StatusBadge status="话题待确认" />}
             </div>
-            {savedArticlePath && (
-              <p className="small muted saved-article-path">
-                {t('已保存的站内路径')} <code>{savedArticlePath}</code>
+            {savedSitePath && (
+              <p className="small muted saved-site-path">
+                {t('已保存的站内路径')} <code>{savedSitePath}</code>
               </p>
             )}
             {articleAddress && <ArticlePromotion address={articleAddress} language={snapshot.documentLanguage} />}

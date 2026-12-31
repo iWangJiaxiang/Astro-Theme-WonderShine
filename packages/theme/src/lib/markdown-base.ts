@@ -121,5 +121,15 @@ export function assignMarkdownHeadings(tokens: Token[], legacyIds = new Map<stri
       if (target && !usedIds.has(fragment)) link.attrSet('href', '#' + encodeURIComponent(target));
     }
   }
-  return { headings, usedIds };
+  // An explicit anchor wins. When two headings request the same hidden anchor,
+  // the first heading in reading order owns it.
+  const hiddenAnchors = new Map<string, string>();
+  if (legacyIds.size) {
+    for (const { id } of headings) {
+      for (const legacy of legacyIds.get(id) ?? []) {
+        if (!usedIds.has(legacy) && !hiddenAnchors.has(legacy)) hiddenAnchors.set(legacy, id);
+      }
+    }
+  }
+  return { headings, usedIds, hiddenAnchors };
 }

@@ -70,6 +70,7 @@ type Props = {
   group: string;
   onNavigate?(group: string, field?: string): void;
   focusField?: React.RefObject<string>;
+  focusAfterSwitch?: React.RefObject<'language' | 'group' | null>;
   onBackAction?(action: PageBackAction | null): void;
   embedded?: boolean;
   contentDirty?: boolean;
@@ -84,7 +85,7 @@ type Props = {
   onDirty?(value: boolean): void;
   onExit?(): void;
   onSaved?(): void;
-  onChangeLanguage?(language: string, mode: SaveMode): void;
+  onChangeLanguage?(language: string, mode: SaveMode, receipt?: Message): void;
   onDefaultLanguageChanged?(): void;
 };
 const themeFields = ['extra.theme.channel', 'extra.theme.pinned', 'extra.theme.version'];
@@ -189,6 +190,7 @@ export default function SettingsView(props: Props) {
     busy: false,
     error: '' as Message,
     message: '' as Message,
+    saved: false,
     themeCheck: null as ThemeUpdateCheck | null,
     themeOperation: null as 'check' | 'apply' | null,
     dependencyHint: '',
@@ -215,17 +217,24 @@ export default function SettingsView(props: Props) {
     pendingLanguage: '',
   }));
   const live = useRef(snapshot);
+  // A floating receipt outlives the hidden settings pane unless we clear it on tab changes.
+  useLayoutEffect(() => {
+    if (props.embedded && pageActionHost === null && snapshot.message) update({ message: '' });
+  }, [props.embedded, pageActionHost, snapshot.message]);
   const editPosition = useRef<{ field: HTMLElement; top: number } | null>(null);
-  // Inheritance notices, validation and the sharing preview can change height above an input.
   useLayoutEffect(() => {
     const position = editPosition.current;
+    if (!position) return;
     editPosition.current = null;
-    if (!position || document.activeElement !== position.field) return;
-    const shift = position.field.getBoundingClientRect().top - position.top;
-    if (Math.abs(shift) >= 1) window.scrollBy({ top: shift, behavior: 'instant' });
-  }, [snapshot.values]);
+    // Measure after onDirty also updates the parent editor's language hint.
+    queueMicrotask(() => {
+      if (document.activeElement !== position.field) return;
+      const shift = position.field.getBoundingClientRect().top - position.top;
+      if (Math.abs(shift) >= 1) window.scrollBy({ top: shift, behavior: 'instant' });
+    });
+  }, [snapshot.values, snapshot.busy]);
   function update(patch: Partial<typeof snapshot>) {
-    if (patch.values && live.current.ready) {
+    if (live.current.ready && (patch.values || patch.busy !== undefined)) {
       const field = document.activeElement;
       if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
           field.closest('.settings-page') && !field.closest('dialog')) {
@@ -237,6 +246,7 @@ export default function SettingsView(props: Props) {
       ...patch,
     };
     if (patch.values && !patch.message && !next.busy && !next.branchPending) next.message = '';
+    if (patch.values || patch.busy || !next.message) next.saved = false;
     live.current = next;
     setSnapshot(next);
   }
@@ -384,16 +394,48 @@ export default function SettingsView(props: Props) {
   }
   const promotionForm = useRef<{ reportValidity(): boolean }>(null);
   const settingsHeading = useRef<HTMLDivElement>(null);
+  const settingsCard = useRef<HTMLDivElement>(null);
+  const buttonBeforeSave = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (snapshot.busy) return;
+    const button = buttonBeforeSave.current;
+    buttonBeforeSave.current = null;
+    if (button?.isConnected && !button.disabled && document.activeElement === document.body) {
+      button.focus({ preventScroll: true });
+    }
+  }, [snapshot.busy]);
+  const retryButton = useRef<HTMLButtonElement>(null);
   const reviewHeading = useRef<HTMLElement>(null);
   const focusAfterReload = useRef(false);
   useLayoutEffect(() => {
-    if (!focusAfterReload.current || !snapshot.ready) return;
+    const switched = props.focusAfterSwitch?.current;
+    if (!switched && !focusAfterReload.current) return;
+    if (!snapshot.ready) {
+      if (document.activeElement === document.body) retryButton.current?.focus();
+      return;
+    }
+    if (props.focusAfterSwitch) props.focusAfterSwitch.current = null;
     focusAfterReload.current = false;
     if (document.activeElement !== document.body) return;
-    const target = reviewHeading.current ?? settingsHeading.current;
+    const heading = settingsHeading.current;
+    const currentSection = '.section-nav button[aria-current="true"]';
+    let target: HTMLElement | null = reviewHeading.current ?? heading;
+    if (switched === 'language') {
+      target = heading?.querySelector<HTMLElement>(
+        '.settings-languages button[aria-pressed="true"], .settings-languages select',
+      ) ?? heading;
+    } else if (switched === 'group') {
+      target = heading?.querySelector<HTMLElement>(currentSection) ?? heading;
+    } else if (!reviewHeading.current) {
+      // Embedded settings can have a hidden heading and group tabs outside the form.
+      const group = heading?.closest('.template-settings-layout') ?? heading;
+      target = settingsCard.current?.querySelector<HTMLElement>(currentSection)
+        ?? group?.querySelector<HTMLElement>(currentSection)
+        ?? settingsCard.current;
+    }
     target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: 'nearest' });
-  }, [snapshot.ready]);
+    target?.scrollIntoView({ block: switched || reviewHeading.current ? 'nearest' : 'center' });
+  }, [snapshot.ready, snapshot.error, props.focusAfterSwitch]);
   const [selectedSection, selectSection] = usePageSection('settings:' + initialGroup);
   const isGeo = initialGroup === 'geo';
   const recommendationLanguage = initialGroup === 'recommendations' || isGeo
@@ -474,6 +516,7 @@ export default function SettingsView(props: Props) {
           )}
           {isGeoList && (
             <SwitchField name={field.path} label={t('单独选择 AI 索引推荐')}
+              disabled={!!derived.localization && snapshot.busy}
               hint={Array.isArray(value)
                 ? t('独立排序，不影响首页。留空只列最新内容。')
                 : canResumePicks ? t('沿用首页手选列表。保存前重新打开此开关可继续编辑刚才的排序。') : t('沿用首页手选列表。')}
@@ -486,7 +529,7 @@ export default function SettingsView(props: Props) {
           {hasSavedList && (reset || value === 'home') && (
             <div role="status" className="small notice row">
               {t('保存后会替换原来的 {count} 项独立推荐及顺序。', { count: saved.length })}
-              <Action tone="quiet" onClick={() => {
+              <Action tone="quiet" disabled={!!derived.localization && snapshot.busy} onClick={() => {
                 if (reset) toggleOverride(field.path);
                 change(structuredClone(saved));
               }}>{t('恢复上次保存的名单和顺序')}</Action>
@@ -1384,6 +1427,11 @@ export default function SettingsView(props: Props) {
       operation.authentication === authenticationEpoch.value &&
       runtime.activeSave === operation;
     runtime.activeSave = operation;
+    // Inheritance controls and switches can lose focus when temporarily disabled.
+    const active = document.activeElement;
+    if (active instanceof HTMLButtonElement && settingsCard.current?.contains(active)) {
+      buttonBeforeSave.current = active;
+    }
     update({
       busy: true,
       error: '',
@@ -1458,6 +1506,7 @@ export default function SettingsView(props: Props) {
       update({
         branchPending: result.branchPending === true,
         savedBranch: result.branch || '',
+        saved: !result.branchPending && !derived.dirty,
         message: result.branchPending ? '' : derived.dirty ? '上次修改已写入，当前更改仍待保存。' : result.message,
       });
       if (result.branchPending) update({ error: result.message });
@@ -1842,7 +1891,8 @@ export default function SettingsView(props: Props) {
     } catch {
       // A disabled storage backend has no restorable draft.
     }
-    if (canInteract()) props.onChangeLanguage?.(target, live.current.saveMode);
+    const receipt = saveFirst ? live.current.message : undefined;
+    if (canInteract()) props.onChangeLanguage?.(target, live.current.saveMode, receipt);
   }
   function switchDialog() {
     if (!live.current.pendingLanguage) return null;
@@ -1915,6 +1965,7 @@ export default function SettingsView(props: Props) {
           type="button"
           className="text-button"
           aria-label={t(field.label) + ' ' + action}
+          disabled={snapshot.busy}
           onClick={() => toggleOverride(field.path)}
         >
           {action}
@@ -1929,6 +1980,7 @@ export default function SettingsView(props: Props) {
     !headerBack && <PageBackButton label={t('工作台')} className="settings-exit" onClick={exit} />;
   const Heading = props.singleGroup ? 'h2' : props.embedded ? 'h3' : 'h1';
   const settingsPending = derived.dirty || snapshot.branchPending || snapshot.unknownSaveObligation;
+  const showInTitle = !props.embedded && !snapshot.busy && (settingsPending || snapshot.saved);
   let saveStatus: StatusLabel = props.embedded ? '设置已保存' : '已保存';
   if (snapshot.busy && !snapshot.themeOperation) {
     saveStatus = '正在保存…';
@@ -1982,6 +2034,7 @@ export default function SettingsView(props: Props) {
               <div className="row settings-save-actions">
                 <span
                   role="status"
+                  data-show-in-title={showInTitle || undefined}
                   className={classes('settings-state', {
                     pending: props.contentDirty || settingsPending,
                   })}
@@ -2092,7 +2145,13 @@ export default function SettingsView(props: Props) {
               <Action tone="quiet" onClick={() => setReviewChanges(undefined)}>{t('关闭副本')}</Action>
             </section>
           )}
-          <div className="card settings-card" inert={!!derived.localization && snapshot.busy}>
+          <div
+            className="card settings-card"
+            ref={settingsCard}
+            tabIndex={-1}
+            role="group"
+            aria-label={t(props.groupLabel || snapshot.settings.title)}
+          >
             {initialGroup === 'site' && derived.localization && (
               <p className="settings-language-hint muted small">
                 {t('站点地址、时区等全站设置请在默认语言中编辑。')}
@@ -2313,6 +2372,7 @@ export default function SettingsView(props: Props) {
         <ErrorNotice source="SettingsView" message={snapshot.error}>
           {' '}
           <button
+            ref={retryButton}
             onClick={() => {
               reload();
             }}

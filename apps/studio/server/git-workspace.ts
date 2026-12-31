@@ -338,6 +338,7 @@ export class GitWorkspaceRepository implements Repository {
     });
   }
   read(path: string) { return this.run(() => this.local.read(path)); }
+  readHeadingAliases() { return this.run(() => this.local.readHeadingAliases()); }
   list() { return this.run(() => this.local.list()); }
   listForSummary() { return this.run(() => this.local.listForSummary()); }
   listContentForValidation() { return this.run(() => this.local.listContentForValidation()); }

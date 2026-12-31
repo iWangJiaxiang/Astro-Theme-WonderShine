@@ -4,7 +4,7 @@ import { useSelectionMotion } from './useSelectionMotion';
 
 export function scrollInSection(target: HTMLElement, block: 'start' | 'nearest') {
   // The page already reserves the header. Section tabs can wrap to two rows.
-  const container = target.closest('.template-settings-layout') ?? target.closest('.guide-page, .settings-page');
+  const container = target.closest('.template-settings-layout, .editor-aside') ?? target.closest('.guide-page, .settings-page');
   const navigation = container?.querySelector<HTMLElement>('.section-nav');
   if (navigation && getComputedStyle(navigation).position === 'sticky') {
     const previousMargin = target.style.scrollMarginTop;

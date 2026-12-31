@@ -31,18 +31,27 @@ export function movedHeadingIds(site: Site, route: Route): string | undefined {
     }
   }
   collect(route.document.toc);
+  const conflicts = headingRedirects(aliases, headings, site.config.headingAliases[route.path]);
+  return conflicts.size ? JSON.stringify([...conflicts]) : undefined;
+}
+
+export function headingRedirects(
+  aliases: Map<string, Set<string>>,
+  headings: ReadonlySet<string>,
+  pathAliases?: Record<string, string>,
+) {
   const conflicts = new Map<string, string>();
   for (const [current, oldIds] of aliases) {
     if (!headings.has(current)) continue;
     for (const legacy of oldIds) {
       if (legacy === current || !headings.has(legacy)) continue;
       // Prefer the mapping for the requested path when two old paths disagree.
-      if (!conflicts.has(legacy) || site.config.headingAliases[route.path]?.[current] === legacy) {
+      if (!conflicts.has(legacy) || pathAliases?.[current] === legacy) {
         conflicts.set(legacy, current);
       }
     }
   }
-  return conflicts.size ? JSON.stringify([...conflicts]) : undefined;
+  return conflicts;
 }
 
 // A meta refresh loses the incoming bookmark. Ordinary aliases point to local

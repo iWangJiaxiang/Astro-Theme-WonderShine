@@ -428,7 +428,27 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   .topbar .settings-save-actions .save-button-main[data-compact-label] .save-label { display: none; }
   .topbar .settings-save-actions .save-button-main[data-compact-label]::after { content: attr(data-compact-label); }
 }
+.topbar-unsaved, .topbar-saved {
+  display: none;
+  margin-top: 2px;
+  font-size: .75rem;
+  color: var(--studio-warning-text);
+}
+.topbar-saved { color: var(--studio-muted); }
+@media (max-width: 1024px) {
+  /* Keep the live badge for announcements and reserve a line only while reporting a change. */
+  .topbar:has(.settings-state[data-show-in-title]) .topbar-title {
+    display: block;
+    white-space: nowrap;
+  }
+  .topbar:has(.settings-state[data-show-in-title].pending) .topbar-unsaved,
+  .topbar:has(.settings-state[data-show-in-title]:not(.pending)) .topbar-saved { display: block; }
+}
 @media (max-width: 389px) {
+  /* The save button is icon-only here. Its live status still handles announcements. */
+  .topbar:has(.studio-save-bar[data-active]:not([data-busy])) .topbar-unsaved {
+    display: block;
+  }
   .topbar .page-actions .save-api { max-width: 92px; }
   .topbar .page-actions .save-mode-label { display: none; }
   .topbar .page-actions .save-button-main { width: var(--bar-target); padding: 0; }

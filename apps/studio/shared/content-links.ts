@@ -4,7 +4,7 @@ import { canonicalNativeThreadRoute } from './thread-routes.js';
 import { collectionDirectorySegments, type CollectionSections } from '../../../packages/theme/src/lib/collection-paths.js';
 import { asciiSlug, canonicalPath, safePathSegment, stripDatePrefix } from '../../../packages/theme/src/lib/content-paths.js';
 
-function publicRoute(path: string) {
+export function publicRoute(path: string) {
   try {
     return { publicPath: canonicalPath(path) };
   } catch {
