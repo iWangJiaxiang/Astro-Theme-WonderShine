@@ -1,4 +1,5 @@
 import type React from 'react';
+import type { EditorDraft } from './thread-session';
 import { t } from './i18n';
 
 // Radix moves DOM focus on mouse movement, even after keyboard navigation.
@@ -64,9 +65,7 @@ export interface EditorHandle {
   hasBrowserBackup?(): boolean;
   forget(path?: string): void;
   isBusy(): boolean;
-  draft(): {
-    initial: Record<string, import('../shared/types').Json>;
-    initialBody: string;
-  };
+  draft(): EditorDraft | undefined;
+  correctDate?(): boolean;
   open(path: string, initial?: Record<string, import('../shared/types').Json>, initialBody?: string): void;
 }

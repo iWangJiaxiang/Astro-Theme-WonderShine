@@ -66,7 +66,7 @@ import { fieldValidation } from '../form-context';
 import { canAutosave, readAutosavePreference, writeAutosavePreference } from '../autosave';
 import { articleFilePath, contentLabel, newArticleDirectory, topicOptions, type ContentLanguages } from '../content-model';
 import { languageName, locale, t, translateOptions, type Message } from '../i18n';
-import { composerLoadingLayout, richEditorBody, unsavedThreadChanged } from '../thread-session';
+import { composerLoadingLayout, richEditorBody, unsavedThreadChanged, type ThreadTransfer } from '../thread-session';
 import DraftRecovery from './DraftRecovery';
 import { classes } from '../ui';
 import { useCallback, useContext, useId, useLayoutEffect, useEffect, useMemo, useState, useRef, useImperativeHandle, Fragment } from 'react';
@@ -144,6 +144,8 @@ type Props = {
   initialLanguages?: ContentLanguages;
   initial?: Record<string, Json>;
   initialBody?: string;
+  threadTransfer?: ThreadTransfer;
+  onThreadBackedUp?(): void;
   embedded?: boolean;
   focusOnLoad?: boolean;
   ref?: React.Ref<unknown>;
@@ -170,6 +172,8 @@ export default function DocumentEditor(props: Props) {
     autosaveTimer: undefined as ReturnType<typeof setInterval> | undefined,
     forgotten: false,
     lastDraft: '',
+    previousBackup: props.threadTransfer?.backup,
+    pendingThreadSnapshot: props.embedded && props.initialBody !== undefined,
     recoverySource: null as string | null,
     restoredVersion: 0,
     lastImageDocument: '',
@@ -192,9 +196,7 @@ export default function DocumentEditor(props: Props) {
           serialized: string;
         }
       | undefined,
-    previewSelection: undefined as
-      | Pick<HTMLTextAreaElement, 'selectionStart' | 'selectionEnd' | 'selectionDirection' | 'scrollTop'>
-      | undefined,
+    previewSelection: props.threadTransfer?.selection,
   }).current;
   const [snapshot, setSnapshot] = useState(() => ({
     body: '',
@@ -264,7 +266,7 @@ export default function DocumentEditor(props: Props) {
     pageTab: (restoreSettings ? 'settings' : 'content') as 'content' | 'settings',
     settingsOpened: restoreSettings,
     settingsDirty: false,
-    newTerms: {} as Record<string, string[]>,
+    newTerms: props.threadTransfer?.newTerms ?? ({} as Record<string, string[]>),
     pristineValues: '{}',
     backupCurrent: false,
     incompleteDate: false,
@@ -1070,6 +1072,10 @@ export default function DocumentEditor(props: Props) {
         localStorage.setItem(storageKey(), draft);
         runtime.lastDraft = draft;
         if (!stored) notifyDraftPathsChanged();
+        // Retire the exact source only after the destination has accepted the draft.
+        const previous = runtime.previousBackup;
+        if (previous && previous.key !== storageKey()) removeDraftBackup(previous.key, previous.stored);
+        runtime.previousBackup = undefined;
         update({
           backupCurrent: true,
           message: live.current.message === '浏览器草稿备份不可用，请及时保存或下载。' ? '' : live.current.message,
@@ -1129,7 +1135,7 @@ export default function DocumentEditor(props: Props) {
     else void loadChoices();
     if (!runtime.alive) return;
     try {
-      update({ dateEdits: 0 });
+      update({ dateEdits: props.threadTransfer?.dateEdits ?? 0 });
       if (props.initial) {
         update({
           body: props.initialBody || '',
@@ -1214,7 +1220,14 @@ export default function DocumentEditor(props: Props) {
             localStorage.removeItem(legacyKey);
           }
         }
-        showBackup(localStorage.getItem(storageKey()));
+        const stored = localStorage.getItem(storageKey());
+        const previous = runtime.previousBackup;
+        if (previous && previous.key === storageKey() && previous.stored === stored) {
+          // Returning from a blocked destination. The carried text may have changed.
+          runtime.lastDraft = stored;
+        } else {
+          showBackup(stored);
+        }
       } catch {
         /* Storage can be disabled. */
       }
@@ -1223,6 +1236,7 @@ export default function DocumentEditor(props: Props) {
     } finally {
       // Publish the result together so a successful read never renders the error branch.
       update({ loading: false, ready: !live.current.error });
+      if (runtime.alive && props.threadTransfer) backup.flush();
     }
   }
   // Confirmation must apply to the exact backup the user saw when opening it.
@@ -1234,7 +1248,8 @@ export default function DocumentEditor(props: Props) {
       return;
     }
     const state = live.current;
-    const changed = state.body !== (props.initial ? props.initialBody ?? '' : state.originalBody)
+    const changed = (props.threadTransfer && derived.dirty)
+      || state.body !== (props.initial ? props.initialBody ?? '' : state.originalBody)
       || JSON.stringify(state.values) !== state.pristineValues
       || state.incompleteDate || (!state.revision && state.dateEdits > 0) || state.articleCollection;
     if (!confirmed && changed) {
@@ -1261,6 +1276,7 @@ export default function DocumentEditor(props: Props) {
         }
       }
       runtime.lastDraft = stored || '';
+      runtime.previousBackup = undefined;
       runtime.recoverySource = null;
       // Start a fresh undo history. Earlier offsets belong to a different body.
       runtime.restoredVersion++;
@@ -1348,6 +1364,9 @@ export default function DocumentEditor(props: Props) {
   useLayoutEffect(() => {
     if (!snapshot.ready || !runtime.focusOnLoad) return;
     runtime.focusOnLoad = false;
+    if (snapshot.recovery && document.activeElement === document.body) {
+      editorPage.current?.querySelector<HTMLButtonElement>('.draft-actions button:enabled')?.focus();
+    }
     focusWritingControl();
   }, [snapshot.ready]);
   const [richSync] = useState(() =>
@@ -1545,16 +1564,29 @@ export default function DocumentEditor(props: Props) {
       keepBrowserDraft: canKeepBrowserDraft ? () => finishLocalDraft(false) : undefined,
       correctDate: snapshot.incompleteDate ? checkDateInputs : undefined,
       draft: () => {
+        if (!live.current.ready) return;
         flush();
         return {
           initial: JSON.parse(JSON.stringify(live.current.values)) as Record<string, Json>,
           initialBody: live.current.body,
+          transfer: {
+            backup: runtime.lastDraft ? { key: storageKey(), stored: runtime.lastDraft } : runtime.previousBackup,
+            selection: sourceSelection(),
+            newTerms: live.current.newTerms,
+            dateEdits: live.current.dateEdits,
+          },
         };
       },
     }),
     [editorId, snapshot.choicesLoading, snapshot.loading, snapshot.incompleteDate, working, props.initial,
       derived.canPublishThread, canKeepBrowserDraft, newArticle, snapshot.revision, snapshot.branchPending, snapshot.recovery],
   );
+  function sourceSelection() {
+    const field = sourceElement.current;
+    if (!field) return runtime.previewSelection;
+    const { selectionStart, selectionEnd, selectionDirection, scrollTop } = field;
+    return { selectionStart, selectionEnd, selectionDirection, scrollTop };
+  }
   function attachSource(field: HTMLTextAreaElement | null) {
     sourceElement.current = field;
     if (field && runtime.previewSelection) {
@@ -1566,13 +1598,7 @@ export default function DocumentEditor(props: Props) {
   }
   async function changeMode(next: WritingMode) {
     if (next === 'preview' && live.current.mode === 'source' && sourceElement.current) {
-      const { selectionStart, selectionEnd, selectionDirection, scrollTop } = sourceElement.current;
-      runtime.previewSelection = {
-        selectionStart,
-        selectionEnd,
-        selectionDirection,
-        scrollTop,
-      };
+      runtime.previewSelection = sourceSelection();
     }
     if (next === 'rich') runtime.previewSelection = undefined;
     destroyEditor();
@@ -2786,6 +2812,11 @@ export default function DocumentEditor(props: Props) {
       props.onDirty?.(false);
     };
   }, []);
+  useLayoutEffect(() => {
+    if (!snapshot.backupCurrent || !runtime.pendingThreadSnapshot) return;
+    runtime.pendingThreadSnapshot = false;
+    props.onThreadBackedUp?.();
+  }, [snapshot.backupCurrent]);
   return live.current.loading ? (
     <LoadingState
       label="正在载入文稿…"

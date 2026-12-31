@@ -18,6 +18,7 @@ import {
   retainThreadDraft,
   retargetThreadDraft,
   type ThreadDraft as Draft,
+  type ThreadTransfer,
 } from '../thread-session';
 import type { EditorHandle } from '../ui';
 import { useState, useEffect, useRef, useImperativeHandle, type Ref } from 'react';
@@ -37,6 +38,7 @@ export default function ThreadComposer(props: Props) {
   const { prompt, confirmLeave, showPrompt } = useStudioPrompt();
   const [languages, setLanguages] = useState<ContentLanguages>();
   const [document, setDocument] = useState<Draft>();
+  const [transfer, setTransfer] = useState<ThreadTransfer>();
   const [draftToFocus, setDraftToFocus] = useState<Draft>();
   const [working, setWorking] = useState(false);
   const [published, setPublished] = useState(false);
@@ -90,14 +92,15 @@ export default function ThreadComposer(props: Props) {
       /* The current editor backup remains available. */
     }
   }
-  function keepUnsaved() {
+  function backupKey(path: string) {
+    return `studio-draft:${threadOwner}:${path}`;
+  }
+  function keepUnsaved(source: 'editor' | 'backup' = 'editor') {
     if (!document?.initial) return;
-    let snapshot = dirty.current ? editor.current?.draft() : undefined;
+    let snapshot = dirty.current && source === 'editor' ? editor.current?.draft() : undefined;
     if (!snapshot)
       try {
-        const backup = JSON.parse(
-          localStorage.getItem(`studio-draft:${threadOwner}:${document.path}`) || 'null',
-        );
+        const backup = JSON.parse(localStorage.getItem(backupKey(document.path)) || 'null');
         if (backup?.values && typeof backup.body === 'string')
           snapshot = {
             initial: backup.values,
@@ -110,12 +113,15 @@ export default function ThreadComposer(props: Props) {
       rememberDrafts(
         retainThreadDraft(recoverable.current, {
           path: document.path,
-          ...snapshot,
+          initial: snapshot.initial,
+          initialBody: snapshot.initialBody,
         }),
       );
     }
   }
-  function remember(next: Draft | undefined) {
+  function remember(next: Draft | undefined, handoff?: ThreadTransfer) {
+    // Only a live language change can carry ownership of a backup across editors.
+    setTransfer(handoff);
     activeDraft.current = next;
     setDocument(next);
     if (!next) return;
@@ -123,6 +129,27 @@ export default function ThreadComposer(props: Props) {
       localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
       /* Editor still offers draft download. */
+    }
+  }
+  function backedUp() {
+    if (!document || document.initialBody === undefined || activeDraft.current !== document || !languages) return;
+    try {
+      // Reopen with the usual recovery choice, not a stale second copy marked as edited.
+      const id = document.initial?.['extra.id'];
+      if (typeof id === 'string' && localStorage.getItem(storageKey) === JSON.stringify(document)) {
+        const pointer = newThread(firstLanguage, languages.defaultLanguage, id);
+        if (pointer.path === document.path) localStorage.setItem(storageKey, JSON.stringify(pointer));
+      }
+      const previous = transfer?.backup;
+      if (previous && !localStorage.getItem(previous.key)) {
+        const remaining = recoverable.current.filter(item => backupKey(item.path) !== previous.key);
+        if (remaining.length !== recoverable.current.length &&
+            localStorage.getItem(draftsKey) === JSON.stringify(recoverable.current)) {
+          rememberDrafts(remaining);
+        }
+      }
+    } catch {
+      /* The editor still owns the confirmed backup. */
     }
   }
   function changed(value: boolean) {
@@ -157,11 +184,13 @@ export default function ThreadComposer(props: Props) {
     keepUnsaved();
     if (languages)
       setLanguage(translationLocation(path, languages.defaultLanguage, languages).sourceLanguage);
-    remember({
+    const next = {
       path,
       initial,
       initialBody,
-    });
+    };
+    remember(next);
+    if (initial) setDraftToFocus(next);
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     host.current?.scrollIntoView({
       behavior: 'smooth',
@@ -178,19 +207,16 @@ export default function ThreadComposer(props: Props) {
     });
   }
   function changeFirstLanguage(language: string) {
-    setLanguage(language);
     if (!languages || !document?.initial) return;
-    if (!dirty.current) keepUnsaved();
+    if (editor.current?.correctDate && !editor.current.correctDate()) return;
     const snapshot = editor.current?.draft();
+    if (!snapshot) return;
+    setLanguage(language);
+    // A pending recovery belongs to this language, not to the text being moved.
+    if (snapshot.transfer?.backup?.key !== backupKey(document.path)) keepUnsaved('backup');
     const path = translationLocation(document.path, language, languages).path;
-    remember(
-      snapshot
-        ? retargetThreadDraft(path, snapshot, dirty.current)
-        : {
-            ...document,
-            path,
-          },
-    );
+    const next = retargetThreadDraft(path, snapshot, dirty.current);
+    remember(next, snapshot.transfer);
   }
   function saved(path: string) {
     rememberDrafts(recoverable.current.filter((item) => item.path !== path));
@@ -201,23 +227,27 @@ export default function ThreadComposer(props: Props) {
     }
     props.onSaved?.(path);
   }
-  function forget(path: string, options?: { focusReplacement: boolean }) {
+  function forget(path: string, reason?: 'discard') {
     rememberDrafts(recoverable.current.filter((item) => item.path !== path));
-    try {
-      removeDraftBackup(`studio-draft:${threadOwner}:${path}`);
-    } catch {
-      /* Optional storage. */
+    if (reason !== 'discard') {
+      try {
+        removeDraftBackup(backupKey(path));
+      } catch {
+        /* Optional storage. */
+      }
     }
     if (document?.path !== path) return;
     setWorking(false);
     // Suppress the old editor's unmount flush before replacing its session pointer.
     editor.current?.forget();
+    // Discarding current edits must leave a different browser backup recoverable.
+    if (reason === 'discard') keepUnsaved('backup');
     changed(false);
     const replacement = languages
       ? newThread(firstLanguage || languages.defaultLanguage, languages.defaultLanguage)
       : undefined;
     remember(replacement);
-    if (options?.focusReplacement) setDraftToFocus(replacement);
+    if (reason === 'discard') setDraftToFocus(replacement);
     if (!activeDraft.current)
       try {
         localStorage.removeItem(storageKey);
@@ -261,7 +291,7 @@ export default function ThreadComposer(props: Props) {
           // A draft may have been published from the full editor. Keep unfinished local edits recoverable.
           let hasBackup = true;
           try {
-            hasBackup = !!localStorage.getItem(`studio-draft:${threadOwner}:${stored.path}`) ||
+            hasBackup = !!localStorage.getItem(backupKey(stored.path)) ||
               (await draftPhotos(JSON.stringify([threadOwner, stored.path]))).length > 0;
           } catch { /* Preserve recovery access if browser storage is unavailable. */ }
           if (!alive.current || activeDraft.current) return;
@@ -422,6 +452,8 @@ export default function ThreadComposer(props: Props) {
           path={document.path}
           initial={document.initial}
           initialBody={document.initialBody}
+          threadTransfer={transfer}
+          onThreadBackedUp={backedUp}
           embedded
           focusOnLoad={document === draftToFocus}
           onWorking={($event) => {
@@ -441,7 +473,7 @@ export default function ThreadComposer(props: Props) {
                 void draftPhotos(JSON.stringify([threadOwner, path]), [])
                   .then(() => {
                     if (!alive.current || activeDraft.current !== document) return;
-                    forget(path, { focusReplacement: true });
+                    forget(path, 'discard');
                   })
                   .catch(reason => setError(errorMessage(reason)));
               },
