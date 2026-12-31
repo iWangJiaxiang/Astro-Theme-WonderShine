@@ -666,8 +666,9 @@ try {
   await page.type(threadInput, localThread);
   await page.click('.thread-composer .studio-save-bar[data-active] .save-button-main');
   const expectThreadStatus = async status => {
-    await page.waitForFunction((text, expected) => [...document.querySelectorAll('.content-row')].some(row =>
-      row.textContent.includes(text) && row.querySelector('.badge')?.textContent === expected), {}, localThread, status);
+    await page.waitForFunction((text, expected) => [...document.querySelectorAll('.thread-library .library-row')].some(row =>
+      row.querySelector('.content-row')?.textContent.includes(text) &&
+      row.querySelector('.library-item-actions .badge')?.textContent === expected), {}, localThread, status);
   };
   await expectThreadStatus('草稿');
   await page.locator('.thread-composer .composer-more[aria-expanded=false]').click();

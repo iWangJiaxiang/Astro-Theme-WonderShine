@@ -90,6 +90,8 @@ class InstallResult : BroadcastReceiver() {
 @TauriPlugin
 class StudioUpdatePlugin(private val host: Activity) : Plugin(host) {
     override fun load(webView: WebView) {
+        // Keep virtual form controls discoverable when excluding the WebView from autofill.
+        webView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         }

@@ -362,11 +362,11 @@ export function WorkspacePanel({
     </Dialog>;
   }
   return <section className="settings-page workspace-panel">
-    {mergeDialog}
     <div className="page-heading">
       <div><h1 ref={workspaceHeading} tabIndex={-1}>{t('工作区同步')}</h1></div>
       <NavigationRefresh label="刷新状态" busy={busy} blocked={!!pending || !status} onRefresh={() => action('refresh')} />
     </div>
+    {mergeDialog}
     {status && failure}
     {status && !pending && operationNotice}
     {!pending && busy && (status ? progress : <LoadingState label={stage} layout="workspace" />)}
