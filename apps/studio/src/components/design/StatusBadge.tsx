@@ -94,6 +94,7 @@ function StatusHint({ label, children }: { label: string; children: ReactNode })
         </IconButton>
       </Popover.Trigger>
       <Popover.Content size="1" side="top" align="center" aria-label={label}
+        maxWidth="min(480px, var(--radix-popover-content-available-width, calc(100vw - 20px)))"
         onOpenAutoFocus={event => event.preventDefault()}
         onCloseAutoFocus={event => event.preventDefault()}>
         {label}
