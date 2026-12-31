@@ -25,7 +25,12 @@ export function scopeThreadDrafts(owner: string, scope: string) {
 }
 
 
-export interface ThreadDraft { path: string; initial?: Record<string, Json>; initialBody?: string }
+export interface ThreadDraft {
+  path: string;
+  initial?: Record<string, Json>;
+  initialBody?: string;
+  backupMetadata?: Record<string, unknown>;
+}
 export interface ThreadTransfer {
   backup?: { key: string; stored: string };
   selection?: Pick<HTMLTextAreaElement, 'selectionStart' | 'selectionEnd' | 'selectionDirection' | 'scrollTop'>;

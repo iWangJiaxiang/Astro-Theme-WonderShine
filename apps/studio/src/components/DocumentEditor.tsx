@@ -145,6 +145,7 @@ type Props = {
   initial?: Record<string, Json>;
   initialBody?: string;
   threadTransfer?: ThreadTransfer;
+  selectedThreadBackup?: string;
   onThreadBackedUp?(): void;
   embedded?: boolean;
   focusOnLoad?: boolean;
@@ -1222,7 +1223,10 @@ export default function DocumentEditor(props: Props) {
         }
         const stored = localStorage.getItem(storageKey());
         const previous = runtime.previousBackup;
-        if (previous && previous.key === storageKey() && previous.stored === stored) {
+        if (stored && stored === props.selectedThreadBackup) {
+          // Recheck after the leave prompt and photo load. A different copy needs confirmation.
+          applyBackup(stored);
+        } else if (previous && previous.key === storageKey() && previous.stored === stored) {
           // Returning from a blocked destination. The carried text may have changed.
           runtime.lastDraft = stored;
         } else {
@@ -1265,19 +1269,28 @@ export default function DocumentEditor(props: Props) {
     try {
       const stored = localStorage.getItem(storageKey());
       if (stored !== displayedBackup || !stored) throw new Error('备份已在其他标签页变更，请重新打开文稿。');
-      const draft = readDraftBackup(stored);
-      // Older drafts stored a blank layout for pages that only had a template.
-      if (draft.revision && draft.revision === live.current.revision) {
-        for (const field of ['layout', 'child_layout']) {
-          if (draft.values[field] === draft.baseline[field]) {
-            draft.values[field] = live.current.baseline[field];
-          }
-          draft.baseline[field] = live.current.baseline[field];
+      applyBackup(stored);
+      update({ ready: true, message: restoredDraftMessage });
+      requestAnimationFrame(focusEndOfDraft);
+    } catch (e) {
+      update({ ready: true, error: errorMessage(e) });
+    }
+  }
+  function applyBackup(stored: string) {
+    const draft = readDraftBackup(stored);
+    // Older drafts stored a blank layout for pages that only had a template.
+    if (draft.revision && draft.revision === live.current.revision) {
+      for (const field of ['layout', 'child_layout']) {
+        if (draft.values[field] === draft.baseline[field]) {
+          draft.values[field] = live.current.baseline[field];
         }
+        draft.baseline[field] = live.current.baseline[field];
       }
-      runtime.lastDraft = stored || '';
-      runtime.previousBackup = undefined;
-      runtime.recoverySource = null;
+    }
+    runtime.lastDraft = stored;
+    runtime.previousBackup = undefined;
+    runtime.recoverySource = null;
+    if (live.current.ready) {
       // Start a fresh undo history. Earlier offsets belong to a different body.
       runtime.restoredVersion++;
       runtime.previewSelection = undefined;
@@ -1286,54 +1299,46 @@ export default function DocumentEditor(props: Props) {
         mode: 'source',
         ready: false,
       });
-      // Restore the whole snapshot before edit watchers resume. Loading a translation is not an edit.
-
-      try {
-        const collection = typeof draft.articleCollection === 'string' ? draft.articleCollection : '';
-        const savedPath = typeof draft.documentPath === 'string' ? draft.documentPath : '';
-        const filename = runtime.path.split('/').at(-1)!;
-        const matchesDraft = collection
-          ? validArticleSlug(draft.values.slug) && savedPath === `content/collections/${collection}/${draft.values.slug}/${filename}`
-          : !!articleBundle(savedPath) && savedPath.endsWith('/' + filename);
-        update({
-          body: draft.body,
-          values: draft.values,
-          articleCollection: collection,
-          imageDocument: newArticle && matchesDraft && isSafeMediaPath(savedPath) ? savedPath : '',
-          inlineImages: Array.isArray(draft.inlineImages)
-            ? draft.inlineImages.filter((name: unknown) => typeof name === 'string') : [],
-          newTerms: draft.newTerms ?? {},
-          revision: draft.revision,
-          baseline: draft.baseline,
-          incompleteDate: false,
-          dateEdits: draft.dateEdited ? 1 : 0,
-          originalBody: draft.originalBody,
-          recovery: false,
-          threadTab: 'body',
-          articleTab: 'body',
-        });
-      } finally {
-        update({ ready: true });
-      }
-      // Restore reads the exact browser copy. It remains current until the next edit.
-      update({ backupCurrent: true, message: restoredDraftMessage });
-      requestAnimationFrame(() => {
-        const field = sourceElement.current;
-        if (!field || !runtime.alive || document.activeElement !== document.body) return;
-        field.focus();
-        field.setSelectionRange(field.value.length, field.value.length);
-        // Threads scroll inside the field. Long articles grow with their content.
-        field.scrollTop = field.scrollHeight;
-        // Let MarkdownSource account for the mobile toolbar before scrolling the page.
-        requestAnimationFrame(() => {
-          if (document.activeElement === field && field.getBoundingClientRect().bottom > window.innerHeight) {
-            field.scrollIntoView({ block: 'end', behavior: 'instant' });
-          }
-        });
-      });
-    } catch (e) {
-      update({ error: errorMessage(e) });
     }
+    // Restore the whole snapshot before edit watchers resume. Loading a translation is not an edit.
+    const collection = typeof draft.articleCollection === 'string' ? draft.articleCollection : '';
+    const savedPath = typeof draft.documentPath === 'string' ? draft.documentPath : '';
+    const filename = runtime.path.split('/').at(-1)!;
+    const matchesDraft = collection
+      ? validArticleSlug(draft.values.slug) && savedPath === `content/collections/${collection}/${draft.values.slug}/${filename}`
+      : !!articleBundle(savedPath) && savedPath.endsWith('/' + filename);
+    update({
+      body: draft.body,
+      values: draft.values,
+      articleCollection: collection,
+      imageDocument: newArticle && matchesDraft && isSafeMediaPath(savedPath) ? savedPath : '',
+      inlineImages: Array.isArray(draft.inlineImages)
+        ? draft.inlineImages.filter((name: unknown) => typeof name === 'string') : [],
+      newTerms: draft.newTerms ?? {},
+      revision: draft.revision,
+      baseline: draft.baseline,
+      incompleteDate: false,
+      dateEdits: draft.dateEdited ? 1 : 0,
+      originalBody: draft.originalBody,
+      recovery: false,
+      threadTab: 'body',
+      articleTab: 'body',
+    });
+    update({ backupCurrent: true });
+  }
+  function focusEndOfDraft() {
+    const field = sourceElement.current;
+    if (!field || !runtime.alive || document.activeElement !== document.body) return;
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+    // Threads scroll inside the field. Long articles grow with their content.
+    field.scrollTop = field.scrollHeight;
+    // Let MarkdownSource account for the mobile toolbar before scrolling the page.
+    requestAnimationFrame(() => {
+      if (document.activeElement === field && field.getBoundingClientRect().bottom > window.innerHeight) {
+        field.scrollIntoView({ block: 'end', behavior: 'instant' });
+      }
+    });
   }
   function discardBackup(expected = runtime.lastDraft) {
     runtime.lastDraft = '';
@@ -1364,6 +1369,10 @@ export default function DocumentEditor(props: Props) {
   useLayoutEffect(() => {
     if (!snapshot.ready || !runtime.focusOnLoad) return;
     runtime.focusOnLoad = false;
+    if (props.selectedThreadBackup && !snapshot.recovery) {
+      focusEndOfDraft();
+      return;
+    }
     if (snapshot.recovery && document.activeElement === document.body) {
       editorPage.current?.querySelector<HTMLButtonElement>('.draft-actions button:enabled')?.focus();
     }
@@ -2820,7 +2829,9 @@ export default function DocumentEditor(props: Props) {
   return live.current.loading ? (
     <LoadingState
       label="正在载入文稿…"
-      layout={props.embedded ? composerLoadingLayout(threadOwner, props.path) : 'editor'}
+      layout={props.embedded
+        ? composerLoadingLayout(threadOwner, props.selectedThreadBackup ? undefined : props.path)
+        : 'editor'}
     />
   ) : !live.current.ready ? (
     <ErrorNotice source="DocumentEditor" message={snapshot.error}>
@@ -2950,7 +2961,6 @@ export default function DocumentEditor(props: Props) {
           </Action>
         </GitFailure>
       ) : null}
-      {props.embedded && receipt}
       <span className="sr-only" role="status">
         {restoredDraft && t(restoredDraftMessage)}
       </span>
@@ -3611,6 +3621,8 @@ export default function DocumentEditor(props: Props) {
           </div>
         </aside>
       </div>
+      {/* Keep the receipt below the writing area so it never shifts the current line. */}
+      {props.embedded && receipt}
       {props.embedded && (derived.canPublishThread || (props.onDiscard && derived.dirty)) ? (
         <div
           className="composer-footer"

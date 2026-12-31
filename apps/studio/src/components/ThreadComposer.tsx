@@ -2,7 +2,7 @@ import { Skeleton } from '@radix-ui/themes';
 import { useStudioPrompt } from './design/Prompt';
 import { Action } from './design/Controls';
 import { usePublication } from '../publication';
-import { removeDraftBackup } from '../draft-backup';
+import { readDraftBackup, removeDraftBackup } from '../draft-backup';
 import { draftPhotos } from '../thread-photos';
 import { saveContext } from '../save-preferences';
 import { Toast } from './Toast';
@@ -39,7 +39,7 @@ export default function ThreadComposer(props: Props) {
   const [languages, setLanguages] = useState<ContentLanguages>();
   const [document, setDocument] = useState<Draft>();
   const [transfer, setTransfer] = useState<ThreadTransfer>();
-  const [draftToFocus, setDraftToFocus] = useState<Draft>();
+  const [draftToFocus, setDraftToFocus] = useState<{ draft: Draft; backup?: string }>();
   const [working, setWorking] = useState(false);
   const [published, setPublished] = useState(false);
   const publication = usePublication();
@@ -97,26 +97,43 @@ export default function ThreadComposer(props: Props) {
   }
   function keepUnsaved(source: 'editor' | 'backup' = 'editor') {
     if (!document?.initial) return;
-    let snapshot = dirty.current && source === 'editor' ? editor.current?.draft() : undefined;
-    if (!snapshot)
-      try {
-        const backup = JSON.parse(localStorage.getItem(backupKey(document.path)) || 'null');
-        if (backup?.values && typeof backup.body === 'string')
-          snapshot = {
-            initial: backup.values,
-            initialBody: backup.body,
-          };
-      } catch {
-        /* Keep the existing draft pointer when a backup is unreadable. */
+    const path = document.path;
+    const snapshot = dirty.current && source === 'editor' ? editor.current?.draft() : undefined;
+    let draft: Draft | undefined;
+    try {
+      let stored: string | null = null;
+      if (snapshot) {
+        draft = { path, initial: snapshot.initial, initialBody: snapshot.initialBody };
+        const backup = snapshot.transfer?.backup;
+        if (backup?.key === backupKey(path)) stored = backup.stored;
+      } else {
+        stored = localStorage.getItem(backupKey(path));
       }
-    if (snapshot) {
-      rememberDrafts(
-        retainThreadDraft(recoverable.current, {
-          path: document.path,
-          initial: snapshot.initial,
-          initialBody: snapshot.initialBody,
-        }),
-      );
+      if (stored) {
+        const { body, values, ...backupMetadata } = JSON.parse(stored);
+        if (values && typeof body === 'string') {
+          // Keep the exact version without duplicating the body and properties in the list.
+          draft ??= { path, initial: values, initialBody: body };
+          draft.backupMetadata = backupMetadata;
+        }
+      }
+    } catch {
+      /* Keep the editor text even if browser storage is unavailable. */
+    }
+    if (draft) rememberDrafts(retainThreadDraft(recoverable.current, draft));
+  }
+  function matchingBackup(draft: Draft) {
+    try {
+      const stored = localStorage.getItem(backupKey(draft.path));
+      if (!stored) return;
+      const { body, values, ...metadata } = readDraftBackup(stored);
+      if (metadata.revision !== null || metadata.documentPath !== draft.path) return;
+      if (body !== draft.initialBody || JSON.stringify(values) !== JSON.stringify(draft.initial)) return;
+      // Older lists contain only the body and properties.
+      if (draft.backupMetadata && JSON.stringify(metadata) !== JSON.stringify(draft.backupMetadata)) return;
+      return stored;
+    } catch {
+      // An unreadable backup still needs the editor's usual recovery controls.
     }
   }
   function remember(next: Draft | undefined, handoff?: ThreadTransfer) {
@@ -176,21 +193,18 @@ export default function ThreadComposer(props: Props) {
     }, undefined, hasBrowserBackup);
   }
   function open(path: string, initial?: Record<string, Json>, initialBody?: string) {
-    leave(() => openDraft(path, initial, initialBody));
+    leave(() => openDraft({ path, initial, initialBody }));
   }
-  async function openDraft(path: string, initial?: Record<string, Json>, initialBody?: string) {
+  async function openDraft(next: Draft, backup?: string) {
     setError('');
     setPublished(false);
     keepUnsaved();
     if (languages)
-      setLanguage(translationLocation(path, languages.defaultLanguage, languages).sourceLanguage);
-    const next = {
-      path,
-      initial,
-      initialBody,
-    };
+      setLanguage(translationLocation(next.path, languages.defaultLanguage, languages).sourceLanguage);
     remember(next);
-    if (initial) setDraftToFocus(next);
+    if (next.initial) setDraftToFocus({ draft: next, backup });
+    // The editor brings the last line into view when resuming a selected backup.
+    if (backup) return;
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     host.current?.scrollIntoView({
       behavior: 'smooth',
@@ -203,7 +217,7 @@ export default function ThreadComposer(props: Props) {
       keepUnsaved();
       const next = newThread(firstLanguage || languages.defaultLanguage, languages.defaultLanguage);
       remember(next);
-      setDraftToFocus(next);
+      setDraftToFocus({ draft: next });
     });
   }
   function changeFirstLanguage(language: string) {
@@ -247,7 +261,7 @@ export default function ThreadComposer(props: Props) {
       ? newThread(firstLanguage || languages.defaultLanguage, languages.defaultLanguage)
       : undefined;
     remember(replacement);
-    if (reason === 'discard') setDraftToFocus(replacement);
+    if (reason === 'discard' && replacement) setDraftToFocus({ draft: replacement });
     if (!activeDraft.current)
       try {
         localStorage.removeItem(storageKey);
@@ -424,7 +438,10 @@ export default function ThreadComposer(props: Props) {
                 key={draft.path}
                 className="secondary"
                 disabled={!languages}
-                onClick={() => open(draft.path, draft.initial, draft.initialBody)}
+                onClick={() => {
+                  const backup = matchingBackup(draft);
+                  leave(() => openDraft(draft, backup));
+                }}
               >
                 {contentLabel(draft.initialBody || '', draft.initial?.title) || t('无标题动态')}
               </Action>
@@ -455,7 +472,8 @@ export default function ThreadComposer(props: Props) {
           threadTransfer={transfer}
           onThreadBackedUp={backedUp}
           embedded
-          focusOnLoad={document === draftToFocus}
+          focusOnLoad={document === draftToFocus?.draft}
+          selectedThreadBackup={document === draftToFocus?.draft ? draftToFocus.backup : undefined}
           onWorking={($event) => {
             setWorking($event);
           }}
