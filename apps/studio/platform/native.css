@@ -36,7 +36,13 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
 }
 
 .connection-url small { line-height: 1.5; }
-.workspace-panel .workspace-sync-card { padding: 28px; }
+.workspace-panel .workspace-sync-card {
+  --workspace-card-padding: 28px;
+  padding: var(--workspace-card-padding);
+}
+.workspace-panel .workspace-sync-card > .row {
+  margin-inline-end: max(0px, var(--dock-clearance, 0px) - var(--workspace-card-padding));
+}
 /* Keep the heading from covering fields during reverse keyboard navigation. */
 .settings-page.workspace-panel > .page-heading { position: static; }
 .workspace-file-list > summary, .workspace-sync-actions > button { scroll-margin-block: 8px; }
@@ -75,7 +81,7 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
   overflow-wrap: anywhere;
 }
 @media (max-width: 600px) {
-  .workspace-panel .workspace-sync-card { padding: 20px; }
+  .workspace-panel .workspace-sync-card { --workspace-card-padding: 20px; }
   .workspace-sync-card .workspace-status-grid { gap: 8px; padding: 12px 8px; }
   .workspace-status-grid > div + div { padding-inline-start: 8px; }
   .workspace-status-grid dt { font-size: 12px; }

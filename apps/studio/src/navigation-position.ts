@@ -96,6 +96,8 @@ export function navigationPosition() {
         if (!target.matches('button, a[href], input, select, textarea, [tabindex]')) target.tabIndex = -1;
         target.focus({ preventScroll: true });
         if (saved) window.scrollTo(saved.x, saved.y);
+        // A collapsed comparison can move the file name above the restored button.
+        if (saved?.returnPath) target.closest('[data-return-context]')?.scrollIntoView({ block: 'nearest' });
         if ((saved?.row || saved?.menuView || saved?.returnPath) && target !== heading) {
           const rect = target.getBoundingClientRect();
           const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);

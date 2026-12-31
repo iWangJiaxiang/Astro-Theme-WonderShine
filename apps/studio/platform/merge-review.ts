@@ -8,6 +8,7 @@ interface MergedDocument {
   file: MergeFile;
   kept: 'local' | 'remote';
   change?: DocumentChange;
+  opened: boolean;
 }
 
 interface MergeReview {
@@ -53,12 +54,21 @@ export function rememberMerge(owner: string, current: WorkspaceStatus, reviewed:
     const kept = choices[file.path];
     if (!file.path.startsWith('content/') || !file.path.endsWith('.md') || !file[kept]) continue;
     const change = reviewed.documentChanges?.find(item => item.path === file.path);
-    documents.push({ file, kept, change });
+    documents.push({ file, kept, change, opened: false });
   }
   const { branch, head, ahead } = current;
   review = head && ahead > 0 && documents.length ? { owner, branch, head, documents } : undefined;
   changes.publish();
   return !!review;
+}
+
+export function rememberOpenedDocument(file: MergeFile) {
+  if (!review) return;
+  const documents = review.documents.map(document =>
+    document.file === file ? { ...document, opened: true } : document,
+  );
+  review = { ...review, documents };
+  changes.publish();
 }
 
 function matchesMerge(status: WorkspaceStatus, snapshot: MergeReview) {

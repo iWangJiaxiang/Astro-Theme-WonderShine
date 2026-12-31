@@ -31,6 +31,8 @@ export const english: Record<string, string> = {
   "刚才保留的是整份文件。如需两边的文字，请打开文稿，补回另一版本的段落并保存，再同步。": "Each choice kept one whole file. To keep text from both versions, open the document, paste the other passages and save before syncing.",
   "打开文稿 {path}": "Open {path}",
   "打开文稿": "Open document",
+  "再次打开文稿 {path}": "Reopen {path}",
+  "再次打开文稿": "Reopen document",
   "逐个选择要保留的整份文件。双方提交都会保留在历史中。本次只在本地合并，随后需点「同步 Git」推送。": "Choose which whole version of each file to keep. Both commits stay in the history. This merge is local. Select Sync Git afterward to push it.",
   "本地版本": "Local version",
   "合并时的本地版本": "Local version at merge time",

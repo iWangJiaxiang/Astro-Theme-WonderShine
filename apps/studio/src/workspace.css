@@ -303,7 +303,7 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
   .workspace-confirm > details { border-block-start: 1px solid var(--form-rule); }
   .workspace-confirm > details > summary { font-weight: 600; }
   .workspace-confirm .publish-actions { gap: 10px; }
-  .workspace-confirm .publish-actions .primary { flex: 1; }
+  .workspace-confirm .publish-actions .primary { flex: 1 1 auto; }
 }
 
 /* Keep the primary save action within reach as the form scrolls. */

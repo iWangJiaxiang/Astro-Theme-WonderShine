@@ -11,7 +11,7 @@ import LoadingState from '../src/components/LoadingState';
 import { useEffect, useRef, useState } from 'react';
 import { workspaceCommitNotice } from './workspace-notice';
 import type { WorkspaceStatus } from '../shared/workspace';
-import { useMergedDocuments } from './merge-review';
+import { rememberOpenedDocument, useMergedDocuments } from './merge-review';
 import { GitFailure, WorkspaceSettings } from './GitFailure';
 import { isMergeConflict, WorkspaceMerge } from './WorkspaceMerge';
 import { isGitAuthFailure } from './git-credential';
@@ -387,14 +387,23 @@ export function WorkspacePanel({
             </p>}
             <p>{t('刚才保留的是整份文件。如需两边的文字，请打开文稿，补回另一版本的段落并保存，再同步。')}</p>
             <ul className="workspace-files" role="list">
-              {mergedDocuments.map(({ file, change, kept }, index) => (
-                <li key={file.path}>
+              {mergedDocuments.map(({ file, change, kept, opened }, index) => (
+                <li key={file.path} data-return-context>
                   <strong dir="ltr">{file.path}</strong>
                   <small>{t(kept === 'local' ? '合并时保留了本地版本' : '合并时保留了远端版本')}</small>
                   {change && <DocumentComparison change={change} file={file} merged />}
-                  <Action ref={index === 0 ? firstMergedDocument : undefined} data-return-path={file.path}
-                    aria-label={t('打开文稿 {path}', { path: file.path })} disabled={busy || !!pending}
-                    onClick={() => onEditDocument(file.path)}>{t('打开文稿')}</Action>
+                  <Action
+                    ref={index === 0 ? firstMergedDocument : undefined}
+                    data-return-path={file.path}
+                    aria-label={t(opened ? '再次打开文稿 {path}' : '打开文稿 {path}', { path: file.path })}
+                    disabled={busy || !!pending}
+                    onClick={() => {
+                      if (!opened) rememberOpenedDocument(file);
+                      onEditDocument(file.path);
+                    }}
+                  >
+                    {t(opened ? '再次打开文稿' : '打开文稿')}
+                  </Action>
                 </li>
               ))}
             </ul>
