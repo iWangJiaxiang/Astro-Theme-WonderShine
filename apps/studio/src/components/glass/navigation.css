@@ -428,7 +428,15 @@ body:has(.media-dialog[open]) :is(.topbar, .workspace-actions) .navigation-refre
   .topbar .settings-save-actions .save-button-main[data-compact-label] .save-label { display: none; }
   .topbar .settings-save-actions .save-button-main[data-compact-label]::after { content: attr(data-compact-label); }
 }
+.topbar-unsaved { display: none; }
 @media (max-width: 389px) {
+  /* The save button is icon-only here. Its live status still handles announcements. */
+  .topbar:has(.studio-save-bar[data-active]:not([data-busy])) .topbar-unsaved {
+    display: block;
+    margin-top: 2px;
+    color: var(--studio-warning-text);
+    font-size: .75rem;
+  }
   .topbar .page-actions .save-api { max-width: 92px; }
   .topbar .page-actions .save-mode-label { display: none; }
   .topbar .page-actions .save-button-main { width: var(--bar-target); padding: 0; }

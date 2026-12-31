@@ -25,8 +25,9 @@ export function Toast({
   const t = useTranslation();
   const canFloat = useContext(FloatingNotifications);
   const [dismissed, setDismissed] = useState(false);
+  const [floatReceipt, setFloatReceipt] = useState(false);
   const message = useRef<HTMLDivElement>(null);
-  const floating = canFloat && !inline && announce;
+  const floating = canFloat && (!inline || floatReceipt) && announce;
 
   useLayoutEffect(() => {
     if (floating || dismissed) return;
@@ -40,6 +41,21 @@ export function Toast({
         const bounds = notice.getBoundingClientRect();
         const dockTop = dock.getBoundingClientRect().top;
         if (bounds.top >= window.innerHeight || bounds.bottom <= dockTop) return;
+        // A save receipt must not push a visible field under the sticky section tabs.
+        const properties = notice.parentElement?.querySelector(':scope.editor-page .editor-aside');
+        const tabs = properties?.querySelector(':scope > .section-nav');
+        if (properties && tabs?.getClientRects().length && getComputedStyle(tabs).position === 'sticky') {
+          const edge = tabs.getBoundingClientRect().bottom;
+          const shift = bounds.bottom - dockTop;
+          const focused = properties.querySelector('.field:focus-within');
+          for (const field of focused ? [focused] : properties.querySelectorAll('.field')) {
+            const top = field.getBoundingClientRect().top;
+            if (top >= edge && top < edge + shift) {
+              setFloatReceipt(true);
+              return;
+            }
+          }
+        }
       }
       notice.scrollIntoView({ block: 'nearest' });
     });

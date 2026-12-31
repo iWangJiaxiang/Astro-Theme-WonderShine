@@ -1338,11 +1338,16 @@ function App(props: Props) {
               </Glass>
               <div className="main-shell" data-sidebar-hidden={!mobileNavigation && sidebarHidden || undefined}>
                 <NavigationBar
-                  title={pageName({
-                    view,
-                    doc: document,
-                    folderTitle: !document && view === 'collection' ? libraryView?.folderTitle?.() : undefined,
-                  })}
+                  title={
+                    <>
+                      {pageName({
+                        view,
+                        doc: document,
+                        folderTitle: !document && view === 'collection' ? libraryView?.folderTitle?.() : undefined,
+                      })}
+                      {document?.mode === 'edit' && <span className="topbar-unsaved" aria-hidden="true">{t('未保存')}</span>}
+                    </>
+                  }
                   leading={
                     <>
                       {!mobileNavigation && (
