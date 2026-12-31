@@ -59,6 +59,11 @@ export function PendingCommitFiles({ review }: { review: WorkspaceStatus }) {
   );
 }
 
+function revealMergedFile(element: HTMLElement | null) {
+  // Include the open button while keeping the start of long comparisons in view.
+  element?.closest('li')?.scrollIntoView({ block: 'nearest' });
+}
+
 export function DocumentComparison({ change, file, expanded, merged, discard }: {
   change: DocumentChange;
   discard?: boolean;
@@ -85,7 +90,9 @@ export function DocumentComparison({ change, file, expanded, merged, discard }: 
     }
   }
   return (
-    <details className="workspace-change" open={expanded}>
+    <details className="workspace-change" open={expanded} onToggle={event => {
+      if (merged && event.currentTarget.open) revealMergedFile(event.currentTarget);
+    }}>
       <ContentGroupSummary>
         {t('查看改动，从第 {line} 行开始', { line: change.line })}
       </ContentGroupSummary>
@@ -103,7 +110,7 @@ export function DocumentComparison({ change, file, expanded, merged, discard }: 
           {t('复制远端片段')}
         </Action>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status" ref={merged ? revealMergedFile : undefined}>{notice}</p>}
     </details>
   );
 }

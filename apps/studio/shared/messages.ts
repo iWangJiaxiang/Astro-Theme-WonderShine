@@ -27,6 +27,7 @@ export const english: Record<string, string> = {
   "文件存在合并冲突，请在工作区同步中处理；双方提交均已保留": "Both commits are safe. Open Workspace sync and choose Resolve merge conflicts.",
   "冲突已合并到本地。请点「同步 Git」推送。": "Conflicts merged locally. Select Sync Git to push the result.",
   "冲突已合并到本地。请核对文稿后再同步。": "Conflicts merged locally. Check the documents before syncing.",
+  "核对文稿": "Review documents",
   "刚才保留的是整份文件。如需两边的文字，请打开文稿，补回另一版本的段落并保存，再同步。": "Each choice kept one whole file. To keep text from both versions, open the document, paste the other passages and save before syncing.",
   "打开文稿 {path}": "Open {path}",
   "打开文稿": "Open document",

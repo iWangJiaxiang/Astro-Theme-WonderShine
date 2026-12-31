@@ -26,8 +26,7 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
   const [busy, setBusy] = useState(true), [updates, setUpdates] = useState(false);
   const [visible, setVisible] = useState(false);
   const [resolving, setResolving] = useState(false);
-  const [nextAction, setNextAction] = useState<'同步 Git' | '重试同步'>();
-  const [canReviewDocuments, setCanReviewDocuments] = useState(false);
+  const [nextAction, setNextAction] = useState<'核对文稿' | '同步 Git' | '重试同步'>();
   const [summary, setSummary] = useState<Message>('');
   const [firstPush, setFirstPush] = useState<WorkspaceStatus>();
   const [stage, setStage] = useState<Message>('');
@@ -64,7 +63,6 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
     setStage('正在检查工作区…');
     setError('');
     setNextAction(undefined);
-    setCanReviewDocuments(false);
     setHint('同步 Git 并刷新当前内容');
     let attemptedSync = false;
     let synchronized = false;
@@ -136,8 +134,7 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
     setResolving(false);
     setError('');
     setSummary(hasDocuments ? '冲突已合并到本地。请核对文稿后再同步。' : '冲突已合并到本地。请点「同步 Git」推送。');
-    setCanReviewDocuments(hasDocuments);
-    setNextAction('同步 Git');
+    setNextAction(hasDocuments ? '核对文稿' : '同步 Git');
     setVisible(true);
     try {
       await retryRefresh.current?.(true);
@@ -176,14 +173,14 @@ export default function QuickSync({ onAction, editing, onManage }: { onAction(va
         setNextAction('重试同步');
         setHint('同步 Git');
       }} />}
-      {error && <div className="error-actions">
+      {error && nextAction !== '核对文稿' && <div className="error-actions">
         <Action className="secondary" onClick={openWorkspace}>{t('工作区同步')}</Action>
         <Action className="secondary" onClick={() => setVisible(false)}>{t('关闭')}</Action>
       </div>}
       {nextAction && <div className="publish-actions">
         <Action onClick={() => setVisible(false)}>{t('稍后')}</Action>
-        {canReviewDocuments && !error && <Action onClick={openWorkspace}>{t('工作区同步')}</Action>}
-        <Action tone="primary" className="primary" type="button" disabled={busy} onClick={() => void sync()}>
+        <Action tone="primary" className="primary" type="button" disabled={busy}
+          onClick={nextAction === '核对文稿' ? openWorkspace : () => void sync()}>
           {t(nextAction)}
         </Action>
       </div>}
