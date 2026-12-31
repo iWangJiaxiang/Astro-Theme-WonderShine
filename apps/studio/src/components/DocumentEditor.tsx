@@ -330,7 +330,7 @@ export default function DocumentEditor(props: Props) {
       }
       next.backupCurrent = false;
       next.saveReceipt = '';
-      if (isThread && next.message === restoredDraftMessage) next.message = '';
+      if (next.message === restoredDraftMessage) next.message = '';
     }
     live.current = next;
     setSnapshot(next);
@@ -2214,6 +2214,9 @@ export default function DocumentEditor(props: Props) {
     return () => clearTimeout(timer);
   }, [snapshot.backupCurrent]);
 
+  // Announce recovery and keep its detail on the save status. A floating
+  // receipt would cover the last line where the writer resumes editing.
+  const restoredDraft = snapshot.message === restoredDraftMessage;
   function saveState() {
     if (snapshot.branchPending) return null;
     if (snapshot.busy) {
@@ -2224,7 +2227,13 @@ export default function DocumentEditor(props: Props) {
     if (snapshot.incompleteDate) return <StatusBadge status="日期或时间未填完" />;
     if (derived.dirty) {
       const backedUp = snapshot.backupCurrent && backupSettled;
-      return <StatusBadge compact status={backedUp ? '未保存，已在浏览器备份' : '未保存'} />;
+      return (
+        <StatusBadge
+          compact
+          status={backedUp ? '未保存，已在浏览器备份' : '未保存'}
+          detail={restoredDraft ? t(restoredDraftMessage) : undefined}
+        />
+      );
     }
     if (isPage && snapshot.settingsDirty) return <StatusBadge status="页面设置未保存" />;
     const lastSave = snapshot.autosaveLast ? t('自动保存于 {time}', { time: snapshot.autosaveLast }) : undefined;
@@ -2728,8 +2737,6 @@ export default function DocumentEditor(props: Props) {
   const previewBody = (
     <article ref={previewRef} className="markdown-preview" dangerouslySetInnerHTML={{ __html: preview }} />
   );
-  // Keep the restore announcement accessible without covering the focused last line.
-  const restoredThread = isThread && snapshot.message === restoredDraftMessage;
   const separateProgress = snapshot.operation && (props.embedded || snapshot.operation !== '正在保存…');
   const automaticReceipt = (snapshot.autosaving || snapshot.autosaveLast) &&
     !parentIsDraft && !currentItem?.activityDisabled;
@@ -2913,12 +2920,10 @@ export default function DocumentEditor(props: Props) {
         </GitFailure>
       ) : null}
       {props.embedded && receipt}
-      {isThread && (
-        <span className="sr-only" role="status">
-          {restoredThread && t(restoredDraftMessage)}
-        </span>
-      )}
-      {snapshot.message && !snapshot.publishing && !restoredThread ? (
+      <span className="sr-only" role="status">
+        {restoredDraft && t(restoredDraftMessage)}
+      </span>
+      {snapshot.message && !snapshot.publishing && !restoredDraft ? (
         snapshot.message === '未能读取本机照片，请检查浏览器存储权限' ||
         snapshot.message === '浏览器草稿备份不可用，请及时保存或下载。' ||
         snapshot.message === '内容已保存，但时间信息刷新失败。重新打开可查看。' ? (

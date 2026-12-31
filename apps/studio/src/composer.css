@@ -242,9 +242,8 @@
     min-width: min(72px, 100%);
   }
 }
-@media (max-width: 359px) {
+@media (max-width: 439px) {
   .thread-composer .composer-tools {
-    grid-template-columns: var(--studio-touch-target) repeat(2, minmax(0, 1fr)) var(--studio-touch-target) 86px;
     margin-inline: 8px;
   }
   .thread-composer .composer-tools :is(.choice-value, .composer-tool .tool-label) {
@@ -257,21 +256,18 @@
 }
 
 @media (max-width: 389px) {
-  /* Leave the English action two lines while preserving four full touch targets. */
-  .thread-composer:lang(en) .composer-tools {
-    grid-template-columns: repeat(4, minmax(var(--studio-touch-target, 44px), 1fr)) minmax(0, 98px);
+  /* With space reserved for the menu, wrap Publish before shrinking the tools. */
+  .thread-composer .embedded-editor .composer-tools:has(.composer-send) {
+    display: flex;
+    margin-inline-start: 4px;
+    column-gap: 0;
   }
-  .thread-composer:lang(en) .composer-tools .composer-send.ws-action {
+  .thread-composer .composer-tools:has(.composer-send) > :is(.composer-tool, .choice-compact) {
+    flex: 1 0 var(--studio-touch-target);
+  }
+  .thread-composer .composer-tools .composer-send.ws-action {
+    min-width: var(--studio-touch-target);
     padding-inline: 4px;
-    text-wrap: balance;
-  }
-  .thread-composer:lang(en) .composer-tools .choice-trigger .choice-value,
-  .thread-composer:lang(en) .composer-tools > .composer-tool:first-child .tool-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-    overflow: hidden;
   }
 }
 
