@@ -7,9 +7,12 @@ import { revealField } from './controls.mjs';
 export async function checkPageManagement({ page, base, screenshots, click, heading, fill, delayNextDocumentSave }) {
   const openPage = async (path, { settings = true } = {}) => {
     await click('页面'); await heading('页面');
-    await page.waitForSelector(`.content-row[data-path="${path}"]`);
+    // Cached rows can appear before the library restores the previous scroll
+    // position. Click only after the refresh and a stable target rectangle.
+    const target = `.list-card:not([aria-busy="true"]) .content-row[data-path="${path}"]`;
+    await page.waitForSelector(target);
     assert.equal(await page.$$eval('.content-library .content-row', rows => rows.some(row => row.innerText.includes('_index.md'))), false);
-    await page.click(`.content-row[data-path="${path}"]`);
+    await page.locator(target).click();
     if (!settings) return;
     await page.waitForSelector('.page-editor-tabs');
     await click('页面设置');
