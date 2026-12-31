@@ -147,8 +147,7 @@ export async function checkPageManagement({ page, base, screenshots, click, head
   assert.equal((await config()).extra.subscribe.channels.at(-1).url, '/studio-subscription/');
 
   await openPage('content/pages/archives.md');
-  await page.waitForSelector('.embedded-settings .settings-grid');
-  assert.ok(await page.$('[name="extra.sidebar.widgets.indexWidget.0.widget"]'));
+  await page.waitForSelector('.embedded-settings .settings-grid [name="extra.sidebar.widgets.indexWidget.0.widget"]');
   await openPage('content/pages/privacy.md', { settings: false });
   await page.waitForFunction(() => document.querySelector('.editor-hint')?.innerText.includes('没有独立的模板配置'));
   assert.equal(await page.$('.page-editor-tabs'), null, 'A plain page does not offer an empty settings tab');
