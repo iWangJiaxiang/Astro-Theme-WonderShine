@@ -145,6 +145,7 @@ type Props = {
   initial?: Record<string, Json>;
   initialBody?: string;
   embedded?: boolean;
+  focusOnLoad?: boolean;
   ref?: React.Ref<unknown>;
   onDirty?(value: boolean): void;
   onWorking?(value: boolean): void;
@@ -174,6 +175,8 @@ export default function DocumentEditor(props: Props) {
     lastImageDocument: '',
     pendingImageMarkdown: '',
     path: props.path,
+    focusOnLoad: props.focusOnLoad,
+    startedNew: !!props.initial,
     imageCursor: {
       start: 0,
       end: 0,
@@ -847,7 +850,8 @@ export default function DocumentEditor(props: Props) {
     if (matches.every(item => reviewed.includes(item.path))) return true;
     update({ topicItems: items, documentLanguage: language });
     if (live.current.autosaving) return false;
-    update({ busy: false });
+    // Confirmation is part of the same save. Unlocking here would consume
+    // the button or caret focus restoration while the modal still owns focus.
     const confirmed = await new Promise<boolean>(resolve => {
       topicDecision.current = resolve;
       showPrompt({
@@ -863,7 +867,6 @@ export default function DocumentEditor(props: Props) {
       });
     });
     if (!confirmed) return false;
-    update({ busy: true });
     return reviewTopicName(title, matches.map(item => item.path));
   }
   const isPage = props.path.startsWith('content/pages/') && !isSection;
@@ -1328,7 +1331,7 @@ export default function DocumentEditor(props: Props) {
     }
     update({ recovery: false, backupPreview: null });
   }
-  function focusAfterDiscard() {
+  function focusWritingControl() {
     const page = editorPage.current;
     if (!page || document.activeElement !== document.body) return;
     // Narrow screens may hide either the body or the title on the active tab.
@@ -1342,6 +1345,11 @@ export default function DocumentEditor(props: Props) {
     const target = candidates.find(control => control?.getClientRects().length && !control.closest('[inert]'));
     target?.focus();
   }
+  useLayoutEffect(() => {
+    if (!snapshot.ready || !runtime.focusOnLoad) return;
+    runtime.focusOnLoad = false;
+    focusWritingControl();
+  }, [snapshot.ready]);
   const [richSync] = useState(() =>
     createRichEditorSync(
       () =>
@@ -1774,7 +1782,9 @@ export default function DocumentEditor(props: Props) {
       changes.draft === undefined && changes['extra.topics'] === undefined &&
       changes.slug === undefined && changes.path === undefined;
     const active = document.activeElement;
-    if (!editingDuringSave && !live.current.autosaving && active instanceof HTMLElement && editorPage.current?.contains(active)) {
+    // The quick save control can disappear even when the editor stays editable.
+    const mayLoseFocus = !editingDuringSave || active?.closest('.composer-publish');
+    if (mayLoseFocus && !live.current.autosaving && active instanceof HTMLElement && editorPage.current?.contains(active)) {
       focusBeforeSave.current = {
         control: active,
         top: active.getBoundingClientRect().top,
@@ -2742,9 +2752,13 @@ export default function DocumentEditor(props: Props) {
     }
     // The inert editor loses its active control while a status change is saved.
     // Leave focus alone if the writer has moved to another control or dialog.
-    if (!previous?.control.isConnected) return;
+    if (!previous) return;
     const { control, top, scrollLeft } = previous;
-    if (document.activeElement === document.body) control.focus({ preventScroll: true });
+    if (document.activeElement === document.body) {
+      if (control.isConnected) control.focus({ preventScroll: true });
+      // Compact threads hide the entire save row once the draft is clean.
+      if (props.embedded && document.activeElement === document.body) focusWritingControl();
+    }
     if (document.activeElement !== control || !(control instanceof HTMLInputElement)) return;
     // Inert resets a long input's horizontal scroll. The saved URL above it
     // can also gain or lose several lines while the editor is locked.
@@ -2790,7 +2804,9 @@ export default function DocumentEditor(props: Props) {
       className={classes('editor-page', {
         'thread-editor': isThread,
         'article-editor': articleTabs,
-        'new-article': newArticle || (articleTabs && !snapshot.revision),
+        // Keep the title in the writing tab through the first mobile save,
+        // especially when the writer uses Ctrl+S with the caret in the title.
+        'new-article': newArticle || (articleTabs && (runtime.startedNew || !snapshot.revision)),
         'editing-page-settings': editingPageSettings,
         'embedded-editor': props.embedded,
       })}
@@ -2946,7 +2962,7 @@ export default function DocumentEditor(props: Props) {
               discardBackup(displayedBackup);
               scheduleBackup();
               // The discard button disappears with its recovery panel.
-              requestAnimationFrame(focusAfterDiscard);
+              requestAnimationFrame(focusWritingControl);
             },
           })}
         />

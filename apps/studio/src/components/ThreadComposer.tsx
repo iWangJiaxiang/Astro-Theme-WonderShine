@@ -37,6 +37,7 @@ export default function ThreadComposer(props: Props) {
   const { prompt, confirmLeave, showPrompt } = useStudioPrompt();
   const [languages, setLanguages] = useState<ContentLanguages>();
   const [document, setDocument] = useState<Draft>();
+  const [draftToFocus, setDraftToFocus] = useState<Draft>();
   const [working, setWorking] = useState(false);
   const [published, setPublished] = useState(false);
   const publication = usePublication();
@@ -171,7 +172,9 @@ export default function ThreadComposer(props: Props) {
     if (!languages) return;
     leave(() => {
       keepUnsaved();
-      remember(newThread(firstLanguage || languages.defaultLanguage, languages.defaultLanguage));
+      const next = newThread(firstLanguage || languages.defaultLanguage, languages.defaultLanguage);
+      remember(next);
+      setDraftToFocus(next);
     });
   }
   function changeFirstLanguage(language: string) {
@@ -198,7 +201,7 @@ export default function ThreadComposer(props: Props) {
     }
     props.onSaved?.(path);
   }
-  function forget(path: string) {
+  function forget(path: string, options?: { focusReplacement: boolean }) {
     rememberDrafts(recoverable.current.filter((item) => item.path !== path));
     try {
       removeDraftBackup(`studio-draft:${threadOwner}:${path}`);
@@ -210,11 +213,11 @@ export default function ThreadComposer(props: Props) {
     // Suppress the old editor's unmount flush before replacing its session pointer.
     editor.current?.forget();
     changed(false);
-    remember(
-      languages
-        ? newThread(firstLanguage || languages.defaultLanguage, languages.defaultLanguage)
-        : undefined,
-    );
+    const replacement = languages
+      ? newThread(firstLanguage || languages.defaultLanguage, languages.defaultLanguage)
+      : undefined;
+    remember(replacement);
+    if (options?.focusReplacement) setDraftToFocus(replacement);
     if (!activeDraft.current)
       try {
         localStorage.removeItem(storageKey);
@@ -420,6 +423,7 @@ export default function ThreadComposer(props: Props) {
           initial={document.initial}
           initialBody={document.initialBody}
           embedded
+          focusOnLoad={document === draftToFocus}
           onWorking={($event) => {
             setWorking($event);
           }}
@@ -435,7 +439,11 @@ export default function ThreadComposer(props: Props) {
               onConfirm: () => {
                 if (activeDraft.current?.path !== path) return;
                 void draftPhotos(JSON.stringify([threadOwner, path]), [])
-                  .then(() => forget(path)).catch(reason => setError(errorMessage(reason)));
+                  .then(() => {
+                    if (!alive.current || activeDraft.current !== document) return;
+                    forget(path, { focusReplacement: true });
+                  })
+                  .catch(reason => setError(errorMessage(reason)));
               },
             });
           }}
