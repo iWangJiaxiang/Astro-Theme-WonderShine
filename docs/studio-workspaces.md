@@ -97,7 +97,9 @@ Use **More** on an error to open its report and **Copy details** to copy the dis
 
 ## Conflicts and recovery
 
-When only the remote has advanced, sync fast-forwards the configured branch. When both sides have commits, Studio builds a two-parent merge before checking it out. Mobile uses libgit2’s three-way merge. Desktop and persistent Node workspaces combine independent file changes and identical edits, and stop if both sides changed the same file differently. An unresolved conflict or unrelated history leaves the working files and both branch tips intact. Resolve conflicts in a Git tool before retrying.
+When only the remote has advanced, sync fast-forwards the configured branch. When both sides have commits, Studio builds a two-parent merge before checking it out. Mobile uses libgit2’s three-way merge. Desktop and persistent Node workspaces combine independent file changes and identical edits, and stop if both sides changed the same file differently. An unresolved conflict or unrelated history leaves the working files and both branch tips intact.
+
+With a clean working tree and diverged branches, supported workspaces offer **Resolve merge conflicts**. Choose one whole version or deletion per conflicting file. **Commit local merge** preserves both histories but does not push. Review the result, save and commit any further edits, then select **Sync Git**. Use a Git tool for unrelated histories or conflicts Studio cannot resolve.
 
 Sync pushes only the configured branch, using a non-force push. Direct publication to `main` requires a credential with write access and branch rules permitting that push. If the remote rejects the merge commit or advances during upload, the local commit remains available. Retry fetches the latest tip again.
 
@@ -137,6 +139,12 @@ A `pending` marker in `content-revisions-v1` means baseline publication was inte
 「工作区同步」只推送工作区配置的分支。要提交评审，需手动推送 `studio/save-…` 分支并创建 PR。如果基础分支缺少相关的文章、话题或站点配置，也要单独提交。
 
 文件写入后如果提交失败，Studio 会暂停自动保存。可以在原页面重试，或重新打开文件再选「Git 分支保存」。
+
+**同步时遇到合并冲突**，先保存编辑并提交工作区修改。本地和远端都有新提交时，支持合并的工作区会在「工作区同步」中显示「处理合并冲突」。
+
+1. 逐个文件选择保留本地版本或远端版本。如果一方删除了文件，选择该方的删除操作会从合并结果中移除文件。每次选择的是整份文件，想保留两边的文字，请先复制另一版中需要的段落。
+2. 点「提交本地合并」。双方的提交历史都会保留，合并结果还没有推送。如果提示工作区已变化，点「重新检查」，按最新内容重新选择。
+3. 核对合并后的文稿。如需补入刚才复制的段落，编辑后保存并提交，再点「同步 Git」推送。推送成功不代表网站已上线。
 
 API：`PUT /api/document` 和 `PUT /api/settings/:id` 接受可选 `saveMode: "local" | "branch" | "remote"`。服务端按实际能力校验，不支持的模式在写入前返回 400。`/api/bootstrap` 返回 `saveCapabilities.modes` 和不含明文目录的 `saveScope`。部分成功响应保留 `revision`，并带 `branchPending: true`；成功的分支保存返回 `branch` 和 `commit`。
 
