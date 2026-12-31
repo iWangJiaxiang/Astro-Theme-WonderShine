@@ -9,9 +9,9 @@
   "checks": [
     {
       "area": "ci",
-      "checked_at": "2026-12-30",
+      "checked_at": "2026-12-31",
       "result": "Main eacdcb6 run 52731935473 passed full-verification; iOS 1.0.0 (65) upload step succeeded but no exact match by 11:12 UTC (job 163211926689). Old log cannot distinguish empty results from unmatched releases. No rejection confirmed.",
-      "follow_up": "Check CI for repo-assist/testflight-match-diagnostics. Before reupload check App Store Connect for iOS 1.0.0 (65), (50) and macOS (38), (35). Compare visibility times and version/platform relationships. #154 supersedes #152, #136 and #141; leave closure to maintainers."
+      "follow_up": "#177 10705a41 Studio 52825367496 action_required; await maintainer, no repeat reminder. Check Apple visibility before reupload: iOS 65/50, macOS 38/35. #154 supersedes #152/#136/#141."
     }
   ],
   "completed_actions": [],
