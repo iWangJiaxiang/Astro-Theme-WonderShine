@@ -230,7 +230,27 @@ h1 { font-size: var(--studio-page-title); margin-bottom: 8px; }
 .publish-dialog > .notice { margin: 0; padding: 8px 12px; font-size: 13px; overflow-wrap: anywhere; }
 .publish-dialog > details > summary { align-content: center; padding-block: 4px; }
 
-.publish-credential .field { display: grid; grid-template-columns: fit-content(36%) minmax(0, 1fr); align-items: center; gap: 8px; margin: 0; }
+.workspace-credentials .field { display: grid; gap: 8px; margin: 0; }
+.workspace-branches {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--studio-muted);
+}
+.workspace-branches strong { color: var(--wjx-fontcolor); }
+.workspace-branches[data-direction] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.35fr);
+  gap: 8px;
+}
+.workspace-branches[data-direction] strong { display: block; }
+.workspace-tools {
+  margin-block-start: 12px;
+  flex-wrap: wrap;
+}
 .publish-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .publish-dialog > .publish-actions { padding-top: 10px; margin-top: 2px; border-top: 1px solid var(--studio-line); }
 .publish-actions button { min-height: 44px; }

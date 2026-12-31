@@ -33,7 +33,7 @@ function FilterSelect({ name, label, icon, value, tone, options, onSelect }: Sel
     <Select.Root value={value} onValueChange={onSelect}>
       <Select.Trigger data-field={name} data-tone={tone} aria-label={label} disabled={!options.length}>
         <Icon name={icon} size={16} />
-        <Select.Value>{selected?.label || label}</Select.Value>
+        <Select.Value placeholder={label}>{selected?.label || label}</Select.Value>
         <Icon name="chevron-down" size={14} />
       </Select.Trigger>
       <Select.Portal>

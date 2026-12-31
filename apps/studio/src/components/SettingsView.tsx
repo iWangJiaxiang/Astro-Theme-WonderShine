@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import { Toast } from './Toast';
 import { ErrorNotice } from './ErrorNotice';
 import { GitFailure } from '../../platform/GitFailure';
+import { isMergeConflict, WorkspaceMerge } from '../../platform/WorkspaceMerge';
 import Modal from './Modal';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import SaveButton from './SaveButton';
@@ -1657,8 +1658,10 @@ export default function SettingsView(props: Props) {
     } catch (reason) {
       if (current()) {
         operation.initiated = false;
-        update({ error: errorMessage(reason) });
+        const failure = errorMessage(reason);
         update({
+          error: failure,
+          showThemeLog: live.current.showThemeLog || isMergeConflict(failure),
           themeLog: live.current.pendingThemeCommit ? ['已提交到工作区，尚未推送到远端。'] : [],
           themeCheck: null,
         });
@@ -1790,7 +1793,11 @@ export default function SettingsView(props: Props) {
             </Action>
           )}
         </div>
-        {live.current.showThemeLog && (
+        {live.current.showThemeLog && isMergeConflict(live.current.error) ? (
+          <WorkspaceMerge onCancel={closeThemeLog} onMerged={() => {
+            update({ error: '', themeLog: ['冲突已合并到本地，等待同步。'] });
+          }} />
+        ) : live.current.showThemeLog && (
           <Modal
             className="quick-sync-progress theme-progress"
             label={t('主题维护')}

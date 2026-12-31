@@ -59,6 +59,7 @@ const meta = {
         if (english) setLocale('en');
         const cleanup = newBlog ? prepareNewBlog() : prepareStudio({
           showMedia: true,
+          syncConflict: context.parameters.syncConflict === true,
           nativeAi,
           promotion: example && promotionExamples[example],
           saveScope,
@@ -128,6 +129,11 @@ function openSettings(view: string): NonNullable<Story['play']> {
 export const Workspace: Story = {
   name: '工作台与正式导航',
   parameters: { promotion: 'empty' },
+};
+
+export const GitSync: Story = {
+  name: '工作区同步与冲突处理',
+  parameters: { syncConflict: true },
 };
 
 function FirstConnectionExample() {

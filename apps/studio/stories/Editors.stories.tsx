@@ -179,8 +179,9 @@ function LazyImagesExample() {
             key={index}
             defer
             src={landscape + '#' + index}
+            thumbnail={'landscape-' + index}
+            className="spec-thumbnail"
             alt={'示例图片 ' + (index + 1)}
-            style={{ display: 'block', width: '100%', height: 150, objectFit: 'cover' }}
             onLoad={() => setLoaded(count => count + 1)}
           />
         ))}

@@ -149,6 +149,31 @@
 @container library (max-width: 620px) {
   .skeleton-row { padding-inline: 4px; min-height: 78px; }
   .skeleton-row .skeleton-icon { display: none; }
+  .article-library .skeleton-row {
+    display: grid;
+    grid-template-columns: 1fr 68px;
+    min-height: 158px;
+    padding: 12px 0;
+    gap: 10px 12px;
+  }
+  .article-library .skeleton-row .skeleton-icon {
+    display: block;
+    grid-area: 1 / 2;
+    width: 68px;
+    height: 56px;
+    align-self: start;
+  }
+  .article-library .skeleton-row > div {
+    grid-area: 1 / 1;
+    gap: 14px;
+  }
+  .article-library .skeleton-row > div::after {
+    content: '';
+    width: 72%;
+    height: 10px;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--studio-muted) 17%, transparent);
+  }
 }
 .skeleton-heading {
   display: flex;

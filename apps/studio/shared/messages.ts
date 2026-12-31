@@ -15,6 +15,14 @@ export const singularEnglish: Record<string, string> = {
 };
 
 export const english: Record<string, string> = {
+  "工作区设置": "Workspace settings",
+  "将移除本机保存的仓库授权。下次同步时可能需要重新登录。": "This removes the saved credentials from this device. You may need to sign in again to sync.",
+  "确认移除": "Remove",
+  "每个文件选一个完整版本。合并只保存在本地，双方的历史版本都会保留。": "Choose one complete version per file. The merge stays local and preserves both histories.",
+  "本地分支": "Local branch",
+  "远端分支": "Remote branch",
+  "公开仓库的访问者也能查看历史版本、草稿和图片。": "Anyone with access to a public repository can see its history, drafts and images.",
+  "如需两边的文字，请先复制另一版的片段，合并后再补入。": "To keep text from both versions, copy the other passage first and paste it after merging.",
   "文件存在合并冲突，请在工作区同步中处理；双方提交均已保留": "Both commits are safe. Open Workspace sync and choose Resolve merge conflicts.",
   "冲突已合并到本地。请点「同步 Git」推送。": "Conflicts merged locally. Select Sync Git to push the result.",
   "冲突已合并到本地。请核对文稿后再同步。": "Conflicts merged locally. Check the documents before syncing.",
@@ -863,7 +871,7 @@ export const english: Record<string, string> = {
   "无法打开主站，请检查系统浏览器。": "Could not open the site. Check your default browser.",
   "分支已同步": "Branch is up to date",
   "有提交待同步": "Commits ready to sync",
-  "待拉取 {behind} 个提交，待推送 {ahead} 个提交": "{behind} incoming commits, {ahead} outgoing commits",
+  "待拉取 {behind} 个提交，待推送 {ahead} 个提交": "{behind} to pull, {ahead} to push",
   "正在同步分支 {branch}…": "Synchronizing {branch}…",
   "请先保存编辑并提交工作区更改，再同步 Git。": "Save your edits and commit workspace changes before syncing.",
   "保存到系统凭据存储": "Saved in your system credential store",

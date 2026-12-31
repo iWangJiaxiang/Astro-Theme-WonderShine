@@ -3,6 +3,7 @@ import type { WorkspaceStatus } from '../../shared/workspace';
 import { blogStyleFields } from '../../shared/settings';
 import { RefreshHost } from '../navigation-refresh';
 import { usePageSection } from '../page-sections';
+import { WorkspaceSettings } from '../../platform/GitFailure';
 import { NativeAiSettings } from '../../platform/NativeAiSettings';
 import { api, pendingMutations } from '../api';
 import {
@@ -138,6 +139,7 @@ export function AppearanceSettings({ ready, nativeAi, initialSection, updateCont
               {t('切换设备、清理数据或卸载前，请先同步并备份。切换工作区不会自动推送。')}
             </p>
           )}
+          {workspace && <WorkspaceSettings disabled={pendingMutations.value > 0} />}
           {onSwitchWorkspace && (
             <Action
               tone="quiet"

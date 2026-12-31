@@ -932,11 +932,24 @@
 }
 
 .media-thumbnail .media-image-slot,
-.media-thumbnail img {
+.media-thumbnail .thumbnail-frame {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.thumbnail-frame {
+  position: relative;
+  overflow: hidden;
+}
+
+.thumbnail-frame > :is(img, canvas):not([hidden]) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: inherit;
 }
 
 .media-thumbnail > .muted {

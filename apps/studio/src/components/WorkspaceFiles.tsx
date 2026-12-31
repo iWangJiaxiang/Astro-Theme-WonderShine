@@ -16,6 +16,25 @@ type WorkspaceFilesProps = {
   };
 };
 
+// All Studio transports sync the current branch with the same name on origin.
+export function WorkspaceBranches({ status, direction }: {
+  status: WorkspaceStatus;
+  direction?: 'sync' | 'publish';
+}) {
+  const t = useTranslation();
+  const sending = direction === 'publish' || status.ahead > 0;
+  const arrow = sending ? (status.behind ? '↔' : '→') : '←';
+  return (
+    <p className="workspace-branches" data-direction={direction}>
+      <span>{t('本地分支')} <strong dir="ltr">{status.branch}</strong></span>
+      {status.canSync !== false && <>
+        {direction && <span aria-hidden="true">{arrow}</span>}
+        <span>{t('远端分支')} <strong dir="ltr">origin/{status.branch}</strong></span>
+      </>}
+    </p>
+  );
+}
+
 export function PendingCommitFiles({ review }: { review: WorkspaceStatus }) {
   const t = useTranslation();
   if (!review.ahead) return null;

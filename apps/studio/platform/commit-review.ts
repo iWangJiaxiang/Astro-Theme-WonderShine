@@ -42,7 +42,9 @@ function changedLines(path: string, before: string, after: string): DocumentChan
 /** Compare the two committed versions, even when one side deleted the file. */
 export async function mergeDocumentChanges(options: GitOptions, local: string, remote: string, files: MergeFile[]) {
   const changes: DocumentChange[] = [];
-  const documents = files.filter(file => isDocument(file.path)).slice(0, documentLimit);
+  const documents = files.filter(file =>
+    isDocument(file.path) || /\.(toml|json)$/.test(file.path),
+  ).slice(0, documentLimit);
   for (const file of documents) {
     const before = file.local ? await readDocument(options, local, file.path) : '';
     const after = file.remote ? await readDocument(options, remote, file.path) : '';

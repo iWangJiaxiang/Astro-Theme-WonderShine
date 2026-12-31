@@ -3,7 +3,7 @@ import { activeOverlay, listenForMobileBack, mobileBackEvent } from './mobile-ba
 import { MediaCleanup } from './features/MediaCleanup';
 import { Dashboard } from './features/home/Dashboard';
 import { dashboardArticlesForLanguage } from './library-query';
-import { listMemory } from './library-session';
+import { listMemory, rememberLibraryContent } from './library-session';
 import { StudioTheme } from './app/StudioTheme';
 import { AppearanceSettings } from './app/AppearanceSettings';
 import {
@@ -266,6 +266,14 @@ function App(props: Props) {
     rows: PreviewRow[];
   };
   const [dashboardPreview, setDashboardPreview] = useState<DashboardPreview | null>(null);
+  const freshArticles = useRef<ArticleSummary[] | null>(null);
+  useLayoutEffect(() => {
+    // Only live dashboard reads contain all fields and language versions needed by the lists.
+    if (articles === freshArticles.current && savingReady && data?.contentLanguages) {
+      freshArticles.current = null;
+      rememberLibraryContent(articles, data.contentLanguages);
+    }
+  }, [articles, savingReady, data?.contentLanguages]);
   const showingPreview = !articlesReady && dashboardPreview !== null;
   const dashboardRows = articlesReady ? articles : dashboardPreview?.rows || [];
   const requests = useRef({
@@ -424,6 +432,7 @@ function App(props: Props) {
     try {
       const result = await (combined ?? api<ArticleSummary[]>('/content' + (refresh ? '?refresh=1' : '')));
       if (isCurrent()) {
+        freshArticles.current = result;
         setArticles(result);
         setArticlesReady(true);
         setDashboardPreview(null);
@@ -536,6 +545,7 @@ function App(props: Props) {
     requests.workspaceRefreshPending = false;
     setChecking(false);
     setDashboardPreview(null);
+    freshArticles.current = null;
     setArticles([]);
     setArticlesReady(false);
     setData(null);

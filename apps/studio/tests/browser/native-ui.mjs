@@ -1333,11 +1333,9 @@ try {
   await click('工作区同步');
   await click('同步 Git');
   await click('确认执行');
-  await page.waitForSelector('.workspace-panel [role=alert]');
-  await screenshot('workspace-merge-conflict-mobile', false);
-  await click('处理合并冲突');
   const resolver = '.workspace-confirm[open]';
   await page.waitForSelector(resolver + ' .merge-file select');
+  await screenshot('workspace-merge-conflict-mobile', false);
   assert.equal(await page.$eval(resolver + ' .publish-actions .primary', button => button.disabled), true);
   await page.select(resolver + ' .merge-file select', 'remote');
   await screenshot('workspace-merge-review-mobile', false);

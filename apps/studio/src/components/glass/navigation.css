@@ -469,9 +469,12 @@ html:has(.mobile-tabbar:not([hidden])) {
   --dock-bottom: max(10px, env(safe-area-inset-bottom));
   --dock-inset: calc(var(--dock-target) + 2 * var(--dock-padding) + 2px + var(--dock-bottom));
   --tabbar-height: calc(var(--dock-inset) + 8px);
-  scroll-padding-bottom: var(--tabbar-height);
+  scroll-padding-bottom: var(--writing-inset, var(--tabbar-height));
 }
-body:has(.mobile-tabbar:not([hidden])) { padding-bottom: var(--tabbar-height); }
+body:has(.mobile-tabbar:not([hidden])) {
+  /* A docked keyboard can cover the last lines without resizing the document. */
+  padding-bottom: max(var(--tabbar-height), var(--writing-inset, 0px));
+}
 .studio-shell:has(.mobile-tabbar:not([hidden])) { min-height: calc(100dvh - var(--tabbar-height)); }
 .mobile-tabbar:not([hidden]) {
   position: fixed;
@@ -496,6 +499,9 @@ body:has(.mobile-tabbar:not([hidden])) { padding-bottom: var(--tabbar-height); }
 .mobile-tabbar:not([hidden]):not([data-collapsed]) {
   pointer-events: auto;
 }
+.mobile-tabbar[data-collapsed] {
+  justify-content: end;
+}
 .mobile-tabbar[data-collapsed]::before {
   top: calc(100% - var(--dock-bottom) - 22px);
   background: linear-gradient(transparent, var(--wjx-background) 28px);
@@ -516,29 +522,6 @@ body:has(.mobile-tabbar:not([hidden])) { padding-bottom: var(--tabbar-height); }
 }
 .mobile-tabbar[data-collapsed] [data-slot='dock-bar'] {
   width: calc(var(--more-width) + 2 * var(--dock-padding) + 2px);
-}
-/* On a root list the empty back slot can hold the collapsed menu. Keep the
-   row actions reachable at every scroll position, including after Back. */
-.main-shell:has(.library-toolbar) .topbar:has(.topbar-back:empty):has(+ .mobile-tabbar[data-collapsed]) .topbar-back {
-  /* The search view normally removes this slot. Keep its column while the
-     menu occupies it so the start of a query remains readable and tappable. */
-  display: flex;
-  min-width: 54px;
-}
-.main-shell:has(.library-toolbar) .topbar:has(.topbar-back:empty) + .mobile-tabbar[data-collapsed] {
-  --dock-target: 46px;
-  --dock-padding: 3px;
-  top: calc(var(--bar-inset) - 2px);
-  bottom: auto;
-  height: auto;
-  padding: 0 var(--shell-gutter);
-  grid-template-columns: minmax(0, var(--studio-page-width));
-}
-.main-shell:has(.library-toolbar) .topbar:has(.topbar-back:empty) + .mobile-tabbar[data-collapsed]::before {
-  display: none;
-}
-.main-shell:has(.library-toolbar) .topbar:has(.topbar-back:empty) + .mobile-tabbar[data-collapsed] [data-slot='dock-bar'] {
-  justify-self: start;
 }
 .mobile-tabbar[data-collapsed] .mobile-menu::after {
   content: '';

@@ -3,6 +3,7 @@ import { getValue } from '../core/content';
 import { shortLinkScriptReady } from '../../../packages/theme/src/lib/analytics';
 import { newSiteFiles, validateSiteSetup } from '../core/site-setup';
 import { pendingSiteAddress, type SiteSetup } from '../shared/site-setup';
+import { nativeGitCredential } from '../platform/git-credential';
 import { session, setApiTransport, type ApiTransport } from '../src/api';
 import { saveContext } from '../src/save-preferences';
 import { setMediaImageLoader } from '../src/components/MediaPreviewImage';
@@ -126,6 +127,7 @@ mediaItems.unshift({
 });
 
 type StudioExample = {
+  syncConflict?: boolean;
   failSave?: boolean;
   showMedia?: boolean;
   photos?: boolean;
@@ -168,6 +170,9 @@ function exampleTransport(example: StudioExample, images: Map<string, string>): 
   let failTranslation = failSave;
   let slowTopic = translate === 'slow';
   let compacted = false;
+  let dirty = false;
+  let merged = false;
+  let pushed = false;
   let configuration = {
     baseUrl: 'https://api.example.com/v1', model: 'gpt-4.1', imageModel: 'gpt-image-1', imageSize: 'auto', hasKey: true,
   };
@@ -242,6 +247,7 @@ function exampleTransport(example: StudioExample, images: Map<string, string>): 
       return Response.json({ revision: String(++revision), message: '演示保存完成' });
     }
     if (options.method === 'PUT' && (url.pathname === '/document' || url.pathname === '/settings/page-subscribe')) {
+      if (example.syncConflict && !failSave) dirty = true;
       if (failSave) return Response.json({ error: '保存失败，请保留当前更改并重试。' }, { status: 503 });
       return Response.json({ revision: String(++revision), message: '演示保存完成' });
     }
@@ -254,6 +260,52 @@ function exampleTransport(example: StudioExample, images: Map<string, string>): 
     if (url.pathname === '/workspace/compact') {
       compacted = true;
       return Response.json({ beforeBytes: 254803968, afterBytes: 8491008 });
+    }
+    if (example.syncConflict && url.pathname === '/theme-update') {
+      return Response.json(options.method === 'POST'
+        ? { revision: String(++revision), commit: 'ef23b3154d', message: '主题更新请求已提交到本地 Git，等待同步' }
+        : { revision: String(revision), channelVersion: '2.1.0', destination: 'workspace' });
+    }
+    if (example.syncConflict && url.pathname.startsWith('/workspace')) {
+      const credential = nativeGitCredential.current;
+      const status = {
+        branch: 'release/blog', dirty, changes: dirty ? 1 : 0, managedChanges: dirty ? [paths.article] : [],
+        head: merged ? '1933cc1452' : 'ef23b3154d', remoteHead: pushed ? '1933cc1452' : 'b9929ebd23',
+        ahead: pushed ? 0 : merged ? 2 : 1, behind: merged ? 0 : 1, diverged: !merged,
+        lastSync: null, canSync: true, canMerge: true, canResolveMerge: true, canPublish: true,
+      };
+      switch (url.pathname) {
+        case '/workspace':
+        case '/workspace/check':
+          return Response.json(status);
+        case '/workspace/review':
+          return Response.json({
+            ...status, confirmation: 'preview', latestCommit: merged ? '合并两份修改' : '更新渡船时刻',
+            pendingPaths: [paths.article, 'data.toml'],
+          });
+        case '/workspace/publish':
+        case '/workspace/sync':
+          if (url.pathname === '/workspace/publish') dirty = false;
+          if (!credential?.hasToken()) return Response.json({ error: '仓库授权失败，请重新登录或更新访问令牌' }, { status: 403 });
+          if (!merged) return Response.json({ error: '文件存在合并冲突，请在工作区同步中处理' }, { status: 409 });
+          pushed = true;
+          return Response.json({ ...status, ahead: 0, remoteHead: status.head });
+        case '/workspace/merge/review':
+          return Response.json({
+            ...status, confirmation: 'merge-review',
+            mergeFiles: [
+              { path: paths.article, local: true, remote: true },
+              { path: 'data.toml', local: true, remote: false },
+            ],
+            documentChanges: [
+              { path: paths.article, line: 16, before: '早班船改在六点半开。', after: '七点出发，经停灯塔。' },
+              { path: 'data.toml', line: 1, before: 'title = "渡船手记"', after: '' },
+            ],
+          });
+        case '/workspace/merge':
+          merged = true;
+          return Response.json({ ...status, head: '1933cc1452', ahead: 2, behind: 0, diverged: false });
+      }
     }
     if (url.pathname === '/workspace/check') return Response.json({ ahead: 0, behind: 0 });
     if (url.pathname === '/workspace' || url.pathname === '/workspace/review') {
@@ -525,12 +577,23 @@ export function prepareStudio(example: StudioExample = {}) {
   if (showMedia) setMediaImageLoader(async item => images.get(item.path) ?? exampleImage(item.path));
   const previousSaveContext = saveContext.value;
   const previousSession = session.value;
+  const previousCredential = nativeGitCredential.current;
+  if (example.syncConflict) {
+    // Keep only the presence flag. No credentials leave the example.
+    let authorized = true;
+    nativeGitCredential.current = {
+      id: 'storybook',
+      hasToken: () => authorized,
+      set: async value => { authorized = !!value; },
+    };
+  }
   session.value = {
     identity: { id: 'storybook', name: 'Storybook', method: 'password' },
     csrf: 'storybook-only',
     expires: Date.now() + 3_600_000,
   };
   return () => {
+    if (example.syncConflict) nativeGitCredential.current = previousCredential;
     session.value = previousSession;
     saveContext.value = previousSaveContext;
     if (showMedia) setMediaImageLoader();

@@ -2,6 +2,7 @@ import { IconButton } from '@radix-ui/themes';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useContentHeight } from './useContentHeight';
 import { useTranslation } from '../../i18n';
+import { Glass } from '../../components/glass/glass';
 import { Action } from '../../components/design/Controls';
 import { ImageAction } from '../../components/design/EditorControls';
 import Modal from '../../components/Modal';
@@ -92,7 +93,14 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
   useLayoutEffect(() => {
     const field = source.current;
     const tools = toolbar.current;
-    if (!field || !tools || fullscreen) return;
+    if (!field || !tools) return;
+    if (fullscreen) {
+      // The modal opens after commit. Wait for its first layout and follow
+      // changes in the writing area as the system keyboard appears.
+      const observer = new ResizeObserver(() => revealCaret(field, tools));
+      observer.observe(field);
+      return () => observer.disconnect();
+    }
     // A fixed format bar is inside the viewport, so the browser can consider
     // the caret visible while the last line is still behind the bar.
     let frame = 0;
@@ -108,12 +116,14 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
     field.addEventListener('input', scheduleReveal);
     field.addEventListener('selectionchange', scheduleReveal);
     window.visualViewport?.addEventListener('resize', scheduleReveal);
+    window.visualViewport?.addEventListener('scroll', scheduleReveal);
     return () => {
       cancelAnimationFrame(frame);
       field.removeEventListener('focus', scheduleReveal);
       field.removeEventListener('input', scheduleReveal);
       field.removeEventListener('selectionchange', scheduleReveal);
       window.visualViewport?.removeEventListener('resize', scheduleReveal);
+      window.visualViewport?.removeEventListener('scroll', scheduleReveal);
     };
   }, [fullscreen]);
 
@@ -167,7 +177,7 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
       onCompositionEnd={() => { composing.current = false; }}
       onInput={event => onChange(event.currentTarget.value)}
     />
-    <div ref={toolbar} className={styles.tools} role="group" aria-label={t('Markdown 格式')}
+    <Glass variant="liquid" ref={toolbar} className={styles.tools} role="group" aria-label={t('Markdown 格式')}
       onPointerDown={event => event.preventDefault()}>
       {formats.map(([icon, title, prefix, suffix]) =>
         <IconButton data-format={icon} key={icon} type="button" color="gray" variant="ghost"
@@ -176,10 +186,16 @@ export function MarkdownSource({ attach, value, embedded, label, placeholder, bu
         </IconButton>)}
       <ImageAction mode="source" keyboard busy={busy} attachPhotos={attachPhotos} onImage={onImage} />
       <IconButton data-dismiss-keyboard type="button" variant="ghost" aria-label={t('收起键盘')}
-        onClick={event => { source.current?.blur(); event.currentTarget.blur(); }}>
+        onClick={() => {
+          // Closing the image menu can return focus to its trigger.
+          const focused = document.activeElement;
+          if (focused instanceof HTMLElement && (focused === source.current || toolbar.current?.contains(focused))) {
+            focused.blur();
+          }
+        }}>
         <Icon name="keyboardHide" size={19} />
       </IconButton>
-    </div>
+    </Glass>
   </div>;
 
   if (!embedded) return writing;

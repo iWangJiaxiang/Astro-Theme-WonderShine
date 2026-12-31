@@ -12,7 +12,21 @@ import {
   type MediaUploadResult,
 } from '../shared/media';
 import { subscribeWorkspaceChanged } from './workspace-events';
+import { saveContext, subscribeSaving } from './save-preferences';
 const changes = new Notifications();
+
+// A temporary paint layer only. Images still load through the authenticated URL,
+// the native thumbnail loader or the existing Git queue on each visit.
+export let thumbnailPreviews = new Map<string, HTMLCanvasElement>();
+function clearThumbnailPreviews() {
+  thumbnailPreviews = new Map();
+}
+let thumbnailScope = saveContext.value.scope;
+subscribeSaving(() => {
+  if (thumbnailScope === saveContext.value.scope) return;
+  thumbnailScope = saveContext.value.scope;
+  clearThumbnailPreviews();
+});
 export const media = {
   listing: { items: [], truncated: false } as MediaListing,
   loading: false,
@@ -40,24 +54,29 @@ let loadedAt = 0;
 let rescanAfterUpload = false;
 
 // Other tabs may still have an open picker or a cached listing. Send no paths or account data.
-if (typeof window !== 'undefined' && typeof window.BroadcastChannel === 'function') {
-  const channel = new BroadcastChannel('studio-media');
-  const unsubscribe = subscribeWrites(() => {
-    if (workspaceWrite && /^\/media\/(upload|import|manage|optimize|delete)$/.test(workspaceWrite.path)) {
-      channel.postMessage('changed');
-    }
-  });
+const channel = typeof window !== 'undefined' && typeof window.BroadcastChannel === 'function'
+  ? new BroadcastChannel('studio-media')
+  : undefined;
+const unsubscribe = subscribeWrites(() => {
+  if (workspaceWrite && /^\/media\/(upload|import|manage|optimize|delete)$/.test(workspaceWrite.path)) {
+    clearThumbnailPreviews();
+    channel?.postMessage('changed');
+  }
+});
+if (channel) {
   channel.onmessage = ({ data }) => {
-    if (data !== 'changed' || (!loadedAt && !request && !media.uploading)) return;
+    if (data !== 'changed') return;
+    clearThumbnailPreviews();
+    if (!loadedAt && !request && !media.uploading) return;
     invalidateMediaListing();
     if (media.uploading) rescanAfterUpload = true;
     else void loadMedia(true);
   };
-  import.meta.hot?.dispose(() => {
-    unsubscribe();
-    channel.close();
-  });
 }
+import.meta.hot?.dispose(() => {
+  unsubscribe();
+  channel?.close();
+});
 function withUploads(listing: MediaListing, uploads: ReadonlyMap<string, MediaItem>): MediaListing {
   if (!uploads.size) return listing;
   const items = listing.items.filter((item) => !uploads.has(item.path));
@@ -109,6 +128,7 @@ export function setMediaPreviewLoader(load?: () => Promise<MediaListing | null>)
   preview = load;
 }
 export function invalidateMediaListing(removed?: ReadonlySet<string>) {
+  clearThumbnailPreviews();
   request = undefined;
   loadedAt = 0;
   media.loading = false;
@@ -139,6 +159,7 @@ export function loadMedia(refresh = false): Promise<void> {
   if (request) return request.done;
   if (!refresh && loadedAt && Date.now() - loadedAt < 60_000) return Promise.resolve();
 
+  if (refresh) clearThumbnailPreviews();
   const uploads = new Map<string, MediaItem>();
   const current = { uploads, done: Promise.resolve().then(readListing) };
   request = current;

@@ -77,6 +77,8 @@ function LibrarySearch({ kind, searchId, search, onSearch }: LibrarySearchProps)
 
 interface ListProps extends FilterProps, LibrarySearchProps {
   allFolders?: boolean;
+  checking?: boolean;
+  pendingLabels?: boolean;
   hiddenSave?: ArticleSummary;
   onReopen?(path: string): void;
   otherSearchLanguages?(): string[];
@@ -107,7 +109,7 @@ export function LibraryList(props: ListProps) {
   const scope = kind === 'collection' ? t(props.allFolders ? '全部层级' : '当前层级') : '';
   const emptyText = kind === 'topic' ? '暂无话题' : kind === 'thread' ? '暂无动态' : '这里还没有内容';
   return (
-    <Glass intensity="strong" className="card list-card" aria-busy={loading}>
+    <Glass intensity="strong" className="card list-card" aria-busy={loading || props.checking}>
       <div className="library-toolbar">
         <LibraryFilters {...props} onLanguage={selectLanguage} />
         {!loading && !failed && hiddenSave && onReopen && (
@@ -126,7 +128,10 @@ export function LibraryList(props: ListProps) {
           </div>
         )}
       </div>
-      {loading && !total && <LoadingState label="正在读取内容…" layout="list" />}
+      {props.checking && !loading && (
+        <span className="loading-panel sr-only" role="status">{t('正在读取内容…')}</span>
+      )}
+      {loading && (!total || props.pendingLabels) && <LoadingState label="正在读取内容…" layout="list" />}
       {!loading && !failed && !total && (
         <div className="empty-state">
           <Icon name={filtered ? 'search' : 'book'} size={32} />
@@ -153,7 +158,7 @@ export function LibraryList(props: ListProps) {
           )}
         </div>
       )}
-      {props.children}
+      {!props.pendingLabels && props.children}
       {!loading && !failed && <LibraryPagination {...props} />}
     </Glass>
   );

@@ -41,6 +41,7 @@ export default function LocalizedContentLibrary(props: Props) {
     language,
     languages,
     items: content,
+    tagLabels,
     loading,
     error,
   } = useLibrary(props.kind);
@@ -81,8 +82,9 @@ export default function LocalizedContentLibrary(props: Props) {
   const rowTitle = (item: ArticleSummary) => item.title || item.description || untitled;
   const duplicates = useMemo(() => duplicateTitles(visible.map(rowTitle)), [visible, untitled]);
   const query = librarySearchQuery(search);
-  const filtered = visible.filter(item => matchesLibraryItem(item, query, status, [], languages?.timezone));
-  const rows = usePage(filtered, view, edit);
+  const tags = (item: ArticleSummary) => item.tags.map(tag => tagLabels.get(tag) || tag);
+  const filtered = visible.filter(item => matchesLibraryItem(item, query, status, query ? tags(item) : [], languages?.timezone));
+  const rows = usePage(filtered, view, edit, controls.pendingLabels);
   const library = useRef<HTMLElement>(null);
   const [locating, setLocating] = useState<string>();
   const [excluded, setExcluded] = useState<string>();
@@ -223,7 +225,7 @@ export default function LocalizedContentLibrary(props: Props) {
             showPath={duplicates.has(rowTitle(item))}
             metadata={metadata(item)}
             timeZone={languages?.timezone}
-            tags={item.tags}
+            tags={tags(item)}
             onOpen={() => openItem(item.path)}
             onDelete={
               props.kind === 'thread'

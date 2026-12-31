@@ -6,7 +6,7 @@ import { duplicateTitles, librarySearchQuery, matchesLibraryItem, orderLibrary }
 import { useLibrary, usePage } from '../library-session';
 import { usePageSection } from '../page-sections';
 import { mediaURL, storedMediaPath } from '../../shared/media';
-import { media, useMediaState } from '../media-store';
+import { invalidateMediaImages, media, useMediaState } from '../media-store';
 import { ErrorNotice } from './ErrorNotice';
 import { newArticlePath } from '../content-model';
 import { collectionChoices } from '../../shared/choices';
@@ -72,6 +72,10 @@ export default function ContentLibrary(props: Props) {
   }, [templateLabel, props.kind]);
   const matchingTemplate = props.kind === 'page' && childLayoutChoices.find(choice => t(choice.label) === search);
   const [deleteTarget, setDeleteTarget] = useState<ArticleSummary>();
+  function refresh() {
+    if (props.kind === 'article') invalidateMediaImages();
+    void load(true);
+  }
   function deleted(paths: string[]) {
     setItems(items.filter((item) => !paths.includes(item.path)));
     setDeleteTarget(undefined);
@@ -166,7 +170,7 @@ export default function ContentLibrary(props: Props) {
     }
     return matchesLibraryItem(item, query, status, labels, languages?.timezone);
   });
-  const rows = usePage(filtered, view, edit);
+  const rows = usePage(filtered, view, edit, controls.pendingLabels);
   useImperativeHandle(
     props.ref,
     () => ({
@@ -317,14 +321,12 @@ export default function ContentLibrary(props: Props) {
       <RepositoryImage
         key={url}
         className="article-cover"
+        thumbnail={path || url}
         src={url}
         alt=""
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
-        onError={(event) => {
-          event.currentTarget.hidden = true;
-        }}
       />
     );
   }
@@ -376,7 +378,7 @@ export default function ContentLibrary(props: Props) {
         }
         loading={loading}
         failed={!!error}
-        onRefresh={() => load(true)}
+        onRefresh={refresh}
         createLabel={t(createLabel)}
         onCreate={startCreate}
       />
@@ -387,9 +389,7 @@ export default function ContentLibrary(props: Props) {
           <Action tone="quiet"
             disabled={loading}
             className="text-button"
-            onClick={() => {
-              load(true);
-            }}
+            onClick={refresh}
           >
             {t('重试')}
           </Action>

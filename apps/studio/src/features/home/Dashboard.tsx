@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Dialog } from '@radix-ui/themes';
+import { Dialog, Skeleton } from '@radix-ui/themes';
 import * as Collapsible from '@radix-ui/react-collapsible';
 import { publicationDateLabel } from '../../../shared/form-fields';
 import { isScheduledContent, scheduledDateLabel } from '../../thread-detail';
@@ -83,7 +83,7 @@ export function Dashboard({
   const t = useTranslation();
   // Recent articles belong to one content language, independent of the Studio interface.
   const hasTags = !cached && recent.some((item) => item.tags.length > 0);
-  const { tagLabels } = useTaxonomyLabels(hasTags ? recent[0]?.lang ?? '' : undefined, loading);
+  const { tagLabels, pending } = useTaxonomyLabels(hasTags ? recent[0]?.lang ?? '' : undefined, loading);
   function metadata(item: ArticleSummary, otherLanguage: boolean) {
     const language = item.lang || contentLanguageSuffix(item.path);
     const date = item.date && (isScheduledContent(item, timeZone)
@@ -94,8 +94,10 @@ export function Dashboard({
         {draftPaths?.has(item.path) && <strong>{t('有浏览器备份')}</strong>}
         {multilingual && language && <span>{languageName(language)}</span>}
         {date && <time>{date}</time>}
-        {!otherLanguage && !!item.tags.length && (
-          <span>{item.tags.map(tag => tagLabels.get(tag) || tag).join(t('、'))}</span>
+        {!otherLanguage && !!item.tags.length && !cached && (
+          pending
+            ? <Skeleton width="4em" height="0.8em" />
+            : <span>{item.tags.map(tag => tagLabels.get(tag) || tag).join(t('、'))}</span>
         )}
       </>
     );
