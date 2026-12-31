@@ -777,9 +777,15 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
   .editor-layout[data-properties-closed] > .editor-aside {
     display: none;
   }
+  /* Give the thread panel room for the dock beyond its usual 20px padding,
+     while retaining the writing column's minimum width. */
+  .thread-editor .editor-layout {
+    --properties-extra: max(0px, var(--dock-clearance, 0px) - 20px);
+  }
   .editor-page:not(.embedded-editor) .editor-layout:not([data-properties-closed]) {
+    --properties-width: clamp(276px + var(--properties-extra, 0px), 32cqi, 360px);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(276px, 32cqi, 360px);
+    grid-template-columns: minmax(480px, 1fr) minmax(0, var(--properties-width));
     gap: 22px;
     align-items: start;
   }

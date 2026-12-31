@@ -489,6 +489,14 @@ body:has(.mobile-tabbar:not([hidden])) {
 ) {
   margin-inline-end: var(--dock-clearance);
 }
+/* These panels already have a gutter. Count it toward the space for the
+   menu so the controls can use the rest of the row, even in split view. */
+.mobile-tabbar:not([hidden]) + .main-content :is(
+  .thread-editor:not(.embedded-editor) .editor-aside .metadata-card,
+  .settings-form-group:has(.grouped-list)
+) {
+  padding-inline-end: var(--dock-clearance);
+}
 .mobile-tabbar:not([hidden]) {
   position: fixed;
   inset: auto 0 0;

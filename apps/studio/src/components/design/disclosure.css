@@ -318,9 +318,15 @@ details[open] > .content-group-summary > .content-group-title,
   justify-content: space-between;
   gap: 8px;
 }
+.entry-heading:not(:has(.friend-order)) {
+  flex-wrap: wrap;
+}
 .entry-heading .ws-action {
   padding-inline: 4px;
   min-height: 44px;
+}
+.entry-heading .add-entry {
+  min-width: 44px;
 }
 .entry-heading .ws-action:first-child {
   min-width: 0;
@@ -403,11 +409,23 @@ details[open] > .content-group-summary > .content-group-title,
   .friend-list .entry-heading {
     gap: 0;
   }
-  .friend-list .entry-heading .add-entry {
-    min-width: 44px;
-  }
   .friend-list .entry-heading .add-entry span {
     display: none;
+  }
+}
+@container structured-list (max-width: 17rem) {
+  .entry-heading .add-entry span {
+    display: none;
+  }
+  /* Keep the name readable and the reorder buttons together below it. */
+  :is(.entry-line, .entry-heading):has(.friend-order) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 0;
+  }
+  :is(.entry-line, .entry-heading):has(.friend-order) > [data-edit-entry] {
+    flex-basis: 100%;
+    justify-content: flex-start;
   }
 }
 .entry-info {
