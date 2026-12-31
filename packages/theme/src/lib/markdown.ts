@@ -226,7 +226,7 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
   const toc: TocEntry[] = [];
   const parents: TocEntry[] = [];
   const legacyIds = legacyHeadingIds(context.config, context.document);
-  const { headings, usedIds } = assignMarkdownHeadings(tokens, legacyIds);
+  const { headings, hiddenAnchors } = assignMarkdownHeadings(tokens, legacyIds);
   for (const { heading, inline, title, id } of headings) {
     const entry: TocEntry = { id, title, level: Number(heading.tag.slice(1)), permalink: `${context.document.path}#${id}`, children: [] };
     while (parents.length && parents[parents.length - 1].level >= entry.level) parents.pop();
@@ -254,8 +254,7 @@ export function renderMarkdown(body: string, context: MarkdownContext) {
     const current = headingTokens[index].attrGet('id') || '';
     let anchors = '';
     for (const legacy of legacyIds.get(current) ?? []) {
-      if (usedIds.has(legacy)) continue;
-      usedIds.add(legacy);
+      if (hiddenAnchors.get(legacy) !== current) continue;
       // Article anchors already share the fixed header's scroll margin.
       anchors += `<span id="${escapeHtml(legacy)}" class="legacy-anchor" aria-hidden="true" style="display:block;height:0;overflow:hidden"></span>`;
     }

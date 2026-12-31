@@ -38,6 +38,9 @@ import { settingsSource } from './localized-settings.js';
 import { geoSettings, oldSocialTheme, prepareSocialChanges, socialSettings } from './social-settings.js';
 import { contentSummarySteps, createContentSummaryContext, readContentSummaryFacts } from './content-summary.js';
 import { listRepositoryText } from './repository-text.js';
+import { pageLink } from '../shared/content-links.js';
+import { stringValues } from '../shared/choices.js';
+import { aliasPath } from '../../../packages/theme/src/lib/content-paths.js';
 
 const allSettingsSchemas = [...settingsSchemas, legacyAppearance, ...pageSettingsSchemas];
 
@@ -446,7 +449,31 @@ export class ContentService {
     const file = await this.repository.read(path);
     if (!file) throw new StudioError(404, '未找到文章');
     const doc = splitDocument(file.text);
-    return { ...file, body: doc.body, metadata: asJson(formDocumentMetadata(doc.header, doc.metadata)) as Record<string, Json> };
+    const metadata = asJson(formDocumentMetadata(doc.header, doc.metadata)) as Record<string, Json>;
+    const article: Article = { ...file, body: doc.body, metadata };
+    if (!isArticlePath(path) && !path.startsWith('content/pages/')) return article;
+    try {
+      const source = await this.repository.readHeadingAliases?.();
+      if (!source) return article;
+      const mappings = JSON.parse(source.text);
+      if (!mappings || typeof mappings !== 'object' || Array.isArray(mappings)) throw new Error();
+      // Return only this language version's bookmarks, including any previous URLs.
+      const { publicPath } = pageLink(path, metadata, await this.languages());
+      const previous = stringValues(metadata.aliases).map(aliasPath);
+      for (const address of [publicPath, ...previous]) {
+        if (!address || !Object.hasOwn(mappings, address)) continue;
+        const entries = mappings[address];
+        if (!entries || typeof entries !== 'object' || Array.isArray(entries)
+          || Object.values(entries).some(id => typeof id !== 'string' || !id)) throw new Error();
+        if (!Object.keys(entries).length) continue;
+        article.headingAliases ??= {};
+        article.headingAliases[address] = entries;
+      }
+    } catch {
+      // Invalid compatibility data must not block editing the source document.
+      article.headingAliases = null;
+    }
+    return article;
   }
   async reviewTopics(path: string, topics: string[]) {
     documentPath(path);

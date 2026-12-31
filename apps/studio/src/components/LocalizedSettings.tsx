@@ -32,6 +32,8 @@ export default function LocalizedSettings(props: Props) {
   const [selected, setSelected] = useState('');
   const [requestedLanguage, setRequestedLanguage] = usePageSection('settings-language');
   const [requestedGroup, setGroup] = usePageSection('template:' + props.group);
+  // The keyed settings form is replaced on either switch, including its controls.
+  const focusAfterSwitch = useRef<'language' | 'group' | null>(null);
   const [dirty, setDirty] = useState(false);
   const switchHintId = useId();
   const profile = props.group === 'about' || props.group === 'friends' ? pageProfile(props.group) : null;
@@ -67,6 +69,7 @@ export default function LocalizedSettings(props: Props) {
 
   function switchLanguage(language: string, saveMode: SaveMode) {
     if (!languages?.languages.includes(language)) return;
+    focusAfterSwitch.current = 'language';
     setRequestedLanguage('');
     setMode(saveMode);
     setSelected(language);
@@ -102,7 +105,10 @@ export default function LocalizedSettings(props: Props) {
           describedBy={dirty ? switchHintId : undefined}
           items={profile.groups.map(item => ({ ...item, disabled: dirty && group !== item.id }))}
           current={group}
-          onSelect={setGroup}
+          onSelect={nextGroup => {
+            if (nextGroup !== group) focusAfterSwitch.current = 'group';
+            setGroup(nextGroup);
+          }}
         />
       )}
       discardHint={profile && dirty && (
@@ -112,6 +118,7 @@ export default function LocalizedSettings(props: Props) {
       )}
       onNavigate={props.onNavigate}
       focusField={props.focusField}
+      focusAfterSwitch={focusAfterSwitch}
       languages={languages}
       language={languages.languages.length > 1 || props.group === 'activity' ? language : undefined}
       initialMode={mode}

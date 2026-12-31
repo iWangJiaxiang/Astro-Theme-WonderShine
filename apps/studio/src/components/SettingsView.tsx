@@ -70,6 +70,7 @@ type Props = {
   group: string;
   onNavigate?(group: string, field?: string): void;
   focusField?: React.RefObject<string>;
+  focusAfterSwitch?: React.RefObject<'language' | 'group' | null>;
   onBackAction?(action: PageBackAction | null): void;
   embedded?: boolean;
   contentDirty?: boolean;
@@ -384,16 +385,31 @@ export default function SettingsView(props: Props) {
   }
   const promotionForm = useRef<{ reportValidity(): boolean }>(null);
   const settingsHeading = useRef<HTMLDivElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
   const reviewHeading = useRef<HTMLElement>(null);
   const focusAfterReload = useRef(false);
   useLayoutEffect(() => {
-    if (!focusAfterReload.current || !snapshot.ready) return;
+    const switched = props.focusAfterSwitch?.current;
+    if (!switched && !focusAfterReload.current) return;
+    if (!snapshot.ready) {
+      if (switched && document.activeElement === document.body) retryButton.current?.focus();
+      return;
+    }
+    if (props.focusAfterSwitch) props.focusAfterSwitch.current = null;
     focusAfterReload.current = false;
     if (document.activeElement !== document.body) return;
-    const target = reviewHeading.current ?? settingsHeading.current;
+    const heading = settingsHeading.current;
+    let target: HTMLElement | null = reviewHeading.current ?? heading;
+    if (switched === 'language') {
+      target = heading?.querySelector<HTMLElement>(
+        '.settings-languages button[aria-pressed="true"], .settings-languages select',
+      ) ?? heading;
+    } else if (switched === 'group') {
+      target = heading?.querySelector<HTMLElement>('.section-nav button[aria-current="true"]') ?? heading;
+    }
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'nearest' });
-  }, [snapshot.ready]);
+  }, [snapshot.ready, snapshot.error, props.focusAfterSwitch]);
   const [selectedSection, selectSection] = usePageSection('settings:' + initialGroup);
   const isGeo = initialGroup === 'geo';
   const recommendationLanguage = initialGroup === 'recommendations' || isGeo
@@ -2313,6 +2329,7 @@ export default function SettingsView(props: Props) {
         <ErrorNotice source="SettingsView" message={snapshot.error}>
           {' '}
           <button
+            ref={retryButton}
             onClick={() => {
               reload();
             }}

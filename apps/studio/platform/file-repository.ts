@@ -1,4 +1,4 @@
-import { readInBatches, type Repository, type RepositoryWrite, type WriteGuard } from '../shared/repository';
+import { headingAliasesPath, readInBatches, type Repository, type RepositoryWrite, type WriteGuard } from '../shared/repository';
 import type { FileSnapshot, SaveResult } from '../shared/types';
 import { mediaDirectories, fileVersion, imageMime, isMediaPath, MAX_UPLOAD_SIZE, type MediaFile, type MediaListing, type MediaUploadResult } from '../shared/media';
 import { isRepositoryPath } from '../shared/repository-path';
@@ -60,6 +60,7 @@ export class FileRepository implements Repository {
     const bytes = await this.bytes(path, 1024 * 1024);
     return bytes ? { path, text: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) } : null;
   }
+  readHeadingAliases() { return this.readDiscoveredText(headingAliasesPath); }
   async read(path: string): Promise<FileSnapshot | null> {
     return withSnapshotLocks(this.revisionScope, [path], () => this.readSnapshotUnlocked(path));
   }

@@ -12,7 +12,7 @@ import { DiskRevisionStore, ensurePrivateDirectory } from './revision-store.js';
 export const revisionOf = (text: string) => createHash('sha256').update(text).digest('hex');
 export { validatePath, validateRepositoryPath } from '../shared/repository.js';
 export type { Repository, RepositoryWrite, WriteGuard } from '../shared/repository.js';
-import { readInBatches, validateRepositoryPath, type Repository, type RepositoryWrite, type WriteGuard } from '../shared/repository.js';
+import { headingAliasesPath, readInBatches, validateRepositoryPath, type Repository, type RepositoryWrite, type WriteGuard } from '../shared/repository.js';
 interface SaveJournal {
   id: string;
   files: { path: string; before: string | null; afterHash: string | null }[];
@@ -80,6 +80,7 @@ export class LocalRepository implements Repository {
     const file = await this.readText(path);
     return file ? { ...file, revision: await this.revision(path, file.text) } : null;
   }
+  readHeadingAliases() { return this.readDiscoveredText(headingAliasesPath); }
   // Only read-only projections can batch. Revision snapshots keep their original serialization.
   async list(): Promise<FileSnapshot[]> { return this.listFiles(path => this.read(path), contentDirectories, 1); }
   async listForSummary(): Promise<Pick<FileSnapshot, 'path' | 'text'>[]> { return this.listFiles(path => this.readText(path)); }

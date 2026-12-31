@@ -32,6 +32,7 @@ export function validateRepositoryPath(path: string): void {
   if (path !== 'package.json' && path !== 'package-lock.json') validatePath(path);
 }
 export type WriteGuard = (repository: Repository) => Promise<void>;
+export const headingAliasesPath = 'compatibility/heading-aliases.json';
 export interface RepositoryWrite { path: string; text: string | null; expectedRevision: string | null; commitMessage?: string }
 export interface Repository {
   readonly mode: 'local' | 'git';
@@ -42,6 +43,8 @@ export interface Repository {
   removeLocalPhoto?(path: string, guard: WriteGuard): Promise<void>;
   clearReadCache?(): void;
   read(path: string): Promise<FileSnapshot | null>;
+  // Imported bookmarks are read-only. Do not add them to the editable path list.
+  readHeadingAliases?(): Promise<Pick<FileSnapshot, 'text'> | null>;
   list(): Promise<FileSnapshot[]>;
   // Same files, order and complete text as list(), without requiring revision hashes.
   // Summary-only reads must not populate revision caches used by read() or writes.

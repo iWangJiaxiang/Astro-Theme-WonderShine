@@ -17,10 +17,14 @@ type PreviewContext = {
 
 const parser = createMarkdownParser();
 
-export function markdownPreview(source: string, documentPath: string, context: PreviewContext): string {
+export function prepareMarkdown(source: string, legacyIds?: Map<string, Set<string>>) {
   const environment = {};
   const tokens = parser.parse(source, environment);
-  assignMarkdownHeadings(tokens);
+  return { environment, tokens, ...assignMarkdownHeadings(tokens, legacyIds) };
+}
+
+export function markdownPreview(source: string | ReturnType<typeof prepareMarkdown>, documentPath: string, context: PreviewContext): string {
+  const { tokens, environment } = typeof source === 'string' ? prepareMarkdown(source) : source;
   const html = DOMPurify.sanitize(parser.renderer.render(tokens, parser.options, environment));
   const document = new DOMParser().parseFromString(html, 'text/html');
   for (const link of document.querySelectorAll('a[href]')) {
@@ -63,10 +67,14 @@ export function markdownPreview(source: string, documentPath: string, context: P
 
 // Keep in-document links out of Studio's Back/Forward history. Only this
 // preview's own IDs are valid targets, even if the editor has a matching ID.
-function connectPreviewLinks(container: HTMLElement, missingTarget: string) {
+function connectPreviewLinks(container: HTMLElement, missingTarget: string, hiddenAnchors?: Map<string, string>) {
   const targets = new Map<string, HTMLElement>();
   for (const element of container.querySelectorAll<HTMLElement>('[id]')) {
     if (!targets.has(element.id)) targets.set(element.id, element);
+  }
+  for (const [legacy, current] of hiddenAnchors ?? []) {
+    const heading = targets.get(current);
+    if (heading && !targets.has(legacy)) targets.set(legacy, heading);
   }
   const warning = document.createElement('span');
   warning.className = 'notice error';
@@ -106,13 +114,13 @@ function connectPreviewLinks(container: HTMLElement, missingTarget: string) {
 }
 
 // React replaces the rendered Markdown whenever the source changes.
-export function useMarkdownPreview(html: string) {
+export function useMarkdownPreview(html: string, hiddenAnchors?: Map<string, string>) {
   const translate = useTranslation();
   const loadError = translate('图片未能加载，请检查路径或补充图片文件。');
   const missingTarget = translate('预览中找不到此位置，请检查标题或锚点。');
   return useCallback((container: HTMLElement | null) => {
     if (!container || !html) return;
-    const cleanup = [connectPreviewLinks(container, missingTarget)];
+    const cleanup = [connectPreviewLinks(container, missingTarget, hiddenAnchors)];
     for (const image of container.querySelectorAll<HTMLImageElement>('img[data-studio-image]')) {
       const path = image.dataset.studioImage;
       if (!path || !isMediaPath(path)) continue;
@@ -136,7 +144,7 @@ export function useMarkdownPreview(html: string) {
     return () => {
       for (const release of cleanup) release();
     };
-  }, [html, loadError, missingTarget]);
+  }, [html, loadError, missingTarget, hiddenAnchors]);
 }
 
 // Vditor keeps the Markdown URL in text markers and replaces the rendered
