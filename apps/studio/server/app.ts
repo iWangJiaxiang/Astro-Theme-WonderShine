@@ -202,9 +202,13 @@ export function createApp(options: AppOptions) {
   if (onlineGit) {
     app.get('/api/dashboard', async c => {
       const started = performance.now();
+      const refresh = c.req.query('refresh') === '1';
+      // A browser reload starts here. Check for another author's push before
+      // seeding the lists, but keep the checkout and summaries if HEAD matches.
+      if (!refresh) await onlineGit.readKey(true);
       // Start the forced read first. It invalidates the checkout synchronously,
       // so the configuration and summaries join the same new clone.
-      const summaries = articles(c.req.query('refresh') === '1' ? runtime.refresh() : undefined);
+      const summaries = articles(refresh ? runtime.refresh() : undefined);
       const [listing, settings] = await Promise.allSettled([summaries, bootstrap()]);
       c.header('Server-Timing', 'dashboard;dur=' + Math.round(performance.now() - started), { append: true });
       if (settings.status === 'rejected') throw settings.reason;
