@@ -30,7 +30,7 @@ import { ErrorNotice } from './ErrorNotice';
 import { GitFailure } from '../../platform/GitFailure';
 import Modal from './Modal';
 import { draftPhotos, photoPreview, preparePhoto } from '../thread-photos';
-import { rememberPublication, usePublication } from '../publication';
+import { forgetPublication, rememberPublication, usePublication } from '../publication';
 import { invalidateMediaListing, newArticleMedia } from '../media-store';
 import { WorkspacePanel } from '../../platform/WorkspacePanel';
 import type { WorkspaceStatus } from '../../shared/workspace';
@@ -475,6 +475,7 @@ export default function DocumentEditor(props: Props) {
       showModes={!isThread || live.current.threadAdvanced}
       onDownload={download}
       busy={live.current.busy}
+      busyLabel={live.current.publishing || topicDecision.current ? t('等待确认') : undefined}
       dirty={derived.dirty || live.current.branchPending}
       disabled={
         live.current.busy || derived.emptyThread ||
@@ -1980,6 +1981,9 @@ export default function DocumentEditor(props: Props) {
         approvedTopics: options.approvedTopics,
         retryTopics: submittedSaveMode === 'branch' ? live.current.pendingTopics : undefined,
       });
+      if (isThread && submittedValues.draft && submittedSaveMode !== 'branch') {
+        forgetPublication(threadOwner, [savePath]);
+      }
       if (submittedSaveMode === 'remote' && result.commit && (sendsToGit || options.approvedTopics?.length)) {
         rememberSiteConsent();
       }

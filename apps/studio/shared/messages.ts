@@ -403,6 +403,7 @@ export const english: Record<string, string> = {
   "AI 翻译（未校对）": "AI translation (not proofread)",
   "不显示标注": "Label hidden",
   "待处理": "Action needed",
+  "等待确认": "Awaiting confirmation",
   "话题待确认": "Review topics",
   "继续编辑上次封面": "Resume saved cover",
   "当前是新模板。修改后将替换本机草稿「{name}」。": "This is a fresh template. Editing it will replace the local draft “{name}”.",

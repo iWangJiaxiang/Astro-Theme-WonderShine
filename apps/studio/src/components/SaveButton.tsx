@@ -21,13 +21,14 @@ type Props = {
   onDownload?(): void;
   disabled?: boolean;
   busy?: boolean;
+  busyLabel?: string;
   label?: string;
   showModes?: boolean;
   dirty?: boolean;
   canInteract?(): boolean;
 };
 export default function SaveButton({
-  mode, onModeChange, onSave, onDownload, disabled, busy, dirty, label, showModes = true, canInteract,
+  mode, onModeChange, onSave, onDownload, disabled, busy, busyLabel, dirty, label, showModes = true, canInteract,
 }: Props) {
   useTranslation();
   useSaving();
@@ -145,7 +146,7 @@ export default function SaveButton({
       }}
     >
       <span className="save-icon"><Icon name={busy ? 'sync' : 'save'} size={17} /></span>
-      <span className="save-label">{busy ? t('正在保存…') : label || t(saveModeLabel[mode])}</span>
+      <span className="save-label">{busy ? busyLabel || t('正在保存…') : label || t(saveModeLabel[mode])}</span>
     </Action>
     {showModes && (
       <Action

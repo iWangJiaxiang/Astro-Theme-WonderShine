@@ -69,6 +69,19 @@ function latest(scope: string) {
   }
 }
 
+export function forgetPublication(scope: string, paths: string[]) {
+  const receipt = latest(scope);
+  if (!receipt || !paths.includes(receipt.path)) return;
+  receipts.delete(scope);
+  try {
+    const stored = JSON.parse(localStorage.getItem(keyFor(scope)) || 'null');
+    if (stored && paths.includes(stored.path)) localStorage.removeItem(keyFor(scope));
+  } catch {
+    /* Storage failure must not turn a successful write into an error. */
+  }
+  if (scope === saveContext.value.threadOwner) invalidate();
+}
+
 // Public, anonymous verification only. A 200, a redirect or an old page cannot confirm publication.
 async function matchesPublication(url: string, fingerprint: string, signal: AbortSignal) {
   try {

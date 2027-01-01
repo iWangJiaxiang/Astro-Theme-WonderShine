@@ -22,6 +22,9 @@ export function MediaCleanup({ optimize = false, onBusyChange }: CleanupProps) {
   const [outcomes, setOutcomes] = useState(new Map<string, Message>());
   const [rejected, setRejected] = useState(new Map<string, Message>());
   const [stale, setStale] = useState(new Set<string>());
+  const scan = useRef<HTMLButtonElement>(null);
+  const historySummary = useRef<HTMLElement>(null);
+  const returnFocus = useRef<'scan' | 'history' | null>(null);
   const rescan = useRef<HTMLButtonElement>(null);
   const previousStaleCount = useRef(0);
   const [severity, setSeverity] = useState<'success' | 'info' | 'error'>('success');
@@ -62,12 +65,15 @@ export function MediaCleanup({ optimize = false, onBusyChange }: CleanupProps) {
     if (busy) return;
     const changed = stale.size > previousStaleCount.current;
     previousStaleCount.current = stale.size;
-    if (!changed) return;
-    // The browser blurs a newly disabled checkbox on the next frame.
+    if (!changed && !returnFocus.current) return;
+    // A scan disables its trigger. A completed batch also clears the selection.
     const frame = requestAnimationFrame(() => {
+      const destination = returnFocus.current;
+      returnFocus.current = null;
       if (document.activeElement !== document.body && !document.activeElement?.matches(':disabled')) return;
-      rescan.current?.focus({ preventScroll: true });
-      rescan.current?.scrollIntoView({ block: 'center' });
+      const target = rescan.current ?? (destination === 'history' ? historySummary.current : scan.current);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'nearest' });
     });
     return () => cancelAnimationFrame(frame);
   }, [stale, busy]);
@@ -77,6 +83,7 @@ export function MediaCleanup({ optimize = false, onBusyChange }: CleanupProps) {
   }
 
   async function analyze() {
+    returnFocus.current = 'scan';
     setWorking(true);
     setProblem('');
     setNotice('');
@@ -130,6 +137,7 @@ export function MediaCleanup({ optimize = false, onBusyChange }: CleanupProps) {
 
   async function optimizeSelection() {
     if (!result || !current()) return;
+    returnFocus.current = 'history';
     setWorking(true);
     setProblem('');
     setNotice('');
@@ -280,6 +288,7 @@ export function MediaCleanup({ optimize = false, onBusyChange }: CleanupProps) {
   }
 
   async function remove(reviews: MediaReview[]) {
+    returnFocus.current = 'history';
     setWorking(true);
     const removed = new Set<string>();
     let interruptedPath = '';
@@ -433,7 +442,7 @@ export function MediaCleanup({ optimize = false, onBusyChange }: CleanupProps) {
   return (
     <section className="media-library media-cleanup" data-optimize={optimize || undefined}>
       <TaskHeader title={t(optimize ? '照片优化' : '清理未引用图片')} scope={t('图片工具')}>
-        <Action tone={optimize && result ? 'secondary' : 'primary'} busy={busy} disabled={busy} onClick={analyze}>{t(optimize ? '扫描照片' : '分析图片引用')}</Action>
+        <Action ref={scan} tone={optimize && result ? 'secondary' : 'primary'} busy={busy} disabled={busy} onClick={analyze}>{t(optimize ? '扫描照片' : '分析图片引用')}</Action>
       </TaskHeader>
       {optimize ? (
         <div className="photo-compression">
@@ -471,7 +480,7 @@ export function MediaCleanup({ optimize = false, onBusyChange }: CleanupProps) {
         </div>
       ) : <p>{t('检查站点内容、配置、友链和本机草稿。请确认外部链接、自定义代码、其他标签页或设备的草稿未使用所选图片。')}</p>}
       {problem && <ErrorNotice source="MediaCleanup" message={problem} />}
-      <MediaChangeHistory changes={changes} optimize={optimize} />
+      <MediaChangeHistory summaryRef={historySummary} changes={changes} optimize={optimize} />
       {!!rejected.size && <details className="media-rejected" open={rejected.size === 1}>
         <summary>{t(optimize ? '未选中 {count} 张图片，原图已保留' : '查看未删除的 {count} 张图片', { count: rejected.size })}</summary>
         <ul>{[...rejected].map(([path, reason]) =>
