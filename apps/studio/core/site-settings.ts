@@ -32,11 +32,11 @@ export function validateSiteAddress(address: string) {
     // Reject incomplete site addresses below.
   }
   if (!url || !/^https?:\/\/\S+$/i.test(address) || !['http:', 'https:'].includes(url.protocol) ||
-      url.username || url.password || url.hash || url.search) {
+      url.username || url.password) {
     throw new StudioError(400, '站点地址必须是完整的 HTTP(S) 地址，例如 https://blog.example.com');
   }
   if (url.pathname !== '/' || /[?#\\]/.test(address)) {
-    throw new StudioError(400, '请使用域名根地址，暂不支持部署在子路径下。');
+    throw new StudioError(400, '请使用域名根地址，去掉子路径、查询参数和片段，例如 https://blog.example.com');
   }
   return url;
 }

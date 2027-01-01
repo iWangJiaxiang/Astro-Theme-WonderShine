@@ -1689,7 +1689,7 @@ export const english: Record<string, string> = {
   "重新检查目录": "Check folder again",
   "请先完成站点初始化。": "Finish creating your site first.",
   "请填写站点名称和作者，并检查建站选项。": "Enter a site name and author, then check your setup choices.",
-  "请使用域名根地址，暂不支持部署在子路径下。": "Use a domain root. Deployment to a subpath is not supported yet.",
+  "请使用域名根地址，去掉子路径、查询参数和片段，例如 https://blog.example.com": "Use the domain root without a path, query or fragment, such as https://blog.example.com.",
   "请选择普通文件夹，不能使用符号链接。": "Select a regular folder. Symbolic links are unsupported.",
   "建站需要空文件夹。已有博客请直接打开，其他文件请保留在原处。": "Choose an empty folder. Open existing blogs directly and leave other files in place.",
   "建站未完成。请检查文件夹权限和剩余空间，保留已写入的文件，改用空文件夹重试。": "Creation stopped. Check folder permissions and free space. Keep any files already written and retry in an empty folder.",
