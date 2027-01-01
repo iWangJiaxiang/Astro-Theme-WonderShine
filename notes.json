@@ -9,9 +9,9 @@
   "checks": [
     {
       "area": "ci",
-      "checked_at": "2026-12-31",
-      "result": "Main eacdcb6 run 52731935473 passed full-verification; iOS 1.0.0 (65) upload step succeeded but no exact match by 11:12 UTC (job 163211926689). Old log cannot distinguish empty results from unmatched releases. No rejection confirmed.",
-      "follow_up": "#177 10705a41 Studio 52825367496 action_required; await maintainer, no repeat reminder. Check Apple visibility before reupload: iOS 65/50, macOS 38/35. #154 supersedes #152/#136/#141."
+      "checked_at": "2027-01-01",
+      "result": "Main a164235f Studio 53110363360 sole failed job 164463023548: wrong-signer APK adb push ended SIGTERM despite transfer summary, emulator absent during cleanup. INVALID_APK assertion not reached.",
+      "follow_up": "Check next Android run for emulator exit diagnostics before changing timeouts. #177: check Apple visibility before reupload (iOS 65/50, macOS 38/35); job 163211926689 did not confirm rejection. #154 supersedes #152/#136/#141."
     }
   ],
   "completed_actions": [],
