@@ -237,7 +237,7 @@ export default function DocumentEditor(props: Props) {
     autosaving: false,
     editingDuringSave: false,
     autosaveSeconds: readAutosavePreference(),
-    autosavePaused: false,
+    autosavePaused: '' as '' | 'site' | 'error',
     autosaveLast: '',
     saveMode: saveContext.value.defaultMode as SaveMode,
     branchPending: false,
@@ -245,7 +245,12 @@ export default function DocumentEditor(props: Props) {
     savedBranch: '',
     photos: [] as PhotoUpload[],
     readingPhotos: false,
-    publishing: null as (SaveOptions & { approvedTopics: PublicationTopic[] }) | null,
+    publishing: null as {
+      publish?: boolean;
+      workspaceReview?: boolean;
+      approvedTopics: PublicationTopic[];
+      finish(confirmed: boolean): void;
+    } | null,
     operation: '' as Message,
     workspaceReview: false,
     syncBeforePublish: false,
@@ -496,8 +501,11 @@ export default function DocumentEditor(props: Props) {
     await save({ publish: true, draft: false });
   }
 
-  async function reviewPublication(path: string, options: SaveOptions) {
-    const ids = stringValues(live.current.values['extra.topics']);
+  function rememberSiteConsent() {
+    try { localStorage.setItem(consentKey, 'yes'); } catch { /* Ask next time. */ }
+  }
+
+  async function reviewPublication(path: string, options: SaveOptions, ids: string[], sendsToGit: boolean) {
     const query = new URLSearchParams({ path });
     for (const id of ids) query.append('topic', id);
     const topics = ids.length ? await api<PublicationTopic[]>('/document/publication-topics?' + query) : [];
@@ -525,9 +533,18 @@ export default function DocumentEditor(props: Props) {
     }
     let known = false;
     try { known = localStorage.getItem(consentKey) === 'yes'; } catch { /* Require fresh consent. */ }
-    if (topics.length || (options.publish && (!known || options.confirmSite) && !options.workspaceReview)) {
-      update({ publishing: { ...options, approvedTopics: topics } });
-      return false;
+    if (topics.length || (sendsToGit && (!known || options.confirmSite) && !options.workspaceReview)) {
+      if (live.current.autosaving) {
+        update({ autosavePaused: 'site' });
+        return false;
+      }
+      // Resume this save so "Save and return" can finish the requested navigation.
+      const approved = await new Promise<boolean>(finish => {
+        update({ publishing: { ...options, approvedTopics: topics, finish }, operation: '' });
+      });
+      if (runtime.alive) update({ publishing: null });
+      return approved && runtime.alive && scope === saveContext.value.scope &&
+        siteAddress === saveContext.value.siteAddress && owner === session.value?.identity.id;
     }
     return true;
   }
@@ -559,7 +576,7 @@ export default function DocumentEditor(props: Props) {
   }
 
   useLayoutEffect(() => {
-    if (reauthentication.value) update({ publishing: null });
+    if (reauthentication.value) live.current.publishing?.finish(false);
   }, [reauthentication.value]);
   function openAi(kind: 'summary' | 'cover') {
     flush();
@@ -575,7 +592,7 @@ export default function DocumentEditor(props: Props) {
     update({ values });
   }
   async function autosave() {
-    // Background saves must never promote a draft or upload to an online Git service.
+    // Quick and standalone threads only back up in the browser on a timer.
     if (isThread) {
       flush();
       return;
@@ -592,7 +609,7 @@ export default function DocumentEditor(props: Props) {
           live.current.assistantWorking,
         blocked:
           runtime.forgotten ||
-          live.current.autosavePaused ||
+          !!live.current.autosavePaused ||
           live.current.recovery ||
           derived.emptyThread ||
           (!isThread && !String(live.current.values.title || '').trim()) ||
@@ -628,8 +645,8 @@ export default function DocumentEditor(props: Props) {
             hourCycle: 'h23',
           }),
         });
-      else {
-        update({ autosavePaused: true });
+      else if (!live.current.autosavePaused) {
+        update({ autosavePaused: 'error' });
       }
     } finally {
       update({ autosaving: false });
@@ -1854,13 +1871,11 @@ export default function DocumentEditor(props: Props) {
     }
     const submittedDateEdits = live.current.dateEdits;
     const submittedSaveMode = live.current.saveMode;
-    const submissionDate = isThread && !submittedValues.date ? currentTimestamp() : undefined;
-    if (submissionDate) submittedValues.date = submissionDate;
     // The save button and Ctrl+S leave the editor open. As with autosave,
     // later input stays dirty against the submitted revision. Keep the lock
     // for navigation, publication, and writes that can change the destination.
     const editingDuringSave = !!options.keepEditing && !creatingDocument && savePath === runtime.path &&
-      submittedSaveMode !== 'branch' && !options.approvedTopics && !options.publish &&
+      submittedSaveMode !== 'branch' && !options.publish &&
       changes.draft === undefined && changes['extra.topics'] === undefined &&
       changes.slug === undefined && changes.path === undefined;
     const active = document.activeElement;
@@ -1887,11 +1902,16 @@ export default function DocumentEditor(props: Props) {
       }
       const promoting = !submittedValues.draft && (options.publish || options.draft === false ||
         changes.draft !== undefined || changes['extra.topics'] !== undefined || !live.current.revision);
-      if (promoting && !live.current.autosaving && !options.approvedTopics &&
-          (options.publish || (supportsTopics && stringValues(submittedValues['extra.topics']).length))) {
-        update({ operation: '正在检查关联项…' });
-        if (!await reviewPublication(savePath, options)) return false;
+      const topicIds = promoting && supportsTopics ? stringValues(submittedValues['extra.topics']) : [];
+      // A normal online save also commits non-draft threads and topics to Git.
+      // Editing text alone must not promote previously linked draft topics.
+      const sendsToGit = !!options.publish || (isLocalized && submittedSaveMode === 'remote' && !submittedValues.draft);
+      if (sendsToGit || topicIds.length) {
+        if (options.publish || topicIds.length) update({ operation: '正在检查关联项…' });
+        if (!await reviewPublication(savePath, options, topicIds, sendsToGit)) return false;
       }
+      const submissionDate = isThread && !submittedValues.date ? currentTimestamp() : undefined;
+      if (submissionDate) submittedValues.date = submissionDate;
       update({ operation: live.current.autosaving ? '' : options.publish && !options.workspaceReview ? '正在发布…' : '正在保存…' });
       if (options.publish && !options.workspaceReview) {
         const photos = live.current.photos;
@@ -1902,7 +1922,7 @@ export default function DocumentEditor(props: Props) {
           appendPhotos: true,
           approvedTopics: options.approvedTopics,
         });
-        try { localStorage.setItem(consentKey, 'yes'); } catch { /* Ask next time. */ }
+        rememberSiteConsent();
         rememberPublication(threadOwner, receipt);
         invalidateMediaListing();
         if (!runtime.alive || owner !== session.value?.identity.id || scope !== saveContext.value.scope) return true;
@@ -1960,6 +1980,9 @@ export default function DocumentEditor(props: Props) {
         approvedTopics: options.approvedTopics,
         retryTopics: submittedSaveMode === 'branch' ? live.current.pendingTopics : undefined,
       });
+      if (submittedSaveMode === 'remote' && result.commit && (sendsToGit || options.approvedTopics?.length)) {
+        rememberSiteConsent();
+      }
       for (const [kind, registered] of Object.entries(submittedTerms)) {
         const path = 'taxonomies.' + kind;
         const options = live.current.choices[path] ?? [];
@@ -1996,7 +2019,7 @@ export default function DocumentEditor(props: Props) {
         parentDraft = draftParents.length > 0 || hasDraftParent(savePath, suffix, drafts);
       }
       update({
-        autosavePaused: false,
+        autosavePaused: '',
         revision: result.revision,
         parentDraftAtSave: !!parentDraft,
       });
@@ -2068,6 +2091,19 @@ export default function DocumentEditor(props: Props) {
         pendingTopics: result.pendingTopics,
         savedBranch: result.branch || '',
       });
+      if (isTopic) {
+        // Refresh system dates before the receipt. Updating values clears previous save feedback.
+        try {
+          const saved = await api<Article>(`/document?path=${encodeURIComponent(props.path)}`);
+          const dates = { date: saved.metadata.date || '', updated: saved.metadata.updated || '' };
+          update({
+            values: { ...live.current.values, ...dates },
+            baseline: { ...live.current.baseline, ...dates },
+          });
+        } catch {
+          update({ message: '内容已保存，但时间信息刷新失败。重新打开可查看。' });
+        }
+      }
       if (!result.branchPending) {
         richSync.flush();
         let receipt: Message = result.message;
@@ -2093,29 +2129,8 @@ export default function DocumentEditor(props: Props) {
         update({
           message: '',
           error: result.message,
-          autosavePaused: true,
+          autosavePaused: 'error',
         });
-      }
-      if (isTopic) {
-        try {
-          const saved = await api<Article>(`/document?path=${encodeURIComponent(props.path)}`);
-          for (const key of ['date', 'updated']) {
-            update({
-              values: {
-                ...live.current.values,
-                [key]: saved.metadata[key] || '',
-              },
-            });
-            update({
-              baseline: {
-                ...live.current.baseline,
-                [key]: live.current.values[key],
-              },
-            });
-          }
-        } catch {
-          update({ message: '内容已保存，但时间信息刷新失败。重新打开可查看。' });
-        }
       }
       const firstSave = runtime.path !== savePath;
       if (firstSave) {
@@ -2362,7 +2377,7 @@ export default function DocumentEditor(props: Props) {
             writeAutosavePreference(seconds);
             update({
               autosaveSeconds: seconds,
-              autosavePaused: false,
+              autosavePaused: '',
             });
           }}
         >
@@ -2793,6 +2808,9 @@ export default function DocumentEditor(props: Props) {
     topic.draft && selectedTopics.includes(topic.value));
   const publishDirectly = isThread && !props.embedded && derived.canPublishThread;
   const confirmingPush = snapshot.publishing?.publish && !snapshot.publishing.workspaceReview;
+  const reviewTitle = snapshot.publishing?.approvedTopics.length
+    ? t('确认关联话题')
+    : confirmingPush ? t('发布动态') : t('保存到远端仓库');
   const blockedTopic = snapshot.publishing?.approvedTopics.some(topic => topic.blocked);
   const references = isThread ? threadReferences(
     snapshot.values['extra.references'],
@@ -2968,7 +2986,9 @@ export default function DocumentEditor(props: Props) {
       {!isThread && snapshot.autosaveSeconds && (snapshot.pageTab === 'content' || snapshot.autosavePaused) ? (
         <p role="status" className={classes('autosave-status', { 'sr-only': snapshot.revision && !snapshot.autosavePaused })}>
           {snapshot.autosavePaused
-            ? t('自动保存已暂停，请检查错误后手动保存或重新选择间隔。')
+            ? t(snapshot.autosavePaused === 'site'
+              ? '自动保存已暂停。请先手动保存，确认提交到远程 Git 仓库。'
+              : '自动保存已暂停，请检查错误后手动保存或重新选择间隔。')
             : snapshot.autosaveLast && derived.dirty
               ? t('上次修改已写入，当前更改仍待保存。')
               : snapshot.autosaveLast
@@ -3763,9 +3783,9 @@ export default function DocumentEditor(props: Props) {
         }} />
       )}
       {snapshot.publishing && (
-        <Modal className="publish-dialog" label={t(snapshot.publishing.approvedTopics.length ? '确认关联话题' : '发布动态')}
-          initialFocus=".publish-later" onCancel={() => update({ publishing: null })}>
-          <h2>{t(snapshot.publishing.approvedTopics.length ? '确认关联话题' : '发布动态')}</h2>
+        <Modal className="publish-dialog" label={reviewTitle}
+          initialFocus=".publish-later" onCancel={() => snapshot.publishing?.finish(false)}>
+          <h2>{reviewTitle}</h2>
           {blockedTopic ? (
             <p>{t('要保留这些话题，请在另一个标签页打开 Studio，进入「内容整理」中的「话题管理」，补齐译文或检查发布时间，再回来保存。也可以先保存草稿，或重新选择话题。')}</p>
           ) : confirmingPush ? (
@@ -3776,6 +3796,11 @@ export default function DocumentEditor(props: Props) {
               { site: siteAddress || t('当前站点') })}</p>
               {snapshot.saveMode === 'local' && <p>{t('如有其他改动，可能需要先确认工作区同步。')}</p>}
             </>
+          ) : snapshot.saveMode === 'remote' ? (
+            <p>{t(snapshot.publishing.approvedTopics.length
+              ? '当前内容和以下话题将以可发布状态提交到远程 Git 仓库。{site} 构建并部署后，读者才可能看到这些更改。'
+              : '当前内容将以可发布状态提交到远程 Git 仓库。{site} 构建并部署后，读者才可能看到这些更改。',
+            { site: siteAddress || t('当前站点') })}</p>
           ) : (
             <p>{t('以下话题将与当前内容一同设为可发布，部署后所有访客可见。')}</p>
           )}
@@ -3804,17 +3829,14 @@ export default function DocumentEditor(props: Props) {
           ) : <p>{t('推送成功后，下次发布将跳过本站确认。')}</p>}
           {!blockedTopic && snapshot.publishing.workspaceReview && <p>{t('保存到工作区后，请确认要同步的文件。')}</p>}
           <div className="publish-actions">
-            <Action className="publish-later" onClick={() => update({ publishing: null })}>{t('稍后')}</Action>
+            <Action className="publish-later" onClick={() => snapshot.publishing?.finish(false)}>{t('稍后')}</Action>
             <Action tone="primary" className="primary" onClick={() => {
               const request = snapshot.publishing;
-              if (!request || scope !== saveContext.value.scope || owner !== session.value?.identity.id) return;
-              update({ publishing: null });
+              request?.finish(!blockedTopic);
               if (blockedTopic) {
                 selectProperty('classify');
                 update({ threadTab: 'properties', articleTab: 'properties', propertiesOpen: true, threadAdvanced: true });
                 requestAnimationFrame(() => editorPage.current?.querySelector<HTMLButtonElement>('[data-field="extra.topics"] .choice-trigger')?.click());
-              } else {
-                void save(request);
               }
             }}>{t(blockedTopic ? '重新选择话题'
               : !confirmingPush ? '确认并保存'
