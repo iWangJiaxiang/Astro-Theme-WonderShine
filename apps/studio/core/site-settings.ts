@@ -36,7 +36,7 @@ export function validateSiteAddress(address: string) {
     throw new StudioError(400, '站点地址必须是完整的 HTTP(S) 地址，例如 https://blog.example.com');
   }
   if (url.pathname !== '/' || /[?#\\]/.test(address)) {
-    throw new StudioError(400, '请使用域名根地址，去掉子路径、查询参数和片段，例如 https://blog.example.com');
+    throw new StudioError(400, '站点地址请使用域名根地址，去掉子路径、查询参数和片段，例如 https://blog.example.com');
   }
   return url;
 }

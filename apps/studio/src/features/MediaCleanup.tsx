@@ -527,7 +527,7 @@ export function MediaCleanup({ optimize = false, onBusyChange }: CleanupProps) {
               {optimize && (
                 <Action disabled={busy || !selected.size} onClick={() => setPreviewIndex(0)}>{t('压缩预览')}</Action>
               )}
-              <Action tone={optimize ? 'primary' : 'danger'} disabled={busy || !selected.size}
+              <Action tone={optimize ? 'primary' : 'danger'} disabled={!selected.size} aria-disabled={busy || undefined}
                 onClick={optimize ? confirmOptimization : reviewSelection}>
                 {optimize
                   ? t(quality ? '有损压缩（{count} 张）' : '无损压缩（{count} 张）', { count: selected.size })
