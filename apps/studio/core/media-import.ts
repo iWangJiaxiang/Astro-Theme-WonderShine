@@ -1,13 +1,14 @@
 import type { Repository } from '../shared/repository.js';
 import { imageMime, imageExtension, mediaTypes } from '../shared/media.js';
 import { StudioError } from './errors.js';
-import { readUploadBody, validateUploadDirectory } from './media-validation.js';
+import { checkArticleMediaTarget, readUploadBody, validateUploadDirectory } from './media-validation.js';
 
 interface ImageImport {
   url: string;
   directory: string;
   filename?: string;
   svgOnly?: boolean;
+  newArticlePath?: string;
 }
 
 export type ImageDownload = (url: URL, signal: AbortSignal) => Promise<Response>;
@@ -85,5 +86,6 @@ export async function importMedia(
   }
   if (input.svgOnly && imageExtension(filename) !== 'svg') throw new StudioError(400, '请选择 SVG 图片');
   // Each repository validates the bytes and creates a non-overwriting filename.
+  await checkArticleMediaTarget(repository, input.directory, input.newArticlePath);
   return repository.uploadMedia(input.directory, filename, data);
 }

@@ -3,7 +3,7 @@ import type { MediaReview } from '../shared/publication.js';
 import type { Repository } from '../shared/repository.js';
 import { StudioError } from './errors.js';
 import { checkRemoval, deletePhoto, photoFingerprint } from './media-delete.js';
-import { validateMediaPath, validateUpload } from './media-validation.js';
+import { checkArticleMediaTarget, validateMediaPath, validateUpload } from './media-validation.js';
 
 async function readPhoto(repository: Repository, path: string, limit: number, includeVersion = false) {
   validateMediaPath(path);
@@ -13,7 +13,7 @@ async function readPhoto(repository: Repository, path: string, limit: number, in
   return photo;
 }
 
-type PhotoAction = { action: 'move' | 'copy' | 'delete'; directory: string; review: MediaReview };
+type PhotoAction = { action: 'move' | 'copy' | 'delete'; directory: string; review: MediaReview; newArticlePath?: string };
 
 export async function managePhoto(repository: Repository, input: PhotoAction, authority: string, limit = MAX_UPLOAD_SIZE) {
   const { action, directory, review } = input;
@@ -27,10 +27,14 @@ export async function managePhoto(repository: Repository, input: PhotoAction, au
   validateUpload(directory, name, data);
   if (await photoFingerprint(data) !== review.fingerprint)
     throw new StudioError(409, '照片已变化，请重新检查');
-  if (action === 'copy') return repository.uploadMedia(directory, name, data);
+  if (action === 'copy') {
+    await checkArticleMediaTarget(repository, directory, input.newArticlePath);
+    return repository.uploadMedia(directory, name, data);
+  }
 
   if (repository.changeLocalPhoto) {
     await checkRemoval(repository, review, authority);
+    await checkArticleMediaTarget(repository, directory, input.newArticlePath);
     const saved = await repository.uploadMedia(directory, name, data);
     try {
       await repository.changeLocalPhoto(path, async snapshot => {
@@ -47,6 +51,7 @@ export async function managePhoto(repository: Repository, input: PhotoAction, au
   let item: MediaItem | undefined;
   const receipt = await repository.publishSelection(async snapshot => {
     await checkRemoval(snapshot, review, authority);
+    await checkArticleMediaTarget(snapshot, directory, input.newArticlePath);
     for (let suffix = 0; ; suffix++) {
       const filename = numberedImageName(name, suffix);
       const destination = directory + '/' + filename;

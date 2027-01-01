@@ -31,14 +31,17 @@ import { GitFailure } from '../../platform/GitFailure';
 import Modal from './Modal';
 import { draftPhotos, photoPreview, preparePhoto } from '../thread-photos';
 import { rememberPublication, usePublication } from '../publication';
-import { invalidateMediaListing } from '../media-store';
+import { invalidateMediaListing, newArticleMedia } from '../media-store';
 import { WorkspacePanel } from '../../platform/WorkspacePanel';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import type { PhotoUpload, PublicationReceipt, PublicationTopic } from '../../shared/publication';
 import './thread-publication.css';
 import { commentNotice, threadReferences } from '../thread-detail';
 import SaveButton from './SaveButton';
-import { articleBundle, articleFolderOccupied, hasDraftParent, isArticlePath, isSection as isSectionFile, validArticleSlug } from '../../shared/library';
+import {
+  articleBundle, articleFolderOccupied, articleMediaConflict, articleSlugOccupied,
+  hasDraftParent, isArticlePath, isSection as isSectionFile, validArticleSlug,
+} from '../../shared/library';
 import { createDraftBackup, isDraftRecord, notifyDraftPathsChanged, readDraftBackup, removeDraftBackup } from '../draft-backup';
 import { createRichEditorSync } from '../rich-editor-sync';
 import { branchForRevision, documentOwner, nonDraftStatusLabel, rememberBranch, saveContext } from '../save-preferences';
@@ -327,6 +330,7 @@ export default function DocumentEditor(props: Props) {
     const dateValidityChanged = before.incompleteDate !== next.incompleteDate;
     if (changed || dateValidityChanged) {
       if (next.fieldError && (next.values[next.fieldError.name] !== before.values[next.fieldError.name] ||
+          (next.fieldError.name === 'slug' && !next.revision && !next.values.slug && next.values.title !== before.values.title) ||
           next.articleCollection !== before.articleCollection || next.imageDocument !== before.imageDocument)) {
         next.fieldError = undefined;
       }
@@ -732,6 +736,16 @@ export default function DocumentEditor(props: Props) {
     props.onWorking?.(working);
   }, [working]);
   const currentItem = snapshot.topicItems.find(item => item.path === runtime.path);
+  const newPostPath = newArticle && !snapshot.revision ? destination() : '';
+  const mediaTarget = useMemo(() => {
+    const bundle = articleBundle(newPostPath);
+    if (!bundle) return;
+    const occupied = snapshot.topicItems.some(item => item.path === newPostPath);
+    const conflict = occupied
+      ? { key: articleMediaConflict, params: { year: bundle.year, folder: bundle.folder } }
+      : undefined;
+    return { path: newPostPath, conflict };
+  }, [newPostPath, snapshot.topicItems]);
   const commentHint = snapshot.values['extra.disable_comment']
     ? undefined
     : commentNotice(snapshot.contentLanguages, snapshot.documentLanguage);
@@ -2141,11 +2155,14 @@ export default function DocumentEditor(props: Props) {
         if (key === invalidPublicPath) {
           field = 'path';
           message = pathSuffixWarning(changes.path) ?? message;
-        } else if (key === invalidSlug || key === '该年份已有文章使用此网址标识，请修改后保存') field = 'slug';
+        } else if (key === invalidSlug || key === articleSlugOccupied) field = 'slug';
         else if (typeof message !== 'string' && message.params?.url) {
           field = changes.path !== undefined ? 'path' : 'slug';
         }
-        if (field && groupProperties && changes[field] !== undefined && publicationFields.some(item => item.path === field)) {
+        // New posts also claim a slug when the author leaves the field blank.
+        const generatedSlug = creatingDocument && defaultArticle && !addingChapter && field === 'slug';
+        if (field && groupProperties && (changes[field] !== undefined || generatedSlug) &&
+            publicationFields.some(item => item.path === field)) {
           selectProperty('publish');
           update({ fieldError: { name: field, message }, articleTab: 'properties' });
         } else {
@@ -2886,7 +2903,7 @@ export default function DocumentEditor(props: Props) {
     runtime.pendingThreadSnapshot = false;
     props.onThreadBackedUp?.();
   }, [snapshot.backupCurrent]);
-  return live.current.loading ? (
+  const editor = live.current.loading ? (
     <LoadingState
       label="正在载入文稿…"
       layout={props.embedded
@@ -3867,4 +3884,5 @@ export default function DocumentEditor(props: Props) {
       {!props.embedded && receipt}
     </section>
   );
+  return <newArticleMedia.Provider value={mediaTarget}>{editor}</newArticleMedia.Provider>;
 }

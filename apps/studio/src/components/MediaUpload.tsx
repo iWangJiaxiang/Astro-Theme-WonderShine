@@ -19,7 +19,7 @@ import {
 } from '../../shared/media';
 import { useApiState, ApiError, apiTransportGeneration, errorMessage, identityEpoch, session } from '../api';
 import { useTranslation, type Message } from '../i18n';
-import { uploadMedia, media, useMediaState, setUploading } from '../media-store';
+import { uploadMedia, media, useMediaState, useNewArticleTarget, setUploading } from '../media-store';
 import { classes } from '../ui';
 import { useState, useLayoutEffect, useRef, useId } from 'react';
 import { mediaFolderLabel } from '../media-tree';
@@ -128,6 +128,7 @@ export default function MediaUpload(props: Props) {
   }
   const custom = publicAllowed && directory === 'custom';
   const target = custom ? customFolder.trim().replace(/\/+$/, '') : directory;
+  const article = useNewArticleTarget(target);
   useLayoutEffect(() => {
     setUnconfirmed([]);
   }, [target, props.documentPath, props.mode, selectedFile]);
@@ -138,7 +139,7 @@ export default function MediaUpload(props: Props) {
   const showSaveNote = props.feedbackMode !== 'external' || !feedback.uploaded ||
     (feedback.total === 1 && !feedback.validation);
   const maxFileSize = media.listing.maxFileSize || MAX_UPLOAD_SIZE;
-  const disabled = media.uploading || media.loading || !destination || invalidFolder;
+  const disabled = media.uploading || media.loading || !destination || invalidFolder || !!article?.conflict;
   const accept = props.svgOnly
     ? '.svg'
     : (directory === equipmentImageDirectory ? equipmentImageExtensions : Object.keys(mediaTypes))
@@ -196,7 +197,7 @@ export default function MediaUpload(props: Props) {
             if (nameError) throw new Error(nameError);
           }
           if ('url' in file) {
-            item = await uploadMedia(target, file.name, { url: file.url, svgOnly: props.svgOnly });
+            item = await uploadMedia(target, file.name, { url: file.url, svgOnly: props.svgOnly }, article?.path);
             if (feedbackIsLive()) {
               setImageURL('');
               setFilename('');
@@ -211,7 +212,7 @@ export default function MediaUpload(props: Props) {
               });
             const uploadFile = stripMetadata ? await privateJpeg(file) : file;
             if (disposed.current || !ownsBatch()) break;
-            item = await uploadMedia(target, file.name, uploadFile);
+            item = await uploadMedia(target, file.name, uploadFile, article?.path);
           }
           if (!ownsBatch()) break;
           setResults((previous) => [
@@ -377,10 +378,14 @@ export default function MediaUpload(props: Props) {
           {props.mode === 'library' && props.preferredDirectory && !props.preferredDirectory.startsWith('public/') && (
             <small className="muted">{t('媒体库只能上传到公共目录。文稿配图请在对应文稿中上传，设备图片请在装备清单中上传。')}</small>
           )}
-          <small className="muted">{t(target.startsWith('content/')
-            ? '上传会立即写入文稿目录。其他文稿可复制此图；如需共用同一文件，请选择公共图片。'
-            : props.mode === 'equipment' ? '上传会立即写入设备图片目录。'
-            : '上传会立即写入仓库。public 中的图片即使未被引用也可能公开。')}</small>
+          {article?.conflict ? (
+            <small className="danger" role="alert">{t(article.conflict)}</small>
+          ) : (
+            <small className="muted">{t(target.startsWith('content/')
+              ? '上传会立即写入文稿目录。其他文稿可复制此图；如需共用同一文件，请选择公共图片。'
+              : props.mode === 'equipment' ? '上传会立即写入设备图片目录。'
+              : '上传会立即写入仓库。public 中的图片即使未被引用也可能公开。')}</small>
+          )}
           {!props.svgOnly && method === 'file' && (
             <SwitchField label={t('移除本地 JPEG 的定位和相机信息')}
               hint={t('保留方向。其他格式和链接导入请自行检查。')}

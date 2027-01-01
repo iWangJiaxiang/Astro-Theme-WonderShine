@@ -2967,6 +2967,7 @@ export const english: Record<string, string> = {
   "留空时按标题生成。所有语言共用默认语言的网址标识。": "Leave blank to generate from the title. All languages share the default language’s slug.",
   "该年份已有文章使用此网址标识，请修改后保存": "Another article already uses this slug for that year. Choose a different slug.",
   "文稿目录「{year}/{folder}」已有文章。请修改标题后保存。": "A post already exists in “{year}/{folder}”. Change the title and save again.",
+  "文稿目录「{year}/{folder}」已有文章。请先修改新文章的标题，再添加配图。": "A post already exists in “{year}/{folder}”. Change the new post’s title before adding images.",
   "文稿目录「{year}/{folder}」已有文章。请先移除该目录的配图引用，再修改标题并保存。": "A post already exists in “{year}/{folder}”. Remove references to images in that folder, then change the title and save again.",
   "全屏编辑": "Edit in full screen",
   "退出全屏": "Exit full screen",

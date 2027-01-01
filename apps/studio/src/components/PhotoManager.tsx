@@ -4,7 +4,7 @@ import type { MediaReview } from '../../shared/publication';
 import { api, apiTransportGeneration, errorMessage, identityEpoch } from '../api';
 import { useTranslation, type Message } from '../i18n';
 import { fieldValidation, formContext } from '../form-context';
-import { invalidateMediaListing, loadMedia } from '../media-store';
+import { invalidateMediaListing, loadMedia, useNewArticleTarget } from '../media-store';
 import { Action } from './design/Controls';
 import { ErrorNotice } from './ErrorNotice';
 import { mediaFolderError, uploadDestinations } from './MediaUpload';
@@ -42,11 +42,12 @@ export default function PhotoManager(props: Props) {
   folders.push({ value: 'custom', label: t('指定目录…') });
   const target = folder === 'custom' ? custom.trim().replace(/\/+$/, '') : folder;
   const deleting = action === 'delete';
+  const article = useNewArticleTarget(deleting ? '' : target);
   const inUse = props.current || !!review?.references.length;
   const blocked = action !== 'copy' && inUse;
   const customRoot = equipment ? equipmentImageDirectory : 'public';
   const folderError = folder === 'custom' ? mediaFolderError(target, customRoot, t) : '';
-  const invalid = !deleting && (Boolean(folderError) || (action === 'move' && target === directory));
+  const invalid = !deleting && (!!article?.conflict || Boolean(folderError) || (action === 'move' && target === directory));
   function current() {
     return owner === identityEpoch.value && transport === apiTransportGeneration.value;
   }
@@ -89,7 +90,7 @@ export default function PhotoManager(props: Props) {
         return;
       }
       const result = await api<{ item?: MediaItem; refreshRequired?: boolean }>('/media/manage', 'POST', {
-        action, directory: target, review,
+        action, directory: target, review, newArticlePath: article?.path,
       });
       if (!current()) return;
       invalidateMediaListing(action === 'copy' ? undefined : new Set([path]));
@@ -155,6 +156,7 @@ export default function PhotoManager(props: Props) {
             ? '更改会立即写入工作区，取消选图不会撤销。'
             : '更改会直接提交到远端，取消选图不会撤销。')}</p>}
         </>}
+        {article?.conflict && <small className="danger" role="alert">{t(article.conflict)}</small>}
         {problem && <ErrorNotice source="PhotoManager" message={problem} />}
         <div className="row prompt-actions">
           <Action disabled={busy} onClick={props.onClose}>{t('取消')}</Action>

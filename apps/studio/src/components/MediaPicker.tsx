@@ -2,7 +2,7 @@ import { RefreshHost } from '../navigation-refresh';
 import { mediaValue, type MediaItem, type MediaMode } from '../../shared/media';
 import Modal from './Modal';
 import { useTranslation } from '../i18n';
-import { media, useMediaState } from '../media-store';
+import { media, useMediaState, useNewArticleTarget } from '../media-store';
 import { useId, useState, useEffect } from 'react';
 import { Toast } from './Toast';
 import { Action } from './design/Controls';
@@ -31,7 +31,8 @@ export default function MediaPicker(props: Props) {
   const [visiblePath, setVisiblePath] = useState('');
   const [visibleLabel, setVisibleLabel] = useState('');
   const visibleChoice = pending?.item.path === visiblePath ? pending : undefined;
-  const canConfirm = !!visibleChoice && !media.loading && !media.uploading && !media.error;
+  const article = useNewArticleTarget(visibleChoice?.item.directory ?? '');
+  const canConfirm = !!visibleChoice && !article?.conflict && !media.loading && !media.uploading && !media.error;
   useEffect(() => {
     if (
       pending &&
@@ -103,7 +104,7 @@ export default function MediaPicker(props: Props) {
             }
           </RefreshHost.Provider>
         </div>
-        {props.insertIntoBody && visibleChoice && (
+        {props.insertIntoBody && visibleChoice && !article?.conflict && (
           <label className="field media-alt-text">
             {t('图片说明（可选）')}
             <input
@@ -115,15 +116,17 @@ export default function MediaPicker(props: Props) {
           </label>
         )}
         <div className="selection-footer">
-          <small className="muted media-pending" title={visibleChoice?.item.path}>
-            {visibleChoice
-              ? t('已选：{label}', {
-                  label: visibleLabel,
-                })
-              : props.selected
-                ? t('尚未更改；选择图片后确认')
-                : t('选中图片后确认，取消不会修改表单')}
-          </small>
+          {article?.conflict ? (
+            <small className="danger media-pending" role="alert">{t(article.conflict)}</small>
+          ) : (
+            <small className="muted media-pending" title={visibleChoice?.item.path}>
+              {visibleChoice
+                ? t('已选：{label}', { label: visibleLabel })
+                : props.selected
+                  ? t('尚未更改；选择图片后确认')
+                  : t('选中图片后确认，取消不会修改表单')}
+            </small>
+          )}
           {visibleChoice && !props.existingOnly && (
             <Action disabled={!canConfirm} onClick={() => setManaging(true)}>{t('管理图片')}</Action>
           )}

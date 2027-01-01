@@ -6,7 +6,7 @@ import { calendarDay } from '../../../packages/theme/src/lib/date-display.js';
 import { normalizedDate } from '../../../packages/theme/src/lib/date-parts.js';
 import { slugify } from '../../../packages/theme/src/lib/slugify.js';
 import { articleBundle, localizedArticlePath } from '../../../packages/theme/src/lib/article-paths.js';
-import { validArticleSlug } from '../shared/library.js';
+import { articleSlugOccupied, validArticleSlug } from '../shared/library.js';
 import { translationLocation } from '../shared/translation.js';
 import type { ContentLanguages, Json } from '../shared/types.js';
 import { patchToml, removeTomlFields, splitDocument } from './content.js';
@@ -103,7 +103,7 @@ export async function articleRoutes(
         paths.push(`articles/${other.year}/${metadata.slug || slugify(other.folder)}`);
       }
       if (paths.some(value => typeof value === 'string' && reserved.has(value.replace(/^\/+|\/+$/g, '')))) {
-        throw new StudioError(409, '该年份已有文章使用此网址标识，请修改后保存');
+        throw new StudioError(409, articleSlugOccupied);
       }
     }
   }

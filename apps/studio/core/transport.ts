@@ -12,7 +12,7 @@ import { createSummaryRuntime, requireSummaryRuntime, type SummaryRuntime } from
 import type { SummaryIndexStore } from './summary-index.js';
 import { TranslationService } from './translation.js';
 import { StudioError } from './errors.js';
-import { readUploadBody } from './media-validation.js';
+import { checkArticleMediaTarget, readUploadBody } from './media-validation.js';
 import type { Repository } from '../shared/repository.js';
 import { dependencyRequest, type TranslationJob, type TranslationRequest } from '../shared/translation.js';
 import type { Identity } from '../shared/types.js';
@@ -263,7 +263,9 @@ export function createContentTransport(repository: Repository, options: ContentT
       }
       if (path === '/api/media/upload' && method === 'POST') {
         const bytes = await readUploadBody(request, MAX_UPLOAD_SIZE);
-        return json(await repository.uploadMedia(url.searchParams.get('directory') || '', url.searchParams.get('filename') || '', bytes), 201);
+        const directory = url.searchParams.get('directory') || '';
+        await checkArticleMediaTarget(repository, directory, url.searchParams.get('newArticlePath') ?? undefined);
+        return json(await repository.uploadMedia(directory, url.searchParams.get('filename') || '', bytes), 201);
       }
       if (path === '/api/media/file' && method === 'GET') {
         const media = await repository.readMedia(url.searchParams.get('path') || '');
