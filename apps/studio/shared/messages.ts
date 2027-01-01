@@ -1546,6 +1546,8 @@ export const english: Record<string, string> = {
   "仍要新建同名话题吗？": "Create another topic with this name?",
   "已有{language}话题「{title}」。新话题会单独保存，原有内容仍关联到原话题。": "The topic “{title}” already exists in {language}. The new topic will be saved separately. Existing links will stay with the original topic.",
   "新建独立话题": "Create separate topic",
+  "将{language}话题「{title}」转为草稿？": "Save “{title}” ({language}) as a draft?",
+  "下次构建并部署后，读者将无法访问这个话题页。以下 {count} 项内容仍会公开，但不再显示该话题链接。关联会保留，其他语言版本不受影响。": "After the next build and deployment, this topic page will be unavailable. The content below ({count}) will stay public without the topic link. Studio will keep the associations and leave other language versions unchanged.",
   "{id}，同语言关联 {count} 项": "{id} (same-language links: {count})",
   "发布话题": "Publish topic",
   "关联话题": "Related topics",

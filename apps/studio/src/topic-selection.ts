@@ -18,12 +18,17 @@ export function topicIdentifier(id: string, items: ArticleSummary[]) {
   return shorten ? prefix + '…' : id;
 }
 
+export function topicSources(topic: ArticleSummary, items: ArticleSummary[]) {
+  const id = topic.id;
+  if (!id) return [];
+  return items.filter(item => item.lang === topic.lang && item.topics?.includes(id));
+}
+
 export function topicUsage(topic: ArticleSummary, items: ArticleSummary[]) {
-  const id = topic.id!;
-  const count = items.filter(item => item.lang === topic.lang && item.topics?.includes(id)).length;
+  const count = topicSources(topic, items).length;
   return {
     key: '{id}，同语言关联 {count} 项',
-    params: { id: topicIdentifier(id, items), count },
+    params: { id: topicIdentifier(topic.id!, items), count },
   };
 }
 

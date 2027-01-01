@@ -70,14 +70,14 @@ import { composerLoadingLayout, richEditorBody, unsavedThreadChanged, type Threa
 import DraftRecovery from './DraftRecovery';
 import { classes } from '../ui';
 import { useCallback, useContext, useId, useLayoutEffect, useEffect, useMemo, useState, useRef, useImperativeHandle, Fragment } from 'react';
-import { createOrFindTopic, matchingTopics, topicNameKey, topicUsage } from '../topic-selection';
+import { createOrFindTopic, matchingTopics, topicNameKey, topicSources, topicUsage } from '../topic-selection';
 import AiAssistant from './AiAssistant';
 import CoverGenerator from './CoverGenerator';
 import ArticleReferences from './ArticleReferences';
 import ArticlePromotion from './ArticlePromotion';
 import { PageSections, usePageSection } from '../page-sections';
 import { SectionNav, scrollInSection } from './SectionNav';
-import { isScheduledContent, publicContentUrl, scheduledDateLabel } from '../thread-detail';
+import { isPublishedContent, isScheduledContent, publicContentUrl, scheduledDateLabel } from '../thread-detail';
 import ChoiceSelect from './ChoiceSelect';
 import DeleteContentDialog from './DeleteContentDialog';
 import FormField from './FormField';
@@ -840,28 +840,51 @@ export default function DocumentEditor(props: Props) {
       topicDecision.current = null;
     }
   }, [prompt]);
-  async function reviewTopicName(title: string, reviewed: string[] = []): Promise<boolean> {
-    // Another editor may have created the same topic since this form opened.
+  async function reviewTopicSave(title: string, reviewed = new Set<string>()): Promise<boolean> {
+    // Another editor may have created a matching topic or linked more content.
+    const creating = !live.current.revision;
+    if (!creating) update({ operation: '正在检查关联项…' });
     const [items, languages] = await Promise.all([
       api<ArticleSummary[]>('/content?refresh=1'),
       live.current.contentLanguages ?? props.initialLanguages ?? api<ContentLanguages>('/content-languages'),
     ]);
     if (!runtime.alive || scope !== saveContext.value.scope || owner !== session.value?.identity.id) return false;
     const language = translationLocation(runtime.path, languages.defaultLanguage, languages).sourceLanguage;
-    const matches = matchingTopics(items, title, language).filter(item => item.path !== runtime.path);
-    if (matches.every(item => reviewed.includes(item.path))) return true;
-    update({ topicItems: items, documentLanguage: language });
+    let matches: ArticleSummary[];
+    if (creating) {
+      matches = matchingTopics(items, title, language).filter(item => item.path !== runtime.path);
+    } else {
+      const topic = items.find(item => item.path === runtime.path);
+      const now = Date.now();
+      if (!topic || !isPublishedContent(topic, now, languages.timezone)) return true;
+      matches = topicSources(topic, items).filter(item =>
+        (item.kind === 'article' || item.kind === 'thread') && !isSectionFile(item) &&
+        isPublishedContent(item, now, languages.timezone));
+    }
+    if (matches.every(item => reviewed.has(item.path))) return true;
+    update({ topicItems: items, documentLanguage: language, operation: '' });
     if (live.current.autosaving) return false;
     // Confirmation is part of the same save. Unlocking here would consume
     // the button or caret focus restoration while the modal still owns focus.
+    const question = creating ? {
+      title: t('仍要新建同名话题吗？'),
+      message: t('已有{language}话题「{title}」。新话题会单独保存，原有内容仍关联到原话题。', {
+        language: languageName(language), title: matches[0].title,
+      }),
+      action: t('新建独立话题'),
+    } : {
+      title: t('将{language}话题「{title}」转为草稿？', { language: languageName(language), title }),
+      message: t('下次构建并部署后，读者将无法访问这个话题页。以下 {count} 项内容仍会公开，但不再显示该话题链接。关联会保留，其他语言版本不受影响。', {
+        count: matches.length,
+      }),
+      paths: matches.map(item =>
+        `${t(item.kind === 'article' ? '文章' : '动态')} / ${item.title} (${item.publicPath || item.path})`),
+      action: t('保存为草稿'),
+    };
     const confirmed = await new Promise<boolean>(resolve => {
       topicDecision.current = resolve;
       showPrompt({
-        title: t('仍要新建同名话题吗？'),
-        message: t('已有{language}话题「{title}」。新话题会单独保存，原有内容仍关联到原话题。', {
-          language: languageName(language), title: matches[0].title,
-        }),
-        action: t('新建独立话题'),
+        ...question,
         onConfirm: () => {
           topicDecision.current = null;
           resolve(true);
@@ -869,7 +892,7 @@ export default function DocumentEditor(props: Props) {
       });
     });
     if (!confirmed) return false;
-    return reviewTopicName(title, matches.map(item => item.path));
+    return reviewTopicSave(title, new Set(matches.map(item => item.path)));
   }
   const isPage = props.path.startsWith('content/pages/') && !isSection;
   const pageTemplate = isPage ? pageProfile(String(snapshot.values.layout || ''), snapshot.body) : undefined;
@@ -1838,8 +1861,8 @@ export default function DocumentEditor(props: Props) {
     }
     update({ busy: true, editingDuringSave });
     try {
-      if (isTopic && !isSection && creatingDocument && !await reviewTopicName(submittedValues.title)) {
-        return false;
+      if (isTopic && !isSection && (creatingDocument || (submittedValues.draft && !live.current.baseline.draft))) {
+        if (!await reviewTopicSave(submittedValues.title)) return false;
       }
       if (newArticle && defaultArticle && !addingChapter && live.current.imageDocument && !submittedValues.slug) {
         const titledPath = articleFilePath(submittedValues.title, 'index.md', live.current.siteTimeZone);
