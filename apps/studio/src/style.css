@@ -260,7 +260,7 @@
 .reference-heading { display: flex; align-items: center; gap: 10px; }
 .reference-chips { list-style: none; display: flex; flex-wrap: wrap; max-height: 100px; overflow: auto; gap: 6px; margin: 8px 0 0; padding: 0; }
 .reference-chips li { display: flex; align-items: center; gap: 8px; border: 1px solid var(--studio-line); padding: 5px 8px; border-radius: 7px; font-size: 12px; max-width: 100%; }
-.reference-chips li > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reference-chips li > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
 .reference-results { grid-template-columns: 1fr; align-content: start; }
 .reference-results .choice-tile { min-height: 62px; }
 .reference-results strong, .reference-results small { display: block; overflow-wrap: anywhere; }

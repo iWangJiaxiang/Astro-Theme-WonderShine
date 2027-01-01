@@ -525,7 +525,7 @@
   }
 }
 
-@container library (max-width: 324px) {
+@container library (max-width: 384px) {
   /* The dock leaves less room for a status beside two named actions. */
   :is(.article-library, .thread-library) .library-item-actions > :is(.list-open, .content-delete) svg {
     display: none;

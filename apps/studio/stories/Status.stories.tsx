@@ -14,8 +14,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const groups: { title: string; states: StatusLabel[] }[] = [
-  { title: '内容状态', states: ['已发布', '已上线', '草稿', '可发布', '未到发布时间', '上级为草稿', '动态已关闭', '仅作分组'] },
-  { title: '待保存的状态变化', states: ['保存后转为草稿', '保存后排期', '保存后设为已发布', '保存后设为可发布'] },
+  { title: '内容状态', states: ['已上线', '草稿', '可发布', '未到发布时间', '上级为草稿', '动态已关闭', '仅作分组'] },
+  { title: '待保存的状态变化', states: ['保存后转为草稿', '保存后排期', '保存后设为可发布'] },
   { title: '校对与异常', states: ['待处理', '已检查', '未校对', '已校对', '需要检查', '日期或时间未填完', '缓存摘要'] },
   { title: '保存进度', states: ['尚未保存', '未保存', '正在保存…', '已保存', '已保存到本地'] },
   { title: '草稿恢复', states: ['有未保存的更改', '未保存，已在浏览器备份'] },
@@ -61,13 +61,13 @@ function PublicationExample() {
         <TaskRow
           title="清晨的渡口"
           detail="文章 / 简体中文"
-          status={savedDraft ? '草稿' : '已发布'}
+          status={savedDraft ? '草稿' : '可发布'}
           onClick={() => setDraft(!draft)}
         />
       </div>
       <div className="row" role="status">
         <StatusBadge status={changed ? '未保存' : '已保存'} />
-        {changed && <StatusBadge status={draft ? '保存后转为草稿' : '保存后设为已发布'} />}
+        {changed && <StatusBadge status={draft ? '保存后转为草稿' : '保存后设为可发布'} />}
       </div>
       <div className="row">
         <Action disabled={!changed} onClick={() => setDraft(savedDraft)}>
@@ -82,4 +82,4 @@ function PublicationExample() {
 }
 
 export const Gallery: Story = { name: '颜色、图标与文字', render: () => <BadgeGallery /> };
-export const Publication: Story = { name: '已保存与已发布', render: () => <PublicationExample /> };
+export const Publication: Story = { name: '已保存与可发布', render: () => <PublicationExample /> };

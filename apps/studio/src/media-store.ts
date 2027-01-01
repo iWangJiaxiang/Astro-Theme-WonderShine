@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import { Notifications } from './notifications';
 import { subscribeConnection, subscribeWrites, workspaceWrite } from './api';
 import type { Message } from './i18n';
@@ -14,6 +14,15 @@ import {
 import { subscribeWorkspaceChanged } from './workspace-events';
 import { saveContext, subscribeSaving } from './save-preferences';
 const changes = new Notifications();
+
+// Only an unsaved original reserves a new bundle. Existing posts and translations
+// intentionally share their document directory.
+export const newArticleMedia = createContext<{ path: string; conflict?: Message } | undefined>(undefined);
+
+export function useNewArticleTarget(directory: string) {
+  const article = useContext(newArticleMedia);
+  if (article && documentDirectory(article.path) === directory + '/') return article;
+}
 
 // A temporary paint layer only. Images still load through the authenticated URL,
 // the native thumbnail loader or the existing Git queue on each visit.
@@ -87,13 +96,15 @@ export async function uploadMedia(
   directory: string,
   filename: string,
   data: Blob | { url: string; svgOnly: boolean },
+  newArticlePath?: string,
 ): Promise<MediaItem> {
   const identity = identityEpoch.value,
     transport = apiTransportGeneration.value;
+  const target = { directory, filename, ...(newArticlePath && { newArticlePath }) };
   const { item } = 'url' in data
-    ? await api<MediaUploadResult>('/media/import', 'POST', { directory, filename, ...data })
+    ? await api<MediaUploadResult>('/media/import', 'POST', { ...target, ...data })
     : await api<MediaUploadResult>(
-        '/media/upload?' + new URLSearchParams({ directory, filename }),
+        '/media/upload?' + new URLSearchParams(target),
         'POST',
         data,
       );
@@ -111,10 +122,10 @@ export async function uploadMedia(
   return item;
 }
 
-export async function uploadCover(path: string, filename: string, data: Blob) {
+export async function uploadCover(path: string, filename: string, data: Blob, newArticlePath?: string) {
   const bundled = supportsColocatedMedia(path);
   const directory = bundled ? documentDirectory(path).replace(/\/$/, '') : 'public/uploads';
-  const item = await uploadMedia(directory, filename, data);
+  const item = await uploadMedia(directory, filename, data, path === newArticlePath ? newArticlePath : undefined);
   const value = mediaValue(item, bundled ? 'colocated' : 'public', path);
   if (!value) throw new Error('上传目录或文件名无效');
   return { field: bundled ? 'extra.cover' : 'extra.global_cover', value };

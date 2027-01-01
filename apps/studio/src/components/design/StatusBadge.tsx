@@ -2,7 +2,6 @@ import { Badge, IconButton, Popover } from '@radix-ui/themes';
 import { useEffect, useState, type ReactNode } from 'react';
 import { t, useTranslation } from '../../i18n';
 import { isScheduledContent } from '../../thread-detail';
-import { nonDraftStatusLabel, useSaving } from '../../save-preferences';
 import Icon from '../Icon';
 import './status.css';
 
@@ -36,7 +35,6 @@ const statuses = {
   日期或时间未填完: { tone: 'alert', icon: 'clock' },
   有未保存的更改: { tone: 'draft', icon: 'clock' },
   '保存后转为草稿': { tone: 'draft', icon: 'clock' },
-  '保存后设为已发布': { tone: 'ready', icon: 'clock' },
   '保存后设为可发布': { tone: 'ready', icon: 'clock' },
   '未保存，已在浏览器备份': { tone: 'draft', icon: 'file' },
   '正在保存…': { tone: 'ready', icon: 'sync' },
@@ -53,7 +51,6 @@ type StatusBadgeProps = {
 
 export function StatusBadge({ status, className = '', compact, detail }: StatusBadgeProps) {
   useTranslation();
-  useSaving();
   const { tone, icon } = statuses[status];
   const label = detail ? t(status) + '\n' + detail : t(status);
   // Keep the selectors used by the library layout and translation review flow.
@@ -120,12 +117,12 @@ export function contentStatusLabel({ item, cached, timeZone }: ContentStatusProp
   else if (item.activityDisabled && (!item.draft || item.translationReady)) status = '动态已关闭';
   else if (item.draft) status = item.translationReady ? '可发布' : '草稿';
   else if (isScheduledContent(item, timeZone)) status = '未到发布时间';
-  else status = nonDraftStatusLabel();
+  // The manuscript alone cannot tell us which revision is live on the site.
+  else status = '可发布';
   return status;
 }
 
 export function ContentStatus(props: ContentStatusProps) {
   useTranslation();
-  useSaving();
   return <StatusBadge status={contentStatusLabel(props)} className={props.className} />;
 }

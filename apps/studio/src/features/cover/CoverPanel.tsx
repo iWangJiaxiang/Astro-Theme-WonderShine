@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isSection } from '../../../shared/library';
 import { MAX_UPLOAD_SIZE, mediaFilenameError } from '../../../shared/media';
 import { apiTransportGeneration, errorMessage, identityEpoch } from '../../api';
@@ -6,7 +6,7 @@ import { Action } from '../../components/design/Controls';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { Toast } from '../../components/Toast';
 import { useTranslation, type Message } from '../../i18n';
-import { media, setUploading, uploadCover, useMediaState } from '../../media-store';
+import { media, newArticleMedia, setUploading, uploadCover, useMediaState } from '../../media-store';
 import { CoverAssets } from './coverly';
 import {
   coverTitle,
@@ -66,6 +66,7 @@ export default function CoverPanel({
   onClose,
 }: CoverPanelProps) {
   const t = useTranslation();
+  const article = useContext(newArticleMedia);
   useMediaState();
   const name = title?.trim() || t('封面作品');
   const [assets] = useState(() => new CoverAssets());
@@ -299,7 +300,7 @@ export default function CoverPanel({
       if (!save) return download(blob, extension, design.projectName);
       const destination = publicCover || section ? '' : path || '';
       const filename = (publicStem || 'cover-' + crypto.randomUUID()) + '.' + extension;
-      const cover = await uploadCover(destination, filename, blob);
+      const cover = await uploadCover(destination, filename, blob, article?.path);
       if (!input.current) return;
       if (onApply) {
         onApply(section && !publicCover ? 'extra.cover' : cover.field, cover.value);

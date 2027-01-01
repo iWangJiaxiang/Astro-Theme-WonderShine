@@ -212,7 +212,7 @@ type IntroProps = {
   title: string;
   description: string;
   required: boolean;
-  invalid?: boolean;
+  error?: string;
   canSummarize: boolean;
   onTitle(value: string): void;
   onDescription(value: string): void;
@@ -234,8 +234,8 @@ export function DocumentIntro(props: IntroProps) {
           aria-multiline={false}
           value={props.title}
           required={props.required}
-          aria-invalid={props.invalid || undefined}
-          aria-describedby={props.invalid ? errorId : undefined}
+          aria-invalid={props.error ? true : undefined}
+          aria-describedby={props.error ? errorId : undefined}
           placeholder={t('为这篇内容写一个标题…')}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229)
@@ -243,7 +243,7 @@ export function DocumentIntro(props: IntroProps) {
           }}
           onInput={(event) => props.onTitle(event.currentTarget.value.replace(/[\r\n]/g, ''))}
         />
-        {props.invalid && <small id={errorId} role="alert" className="danger">{t('请填写标题')}</small>}
+        {props.error && <small id={errorId} role="alert" className="danger">{props.error}</small>}
       </label>
       <div className="field summary-field">
         <div className="summary-heading">

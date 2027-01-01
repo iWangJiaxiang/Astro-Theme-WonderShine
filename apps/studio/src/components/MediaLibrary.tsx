@@ -23,7 +23,11 @@ export type MediaChange = {
   results?: Map<string, Message>;
 };
 
-export function MediaChangeHistory({ changes, optimize = false }: { changes: MediaChange[]; optimize?: boolean }) {
+export function MediaChangeHistory({ changes, optimize = false, summaryRef }: {
+  changes: MediaChange[];
+  optimize?: boolean;
+  summaryRef?: React.Ref<HTMLElement>;
+}) {
   const t = useTranslation();
   const [copyResult, setCopyResult] = useState<{ source: Date | MediaChange[]; success: boolean }>();
   const copyAttempt = useRef(0);
@@ -56,7 +60,7 @@ export function MediaChangeHistory({ changes, optimize = false }: { changes: Med
   }
   return (
     <details className="media-removals" open>
-      <summary>{t(optimize ? '本页压缩记录（离开后清空）' : '本页删除记录（离开后清空）')}</summary>
+      <summary ref={summaryRef}>{t(optimize ? '本页压缩记录（离开后清空）' : '本页删除记录（离开后清空）')}</summary>
       <div className="row">
         <Action tone="quiet" onClick={copyAll}>{t('复制本页全部处理结果')}</Action>
         {copyResult?.source === changes &&

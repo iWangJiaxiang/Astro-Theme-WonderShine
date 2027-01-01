@@ -3,10 +3,10 @@ import { ErrorNotice } from './ErrorNotice';
 import type { AiCapabilities, AiImageResult } from '../../shared/ai';
 import { api, errorMessage } from '../api';
 import { useTranslation, type Message } from '../i18n';
-import { uploadCover } from '../media-store';
+import { newArticleMedia, uploadCover } from '../media-store';
 import Modal from './Modal';
 import LoadingState from './LoadingState';
-import { useState, useRef, useEffect, Fragment } from 'react';
+import { useContext, useState, useRef, useEffect, Fragment } from 'react';
 type Props = {
   kind: 'summary' | 'cover';
   title: string;
@@ -20,6 +20,7 @@ type Props = {
 };
 export default function AiAssistant(props: Props) {
   const t = useTranslation();
+  const article = useContext(newArticleMedia);
   const alive = useRef(true);
   const [capabilities, setCapabilities] = useState<AiCapabilities>(),
     [loading, setLoading] = useState(true),
@@ -110,6 +111,7 @@ export default function AiAssistant(props: Props) {
         props.path,
         `ai-cover-${crypto.randomUUID()}.${image.extension}`,
         new Blob([bytes], { type: image.mime }),
+        article?.path,
       );
       if (alive.current) props.onCover?.(cover.field, cover.value);
     });

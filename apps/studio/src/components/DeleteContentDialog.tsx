@@ -8,6 +8,7 @@ import type { Article, ArticleSummary, ContentLanguages, DocumentVersion } from 
 import { api, ApiError, errorMessage, session } from '../api';
 import { contentLabel } from '../content-model';
 import { documentOwner, saveContext } from '../save-preferences';
+import { forgetPublication } from '../publication';
 import { forgetDeletedContent } from '../deleted-content';
 import { languageName, useTranslation, type Message } from '../i18n';
 import Modal from './Modal';
@@ -167,6 +168,7 @@ export default function DeleteContentDialog(props: Props) {
           revision: revision,
         });
       }
+      forgetPublication(threadOwner, paths);
       try {
         if (deletionIdentity) {
           for (const removed of paths) forgetDeletedContent(localStorage, deletionIdentity, removed, threadOwner, draftOwner);

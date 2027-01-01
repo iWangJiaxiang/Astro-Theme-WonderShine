@@ -30,18 +30,21 @@ import { ErrorNotice } from './ErrorNotice';
 import { GitFailure } from '../../platform/GitFailure';
 import Modal from './Modal';
 import { draftPhotos, photoPreview, preparePhoto } from '../thread-photos';
-import { rememberPublication, usePublication } from '../publication';
-import { invalidateMediaListing } from '../media-store';
+import { forgetPublication, rememberPublication, usePublication } from '../publication';
+import { invalidateMediaListing, newArticleMedia } from '../media-store';
 import { WorkspacePanel } from '../../platform/WorkspacePanel';
 import type { WorkspaceStatus } from '../../shared/workspace';
 import type { PhotoUpload, PublicationReceipt, PublicationTopic } from '../../shared/publication';
 import './thread-publication.css';
 import { commentNotice, threadReferences } from '../thread-detail';
 import SaveButton from './SaveButton';
-import { articleBundle, hasDraftParent, isArticlePath, isSection as isSectionFile, validArticleSlug } from '../../shared/library';
+import {
+  articleBundle, articleFolderOccupied, articleMediaConflict, articleSlugOccupied,
+  hasDraftParent, isArticlePath, isSection as isSectionFile, validArticleSlug,
+} from '../../shared/library';
 import { createDraftBackup, isDraftRecord, notifyDraftPathsChanged, readDraftBackup, removeDraftBackup } from '../draft-backup';
 import { createRichEditorSync } from '../rich-editor-sync';
-import { branchForRevision, documentOwner, nonDraftStatusLabel, rememberBranch, saveContext } from '../save-preferences';
+import { branchForRevision, documentOwner, rememberBranch, saveContext } from '../save-preferences';
 import type { SaveMode } from '../../shared/save';
 import {
   activateEditorLanguage,
@@ -70,14 +73,14 @@ import { composerLoadingLayout, richEditorBody, unsavedThreadChanged, type Threa
 import DraftRecovery from './DraftRecovery';
 import { classes } from '../ui';
 import { useCallback, useContext, useId, useLayoutEffect, useEffect, useMemo, useState, useRef, useImperativeHandle, Fragment } from 'react';
-import { createOrFindTopic, matchingTopics, topicNameKey, topicUsage } from '../topic-selection';
+import { createOrFindTopic, matchingTopics, topicNameKey, topicSources, topicUsage } from '../topic-selection';
 import AiAssistant from './AiAssistant';
 import CoverGenerator from './CoverGenerator';
 import ArticleReferences from './ArticleReferences';
 import ArticlePromotion from './ArticlePromotion';
 import { PageSections, usePageSection } from '../page-sections';
 import { SectionNav, scrollInSection } from './SectionNav';
-import { isScheduledContent, publicContentUrl, scheduledDateLabel } from '../thread-detail';
+import { isPublishedContent, isScheduledContent, publicContentUrl, scheduledDateLabel } from '../thread-detail';
 import ChoiceSelect from './ChoiceSelect';
 import DeleteContentDialog from './DeleteContentDialog';
 import FormField from './FormField';
@@ -157,7 +160,7 @@ type Props = {
   onSaved?(path: string): void;
   onDiscard?(): void;
   onPhotos?(count: number): void;
-  onPublished?(path: string): void;
+  onPublished?(path: string, method: 'thread' | 'workspace'): void;
   onOpen?(path: string, initial?: Record<string, Json>, initialBody?: string): void;
 };
 export default function DocumentEditor(props: Props) {
@@ -213,8 +216,7 @@ export default function DocumentEditor(props: Props) {
     downloadRequest: '',
     saveReceipt: '' as Message,
     savedLocally: false,
-    titleInvalid: false,
-    addressError: undefined as { name: 'path' | 'slug'; message: Message } | undefined,
+    fieldError: undefined as { name: 'title' | 'path' | 'slug'; message: Message } | undefined,
     mode: 'source' as WritingMode,
     richLoading: false,
     recovery: false,
@@ -235,7 +237,7 @@ export default function DocumentEditor(props: Props) {
     autosaving: false,
     editingDuringSave: false,
     autosaveSeconds: readAutosavePreference(),
-    autosavePaused: false,
+    autosavePaused: '' as '' | 'site' | 'error',
     autosaveLast: '',
     saveMode: saveContext.value.defaultMode as SaveMode,
     branchPending: false,
@@ -243,7 +245,12 @@ export default function DocumentEditor(props: Props) {
     savedBranch: '',
     photos: [] as PhotoUpload[],
     readingPhotos: false,
-    publishing: null as (SaveOptions & { approvedTopics: PublicationTopic[] }) | null,
+    publishing: null as {
+      publish?: boolean;
+      workspaceReview?: boolean;
+      approvedTopics: PublicationTopic[];
+      finish(confirmed: boolean): void;
+    } | null,
     operation: '' as Message,
     workspaceReview: false,
     syncBeforePublish: false,
@@ -284,7 +291,6 @@ export default function DocumentEditor(props: Props) {
         (next.error === saveBlockedBySettings || next.error === restoreBlockedBySettings)) {
       next.error = '';
     }
-    if (String(next.values.title || '').trim()) next.titleInvalid = false;
     if (runtime.path.startsWith(newArticleDirectory)) {
       // A relative URL belongs to the folder where the file was actually placed.
       // Retitling a draft must not change that folder or strand its pictures.
@@ -328,9 +334,10 @@ export default function DocumentEditor(props: Props) {
     }
     const dateValidityChanged = before.incompleteDate !== next.incompleteDate;
     if (changed || dateValidityChanged) {
-      if (next.addressError && (next.values[next.addressError.name] !== before.values[next.addressError.name] ||
-          next.articleCollection !== before.articleCollection)) {
-        next.addressError = undefined;
+      if (next.fieldError && (next.values[next.fieldError.name] !== before.values[next.fieldError.name] ||
+          (next.fieldError.name === 'slug' && !next.revision && !next.values.slug && next.values.title !== before.values.title) ||
+          next.articleCollection !== before.articleCollection || next.imageDocument !== before.imageDocument)) {
+        next.fieldError = undefined;
       }
       next.backupCurrent = false;
       next.saveReceipt = '';
@@ -468,6 +475,7 @@ export default function DocumentEditor(props: Props) {
       showModes={!isThread || live.current.threadAdvanced}
       onDownload={download}
       busy={live.current.busy}
+      busyLabel={live.current.publishing || topicDecision.current ? t('等待确认') : undefined}
       dirty={derived.dirty || live.current.branchPending}
       disabled={
         live.current.busy || derived.emptyThread ||
@@ -494,8 +502,11 @@ export default function DocumentEditor(props: Props) {
     await save({ publish: true, draft: false });
   }
 
-  async function reviewPublication(path: string, options: SaveOptions) {
-    const ids = stringValues(live.current.values['extra.topics']);
+  function rememberSiteConsent() {
+    try { localStorage.setItem(consentKey, 'yes'); } catch { /* Ask next time. */ }
+  }
+
+  async function reviewPublication(path: string, options: SaveOptions, ids: string[], sendsToGit: boolean) {
     const query = new URLSearchParams({ path });
     for (const id of ids) query.append('topic', id);
     const topics = ids.length ? await api<PublicationTopic[]>('/document/publication-topics?' + query) : [];
@@ -523,9 +534,18 @@ export default function DocumentEditor(props: Props) {
     }
     let known = false;
     try { known = localStorage.getItem(consentKey) === 'yes'; } catch { /* Require fresh consent. */ }
-    if (topics.length || (options.publish && (!known || options.confirmSite) && !options.workspaceReview)) {
-      update({ publishing: { ...options, approvedTopics: topics } });
-      return false;
+    if (topics.length || (sendsToGit && (!known || options.confirmSite) && !options.workspaceReview)) {
+      if (live.current.autosaving) {
+        update({ autosavePaused: 'site' });
+        return false;
+      }
+      // Resume this save so "Save and return" can finish the requested navigation.
+      const approved = await new Promise<boolean>(finish => {
+        update({ publishing: { ...options, approvedTopics: topics, finish }, operation: '' });
+      });
+      if (runtime.alive) update({ publishing: null });
+      return approved && runtime.alive && scope === saveContext.value.scope &&
+        siteAddress === saveContext.value.siteAddress && owner === session.value?.identity.id;
     }
     return true;
   }
@@ -557,7 +577,7 @@ export default function DocumentEditor(props: Props) {
   }
 
   useLayoutEffect(() => {
-    if (reauthentication.value) update({ publishing: null });
+    if (reauthentication.value) live.current.publishing?.finish(false);
   }, [reauthentication.value]);
   function openAi(kind: 'summary' | 'cover') {
     flush();
@@ -573,7 +593,7 @@ export default function DocumentEditor(props: Props) {
     update({ values });
   }
   async function autosave() {
-    // Background saves must never promote a draft or upload to an online Git service.
+    // Quick and standalone threads only back up in the browser on a timer.
     if (isThread) {
       flush();
       return;
@@ -590,7 +610,7 @@ export default function DocumentEditor(props: Props) {
           live.current.assistantWorking,
         blocked:
           runtime.forgotten ||
-          live.current.autosavePaused ||
+          !!live.current.autosavePaused ||
           live.current.recovery ||
           derived.emptyThread ||
           (!isThread && !String(live.current.values.title || '').trim()) ||
@@ -626,8 +646,8 @@ export default function DocumentEditor(props: Props) {
             hourCycle: 'h23',
           }),
         });
-      else {
-        update({ autosavePaused: true });
+      else if (!live.current.autosavePaused) {
+        update({ autosavePaused: 'error' });
       }
     } finally {
       update({ autosaving: false });
@@ -734,6 +754,16 @@ export default function DocumentEditor(props: Props) {
     props.onWorking?.(working);
   }, [working]);
   const currentItem = snapshot.topicItems.find(item => item.path === runtime.path);
+  const newPostPath = newArticle && !snapshot.revision ? destination() : '';
+  const mediaTarget = useMemo(() => {
+    const bundle = articleBundle(newPostPath);
+    if (!bundle) return;
+    const occupied = snapshot.topicItems.some(item => item.path === newPostPath);
+    const conflict = occupied
+      ? { key: articleMediaConflict, params: { year: bundle.year, folder: bundle.folder } }
+      : undefined;
+    return { path: newPostPath, conflict };
+  }, [newPostPath, snapshot.topicItems]);
   const commentHint = snapshot.values['extra.disable_comment']
     ? undefined
     : commentNotice(snapshot.contentLanguages, snapshot.documentLanguage);
@@ -842,28 +872,51 @@ export default function DocumentEditor(props: Props) {
       topicDecision.current = null;
     }
   }, [prompt]);
-  async function reviewTopicName(title: string, reviewed: string[] = []): Promise<boolean> {
-    // Another editor may have created the same topic since this form opened.
+  async function reviewTopicSave(title: string, reviewed = new Set<string>()): Promise<boolean> {
+    // Another editor may have created a matching topic or linked more content.
+    const creating = !live.current.revision;
+    if (!creating) update({ operation: '正在检查关联项…' });
     const [items, languages] = await Promise.all([
       api<ArticleSummary[]>('/content?refresh=1'),
       live.current.contentLanguages ?? props.initialLanguages ?? api<ContentLanguages>('/content-languages'),
     ]);
     if (!runtime.alive || scope !== saveContext.value.scope || owner !== session.value?.identity.id) return false;
     const language = translationLocation(runtime.path, languages.defaultLanguage, languages).sourceLanguage;
-    const matches = matchingTopics(items, title, language).filter(item => item.path !== runtime.path);
-    if (matches.every(item => reviewed.includes(item.path))) return true;
-    update({ topicItems: items, documentLanguage: language });
+    let matches: ArticleSummary[];
+    if (creating) {
+      matches = matchingTopics(items, title, language).filter(item => item.path !== runtime.path);
+    } else {
+      const topic = items.find(item => item.path === runtime.path);
+      const now = Date.now();
+      if (!topic || !isPublishedContent(topic, now, languages.timezone)) return true;
+      matches = topicSources(topic, items).filter(item =>
+        (item.kind === 'article' || item.kind === 'thread') && !isSectionFile(item) &&
+        isPublishedContent(item, now, languages.timezone));
+    }
+    if (matches.every(item => reviewed.has(item.path))) return true;
+    update({ topicItems: items, documentLanguage: language, operation: '' });
     if (live.current.autosaving) return false;
     // Confirmation is part of the same save. Unlocking here would consume
     // the button or caret focus restoration while the modal still owns focus.
+    const question = creating ? {
+      title: t('仍要新建同名话题吗？'),
+      message: t('已有{language}话题「{title}」。新话题会单独保存，原有内容仍关联到原话题。', {
+        language: languageName(language), title: matches[0].title,
+      }),
+      action: t('新建独立话题'),
+    } : {
+      title: t('将{language}话题「{title}」转为草稿？', { language: languageName(language), title }),
+      message: t('下次构建并部署后，读者将无法访问这个话题页。以下 {count} 项内容仍会公开，但不再显示该话题链接。关联会保留，其他语言版本不受影响。', {
+        count: matches.length,
+      }),
+      paths: matches.map(item =>
+        `${t(item.kind === 'article' ? '文章' : '动态')} / ${item.title} (${item.publicPath || item.path})`),
+      action: t('保存为草稿'),
+    };
     const confirmed = await new Promise<boolean>(resolve => {
       topicDecision.current = resolve;
       showPrompt({
-        title: t('仍要新建同名话题吗？'),
-        message: t('已有{language}话题「{title}」。新话题会单独保存，原有内容仍关联到原话题。', {
-          language: languageName(language), title: matches[0].title,
-        }),
-        action: t('新建独立话题'),
+        ...question,
         onConfirm: () => {
           topicDecision.current = null;
           resolve(true);
@@ -871,7 +924,7 @@ export default function DocumentEditor(props: Props) {
       });
     });
     if (!confirmed) return false;
-    return reviewTopicName(title, matches.map(item => item.path));
+    return reviewTopicSave(title, new Set(matches.map(item => item.path)));
   }
   const isPage = props.path.startsWith('content/pages/') && !isSection;
   const pageTemplate = isPage ? pageProfile(String(snapshot.values.layout || ''), snapshot.body) : undefined;
@@ -1765,7 +1818,7 @@ export default function DocumentEditor(props: Props) {
       error: '',
       message: '',
       saveReceipt: '',
-      addressError: undefined,
+      fieldError: undefined,
       autosaveLast: '',
     });
     const creatingDocument = !live.current.revision;
@@ -1773,11 +1826,9 @@ export default function DocumentEditor(props: Props) {
     const addingChapter = newArticle && savePath.startsWith('content/collections/');
     if (!isThread && !String(live.current.values.title || '').trim()) {
       selectProperty('publish');
-      update({ titleInvalid: true, articleTab: articleTabs && snapshot.revision ? 'properties' : 'body' });
-      requestAnimationFrame(() => {
-        const input = editorPage.current?.querySelector<HTMLTextAreaElement>('.title-field textarea');
-        input?.focus({ preventScroll: true });
-        input?.scrollIntoView({ block: 'center' });
+      update({
+        fieldError: { name: 'title', message: '请填写标题' },
+        articleTab: articleTabs && snapshot.revision ? 'properties' : 'body',
       });
       return false;
     }
@@ -1786,7 +1837,7 @@ export default function DocumentEditor(props: Props) {
     if (missingChapterSlug || (defaultArticle && changes.slug && !validArticleSlug(changes.slug))) {
       selectProperty('publish');
       update({
-        addressError: { name: 'slug', message: invalidSlug },
+        fieldError: { name: 'slug', message: invalidSlug },
         articleTab: 'properties',
       });
       return false;
@@ -1821,13 +1872,11 @@ export default function DocumentEditor(props: Props) {
     }
     const submittedDateEdits = live.current.dateEdits;
     const submittedSaveMode = live.current.saveMode;
-    const submissionDate = isThread && !submittedValues.date ? currentTimestamp() : undefined;
-    if (submissionDate) submittedValues.date = submissionDate;
     // The save button and Ctrl+S leave the editor open. As with autosave,
     // later input stays dirty against the submitted revision. Keep the lock
     // for navigation, publication, and writes that can change the destination.
     const editingDuringSave = !!options.keepEditing && !creatingDocument && savePath === runtime.path &&
-      submittedSaveMode !== 'branch' && !options.approvedTopics && !options.publish &&
+      submittedSaveMode !== 'branch' && !options.publish &&
       changes.draft === undefined && changes['extra.topics'] === undefined &&
       changes.slug === undefined && changes.path === undefined;
     const active = document.activeElement;
@@ -1842,8 +1891,8 @@ export default function DocumentEditor(props: Props) {
     }
     update({ busy: true, editingDuringSave });
     try {
-      if (isTopic && !isSection && creatingDocument && !await reviewTopicName(submittedValues.title)) {
-        return false;
+      if (isTopic && !isSection && (creatingDocument || (submittedValues.draft && !live.current.baseline.draft))) {
+        if (!await reviewTopicSave(submittedValues.title)) return false;
       }
       if (newArticle && defaultArticle && !addingChapter && live.current.imageDocument && !submittedValues.slug) {
         const titledPath = articleFilePath(submittedValues.title, 'index.md', live.current.siteTimeZone);
@@ -1854,11 +1903,16 @@ export default function DocumentEditor(props: Props) {
       }
       const promoting = !submittedValues.draft && (options.publish || options.draft === false ||
         changes.draft !== undefined || changes['extra.topics'] !== undefined || !live.current.revision);
-      if (promoting && !live.current.autosaving && !options.approvedTopics &&
-          (options.publish || (supportsTopics && stringValues(submittedValues['extra.topics']).length))) {
-        update({ operation: '正在检查关联项…' });
-        if (!await reviewPublication(savePath, options)) return false;
+      const topicIds = promoting && supportsTopics ? stringValues(submittedValues['extra.topics']) : [];
+      // A normal online save also commits non-draft threads and topics to Git.
+      // Editing text alone must not promote previously linked draft topics.
+      const sendsToGit = !!options.publish || (isLocalized && submittedSaveMode === 'remote' && !submittedValues.draft);
+      if (sendsToGit || topicIds.length) {
+        if (options.publish || topicIds.length) update({ operation: '正在检查关联项…' });
+        if (!await reviewPublication(savePath, options, topicIds, sendsToGit)) return false;
       }
+      const submissionDate = isThread && !submittedValues.date ? currentTimestamp() : undefined;
+      if (submissionDate) submittedValues.date = submissionDate;
       update({ operation: live.current.autosaving ? '' : options.publish && !options.workspaceReview ? '正在发布…' : '正在保存…' });
       if (options.publish && !options.workspaceReview) {
         const photos = live.current.photos;
@@ -1869,7 +1923,7 @@ export default function DocumentEditor(props: Props) {
           appendPhotos: true,
           approvedTopics: options.approvedTopics,
         });
-        try { localStorage.setItem(consentKey, 'yes'); } catch { /* Ask next time. */ }
+        rememberSiteConsent();
         rememberPublication(threadOwner, receipt);
         invalidateMediaListing();
         if (!runtime.alive || owner !== session.value?.identity.id || scope !== saveContext.value.scope) return true;
@@ -1884,7 +1938,7 @@ export default function DocumentEditor(props: Props) {
         update({ photos: [] });
         discardBackup();
         props.onSaved?.(savePath);
-        if (props.onPublished) props.onPublished(savePath);
+        if (props.onPublished) props.onPublished(savePath, 'thread');
         else {
           const restoreRich = live.current.mode === 'rich';
           if (restoreRich) destroyEditor(false);
@@ -1927,6 +1981,12 @@ export default function DocumentEditor(props: Props) {
         approvedTopics: options.approvedTopics,
         retryTopics: submittedSaveMode === 'branch' ? live.current.pendingTopics : undefined,
       });
+      if (isThread && submittedValues.draft && submittedSaveMode !== 'branch') {
+        forgetPublication(threadOwner, [savePath]);
+      }
+      if (submittedSaveMode === 'remote' && result.commit && (sendsToGit || options.approvedTopics?.length)) {
+        rememberSiteConsent();
+      }
       for (const [kind, registered] of Object.entries(submittedTerms)) {
         const path = 'taxonomies.' + kind;
         const options = live.current.choices[path] ?? [];
@@ -1963,7 +2023,7 @@ export default function DocumentEditor(props: Props) {
         parentDraft = draftParents.length > 0 || hasDraftParent(savePath, suffix, drafts);
       }
       update({
-        autosavePaused: false,
+        autosavePaused: '',
         revision: result.revision,
         parentDraftAtSave: !!parentDraft,
       });
@@ -2035,6 +2095,19 @@ export default function DocumentEditor(props: Props) {
         pendingTopics: result.pendingTopics,
         savedBranch: result.branch || '',
       });
+      if (isTopic) {
+        // Refresh system dates before the receipt. Updating values clears previous save feedback.
+        try {
+          const saved = await api<Article>(`/document?path=${encodeURIComponent(props.path)}`);
+          const dates = { date: saved.metadata.date || '', updated: saved.metadata.updated || '' };
+          update({
+            values: { ...live.current.values, ...dates },
+            baseline: { ...live.current.baseline, ...dates },
+          });
+        } catch {
+          update({ message: '内容已保存，但时间信息刷新失败。重新打开可查看。' });
+        }
+      }
       if (!result.branchPending) {
         richSync.flush();
         let receipt: Message = result.message;
@@ -2044,10 +2117,12 @@ export default function DocumentEditor(props: Props) {
           receipt = '上级公开后才会显示';
         } else if (!submittedValues.draft && currentItem?.activityDisabled) {
           receipt = '站点已关闭动态，请先启用动态再发布';
+        } else if (submittedSaveMode === 'remote' && result.commit) {
+          receipt = submittedValues.draft ? '草稿已提交到远程 Git 仓库。' : '已提交到远程 Git 仓库，尚未确认上线。';
         } else if (submittedSaveMode === 'local' && submittedValues.draft) {
-          receipt = '草稿已保存';
-        } else if (submittedSaveMode === 'local' && (isThread ||
-            ((article || isPage || isCollection) && nonDraftStatusLabel() === '可发布' && submittedValues.render !== false))) {
+          receipt = '草稿已保存到本地工作区。';
+        } else if (submittedSaveMode === 'local' && !saveContext.value.workspaceCanSync &&
+            (isThread || ((article || isPage || isCollection) && submittedValues.render !== false))) {
           receipt = scheduledFor(submittedValues)
             ? '已保存到本地工作区，站点构建并部署后可见。到达发布时间后，可先在本机预览。'
             : '已保存到本地工作区，站点构建并部署后可见。';
@@ -2058,29 +2133,8 @@ export default function DocumentEditor(props: Props) {
         update({
           message: '',
           error: result.message,
-          autosavePaused: true,
+          autosavePaused: 'error',
         });
-      }
-      if (isTopic) {
-        try {
-          const saved = await api<Article>(`/document?path=${encodeURIComponent(props.path)}`);
-          for (const key of ['date', 'updated']) {
-            update({
-              values: {
-                ...live.current.values,
-                [key]: saved.metadata[key] || '',
-              },
-            });
-            update({
-              baseline: {
-                ...live.current.baseline,
-                [key]: live.current.values[key],
-              },
-            });
-          }
-        } catch {
-          update({ message: '内容已保存，但时间信息刷新失败。重新打开可查看。' });
-        }
       }
       const firstSave = runtime.path !== savePath;
       if (firstSave) {
@@ -2109,17 +2163,27 @@ export default function DocumentEditor(props: Props) {
       } else {
         let message = errorMessage(e);
         const key = typeof message === 'string' ? message : message.key;
+        if (key === articleFolderOccupied) {
+          if (live.current.imageDocument && typeof message !== 'string') {
+            message = { ...message, key: '文稿目录「{year}/{folder}」已有文章。请先移除该目录的配图引用，再修改标题并保存。' };
+          }
+          update({ fieldError: { name: 'title', message }, articleTab: 'body' });
+          return false;
+        }
         let field: 'path' | 'slug' | undefined;
         if (key === invalidPublicPath) {
           field = 'path';
           message = pathSuffixWarning(changes.path) ?? message;
-        } else if (key === invalidSlug || key === '该年份已有文章使用此网址标识，请修改后保存') field = 'slug';
+        } else if (key === invalidSlug || key === articleSlugOccupied) field = 'slug';
         else if (typeof message !== 'string' && message.params?.url) {
           field = changes.path !== undefined ? 'path' : 'slug';
         }
-        if (field && groupProperties && changes[field] !== undefined && publicationFields.some(item => item.path === field)) {
+        // New posts also claim a slug when the author leaves the field blank.
+        const generatedSlug = creatingDocument && defaultArticle && !addingChapter && field === 'slug';
+        if (field && groupProperties && (changes[field] !== undefined || generatedSlug) &&
+            publicationFields.some(item => item.path === field)) {
           selectProperty('publish');
-          update({ addressError: { name: field, message }, articleTab: 'properties' });
+          update({ fieldError: { name: field, message }, articleTab: 'properties' });
         } else {
           update({ error: message });
         }
@@ -2236,8 +2300,7 @@ export default function DocumentEditor(props: Props) {
       if (live.current.values.draft) return <StatusBadge status="保存后转为草稿" />;
       if (parentIsDraft) return <StatusBadge status="上级为草稿" />;
       if (currentItem?.activityDisabled) return <StatusBadge status="动态已关闭" />;
-      const ready = nonDraftStatusLabel() === '可发布';
-      return <StatusBadge status={ready ? '保存后设为可发布' : '保存后设为已发布'} />;
+      return <StatusBadge status="保存后设为可发布" />;
     }
     return (
       <ContentStatus
@@ -2317,7 +2380,7 @@ export default function DocumentEditor(props: Props) {
             writeAutosavePreference(seconds);
             update({
               autosaveSeconds: seconds,
-              autosavePaused: false,
+              autosavePaused: '',
             });
           }}
         >
@@ -2462,7 +2525,7 @@ export default function DocumentEditor(props: Props) {
     let hint = t(field.hint);
     if (path === 'extra.disable_comment' && commentHint) hint = t(commentHint);
     const { documentLanguage, contentLanguages } = snapshot;
-    const previewAddress = (path === 'path' || path === 'slug') && snapshot.addressError?.name !== path &&
+    const previewAddress = (path === 'path' || path === 'slug') && snapshot.fieldError?.name !== path &&
       (value !== snapshot.baseline[path] || (isPage && !savedSitePath));
     const fixedChapter = newArticle && path === 'slug' && !!snapshot.articleCollection && !!snapshot.imageDocument;
     if (fixedChapter) {
@@ -2634,9 +2697,9 @@ export default function DocumentEditor(props: Props) {
         {publicationFields.length > 0 && (
           <section className="metadata-section" data-section-panel="publish" hidden={currentProperty !== 'publish'}>
             <h3><Icon name="calendar" size={17} />{t('发布信息')}</h3>
-            <fieldValidation.Provider value={snapshot.addressError && {
-              errors: { [snapshot.addressError.name]: t(snapshot.addressError.message) },
-              reveal: snapshot.addressError,
+            <fieldValidation.Provider value={snapshot.fieldError && {
+              errors: { [snapshot.fieldError.name]: t(snapshot.fieldError.message) },
+              reveal: snapshot.fieldError,
             }}>
               {publicationFields.map(renderMetadataField)}
             </fieldValidation.Provider>
@@ -2715,7 +2778,18 @@ export default function DocumentEditor(props: Props) {
       if (snapshot.settingsDirty) editorHint = t(saveBlockedBySettings);
     }
   } else if (isLocalized && !props.embedded) {
-    editorHint = t('保存写入仓库，完成网站构建与部署后才会上线。');
+    if (snapshot.saveMode === 'local') {
+      const gitWorkspace = saveContext.value.workspaceCanSync || saveContext.value.modes.includes('branch');
+      editorHint = gitWorkspace
+        ? t('正在使用本地 Git 工作区。保存会写入工作区文件。')
+        : t('正在使用本地站点。保存会直接修改站点文件。');
+    } else if (snapshot.saveMode === 'branch') {
+      editorHint = t('分支保存会写入工作区，并在本地分支另存一份。提交当前分支时也可能包含这些文件。');
+    } else {
+      editorHint = snapshot.values.draft
+        ? t('保存会提交到远程 Git 仓库。草稿不会显示在网站上。')
+        : t('保存写入仓库，完成网站构建与部署后才会上线。');
+    }
   }
   const translationReady = !!snapshot.values.draft && !!snapshot.values['extra.translation_ready'];
   const checkingSource = !!sourceDocument && !reference;
@@ -2736,6 +2810,11 @@ export default function DocumentEditor(props: Props) {
   const pendingTopic = supportsTopics && derived.topicChoices.some(topic =>
     topic.draft && selectedTopics.includes(topic.value));
   const publishDirectly = isThread && !props.embedded && derived.canPublishThread;
+  const confirmingPush = snapshot.publishing?.publish && !snapshot.publishing.workspaceReview;
+  const reviewTitle = snapshot.publishing?.approvedTopics.length
+    ? t('确认关联话题')
+    : confirmingPush ? t('发布动态') : t('保存到远端仓库');
+  const blockedTopic = snapshot.publishing?.approvedTopics.some(topic => topic.blocked);
   const references = isThread ? threadReferences(
     snapshot.values['extra.references'],
     snapshot.topicItems,
@@ -2801,8 +2880,10 @@ export default function DocumentEditor(props: Props) {
     if (snapshot.busy) return;
     const previous = focusBeforeSave.current;
     focusBeforeSave.current = null;
-    if (snapshot.addressError) {
-      const field = editorPage.current?.querySelector<HTMLInputElement>(`input[name="${snapshot.addressError.name}"]`);
+    if (snapshot.fieldError) {
+      const field = snapshot.fieldError.name === 'title'
+        ? editorPage.current?.querySelector<HTMLTextAreaElement>('.title-field textarea')
+        : editorPage.current?.querySelector<HTMLInputElement>(`input[name="${snapshot.fieldError.name}"]`);
       if (!field) return;
       field.focus({ preventScroll: true });
       if (previous?.control === field) field.scrollLeft = previous.scrollLeft;
@@ -2826,7 +2907,7 @@ export default function DocumentEditor(props: Props) {
       window.scrollBy({ top: control.getBoundingClientRect().top - top, behavior: 'instant' });
       scrollInSection(control, 'nearest');
     }
-  }, [snapshot.busy, snapshot.addressError, snapshot.saveReceipt]);
+  }, [snapshot.busy, snapshot.fieldError, snapshot.saveReceipt]);
   useLayoutEffect(() => {
     runtime.alive = true;
     void loadDocument();
@@ -2843,7 +2924,7 @@ export default function DocumentEditor(props: Props) {
     runtime.pendingThreadSnapshot = false;
     props.onThreadBackedUp?.();
   }, [snapshot.backupCurrent]);
-  return live.current.loading ? (
+  const editor = live.current.loading ? (
     <LoadingState
       label="正在载入文稿…"
       layout={props.embedded
@@ -2908,7 +2989,9 @@ export default function DocumentEditor(props: Props) {
       {!isThread && snapshot.autosaveSeconds && (snapshot.pageTab === 'content' || snapshot.autosavePaused) ? (
         <p role="status" className={classes('autosave-status', { 'sr-only': snapshot.revision && !snapshot.autosavePaused })}>
           {snapshot.autosavePaused
-            ? t('自动保存已暂停，请检查错误后手动保存或重新选择间隔。')
+            ? t(snapshot.autosavePaused === 'site'
+              ? '自动保存已暂停。请先手动保存，确认提交到远程 Git 仓库。'
+              : '自动保存已暂停，请检查错误后手动保存或重新选择间隔。')
             : snapshot.autosaveLast && derived.dirty
               ? t('上次修改已写入，当前更改仍待保存。')
               : snapshot.autosaveLast
@@ -2949,8 +3032,8 @@ export default function DocumentEditor(props: Props) {
               <small className="muted">{t('新选 JPEG 默认移除定位和相机信息。请先检查其他格式及旧备份中的照片。')}</small>
             </>
           )}
-          {publication && !props.embedded && <p role="status">
-            {t(publication.live ? '已上线' : '已发送，尚未确认上线')}
+          {publication && !props.embedded && !snapshot.values.draft && <p role="status">
+            {t(publication.live ? '上次单独发布的版本已上线' : '上次单独发布的版本已推送，尚未确认上线。')}{' '}
             {publication.url && <a href={publication.url} target="_blank" rel="noreferrer">{t('查看动态')}</a>}
           </p>}
         </div>
@@ -3181,7 +3264,7 @@ export default function DocumentEditor(props: Props) {
               title={String(snapshot.values.title ?? '')}
               description={String(snapshot.values.description ?? '')}
               required
-              invalid={snapshot.titleInvalid}
+              error={snapshot.fieldError?.name === 'title' ? t(snapshot.fieldError.message) : undefined}
               canSummarize={!snapshot.busy && !!snapshot.body.trim() && !!snapshot.documentLanguage}
               onTitle={(title) => {
                 update({
@@ -3698,62 +3781,68 @@ export default function DocumentEditor(props: Props) {
           update({ workspaceReview: false, syncBeforePublish: false });
           if (snapshot.syncBeforePublish) {
             if (pushed) void save({ publish: true, draft: false, confirmSite: true });
-          } else if (pushed && props.onPublished) props.onPublished(destination());
+          } else if (pushed && props.onPublished) props.onPublished(destination(), 'workspace');
           else props.onSaved?.(destination());
         }} />
       )}
       {snapshot.publishing && (
-        <Modal className="publish-dialog" label={t(snapshot.publishing.approvedTopics.length ? '确认关联话题' : '发布动态')}
-          initialFocus=".publish-later" onCancel={() => update({ publishing: null })}>
-          <h2>{t(snapshot.publishing.approvedTopics.length ? '确认关联话题' : '发布动态')}</h2>
-          {snapshot.publishing.publish && !snapshot.publishing.workspaceReview && !snapshot.publishing.approvedTopics.length &&
-            <p>{t('这条动态和所选照片将公开到 {site}，所有访客可见。', { site: siteAddress || t('当前站点') })}</p>}
-          {snapshot.publishing.approvedTopics.length > 0 ? (
+        <Modal className="publish-dialog" label={reviewTitle}
+          initialFocus=".publish-later" onCancel={() => snapshot.publishing?.finish(false)}>
+          <h2>{reviewTitle}</h2>
+          {blockedTopic ? (
+            <p>{t('要保留这些话题，请在另一个标签页打开 Studio，进入「内容整理」中的「话题管理」，补齐译文或检查发布时间，再回来保存。也可以先保存草稿，或重新选择话题。')}</p>
+          ) : confirmingPush ? (
             <>
-              <p>{t(snapshot.publishing.approvedTopics.some(topic => topic.blocked)
-                ? '要保留这些话题，请在另一个标签页打开 Studio，进入「内容整理」中的「话题管理」，补齐译文或检查发布时间，再回来保存。也可以先保存草稿，或重新选择话题。'
-                : snapshot.publishing.publish && !snapshot.publishing.workspaceReview
-                  ? '以下话题将与动态和所选照片一同公开到 {site}，所有访客可见。'
-                  : '以下话题将与当前内容一同设为可发布，部署后所有访客可见。', { site: siteLabel })}</p>
-              <ul className="publication-topics">
-                {snapshot.publishing.approvedTopics.map(topic => {
-                  const original = topic.blocked === 'missing'
-                    ? snapshot.topicItems.find(item => item.kind === 'topic' && item.id === topic.id && item.title)
-                    : undefined;
-                  const language = languageName(topic.language);
-                  return (
-                    <li key={topic.path}>
-                      <span>
-                        {original?.title || topic.title}{' '}
-                        <small>{topic.blocked === 'missing'
-                          ? t('缺少 {language} 译文', { language })
-                          : topic.blocked === 'hidden'
-                            ? t('{language} 版本尚未公开', { language })
-                            : language}</small>
-                      </span>
-                      <StatusBadge status={topic.blocked ? '需要检查' : '草稿'} />
-                    </li>
-                  );
-                })}
-              </ul>
+              <p>{t(snapshot.publishing.approvedTopics.length
+                ? '将向远程仓库推送动态、所选照片和以下话题。部署后，所有访客可在 {site} 查看。'
+                : '将向远程仓库推送动态和所选照片。部署后，所有访客可在 {site} 查看。',
+              { site: siteAddress || t('当前站点') })}</p>
+              {snapshot.saveMode === 'local' && <p>{t('如有其他改动，可能需要先确认工作区同步。')}</p>}
             </>
-          ) : <p>{t('下次在此站点点发布将直接发送。')}</p>}
-          {snapshot.publishing.workspaceReview && <p>{t('保存到工作区后，请确认要同步的文件。')}</p>}
+          ) : snapshot.saveMode === 'remote' ? (
+            <p>{t(snapshot.publishing.approvedTopics.length
+              ? '当前内容和以下话题将以可发布状态提交到远程 Git 仓库。{site} 构建并部署后，读者才可能看到这些更改。'
+              : '当前内容将以可发布状态提交到远程 Git 仓库。{site} 构建并部署后，读者才可能看到这些更改。',
+            { site: siteAddress || t('当前站点') })}</p>
+          ) : (
+            <p>{t('以下话题将与当前内容一同设为可发布，部署后所有访客可见。')}</p>
+          )}
+          {snapshot.publishing.approvedTopics.length > 0 ? (
+            <ul className="publication-topics">
+              {snapshot.publishing.approvedTopics.map(topic => {
+                const original = topic.blocked === 'missing'
+                  ? snapshot.topicItems.find(item => item.kind === 'topic' && item.id === topic.id && item.title)
+                  : undefined;
+                const language = languageName(topic.language);
+                return (
+                  <li key={topic.path}>
+                    <span>
+                      {original?.title || topic.title}{' '}
+                      <small>{topic.blocked === 'missing'
+                        ? t('缺少 {language} 译文', { language })
+                        : topic.blocked === 'hidden'
+                          ? t('{language} 版本尚未公开', { language })
+                          : language}</small>
+                    </span>
+                    <StatusBadge status={topic.blocked ? '需要检查' : '草稿'} />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p>{t('推送成功后，下次发布将跳过本站确认。')}</p>}
+          {!blockedTopic && snapshot.publishing.workspaceReview && <p>{t('保存到工作区后，请确认要同步的文件。')}</p>}
           <div className="publish-actions">
-            <Action className="publish-later" onClick={() => update({ publishing: null })}>{t('稍后')}</Action>
+            <Action className="publish-later" onClick={() => snapshot.publishing?.finish(false)}>{t('稍后')}</Action>
             <Action tone="primary" className="primary" onClick={() => {
               const request = snapshot.publishing;
-              if (!request || scope !== saveContext.value.scope || owner !== session.value?.identity.id) return;
-              update({ publishing: null });
-              if (request.approvedTopics.some(topic => topic.blocked)) {
+              request?.finish(!blockedTopic);
+              if (blockedTopic) {
                 selectProperty('classify');
                 update({ threadTab: 'properties', articleTab: 'properties', propertiesOpen: true, threadAdvanced: true });
                 requestAnimationFrame(() => editorPage.current?.querySelector<HTMLButtonElement>('[data-field="extra.topics"] .choice-trigger')?.click());
-              } else {
-                void save(request);
               }
-            }}>{t(snapshot.publishing.approvedTopics.some(topic => topic.blocked) ? '重新选择话题'
-              : !snapshot.publishing.publish || snapshot.publishing.workspaceReview ? '确认并保存'
+            }}>{t(blockedTopic ? '重新选择话题'
+              : !confirmingPush ? '确认并保存'
               : snapshot.publishing.approvedTopics.length ? '一并发布' : '确认发布')}</Action>
           </div>
         </Modal>
@@ -3820,4 +3909,5 @@ export default function DocumentEditor(props: Props) {
       {!props.embedded && receipt}
     </section>
   );
+  return <newArticleMedia.Provider value={mediaTarget}>{editor}</newArticleMedia.Provider>;
 }

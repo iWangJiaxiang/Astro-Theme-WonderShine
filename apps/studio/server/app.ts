@@ -30,7 +30,7 @@ import { GitRepository } from './git-repository.js';
 import { StudioError } from '../core/errors.js';
 import { settingsSchemas } from '../shared/settings.js';
 import { MAX_UPLOAD_SIZE } from '../shared/media.js';
-import { readUploadBody } from './media-upload.js';
+import { checkArticleMediaTarget, readUploadBody } from '../core/media-validation.js';
 import { applyThemeUpdate, checkThemeUpdate } from '../core/theme-update.js';
 export interface AppOptions { config: StudioConfig; repository: Repository; state: StateStore; mediaLimit?: number; translationFetch?: typeof fetch; aiFetch?: typeof fetch; themeFetch?: typeof fetch; oidcDiscover?: () => Promise<Configuration>; summaryRuntime?: SummaryRuntime; summaryStore?: SummaryIndexStore; summaryScope?: string }
 export function createApp(options: AppOptions) {
@@ -202,9 +202,13 @@ export function createApp(options: AppOptions) {
   if (onlineGit) {
     app.get('/api/dashboard', async c => {
       const started = performance.now();
+      const refresh = c.req.query('refresh') === '1';
+      // A browser reload starts here. Check for another author's push before
+      // seeding the lists, but keep the checkout and summaries if HEAD matches.
+      if (!refresh) await onlineGit.readKey(true);
       // Start the forced read first. It invalidates the checkout synchronously,
       // so the configuration and summaries join the same new clone.
-      const summaries = articles(c.req.query('refresh') === '1' ? runtime.refresh() : undefined);
+      const summaries = articles(refresh ? runtime.refresh() : undefined);
       const [listing, settings] = await Promise.allSettled([summaries, bootstrap()]);
       c.header('Server-Timing', 'dashboard;dur=' + Math.round(performance.now() - started), { append: true });
       if (settings.status === 'rejected') throw settings.reason;
@@ -334,7 +338,9 @@ export function createApp(options: AppOptions) {
   });
   app.post('/api/media/upload', bodyLimit({ maxSize: mediaLimit, onError: c => c.json({ error: '每张图片不能超过 {limit} MB', messageKey: '每张图片不能超过 {limit} MB', params: { limit: mediaLimit / 1024 / 1024 } }, 413) }), async c => {
     const bytes = await readUploadBody(c.req.raw, mediaLimit);
-    const result = await options.repository.uploadMedia(c.req.query('directory') || '', c.req.query('filename') || '', bytes);
+    const directory = c.req.query('directory') || '';
+    await checkArticleMediaTarget(options.repository, directory, c.req.query('newArticlePath'));
+    const result = await options.repository.uploadMedia(directory, c.req.query('filename') || '', bytes);
     return c.json(result, 201);
   });
   app.get('/api/media/file', async c => {

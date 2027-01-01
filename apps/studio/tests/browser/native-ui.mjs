@@ -1270,7 +1270,7 @@ try {
   assert.equal(execFileSync('git', [...remoteArgs, 'log', '-1', '--format=%s', 'release/blog']).toString().trim(), 'initial');
   allowCloneHttp = true;
   await click('确认发布');
-  await page.waitForFunction(() => document.querySelector('.thread-composer [role=status]')?.textContent.includes('已发送'));
+  await page.waitForFunction(() => document.querySelector('.composer-publication[role=status]')?.textContent.includes('已推送，尚未确认上线'));
   const frames = await page.evaluate(() => { const result = window.gitFrames; delete window.gitFrames; return result; });
   assert.ok(gitInspections > inspectionsBeforeReview, 'Mobile publishing inspects the native workspace');
   assert.ok(frames.count >= 2 && frames.longest < 1000, 'Keep drawing during publication: ' + JSON.stringify(frames));
@@ -1442,7 +1442,7 @@ try {
     await screenshot('cnb-publish-review-after-reauthorization', false);
     assert.equal(remoteHead(), 'CNB quick sync after reauthorization');
     await click('确认发布');
-    await page.waitForFunction(() => document.querySelector('.thread-composer [role=status]')?.textContent.includes('已发送'));
+    await page.waitForFunction(() => document.querySelector('.composer-publication[role=status]')?.textContent.includes('已推送，尚未确认上线'));
     assert.match(execFileSync('git', [...remoteArgs, 'grep', '-l', 'CNB publication after reauthorization', cnb.branch, '--', 'content/threads']).toString(), /index.*\.md/);
     await reopenWithExpiredGrant();
     commitOffline('CNB workspace sync after reauthorization');

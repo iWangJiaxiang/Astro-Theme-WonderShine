@@ -1,3 +1,4 @@
+import { referenceArticles } from '../library-query';
 import { PageActions } from '../navigation-refresh';
 import { Action } from './design/Controls';
 import { Glass } from './glass/glass';
@@ -68,6 +69,7 @@ export default function ThreadDetail(props: Props) {
     stringValues(meta('extra.topics')).includes(item.id || ''),
   );
   const tags = stringValues(meta('taxonomies.tags')).map((tag) => tagLabels.get(tag) || tag);
+  const articles = referenceArticles(items, language, languages?.defaultLanguage);
   const references = threadReferences(
     meta('extra.references'),
     items,
@@ -301,7 +303,7 @@ export default function ThreadDetail(props: Props) {
                                 reference.path && props.onEdit?.(reference.path);
                               }}
                             >
-                              {reference.title}
+                              {articles.find(item => item.path === reference.path)?.label || reference.title}
                               <Icon name="external" size={14} />
                             </Action>
                           ) : reference.href ? (

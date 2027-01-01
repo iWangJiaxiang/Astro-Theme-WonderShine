@@ -227,6 +227,16 @@ details[open] > .content-group-summary > .content-group-title,
 }
 .workspace-files strong { font-weight: 600; }
 .workspace-files small { display: block; color: var(--studio-muted); }
+/* Leave room for the focus ring between passages, copy and the next action. */
+.workspace-files li .ws-action,
+.workspace-files .merge-file {
+  margin-block-start: 8px;
+}
+.merge-file { user-select: auto; }
+.merge-file select {
+  width: 100%;
+  min-height: var(--studio-touch-target, 44px);
+}
 .workspace-change { margin-top: 6px; -webkit-user-select: text; user-select: text; }
 .workspace-change p { margin: 8px 0 4px; font-size: 13px; }
 .workspace-change pre {

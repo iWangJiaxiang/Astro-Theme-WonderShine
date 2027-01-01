@@ -1,6 +1,21 @@
 import { SaxesParser } from 'saxes';
 import { numberedImageName, imageMime, isMediaPath, isSafeMediaPath, imageExtension, mediaFilenameError, MAX_UPLOAD_SIZE } from '../shared/media.js';
 import { StudioError } from './errors.js';
+import { articleBundle, articleMediaConflict } from '../shared/library.js';
+import type { Repository } from '../shared/repository.js';
+
+// A new post can already have images. Only its Markdown file establishes ownership.
+export async function checkArticleMediaTarget(repository: Repository, directory: string, newArticlePath?: string) {
+  if (newArticlePath === undefined) return;
+  validateUploadDirectory(directory);
+  const bundle = typeof newArticlePath === 'string' && articleBundle(newArticlePath);
+  if (!bundle || directory !== `content/articles/${bundle.year}/${bundle.folder}`) {
+    throw new StudioError(400, '上传目录或文件名无效');
+  }
+  if (await repository.read(newArticlePath)) {
+    throw new StudioError(409, articleMediaConflict, { year: bundle.year, folder: bundle.folder });
+  }
+}
 
 export function validateMediaPath(path: string): void {
   if (!isMediaPath(path))

@@ -5,11 +5,13 @@ import { newSiteFiles, validateSiteSetup } from '../core/site-setup';
 import { pendingSiteAddress, type SiteSetup } from '../shared/site-setup';
 import { nativeGitCredential } from '../platform/git-credential';
 import { session, setApiTransport, type ApiTransport } from '../src/api';
+import { articleFilePath } from '../src/content-model';
 import { saveContext } from '../src/save-preferences';
 import { setMediaImageLoader } from '../src/components/MediaPreviewImage';
 import { numberedImageName, setMediaResolver, type MediaItem } from '../shared/media';
 import { promotionSettings, validatePromotion, type StoredPromotion } from '../../../packages/theme/src/lib/promotion';
 import { settingsSchemas } from '../shared/settings';
+import { articleBundle, articleFolderOccupied, articleMediaConflict } from '../shared/library';
 import { pageSettingsSchemas } from '../shared/page-settings';
 import type { ArticleSummary } from '../shared/types';
 
@@ -127,6 +129,7 @@ mediaItems.unshift({
 });
 
 type StudioExample = {
+  occupiedArticleFolder?: string;
   syncConflict?: boolean;
   failSave?: boolean;
   showMedia?: boolean;
@@ -139,6 +142,15 @@ type StudioExample = {
 
 function exampleTransport(example: StudioExample, images: Map<string, string>): ApiTransport {
   const { failSave, showMedia, photos, nativeAi, translate } = example;
+  const occupiedFolder = example.occupiedArticleFolder;
+  const articles = [...content];
+  if (occupiedFolder) {
+    articles.push({
+      path: articleFilePath(occupiedFolder, 'index.md', 'Asia/Shanghai'),
+      title: occupiedFolder, kind: 'article', lang: 'zh-CN', draft: true,
+      date, tags: [], categories: [],
+    });
+  }
   let shortlinks = promotionSettings(example.promotion ?? { aliases: { utm_source: 'src', utm_medium: 'via' } });
   const uploads: MediaItem[] = showMedia ? [...mediaItems] : [];
   if (photos) {
@@ -247,6 +259,13 @@ function exampleTransport(example: StudioExample, images: Map<string, string>): 
       return Response.json({ revision: String(++revision), message: '演示保存完成' });
     }
     if (options.method === 'PUT' && (url.pathname === '/document' || url.pathname === '/settings/page-subscribe')) {
+      if (example.occupiedArticleFolder && url.pathname === '/document') {
+        const { path, revision } = JSON.parse(String(options.body));
+        const bundle = articleBundle(path);
+        if (!revision && bundle?.folder === example.occupiedArticleFolder) {
+          return Response.json({ messageKey: articleFolderOccupied, params: bundle }, { status: 409 });
+        }
+      }
       if (example.syncConflict && !failSave) dirty = true;
       if (failSave) return Response.json({ error: '保存失败，请保留当前更改并重试。' }, { status: 503 });
       return Response.json({ revision: String(++revision), message: '演示保存完成' });
@@ -356,6 +375,10 @@ function exampleTransport(example: StudioExample, images: Map<string, string>): 
       return Response.json({ item });
     }
     if (options.method === 'POST' && url.pathname === '/media/upload' && options.body instanceof Blob) {
+      const bundle = articleBundle(url.searchParams.get('newArticlePath') ?? '');
+      if (bundle && bundle.folder === occupiedFolder) {
+        return Response.json({ messageKey: articleMediaConflict, params: bundle }, { status: 409 });
+      }
       if (failSave) return Response.json({ error: '保存失败，请保留当前更改并重试。' }, { status: 503 });
       const directory = url.searchParams.get('directory')!;
       const name = url.searchParams.get('filename')!;
@@ -401,7 +424,7 @@ function exampleTransport(example: StudioExample, images: Map<string, string>): 
           timezone: 'Asia/Shanghai',
         });
       case '/content':
-        return Response.json(topicSaved || !translate ? [...content, englishTopic] : content);
+        return Response.json(topicSaved || !translate ? [...articles, englishTopic] : articles);
       case '/translation/config':
         return Response.json({ enabled: !!translate });
       case '/ai/config':
