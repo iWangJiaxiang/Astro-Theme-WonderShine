@@ -2715,7 +2715,16 @@ export default function DocumentEditor(props: Props) {
       if (snapshot.settingsDirty) editorHint = t(saveBlockedBySettings);
     }
   } else if (isLocalized && !props.embedded) {
-    editorHint = t('保存写入仓库，完成网站构建与部署后才会上线。');
+    if (snapshot.saveMode === 'local') {
+      const gitWorkspace = saveContext.value.workspaceCanSync || saveContext.value.modes.includes('branch');
+      editorHint = gitWorkspace
+        ? t('正在使用本地 Git 工作区。保存会写入工作区文件。')
+        : t('正在使用本地站点。保存会直接修改站点文件。');
+    } else if (snapshot.saveMode === 'branch') {
+      editorHint = t('分支保存会写入工作区，并在本地分支另存一份。提交当前分支时也可能包含这些文件。');
+    } else {
+      editorHint = t('保存写入仓库，完成网站构建与部署后才会上线。');
+    }
   }
   const translationReady = !!snapshot.values.draft && !!snapshot.values['extra.translation_ready'];
   const checkingSource = !!sourceDocument && !reference;
