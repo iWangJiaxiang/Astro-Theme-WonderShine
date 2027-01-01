@@ -48,8 +48,9 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
 .workspace-file-list > summary, .workspace-sync-actions > button { scroll-margin-block: 8px; }
 .workspace-file-list > summary:focus-visible { outline: 3px solid var(--wjx-theme); outline-offset: 3px; }
 .workspace-file-list > summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 600; }
+.workspace-tools + .workspace-file-list { margin-block-start: 12px; }
 .workspace-sync-card h2 { font-size: var(--studio-section-title); margin-bottom: 0; overflow-wrap: anywhere; }
-.workspace-discard { margin-top: 12px; border-color: currentColor; }
+.workspace-discard { border-color: currentColor; }
 .workspace-sync-card li { overflow-wrap: anywhere; }
 .workspace-sync-card ul { padding-inline-start: 1.25rem; }
 .workspace-sync-card .workspace-status-grid {
@@ -63,7 +64,7 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
   padding-inline-start: 16px;
 }
 .workspace-sync-actions + .muted {
-  margin: 16px 0 0;
+  margin: 16px 0 12px;
   padding-top: 14px;
   border-top: 1px solid var(--studio-line);
   line-height: 1.65;
@@ -313,8 +314,6 @@ html[data-native-platform='macos'] .native-change-connection { top: var(--native
 .workspace-panel > .notice + .workspace-sync-card,
 .workspace-panel > .secondary + .notice { margin-block-start: 12px; }
 .workspace-sync-card .workspace-files { padding-inline-start: 0; }
-.merge-file { margin-block-start: 8px; user-select: auto; }
-.merge-file select { width: 100%; min-height: var(--studio-touch-target, 44px); }
 
 .git-maintenance .git-branch { overflow-wrap: anywhere; }
 .git-maintenance .workspace-status-grid dd { font-size: 1.125rem; overflow-wrap: anywhere; }
