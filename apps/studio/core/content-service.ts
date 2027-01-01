@@ -20,7 +20,7 @@ import { subscriptionChannels, subscriptionFeedUrls } from '../../../packages/th
 import { getValue, patchToml, splitDocument, updateDocument, formDocumentMetadata, removeTomlFields } from './content.js';
 import { type Repository, type RepositoryWrite, validatePath } from '../shared/repository.js';
 import { StudioError } from './errors.js';
-import { articleBundle, isArticlePath } from '../shared/library.js';
+import { articleBundle, articleFolderOccupied, isArticlePath } from '../shared/library.js';
 import { articleRoutes, preparePageAddresses, checkPromotionAddresses, generateArticlePath, preserveArticleAddresses } from './article-path.js';
 import { analyticsScriptError, analyticsScriptPath, dateParts, entryAddressError, settingsFieldErrors } from '../shared/form-fields.js';
 import { isPublicImageValue } from '../shared/media.js';
@@ -484,6 +484,13 @@ export class ContentService {
     documentPath(path); validateChanges(changes, documentFields);
     if (typeof body !== 'string') throw new StudioError(400, '正文必须是文本');
     const current = await this.repository.read(path);
+    if (current && !revision) {
+      const destination = articleBundle(path);
+      if (destination) {
+        const { year, folder } = destination;
+        throw new StudioError(409, articleFolderOccupied, { year, folder });
+      }
+    }
     if ((current?.revision ?? null) !== (revision || null)) throw new StudioError(409, '文件已更新，请重新加载并合并修改');
     const isCollectionPage = path.startsWith('content/collections/');
     const needsParent = !current && isCollectionPage

@@ -38,7 +38,7 @@ import type { PhotoUpload, PublicationReceipt, PublicationTopic } from '../../sh
 import './thread-publication.css';
 import { commentNotice, threadReferences } from '../thread-detail';
 import SaveButton from './SaveButton';
-import { articleBundle, hasDraftParent, isArticlePath, isSection as isSectionFile, validArticleSlug } from '../../shared/library';
+import { articleBundle, articleFolderOccupied, hasDraftParent, isArticlePath, isSection as isSectionFile, validArticleSlug } from '../../shared/library';
 import { createDraftBackup, isDraftRecord, notifyDraftPathsChanged, readDraftBackup, removeDraftBackup } from '../draft-backup';
 import { createRichEditorSync } from '../rich-editor-sync';
 import { branchForRevision, documentOwner, nonDraftStatusLabel, rememberBranch, saveContext } from '../save-preferences';
@@ -213,8 +213,7 @@ export default function DocumentEditor(props: Props) {
     downloadRequest: '',
     saveReceipt: '' as Message,
     savedLocally: false,
-    titleInvalid: false,
-    addressError: undefined as { name: 'path' | 'slug'; message: Message } | undefined,
+    fieldError: undefined as { name: 'title' | 'path' | 'slug'; message: Message } | undefined,
     mode: 'source' as WritingMode,
     richLoading: false,
     recovery: false,
@@ -284,7 +283,6 @@ export default function DocumentEditor(props: Props) {
         (next.error === saveBlockedBySettings || next.error === restoreBlockedBySettings)) {
       next.error = '';
     }
-    if (String(next.values.title || '').trim()) next.titleInvalid = false;
     if (runtime.path.startsWith(newArticleDirectory)) {
       // A relative URL belongs to the folder where the file was actually placed.
       // Retitling a draft must not change that folder or strand its pictures.
@@ -328,9 +326,9 @@ export default function DocumentEditor(props: Props) {
     }
     const dateValidityChanged = before.incompleteDate !== next.incompleteDate;
     if (changed || dateValidityChanged) {
-      if (next.addressError && (next.values[next.addressError.name] !== before.values[next.addressError.name] ||
-          next.articleCollection !== before.articleCollection)) {
-        next.addressError = undefined;
+      if (next.fieldError && (next.values[next.fieldError.name] !== before.values[next.fieldError.name] ||
+          next.articleCollection !== before.articleCollection || next.imageDocument !== before.imageDocument)) {
+        next.fieldError = undefined;
       }
       next.backupCurrent = false;
       next.saveReceipt = '';
@@ -1765,7 +1763,7 @@ export default function DocumentEditor(props: Props) {
       error: '',
       message: '',
       saveReceipt: '',
-      addressError: undefined,
+      fieldError: undefined,
       autosaveLast: '',
     });
     const creatingDocument = !live.current.revision;
@@ -1773,11 +1771,9 @@ export default function DocumentEditor(props: Props) {
     const addingChapter = newArticle && savePath.startsWith('content/collections/');
     if (!isThread && !String(live.current.values.title || '').trim()) {
       selectProperty('publish');
-      update({ titleInvalid: true, articleTab: articleTabs && snapshot.revision ? 'properties' : 'body' });
-      requestAnimationFrame(() => {
-        const input = editorPage.current?.querySelector<HTMLTextAreaElement>('.title-field textarea');
-        input?.focus({ preventScroll: true });
-        input?.scrollIntoView({ block: 'center' });
+      update({
+        fieldError: { name: 'title', message: '请填写标题' },
+        articleTab: articleTabs && snapshot.revision ? 'properties' : 'body',
       });
       return false;
     }
@@ -1786,7 +1782,7 @@ export default function DocumentEditor(props: Props) {
     if (missingChapterSlug || (defaultArticle && changes.slug && !validArticleSlug(changes.slug))) {
       selectProperty('publish');
       update({
-        addressError: { name: 'slug', message: invalidSlug },
+        fieldError: { name: 'slug', message: invalidSlug },
         articleTab: 'properties',
       });
       return false;
@@ -2109,6 +2105,13 @@ export default function DocumentEditor(props: Props) {
       } else {
         let message = errorMessage(e);
         const key = typeof message === 'string' ? message : message.key;
+        if (key === articleFolderOccupied) {
+          if (live.current.imageDocument && typeof message !== 'string') {
+            message = { ...message, key: '文稿目录「{year}/{folder}」已有文章。请先移除该目录的配图引用，再修改标题并保存。' };
+          }
+          update({ fieldError: { name: 'title', message }, articleTab: 'body' });
+          return false;
+        }
         let field: 'path' | 'slug' | undefined;
         if (key === invalidPublicPath) {
           field = 'path';
@@ -2119,7 +2122,7 @@ export default function DocumentEditor(props: Props) {
         }
         if (field && groupProperties && changes[field] !== undefined && publicationFields.some(item => item.path === field)) {
           selectProperty('publish');
-          update({ addressError: { name: field, message }, articleTab: 'properties' });
+          update({ fieldError: { name: field, message }, articleTab: 'properties' });
         } else {
           update({ error: message });
         }
@@ -2462,7 +2465,7 @@ export default function DocumentEditor(props: Props) {
     let hint = t(field.hint);
     if (path === 'extra.disable_comment' && commentHint) hint = t(commentHint);
     const { documentLanguage, contentLanguages } = snapshot;
-    const previewAddress = (path === 'path' || path === 'slug') && snapshot.addressError?.name !== path &&
+    const previewAddress = (path === 'path' || path === 'slug') && snapshot.fieldError?.name !== path &&
       (value !== snapshot.baseline[path] || (isPage && !savedSitePath));
     const fixedChapter = newArticle && path === 'slug' && !!snapshot.articleCollection && !!snapshot.imageDocument;
     if (fixedChapter) {
@@ -2634,9 +2637,9 @@ export default function DocumentEditor(props: Props) {
         {publicationFields.length > 0 && (
           <section className="metadata-section" data-section-panel="publish" hidden={currentProperty !== 'publish'}>
             <h3><Icon name="calendar" size={17} />{t('发布信息')}</h3>
-            <fieldValidation.Provider value={snapshot.addressError && {
-              errors: { [snapshot.addressError.name]: t(snapshot.addressError.message) },
-              reveal: snapshot.addressError,
+            <fieldValidation.Provider value={snapshot.fieldError && {
+              errors: { [snapshot.fieldError.name]: t(snapshot.fieldError.message) },
+              reveal: snapshot.fieldError,
             }}>
               {publicationFields.map(renderMetadataField)}
             </fieldValidation.Provider>
@@ -2810,8 +2813,10 @@ export default function DocumentEditor(props: Props) {
     if (snapshot.busy) return;
     const previous = focusBeforeSave.current;
     focusBeforeSave.current = null;
-    if (snapshot.addressError) {
-      const field = editorPage.current?.querySelector<HTMLInputElement>(`input[name="${snapshot.addressError.name}"]`);
+    if (snapshot.fieldError) {
+      const field = snapshot.fieldError.name === 'title'
+        ? editorPage.current?.querySelector<HTMLTextAreaElement>('.title-field textarea')
+        : editorPage.current?.querySelector<HTMLInputElement>(`input[name="${snapshot.fieldError.name}"]`);
       if (!field) return;
       field.focus({ preventScroll: true });
       if (previous?.control === field) field.scrollLeft = previous.scrollLeft;
@@ -2835,7 +2840,7 @@ export default function DocumentEditor(props: Props) {
       window.scrollBy({ top: control.getBoundingClientRect().top - top, behavior: 'instant' });
       scrollInSection(control, 'nearest');
     }
-  }, [snapshot.busy, snapshot.addressError, snapshot.saveReceipt]);
+  }, [snapshot.busy, snapshot.fieldError, snapshot.saveReceipt]);
   useLayoutEffect(() => {
     runtime.alive = true;
     void loadDocument();
@@ -3190,7 +3195,7 @@ export default function DocumentEditor(props: Props) {
               title={String(snapshot.values.title ?? '')}
               description={String(snapshot.values.description ?? '')}
               required
-              invalid={snapshot.titleInvalid}
+              error={snapshot.fieldError?.name === 'title' ? t(snapshot.fieldError.message) : undefined}
               canSummarize={!snapshot.busy && !!snapshot.body.trim() && !!snapshot.documentLanguage}
               onTitle={(title) => {
                 update({

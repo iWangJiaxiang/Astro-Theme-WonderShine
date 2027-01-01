@@ -1,5 +1,6 @@
 import { configureSaving, saveContext } from '../src/save-preferences';
 import { useBrowserDraftPaths } from '../src/draft-backup';
+import { newArticlePath } from '../src/content-model';
 import { scopeThreadDrafts } from '../src/thread-session';
 import { PageActionHost } from '../src/navigation-refresh';
 import { MediaCleanup } from '../src/features/MediaCleanup';
@@ -28,6 +29,7 @@ const meta = {
   beforeEach(context) {
     const cleanup = prepareStudio({
       failSave: context.parameters.failSave === true,
+      occupiedArticleFolder: context.parameters.occupiedArticleFolder,
       showMedia: context.parameters.showMedia === true,
       photos: context.parameters.photos === true,
       translate: context.parameters.translate === 'slow' ? 'slow' : context.parameters.translate === true,
@@ -35,7 +37,7 @@ const meta = {
     if (context.parameters.publishThread) {
       configureSaving('storybook', { modes: ['local'] }, true, 'https://studio.example', 'storybook');
     }
-    if (context.parameters.imageDraft || context.parameters.threadBackup) {
+    if (context.parameters.imageDraft || context.parameters.threadBackup || context.parameters.occupiedArticleFolder) {
       const owner = scopeThreadDrafts('password:storybook', context.id);
       configureSaving('storybook:' + context.id, { modes: ['local'] }, false, '', owner);
     }
@@ -249,6 +251,17 @@ export const MobileWriting: Story = {
   globals: { viewport: { value: '390', isRotated: false } },
 };
 export const Article = documentStory('article', '文章 / 正文与属性');
+export const OccupiedArticleFolder: Story = {
+  name: '文章 / 标题生成的目录已占用',
+  parameters: { occupiedArticleFolder: '港口-日落' },
+  render: () => (
+    <DocumentEditor
+      path={newArticlePath}
+      initial={{ title: '港口/日落', draft: true, slug: 'sunset-at-the-harbour' }}
+      initialBody="傍晚，最后一班渡船离开港口。"
+    />
+  ),
+};
 export const QuickThread: Story = {
   name: '写动态、继续编辑与单条发布',
   parameters: { showMedia: true, publishThread: true },

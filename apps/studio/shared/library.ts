@@ -24,6 +24,7 @@ export function shortenLabel(text: string, limit: number): string {
 export const collectionRoot = 'content/collections/_index.md';
 export const isSection = (item: Pick<ArticleSummary, 'path'>) => /\/_index(?:\.[A-Za-z0-9-]+)?\.md$/.test(item.path);
 export { articleBundle } from '../../../packages/theme/src/lib/article-paths.js';
+export const articleFolderOccupied = '文稿目录「{year}/{folder}」已有文章。请修改标题后保存。';
 
 export function validArticleSlug(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 200 && /^[a-z0-9][a-z0-9-]*$/.test(value);

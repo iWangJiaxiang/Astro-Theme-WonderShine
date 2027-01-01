@@ -151,6 +151,7 @@ html:has(.page-heading .editor-save-actions .studio-save-bar[data-active]) {
 .editor-page .writing-card > .title-field {
   gap: 3px;
   margin-bottom: 0;
+  overflow-wrap: anywhere;
 }
 .editor-page .writing-card .title-field textarea {
   field-sizing: content;
