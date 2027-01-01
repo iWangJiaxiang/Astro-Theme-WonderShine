@@ -113,7 +113,7 @@ export class GitRepository implements Repository {
       });
       await rm(directory, { recursive: true, force: true });
       checkGitAccess(error, 'server');
-      throw new StudioError(502, 'Git 操作失败，请检查仓库连接、权限和分支；本次修改尚未确认发布');
+      throw new StudioError(502, '未能读取远程 Git 仓库，请检查连接、权限和分支后重试。');
     }
   }, value => rm(value.directory, { recursive: true, force: true }), 5 * 60_000, {
     interval: 30_000,
@@ -126,7 +126,7 @@ export class GitRepository implements Repository {
         return refs.some(entry => entry.ref === ref && entry.oid === snapshot.head);
       } catch (error) {
         checkGitAccess(error, 'server');
-        throw new StudioError(502, 'Git 操作失败，请检查仓库连接、权限和分支；本次修改尚未确认发布');
+        throw new StudioError(502, '未能读取远程 Git 仓库，请检查连接、权限和分支后重试。');
       }
     },
   });
@@ -184,7 +184,7 @@ export class GitRepository implements Repository {
       return await operation(this.localRepository(directory, cache), directory);
     } catch (error) {
       checkGitAccess(error, 'server');
-      throw new StudioError(502, 'Git 操作失败，请检查仓库连接、权限和分支；本次修改尚未确认发布');
+      throw new StudioError(502, '未能确认写入远程 Git 仓库，请检查连接、权限和分支后刷新核对。');
     } finally { this.clearReadCache(); await rm(directory, { recursive: true, force: true }); }
   }
   async read(path: string): Promise<FileSnapshot | null> {
@@ -225,7 +225,7 @@ export class GitRepository implements Repository {
         throw new StudioError(409, 'Git 推送未确认，可能有新提交或分支保护。请重新加载检查，勿重复覆盖');
       }
       const revision = entries[0].text === null ? '' : (await repo.read(entries[0].path))!.revision;
-      return { ...saved, revision, commit, message: '已提交到 Git；网站是否上线请以部署平台结果为准' };
+      return { ...saved, revision, commit, message: '已提交到远程 Git 仓库。' };
     });
   }
 }

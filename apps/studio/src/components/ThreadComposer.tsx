@@ -41,7 +41,7 @@ export default function ThreadComposer(props: Props) {
   const [transfer, setTransfer] = useState<ThreadTransfer>();
   const [draftToFocus, setDraftToFocus] = useState<{ draft: Draft; backup?: string }>();
   const [working, setWorking] = useState(false);
-  const [published, setPublished] = useState(false);
+  const [workspacePushed, setWorkspacePushed] = useState(false);
   const publication = usePublication();
   const [copiedReceipt, setCopiedReceipt] = useState('');
   const [photoCount, setPhotoCount] = useState(0);
@@ -170,7 +170,7 @@ export default function ThreadComposer(props: Props) {
     }
   }
   function changed(value: boolean) {
-    if (value) setPublished(false);
+    if (value) setWorkspacePushed(false);
     dirty.current = value;
     setHasChanges(value);
     props.onDirty?.(value);
@@ -197,7 +197,7 @@ export default function ThreadComposer(props: Props) {
   }
   async function openDraft(next: Draft, backup?: string) {
     setError('');
-    setPublished(false);
+    setWorkspacePushed(false);
     keepUnsaved();
     if (languages)
       setLanguage(translationLocation(next.path, languages.defaultLanguage, languages).sourceLanguage);
@@ -403,10 +403,11 @@ export default function ThreadComposer(props: Props) {
           })}
         </p>
       )}
-      {publication && (
+      {workspacePushed && <Toast inline>{t('已提交到远程 Git 仓库，尚未确认上线。')}</Toast>}
+      {!workspacePushed && !editingSaved && publication && (
         <div className="thread-attachments composer-publication" role="status" data-live={publication.live || undefined}>
           <span>
-            {t(publication.live ? '最近一条动态已上线' : '已发送，尚未确认上线')}
+            {t(publication.live ? '上次单独发布的动态已上线' : '上次单独发布的动态已推送，尚未确认上线。')}
             {publication.receipt.refreshRequired && <small>{t('已发送，本机内容待刷新')}</small>}
           </span>
           {publication.url && <div className="composer-publication-actions">
@@ -424,7 +425,6 @@ export default function ThreadComposer(props: Props) {
           </div>}
         </div>
       )}
-      {published && !publication && <Toast inline>{t('已发送，尚未确认上线')}</Toast>}
       {document && !document.initial && firstLanguage && props.listLanguage && firstLanguage !== props.listLanguage && (
         <Action tone="quiet" onClick={() => props.onShowLanguage?.(firstLanguage, document.path)}>
           {t('查看{language}动态列表', { language: languageName(firstLanguage) })}
@@ -500,10 +500,10 @@ export default function ThreadComposer(props: Props) {
               },
             });
           }}
-          onPublished={(path: string) => {
+          onPublished={(path, method) => {
             if (path !== document?.path) return;
             forget(path);
-            setPublished(true);
+            setWorkspacePushed(method === 'workspace');
           }}
           onSaved={saved}
           onOpen={open}

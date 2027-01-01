@@ -80,8 +80,8 @@ export function rememberSaveMode(mode: SaveMode): boolean {
   return true;
 }
 export function nonDraftStatusLabel(): '可发布' | '已发布' {
-  const { modes, workspaceCanSync } = saveContext.value;
-  return modes.includes('local') && !workspaceCanSync ? '可发布' : '已发布';
+  // Sync capability alone does not tell us whether a local file was pushed.
+  return saveContext.value.modes.includes('local') ? '可发布' : '已发布';
 }
 
 export const saveModeLabel: Record<SaveMode, string> = {

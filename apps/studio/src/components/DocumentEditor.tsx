@@ -157,7 +157,7 @@ type Props = {
   onSaved?(path: string): void;
   onDiscard?(): void;
   onPhotos?(count: number): void;
-  onPublished?(path: string): void;
+  onPublished?(path: string, method: 'thread' | 'workspace'): void;
   onOpen?(path: string, initial?: Record<string, Json>, initialBody?: string): void;
 };
 export default function DocumentEditor(props: Props) {
@@ -1903,7 +1903,7 @@ export default function DocumentEditor(props: Props) {
         update({ photos: [] });
         discardBackup();
         props.onSaved?.(savePath);
-        if (props.onPublished) props.onPublished(savePath);
+        if (props.onPublished) props.onPublished(savePath, 'thread');
         else {
           const restoreRich = live.current.mode === 'rich';
           if (restoreRich) destroyEditor(false);
@@ -2063,10 +2063,12 @@ export default function DocumentEditor(props: Props) {
           receipt = '上级公开后才会显示';
         } else if (!submittedValues.draft && currentItem?.activityDisabled) {
           receipt = '站点已关闭动态，请先启用动态再发布';
+        } else if (submittedSaveMode === 'remote' && result.commit) {
+          receipt = submittedValues.draft ? '草稿已提交到远程 Git 仓库。' : '已提交到远程 Git 仓库，尚未确认上线。';
         } else if (submittedSaveMode === 'local' && submittedValues.draft) {
-          receipt = '草稿已保存';
-        } else if (submittedSaveMode === 'local' && (isThread ||
-            ((article || isPage || isCollection) && nonDraftStatusLabel() === '可发布' && submittedValues.render !== false))) {
+          receipt = '草稿已保存到本地工作区。';
+        } else if (submittedSaveMode === 'local' && !saveContext.value.workspaceCanSync &&
+            (isThread || ((article || isPage || isCollection) && submittedValues.render !== false))) {
           receipt = scheduledFor(submittedValues)
             ? '已保存到本地工作区，站点构建并部署后可见。到达发布时间后，可先在本机预览。'
             : '已保存到本地工作区，站点构建并部署后可见。';
@@ -2749,7 +2751,9 @@ export default function DocumentEditor(props: Props) {
     } else if (snapshot.saveMode === 'branch') {
       editorHint = t('分支保存会写入工作区，并在本地分支另存一份。提交当前分支时也可能包含这些文件。');
     } else {
-      editorHint = t('保存写入仓库，完成网站构建与部署后才会上线。');
+      editorHint = snapshot.values.draft
+        ? t('保存会提交到远程 Git 仓库。草稿不会显示在网站上。')
+        : t('保存写入仓库，完成网站构建与部署后才会上线。');
     }
   }
   const translationReady = !!snapshot.values.draft && !!snapshot.values['extra.translation_ready'];
@@ -2771,6 +2775,8 @@ export default function DocumentEditor(props: Props) {
   const pendingTopic = supportsTopics && derived.topicChoices.some(topic =>
     topic.draft && selectedTopics.includes(topic.value));
   const publishDirectly = isThread && !props.embedded && derived.canPublishThread;
+  const confirmingPush = snapshot.publishing?.publish && !snapshot.publishing.workspaceReview;
+  const blockedTopic = snapshot.publishing?.approvedTopics.some(topic => topic.blocked);
   const references = isThread ? threadReferences(
     snapshot.values['extra.references'],
     snapshot.topicItems,
@@ -2986,8 +2992,8 @@ export default function DocumentEditor(props: Props) {
               <small className="muted">{t('新选 JPEG 默认移除定位和相机信息。请先检查其他格式及旧备份中的照片。')}</small>
             </>
           )}
-          {publication && !props.embedded && <p role="status">
-            {t(publication.live ? '已上线' : '已发送，尚未确认上线')}
+          {publication && !props.embedded && !snapshot.values.draft && <p role="status">
+            {t(publication.live ? '上次单独发布的版本已上线' : '上次单独发布的版本已推送，尚未确认上线。')}{' '}
             {publication.url && <a href={publication.url} target="_blank" rel="noreferrer">{t('查看动态')}</a>}
           </p>}
         </div>
@@ -3735,7 +3741,7 @@ export default function DocumentEditor(props: Props) {
           update({ workspaceReview: false, syncBeforePublish: false });
           if (snapshot.syncBeforePublish) {
             if (pushed) void save({ publish: true, draft: false, confirmSite: true });
-          } else if (pushed && props.onPublished) props.onPublished(destination());
+          } else if (pushed && props.onPublished) props.onPublished(destination(), 'workspace');
           else props.onSaved?.(destination());
         }} />
       )}
@@ -3743,54 +3749,58 @@ export default function DocumentEditor(props: Props) {
         <Modal className="publish-dialog" label={t(snapshot.publishing.approvedTopics.length ? '确认关联话题' : '发布动态')}
           initialFocus=".publish-later" onCancel={() => update({ publishing: null })}>
           <h2>{t(snapshot.publishing.approvedTopics.length ? '确认关联话题' : '发布动态')}</h2>
-          {snapshot.publishing.publish && !snapshot.publishing.workspaceReview && !snapshot.publishing.approvedTopics.length &&
-            <p>{t('这条动态和所选照片将公开到 {site}，所有访客可见。', { site: siteAddress || t('当前站点') })}</p>}
-          {snapshot.publishing.approvedTopics.length > 0 ? (
+          {blockedTopic ? (
+            <p>{t('要保留这些话题，请在另一个标签页打开 Studio，进入「内容整理」中的「话题管理」，补齐译文或检查发布时间，再回来保存。也可以先保存草稿，或重新选择话题。')}</p>
+          ) : confirmingPush ? (
             <>
-              <p>{t(snapshot.publishing.approvedTopics.some(topic => topic.blocked)
-                ? '要保留这些话题，请在另一个标签页打开 Studio，进入「内容整理」中的「话题管理」，补齐译文或检查发布时间，再回来保存。也可以先保存草稿，或重新选择话题。'
-                : snapshot.publishing.publish && !snapshot.publishing.workspaceReview
-                  ? '以下话题将与动态和所选照片一同公开到 {site}，所有访客可见。'
-                  : '以下话题将与当前内容一同设为可发布，部署后所有访客可见。', { site: siteLabel })}</p>
-              <ul className="publication-topics">
-                {snapshot.publishing.approvedTopics.map(topic => {
-                  const original = topic.blocked === 'missing'
-                    ? snapshot.topicItems.find(item => item.kind === 'topic' && item.id === topic.id && item.title)
-                    : undefined;
-                  const language = languageName(topic.language);
-                  return (
-                    <li key={topic.path}>
-                      <span>
-                        {original?.title || topic.title}{' '}
-                        <small>{topic.blocked === 'missing'
-                          ? t('缺少 {language} 译文', { language })
-                          : topic.blocked === 'hidden'
-                            ? t('{language} 版本尚未公开', { language })
-                            : language}</small>
-                      </span>
-                      <StatusBadge status={topic.blocked ? '需要检查' : '草稿'} />
-                    </li>
-                  );
-                })}
-              </ul>
+              <p>{t(snapshot.publishing.approvedTopics.length
+                ? '将向远程仓库推送动态、所选照片和以下话题。部署后，所有访客可在 {site} 查看。'
+                : '将向远程仓库推送动态和所选照片。部署后，所有访客可在 {site} 查看。',
+              { site: siteAddress || t('当前站点') })}</p>
+              {snapshot.saveMode === 'local' && <p>{t('如有其他改动，可能需要先确认工作区同步。')}</p>}
             </>
-          ) : <p>{t('下次在此站点点发布将直接发送。')}</p>}
-          {snapshot.publishing.workspaceReview && <p>{t('保存到工作区后，请确认要同步的文件。')}</p>}
+          ) : (
+            <p>{t('以下话题将与当前内容一同设为可发布，部署后所有访客可见。')}</p>
+          )}
+          {snapshot.publishing.approvedTopics.length > 0 ? (
+            <ul className="publication-topics">
+              {snapshot.publishing.approvedTopics.map(topic => {
+                const original = topic.blocked === 'missing'
+                  ? snapshot.topicItems.find(item => item.kind === 'topic' && item.id === topic.id && item.title)
+                  : undefined;
+                const language = languageName(topic.language);
+                return (
+                  <li key={topic.path}>
+                    <span>
+                      {original?.title || topic.title}{' '}
+                      <small>{topic.blocked === 'missing'
+                        ? t('缺少 {language} 译文', { language })
+                        : topic.blocked === 'hidden'
+                          ? t('{language} 版本尚未公开', { language })
+                          : language}</small>
+                    </span>
+                    <StatusBadge status={topic.blocked ? '需要检查' : '草稿'} />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p>{t('推送成功后，下次发布将跳过本站确认。')}</p>}
+          {!blockedTopic && snapshot.publishing.workspaceReview && <p>{t('保存到工作区后，请确认要同步的文件。')}</p>}
           <div className="publish-actions">
             <Action className="publish-later" onClick={() => update({ publishing: null })}>{t('稍后')}</Action>
             <Action tone="primary" className="primary" onClick={() => {
               const request = snapshot.publishing;
               if (!request || scope !== saveContext.value.scope || owner !== session.value?.identity.id) return;
               update({ publishing: null });
-              if (request.approvedTopics.some(topic => topic.blocked)) {
+              if (blockedTopic) {
                 selectProperty('classify');
                 update({ threadTab: 'properties', articleTab: 'properties', propertiesOpen: true, threadAdvanced: true });
                 requestAnimationFrame(() => editorPage.current?.querySelector<HTMLButtonElement>('[data-field="extra.topics"] .choice-trigger')?.click());
               } else {
                 void save(request);
               }
-            }}>{t(snapshot.publishing.approvedTopics.some(topic => topic.blocked) ? '重新选择话题'
-              : !snapshot.publishing.publish || snapshot.publishing.workspaceReview ? '确认并保存'
+            }}>{t(blockedTopic ? '重新选择话题'
+              : !confirmingPush ? '确认并保存'
               : snapshot.publishing.approvedTopics.length ? '一并发布' : '确认发布')}</Action>
           </div>
         </Modal>
