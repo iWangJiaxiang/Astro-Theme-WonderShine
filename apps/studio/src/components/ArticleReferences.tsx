@@ -6,6 +6,7 @@ import type { ArticleSummary, Json } from '../../shared/types';
 import type { Choice } from '../../shared/choices';
 import { languageName, useTranslation } from '../i18n';
 import type { DetailReference } from '../thread-detail';
+import { referenceArticles, referenceKey } from '../library-query';
 import { followChoiceChange } from '../choice-focus';
 import { createBusinessModal } from '../modal-layer';
 import { classes, preventSearchSubmit } from '../ui';
@@ -49,22 +50,8 @@ export default function ArticleReferences(props: Props) {
     [error, setError] = useState('');
   const references = Array.isArray(props.value) ? (props.value as Reference[]) : [];
   const details = props.details ?? [];
-  const key = (item: ArticleSummary) => (item.translationKey || item.path).replace(/^content\//, '');
-  const articles = (() => {
-    const grouped = new Map<string, ArticleSummary>();
-    for (const item of props.items.filter(
-      (item) =>
-        (item.kind === 'article' ||
-          (item.kind === 'collection' && !item.path.startsWith('content/collections/album/'))) &&
-        !/\/_index(?:\.[^.]+)?\.md$/.test(item.path) &&
-        !item.error,
-    )) {
-      const current = grouped.get(key(item));
-      if (!current || item.lang === props.language ||
-        (current.lang !== props.language && item.lang === props.defaultLanguage)) grouped.set(key(item), item);
-    }
-    return [...grouped.values()].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
-  })();
+  const articles = referenceArticles(props.items, props.language, props.defaultLanguage)
+    .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
   const linkedArticles = new Set(
     references.flatMap((reference) => (reference.kind === 'internal' ? [reference.path] : [])),
   );
@@ -73,13 +60,13 @@ export default function ArticleReferences(props: Props) {
   const filtered = articles.filter((item) => {
     if (!query) return true;
     const names = item.tags.map((tag) => tagNames.get(tag));
-    return [item.title, item.path, ...item.tags, ...names].some((text) => text?.toLowerCase().includes(query));
+    return [item.title, item.label, item.path, ...item.tags, ...names].some((text) => text?.toLowerCase().includes(query));
   });
-  const visibleChoice = filtered.find((item) => key(item) === selected && !linkedArticles.has(key(item)));
+  const visibleChoice = filtered.find((item) => referenceKey(item) === selected && !linkedArticles.has(referenceKey(item)));
   function label(reference: Reference) {
     return reference.kind === 'external'
       ? reference.title || reference.url
-      : articles.find((item) => key(item) === reference.path)?.title || reference.path;
+      : articles.find((item) => referenceKey(item) === reference.path)?.label || reference.path;
   }
   const unavailable = !!props.disabled || references.length >= 12;
   const modal = useRef<ReturnType<typeof createBusinessModal> | null>(null);
@@ -291,7 +278,7 @@ export default function ArticleReferences(props: Props) {
                       <fieldset aria-label={t('本站文章')} className="selection-result-options radio-options">
                         {filtered.map((item) => (
                           <label
-                            key={key(item)}
+                            key={referenceKey(item)}
                             className={classes('choice-tile', {
                               selected: item === visibleChoice,
                             })}
@@ -299,17 +286,17 @@ export default function ArticleReferences(props: Props) {
                             <input
                               checked={item === visibleChoice}
                               type="radio"
-                              disabled={linkedArticles.has(key(item))}
+                              disabled={linkedArticles.has(referenceKey(item))}
                               name="reference-article"
-                              value={key(item)}
+                              value={referenceKey(item)}
                               onChange={($event) => {
                                 setSelected(($event.target as HTMLInputElement).value);
                               }}
                             />
                             <span>
-                              <strong>{item.title}</strong>
+                              <strong>{item.label}</strong>
                               <small>
-                                {linkedArticles.has(key(item)) ? t('已添加此引用') + ' ' : ''}
+                                {linkedArticles.has(referenceKey(item)) ? t('已添加此引用') + ' ' : ''}
                                 {languageName(item.lang)} <ContentStatus timeZone={props.timeZone} item={item} />
                                 {item.lang !== props.language ? (
                                   <Fragment>
@@ -361,11 +348,11 @@ export default function ArticleReferences(props: Props) {
                       className={classes('muted', {
                         'pending-choice-label': !!visibleChoice,
                       })}
-                      title={visibleChoice?.title}
+                      title={visibleChoice?.label}
                     >
                       {visibleChoice
                         ? t('已选：{label}', {
-                            label: visibleChoice.title,
+                            label: visibleChoice.label,
                           })
                         : t('本站引用自动匹配内容语言；缺少公开译文时显示原文。')}
                     </small>

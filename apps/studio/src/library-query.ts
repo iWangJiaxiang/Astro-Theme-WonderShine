@@ -57,6 +57,28 @@ export function choiceLabels(choices: Choice[]) {
   return new Map(disambiguateChoices(choices).map(choice => [choice.value, choice.label]));
 }
 
+export function referenceKey(item: ArticleSummary) {
+  return (item.translationKey || item.path).replace(/^content\//, '');
+}
+
+export function referenceArticles(items: ArticleSummary[], language: string, defaultLanguage?: string) {
+  const grouped = new Map<string, ArticleSummary>();
+  for (const item of items.filter(
+    (item) =>
+      (item.kind === 'article' ||
+        (item.kind === 'collection' && !item.path.startsWith('content/collections/album/'))) &&
+      !/\/_index(?:\.[^.]+)?\.md$/.test(item.path) &&
+      !item.error,
+  )) {
+    const current = grouped.get(referenceKey(item));
+    if (!current || item.lang === language ||
+      (current.lang !== language && item.lang === defaultLanguage)) grouped.set(referenceKey(item), item);
+  }
+  const articles = [...grouped.values()];
+  const labels = choiceLabels(articles.map(item => ({ value: referenceKey(item), label: item.title })));
+  return articles.map(item => ({ ...item, label: labels.get(referenceKey(item)) || referenceKey(item) }));
+}
+
 export function librarySearchQuery(search: string) {
   const query = search.trim().toLowerCase();
   if (!/^(https?:\/\/|\/)/.test(query)) return query;

@@ -320,7 +320,7 @@ function Guide(props: Props & { owner: string }) {
           <p>{t(publishHelp)}</p>
           <p>
             {t(
-              '「可发布」和「已发布」表示稿件状态。网站部署后读者才能看到更新。定时内容需在发布时间到达后重新构建。',
+              '「可发布」表示稿件符合发布条件。网站部署后读者才能看到更新。定时内容需在发布时间到达后重新构建。',
             )}
           </p>
           <DeploymentPrompt key={locale.value} />

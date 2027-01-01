@@ -79,11 +79,6 @@ export function rememberSaveMode(mode: SaveMode): boolean {
   changes.publish();
   return true;
 }
-export function nonDraftStatusLabel(): '可发布' | '已发布' {
-  // Sync capability alone does not tell us whether a local file was pushed.
-  return saveContext.value.modes.includes('local') ? '可发布' : '已发布';
-}
-
 export const saveModeLabel: Record<SaveMode, string> = {
   local: '本地保存',
   branch: 'Git 分支保存',

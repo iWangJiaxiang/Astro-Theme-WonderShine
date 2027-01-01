@@ -44,7 +44,7 @@ import {
 } from '../../shared/library';
 import { createDraftBackup, isDraftRecord, notifyDraftPathsChanged, readDraftBackup, removeDraftBackup } from '../draft-backup';
 import { createRichEditorSync } from '../rich-editor-sync';
-import { branchForRevision, documentOwner, nonDraftStatusLabel, rememberBranch, saveContext } from '../save-preferences';
+import { branchForRevision, documentOwner, rememberBranch, saveContext } from '../save-preferences';
 import type { SaveMode } from '../../shared/save';
 import {
   activateEditorLanguage,
@@ -2296,8 +2296,7 @@ export default function DocumentEditor(props: Props) {
       if (live.current.values.draft) return <StatusBadge status="保存后转为草稿" />;
       if (parentIsDraft) return <StatusBadge status="上级为草稿" />;
       if (currentItem?.activityDisabled) return <StatusBadge status="动态已关闭" />;
-      const ready = nonDraftStatusLabel() === '可发布';
-      return <StatusBadge status={ready ? '保存后设为可发布' : '保存后设为已发布'} />;
+      return <StatusBadge status="保存后设为可发布" />;
     }
     return (
       <ContentStatus

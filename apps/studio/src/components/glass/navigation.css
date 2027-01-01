@@ -468,7 +468,8 @@ html:has(.mobile-tabbar:not([hidden])) {
   --dock-menu-width: calc(var(--more-width) + 2 * var(--dock-padding) + 2px);
   --dock-inset: calc(var(--dock-target) + 2 * var(--dock-padding) + 2px + var(--dock-bottom));
   --tabbar-height: calc(var(--dock-inset) + 8px);
-  scroll-padding-bottom: var(--writing-inset, var(--tabbar-height));
+  /* Keep the focus ring clear of the 15px fade above the dock. */
+  scroll-padding-bottom: var(--writing-inset, calc(var(--tabbar-height) + 20px));
 }
 body:has(.mobile-tabbar:not([hidden])) {
   /* A docked keyboard can cover the last lines without resizing the document. */

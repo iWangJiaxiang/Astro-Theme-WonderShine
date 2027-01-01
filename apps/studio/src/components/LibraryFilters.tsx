@@ -1,7 +1,6 @@
 import { Select } from 'radix-ui';
 import { languageName, t, useTranslation } from '../i18n';
 import { menuItemFocus } from '../ui';
-import { nonDraftStatusLabel, useSaving } from '../save-preferences';
 import type { LibraryKind, LibrarySort } from '../library-state';
 import { Glass } from './glass/glass';
 import { Action } from './design/Controls';
@@ -59,14 +58,12 @@ function FilterSelect({ name, label, icon, value, tone, options, onSelect }: Sel
 
 export default function LibraryFilters(props: FilterProps) {
   useTranslation();
-  useSaving();
   const localized = props.kind === 'thread' || props.kind === 'topic';
   const languageField = localized ? 'thread-language' : 'library-language';
   const statusField = localized ? 'thread-status' : 'status';
-  const published = nonDraftStatusLabel();
   const tones: Record<string, string> = {
     draft: 'draft',
-    published: published === '可发布' ? 'ready' : 'success',
+    published: 'ready',
     scheduled: 'neutral',
     parentDraft: 'draft',
     disabled: 'neutral',
@@ -79,7 +76,7 @@ export default function LibraryFilters(props: FilterProps) {
   const statuses = [
     { value: 'all', label: t('全部状态') },
     { value: 'draft', label: t('草稿') },
-    { value: 'published', label: t(published) },
+    { value: 'published', label: t('可发布') },
   ];
   statuses.push({ value: 'parentDraft', label: t('上级为草稿') });
   statuses.push({ value: 'scheduled', label: t('未到发布时间') });
@@ -127,7 +124,6 @@ export default function LibraryFilters(props: FilterProps) {
 
 export function ClearLibraryFilters({ searchId, onClear }: { searchId: string; onClear: () => void }) {
   useTranslation();
-  useSaving();
   return (
     <Action
       tone="quiet"
