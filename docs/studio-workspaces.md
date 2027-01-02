@@ -143,7 +143,7 @@ A `pending` marker in `content-revisions-v1` means baseline publication was inte
 **同步时遇到合并冲突**，先保存编辑并提交工作区修改。本地和远端都有新提交时，支持合并的工作区会在「工作区同步」中显示「处理合并冲突」。
 
 1. 逐个文件选择保留本地版本或远端版本。如果一方删除了文件，选择该方的删除操作会从合并结果中移除文件。每次选择的是整份文件，想保留两边的文字，请先复制另一版中需要的段落。
-2. 点「提交本地合并」。双方的提交历史都会保留，合并结果还没有推送。如果提示工作区已变化，点「重新检查」，按最新内容重新选择。
+2. 点「保存合并结果」。双方的提交历史都会保留，合并结果还没有推送。如果提示工作区已变化，点「重新检查」，按最新内容重新选择。
 3. 核对合并后的文稿。如需补入刚才复制的段落，编辑后保存并提交，再点「同步 Git」推送。推送成功不代表网站已上线。
 
 API：`PUT /api/document` 和 `PUT /api/settings/:id` 接受可选 `saveMode: "local" | "branch" | "remote"`。服务端按实际能力校验，不支持的模式在写入前返回 400。`/api/bootstrap` 返回 `saveCapabilities.modes` 和不含明文目录的 `saveScope`。部分成功响应保留 `revision`，并带 `branchPending: true`；成功的分支保存返回 `branch` 和 `commit`。
